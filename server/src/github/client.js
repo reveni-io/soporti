@@ -71,6 +71,14 @@ export async function getRepository(repoFullName) {
   return { fullName: data.full_name }
 }
 
+export async function getFileText(repoFullName, filePath, ref) {
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const { data } = await octokit.repos.getContent({ owner, repo, path: filePath, ref, mediaType: { format: 'raw' } })
+
+  return data
+}
+
 export async function getPullRequest(repoFullName, prNumber) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)
