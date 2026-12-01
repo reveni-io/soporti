@@ -245,6 +245,28 @@ describe('buildSharedContext', () => {
     expect(input).not.toContain('\n## System')
   })
 
+  it('names the REVIEW.md a linked standards document comes from and notes its truncation without a tool to read it', () => {
+    const standards = {
+      documents: [
+        {
+          path: 'acme-io/skills/agents/frontend.md',
+          linkedFrom: 'REVIEW.md',
+          content: 'No inline styles.',
+          truncated: true,
+          modified: false,
+        },
+      ],
+      notInlined: [],
+    }
+
+    const { text: input } = buildSharedContext({ trigger: sampleTrigger(), files: [], standards })
+
+    expect(input).toContain(
+      '### acme-io/skills/agents/frontend.md (linked from REVIEW.md)\n\n```\nNo inline styles.\n```\n\nThis document is truncated.'
+    )
+    expect(input).not.toContain('read the rest with get_file_contents')
+  })
+
   it('renders no standards section when the repository has none', () => {
     expect(buildSharedContext({ trigger: sampleTrigger(), files: [] }).text).not.toContain('## Repository standards')
   })

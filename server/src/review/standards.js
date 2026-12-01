@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { findFiles, findFilesAt, getFileContents, getFileContentsAt } from '../repo-pool/index.js'
+import { getFileText } from '../github/client.js'
 import { MAX_FILE_LINES } from '../constants.js'
 
 const SCOPED_PATTERNS = ['REVIEW.md', 'CLAUDE.md', 'AGENTS.md']
@@ -22,7 +23,10 @@ const FIRST_SHARED_TIER = 3
 const MAX_FOUND_PER_PATTERN = 20
 const MAX_STANDARDS_FILES = 30
 const MAX_STANDARDS_CHARS = 200_000
-const MAX_STANDARDS_DOCUMENT_CHARS = 40_000
+const MAX_STANDARDS_DOCUMENT_CHARS = 80_000
+const MAX_LINKED_STANDARDS = 10
+const GITHUB_BLOB_LINK_RE = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/blob\/([\w.-]+)\/([^\s)\]>"'`#?]+)/g
+const MARKDOWN_PATH_RE = /\.md$/i
 
 export async function loadStandards({ repoFullName, rootPath, files }, { logger = console } = {}) {
   const changedPaths = new Set(files.map(file => file.filename))
@@ -32,8 +36,9 @@ export async function loadStandards({ repoFullName, rootPath, files }, { logger 
   const documents = await Promise.all(
     ordered.map(docPath => readStandard({ repoFullName, rootPath, docPath, changedPaths }, logger))
   )
+  const withLinked = await addLinkedStandards(documents, repoFullName, logger)
 
-  return fitStandards(documents)
+  return fitStandards(withLinked)
 }
 
 async function discoverStandards(repoFullName, rootPath, logger) {
@@ -118,6 +123,61 @@ async function readStandard({ repoFullName, rootPath, docPath, changedPaths }, l
   }
 }
 
+async function addLinkedStandards(documents, repoFullName, logger) {
+  const links = collectLinks(documents, repoOwner(repoFullName))
+  const linked = (await Promise.all(links.map(link => readLinkedStandard(link, logger)))).filter(Boolean)
+
+  return documents.flatMap(document => [document, ...linked.filter(doc => doc.linkedFrom === document.path)])
+}
+
+function collectLinks(documents, owner) {
+  const links = documents.filter(canFollowLinks).flatMap(document => parseLinks(document, owner))
+  const unique = links.filter((link, index) => links.findIndex(other => other.key === link.key) === index)
+
+  return unique.slice(0, MAX_LINKED_STANDARDS)
+}
+
+function canFollowLinks(document) {
+  if (document.content === null || document.modified) return false
+
+  return path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
+}
+
+function parseLinks(document, owner) {
+  return [...document.content.matchAll(GITHUB_BLOB_LINK_RE)]
+    .filter(([, linkOwner, , , filePath]) => linkOwner.toLowerCase() === owner && MARKDOWN_PATH_RE.test(filePath))
+    .map(([, linkOwner, repo, ref, filePath]) => ({
+      repoFullName: `${linkOwner}/${repo}`,
+      ref,
+      filePath,
+      linkedFrom: document.path,
+      key: `${linkOwner}/${repo}/${ref}/${filePath}`.toLowerCase(),
+    }))
+}
+
+function repoOwner(repoFullName) {
+  return repoFullName.split('/')[0].toLowerCase()
+}
+
+async function readLinkedStandard({ repoFullName, ref, filePath, linkedFrom }, logger) {
+  const docPath = `${repoFullName}/${filePath}`
+
+  try {
+    const text = await getFileText(repoFullName, filePath, ref)
+
+    return {
+      path: docPath,
+      linkedFrom,
+      modified: false,
+      content: text.slice(0, MAX_STANDARDS_DOCUMENT_CHARS),
+      truncated: text.length > MAX_STANDARDS_DOCUMENT_CHARS,
+    }
+  } catch (err) {
+    logger.warn(`[review] Could not read the standards document ${docPath} linked from ${linkedFrom} (${err.message})`)
+    return null
+  }
+}
+
 function fitStandards(documents) {
   const inlined = []
   const notInlined = []
@@ -125,7 +185,7 @@ function fitStandards(documents) {
 
   for (const document of documents) {
     if (document.content === null || document.content.length > remaining) {
-      notInlined.push({ path: document.path, modified: document.modified })
+      if (!document.linkedFrom) notInlined.push({ path: document.path, modified: document.modified })
       continue
     }
 

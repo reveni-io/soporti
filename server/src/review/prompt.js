@@ -7,7 +7,7 @@ const CONTEXT_SECTION = `## What you receive
 
 The server has already loaded the pull request, and the user message starts with it. Every agent of the team receives this same context:
 - the PR metadata (title, description, author) and "Files changed": every file this PR changes, with its status and line counts;
-- "Repository standards": the standards documents found in the repository, inlined in priority order;
+- "Repository standards": the standards documents found in the repository, inlined in priority order, each followed by the documents it links to in other repositories of the organization when it is a REVIEW.md (their path starts with that repository);
 - "Spec": the Shortcut stories this PR references, inlined, or a note saying why there are none;
 - "Previous review", when this PR was reviewed or discussed before: the bot's earlier reviews and inline threads with their replies and resolution state, other reviewers' feedback and the PR conversation; after an earlier review by the bot, also "Changed since your last review";
 - "CI status": the checks reported on the head commit, when they could be loaded;

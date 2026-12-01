@@ -31,6 +31,7 @@ const STANDARDS_TRUNCATED_NOTE = 'This document is truncated: read the rest with
 const STANDARDS_NOT_INLINED_INTRO =
   'These standards documents did not fit in this message or could not be read. Read the ones that apply to this PR with get_file_contents:'
 const MODIFIED_STANDARD_MARKER = ' (modified by this PR)'
+const LINKED_STANDARD_TRUNCATED_NOTE = 'This document is truncated.'
 const NO_SPEC =
   '## Spec\n\nNo story reference was detected in the branch name, title or description, so there is no spec to check this PR against.'
 const SPEC_INTRO = 'The Shortcut stories this PR references. They are the spec the spec pass checks this PR against.'
@@ -161,13 +162,15 @@ function renderStandards({ documents, notInlined }) {
 
 function renderStandard(document) {
   const parts = [`### ${describeStandard(document)}`, fenced(document.content)]
-  if (document.truncated) parts.push(STANDARDS_TRUNCATED_NOTE)
+  if (document.truncated) parts.push(document.linkedFrom ? LINKED_STANDARD_TRUNCATED_NOTE : STANDARDS_TRUNCATED_NOTE)
 
   return parts.join('\n\n')
 }
 
 function describeStandard(document) {
-  return `${inline(document.path)}${document.modified ? MODIFIED_STANDARD_MARKER : ''}`
+  const linked = document.linkedFrom ? ` (linked from ${inline(document.linkedFrom)})` : ''
+
+  return `${inline(document.path)}${linked}${document.modified ? MODIFIED_STANDARD_MARKER : ''}`
 }
 
 function renderSpec({ configured, stories }) {

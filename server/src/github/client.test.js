@@ -23,6 +23,7 @@ const mockListForRef = vi.fn()
 const mockGetCombinedStatusForRef = vi.fn()
 const mockReposGet = vi.fn()
 const mockGetCollaboratorPermissionLevel = vi.fn()
+const mockGetContent = vi.fn()
 
 vi.mock('@octokit/rest', () => ({
   Octokit: class {
@@ -33,6 +34,7 @@ vi.mock('@octokit/rest', () => ({
         getCombinedStatusForRef: mockGetCombinedStatusForRef,
         get: mockReposGet,
         getCollaboratorPermissionLevel: mockGetCollaboratorPermissionLevel,
+        getContent: mockGetContent,
       }
       this.checks = { listForRef: mockListForRef }
       this.graphql = mockGraphql
@@ -93,6 +95,7 @@ const {
   countReviewsSince,
   canPushToRepository,
   listCollaborators,
+  getFileText,
 } = await import('./client.js')
 
 describe('listRepos', () => {
@@ -703,6 +706,24 @@ describe('getRepository', () => {
 
     expect(await getRepository('acme/docs')).toEqual({ fullName: 'acme/docs' })
     expect(mockReposGet).toHaveBeenCalledWith({ owner: 'acme', repo: 'docs' })
+  })
+})
+
+describe('getFileText', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns the raw text of a file at a ref', async () => {
+    mockGetContent.mockResolvedValue({ data: '# Frontend\n\nNo inline styles.' })
+
+    expect(await getFileText('acme/skills', 'agents/frontend.md', 'main')).toBe('# Frontend\n\nNo inline styles.')
+    expect(mockGetContent).toHaveBeenCalledTimes(1)
+    expect(mockGetContent).toHaveBeenCalledWith({
+      owner: 'acme',
+      repo: 'skills',
+      path: 'agents/frontend.md',
+      ref: 'main',
+      mediaType: { format: 'raw' },
+    })
   })
 })
 
