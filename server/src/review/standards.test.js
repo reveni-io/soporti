@@ -269,6 +269,19 @@ describe('loadStandards', () => {
     expect(mockGetFileText).not.toHaveBeenCalled()
   })
 
+  it('does not follow the links of a REVIEW.md this PR adds or changes', async () => {
+    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
+    mockGetFileContentsAt.mockResolvedValue(page('https://github.com/acme-io/secrets/blob/main/keys.md'))
+
+    const { documents } = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('REVIEW.md') },
+      { logger: silentLogger }
+    )
+
+    expect(documents.map(({ path, modified }) => ({ path, modified }))).toEqual([{ path: 'REVIEW.md', modified: true }])
+    expect(mockGetFileText).not.toHaveBeenCalled()
+  })
+
   it('leaves out a linked document it could not read, says so in the logs and keeps the rest', async () => {
     mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
     mockGetFileContentsAt.mockResolvedValue(

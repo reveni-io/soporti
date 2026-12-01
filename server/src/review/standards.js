@@ -131,14 +131,16 @@ async function addLinkedStandards(documents, repoFullName, logger) {
 }
 
 function collectLinks(documents, owner) {
-  const links = documents.filter(isReviewDocument).flatMap(document => parseLinks(document, owner))
+  const links = documents.filter(canFollowLinks).flatMap(document => parseLinks(document, owner))
   const unique = links.filter((link, index) => links.findIndex(other => other.key === link.key) === index)
 
   return unique.slice(0, MAX_LINKED_STANDARDS)
 }
 
-function isReviewDocument(document) {
-  return document.content !== null && path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
+function canFollowLinks(document) {
+  if (document.content === null || document.modified) return false
+
+  return path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
 }
 
 function parseLinks(document, owner) {
