@@ -25,7 +25,14 @@ import {
   setShortcutToken,
   setShortcutWritesEnabled,
 } from '../shortcut/settings.js'
-import { getSentryToken, setSentryToken, getSentryOrg, setSentryOrg } from '../sentry/settings.js'
+import {
+  getSentryToken,
+  setSentryToken,
+  getSentryOrg,
+  setSentryOrg,
+  getSentryIssueLimit,
+  setSentryIssueLimit,
+} from '../sentry/settings.js'
 import {
   getFigmaToken,
   getFigmaCommentsEnabled,
@@ -111,6 +118,7 @@ import {
   MAX_SUBAGENT_TOOLS,
   REASONING_EFFORT_LEVELS,
   SUBAGENT_NAME_RE,
+  MAX_SENTRY_ISSUE_LIMIT,
 } from '../constants.js'
 import { listSubagents, createSubagent, updateSubagent, deleteSubagent } from '../db/subagents.js'
 import { INTEGRATION_TOOL_NAMES, REPO_WRITE_TOOL_NAMES } from '../agent/sources.js'
@@ -1207,8 +1215,8 @@ router.put('/config/helpjuice/account', async (req, res) => {
 
 router.get('/config/sentry', async (_req, res) => {
   try {
-    const [token, org] = await Promise.all([getSentryToken(), getSentryOrg()])
-    res.json({ tokenConfigured: Boolean(token), org: org ?? '' })
+    const [token, org, issueLimit] = await Promise.all([getSentryToken(), getSentryOrg(), getSentryIssueLimit()])
+    res.json({ tokenConfigured: Boolean(token), org: org ?? '', issueLimit })
   } catch (err) {
     console.error('Admin get sentry config error:', err)
     res.status(500).json({ error: 'Failed to read the Sentry settings.' })
@@ -1252,6 +1260,32 @@ router.put('/config/sentry/org', async (req, res) => {
   } catch (err) {
     console.error('Admin set sentry org error:', err)
     res.status(500).json({ error: 'Failed to save the Sentry organization.' })
+  }
+})
+
+function parseIssueLimit(value) {
+  if (value === '' || value === null) return { value: null }
+
+  const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN
+  if (!Number.isInteger(n) || n < 1 || n > MAX_SENTRY_ISSUE_LIMIT) {
+    return {
+      error: `"issueLimit" must be an integer between 1 and ${MAX_SENTRY_ISSUE_LIMIT} (empty to use the default).`,
+    }
+  }
+
+  return { value: n }
+}
+
+router.put('/config/sentry/issue-limit', async (req, res) => {
+  const { value, error } = parseIssueLimit(req.body?.issueLimit)
+  if (error) return res.status(400).json({ error })
+
+  try {
+    await setSentryIssueLimit(value)
+    res.json({ issueLimit: await getSentryIssueLimit() })
+  } catch (err) {
+    console.error('Admin set sentry issue limit error:', err)
+    res.status(500).json({ error: 'Failed to save the Sentry issue limit.' })
   }
 })
 

@@ -7,8 +7,8 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-function mockGet({ tokenConfigured = false, org = '' } = {}) {
-  return { ok: true, status: 200, json: async () => ({ tokenConfigured, org }) }
+function mockGet({ tokenConfigured = false, org = '', issueLimit = 10 } = {}) {
+  return { ok: true, status: 200, json: async () => ({ tokenConfigured, org, issueLimit }) }
 }
 
 describe('AdminSentry', () => {
@@ -52,6 +52,29 @@ describe('AdminSentry', () => {
     expect(url).toContain('/api/admin/config/sentry/org')
     expect(options.method).toBe('PUT')
     expect(JSON.parse(options.body)).toEqual({ org: 'My-Org' })
+  })
+
+  it('saves the default issue limit as a number', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ issueLimit: 10 }))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ issueLimit: 25 }) })
+    const user = userEvent.setup()
+
+    render(<AdminSentry token="tok" onLogout={vi.fn()} />)
+    const input = await screen.findByDisplayValue('10')
+
+    await user.clear(input)
+    await user.type(input, '25')
+    await user.click(screen.getByRole('button', { name: /save limit/i }))
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(input).toHaveValue(25)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    const [url, options] = global.fetch.mock.calls[1]
+    expect(url).toContain('/api/admin/config/sentry/issue-limit')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ issueLimit: 25 })
   })
 
   it('saves a new auth token and clears the input (write-only)', async () => {

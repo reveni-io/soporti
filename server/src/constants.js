@@ -37,6 +37,9 @@ export const ROUTINE_RESULT_MAX_LENGTH = 4000
 export const NOTHING_TO_REPORT = 'NOTHING_TO_REPORT'
 export const BOT_HISTORY_MAX_CHARS = 300_000
 
+export const DEFAULT_SENTRY_ISSUE_LIMIT = 10
+export const MAX_SENTRY_ISSUE_LIMIT = 100
+
 export const JEV_LATEST_MODEL = 'jev-latest'
 export const JEV_GITHUB_DOCUMENT = 'github'
 export const JEV_LEGAL_DOCUMENT = 'legal'

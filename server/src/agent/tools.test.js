@@ -66,6 +66,7 @@ vi.mock('../postgres/client.js', () => ({
 vi.mock('../sentry/client.js', () => ({
   getIssue: vi.fn(),
   searchIssues: vi.fn(),
+  listAlerts: vi.fn(),
   isConfigured: vi.fn(() => true),
 }))
 
@@ -227,6 +228,7 @@ const {
   queryDatabaseTool,
   getSentryIssueTool,
   searchSentryIssuesTool,
+  listSentryAlertsTool,
   searchHelpjuiceArticlesTool,
   getHelpjuiceArticleTool,
   getShopifyOrderTool,
@@ -307,6 +309,7 @@ describe('tool definitions', () => {
   it('exports sentry tools', () => {
     expect(getSentryIssueTool).toBeDefined()
     expect(searchSentryIssuesTool).toBeDefined()
+    expect(listSentryAlertsTool).toBeDefined()
   })
 
   it('exports helpjuice tools', () => {
@@ -756,6 +759,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
+      'list_sentry_alerts',
       ...TIME_TOOL_NAMES,
     ])
   })
@@ -784,6 +788,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
+      'list_sentry_alerts',
       ...TIME_TOOL_NAMES,
     ])
   })
@@ -968,6 +973,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
+      'list_sentry_alerts',
       ...TIME_TOOL_NAMES,
     ])
   })
@@ -1323,9 +1329,29 @@ describe('tool execute functions', () => {
   it('searchSentryIssuesTool.execute calls searchIssues and returns JSON', async () => {
     const sentry = await import('../sentry/client.js')
     sentry.searchIssues.mockResolvedValue([{ id: '1', title: 'Error' }])
-    const result = await searchSentryIssuesTool.execute({ query: 'TypeError' })
+    const result = await searchSentryIssuesTool.execute({ query: 'TypeError', limit: null })
     expect(JSON.parse(result)).toEqual([{ id: '1', title: 'Error' }])
-    expect(sentry.searchIssues).toHaveBeenCalledWith('TypeError')
+    expect(sentry.searchIssues).toHaveBeenCalledWith('TypeError', { limit: undefined })
+  })
+
+  it('searchSentryIssuesTool.execute passes the limit asked for', async () => {
+    const sentry = await import('../sentry/client.js')
+    sentry.searchIssues.mockReset().mockResolvedValue([])
+    await searchSentryIssuesTool.execute({ query: 'TypeError', limit: 50 })
+    expect(sentry.searchIssues).toHaveBeenCalledTimes(1)
+    expect(sentry.searchIssues).toHaveBeenCalledWith('TypeError', { limit: 50 })
+  })
+
+  it('listSentryAlertsTool.execute calls listAlerts with the name filter and returns JSON', async () => {
+    const sentry = await import('../sentry/client.js')
+    sentry.listAlerts.mockResolvedValue([{ id: '1166893', name: '[PROD] Frontend-merchants issue' }])
+    const result = await listSentryAlertsTool.execute({ query: 'frontend' })
+    expect(JSON.parse(result)).toEqual([{ id: '1166893', name: '[PROD] Frontend-merchants issue' }])
+    expect(sentry.listAlerts).toHaveBeenCalledWith({ query: 'frontend' })
+
+    await listSentryAlertsTool.execute({ query: null })
+    expect(sentry.listAlerts).toHaveBeenLastCalledWith({ query: undefined })
+    expect(sentry.listAlerts).toHaveBeenCalledTimes(2)
   })
 
   it('listLogSourcesTool.execute calls listSources and returns JSON', async () => {

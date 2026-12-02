@@ -78,6 +78,8 @@ const getSentryToken = vi.fn()
 const setSentryToken = vi.fn()
 const getSentryOrg = vi.fn()
 const setSentryOrg = vi.fn()
+const getSentryIssueLimit = vi.fn()
+const setSentryIssueLimit = vi.fn()
 const getLangfuseConfig = vi.fn()
 const setLangfusePublicKey = vi.fn()
 const setLangfuseSecretKey = vi.fn()
@@ -186,6 +188,8 @@ vi.mock('../sentry/settings.js', () => ({
   setSentryToken,
   getSentryOrg,
   setSentryOrg,
+  getSentryIssueLimit,
+  setSentryIssueLimit,
   isSentryConfigured,
 }))
 vi.mock('../betterstack/settings.js', () => ({
@@ -408,6 +412,8 @@ beforeEach(() => {
   setSentryToken.mockReset()
   getSentryOrg.mockReset()
   setSentryOrg.mockReset()
+  getSentryIssueLimit.mockReset().mockResolvedValue(10)
+  setSentryIssueLimit.mockReset().mockResolvedValue(undefined)
   getFigmaToken.mockReset()
   setFigmaToken.mockReset()
   getFigmaCommentsEnabled.mockReset().mockResolvedValue(false)
@@ -1325,7 +1331,7 @@ describe('GET /api/admin/config/sentry', () => {
     const res = await request(app).get('/api/admin/config/sentry')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ tokenConfigured: true, org: 'my-org' })
+    expect(res.body).toEqual({ tokenConfigured: true, org: 'my-org', issueLimit: 10 })
     expect(JSON.stringify(res.body)).not.toContain('sntrys_secret')
   })
 
@@ -1335,7 +1341,7 @@ describe('GET /api/admin/config/sentry', () => {
 
     const res = await request(app).get('/api/admin/config/sentry')
 
-    expect(res.body).toEqual({ tokenConfigured: false, org: '' })
+    expect(res.body).toEqual({ tokenConfigured: false, org: '', issueLimit: 10 })
   })
 })
 
@@ -1388,6 +1394,45 @@ describe('PUT /api/admin/config/sentry/org', () => {
     expect((await request(app).put('/api/admin/config/sentry/org').send({ org: 42 })).status).toBe(400)
     expect((await request(app).put('/api/admin/config/sentry/org').send({ org: 'not a slug' })).status).toBe(400)
     expect(setSentryOrg).not.toHaveBeenCalled()
+  })
+})
+
+describe('PUT /api/admin/config/sentry/issue-limit', () => {
+  it('saves the limit and returns the effective value', async () => {
+    getSentryIssueLimit.mockResolvedValue(25)
+
+    const res = await request(app).put('/api/admin/config/sentry/issue-limit').send({ issueLimit: 25 })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ issueLimit: 25 })
+    expect(setSentryIssueLimit).toHaveBeenCalledTimes(1)
+    expect(setSentryIssueLimit).toHaveBeenCalledWith(25)
+  })
+
+  it('clears the limit with an empty value so the default applies', async () => {
+    const res = await request(app).put('/api/admin/config/sentry/issue-limit').send({ issueLimit: '' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ issueLimit: 10 })
+    expect(setSentryIssueLimit).toHaveBeenCalledWith(null)
+  })
+
+  it('rejects values that are not integers between 1 and 100', async () => {
+    for (const issueLimit of [0, 101, 2.5, 'abc', undefined, true, [25]]) {
+      const res = await request(app).put('/api/admin/config/sentry/issue-limit').send({ issueLimit })
+      expect(res.status).toBe(400)
+    }
+    expect(setSentryIssueLimit).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setSentryIssueLimit.mockRejectedValue(new Error('db down'))
+
+    const res = await request(app).put('/api/admin/config/sentry/issue-limit').send({ issueLimit: 25 })
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to save the Sentry issue limit.' })
   })
 })
 
@@ -2581,7 +2626,7 @@ describe('GET /api/admin/subagents', () => {
       id: 'sentry',
       label: 'Sentry',
       configured: true,
-      tools: ['get_sentry_issue', 'search_sentry_issues'],
+      tools: ['get_sentry_issue', 'search_sentry_issues', 'list_sentry_alerts'],
     })
     expect(byId.notion.configured).toBe(false)
     expect(byId.notion.tools).toEqual(['search_notion_pages', 'get_notion_page'])
