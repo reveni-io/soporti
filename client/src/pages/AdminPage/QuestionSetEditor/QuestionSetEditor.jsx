@@ -1,27 +1,25 @@
-import { useState } from 'react'
-import { PERCENT, PERCENT_DIGITS } from '../../../constants.js'
+import Icon from '../../../common/Icon/Icon.jsx'
 import { VERSIONED_SET_FIELDS, projectLabels } from '../jev-projects.js'
 import NumberField from '../NumberField/NumberField.jsx'
-import QuestionForm from '../QuestionForm/QuestionForm.jsx'
-import { QUESTION_CHOICE } from '../QuestionForm/question-form.js'
+import QuestionCard from './QuestionCard/QuestionCard.jsx'
+import {
+  customQuestion,
+  removeAt,
+  replaceAt,
+  toFraction,
+  toggleMinConfidence,
+  toPercent,
+  yesNoQuestion,
+} from './question-set.js'
 import './QuestionSetEditor.css'
 
-const NEW_QUESTION = 'new'
-
-function toPercent(fraction) {
-  return typeof fraction === 'number' ? Number((fraction * PERCENT).toFixed(PERCENT_DIGITS)) : fraction
-}
-
-function toFraction(percent) {
-  return typeof percent === 'number' ? percent / PERCENT : percent
-}
+const ICON_SIZE = 16
 
 function versionedPart(set) {
   return JSON.stringify(VERSIONED_SET_FIELDS.map(field => set[field] ?? null))
 }
 
 export default function QuestionSetEditor({ project, state }) {
-  const [editing, setEditing] = useState(null)
   const labels = projectLabels(project)
   const set = state.draft.set
   const setVersion = state.document.setVersion
@@ -31,51 +29,20 @@ export default function QuestionSetEditor({ project, state }) {
     state.updateDraft(draft => ({ ...draft, set: { ...draft.set, [field]: value } }))
   }
 
-  function handleSaveQuestion(question) {
-    const questions =
-      editing === NEW_QUESTION
-        ? [...set.questions, question]
-        : set.questions.map((current, index) => (index === editing ? question : current))
-    updateSet('questions', questions)
-    setEditing(null)
+  function handleQuestionChange(index, question) {
+    updateSet('questions', replaceAt(set.questions, index, question))
   }
 
   function handleDeleteQuestion(index) {
-    updateSet(
-      'questions',
-      set.questions.filter((_, position) => position !== index)
-    )
+    updateSet('questions', removeAt(set.questions, index))
+  }
+
+  function handleAddQuestion(question) {
+    updateSet('questions', [...set.questions, question])
   }
 
   return (
     <>
-      <div key={`${state.document.rev}-${state.restoredFrom}`} className="question-set__fields">
-        <NumberField
-          label="Min confidence"
-          inputMode="decimal"
-          value={toPercent(set.minConfidence)}
-          onChange={value => updateSet('minConfidence', toFraction(value))}
-        />
-        <NumberField
-          label="Timeout (s)"
-          value={set.timeoutSeconds}
-          onChange={value => updateSet('timeoutSeconds', value)}
-        />
-        <NumberField label="Daily limit" value={set.dailyLimit} onChange={value => updateSet('dailyLimit', value)} />
-        {'maxCharacters' in set && (
-          <NumberField
-            label="Max characters sent to Jev"
-            value={set.maxCharacters}
-            onChange={value => updateSet('maxCharacters', value)}
-          />
-        )}
-      </div>
-
-      <p className="admin__muted">
-        Every guard asks Jev’s latest model. Min confidence goes from <code>0</code> to <code>100</code>, and a daily
-        limit of <code>0</code> means no limit.
-      </p>
-
       <h3 className="admin__subsection-title">
         Questions ({set.questions.length}){' '}
         <span className={`badge ${bumps ? 'badge--warning' : ''}`}>
@@ -83,102 +50,117 @@ export default function QuestionSetEditor({ project, state }) {
           {bumps && ` → ${setVersion + 1} on save`}
         </span>
       </h3>
+      <p className="admin__muted">
+        Write a question and the answers Jev can choose from. Yes / No works, and so does any list you need. Then say
+        what each answer means.
+      </p>
       {set.questions.length === 0 && <p className="admin__muted">No questions yet. Add the first one.</p>}
 
-      {set.questions.map((question, index) =>
-        editing === index ? (
-          <QuestionForm
-            key={question.id}
-            project={project}
-            title={`Edit question ${index + 1}`}
-            question={question}
-            onSave={handleSaveQuestion}
-            onCancel={() => setEditing(null)}
-          />
-        ) : (
-          <QuestionItem
-            key={question.id}
-            number={index + 1}
-            question={question}
-            labels={labels}
-            isLocked={editing !== null}
-            onEdit={() => setEditing(index)}
-            onDelete={() => handleDeleteQuestion(index)}
-          />
-        )
-      )}
-      {editing === NEW_QUESTION && (
-        <QuestionForm
-          project={project}
-          title="New question"
-          question={null}
-          onSave={handleSaveQuestion}
-          onCancel={() => setEditing(null)}
+      {set.questions.map((question, index) => (
+        <QuestionCard
+          key={question.id}
+          number={index + 1}
+          question={question}
+          onChange={updated => handleQuestionChange(index, updated)}
+          onDelete={() => handleDeleteQuestion(index)}
         />
-      )}
+      ))}
 
-      <div className="admin__form admin__form--row">
-        <button
-          className="btn btn--secondary"
-          type="button"
-          onClick={() => setEditing(NEW_QUESTION)}
-          disabled={editing !== null}
-        >
-          Add question
+      <div className="question-set__add">
+        <button className="btn btn--secondary" type="button" onClick={() => handleAddQuestion(yesNoQuestion())}>
+          <Icon name="plus" size={ICON_SIZE} />
+          Yes / No question
+        </button>
+        <button className="btn btn--secondary" type="button" onClick={() => handleAddQuestion(customQuestion())}>
+          <Icon name="plus" size={ICON_SIZE} />
+          Question with my own answers
         </button>
       </div>
+
+      <UnsureField
+        minConfidence={set.minConfidence}
+        onChange={minConfidence => updateSet('minConfidence', minConfidence)}
+      />
+
+      <div className="note question-set__rules">
+        <strong>How this guard decides</strong>
+        <ul>
+          <li>A question warns when Jev picks an answer marked Warn, or gives no answer.</li>
+          {set.minConfidence !== null && (
+            <li>It also warns when Jev is less than {toPercent(set.minConfidence)}% sure of its answer.</li>
+          )}
+          <li>If any question warns, the guard warns. A guard never blocks anything: a person decides.</li>
+        </ul>
+      </div>
+
+      <details className="question-set__advanced">
+        <summary>Advanced settings</summary>
+        <div key={`${state.document.rev}-${state.restoredFrom}`} className="question-set__fields">
+          <NumberField
+            label="Timeout (s)"
+            value={set.timeoutSeconds}
+            onChange={value => updateSet('timeoutSeconds', value)}
+          />
+          <NumberField label="Daily limit" value={set.dailyLimit} onChange={value => updateSet('dailyLimit', value)} />
+          {'maxCharacters' in set && (
+            <NumberField
+              label="Max characters sent to Jev"
+              value={set.maxCharacters}
+              onChange={value => updateSet('maxCharacters', value)}
+            />
+          )}
+        </div>
+        <p className="admin__muted">
+          Every guard asks Jev’s latest model. A daily limit of <code>0</code> means no limit.
+        </p>
+      </details>
+
       <p className="admin__muted">
-        The set version goes up on save when the {labels.versioned} change. Question edits stay here until you save the
-        guard below.
+        The set version goes up on save when the {labels.versioned} change. Edits stay here until you save the guard
+        below.
       </p>
     </>
   )
 }
 
-function QuestionItem({ number, question, labels, isLocked, onEdit, onDelete }) {
+function UnsureField({ minConfidence, onChange }) {
+  const isOn = minConfidence !== null
+
   return (
-    <div className="admin__kv admin__kv--text question-set__item">
-      <div className="question-set__item-head">
-        <strong className="question-set__item-title">
-          {number}. {question.text}
-        </strong>
-        <span className="badge">{question.type === QUESTION_CHOICE ? 'choice' : 'noul · score'}</span>
-        <button className="btn btn--secondary btn--sm" type="button" onClick={onEdit} disabled={isLocked}>
-          Edit
-        </button>
-        <button className="btn btn--secondary btn--sm" type="button" onClick={onDelete} disabled={isLocked}>
-          Delete
-        </button>
-      </div>
-      <dl>
-        {question.type === QUESTION_CHOICE ? (
-          <div className="admin__kv-row">
-            <dt>Answers</dt>
-            <dd>
-              <ul>
-                {question.answers.map(answer => (
-                  <li key={answer.label}>
-                    <strong>{answer.label}</strong>{' '}
-                    {answer.flag && <span className="badge badge--warning">{labels.badge}</span>}
-                  </li>
-                ))}
-              </ul>
-            </dd>
+    <div className="card question-set__unsure">
+      <label className="admin__switch">
+        <input type="checkbox" checked={isOn} onChange={() => onChange(toggleMinConfidence(minConfidence))} />
+        <span className="admin__switch-slider" aria-hidden="true" />
+        <span className="admin__switch-label">
+          Also warn when Jev isn’t sure
+          <span className="admin__muted">
+            Jev says how sure it is of every answer. Below this level the question warns, even on an answer marked All
+            good.
+          </span>
+        </span>
+      </label>
+      {isOn && (
+        <div className="question-set__level">
+          <div className="question-set__level-head">
+            <span>Warn if it’s less than</span>
+            <strong>{toPercent(minConfidence)}% sure</strong>
           </div>
-        ) : (
-          <div className="admin__kv-row">
-            <dt>Answer</dt>
-            <dd>
-              Score from 0 to 100{' '}
-              {question.flagAt !== null && (
-                <span className="badge badge--warning">
-                  {labels.badgeAt} {question.flagAt} or more
-                </span>
-              )}
-            </dd>
+          <input
+            className="question-set__range"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            aria-label="Not sure level"
+            value={toPercent(minConfidence)}
+            onChange={event => onChange(toFraction(event.target.value))}
+          />
+          <div className="question-set__level-scale">
+            <span>Fewer warnings</span>
+            <span>More careful</span>
           </div>
-        )}
-      </dl>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,11 +1,4 @@
-import {
-  JEV_GITHUB_DOCUMENT,
-  JEV_LEGAL_DOCUMENT,
-  JEV_QUESTION_CHOICE,
-  JEV_QUESTION_NOUL,
-  PERCENT,
-  PERCENT_DIGITS,
-} from '../constants.js'
+import { JEV_GITHUB_DOCUMENT, JEV_LEGAL_DOCUMENT, PERCENT, PERCENT_DIGITS } from '../constants.js'
 
 const DEFAULT_TIMEOUT_SECONDS = 30
 const DEFAULT_DAILY_LIMIT = 0
@@ -14,7 +7,6 @@ const MAX_TIMEOUT_SECONDS = 600
 const MAX_QUESTIONS = 50
 const MIN_ANSWERS = 2
 const MAX_ANSWERS = 255
-const MAX_SCORE = 100
 const MAX_QUESTION_CHARS = 500
 const MAX_LABEL_CHARS = 200
 const MAX_NAME_CHARS = 60
@@ -33,7 +25,7 @@ const DEFAULT_SET = {
 }
 
 const SCALAR_CHANGES = [
-  ['minConfidence', 'Min confidence', toPercent],
+  ['minConfidence', 'Not sure below', toPercent],
   ['timeoutSeconds', 'Timeout'],
   ['dailyLimit', 'Daily limit'],
   ['maxCharacters', 'Max characters'],
@@ -59,20 +51,10 @@ function parseWholeNumber(value, { min, max, error }) {
 function parseMinConfidence(value) {
   if (value === undefined || value === null) return { value: null }
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
-    return { error: 'Min confidence must be a number from 0 to 100.' }
+    return { error: 'The not sure level must be a number from 0 to 100.' }
   }
 
   return { value }
-}
-
-function parseFlagAt(value) {
-  if (value === undefined || value === null) return { value: null }
-
-  return parseWholeNumber(value, {
-    min: 0,
-    max: MAX_SCORE,
-    error: `The score threshold must be a whole number from 0 to ${MAX_SCORE}.`,
-  })
 }
 
 function parseFields(source, parsers) {
@@ -104,11 +86,11 @@ function parseAnswer(answer) {
   return { value: { ...fields.value, flag: answer.flag === true } }
 }
 
-function parseChoiceDetails({ answers }) {
+function parseAnswerList({ answers }) {
   if (!Array.isArray(answers) || answers.length < MIN_ANSWERS) {
-    return { error: 'A choice question needs at least two answers.' }
+    return { error: 'A question needs at least two answers.' }
   }
-  if (answers.length > MAX_ANSWERS) return { error: `A choice question can have at most ${MAX_ANSWERS} answers.` }
+  if (answers.length > MAX_ANSWERS) return { error: `A question can have at most ${MAX_ANSWERS} answers.` }
 
   const parsed = []
   for (const answer of answers) {
@@ -125,29 +107,14 @@ function parseChoiceDetails({ answers }) {
   return { value: { answers: parsed } }
 }
 
-function parseNoulDetails({ flagAt }) {
-  const result = parseFlagAt(flagAt)
-  if (result.error) return result
-
-  return { value: { flagAt: result.value } }
-}
-
-const QUESTION_DETAIL_PARSERS = new Map([
-  [JEV_QUESTION_CHOICE, parseChoiceDetails],
-  [JEV_QUESTION_NOUL, parseNoulDetails],
-])
-
 function parseQuestion(question) {
-  const parseDetails = QUESTION_DETAIL_PARSERS.get(question?.type)
-  if (!parseDetails) return { error: 'The type must be choice or noul.' }
-
   const common = parseFields(question, COMMON_QUESTION_PARSERS)
   if (common.error) return common
 
-  const details = parseDetails(question)
+  const details = parseAnswerList(question)
   if (details.error) return details
 
-  return { value: { ...common.value, type: question.type, ...details.value } }
+  return { value: { ...common.value, ...details.value } }
 }
 
 function parseQuestions(value) {
@@ -207,11 +174,15 @@ export function parseGuardName(value, { required = false } = {}) {
   return parseText(value, { label: 'The name', max: MAX_NAME_CHARS, required: true })
 }
 
+export function parseJevSet(set) {
+  return parseFields(set, SET_PARSERS)
+}
+
 function parseGuard(data, { nameRequired }) {
   const name = parseGuardName(data?.name, { required: nameRequired })
   if (name.error) return name
 
-  const set = parseFields(data?.set, SET_PARSERS)
+  const set = parseJevSet(data?.set)
   if (set.error) return set
 
   return { value: name.value === undefined ? { set: set.value } : { name: name.value, set: set.value } }

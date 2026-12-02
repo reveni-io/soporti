@@ -5,6 +5,7 @@ import AdminSection from '../../AdminSection/AdminSection.jsx'
 import DocBar from '../../DocBar/DocBar.jsx'
 import QuestionSetEditor from '../../QuestionSetEditor/QuestionSetEditor.jsx'
 import VersionsTable from '../../VersionsTable/VersionsTable.jsx'
+import GuardTry from './GuardTry/GuardTry.jsx'
 import './GuardEditor.css'
 
 function DiscardConfirm({ onDiscard, onKeep }) {
@@ -79,6 +80,10 @@ export default function GuardEditor({ token, guard, onLogout, onSaved, onClose }
 
         <AdminSection title="Questions and answers">
           <QuestionSetEditor project={guard.id} state={project} />
+        </AdminSection>
+
+        <AdminSection title="Try it with a text">
+          <GuardTry token={token} guardId={guard.id} set={project.draft.set} onLogout={onLogout} />
         </AdminSection>
 
         <AdminSection title="Versions">

@@ -78,6 +78,13 @@ describe('renderJevAnswers', () => {
     expect(text).not.toContain('Legal')
   })
 
+  it('says a question got no answer instead of comparing its confidence', () => {
+    const missing = { ...row('Big?', { unsure: true, confidence: 0 }), answer: null }
+    const text = renderJevAnswers(autoApprove({ checks: [{ ...check('Payments', [missing]), minConfidence: null }] }))
+
+    expect(text).toContain('| Big? | no answer | 0 | ⛔ Warning (no answer) |')
+  })
+
   it('renders nothing when no guard answered', () => {
     expect(renderJevAnswers(autoApprove({ checks: [] }))).toBeNull()
     expect(renderJevAnswers(null)).toBeNull()
