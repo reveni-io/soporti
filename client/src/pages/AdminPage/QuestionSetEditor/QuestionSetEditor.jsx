@@ -1,4 +1,5 @@
 import Icon from '../../../common/Icon/Icon.jsx'
+import { PERCENT } from '../../../constants.js'
 import { VERSIONED_SET_FIELDS, projectLabels } from '../jev-projects.js'
 import NumberField from '../NumberField/NumberField.jsx'
 import QuestionCard from './QuestionCard/QuestionCard.jsx'
@@ -14,6 +15,8 @@ import {
 import './QuestionSetEditor.css'
 
 const ICON_SIZE = 16
+const LEVEL_MIN_PERCENT = 0
+const LEVEL_STEP_PERCENT = 5
 
 function versionedPart(set) {
   return JSON.stringify(VERSIONED_SET_FIELDS.map(field => set[field] ?? null))
@@ -148,9 +151,9 @@ function UnsureField({ minConfidence, onChange }) {
           <input
             className="question-set__range"
             type="range"
-            min="0"
-            max="100"
-            step="5"
+            min={LEVEL_MIN_PERCENT}
+            max={PERCENT}
+            step={LEVEL_STEP_PERCENT}
             aria-label="Not sure level"
             value={toPercent(minConfidence)}
             onChange={event => onChange(toFraction(event.target.value))}
