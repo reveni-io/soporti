@@ -9,12 +9,12 @@ import { isConfigured } from './settings.js'
 
 const CALL_FAILED = 'failed'
 
-async function loadProject(project) {
+async function loadProject(project, draftSet) {
   const [document, keyConfigured] = await Promise.all([getJevDocument(project), isConfigured()])
 
   return {
     keyConfigured,
-    set: { ...defaultJevDocument(project).set, ...document?.data?.set },
+    set: { ...defaultJevDocument(project).set, ...(draftSet ?? document?.data?.set) },
     setVersion: document?.setVersion ?? 0,
   }
 }
@@ -39,7 +39,6 @@ async function isOverDailyLimit(project, dailyLimit) {
 async function findBlocker(project, { keyConfigured, set }, { stateChars, questionCount }) {
   if (!keyConfigured) return 'No API key saved'
   if (questionCount === 0) return 'No questions in the set'
-  if (set.minConfidence === null) return 'No min confidence set'
   if (set.maxCharacters && stateChars > set.maxCharacters) {
     return `Too large for Jev (${describeSize(stateChars)} characters, max ${describeSize(set.maxCharacters)})`
   }
@@ -96,8 +95,8 @@ async function callJev(project, loaded, { state, questions }) {
   }
 }
 
-export async function runJevCheck({ project, state }) {
-  const loaded = await loadProject(project)
+export async function runJevCheck({ project, state, draftSet = null }) {
+  const loaded = await loadProject(project, draftSet)
   const { questions } = loaded.set
   const blocker = await findBlocker(project, loaded, {
     stateChars: JSON.stringify(state).length,

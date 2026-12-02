@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
-import { GUARD_IDS_SEPARATOR } from '../constants.js'
+import { GUARD_IDS_SEPARATOR, JEV_CHECK_ANSWERED } from '../constants.js'
 import { countCasesByGuardSince, countSentRepliesByGuardSince } from '../db/legal-cases.js'
 import { countJevCallsByProjectSince, countJevCallsBySetVersion } from '../db/jev-calls.js'
 import {
@@ -10,6 +10,7 @@ import {
   listJevSetVersions,
   saveJevDocument,
 } from '../db/jev-documents.js'
+import { runJevCheck } from '../jev/check.js'
 import { JevApiError, listModels } from '../jev/client.js'
 import {
   defaultJevDocument,
@@ -17,6 +18,7 @@ import {
   isJevDocument,
   parseGuardName,
   parseJevDocument,
+  parseJevSet,
   planJevSave,
 } from '../jev/documents.js'
 import { findGuardByName, listGuards } from '../guards/registry.js'
@@ -62,6 +64,16 @@ function parseSaveRequest(id, body) {
   if (data.error) return data
 
   return { value: { rev: body.rev, data: body.data, restoredFrom: restoredFrom.value } }
+}
+
+function parseTryRequest(body) {
+  if (!isPlainObject(body?.set)) return { error: '"set" must be an object.' }
+  if (typeof body.text !== 'string' || body.text.trim() === '') return { error: 'Write a text to check.' }
+
+  const set = parseJevSet(body.set)
+  if (set.error) return set
+
+  return { value: { set: set.value, text: body.text.trim() } }
 }
 
 function isPlainObject(value) {
@@ -276,6 +288,22 @@ router.put('/documents/:id', async (req, res) => {
   } catch (err) {
     console.error('Failed to save the Jev document:', err)
     res.status(500).json({ error: 'Failed to save the settings.' })
+  }
+})
+
+router.post('/documents/:id/try', async (req, res) => {
+  const { error, value } = parseTryRequest(req.body)
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const check = await runJevCheck({ project: req.params.id, state: { content: value.text }, draftSet: value.set })
+    if (check.status !== JEV_CHECK_ANSWERED)
+      return res.status(422).json({ error: `Could not check it: ${check.reason}.` })
+
+    res.json({ minConfidence: check.minConfidence, rows: check.rows })
+  } catch (err) {
+    console.error('Failed to try the guard:', err)
+    res.status(500).json({ error: 'Failed to try the guard.' })
   }
 })
 

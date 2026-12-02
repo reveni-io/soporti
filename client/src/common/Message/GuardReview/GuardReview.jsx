@@ -5,6 +5,12 @@ function toPercent(confidence) {
   return Math.round(confidence * PERCENT)
 }
 
+function describeShortfall(row, minConfidence) {
+  if (!row.unsure || row.answer === null || minConfidence === null) return ''
+
+  return ` < ${toPercent(minConfidence)}`
+}
+
 function WarningsBadge({ warnings }) {
   if (warnings === 0) return <span className="badge badge--success">No warnings</span>
 
@@ -45,7 +51,7 @@ export default function GuardReview({ guard, review, warnings, reason }) {
                 <td>{row.answer ?? 'no answer'}</td>
                 <td className={row.unsure ? 'guard-review__low' : ''}>
                   {toPercent(row.confidence)}
-                  {row.unsure && ` < ${toPercent(minConfidence)}`}
+                  {describeShortfall(row, minConfidence)}
                 </td>
                 <td>
                   {row.flagged || row.unsure ? (

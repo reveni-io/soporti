@@ -12,7 +12,14 @@ const CHOICE = {
     { label: 'No', criteria: 'No money logic is touched.' },
   ],
 }
-const NOUL = { id: 'q2', type: 'noul', text: 'Merging this change is risky', flagAt: 70 }
+const TONE = {
+  id: 'q2',
+  text: 'What tone does the reply have?',
+  answers: [
+    { label: 'Friendly', flag: false },
+    { label: 'Rude', flag: true },
+  ],
+}
 
 function legalSet(overrides = {}) {
   return {
@@ -20,7 +27,7 @@ function legalSet(overrides = {}) {
     timeoutSeconds: 30,
     dailyLimit: 0,
     maxCharacters: 100_000,
-    questions: [CHOICE, NOUL],
+    questions: [CHOICE, TONE],
     ...overrides,
   }
 }
@@ -64,28 +71,38 @@ describe('parseJevDocument', () => {
     expect(parseJevDocument(id, {})).toEqual({ error: 'Unknown document.' })
   })
 
-  it('normalizes a valid project set', () => {
+  it('normalizes a valid project set, keeping only the text and answers of each question', () => {
     const { value } = parseLegal()
 
     expect(value.set.questions).toEqual([
       {
         id: 'q1',
         text: 'Does the change alter how money is refunded?',
-        type: 'choice',
         answers: [
           { label: 'Yes', flag: true },
           { label: 'No', flag: false },
         ],
       },
-      { id: 'q2', text: 'Merging this change is risky', type: 'noul', flagAt: 70 },
+      {
+        id: 'q2',
+        text: 'What tone does the reply have?',
+        answers: [
+          { label: 'Friendly', flag: false },
+          { label: 'Rude', flag: true },
+        ],
+      },
     ])
   })
 
-  it('drops the model a guard used to pick, and accepts a noul question without a threshold', () => {
-    const { value } = parseLegal({ model: 'jev-1.2.0', questions: [{ ...NOUL, flagAt: null }] })
+  it('drops the model a guard used to pick and the score threshold questions used to have', () => {
+    const { value } = parseLegal({ model: 'jev-1.2.0', questions: [{ ...TONE, type: 'noul', flagAt: 70 }] })
 
     expect(value.set).not.toHaveProperty('model')
-    expect(value.set.questions[0].flagAt).toBeNull()
+    expect(value.set.questions[0]).toEqual({ id: 'q2', text: 'What tone does the reply have?', answers: TONE.answers })
+  })
+
+  it('accepts a set that never warns for low confidence', () => {
+    expect(parseLegal({ minConfidence: null }).value.set.minConfidence).toBeNull()
   })
 
   it('drops the switches a guard no longer has, and knows no other document', () => {
@@ -105,24 +122,20 @@ describe('parseJevDocument', () => {
   })
 
   it.each([
-    [{ minConfidence: '0.5' }, 'Min confidence must be a number from 0 to 100.'],
-    [{ minConfidence: 1.5 }, 'Min confidence must be a number from 0 to 100.'],
+    [{ minConfidence: '0.5' }, 'The not sure level must be a number from 0 to 100.'],
+    [{ minConfidence: 1.5 }, 'The not sure level must be a number from 0 to 100.'],
     [{ timeoutSeconds: 0 }, 'Timeout must be a whole number of seconds.'],
     [{ dailyLimit: -1 }, 'Daily limit must be a whole number. Use 0 for no limit.'],
     [{ questions: 'none' }, 'Questions must be a list.'],
-    [{ questions: Array.from({ length: 51 }, (_, i) => ({ ...NOUL, id: `q${i}` })) }, 'A set can have at most 50'],
-    [{ questions: [NOUL, NOUL] }, 'Two questions have the same id.'],
-    [{ questions: [{ ...NOUL, type: 'score' }] }, 'Question 1: The type must be choice or noul.'],
-    [{ questions: [{ ...NOUL, type: 'constructor' }] }, 'Question 1: The type must be choice or noul.'],
-    [{ questions: [{ ...NOUL, type: 'toString' }] }, 'Question 1: The type must be choice or noul.'],
-    [{ questions: [{ ...NOUL, type: '__defineGetter__' }] }, 'Question 1: The type must be choice or noul.'],
-    [{ questions: [{ ...NOUL, text: '  ' }] }, 'Question 1: The question is required.'],
-    [{ questions: [{ ...NOUL, id: undefined }] }, 'Question 1: The question id is required.'],
-    [{ questions: [{ ...NOUL, flagAt: 101 }] }, 'Question 1: The score threshold must be a whole number from 0'],
-    [{ questions: [{ ...CHOICE, answers: [CHOICE.answers[0]] }] }, 'A choice question needs at least two answers.'],
+    [{ questions: Array.from({ length: 51 }, (_, i) => ({ ...TONE, id: `q${i}` })) }, 'A set can have at most 50'],
+    [{ questions: [TONE, TONE] }, 'Two questions have the same id.'],
+    [{ questions: [{ ...TONE, text: '  ' }] }, 'Question 1: The question is required.'],
+    [{ questions: [{ ...TONE, id: undefined }] }, 'Question 1: The question id is required.'],
+    [{ questions: [{ id: 'q3', text: 'Is it risky?' }] }, 'Question 1: A question needs at least two answers.'],
+    [{ questions: [{ ...CHOICE, answers: [CHOICE.answers[0]] }] }, 'A question needs at least two answers.'],
     [
       { questions: [{ ...CHOICE, answers: Array.from({ length: 256 }, (_, i) => ({ label: `a${i}` })) }] },
-      'A choice question can have at most 255 answers.',
+      'A question can have at most 255 answers.',
     ],
     [{ questions: [{ ...CHOICE, answers: [{ label: 'Yes' }, { label: 'Yes' }] }] }, 'Two answers have the same text.'],
     [{ questions: [{ ...CHOICE, answers: [{ label: '' }, { label: 'No' }] }] }, 'Each answer is required.'],
@@ -141,13 +154,13 @@ describe('planJevSave', () => {
   it('describes the first save and starts the set versions', () => {
     const plan = planJevSave({ rev: 0, data: defaultJevDocument('legal') }, saved)
 
-    expect(plan.change).toBe('Created; Questions; Min confidence (empty) → 75')
+    expect(plan.change).toBe('Created; Questions; Not sure below (empty) → 75')
     expect(plan.set).toEqual({ minConfidence: 0.75, questions: saved.set.questions })
     expect(plan.data).toBe(saved)
   })
 
   it('bumps the set version when a question or the min confidence change', () => {
-    const questions = [{ ...CHOICE, text: 'Reworded' }, NOUL]
+    const questions = [{ ...CHOICE, text: 'Reworded' }, TONE]
 
     expect(planJevSave({ rev: 3, data: saved }, { set: legalSet({ questions }) })).toEqual({
       data: { set: legalSet({ questions }) },

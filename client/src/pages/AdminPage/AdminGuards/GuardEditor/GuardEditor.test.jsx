@@ -5,7 +5,14 @@ import { MemoryRouter } from 'react-router-dom'
 import GuardEditor from './GuardEditor.jsx'
 
 const BASE = '/api/admin/config/jev'
-const QUESTION = { id: 'q1', type: 'noul', text: 'Is it risky?', flagAt: 60 }
+const QUESTION = {
+  id: 'q1',
+  text: 'Is it risky?',
+  answers: [
+    { label: 'Yes', flag: true },
+    { label: 'No', flag: false },
+  ],
+}
 const SET = {
   model: 'jev-latest',
   minConfidence: 0.75,
@@ -59,6 +66,8 @@ describe('GuardEditor', () => {
     expect(await screen.findByText('No versions yet. The first save creates version 1.')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Legal')
     expect(screen.getByText(/when a repo’s/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Try it with a text' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Text to check' })).toBeInTheDocument()
   })
 
   it('saves the guard and refreshes the list of guards', async () => {

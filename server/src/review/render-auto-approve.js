@@ -8,6 +8,7 @@ function formatConfidence(value) {
 }
 
 function describeCheck(row, minConfidence) {
+  if (row.unsure && row.answer === null) return '⛔ Warning (no answer)'
   if (row.unsure)
     return `⛔ Warning (not sure: ${formatConfidence(row.confidence)} < ${formatConfidence(minConfidence)})`
 

@@ -176,4 +176,3 @@ export const SEND_CASE_REPLY_TOOL = 'send_case_reply'
 export const LEGAL_REPLY_SENT_EVENT = 'soporti:legal-reply-sent'
 
 export const PERCENT = 100
-export const PERCENT_DIGITS = 2

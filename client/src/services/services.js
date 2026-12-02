@@ -659,6 +659,15 @@ export function saveJevDocument(token, id, { rev, data, restoredFrom }) {
   })
 }
 
+export function tryJevGuard(token, id, { set, text }) {
+  return request(`/api/admin/config/jev/documents/${id}/try`, {
+    method: 'POST',
+    token,
+    body: { set, text },
+    errorMessage: 'Failed to try the guard',
+  })
+}
+
 export function getJevVersions(token, id, page) {
   return request(`/api/admin/config/jev/documents/${id}/versions?page=${page}`, {
     token,

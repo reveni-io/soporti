@@ -30,6 +30,9 @@ const countCasesByGuardSince = vi.fn()
 const countSentRepliesByGuardSince = vi.fn()
 vi.mock('../db/legal-cases.js', () => ({ countCasesByGuardSince, countSentRepliesByGuardSince }))
 
+const runJevCheck = vi.fn()
+vi.mock('../jev/check.js', () => ({ runJevCheck }))
+
 const listGuards = vi.fn()
 vi.mock('../guards/registry.js', async importOriginal => ({ ...(await importOriginal()), listGuards }))
 
@@ -51,7 +54,16 @@ const LEGAL_SET = {
   timeoutSeconds: 30,
   dailyLimit: 0,
   maxCharacters: 100_000,
-  questions: [{ id: 'q1', type: 'noul', text: 'The reply promises a refund', flagAt: 60 }],
+  questions: [
+    {
+      id: 'q1',
+      text: 'Does the reply promise a refund?',
+      answers: [
+        { label: 'Yes', flag: true },
+        { label: 'No', flag: false },
+      ],
+    },
+  ],
 }
 
 const LEGAL_GUARD = { id: 'legal', name: 'Legal', questions: 1, setVersion: 3 }
@@ -315,7 +327,7 @@ describe('PUT /api/admin/config/jev/documents/:id', () => {
     expect(options.defaults.set.questions).toEqual([])
     expect(options.plan({ rev: 4, data: { set: { ...LEGAL_SET, minConfidence: 0.7 } } })).toEqual({
       data: { set: LEGAL_SET },
-      change: 'Min confidence 70 → 75',
+      change: 'Not sure below 70 → 75',
       set: { minConfidence: 0.75, questions: LEGAL_SET.questions },
     })
   })
@@ -345,7 +357,10 @@ describe('PUT /api/admin/config/jev/documents/:id', () => {
 
   it.each([
     [{ data: { enabled: true } }, '"rev" must be the version you edited.'],
-    [{ rev: 1, data: { set: { ...LEGAL_SET, minConfidence: 2 } } }, 'Min confidence must be a number from 0 to 100.'],
+    [
+      { rev: 1, data: { set: { ...LEGAL_SET, minConfidence: 2 } } },
+      'The not sure level must be a number from 0 to 100.',
+    ],
   ])('rejects %j', async (body, error) => {
     const res = await request(app).put('/api/admin/config/jev/documents/legal').send(body)
 
@@ -435,7 +450,7 @@ describe('PUT /api/admin/config/jev/documents/:id with only some fields', () => 
 
     const [, options] = saveJevDocument.mock.calls[0]
     expect(options.plan({ rev: 1, data: { set: { ...LEGAL_SET, minConfidence: 2 } } })).toEqual({
-      error: 'Min confidence must be a number from 0 to 100.',
+      error: 'The not sure level must be a number from 0 to 100.',
     })
   })
 
@@ -460,7 +475,7 @@ describe('PUT /api/admin/config/jev/documents/:id restore and checks', () => {
 
     const [, options] = saveJevDocument.mock.calls[0]
     expect(options.plan({ rev: 4, data: { set: { ...LEGAL_SET, minConfidence: 0.7 } } }).change).toBe(
-      'Restored v2; Min confidence 70 → 75'
+      'Restored v2; Not sure below 70 → 75'
     )
   })
 
@@ -535,5 +550,81 @@ describe('Guards in the Jev admin routes', () => {
     await request(app).get('/api/admin/config/jev/documents/jev/versions')
 
     expect(countJevCallsBySetVersion).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/admin/config/jev/documents/:id/try', () => {
+  const ROW = {
+    questionId: 'q1',
+    question: 'Does the reply promise a refund?',
+    answer: 'No',
+    confidence: 0.94,
+    flagged: false,
+    unsure: false,
+  }
+
+  it('checks the text with the set as it is in the editor, saved or not', async () => {
+    runJevCheck.mockResolvedValue({ status: 'answered', setVersion: 3, minConfidence: 0.75, rows: [ROW] })
+
+    const res = await request(app)
+      .post('/api/admin/config/jev/documents/legal/try')
+      .send({ set: { ...LEGAL_SET, model: 'jev-1.2.0' }, text: '  Your order is on its way.  ' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ minConfidence: 0.75, rows: [ROW] })
+    expect(runJevCheck).toHaveBeenCalledTimes(1)
+    expect(runJevCheck).toHaveBeenCalledWith({
+      project: 'legal',
+      state: { content: 'Your order is on its way.' },
+      draftSet: LEGAL_SET,
+    })
+  })
+
+  it.each([
+    [{ text: 'Hi' }, '"set" must be an object.'],
+    [{ set: LEGAL_SET, text: '   ' }, 'Write a text to check.'],
+    [{ set: LEGAL_SET }, 'Write a text to check.'],
+    [{ set: { ...LEGAL_SET, questions: [{ id: 'q1', text: 'Is it late?' }] }, text: 'Hi' }, 'Question 1: A question'],
+  ])('rejects %j without calling Jev', async (body, error) => {
+    const res = await request(app).post('/api/admin/config/jev/documents/legal/try').send(body)
+
+    expect(res.status).toBe(400)
+    expect(res.body.error).toContain(error)
+    expect(runJevCheck).not.toHaveBeenCalled()
+  })
+
+  it('says why Jev could not check it', async () => {
+    runJevCheck.mockResolvedValue({
+      status: 'unavailable',
+      setVersion: 3,
+      model: 'jev-latest',
+      reason: 'No API key saved',
+    })
+
+    const res = await request(app)
+      .post('/api/admin/config/jev/documents/legal/try')
+      .send({ set: LEGAL_SET, text: 'Hi' })
+
+    expect(res.status).toBe(422)
+    expect(res.body).toEqual({ error: 'Could not check it: No API key saved.' })
+  })
+
+  it('does not try an unknown guard', async () => {
+    const res = await request(app).post('/api/admin/config/jev/documents/nope/try').send({ set: LEGAL_SET, text: 'Hi' })
+
+    expect(res.status).toBe(404)
+    expect(runJevCheck).not.toHaveBeenCalled()
+  })
+
+  it('hides an unexpected error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    runJevCheck.mockRejectedValue(new Error('db down'))
+
+    const res = await request(app)
+      .post('/api/admin/config/jev/documents/legal/try')
+      .send({ set: LEGAL_SET, text: 'Hi' })
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to try the guard.' })
   })
 })

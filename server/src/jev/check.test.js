@@ -20,7 +20,22 @@ vi.mock('@openai/agents', () => ({ getCurrentTrace, withGenerationSpan }))
 const { JevApiError } = await import('./client.js')
 const { runJevCheck } = await import('./check.js')
 
-const QUESTION = { id: 'q1', type: 'noul', text: 'The reply promises a refund', flagAt: 60 }
+const QUESTION = {
+  id: 'q1',
+  text: 'Does the reply promise a refund?',
+  answers: [
+    { label: 'Yes', flag: true },
+    { label: 'No', flag: false },
+  ],
+}
+const API_QUESTIONS = {
+  q1: {
+    type: 'choice',
+    instructions: { question: 'Does the reply promise a refund?' },
+    criteria: { Yes: null, No: null },
+  },
+}
+const ANSWERS = { q1: { type: 'choice', choice: 'No', confidence: 0.8 } }
 const SET = {
   minConfidence: 0.75,
   timeoutSeconds: 45,
@@ -49,7 +64,7 @@ describe('runJevCheck', () => {
     const span = { spanData: {} }
     getCurrentTrace.mockReturnValueOnce({ traceId: 'trace_1' })
     withGenerationSpan.mockImplementationOnce(async fn => fn(span))
-    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: { q1: { type: 'noul', noul: 0.1 } } })
+    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: ANSWERS })
 
     const result = await runJevCheck({ project: 'legal', state: STATE })
 
@@ -61,14 +76,12 @@ describe('runJevCheck', () => {
         input: [
           {
             state: STATE,
-            questions: {
-              q1: { type: 'noul', instructions: { question: 'The reply promises a refund' }, criteria: null },
-            },
+            questions: API_QUESTIONS,
           },
         ],
       },
     })
-    expect(span.spanData).toEqual({ model: 'jev-1.14.0', output: [{ answers: { q1: { type: 'noul', noul: 0.1 } } }] })
+    expect(span.spanData).toEqual({ model: 'jev-1.14.0', output: [{ answers: ANSWERS }] })
   })
 
   it('calls Jev without a trace span outside a traced run', async () => {
@@ -81,7 +94,7 @@ describe('runJevCheck', () => {
   })
 
   it('asks the set questions about the state and records the call', async () => {
-    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: { q1: { type: 'noul', noul: 0.1 } } })
+    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: ANSWERS })
 
     const result = await runJevCheck({ project: 'legal', state: STATE })
 
@@ -93,9 +106,9 @@ describe('runJevCheck', () => {
       rows: [
         {
           questionId: 'q1',
-          question: 'The reply promises a refund',
-          answer: '10',
-          confidence: expect.closeTo(0.8),
+          question: 'Does the reply promise a refund?',
+          answer: 'No',
+          confidence: 0.8,
           flagged: false,
           unsure: false,
         },
@@ -106,7 +119,7 @@ describe('runJevCheck', () => {
     expect(askQuestions).toHaveBeenCalledWith({
       model: 'jev-latest',
       state: STATE,
-      questions: { q1: { type: 'noul', instructions: { question: 'The reply promises a refund' }, criteria: null } },
+      questions: API_QUESTIONS,
       timeoutMs: 45_000,
     })
     expect(recordJevCall).toHaveBeenCalledWith({
@@ -138,6 +151,29 @@ describe('runJevCheck', () => {
     })
   })
 
+  it('calls Jev for a set that never warns for low confidence', async () => {
+    mockDocuments({ set: { ...SET, minConfidence: null } })
+    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: { q1: { ...ANSWERS.q1, confidence: 0.3 } } })
+
+    const result = await runJevCheck({ project: 'legal', state: STATE })
+
+    expect(askQuestions).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ status: 'answered', minConfidence: null })
+    expect(result.rows[0]).toMatchObject({ answer: 'No', confidence: 0.3, flagged: false, unsure: false })
+  })
+
+  it('asks the questions of a draft set instead of the saved one, recorded under the saved version', async () => {
+    const draftSet = { ...SET, minConfidence: 0.9, questions: [{ ...QUESTION, text: 'Is a refund promised?' }] }
+    askQuestions.mockResolvedValue({ model: 'jev-1.14.0', answers: ANSWERS })
+
+    const result = await runJevCheck({ project: 'legal', state: STATE, draftSet })
+
+    expect(askQuestions.mock.calls[0][0].questions.q1.instructions).toEqual({ question: 'Is a refund promised?' })
+    expect(result).toMatchObject({ status: 'answered', setVersion: 7, minConfidence: 0.9 })
+    expect(result.rows[0]).toMatchObject({ question: 'Is a refund promised?', answer: 'No', unsure: true })
+    expect(recordJevCall).toHaveBeenCalledWith(expect.objectContaining({ project: 'legal', setVersion: 7 }))
+  })
+
   it('lets unexpected errors through', async () => {
     askQuestions.mockRejectedValue(new Error('boom'))
 
@@ -149,11 +185,6 @@ describe('runJevCheck', () => {
     ['no key is saved', () => isConfigured.mockResolvedValue(false), 'No API key saved'],
     ['the guard was never saved', () => mockDocuments({ set: null }), 'No questions in the set'],
     ['the guard has no questions', () => mockDocuments({ set: { ...SET, questions: [] } }), 'No questions in the set'],
-    [
-      'no min confidence is set',
-      () => mockDocuments({ set: { ...SET, minConfidence: null } }),
-      'No min confidence set',
-    ],
   ])('does not call Jev when %s', async (_case, arrange, reason) => {
     arrange()
 

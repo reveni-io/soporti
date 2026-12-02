@@ -1,10 +1,5 @@
 const GUARD_LABELS = {
-  flag: 'Warn',
-  badge: 'warns',
-  score: 'Warn when the score is at least',
-  badgeAt: 'warns at',
-  help: 'Tick the answers that should raise a warning. A guard never blocks anything: a person has the last word.',
-  versioned: 'questions and min confidence',
+  versioned: 'questions and the not sure level',
 }
 
 export function projectLabels() {

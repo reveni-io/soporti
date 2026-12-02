@@ -13,12 +13,12 @@ const POINTS = [
   {
     icon: 'check',
     title: 'A guard for each job',
-    text: 'Create a guard for anything you want checked, like replies to customers or pull request approvals, each with the questions it must answer and the answers that warn. Every change is versioned, so you know which questions checked what.',
+    text: 'Create a guard for anything you want checked, like replies to customers or pull request approvals. Write its questions and the answers Jev can pick, from a plain Yes / No to any list, and mark each one All good or Warn. Try it with any text before you save, and every change is versioned, so you know which questions checked what.',
   },
   {
     icon: 'shield',
     title: 'Not sure means careful',
-    text: 'Every answer comes back with how sure Jev is. Below the minimum you set, it raises a warning: a guard never lets a guess through quietly.',
+    text: 'Every answer comes back with how sure Jev is. Turn on the not sure warning and pick a level: below it, the answer warns, so a guard never lets a guess through quietly.',
   },
   {
     icon: 'zap',

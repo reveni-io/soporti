@@ -1,35 +1,44 @@
 import { describe, it, expect } from 'vitest'
 import { buildJevQuestions, readJevAnswers } from './questions.js'
 
-const CHOICE = {
+const QUESTION = {
   id: 'q1',
-  type: 'choice',
   text: 'Is the customer asking for something unusual?',
-  instructions: 'Read the customer message.',
-  criteria: '',
   answers: [
-    { label: 'No', criteria: 'A usual request.', flag: false },
-    { label: 'Yes', criteria: '', flag: true },
+    { label: 'No', flag: false },
+    { label: 'Yes', flag: true },
   ],
 }
-const NOUL = { id: 'q2', type: 'noul', text: 'The reply promises a refund', instructions: '', criteria: '', flagAt: 60 }
+const TONE = {
+  id: 'q2',
+  text: 'What tone does the reply have?',
+  answers: [
+    { label: 'Friendly', flag: false },
+    { label: 'Neutral', flag: false },
+    { label: 'Rude', flag: true },
+  ],
+}
 
 describe('buildJevQuestions', () => {
-  it('maps each question to the API shape, keyed by its id, with the question text only', () => {
-    expect(buildJevQuestions([CHOICE, NOUL])).toEqual({
+  it('asks every question as a choice between its answers, keyed by its id', () => {
+    expect(buildJevQuestions([QUESTION, TONE])).toEqual({
       q1: {
         type: 'choice',
         instructions: { question: 'Is the customer asking for something unusual?' },
         criteria: { No: null, Yes: null },
       },
-      q2: { type: 'noul', instructions: { question: 'The reply promises a refund' }, criteria: null },
+      q2: {
+        type: 'choice',
+        instructions: { question: 'What tone does the reply have?' },
+        criteria: { Friendly: null, Neutral: null, Rude: null },
+      },
     })
   })
 })
 
 describe('readJevAnswers', () => {
-  it('reads a choice answer, its confidence and whether it is flagged', () => {
-    const [row] = readJevAnswers([CHOICE], { q1: { type: 'choice', choice: 'Yes', confidence: 0.94 } }, 0.75)
+  it('reads the chosen answer, its confidence and whether it warns', () => {
+    const [row] = readJevAnswers([QUESTION], { q1: { type: 'choice', choice: 'Yes', confidence: 0.94 } }, 0.75)
 
     expect(row).toEqual({
       questionId: 'q1',
@@ -41,31 +50,34 @@ describe('readJevAnswers', () => {
     })
   })
 
-  it('turns a noul probability into a 0-100 score with its confidence', () => {
-    const [high, low] = readJevAnswers(
-      [NOUL, { ...NOUL, id: 'q3', flagAt: null }],
-      { q2: { type: 'noul', noul: 0.9 }, q3: { type: 'noul', noul: 0.55 } },
-      0.75
-    )
+  it('lets a question warn on any of its own answers', () => {
+    const [row] = readJevAnswers([TONE], { q2: { type: 'choice', choice: 'Rude', confidence: 0.9 } }, 0.75)
 
-    expect(high).toMatchObject({ answer: '90', flagged: true, unsure: false })
-    expect(high.confidence).toBeCloseTo(0.8)
-    expect(low).toMatchObject({ answer: '55', flagged: false, unsure: true })
-    expect(low.confidence).toBeCloseTo(0.1)
+    expect(row).toMatchObject({ answer: 'Rude', flagged: true, unsure: false })
   })
 
   it('marks an answer below the min confidence as unsure', () => {
-    const [row] = readJevAnswers([CHOICE], { q1: { type: 'choice', choice: 'No', confidence: 0.64 } }, 0.75)
+    const [row] = readJevAnswers([QUESTION], { q1: { type: 'choice', choice: 'No', confidence: 0.64 } }, 0.75)
 
     expect(row).toMatchObject({ answer: 'No', flagged: false, unsure: true })
   })
 
-  it('treats a missing or malformed answer as unsure', () => {
-    const rows = readJevAnswers([CHOICE, NOUL], { q2: { type: 'noul', noul: 'high' } }, 0)
+  it('never marks an answer as unsure for its confidence when the set has no min confidence', () => {
+    const [row] = readJevAnswers([QUESTION], { q1: { type: 'choice', choice: 'No', confidence: 0.2 } }, null)
 
-    expect(rows.map(({ answer, confidence, flagged, unsure }) => ({ answer, confidence, flagged, unsure }))).toEqual([
-      { answer: null, confidence: 0, flagged: false, unsure: true },
-      { answer: null, confidence: 0, flagged: false, unsure: true },
-    ])
+    expect(row).toMatchObject({ answer: 'No', confidence: 0.2, flagged: false, unsure: false })
+  })
+
+  it('treats a missing or malformed answer as unsure, with or without a min confidence', () => {
+    const answers = { q2: { type: 'choice', choice: 3, confidence: 'high' } }
+
+    for (const minConfidence of [0, null]) {
+      const rows = readJevAnswers([QUESTION, TONE], answers, minConfidence)
+
+      expect(rows.map(({ answer, confidence, flagged, unsure }) => ({ answer, confidence, flagged, unsure }))).toEqual([
+        { answer: null, confidence: 0, flagged: false, unsure: true },
+        { answer: null, confidence: 0, flagged: false, unsure: true },
+      ])
+    }
   })
 })
