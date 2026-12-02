@@ -111,7 +111,7 @@ const SPECIAL_RUNS = new Map([
 
 export function computeNextRun(schedule, from = new Date()) {
   const special = SPECIAL_RUNS.get(schedule.frequency)
-  if (special) return special(schedule, from)
+  if (typeof special === 'function') return special(schedule, from)
 
   const target = targetParts(schedule, from)
   const candidate = toInstant(target, schedule.timezone)
