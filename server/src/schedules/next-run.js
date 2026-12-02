@@ -104,14 +104,14 @@ function computeWeekdaysRun(schedule, from) {
   return toInstant(target, schedule.timezone)
 }
 
-const SPECIAL_RUNS = {
-  [SCHEDULE_ONCE]: computeOnceRun,
-  [SCHEDULE_WEEKDAYS]: computeWeekdaysRun,
-}
+const SPECIAL_RUNS = new Map([
+  [SCHEDULE_ONCE, computeOnceRun],
+  [SCHEDULE_WEEKDAYS, computeWeekdaysRun],
+])
 
 export function computeNextRun(schedule, from = new Date()) {
-  const special = SPECIAL_RUNS[schedule.frequency]
-  if (special) return special(schedule, from)
+  const special = SPECIAL_RUNS.get(schedule.frequency)
+  if (typeof special === 'function') return special(schedule, from)
 
   const target = targetParts(schedule, from)
   const candidate = toInstant(target, schedule.timezone)

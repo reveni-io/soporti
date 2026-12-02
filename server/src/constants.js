@@ -6,15 +6,26 @@ export const SCHEDULE_HOURLY = 'hourly'
 export const SCHEDULE_DAILY = 'daily'
 export const SCHEDULE_WEEKLY = 'weekly'
 export const SCHEDULE_MONTHLY = 'monthly'
-export const SCHEDULE_FREQUENCIES = [SCHEDULE_HOURLY, SCHEDULE_DAILY, SCHEDULE_WEEKLY, SCHEDULE_MONTHLY]
-export const SCHEDULE_MONTH_DAY_MAX = 28
-export const SCHEDULE_QUESTION_MAX_LENGTH = 150_000
-export const SCHEDULE_STATUS_OK = 'ok'
-export const SCHEDULE_STATUS_ERROR = 'error'
-export const MAX_SCHEDULES_PER_USER = 20
 export const SCHEDULE_WEEKDAYS = 'weekdays'
 export const SCHEDULE_ONCE = 'once'
-export const ROUTINE_FREQUENCIES = [...SCHEDULE_FREQUENCIES, SCHEDULE_WEEKDAYS, SCHEDULE_ONCE]
+export const SCHEDULE_FREQUENCIES = [
+  SCHEDULE_HOURLY,
+  SCHEDULE_DAILY,
+  SCHEDULE_WEEKDAYS,
+  SCHEDULE_WEEKLY,
+  SCHEDULE_MONTHLY,
+]
+export const SCHEDULE_MONTH_DAY_MAX = 28
+export const SCHEDULE_QUESTION_MAX_LENGTH = 150_000
+export const SCHEDULE_TITLE_MAX_LENGTH = 80
+export const SCHEDULE_STATUS_OK = 'ok'
+export const SCHEDULE_STATUS_ERROR = 'error'
+export const SCHEDULE_ERROR_MAX_LENGTH = 500
+export const MAX_SCHEDULES_PER_USER = 20
+export const SCHEDULE_RUNS_LIMIT = 20
+export const LLM_NOT_CONFIGURED_ERROR =
+  'The assistant is not configured yet. Ask an admin to set it up in /admin (LLM section).'
+export const ROUTINE_FREQUENCIES = [...SCHEDULE_FREQUENCIES, SCHEDULE_ONCE]
 
 export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10

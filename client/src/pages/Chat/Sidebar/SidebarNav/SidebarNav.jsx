@@ -9,13 +9,7 @@ function navLinkClassName({ isActive }) {
   return isActive ? 'sidebar-nav__item sidebar-nav__item--active' : 'sidebar-nav__item'
 }
 
-export default function SidebarNav({
-  isVideoGenerating,
-  hasUnreadBots = false,
-  onOpenArtifacts,
-  onOpenSchedules,
-  onNavigate,
-}) {
+export default function SidebarNav({ isVideoGenerating, hasUnreadBots = false, onOpenArtifacts, onNavigate }) {
   return (
     <nav className="sidebar-nav" aria-label="Workspace">
       <NavLink className={navLinkClassName} to={ROUTES.BOTS} onClick={onNavigate}>
@@ -36,10 +30,10 @@ export default function SidebarNav({
         Videos
         {isVideoGenerating && <span className="sidebar-nav__live" role="img" aria-label="A video is being generated" />}
       </Link>
-      <button type="button" className="sidebar-nav__item" onClick={onOpenSchedules}>
+      <NavLink className={navLinkClassName} to={ROUTES.SCHEDULES} onClick={onNavigate}>
         <Icon name="clock" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
         Scheduled queries
-      </button>
+      </NavLink>
     </nav>
   )
 }

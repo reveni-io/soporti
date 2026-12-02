@@ -2,7 +2,7 @@ import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
 import ModalFrame from '../../../common/ModalFrame/ModalFrame.jsx'
 import { SCHEDULE_STATUS_ERROR } from '../../../constants.js'
 import { useBotRoutines } from '../hooks/useBotRoutines/useBotRoutines.js'
-import { describeSchedule, formatRunTime } from '../SchedulesModal/describe-schedule.js'
+import { describeSchedule, formatRunTime } from '../describe-schedule.js'
 import './RoutinesModal.css'
 
 const EMPTY_TEXT =

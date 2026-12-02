@@ -59,6 +59,53 @@ describe('useChatView', () => {
     expect(result.current.location.pathname).toBe('/chat')
   })
 
+  it('reads the scheduled queries list without any schedule open', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/schedules') })
+
+    expect(result.current.isSchedulesView).toBe(true)
+    expect(result.current.isChatView).toBe(false)
+    expect(result.current.isNewSchedule).toBe(false)
+    expect(result.current.scheduleId).toBeNull()
+  })
+
+  it('reads the scheduled query the view is about', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/schedules/12') })
+
+    expect(result.current.isSchedulesView).toBe(true)
+    expect(result.current.scheduleId).toBe(12)
+  })
+
+  it('reads the creation of a scheduled query as no schedule id', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/schedules/new') })
+
+    expect(result.current.isSchedulesView).toBe(true)
+    expect(result.current.isNewSchedule).toBe(true)
+    expect(result.current.scheduleId).toBeNull()
+  })
+
+  it('navigates between the scheduled queries, a new one and an existing one', () => {
+    const { result } = renderHook(() => useViewWithLocation(), { wrapper: routerAt('/chat') })
+
+    act(() => result.current.view.showNewSchedule())
+    expect(result.current.location.pathname).toBe('/schedules/new')
+
+    act(() => result.current.view.showSchedule(5))
+    expect(result.current.location.pathname).toBe('/schedules/5')
+
+    act(() => result.current.view.showSchedules())
+    expect(result.current.location.pathname).toBe('/schedules')
+  })
+
+  it('remembers that a scheduled query was just created only on the page it lands on', () => {
+    const { result } = renderHook(() => useViewWithLocation(), { wrapper: routerAt('/schedules/new') })
+
+    act(() => result.current.view.showSchedule(5, { isJustCreated: true }))
+    expect(result.current.view.isJustCreated).toBe(true)
+
+    act(() => result.current.view.showSchedule(6))
+    expect(result.current.view.isJustCreated).toBe(false)
+  })
+
   it('stays on the chat when it is already shown', () => {
     const { result } = renderHook(() => useViewWithLocation(), { wrapper: routerAt('/chat?q=refunds') })
 

@@ -48,6 +48,28 @@ describe('useSchedules', () => {
     await waitFor(() => expect(result.current.error).toBe('Failed to load the scheduled queries'))
   })
 
+  it('polls while a schedule is running and stops once it finished', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockList([{ id: 1, running: true }]))
+      .mockResolvedValueOnce(mockList([{ id: 1, running: false }]))
+
+    const { result } = renderHook(() => useSchedules('tok', vi.fn()))
+    await waitFor(() => expect(result.current.schedules).toEqual([{ id: 1, running: true }]))
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000)
+    })
+    expect(result.current.schedules).toEqual([{ id: 1, running: false }])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000)
+    })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
   it('refetches on reload', async () => {
     global.fetch = vi
       .fn()

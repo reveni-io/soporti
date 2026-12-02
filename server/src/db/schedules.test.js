@@ -61,12 +61,15 @@ const { schedules } = await import('./schema.js')
 
 const {
   listSchedules,
+  getSchedule,
   countSchedules,
   createSchedule,
   updateSchedule,
+  setSchedulePaused,
   deleteSchedule,
   claimDueSchedules,
   markScheduleRun,
+  markManualScheduleRun,
 } = await import('./schedules.js')
 
 const SCHEDULE_INPUT = {
@@ -104,6 +107,28 @@ describe('listSchedules', () => {
 
     const select = calls.find(call => call.op === 'select')
     expect(select.steps.where.preds).toEqual([{ op: 'eq', col: schedules.userId, val: 7 }, OWN_SCHEDULES_ONLY])
+  })
+})
+
+describe('getSchedule', () => {
+  it('returns the scheduled query of the user', async () => {
+    const row = { id: 1, userId: 7, question: 'Failed payments' }
+    queue = [[row]]
+
+    expect(await getSchedule(1, 7)).toEqual(row)
+    const select = calls.find(call => call.op === 'select')
+    expect(select.steps.where.preds).toEqual([
+      { op: 'eq', col: schedules.id, val: 1 },
+      { op: 'eq', col: schedules.userId, val: 7 },
+      OWN_SCHEDULES_ONLY,
+    ])
+    expect(select.steps.limit).toBe(1)
+  })
+
+  it('returns null when the schedule does not exist or is not owned', async () => {
+    queue = [[]]
+
+    expect(await getSchedule(1, 7)).toBeNull()
   })
 })
 
@@ -173,6 +198,27 @@ describe('updateSchedule', () => {
       { op: 'eq', col: schedules.userId, val: 7 },
       OWN_SCHEDULES_ONLY,
     ])
+  })
+})
+
+describe('setSchedulePaused', () => {
+  it('stores the paused flag and the next run of the scheduled query of the user', async () => {
+    const nextRunAt = new Date('2026-07-28T07:00:00Z')
+    queue = [[{ id: 1, paused: true, nextRunAt }]]
+
+    const schedule = await setSchedulePaused(1, 7, { paused: true, nextRunAt })
+
+    expect(schedule).toEqual({ id: 1, paused: true, nextRunAt })
+    const update = calls.find(call => call.op === 'update')
+    expect(update.steps.set).toMatchObject({ paused: true, nextRunAt })
+    expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
+    expect(update.steps.where.preds).toContainEqual(OWN_SCHEDULES_ONLY)
+  })
+
+  it('returns null when the schedule does not exist or is not owned', async () => {
+    queue = [[]]
+
+    expect(await setSchedulePaused(1, 7, { paused: false, nextRunAt: new Date() })).toBeNull()
   })
 })
 
@@ -288,5 +334,28 @@ describe('markScheduleRun', () => {
 
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject({ lastStatus: 'error', lastError: 'boom' })
+  })
+})
+
+describe('markManualScheduleRun', () => {
+  it('stores the outcome and stamps the run time without touching the next run', async () => {
+    queue = [[]]
+
+    await markManualScheduleRun(1, { status: 'error', error: 'boom' })
+
+    const update = calls.find(call => call.op === 'update')
+    expect(update.steps.set).toMatchObject({ lastStatus: 'error', lastError: 'boom' })
+    expect(update.steps.set.lastRunAt).toBeInstanceOf(Date)
+    expect(update.steps.set).not.toHaveProperty('nextRunAt')
+    expect(update.steps.where).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+  })
+
+  it('clears the previous error after a successful run', async () => {
+    queue = [[]]
+
+    await markManualScheduleRun(1, { status: 'ok' })
+
+    const update = calls.find(call => call.op === 'update')
+    expect(update.steps.set).toMatchObject({ lastStatus: 'ok', lastError: null })
   })
 })

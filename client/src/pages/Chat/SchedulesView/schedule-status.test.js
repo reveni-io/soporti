@@ -1,0 +1,22 @@
+import { describe, it, expect } from 'vitest'
+import { describeRow, scheduleStatus } from './schedule-status.js'
+
+const DAILY = { frequency: 'daily', hour: 9, minute: 0, paused: false, running: false, lastStatus: 'ok' }
+
+describe('scheduleStatus', () => {
+  it('ranks a running schedule first, then a paused one, then a failing one', () => {
+    expect(scheduleStatus({ ...DAILY, running: true, paused: true })).toBe('running')
+    expect(scheduleStatus({ ...DAILY, paused: true, lastStatus: 'error' })).toBe('paused')
+    expect(scheduleStatus({ ...DAILY, lastStatus: 'error' })).toBe('failing')
+    expect(scheduleStatus(DAILY)).toBe('active')
+  })
+})
+
+describe('describeRow', () => {
+  it('describes the cadence and says why a schedule needs a look', () => {
+    expect(describeRow(DAILY)).toBe('Daily at 09:00')
+    expect(describeRow({ ...DAILY, paused: true })).toBe('Paused · Daily at 09:00')
+    expect(describeRow({ ...DAILY, lastStatus: 'error' })).toBe('Last run failed · Daily at 09:00')
+    expect(describeRow({ ...DAILY, running: true })).toBe('Running now…')
+  })
+})

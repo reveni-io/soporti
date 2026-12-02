@@ -105,6 +105,8 @@
   --sidebar-width: 17.5rem;
   --sidebar-list-min-height: 14rem;
   --bots-panel-width: 17rem;
+  --schedules-panel-width: 20rem;
+  --schedule-editor-width: 46rem;
   --sidebar-drawer-width: min(22rem, 88vw);
   --topbar-height: 3.5rem;
   --touch-target: 2.75rem;
@@ -263,7 +265,9 @@
   padding: 0;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   width: 100%;
 }

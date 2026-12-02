@@ -6,8 +6,11 @@ describe('ScheduleDemo', () => {
   it('shows today’s run posted to the channel when there is no IntersectionObserver', () => {
     render(<ScheduleDemo />)
 
-    expect(screen.getByText(/every morning at 9, summarize the new sentry issues/i)).toBeInTheDocument()
-    expect(screen.getByText('Daily · 09:00 Europe/Madrid')).toBeInTheDocument()
+    expect(screen.getByText('Morning Sentry digest')).toBeInTheDocument()
+    expect(screen.getByText(/every weekday at 9, summarize the new sentry issues/i)).toBeInTheDocument()
+    expect(screen.getByText('Every weekday · 09:00 Europe/Madrid')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.getByText('Run now')).toBeInTheDocument()
     expect(screen.getByText('Posted to #support · 2 new issues')).toBeInTheDocument()
     expect(screen.getByText('2 new Sentry issues since yesterday')).toBeInTheDocument()
     expect(screen.getByText('Posted to #support · nothing new')).toBeInTheDocument()
@@ -64,9 +67,11 @@ describe('ScheduleDemo', () => {
 
       await advance(1800)
       expect(screen.getByText('Running now…')).toBeInTheDocument()
+      expect(screen.getByText('Running…')).toBeInTheDocument()
 
       await advance(2200)
       expect(screen.getByText('2 new Sentry issues since yesterday')).toBeInTheDocument()
+      expect(screen.getByText('Run now')).toBeInTheDocument()
       expect(screen.getByText('Posted')).toBeInTheDocument()
 
       await advance(5000)

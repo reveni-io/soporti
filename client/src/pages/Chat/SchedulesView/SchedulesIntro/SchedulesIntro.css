@@ -1,0 +1,52 @@
+.schedules-intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp3);
+  min-width: 0;
+  height: 100%;
+  padding: var(--sp6);
+  overflow-y: auto;
+  background-color: var(--bg-app);
+  text-align: center;
+}
+
+.schedules-intro__icon {
+  color: var(--accent-strong);
+}
+
+.schedules-intro__title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-2xl);
+  color: var(--text-primary);
+}
+
+.schedules-intro__title--large {
+  font-size: var(--fs-display-sm);
+}
+
+.schedules-intro__text {
+  max-width: 34rem;
+  font-size: var(--fs-base);
+  line-height: 1.375rem;
+  color: var(--text-secondary);
+}
+
+.schedules-intro__examples-label {
+  margin-top: var(--sp6);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.schedules-intro--empty .schedule-examples {
+  max-width: 48rem;
+}
+
+@media (max-width: 768px) {
+  .schedules-intro {
+    display: none;
+  }
+}

@@ -1,35 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSchedules, isUnauthorized } from '../../../../services/services.js'
+import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
+import { getSchedules } from '../../../../services/services.js'
 
-export function useSchedules(token, onUnauthorized) {
-  const [schedules, setSchedules] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const onUnauthorizedRef = useRef(onUnauthorized)
-  onUnauthorizedRef.current = onUnauthorized
+const RUNNING_POLL_INTERVAL_MS = 4_000
+const NO_SCHEDULES = []
 
-  const reload = useCallback(async () => {
-    if (!token) return
+function hasRunningSchedule(data) {
+  return (data.schedules ?? NO_SCHEDULES).some(schedule => schedule.running)
+}
 
-    setLoading(true)
-    try {
-      const data = await getSchedules(token)
-      setSchedules(data.schedules || [])
-      setError(null)
-    } catch (err) {
-      if (isUnauthorized(err)) {
-        onUnauthorizedRef.current?.()
-        return
-      }
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [token])
+export function useSchedules(token, onLogout) {
+  const { data, loading, error, reload } = usePolledResource(getSchedules, {
+    token,
+    intervalMs: RUNNING_POLL_INTERVAL_MS,
+    shouldPoll: hasRunningSchedule,
+    onLogout,
+  })
 
-  useEffect(() => {
-    reload()
-  }, [reload])
-
-  return { schedules, loading, error, reload }
+  return { schedules: data?.schedules ?? NO_SCHEDULES, loading, error, reload }
 }

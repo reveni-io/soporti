@@ -1,0 +1,117 @@
+.schedule-runs__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp2) var(--sp3);
+}
+
+.schedule-runs__hint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.schedule-runs__status {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}
+
+.schedule-runs__list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.schedule-runs__item,
+.schedule-runs__running {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  width: 100%;
+  padding: var(--sp3) var(--sp2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.schedule-runs__item {
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.schedule-runs__item:hover {
+  background-color: var(--bg-subtle);
+}
+
+.schedule-runs__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.schedule-runs__ok {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sp6);
+  height: var(--sp6);
+  border-radius: var(--radius-pill);
+  background-color: var(--success-bg);
+  color: var(--accent-strong);
+}
+
+.schedule-runs__spinner {
+  flex: none;
+  width: var(--sp6);
+  height: var(--sp6);
+  border: 2px solid var(--accent-strong);
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: schedule-runs-spin 0.9s linear infinite;
+}
+
+.schedule-runs__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.schedule-runs__excerpt {
+  overflow: hidden;
+  font-weight: 500;
+  font-size: var(--fs-base);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+
+.schedule-runs__when {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.schedule-runs__open {
+  flex: none;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--accent-strong);
+}
+
+@keyframes schedule-runs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-runs__item {
+    transition: none;
+  }
+
+  .schedule-runs__spinner {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeSchedule, describeSources, formatRunTime } from './describe-schedule.js'
+import { describeSchedule, formatClock, formatRunTime } from './describe-schedule.js'
 
 describe('describeSchedule', () => {
   it('describes an hourly schedule by its minute', () => {
@@ -31,18 +31,9 @@ describe('describeSchedule', () => {
   })
 })
 
-describe('describeSources', () => {
-  it('names the yolo selection', () => {
-    expect(describeSources(['yolo'])).toBe('YOLO (auto)')
-  })
-
-  it('lists the selected sources', () => {
-    expect(describeSources(['reveni-io/soporti', 'integration:notion'])).toBe('reveni-io/soporti, integration:notion')
-  })
-
-  it('reports an empty selection', () => {
-    expect(describeSources([])).toBe('no sources')
-    expect(describeSources(undefined)).toBe('no sources')
+describe('formatClock', () => {
+  it('pads the hour and the minute', () => {
+    expect(formatClock(7, 5)).toBe('07:05')
   })
 })
 

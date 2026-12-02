@@ -19,7 +19,6 @@ export default function Sidebar({
   onSelectProfile,
   onNewChat,
   onLogout,
-  onOpenSchedules,
   onOpenArtifacts,
   onOpenSettings,
   onLoadConversation,
@@ -79,7 +78,6 @@ export default function Sidebar({
             hasUnreadBots={hasUnreadBots}
             onNavigate={onClose}
             onOpenArtifacts={onOpenArtifacts}
-            onOpenSchedules={onOpenSchedules}
           />
 
           <ConversationList

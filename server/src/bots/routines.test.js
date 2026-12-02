@@ -69,7 +69,7 @@ describe('parseRoutineInput', () => {
 
   it('rejects an unknown frequency', () => {
     expect(parse({ frequency: 'yearly' }).error).toBe(
-      'Frequency must be one of: hourly, daily, weekly, monthly, weekdays, once.'
+      'Frequency must be one of: hourly, daily, weekdays, weekly, monthly, once.'
     )
   })
 

@@ -1,22 +1,28 @@
-import { generatePath, useMatch, useNavigate } from 'react-router-dom'
+import { generatePath, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
 
-const BOT_ID_RE = /^\d{1,9}$/
+const ID_RE = /^\d{1,9}$/
 
-function parseBotId(match) {
-  if (!match || !BOT_ID_RE.test(match.params.botId)) return null
+function parseId(match, param) {
+  if (!match || !ID_RE.test(match.params[param])) return null
 
-  return Number(match.params.botId)
+  return Number(match.params[param])
 }
 
 export function useChatView() {
   const navigate = useNavigate()
+  const location = useLocation()
   const botMatch = useMatch(ROUTES.BOT)
   const botsMatch = useMatch(ROUTES.BOTS)
+  const schedulesMatch = useMatch(ROUTES.SCHEDULES)
+  const newScheduleMatch = useMatch(ROUTES.SCHEDULE_NEW)
+  const scheduleMatch = useMatch(ROUTES.SCHEDULE)
 
   const isBotView = Boolean(botMatch)
   const isBotsView = Boolean(botsMatch)
-  const isChatView = !isBotView && !isBotsView
+  const isNewSchedule = Boolean(newScheduleMatch)
+  const isSchedulesView = Boolean(schedulesMatch || scheduleMatch)
+  const isChatView = !isBotView && !isBotsView && !isSchedulesView
 
   function showChat() {
     if (!isChatView) navigate(ROUTES.CHAT)
@@ -30,5 +36,34 @@ export function useChatView() {
     navigate(generatePath(ROUTES.BOT, { botId: String(id) }))
   }
 
-  return { isChatView, isBotsView, isBotView, botId: parseBotId(botMatch), showChat, showBots, showBot }
+  function showSchedules() {
+    navigate(ROUTES.SCHEDULES)
+  }
+
+  function showSchedule(id, { isJustCreated = false } = {}) {
+    navigate(generatePath(ROUTES.SCHEDULE, { scheduleId: String(id) }), {
+      state: isJustCreated ? { isJustCreated } : null,
+    })
+  }
+
+  function showNewSchedule() {
+    navigate(ROUTES.SCHEDULE_NEW)
+  }
+
+  return {
+    isChatView,
+    isBotsView,
+    isBotView,
+    isSchedulesView,
+    isNewSchedule,
+    botId: parseId(botMatch, 'botId'),
+    scheduleId: isNewSchedule ? null : parseId(scheduleMatch, 'scheduleId'),
+    isJustCreated: Boolean(location.state?.isJustCreated),
+    showChat,
+    showBots,
+    showBot,
+    showSchedules,
+    showSchedule,
+    showNewSchedule,
+  }
 }

@@ -8,6 +8,12 @@ describe('pageKey', () => {
     expect(pageKey('/bots/7')).toBe('chat')
   })
 
+  it('keeps the scheduled queries on the chat page, so switching between them keeps the sidebar', () => {
+    expect(pageKey('/schedules')).toBe('chat')
+    expect(pageKey('/schedules/new')).toBe('chat')
+    expect(pageKey('/schedules/3')).toBe('chat')
+  })
+
   it('keeps every analytics dashboard on the same page', () => {
     expect(pageKey('/analytics')).toBe('analytics')
     expect(pageKey('/analytics/0b9c7f5e-6a1d-4c2b-9e8f-3a4b5c6d7e8f')).toBe('analytics')

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSnippet, toContainsPattern } from './conversation-search.js'
+import { buildExcerpt, buildSnippet, toContainsPattern } from './conversation-search.js'
 
 describe('toContainsPattern', () => {
   it('wraps the query so it matches anywhere in the text', () => {
@@ -45,5 +45,43 @@ describe('buildSnippet', () => {
     const snippet = buildSnippet(`refund  window ${'b'.repeat(100)}`, 'refund  window')
 
     expect(snippet.startsWith('refund window')).toBe(true)
+  })
+})
+
+describe('buildExcerpt', () => {
+  it('flattens the first text part into plain text without markdown', () => {
+    const parts = [
+      { type: 'guard', verdict: 'pass' },
+      { type: 'text', content: '> **12** failed at [Acme](https://acme.test)\n- `card_declined` was the top code' },
+    ]
+
+    expect(buildExcerpt(parts)).toBe('12 failed at Acme card_declined was the top code')
+  })
+
+  it('skips the headings so the excerpt starts with the answer itself', () => {
+    const parts = [
+      {
+        type: 'text',
+        content: '## Failed payments, last 24 hours\n\n12 merchants had failures.\n### By code\nMostly declines.',
+      },
+    ]
+
+    expect(buildExcerpt(parts)).toBe('12 merchants had failures. Mostly declines.')
+  })
+
+  it('keeps the headings when the answer has nothing else', () => {
+    expect(buildExcerpt([{ type: 'text', content: '# All clear' }])).toBe('All clear')
+  })
+
+  it('cuts a long answer and marks the cut', () => {
+    const excerpt = buildExcerpt([{ type: 'text', content: 'word '.repeat(60) }])
+
+    expect(excerpt).toHaveLength(160)
+    expect(excerpt.endsWith('word…')).toBe(true)
+  })
+
+  it('returns null when there is no text to show', () => {
+    expect(buildExcerpt([{ type: 'text', content: '   ' }])).toBeNull()
+    expect(buildExcerpt(undefined)).toBeNull()
   })
 })
