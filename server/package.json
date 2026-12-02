@@ -56,8 +56,8 @@
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^4.0.18",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^10.13.0",
-    "eslint-plugin-sonarjs": "^4.2.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "globals": "^17.13.0",
     "supertest": "^7.3.1",
     "vitest": "^4.0.18"
