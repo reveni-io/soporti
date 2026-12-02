@@ -8,7 +8,7 @@ import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
-import { computeNextRun } from '../schedules/next-run.js'
+import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 
 const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
@@ -94,10 +94,6 @@ async function storeGreeting(conversationStore, bot, userId) {
 
 function routineScope(req) {
   return { botId: req.botId, userId: req.user.id }
-}
-
-function resumedRunAt(routine, paused) {
-  return paused ? routine.nextRunAt : computeNextRun(routine)
 }
 
 export default function botsRoute(conversationStore) {
@@ -192,8 +188,8 @@ export default function botsRoute(conversationStore) {
   })
 
   router.patch('/:id/routines/:routineId', async (req, res) => {
-    const { paused } = req.body ?? {}
-    if (typeof paused !== 'boolean') return res.status(400).json({ error: 'Paused must be true or false.' })
+    const { error, value: paused } = parsePaused(req.body)
+    if (error) return res.status(400).json({ error })
 
     try {
       const routine = await getRoutine(req.routineId, routineScope(req))

@@ -10,8 +10,9 @@ const STAGE_RUNNING = 1
 const STAGE_POSTED = 2
 const VIEW_THRESHOLD = 0.3
 
-const QUESTION = 'Every morning at 9, summarize the new Sentry issues in #support'
-const SETTINGS = ['Daily · 09:00 Europe/Madrid', 'Tech profile', 'Sentry']
+const NAME = 'Morning Sentry digest'
+const QUESTION = 'Every weekday at 9, summarize the new Sentry issues in #support'
+const SETTINGS = ['Every weekday · 09:00 Europe/Madrid', 'Tech profile', 'Sentry']
 const PAST_RUNS = [
   { when: 'Yesterday 09:00', result: 'Posted to #support · 1 new issue' },
   { when: 'Mon 09:00', result: 'Posted to #support · nothing new' },
@@ -21,6 +22,7 @@ const POST = {
   items: ['CHECKOUT-482 · 212 events · gift card carts', 'REFUNDS-212 · 48 events · missing currency'],
 }
 const ICON_SIZE = 12
+const RUN_ICON_SIZE = 10
 
 const playSchedule = frameLoop([
   { frame: STAGE_WAITING, ms: 1800 },
@@ -47,6 +49,19 @@ export default function ScheduleDemo() {
       <PreviewWindow title="Scheduled queries" badge={stage === STAGE_POSTED ? 'Posted' : null}>
         <div className="lp-schedule-demo__body">
           <div className="lp-schedule-demo__query">
+            <div className="lp-schedule-demo__toolbar">
+              <strong className="lp-schedule-demo__name">{NAME}</strong>
+              <span className="lp-schedule-demo__switch">
+                <span className="lp-schedule-demo__track">
+                  <span className="lp-schedule-demo__knob" />
+                </span>
+                Active
+              </span>
+              <span className="lp-schedule-demo__run-now">
+                <Icon name="play" size={RUN_ICON_SIZE} />
+                {stage === STAGE_RUNNING ? 'Running…' : 'Run now'}
+              </span>
+            </div>
             <p className="lp-schedule-demo__question">{QUESTION}</p>
             <div className="lp-schedule-demo__settings">
               {SETTINGS.map(setting => (

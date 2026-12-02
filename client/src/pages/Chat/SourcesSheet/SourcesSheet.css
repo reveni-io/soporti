@@ -4,9 +4,7 @@
   gap: var(--sp2);
   padding: var(--sp5) 0 var(--sp4);
   overflow: hidden;
-  background:
-    radial-gradient(140% 40% at 0% 0%, var(--sidebar-glow), transparent 70%),
-    var(--bg-sidebar);
+  background: radial-gradient(140% 40% at 0% 0%, var(--sidebar-glow), transparent 70%), var(--bg-sidebar);
   border-color: var(--sidebar-border);
   color: var(--sidebar-text-soft);
 }

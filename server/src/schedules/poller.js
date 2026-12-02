@@ -1,13 +1,13 @@
-import { SCHEDULE_STATUS_ERROR, SCHEDULE_STATUS_OK } from '../constants.js'
+import { SCHEDULE_ERROR_MAX_LENGTH, SCHEDULE_STATUS_ERROR, SCHEDULE_STATUS_OK } from '../constants.js'
 import { claimDueSchedules, markScheduleRun } from '../db/schedules.js'
 import { isConfigured } from '../llm/model.js'
 import { computeNextRun } from './next-run.js'
 import { runSchedule } from './runner.js'
+import { trackScheduleRun } from './run-tracker.js'
 import { runBotRoutine } from '../bots/routine-runner.js'
 
 const POLL_INTERVAL_MS = 60_000
 const MAX_RUNS_PER_TICK = 5
-const MAX_STORED_ERROR_LENGTH = 500
 
 function log(icon, ...args) {
   const timestamp = new Date().toISOString().slice(11, 23)
@@ -39,14 +39,14 @@ export async function runPollOnce(conversationStore) {
   for (const schedule of due) {
     try {
       log('🚀', `Running schedule ${schedule.id}: "${schedule.question.slice(0, 80)}"`)
-      await runDueSchedule(schedule, conversationStore)
+      await trackScheduleRun(schedule.id, () => runDueSchedule(schedule, conversationStore))
       await markScheduleRun(schedule.id, { status: SCHEDULE_STATUS_OK })
       ran++
     } catch (err) {
       console.error(`[schedules] Failed to run schedule ${schedule.id}:`, err)
       await markScheduleRun(schedule.id, {
         status: SCHEDULE_STATUS_ERROR,
-        error: err.message.slice(0, MAX_STORED_ERROR_LENGTH),
+        error: err.message.slice(0, SCHEDULE_ERROR_MAX_LENGTH),
       }).catch(markErr => console.error('[schedules] Failed to store the run error:', markErr.message))
     }
   }

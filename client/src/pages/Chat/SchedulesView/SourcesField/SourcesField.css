@@ -1,0 +1,47 @@
+.sources-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp3);
+}
+
+.sources-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp2);
+  list-style: none;
+}
+
+.sources-field__chip {
+  max-width: 100%;
+  padding-right: var(--sp1);
+  color: var(--text-primary);
+}
+
+.sources-field__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sp6);
+  height: var(--sp6);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sources-field__remove:hover {
+  background-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.sources-field__remove:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sources-field__empty {
+  font-size: var(--fs-md);
+  color: var(--warning-text);
+}

@@ -4,6 +4,7 @@ import { useArtifacts } from './hooks/useArtifacts/useArtifacts.js'
 import { useBots } from './hooks/useBots/useBots.js'
 import { useChatView } from './hooks/useChatView/useChatView.js'
 import { useOpenBot } from './hooks/useOpenBot/useOpenBot.js'
+import { useScheduleDrafts } from './hooks/useScheduleDrafts/useScheduleDrafts.js'
 import { useConversationLink } from './hooks/useConversationLink/useConversationLink.js'
 import { useLinkParam } from './hooks/useLinkParam/useLinkParam.js'
 import { useAppBadge } from './hooks/useAppBadge/useAppBadge.js'
@@ -21,7 +22,7 @@ import Login from '../../common/Login/Login.jsx'
 import ScreenTransition from '../../common/ScreenTransition/ScreenTransition.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
 import SettingsModal from './SettingsModal/SettingsModal.jsx'
-import SchedulesModal from './SchedulesModal/SchedulesModal.jsx'
+import SchedulesView from './SchedulesView/SchedulesView.jsx'
 import ArtifactsModal from './ArtifactsModal/ArtifactsModal.jsx'
 import BotsPanel from './BotsPanel/BotsPanel.jsx'
 import BotsIntro from './BotsIntro/BotsIntro.jsx'
@@ -30,6 +31,7 @@ import BotFormModal from './BotFormModal/BotFormModal.jsx'
 import RoutinesModal from './RoutinesModal/RoutinesModal.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import { summarizeSources } from './source-summary.js'
+import { toggleSourceSelection } from './source-selection.js'
 import { DEFAULT_PROFILE, SHARED_PARAM, YOLO_SOURCE } from '../../constants.js'
 import { absoluteAppUrl, createShare, getIntegrations } from '../../services/services.js'
 import './Chat.css'
@@ -58,7 +60,6 @@ export default function Chat({ initialQuestion = '' }) {
   )
   const [conversationShareUrl, setConversationShareUrl] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [schedulesOpen, setSchedulesOpen] = useState(false)
   const [artifactsOpen, setArtifactsOpen] = useState(false)
   const [botForm, setBotForm] = useState(null)
   const [routinesOpen, setRoutinesOpen] = useState(false)
@@ -75,6 +76,7 @@ export default function Chat({ initialQuestion = '' }) {
   } = useAuth()
   const authMethods = useAuthMethods()
   const view = useChatView()
+  const scheduleDrafts = useScheduleDrafts()
   const bots = useBots(token, logout)
   const bot = bots.bots.find(candidate => candidate.id === view.botId) ?? null
   const skills = useSkills(token, logout)
@@ -132,13 +134,7 @@ export default function Chat({ initialQuestion = '' }) {
   }
 
   function toggleSource(sourceId) {
-    setSelectedSources(prev => {
-      if (sourceId === YOLO_SOURCE) {
-        return prev.includes(YOLO_SOURCE) ? prev.filter(s => s !== YOLO_SOURCE) : [YOLO_SOURCE]
-      }
-      const withoutYolo = prev.filter(s => s !== YOLO_SOURCE)
-      return withoutYolo.includes(sourceId) ? withoutYolo.filter(s => s !== sourceId) : [...withoutYolo, sourceId]
-    })
+    setSelectedSources(prev => toggleSourceSelection(prev, sourceId))
   }
 
   function handleProfileChange(profile) {
@@ -223,7 +219,6 @@ export default function Chat({ initialQuestion = '' }) {
         onSelectProfile={handleProfileChange}
         onNewChat={handleNewChat}
         onLogout={logout}
-        onOpenSchedules={() => handleOpenFromSidebar(setSchedulesOpen)}
         onOpenArtifacts={() => handleOpenFromSidebar(setArtifactsOpen)}
         onOpenSettings={() => handleOpenFromSidebar(setSettingsOpen)}
         onLoadConversation={handleLoadConversation}
@@ -241,7 +236,22 @@ export default function Chat({ initialQuestion = '' }) {
         onClose={() => setSidebarOpen(false)}
         onCollapse={() => handleSidebarCollapsed(true)}
       />
-      {!view.isChatView && (
+      {view.isSchedulesView && (
+        <SchedulesView
+          token={token}
+          onLogout={logout}
+          view={view}
+          drafts={scheduleDrafts}
+          integrations={integrations}
+          repos={repos}
+          defaultProfile={selectedProfile}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          onExpandSidebar={() => handleSidebarCollapsed(false)}
+          onOpenConversation={handleLoadConversation}
+        />
+      )}
+      {(view.isBotsView || view.isBotView) && (
         <ScreenTransition>
           <BotsPanel
             bots={bots.bots}
@@ -347,15 +357,6 @@ export default function Chat({ initialQuestion = '' }) {
           onClose={() => setArtifactsOpen(false)}
           onLogout={logout}
           onDeleted={handleArtifactDeleted}
-        />
-      )}
-      {schedulesOpen && (
-        <SchedulesModal
-          token={token}
-          onClose={() => setSchedulesOpen(false)}
-          onLogout={logout}
-          selectedSources={selectedSources}
-          selectedProfile={selectedProfile}
         />
       )}
       {botForm && (

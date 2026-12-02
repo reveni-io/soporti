@@ -71,6 +71,7 @@ export const SCHEDULE_ONCE = 'once'
 export const SCHEDULE_FREQUENCY_OPTIONS = [
   { value: SCHEDULE_HOURLY, label: 'Hourly' },
   { value: SCHEDULE_DAILY, label: 'Daily' },
+  { value: SCHEDULE_WEEKDAYS, label: 'Weekdays' },
   { value: SCHEDULE_WEEKLY, label: 'Weekly' },
   { value: SCHEDULE_MONTHLY, label: 'Monthly' },
 ]
@@ -79,7 +80,9 @@ export const WEEKDAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thur
 
 export const SCHEDULE_MONTH_DAY_MAX = 28
 export const SCHEDULE_QUESTION_MAX_LENGTH = 150_000
+export const SCHEDULE_TITLE_MAX_LENGTH = 80
 export const SCHEDULE_STATUS_ERROR = 'error'
+export const MAX_SCHEDULES = 20
 
 export const DEFAULT_PROFILE = 'support'
 

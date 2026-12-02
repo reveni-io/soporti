@@ -7,36 +7,29 @@ import SidebarNav from './SidebarNav.jsx'
 describe('SidebarNav', () => {
   it('opens the artifacts', async () => {
     const onOpenArtifacts = vi.fn()
-    const onOpenSchedules = vi.fn()
     const user = userEvent.setup()
-    render(
-      <SidebarNav isVideoGenerating={false} onOpenArtifacts={onOpenArtifacts} onOpenSchedules={onOpenSchedules} />,
-      { wrapper: MemoryRouter }
-    )
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={onOpenArtifacts} />, { wrapper: MemoryRouter })
 
     await user.click(screen.getByRole('button', { name: /^artifacts$/i }))
 
     expect(onOpenArtifacts).toHaveBeenCalledTimes(1)
-    expect(onOpenSchedules).not.toHaveBeenCalled()
   })
 
-  it('opens the scheduled queries', async () => {
-    const onOpenArtifacts = vi.fn()
-    const onOpenSchedules = vi.fn()
-    const user = userEvent.setup()
+  it('links to the scheduled queries and highlights the link while one is open', () => {
     render(
-      <SidebarNav isVideoGenerating={false} onOpenArtifacts={onOpenArtifacts} onOpenSchedules={onOpenSchedules} />,
-      { wrapper: MemoryRouter }
+      <MemoryRouter initialEntries={['/schedules/4']}>
+        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
     )
 
-    await user.click(screen.getByRole('button', { name: /scheduled queries/i }))
-
-    expect(onOpenSchedules).toHaveBeenCalledTimes(1)
-    expect(onOpenArtifacts).not.toHaveBeenCalled()
+    const link = screen.getByRole('link', { name: 'Scheduled queries' })
+    expect(link).toHaveAttribute('href', '/schedules')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Bots' })).not.toHaveAttribute('aria-current')
   })
 
   it('links to the analytics dashboard', () => {
-    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />, {
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
@@ -44,7 +37,7 @@ describe('SidebarNav', () => {
   })
 
   it('links to the videos without a mark when nothing is being generated', () => {
-    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />, {
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
@@ -53,7 +46,7 @@ describe('SidebarNav', () => {
   })
 
   it('marks the videos link while a video is being generated', () => {
-    render(<SidebarNav isVideoGenerating onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />, {
+    render(<SidebarNav isVideoGenerating onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
@@ -61,7 +54,7 @@ describe('SidebarNav', () => {
   })
 
   it('links to the bots without a mark when no bot has anything new', () => {
-    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />, {
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
@@ -70,7 +63,7 @@ describe('SidebarNav', () => {
   })
 
   it('marks the bots link when a bot has something new', () => {
-    render(<SidebarNav isVideoGenerating={false} hasUnreadBots onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />, {
+    render(<SidebarNav isVideoGenerating={false} hasUnreadBots onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
@@ -86,7 +79,7 @@ describe('SidebarNav', () => {
       <SidebarNav
         isVideoGenerating={false}
         onOpenArtifacts={vi.fn()}
-        onOpenSchedules={vi.fn()}
+
         onNavigate={onNavigate}
       />,
       { wrapper: MemoryRouter }
@@ -100,7 +93,7 @@ describe('SidebarNav', () => {
   it('highlights the bots link while a bot is open', () => {
     render(
       <MemoryRouter initialEntries={['/bots/3']}>
-        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} onOpenSchedules={vi.fn()} />
+        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
       </MemoryRouter>
     )
 

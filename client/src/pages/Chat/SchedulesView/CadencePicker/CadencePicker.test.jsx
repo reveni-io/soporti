@@ -1,0 +1,82 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import CadencePicker from './CadencePicker.jsx'
+
+const DRAFT = { frequency: 'daily', hour: 9, minute: 0, weekday: 1, monthDay: 1, timezone: 'Europe/Madrid' }
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-30T06:00:00Z') })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('CadencePicker', () => {
+  it('sums up the cadence and lists the next runs in the time zone of the schedule', () => {
+    render(<CadencePicker draft={DRAFT} onChange={vi.fn()} />)
+
+    expect(screen.getByText('Daily at 09:00, Madrid time.')).toBeInTheDocument()
+    expect(screen.getByText('Today 09:00')).toBeInTheDocument()
+    expect(screen.getByText('Tomorrow 09:00')).toBeInTheDocument()
+    expect(screen.getByText('Wed 2 Dec 09:00')).toBeInTheDocument()
+  })
+
+  it('reports the frequency that was picked, including weekdays', async () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={DRAFT} onChange={onChange} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Weekdays' }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ frequency: 'weekdays' })
+  })
+
+  it('reports a new time of the day', () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={DRAFT} onChange={onChange} />)
+
+    fireEvent.change(screen.getByLabelText('At'), { target: { value: '17:30' } })
+
+    expect(onChange).toHaveBeenCalledWith({ hour: 17, minute: 30 })
+  })
+
+  it('asks for the weekday of a weekly schedule', async () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={{ ...DRAFT, frequency: 'weekly', weekday: 5 }} onChange={onChange} />)
+
+    expect(screen.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Mon' }))
+
+    expect(onChange).toHaveBeenCalledWith({ weekday: 1 })
+  })
+
+  it('asks for the day of a monthly schedule', async () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={{ ...DRAFT, frequency: 'monthly' }} onChange={onChange} />)
+
+    await userEvent.selectOptions(screen.getByLabelText('On day'), '15')
+
+    expect(onChange).toHaveBeenCalledWith({ monthDay: 15 })
+  })
+
+  it('asks only for the minute of an hourly schedule', async () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={{ ...DRAFT, frequency: 'hourly' }} onChange={onChange} />)
+
+    expect(screen.queryByLabelText('At')).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('At minute'), '15')
+
+    expect(onChange).toHaveBeenCalledWith({ minute: 15 })
+  })
+
+  it('lets the time zone change', async () => {
+    const onChange = vi.fn()
+    render(<CadencePicker draft={DRAFT} onChange={onChange} />)
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time zone' }), 'America/New_York')
+
+    expect(onChange).toHaveBeenCalledWith({ timezone: 'America/New_York' })
+  })
+})

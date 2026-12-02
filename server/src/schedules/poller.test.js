@@ -9,6 +9,7 @@ const { claimDueSchedules, markScheduleRun } = await import('../db/schedules.js'
 const { runSchedule } = await import('./runner.js')
 const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { isConfigured } = await import('../llm/model.js')
+const { isScheduleRunning } = await import('./run-tracker.js')
 const { runPollOnce, startSchedulePoller, stopSchedulePoller } = await import('./poller.js')
 
 const STORE = { createScheduled: vi.fn() }
@@ -59,6 +60,20 @@ describe('runPollOnce', () => {
     expect(runSchedule).toHaveBeenNthCalledWith(2, HOURLY, STORE)
     expect(markScheduleRun).toHaveBeenNthCalledWith(1, 1, { status: 'ok' })
     expect(markScheduleRun).toHaveBeenNthCalledWith(2, 2, { status: 'ok' })
+  })
+
+  it('reports a schedule as running while the poller answers it', async () => {
+    const runningDuringTheRun = []
+    claimDueSchedules.mockResolvedValue([DAILY])
+    runSchedule.mockImplementation(async () => {
+      runningDuringTheRun.push(isScheduleRunning(DAILY.id))
+      return { conversationId: 'conv_1' }
+    })
+
+    await runPollOnce(STORE)
+
+    expect(runningDuringTheRun).toEqual([true])
+    expect(isScheduleRunning(DAILY.id)).toBe(false)
   })
 
   it('hands the routine of a bot to the bot runner and the rest to the schedule runner', async () => {

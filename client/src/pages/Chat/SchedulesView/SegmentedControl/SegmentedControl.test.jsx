@@ -1,0 +1,29 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import SegmentedControl from './SegmentedControl.jsx'
+
+const OPTIONS = [
+  { value: 'support', label: 'Support', icon: 'headset' },
+  { value: 'tech', label: 'Tech' },
+]
+
+describe('SegmentedControl', () => {
+  it('marks the selected option as pressed', () => {
+    render(<SegmentedControl label="Profile" options={OPTIONS} value="tech" onChange={vi.fn()} />)
+
+    expect(screen.getByRole('group', { name: 'Profile' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tech' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Support' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('reports the option that was picked', async () => {
+    const onChange = vi.fn()
+    render(<SegmentedControl label="Profile" options={OPTIONS} value="tech" onChange={onChange} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Support' }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('support')
+  })
+})

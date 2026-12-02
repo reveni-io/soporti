@@ -1,0 +1,138 @@
+.schedule-create__heading {
+  font-weight: 600;
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+}
+
+.schedule-create__subheading {
+  overflow: hidden;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.schedule-create__step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp3);
+}
+
+.schedule-create__step + .schedule-create__step {
+  padding-top: var(--sp6);
+  border-top: 1px solid var(--border-default);
+}
+
+.schedule-create__step-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.schedule-create__title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-display-sm);
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.schedule-create__title--small {
+  font-size: var(--fs-2xl);
+}
+
+.schedule-create__lead {
+  max-width: 38rem;
+  font-size: var(--fs-base);
+  line-height: 1.375rem;
+  color: var(--text-secondary);
+}
+
+.schedule-create__step .schedule-card {
+  width: 100%;
+}
+
+.schedule-create__name {
+  width: 100%;
+  padding: 0 0 var(--sp2);
+  border: none;
+  border-bottom: 1px solid var(--border-default);
+  outline: none;
+  background: transparent;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  color: var(--text-primary);
+}
+
+.schedule-create__name::placeholder {
+  color: var(--text-muted);
+}
+
+.schedule-create__name:focus {
+  border-bottom-color: var(--green-bright);
+}
+
+.schedule-create__examples-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}
+
+.schedule-create__profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.schedule-create__profile-label {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.schedule-create .schedule-create__summary {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp4);
+}
+
+.schedule-create__summary-text {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: var(--sp1);
+  min-width: 0;
+}
+
+.schedule-create__summary-title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  color: var(--text-primary);
+}
+
+.schedule-create__summary-detail {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.schedule-create__error {
+  flex-basis: 100%;
+}
+
+@media (max-width: 768px) {
+  .schedule-create__subheading {
+    display: none;
+  }
+
+  .schedule-create__submit {
+    width: 100%;
+  }
+}

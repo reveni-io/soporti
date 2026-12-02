@@ -377,6 +377,27 @@ export function updateSchedule(token, id, schedule) {
   })
 }
 
+export function setSchedulePaused(token, id, paused) {
+  return request(`/api/schedules/${id}`, {
+    method: 'PATCH',
+    token,
+    body: { paused },
+    errorMessage: paused ? 'Failed to pause the scheduled query' : 'Failed to resume the scheduled query',
+  })
+}
+
+export function runSchedule(token, id) {
+  return request(`/api/schedules/${id}/run`, {
+    method: 'POST',
+    token,
+    errorMessage: 'Failed to run the scheduled query',
+  })
+}
+
+export function getScheduleRuns(token, id) {
+  return request(`/api/schedules/${id}/runs`, { token, errorMessage: 'Failed to load the runs' })
+}
+
 export function getLegalCases(token, ids) {
   return request(`/api/legal/cases?ids=${ids.join(',')}`, { token, errorMessage: 'Failed to load the cases' })
 }

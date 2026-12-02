@@ -1,0 +1,91 @@
+.cadence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp3);
+}
+
+.cadence__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp3) var(--sp4);
+}
+
+.cadence__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.cadence__field--timezone {
+  color: var(--text-muted);
+}
+
+.cadence__select,
+.cadence__time {
+  width: auto;
+  min-height: var(--sp10);
+}
+
+.cadence__field--timezone .cadence__select {
+  max-width: 14rem;
+}
+
+.cadence__mono {
+  font-family: var(--font-mono);
+}
+
+.cadence__summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp3);
+  width: 100%;
+  padding: var(--sp3) var(--sp4);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-accent-subtle);
+}
+
+.cadence__summary-icon {
+  flex: none;
+  margin-top: var(--sp1);
+  color: var(--accent-strong);
+}
+
+.cadence__summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  min-width: 0;
+}
+
+.cadence__sentence {
+  font-weight: 600;
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+}
+
+.cadence__runs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.cadence__runs-label {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.cadence__run {
+  padding: 0 var(--sp2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.375rem;
+  color: var(--text-secondary);
+}

@@ -4,10 +4,10 @@ import { getDb } from '../db/index.js'
 import { conversations, conversationMessages } from '../db/schema.js'
 import { nonBotConversations, ownedWebConversation, ownedWebConversations } from '../db/conversations.js'
 import { toRenderMessage } from '../db/conversation-render.js'
-import { buildSnippet, toContainsPattern } from './conversation-search.js'
+import { buildExcerpt, buildSnippet, toContainsPattern } from './conversation-search.js'
 import { PostgresSession } from './postgres-session.js'
 import { usesContinuationToken, wrapSession } from '../llm/model.js'
-import { BOT_HISTORY_MAX_CHARS } from '../constants.js'
+import { BOT_HISTORY_MAX_CHARS, SCHEDULE_RUNS_LIMIT } from '../constants.js'
 
 const RETENTION_MS = 14 * 24 * 60 * 60 * 1000
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000
@@ -283,6 +283,37 @@ export class ConversationStore {
       .orderBy(conversationMessages.createdAt, conversationMessages.id)
       .limit(1)
       .as('first_match')
+  }
+
+  async listScheduleRuns(scheduleId, userId) {
+    const runs = await this.db
+      .select({ id: conversations.id, title: conversations.title, createdAt: conversations.createdAt })
+      .from(conversations)
+      .where(and(ownedWebConversations(userId), eq(conversations.scheduleId, scheduleId)))
+      .orderBy(desc(conversations.createdAt))
+      .limit(SCHEDULE_RUNS_LIMIT)
+
+    if (runs.length === 0) return []
+
+    const excerpts = await this._firstAnswerExcerpts(runs.map(run => run.id))
+
+    return runs.map(run => ({ ...run, excerpt: excerpts.get(run.id) ?? null }))
+  }
+
+  async _firstAnswerExcerpts(conversationIds) {
+    const answers = await this.db
+      .select({ conversationId: conversationMessages.conversationId, parts: conversationMessages.parts })
+      .from(conversationMessages)
+      .where(
+        and(inArray(conversationMessages.conversationId, conversationIds), eq(conversationMessages.role, 'assistant'))
+      )
+      .orderBy(conversationMessages.createdAt, conversationMessages.id)
+
+    const excerpts = new Map()
+    for (const answer of answers) {
+      if (!excerpts.has(answer.conversationId)) excerpts.set(answer.conversationId, buildExcerpt(answer.parts))
+    }
+    return excerpts
   }
 
   async getWebMessages(conversationId, userId) {

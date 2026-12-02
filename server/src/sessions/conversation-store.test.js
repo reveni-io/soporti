@@ -72,6 +72,7 @@ function match(row, pred) {
   if (pred.op === 'gte') return v >= pred.val
   if (pred.op === 'lt') return v < pred.val
   if (pred.op === 'isNull') return v == null
+  if (pred.op === 'inArray') return pred.vals.includes(v)
   return true
 }
 
@@ -646,6 +647,55 @@ describe('ConversationStore', () => {
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({ id: conversationId, title: 'Failed payments', scheduleId: 3 })
     expect(await store.getWebMessages(conversationId, 5)).toHaveLength(1)
+  })
+
+  it('listScheduleRuns returns the runs of one schedule newest first with an excerpt of the first answer', async () => {
+    const now = Date.now()
+    const older = new Date(now - 2000)
+    const newer = new Date(now - 1000)
+    db._tables
+      .get(conversations)
+      .push(
+        { id: 'r1', source: 'web', userId: 5, scheduleId: 3, title: 'Failed payments', createdAt: older },
+        { id: 'r2', source: 'web', userId: 5, scheduleId: 3, title: 'Failed payments', createdAt: newer },
+        { id: 'other-schedule', source: 'web', userId: 5, scheduleId: 4, title: 'Other', createdAt: newer },
+        { id: 'other-user', source: 'web', userId: 9, scheduleId: 3, title: 'Theirs', createdAt: newer }
+      )
+    db._tables.get(conversationMessages).push(
+      { id: 1, conversationId: 'r1', role: 'user', parts: [{ type: 'text', content: 'Q' }], createdAt: older },
+      {
+        id: 2,
+        conversationId: 'r1',
+        role: 'assistant',
+        parts: [{ type: 'text', content: '**3** failed' }],
+        createdAt: newer,
+      },
+      {
+        id: 3,
+        conversationId: 'r1',
+        role: 'assistant',
+        parts: [{ type: 'text', content: 'Follow-up' }],
+        createdAt: new Date(now),
+      },
+      {
+        id: 4,
+        conversationId: 'other-user',
+        role: 'assistant',
+        parts: [{ type: 'text', content: 'Theirs' }],
+        createdAt: newer,
+      }
+    )
+
+    const runs = await store.listScheduleRuns(3, 5)
+
+    expect(runs).toEqual([
+      { id: 'r2', title: 'Failed payments', createdAt: newer, excerpt: null },
+      { id: 'r1', title: 'Failed payments', createdAt: older, excerpt: '3 failed' },
+    ])
+  })
+
+  it('listScheduleRuns returns an empty list for a schedule that never ran', async () => {
+    expect(await store.listScheduleRuns(3, 5)).toEqual([])
   })
 
   it('listWeb excludes conversations older than 14 days', async () => {

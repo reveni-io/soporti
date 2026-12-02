@@ -19,6 +19,56 @@
   background: var(--bg-cool);
 }
 
+.lp-schedule-demo__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  font-size: var(--fs-sm);
+}
+
+.lp-schedule-demo__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: var(--fs-base);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lp-schedule-demo__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  color: var(--text-secondary);
+}
+
+.lp-schedule-demo__track {
+  display: inline-flex;
+  justify-content: flex-end;
+  width: var(--sp8);
+  padding: var(--sp1);
+  border-radius: var(--radius-pill);
+  background: var(--green-chart);
+}
+
+.lp-schedule-demo__knob {
+  width: var(--sp3);
+  height: var(--sp3);
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+
+.lp-schedule-demo__run-now {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  padding: var(--sp1) var(--sp2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+
 .lp-schedule-demo__question {
   font-weight: 600;
   line-height: 1.45;

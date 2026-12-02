@@ -5,7 +5,7 @@ const AUTO_LABEL = 'Auto'
 const NO_SOURCE_LABEL = 'No source'
 const SEPARATOR = ' · '
 
-function sourceName(source, integrations) {
+export function sourceName(source, integrations) {
   if (!source.startsWith(INTEGRATION_PREFIX)) return source.split('/').pop()
 
   const id = source.slice(INTEGRATION_PREFIX.length)

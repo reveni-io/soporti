@@ -5,6 +5,7 @@ import { schedules } from './schema.js'
 
 const scheduleColumns = {
   id: schedules.id,
+  title: schedules.title,
   question: schedules.question,
   sources: schedules.sources,
   profile: schedules.profile,
@@ -14,6 +15,7 @@ const scheduleColumns = {
   weekday: schedules.weekday,
   monthDay: schedules.monthDay,
   timezone: schedules.timezone,
+  paused: schedules.paused,
   nextRunAt: schedules.nextRunAt,
   lastRunAt: schedules.lastRunAt,
   lastStatus: schedules.lastStatus,
@@ -24,7 +26,6 @@ const runnableColumns = {
   ...scheduleColumns,
   userId: schedules.userId,
   botId: schedules.botId,
-  title: schedules.title,
   runDate: schedules.runDate,
   lastResult: schedules.lastResult,
 }
@@ -38,7 +39,16 @@ function ownedSchedules(userId) {
 }
 
 export async function listSchedules(userId) {
-  return getDb().select(scheduleColumns).from(schedules).where(ownedSchedules(userId)).orderBy(asc(schedules.nextRunAt))
+  return getDb()
+    .select(scheduleColumns)
+    .from(schedules)
+    .where(ownedSchedules(userId))
+    .orderBy(asc(schedules.paused), asc(schedules.nextRunAt), asc(schedules.id))
+}
+
+export async function getSchedule(id, userId) {
+  const [row] = await getDb().select(runnableColumns).from(schedules).where(ownedSchedule(id, userId)).limit(1)
+  return row ?? null
 }
 
 export async function countSchedules(userId) {
@@ -61,6 +71,15 @@ export async function updateSchedule(id, userId, schedule) {
   const [row] = await getDb()
     .update(schedules)
     .set({ ...schedule, updatedAt: new Date() })
+    .where(ownedSchedule(id, userId))
+    .returning(scheduleColumns)
+  return row ?? null
+}
+
+export async function setSchedulePaused(id, userId, { paused, nextRunAt }) {
+  const [row] = await getDb()
+    .update(schedules)
+    .set({ paused, nextRunAt, updatedAt: new Date() })
     .where(ownedSchedule(id, userId))
     .returning(scheduleColumns)
   return row ?? null
@@ -105,5 +124,14 @@ export async function markScheduleRun(id, { status, error = null }) {
   await getDb()
     .update(schedules)
     .set({ lastStatus: status, lastError: error, updatedAt: new Date() })
+    .where(eq(schedules.id, id))
+}
+
+export async function markManualScheduleRun(id, { status, error = null }) {
+  const now = new Date()
+
+  await getDb()
+    .update(schedules)
+    .set({ lastStatus: status, lastError: error, lastRunAt: now, updatedAt: now })
     .where(eq(schedules.id, id))
 }

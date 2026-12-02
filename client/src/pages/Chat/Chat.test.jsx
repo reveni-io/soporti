@@ -30,7 +30,6 @@ vi.mock('./Sidebar/Sidebar.jsx', () => ({
     onLogout,
     onToggleSource,
     onSelectProfile,
-    onOpenSchedules,
     isOpen,
     isCollapsed,
     onClose,
@@ -53,19 +52,17 @@ vi.mock('./Sidebar/Sidebar.jsx', () => ({
       <button onClick={onLogout}>Logout</button>
       <button onClick={() => onToggleSource('org/app')}>Toggle Source</button>
       <button onClick={() => onSelectProfile('tech')}>Set Tech</button>
-      <button onClick={onOpenSchedules}>Open Schedules</button>
       <button onClick={onClose}>Close Sidebar</button>
       <button onClick={onCollapse}>Collapse Sidebar</button>
     </div>
   ),
 }))
 
-vi.mock('./SchedulesModal/SchedulesModal.jsx', () => ({
-  default: ({ selectedSources, selectedProfile, onClose }) => (
-    <div data-testid="schedules-modal">
-      <span data-testid="schedules-sources">{selectedSources.join(',')}</span>
-      <span data-testid="schedules-profile">{selectedProfile}</span>
-      <button onClick={onClose}>Close Schedules</button>
+vi.mock('./SchedulesView/SchedulesView.jsx', () => ({
+  default: ({ defaultProfile, onOpenConversation }) => (
+    <div data-testid="schedules-view">
+      <span data-testid="schedules-profile">{defaultProfile}</span>
+      <button onClick={() => onOpenConversation('conv-9')}>Open Run</button>
     </div>
   ),
 }))
@@ -217,7 +214,7 @@ describe('Chat', () => {
     expect(screen.getByTestId('initial-question')).toHaveTextContent('why did that refund fail?')
   })
 
-  it('opens the schedules modal with the selected sources and profile', async () => {
+  it('shows the scheduled queries page on its route, with the selected profile as the default', async () => {
     const user = userEvent.setup()
     useAuth.mockReturnValue({
       token: 'tok',
@@ -235,18 +232,56 @@ describe('Chat', () => {
       newChat: vi.fn(),
     })
 
-    render(<Chat />, { wrapper: MemoryRouter })
-    expect(screen.queryByTestId('schedules-modal')).not.toBeInTheDocument()
-
+    render(
+      <MemoryRouter initialEntries={['/schedules/4']}>
+        <Chat />
+      </MemoryRouter>
+    )
     await user.click(screen.getByText('Set Tech'))
-    await user.click(screen.getByText('Open Schedules'))
 
-    expect(screen.getByTestId('schedules-sources')).toHaveTextContent('yolo')
+    expect(screen.getByTestId('schedules-view')).toBeInTheDocument()
     expect(screen.getByTestId('schedules-profile')).toHaveTextContent('tech')
+    expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Bots' })).not.toBeInTheDocument()
+  })
 
-    await user.click(screen.getByText('Close Schedules'))
+  it('opens the answer of a scheduled run in the chat', async () => {
+    const user = userEvent.setup()
+    const loadConversation = vi.fn()
+    useAuth.mockReturnValue({
+      token: 'tok',
+      isAuthenticated: true,
+      loginWithGoogle: vi.fn(),
+      logout: vi.fn(),
+      error: null,
+      isLoggingIn: false,
+    })
+    useChat.mockReturnValue({
+      messages: [],
+      isLoading: false,
+      sendMessage: vi.fn(),
+      stopGeneration: vi.fn(),
+      newChat: vi.fn(),
+      loadConversation,
+    })
 
-    expect(screen.queryByTestId('schedules-modal')).not.toBeInTheDocument()
+    function CurrentPath() {
+      return <span data-testid="current-path">{useLocation().pathname}</span>
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/schedules/4']}>
+        <Chat />
+        <CurrentPath />
+      </MemoryRouter>
+    )
+    await user.click(screen.getByText('Open Run'))
+
+    expect(loadConversation).toHaveBeenCalledTimes(1)
+    expect(loadConversation).toHaveBeenCalledWith('conv-9')
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/chat')
+    expect(screen.queryByTestId('schedules-view')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chat')).toBeInTheDocument()
   })
 
   it('shows auth error in Login', () => {
@@ -599,32 +634,6 @@ describe('Chat', () => {
     await user.click(screen.getByText('Topbar New Chat'))
 
     expect(newChat).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('sidebar').dataset.open).toBe('false')
-  })
-
-  it('closes the sidebar before it opens the schedules over it', async () => {
-    useAuth.mockReturnValue({
-      token: 'tok',
-      isAuthenticated: true,
-      loginWithGoogle: vi.fn(),
-      logout: vi.fn(),
-      error: null,
-      isLoggingIn: false,
-    })
-    useChat.mockReturnValue({
-      messages: [],
-      isLoading: false,
-      sendMessage: vi.fn(),
-      stopGeneration: vi.fn(),
-      newChat: vi.fn(),
-    })
-    const user = userEvent.setup()
-
-    render(<Chat />, { wrapper: MemoryRouter })
-    await user.click(screen.getByText('Open Sidebar'))
-    await user.click(screen.getByText('Open Schedules'))
-
-    expect(screen.getByTestId('schedules-modal')).toBeInTheDocument()
     expect(screen.getByTestId('sidebar').dataset.open).toBe('false')
   })
 
