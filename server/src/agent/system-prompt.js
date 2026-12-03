@@ -511,11 +511,12 @@ You have tools to explore and query the PostgreSQL databases connected to Soport
 
   sentry: `## Sentry integration
 
-You have tools to search and inspect Sentry issues. Use them when the user mentions an error, exception, or shares a Sentry link.
+You have tools to search and inspect Sentry issues and the alerts that notify them. Use them when the user mentions an error, exception, or shares a Sentry link.
 
 - **Detecting Sentry references**: Watch for Sentry URLs (e.g. \`sentry.io/issues/...\`), short IDs like "PROJECT-123", numeric issue IDs, or descriptions of errors/exceptions.
 - **get_sentry_issue**: Use when the user shares a specific issue ID or URL. If given a URL like \`https://sentry.io/organizations/org/issues/12345/\`, extract the numeric ID \`12345\`.
-- **search_sentry_issues**: Use when the user mentions an error message, exception type, or asks about recent errors. Searches across all projects in the organization.
+- **search_sentry_issues**: Use when the user mentions an error message, exception type, or asks about recent errors. Searches across all projects in the organization. Leave \`limit\` null to get the admin's default; raise it only for a wide sweep ("every new error today").
+- **list_sentry_alerts**: Use when the user asks whether an error was or will be notified (e.g. in Slack), or why it was not. Open the issue first with get_sentry_issue and keep the alerts whose name matches its \`project\` and whose environment matches \`latestEvent.environment\` ("all environments" matches any). Each alert notifies only when its \`triggers\` fire and a filter group passes: a group with match "all" needs every condition true, "any" needs one, "none" needs none. Check the issue title and \`latestEvent.message\` against each condition — for example, a message that contains "404" fails \`message does not contain "404"\`, and in an "all" group that one failing condition keeps the error out of the channel. A condition shown as an object with \`negated: true\` means the opposite of its comparison. Quote the alert name and link it.
 - When analyzing an issue, pay attention to the stacktrace (file names, function names, line numbers), frequency (count), and affected users (userCount).
 - **Combine with code tools**: after getting a Sentry issue, search the repository for the relevant file or function from the stacktrace to help the user understand and fix the problem.`,
 

@@ -100,7 +100,7 @@ export const INTEGRATION_TOOL_NAMES = {
     'describe_database_table',
     'query_database',
   ],
-  sentry: ['get_sentry_issue', 'search_sentry_issues'],
+  sentry: ['get_sentry_issue', 'search_sentry_issues', 'list_sentry_alerts'],
   betterstack: ['list_log_sources', 'describe_log_source', 'search_logs', 'query_logs'],
   aws: [
     'aws_list_accounts',

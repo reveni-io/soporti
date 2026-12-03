@@ -954,6 +954,15 @@ export function saveSentryAuthToken(token, value) {
   })
 }
 
+export function saveSentryIssueLimit(token, issueLimit) {
+  return request('/api/admin/config/sentry/issue-limit', {
+    method: 'PUT',
+    token,
+    body: { issueLimit },
+    errorMessage: 'Failed to save the issue limit',
+  })
+}
+
 export function getSendcloudAccounts(token) {
   return request('/api/admin/config/sendcloud', { token, errorMessage: 'Failed to load the Sendcloud accounts' })
 }

@@ -1,4 +1,9 @@
-import { getSentryConfig, saveSentryAuthToken, saveSentryOrg } from '../../../services/services.js'
+import {
+  getSentryConfig,
+  saveSentryAuthToken,
+  saveSentryIssueLimit,
+  saveSentryOrg,
+} from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
@@ -14,6 +19,11 @@ export default function AdminSentry({ token, onLogout }) {
     patchConfig({ org: data.org })
   }
 
+  async function saveIssueLimit(value) {
+    const data = await saveSentryIssueLimit(token, value === '' ? '' : Number(value))
+    patchConfig({ issueLimit: data.issueLimit })
+  }
+
   async function saveAuthToken(value) {
     const data = await saveSentryAuthToken(token, value)
     patchConfig({ tokenConfigured: data.tokenConfigured })
@@ -27,8 +37,9 @@ export default function AdminSentry({ token, onLogout }) {
     <>
       <AdminSection title="Sentry integration">
         <p className="admin__muted">
-          Lets the assistant search and inspect production errors and issues in Sentry. Both values are stored in the
-          database; the auth token is never shown again after saving.
+          Lets the assistant search and inspect production errors and issues in Sentry, and read the alerts that decide
+          which of them get notified. Both values are stored in the database; the auth token is never shown again after
+          saving.
         </p>
 
         <StatusRow configured={configured} />
@@ -44,8 +55,8 @@ export default function AdminSentry({ token, onLogout }) {
             <code>sentry.io/organizations/my-org/</code>.
           </li>
           <li>
-            In Sentry, open <strong>Settings → Auth Tokens</strong> and create a token with issue read access. Copy the{' '}
-            <strong>auth token</strong>.
+            In Sentry, open <strong>Settings → Auth Tokens</strong> and create a token with the <code>event:read</code>{' '}
+            and <code>alerts:read</code> scopes. Copy the <strong>auth token</strong>.
           </li>
           <li>Save both values below. The auth token is stored write-only and never shown again.</li>
         </ol>
@@ -57,6 +68,24 @@ export default function AdminSentry({ token, onLogout }) {
         </p>
 
         <ValueField savedValue={config.org} onSave={saveOrg} onLogout={onLogout} placeholder="my-org" />
+      </AdminSection>
+
+      <AdminSection title="Search results">
+        <p className="admin__muted">
+          Default number of issues a Sentry search returns (1-100). The assistant can ask for more in a single search
+          when it needs a wider sweep. Leave empty to reset to the default (10).
+        </p>
+
+        <ValueField
+          savedValue={String(config.issueLimit ?? '')}
+          onSave={saveIssueLimit}
+          onLogout={onLogout}
+          type="number"
+          min="1"
+          step="1"
+          placeholder="10"
+          saveLabel="Save limit"
+        />
       </AdminSection>
 
       <AdminSection title="Auth token">

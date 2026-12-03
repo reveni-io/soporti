@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import HeroChat from './HeroChat.jsx'
+import { SCENARIOS } from './scenarios.js'
 
 const QUESTION = { role: 'user', text: 'Look up order #1024 in Shopify for Acme' }
 
@@ -54,5 +55,16 @@ describe('HeroChat', () => {
 
     expect(screen.getByText('#1024').tagName).toBe('STRONG')
     expect(screen.getByText(/is fulfilled/)).toBeInTheDocument()
+  })
+
+  it('shows the errors scenario checking the Sentry alerts that kept the error out of Slack', () => {
+    const { question, tools, answer } = SCENARIOS.find(scenario => scenario.topic === 'errors')
+    const { container } = render(
+      <HeroChat messages={[{ role: 'user', text: question }, assistant({ phase: 'answer', tools, answer })]} />
+    )
+
+    expect(screen.getByText('Checking Sentry alerts')).toBeInTheDocument()
+    expect(screen.getByText('[PROD] Checkout issue', { selector: 'strong' })).toBeInTheDocument()
+    expect(container.querySelector('[data-source="sentry"]')).not.toHaveAttribute('data-state', 'idle')
   })
 })

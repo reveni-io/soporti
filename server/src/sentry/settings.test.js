@@ -4,12 +4,17 @@ const getConfigValue = vi.fn()
 const setConfigValue = vi.fn()
 vi.mock('../db/app-config.js', () => ({ getConfigValue, setConfigValue }))
 
+const { DEFAULT_SENTRY_ISSUE_LIMIT: DEFAULT_ISSUE_LIMIT, MAX_SENTRY_ISSUE_LIMIT: MAX_ISSUE_LIMIT } =
+  await import('../constants.js')
 const {
   getSentryToken,
   setSentryToken,
   getSentryOrg,
   setSentryOrg,
   isSentryConfigured,
+  getSentryIssueLimit,
+  setSentryIssueLimit,
+  SENTRY_ISSUE_LIMIT_KEY,
   SENTRY_AUTH_TOKEN_KEY,
   SENTRY_ORG_KEY,
   _resetSentrySettingsCacheForTests,
@@ -106,5 +111,50 @@ describe('isSentryConfigured', () => {
     _resetSentrySettingsCacheForTests()
     getConfigValue.mockResolvedValue(null)
     expect(await isSentryConfigured()).toBe(false)
+  })
+})
+
+describe('getSentryIssueLimit / setSentryIssueLimit', () => {
+  it('returns the default when unset', async () => {
+    getConfigValue.mockResolvedValue(null)
+
+    expect(await getSentryIssueLimit()).toBe(DEFAULT_ISSUE_LIMIT)
+  })
+
+  it('returns the stored limit, as the jsonb column hands it back', async () => {
+    getConfigValue.mockResolvedValue(25)
+
+    expect(await getSentryIssueLimit()).toBe(25)
+    expect(getConfigValue).toHaveBeenCalledWith(SENTRY_ISSUE_LIMIT_KEY)
+  })
+
+  it('falls back to the default for garbage and caps at the maximum', async () => {
+    getConfigValue.mockResolvedValue('abc')
+    expect(await getSentryIssueLimit()).toBe(DEFAULT_ISSUE_LIMIT)
+
+    _resetSentrySettingsCacheForTests()
+    getConfigValue.mockResolvedValue('0')
+    expect(await getSentryIssueLimit()).toBe(DEFAULT_ISSUE_LIMIT)
+
+    _resetSentrySettingsCacheForTests()
+    getConfigValue.mockResolvedValue(500)
+    expect(await getSentryIssueLimit()).toBe(MAX_ISSUE_LIMIT)
+  })
+
+  it('stores the limit as a number, clears it with null, and invalidates the cache', async () => {
+    getConfigValue.mockResolvedValue(25)
+    expect(await getSentryIssueLimit()).toBe(25)
+
+    await setSentryIssueLimit(40)
+    getConfigValue.mockResolvedValue(40)
+    expect(await getSentryIssueLimit()).toBe(40)
+
+    await setSentryIssueLimit(null)
+    getConfigValue.mockResolvedValue('')
+    expect(await getSentryIssueLimit()).toBe(DEFAULT_ISSUE_LIMIT)
+
+    expect(setConfigValue).toHaveBeenCalledTimes(2)
+    expect(setConfigValue).toHaveBeenNthCalledWith(1, SENTRY_ISSUE_LIMIT_KEY, 40)
+    expect(setConfigValue).toHaveBeenNthCalledWith(2, SENTRY_ISSUE_LIMIT_KEY, '')
   })
 })

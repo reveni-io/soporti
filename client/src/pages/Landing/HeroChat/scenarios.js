@@ -58,10 +58,11 @@ export const SCENARIOS = [
   },
   {
     topic: 'errors',
-    question: 'What broke checkout after this morning’s deploy?',
+    question: 'What broke checkout after this morning’s deploy, and why didn’t Slack warn us?',
     tools: [
       { source: 'sentry', label: 'Opening Sentry issue', detail: 'CHECKOUT-482', duration: '0.9s' },
       { source: 'betterstack', label: 'Searching logs', detail: 'checkout · since 09:10', duration: '1.1s' },
+      { source: 'sentry', label: 'Checking Sentry alerts', detail: '[PROD] Checkout issue', duration: '0.4s' },
     ],
     answer: [
       { t: 'Since the ' },
@@ -72,7 +73,9 @@ export const SCENARIOS = [
       { t: '212 events', b: true },
       { t: ' for ' },
       { t: '38 customers', b: true },
-      { t: '.' },
+      { t: '. No Slack alert: ' },
+      { t: '[PROD] Checkout issue', b: true },
+      { t: ' filters out messages containing “GiftCard”.' },
     ],
   },
   {

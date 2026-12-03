@@ -48,6 +48,7 @@ const TOOL_LABELS = {
   query_logs: 'Querying logs',
   get_sentry_issue: 'Reading Sentry issue',
   search_sentry_issues: 'Searching Sentry',
+  list_sentry_alerts: 'Checking Sentry alerts',
   search_helpjuice_articles: 'Searching help center',
   get_helpjuice_article: 'Reading help article',
   get_shopify_order: 'Reading Shopify order',

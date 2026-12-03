@@ -40,6 +40,7 @@ import {
   MAX_FIND_RESULTS,
   MAX_SEARCH_RESULTS,
   SLACK_POST_TOOL_NAME,
+  MAX_SENTRY_ISSUE_LIMIT,
 } from '../constants.js'
 import { resolveAvailableIntegrations } from './integrations.js'
 import { guardRepoSelection, INTEGRATION_TOOL_NAMES, REPO_WRITE_TOOL_NAMES } from './sources.js'
@@ -705,10 +706,37 @@ export const searchSentryIssuesTool = tool({
     'Search Sentry issues by query. Useful to find issues related to an error message, exception type, or keyword. Returns a list of matching issues.',
   parameters: z.object({
     query: z.string().describe('Free-text search query (error message, exception type, keyword).'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_SENTRY_ISSUE_LIMIT)
+      .nullable()
+      .describe(
+        `Maximum issues to return (1-${MAX_SENTRY_ISSUE_LIMIT}). Null to use the default configured by the admin; raise it only when the user needs a wider sweep.`
+      ),
   }),
   execute: async input => {
-    const results = await sentry.searchIssues(input.query)
+    const results = await sentry.searchIssues(input.query, { limit: input.limit ?? undefined })
     return JSON.stringify(results)
+  },
+})
+
+export const listSentryAlertsTool = tool({
+  name: 'list_sentry_alerts',
+  description:
+    'List the Sentry alerts (issue alert rules) of the organization: when each one fires, the filters an event must pass, and where it notifies (e.g. a Slack channel). Use it to explain whether an error was or will be notified in Slack, or which filter excluded it. Alert names usually include the project and environment.',
+  parameters: z.object({
+    query: z
+      .string()
+      .nullable()
+      .describe(
+        'Text to match in the alert name (e.g. a project name like "frontend-merchants"). Null for every alert.'
+      ),
+  }),
+  execute: async input => {
+    const alerts = await sentry.listAlerts({ query: input.query ?? undefined })
+    return JSON.stringify(alerts)
   },
 })
 
@@ -1577,7 +1605,7 @@ const SHORTCUT_TOOLS = [
   listShortcutEpicsTool,
   listShortcutMembersTool,
 ]
-const SENTRY_TOOLS = [getSentryIssueTool, searchSentryIssuesTool]
+const SENTRY_TOOLS = [getSentryIssueTool, searchSentryIssuesTool, listSentryAlertsTool]
 export const BETTERSTACK_TOOLS = [listLogSourcesTool, describeLogSourceTool, searchLogsTool, queryLogsTool]
 const DRIVE_TOOLS = [searchDriveFilesTool, getDriveFileTool, listDriveFilesTool]
 const NOTION_TOOLS = [searchNotionPagesTool, getNotionPageTool]

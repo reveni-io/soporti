@@ -45,6 +45,7 @@ const TOOL_LABELS = {
   aws_get_metric_data: { label: 'Reading CloudWatch metric', arg: 'metricName' },
   get_sentry_issue: { label: 'Reading Sentry issue', arg: 'issueId' },
   search_sentry_issues: { label: 'Searching Sentry', arg: 'query' },
+  list_sentry_alerts: { label: 'Checking Sentry alerts', arg: 'query' },
   search_helpjuice_articles: { label: 'Searching Helpjuice', arg: 'query' },
   get_helpjuice_article: { label: 'Reading Helpjuice article', arg: 'articleId' },
   get_shopify_order: { label: 'Reading Shopify order', arg: 'orderId' },
