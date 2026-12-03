@@ -20,7 +20,7 @@ const WEB_ONLY = 'Sending is only possible from the Soporti web chat: tell the u
 const TICKET_UNREADABLE = 'Could not read that ticket, or it has no message from the customer. Check the source and id.'
 const NOTHING_TO_CHECK = 'Pass `content`, or `ticket` to check a reply to a ticket.'
 const REVIEW_NOTE =
-  'In a pull request review, quote in `request` the lines of the REVIEW.md that ask for the guards, and in `content` the rules of the REVIEW.md the guards need to judge the pull request, such as the paths it protects. Soporti adds the pull request and its diff to what the guards read.'
+  'In a pull request review, quote in `request` the lines of the REVIEW.md that ask for the guards, and in `content` the rules of the REVIEW.md the guards need to judge the pull request, such as the paths it protects. Soporti adds the pull request and its diff to what the guards read. Soporti itself passes the pull request through the guards a `Use the guards:` line of the REVIEW.md names: never ask for those here.'
 const RECHECK_REQUEST = 'Send this reply to the customer.'
 const GUARD_GONE =
   'Not sent: the confirmation of this case expired and one of its guards no longer exists. Check the draft again with ask_guard.'

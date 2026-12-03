@@ -107,6 +107,9 @@ describe('ask_guard', () => {
     expect(guardTool.description).toContain(
       'In a pull request review, quote in `request` the lines of the REVIEW.md that ask for the guards, and in `content` the rules of the REVIEW.md'
     )
+    expect(guardTool.description).toContain(
+      'Soporti itself passes the pull request through the guards a `Use the guards:` line of the REVIEW.md names: never ask for those here.'
+    )
     expect(askGuard().description).not.toContain('In a pull request review')
     expect(checkContent).toHaveBeenCalledWith(GUARDS[0], { request: 'Use the guards: Legal', content: null, attach })
     expect(onChecked).toHaveBeenCalledWith(expect.objectContaining({ guard: 'Legal', warnings: 2 }))

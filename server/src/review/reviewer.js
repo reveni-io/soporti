@@ -116,7 +116,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
     const guards = await buildReviewGuards(
       {
-        pullRequest: { repoFullName, prNumber, title: current.title, body: current.body },
+        pullRequest: { repoFullName, prNumber, title: current.title, body: current.body, baseRef: current.baseRef },
         files: changedFiles,
       },
       { logger }
