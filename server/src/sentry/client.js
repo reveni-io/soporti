@@ -141,6 +141,7 @@ export async function getIssue(issueId) {
 
 async function resolveIssueLimit(limit) {
   if (!limit) return getSentryIssueLimit()
+
   return Math.min(limit, MAX_SENTRY_ISSUE_LIMIT)
 }
 
@@ -162,7 +163,9 @@ export async function searchIssues(query, { limit } = {}) {
 
 function describeAttributeCondition({ attribute, match, value }) {
   const label = `${attribute} ${MATCH_LABELS[match] ?? match}`
+
   if (VALUELESS_MATCHES.has(match)) return label
+
   return `${label} "${value}"`
 }
 
@@ -186,6 +189,7 @@ function describeConditionGroup(group) {
 
 function describeAction(action) {
   const target = action.config?.targetDisplay ?? action.config?.targetIdentifier ?? null
+
   if (action.type === 'slack' && target && !target.startsWith('#')) return { type: action.type, target: `#${target}` }
 
   return { type: action.type, target }
