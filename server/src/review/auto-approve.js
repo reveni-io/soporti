@@ -44,8 +44,11 @@ function findRequestedGuards(reviewMd) {
 
   const [, list] = line.match(USE_GUARDS_RE)
   const names = [...list.matchAll(GUARD_NAME_RE)].map(([, name]) => name.trim())
+  const unique = names.filter(
+    (name, index) => names.findIndex(other => other.toLowerCase() === name.toLowerCase()) === index
+  )
 
-  return { request: line.trim(), names: [...new Set(names)] }
+  return { request: line.trim(), names: unique }
 }
 
 function checkRequested(guards, { request, names }, { content, attach }) {

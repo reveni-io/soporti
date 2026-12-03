@@ -170,6 +170,15 @@ describe('buildReviewGuards', () => {
     expect(guards.tools).toEqual([ASK_GUARD])
   })
 
+  it('runs a guard named twice with a different case only once', async () => {
+    getFileText.mockResolvedValue(reviewMd('Use the guards: "MCP Guards", "mcp guards"'))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(checkContent).toHaveBeenCalledTimes(1)
+    expect(guards.checks).toEqual([guardCheck('MCP Guards')])
+  })
+
   it('gives no ask_guard when it already passed the PR through every guard', async () => {
     getFileText.mockResolvedValue(reviewMd('Use the guards: "MCP Guards", "GitHub Review PR"'))
 
