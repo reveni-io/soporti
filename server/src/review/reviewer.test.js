@@ -339,6 +339,7 @@ describe('runReview', () => {
       prNumber: 7,
       title: 'Fix totals',
       body: 'desc',
+      baseRef: 'main',
     })
     expect(guardsContext.files.map(file => file.filename)).toEqual(['src/checkout.js'])
     expect(teamCall().overviewTools).toEqual([askGuard, { name: 'suggest_reviewer' }])
@@ -938,6 +939,20 @@ describe('re-reviews', () => {
     expect(postedReview().body).toContain(
       '<summary>♻️ Since the last review</summary>\n\n- Fixed: the empty cart crash\n'
     )
+  })
+
+  it('passes a re-review asked for with a mention through the guards of the base branch too', async () => {
+    setupHappyPath({ pr: prData({ base: { ref: 'release', sha: 'base0001' } }) })
+    mockLoadReviewHistory.mockResolvedValue(reReviewHistory())
+    const guardChecks = [{ guard: 'MCP Guards', status: 'checked', review: { rows: [] } }]
+    mockBuildReviewGuards.mockResolvedValueOnce({ tools: [], checks: guardChecks })
+    const command = { ...trigger(), kind: 'mention_command', headSha: 'HEAD', dedupeKey: 'acme-io/app#7@HEAD' }
+
+    await runReview(command, { logger: silentLogger, reviewerLogin: 'soporti-bot' })
+
+    expect(mockBuildReviewGuards).toHaveBeenCalledTimes(1)
+    expect(mockBuildReviewGuards.mock.calls[0][0].pullRequest.baseRef).toBe('release')
+    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', guardChecks })
   })
 
   it('keeps the re-review info on the body-only fallback', async () => {

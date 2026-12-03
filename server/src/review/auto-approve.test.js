@@ -1,18 +1,32 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const listUsableGuards = vi.fn()
-vi.mock('../guards/registry.js', () => ({ listUsableGuards }))
+vi.mock('../guards/registry.js', async importOriginal => ({ ...(await importOriginal()), listUsableGuards }))
 
 const buildGuardTools = vi.fn()
 vi.mock('../agent/guard-tools.js', () => ({ buildGuardTools }))
 
+const getFileText = vi.fn()
+vi.mock('../github/client.js', () => ({ getFileText }))
+
+const checkContent = vi.fn()
+vi.mock('../guards/check.js', () => ({ checkContent }))
+
 const { buildReviewGuards, decideAutoApprove } = await import('./auto-approve.js')
 
 const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
-const GUARDS = [{ id: 'github', name: 'GitHub Review PR' }]
+const GITHUB_GUARD = { id: 'github', name: 'GitHub Review PR' }
+const MCP_GUARD = { id: 'guard-0a1b2c3d', name: 'MCP Guards' }
+const GUARDS = [GITHUB_GUARD, MCP_GUARD]
 const ASK_GUARD = { name: 'ask_guard' }
+const ATTACHED = {
+  pullRequest: { repository: 'acme/web', number: 12, title: 'Fix totals', description: 'Desc' },
+  diff: '--- src/payments/fees.js\n+fee',
+}
+const MCP_LINE =
+  '2. **Use the guards: "MCP Guards".** The review shows their result in its Guards block. If it has none, the guards did not run.'
 const CONTEXT = {
-  pullRequest: { repoFullName: 'acme/web', prNumber: 12, title: 'Fix totals', body: 'Desc' },
+  pullRequest: { repoFullName: 'acme/web', prNumber: 12, title: 'Fix totals', body: 'Desc', baseRef: 'main' },
   files: [
     { filename: 'src/payments/fees.js', patch: '+fee' },
     { filename: 'package-lock.json', patch: '+x', generated: true },
@@ -28,10 +42,24 @@ function guardCheck(guard, rows = [row('Is it risky?')]) {
   return { guard, status: 'checked', reason: null, warnings: 0, review: { setVersion: 9, minConfidence: 0.75, rows } }
 }
 
+function notFound() {
+  return Object.assign(new Error('Not Found'), { status: 404 })
+}
+
+function reviewMd(...lines) {
+  return ['# Review rules', '', '1. Keep PRs under 1000 changed lines.', ...lines].join('\n')
+}
+
+function requestedNames() {
+  return checkContent.mock.calls.map(([guard]) => guard.name)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   listUsableGuards.mockResolvedValue(GUARDS)
   buildGuardTools.mockReturnValue([ASK_GUARD])
+  getFileText.mockRejectedValue(notFound())
+  checkContent.mockImplementation(async guard => guardCheck(guard.name))
 })
 
 describe('buildReviewGuards', () => {
@@ -39,15 +67,116 @@ describe('buildReviewGuards', () => {
     const guards = await buildReviewGuards(CONTEXT, { logger })
 
     expect(guards.tools).toEqual([ASK_GUARD])
-    const [{ guards: passed, review }] = buildGuardTools.mock.calls[0]
-    expect(passed).toBe(GUARDS)
-    expect(review.attach).toEqual({
-      pullRequest: { repository: 'acme/web', number: 12, title: 'Fix totals', description: 'Desc' },
-      diff: '--- src/payments/fees.js\n+fee',
-    })
+    const [{ guards: offered, review }] = buildGuardTools.mock.calls[0]
+    expect(offered).toEqual(GUARDS)
+    expect(review.attach).toEqual(ATTACHED)
 
     review.onChecked(guardCheck('GitHub Review PR'))
     expect(guards.checks).toEqual([guardCheck('GitHub Review PR')])
+    expect(checkContent).not.toHaveBeenCalled()
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['one name', 'Use the guards: "GitHub Review PR"', ['GitHub Review PR']],
+    ['several names', 'Use the guards: "GitHub Review PR", "MCP Guards"', ['GitHub Review PR', 'MCP Guards']],
+    ['the bold list item of reveni-mcps', MCP_LINE, ['MCP Guards']],
+    ['typographic quotes', '- _Use the guards:_ “GitHub Review PR”, “MCP Guards”.', ['GitHub Review PR', 'MCP Guards']],
+  ])('passes the PR through the guards its REVIEW.md names with %s', async (_, line, names) => {
+    const content = reviewMd(line)
+    getFileText.mockResolvedValue(content)
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(requestedNames()).toEqual(names)
+    expect(checkContent).toHaveBeenCalledWith(expect.objectContaining({ name: names[0] }), {
+      request: line,
+      content,
+      attach: ATTACHED,
+    })
+    expect(guards.checks).toEqual(names.map(name => guardCheck(name)))
+  })
+
+  it.each([
+    ['no such line', reviewMd('2. Ask for the Legal guards when the PR touches refunds.')],
+    ['names without quotes', reviewMd('2. Use the guards: MCP Guards.')],
+    ['another wording', reviewMd('2. Use guards "MCP Guards".')],
+  ])('runs no guard and offers every guard to ask_guard when the REVIEW.md has %s', async (_, content) => {
+    getFileText.mockResolvedValue(content)
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(checkContent).not.toHaveBeenCalled()
+    expect(guards).toEqual({ tools: [ASK_GUARD], checks: [] })
+    expect(buildGuardTools.mock.calls[0][0].guards).toEqual(GUARDS)
+  })
+
+  it('reads the line from the REVIEW.md of the base branch, so a PR cannot drop its own guards', async () => {
+    const baseReviewMd = reviewMd(MCP_LINE)
+    getFileText.mockImplementation(async (_repo, _path, ref) => (ref === 'main' ? baseReviewMd : reviewMd()))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(getFileText).toHaveBeenCalledTimes(1)
+    expect(getFileText).toHaveBeenCalledWith('acme/web', 'REVIEW.md', 'main')
+    expect(requestedNames()).toEqual(['MCP Guards'])
+    expect(guards.checks).toEqual([guardCheck('MCP Guards')])
+  })
+
+  it('runs no guard and warns when the REVIEW.md of the base branch cannot be read', async () => {
+    getFileText.mockRejectedValue(Object.assign(new Error('Bad credentials'), { status: 401 }))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(checkContent).not.toHaveBeenCalled()
+    expect(guards.checks).toEqual([])
+    expect(logger.warn).toHaveBeenCalledWith('[review] Could not read the REVIEW.md of acme/web@main (Bad credentials)')
+  })
+
+  it('shows a name no usable guard has as a guard that could not run, which does not count', async () => {
+    getFileText.mockResolvedValue(reviewMd('Use the guards: "MCP Guards", "Payments"'))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(requestedNames()).toEqual(['MCP Guards'])
+    expect(guards.checks).toEqual([
+      guardCheck('MCP Guards'),
+      {
+        guard: 'Payments',
+        reason: 'there is no guard with this name ready to use: it needs questions and the Jev API key',
+        review: null,
+      },
+    ])
+    expect(decideAutoApprove({ todayEvent: 'APPROVE', guardChecks: guards.checks })).toMatchObject({
+      event: 'APPROVE',
+      autoApprove: {
+        approve: true,
+        checks: [
+          { guard: 'MCP Guards', answered: true },
+          { guard: 'Payments', answered: false, reason: expect.stringContaining('no guard with this name') },
+        ],
+      },
+    })
+  })
+
+  it('does not offer ask_guard a guard it already passed the PR through, so it never runs twice', async () => {
+    getFileText.mockResolvedValue(reviewMd('Use the guards: "mcp guards"'))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(checkContent).toHaveBeenCalledTimes(1)
+    expect(buildGuardTools).toHaveBeenCalledTimes(1)
+    expect(buildGuardTools.mock.calls[0][0].guards).toEqual([GITHUB_GUARD])
+    expect(guards.tools).toEqual([ASK_GUARD])
+  })
+
+  it('gives no ask_guard when it already passed the PR through every guard', async () => {
+    getFileText.mockResolvedValue(reviewMd('Use the guards: "MCP Guards", "GitHub Review PR"'))
+
+    const guards = await buildReviewGuards(CONTEXT, { logger })
+
+    expect(buildGuardTools).not.toHaveBeenCalled()
+    expect(guards).toEqual({ tools: [], checks: [guardCheck('MCP Guards'), guardCheck('GitHub Review PR')] })
   })
 
   it('gives no tool when no guard can run, or the guards cannot be read', async () => {

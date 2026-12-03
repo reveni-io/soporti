@@ -156,10 +156,11 @@ export default function AdminGithub({ token, onLogout }) {
           Copy the secret into GitHub before saving — it is stored write-only and cannot be shown again.
         </p>
         <p className="note">
-          A repo whose <code>REVIEW.md</code> names guards, for example “Use the guards: GitHub Review PR”, has every PR
-          passed through them, and Soporti approves it only when they raise no warning. Without a <code>REVIEW.md</code>
-          , or when it names no guard, no guard runs. The guards are in{' '}
-          <Link to={ROUTES.ADMIN_GUARDS}>Admin → Guards</Link>.
+          A repo whose <code>REVIEW.md</code> on the base branch names guards, for example{' '}
+          <code>{'Use the guards: "GitHub Review PR"'}</code>, has every PR passed through them on every review and
+          re-review, and Soporti approves it only when they raise no warning. A PR cannot drop its own guards, and one
+          that adds the line does not go through them in its own review. Without a <code>REVIEW.md</code>, or when it
+          names no guard, no guard runs. The guards are in <Link to={ROUTES.ADMIN_GUARDS}>Admin → Guards</Link>.
         </p>
       </AdminSection>
 
