@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addressEmail, buildRawMessage, isEmailAddress, parseAddressList } from './mime.js'
+import { addressEmail, buildRawMessage, isEmailAddress, isSingleAddress, parseAddressList } from './mime.js'
 
 function decode(raw) {
   const [head, body] = Buffer.from(raw, 'base64url').toString('utf8').split('\r\n\r\n')
@@ -34,6 +34,21 @@ describe('isEmailAddress', () => {
     expect(isEmailAddress('ana@acme.com')).toBe(true)
     expect(isEmailAddress('Ana Ruiz')).toBe(false)
     expect(isEmailAddress('ana@acme')).toBe(false)
+  })
+})
+
+describe('isSingleAddress', () => {
+  it('accepts one bare or named address, with a quoted name that holds a comma', () => {
+    expect(isSingleAddress('ana@acme.com')).toBe(true)
+    expect(isSingleAddress('Ana Ruiz <ana@acme.com>')).toBe(true)
+    expect(isSingleAddress('"Ruiz, Ana" <ana@acme.com>')).toBe(true)
+  })
+
+  it('rejects an item that smuggles in a second recipient', () => {
+    expect(isSingleAddress('x <a@b.com>, evil@x.com')).toBe(false)
+    expect(isSingleAddress('ana@acme.com, evil@x.com')).toBe(false)
+    expect(isSingleAddress('A" <evil@x.com>, "B <a@b.com>')).toBe(false)
+    expect(isSingleAddress('Ana "Boss" <ana@acme.com>')).toBe(false)
   })
 })
 
@@ -86,10 +101,24 @@ describe('buildRawMessage', () => {
     expect(headers.some(line => line.startsWith('X-Evil'))).toBe(false)
   })
 
+  it('escapes quotes and backslashes in a display name so it stays one quoted-string', () => {
+    const { headers } = decode(
+      buildRawMessage({
+        to: ['Ana "Boss" Ruiz <ana@acme.com>', '"Bob \\"B\\" Lee" <bob@acme.com>', 'A\\B <c@acme.com>'],
+        subject: 'Hi',
+        body: 'x',
+      })
+    )
+
+    expect(headers[0]).toBe(
+      'To: "Ana \\"Boss\\" Ruiz" <ana@acme.com>, "Bob \\"B\\" Lee" <bob@acme.com>, "A\\\\B" <c@acme.com>'
+    )
+  })
+
   it('omits empty headers and bare angle names', () => {
     const { headers } = decode(buildRawMessage({ to: ['<ana@acme.com>'], subject: 'Hi', body: 'x' }))
 
-    expect(headers[0]).toBe('To: <ana@acme.com>')
+    expect(headers[0]).toBe('To: ana@acme.com')
     expect(headers.some(line => line.startsWith('Cc:') || line.startsWith('In-Reply-To:'))).toBe(false)
   })
 })

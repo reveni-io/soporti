@@ -453,9 +453,38 @@ describe('createDraft', () => {
       'The draft needs at least one recipient in "to".'
     )
     await expect(createDraft(7, { ...BASE_INPUT, to: ['Ana Ruiz'], subject: 'Hi' })).rejects.toThrow(
-      '"Ana Ruiz" is not an email address.'
+      '"Ana Ruiz" must be a single email address'
     )
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects a recipient that smuggles in a second address, even on a reply', async () => {
+    routeDraft(replyThread([received('m1', { From: 'ana@acme.com', Subject: 'Hi' })]))
+
+    await expect(createDraft(7, { ...BASE_INPUT, threadId: 't1', cc: ['x <a@b.com>, evil@x.com'] })).rejects.toThrow(
+      '"x <a@b.com>, evil@x.com" must be a single email address'
+    )
+    await expect(
+      createDraft(7, { ...BASE_INPUT, threadId: 't1', bcc: ['A" <evil@x.com>, "B <a@b.com>'] })
+    ).rejects.toThrow('must be a single email address')
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('replies to a sender whose display name has inner quotes as one valid recipient', async () => {
+    routeDraft(replyThread([received('m1', { From: 'Ana "Boss" Ruiz <ana@acme.com>', Subject: 'Hi' })]))
+
+    const draft = await createDraft(7, { ...BASE_INPUT, threadId: 't1' })
+
+    expect(draft.to).toEqual(['Ana "Boss" Ruiz <ana@acme.com>'])
+    expect(sentDraft().headers).toContain('To: "Ana \\"Boss\\" Ruiz" <ana@acme.com>')
+  })
+
+  it('refuses to reply when the thread sender has no usable address', async () => {
+    routeDraft(replyThread([received('m1', { From: 'undisclosed-recipients:;', Subject: 'Hi' })]))
+
+    await expect(createDraft(7, { ...BASE_INPUT, threadId: 't1' })).rejects.toThrow(
+      '"undisclosed-recipients:;" is not an email address.'
+    )
   })
 
   it('fails clearly when the thread has nothing to reply to', async () => {

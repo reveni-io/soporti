@@ -4,7 +4,7 @@ import { describeGoogleConnection, isGmailConfigured } from '../google-workspace
 import { stripHtml } from '../integrations/html.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { redactSecrets } from '../review/output-guard.js'
-import { addressEmail, buildRawMessage, isEmailAddress, parseAddressList } from './mime.js'
+import { addressEmail, buildRawMessage, isEmailAddress, isSingleAddress, parseAddressList } from './mime.js'
 
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const MAIL_WEB_URL = 'https://mail.google.com/mail'
@@ -266,6 +266,13 @@ function newEmailContext({ subject }) {
   return { to: [], cc: [], subject }
 }
 
+function assertRequestedRecipients(addresses) {
+  const invalid = addresses.find(address => !isSingleAddress(address))
+  if (!invalid) return
+
+  throw new Error(`"${invalid}" must be a single email address, like "ana@acme.com" or "Ana Ruiz <ana@acme.com>".`)
+}
+
 function assertRecipients({ to, cc, bcc }) {
   if (to.length === 0) throw new Error('The draft needs at least one recipient in "to".')
 
@@ -277,6 +284,8 @@ export async function createDraft(
   userId,
   { threadId = null, to = null, cc = null, bcc = null, subject, body, replyAll }
 ) {
+  assertRequestedRecipients([...(to ?? []), ...(cc ?? []), ...(bcc ?? [])])
+
   const email = await resolveAccountEmail(userId)
   const context = threadId
     ? await loadReplyContext(userId, threadId, { email, replyAll })
