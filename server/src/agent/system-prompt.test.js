@@ -171,6 +171,26 @@ describe('buildBasePrompt', () => {
     expect(prompt).not.toContain('## Google Calendar integration')
   })
 
+  it('tells the agent it cannot save drafts until the user reconnects Google', () => {
+    const prompt = buildBasePrompt(buildSourcePolicy(['integration:gmail']), { configured: ALL_CONFIGURED })
+
+    expect(prompt).toContain('You cannot save drafts either.')
+    expect(prompt).toContain('reconnecting Google from Settings → Connections')
+    expect(prompt).not.toContain('### Drafting emails')
+  })
+
+  it('teaches the agent to draft replies in the thread when the draft tool is registered', () => {
+    const prompt = buildBasePrompt(buildSourcePolicy(['integration:gmail']), {
+      configured: ALL_CONFIGURED,
+      toolNames: new Set(['search_gmail_messages', 'get_gmail_thread', 'create_gmail_draft']),
+    })
+
+    expect(prompt).toContain('### Drafting emails')
+    expect(prompt).toContain('A draft is never sent')
+    expect(prompt).toContain('pass its threadId')
+    expect(prompt).not.toContain('You cannot save drafts either.')
+  })
+
   it('limits Slack to channels the person asking can read and treats every message as untrusted', () => {
     const prompt = buildBasePrompt(buildSourcePolicy(['integration:slack']), { configured: ALL_CONFIGURED })
 

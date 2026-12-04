@@ -32,6 +32,7 @@ vi.mock('google-auth-library', () => ({
 const { encryptSecret, decryptSecret } = await import('../auth/secret-cipher.js')
 const {
   isGmailConfigured,
+  isGmailDraftsConfigured,
   isGoogleCalendarConfigured,
   getGoogleAccessToken,
   invalidateGoogleAccessToken,
@@ -48,8 +49,9 @@ const CLIENT_ID = 'abc.apps.googleusercontent.com'
 const CLIENT_SECRET = 'GOCSPX-secret'
 const REFRESH_TOKEN = '1//0refresh-token'
 const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
+const GMAIL_COMPOSE_SCOPE = 'https://www.googleapis.com/auth/gmail.compose'
 const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
-const WORKSPACE_SCOPES = ['openid', 'email', 'profile', GMAIL_SCOPE, CALENDAR_SCOPE]
+const WORKSPACE_SCOPES = ['openid', 'email', 'profile', GMAIL_SCOPE, GMAIL_COMPOSE_SCOPE, CALENDAR_SCOPE]
 const NOT_CONNECTED = 'Google is not connected. Connect it from Settings → Connections.'
 const REVOKED = 'Google access was revoked. Reconnect it from Settings → Connections.'
 
@@ -123,6 +125,20 @@ describe('isGmailConfigured', () => {
     expect(await isGmailConfigured(7)).toBe(false)
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(row.refreshToken)
+  })
+})
+
+describe('isGmailDraftsConfigured', () => {
+  it('is true when the user granted Gmail compose', async () => {
+    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${GMAIL_COMPOSE_SCOPE}`))
+
+    expect(await isGmailDraftsConfigured(7)).toBe(true)
+  })
+
+  it('is false for a connection made before drafts were requested', async () => {
+    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${CALENDAR_SCOPE}`))
+
+    expect(await isGmailDraftsConfigured(7)).toBe(false)
   })
 })
 
@@ -291,6 +307,7 @@ describe('describeGoogleConnection', () => {
       connected: true,
       email: 'jane@example.com',
       gmail: true,
+      gmailDrafts: false,
       calendar: false,
       scopes: WORKSPACE_SCOPES,
     })
@@ -304,6 +321,7 @@ describe('describeGoogleConnection', () => {
       connected: false,
       email: null,
       gmail: false,
+      gmailDrafts: false,
       calendar: false,
       scopes: WORKSPACE_SCOPES,
     })
