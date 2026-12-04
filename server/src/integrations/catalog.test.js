@@ -167,7 +167,12 @@ describe('listConfiguredIntegrations', () => {
     expect(gmailIsConfigured).toHaveBeenCalledWith(7)
     expect(googleCalendarIsConfigured).toHaveBeenCalledWith(7)
     expect(integrations.slice(1)).toEqual([
-      { id: 'gmail', name: 'Gmail', description: 'Search and read your own Gmail, read-only', selectable: true },
+      {
+        id: 'gmail',
+        name: 'Gmail',
+        description: 'Search and read your own Gmail, and save replies as drafts',
+        selectable: true,
+      },
       {
         id: 'google-calendar',
         name: 'Google Calendar',

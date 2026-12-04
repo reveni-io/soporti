@@ -423,6 +423,7 @@ describe('GET /api/auth/methods', () => {
         'email',
         'profile',
         'https://www.googleapis.com/auth/gmail.readonly',
+        'https://www.googleapis.com/auth/gmail.compose',
         'https://www.googleapis.com/auth/calendar.readonly',
       ],
     })

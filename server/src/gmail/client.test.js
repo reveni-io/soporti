@@ -11,8 +11,15 @@ vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured,
 }))
 
-const { searchMessages, getThread, isConfigured, UNTRUSTED_EMAIL_NOTICE, MAX_MESSAGE_CHARS, MAX_THREAD_CHARS } =
-  await import('./client.js')
+const {
+  searchMessages,
+  getThread,
+  createDraft,
+  isConfigured,
+  UNTRUSTED_EMAIL_NOTICE,
+  MAX_MESSAGE_CHARS,
+  MAX_THREAD_CHARS,
+} = await import('./client.js')
 
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
@@ -291,6 +298,210 @@ describe('getThread', () => {
     expect(global.fetch.mock.calls[0][0]).toContain('/threads/a%2Fb?')
     expect(thread.messages).toEqual([])
     expect(thread.subject).toBeUndefined()
+  })
+})
+
+describe('createDraft', () => {
+  const DRAFT = { id: 'r-1', message: { id: 'm-9', threadId: 't1' } }
+
+  function replyThread(messages) {
+    return { id: 't1', messages }
+  }
+
+  function received(id, values, labelIds = ['INBOX']) {
+    return { id, labelIds, payload: { headers: headers(values) } }
+  }
+
+  function routeDraft(thread) {
+    global.fetch.mockImplementation(async (url, options) => {
+      if (url.startsWith(`${BASE_URL}/threads/`)) return jsonResponse(thread)
+      if (url === `${BASE_URL}/drafts` && options.method === 'POST') return jsonResponse(DRAFT)
+      throw new Error(`Unexpected request ${url}`)
+    })
+  }
+
+  function sentDraft() {
+    const call = global.fetch.mock.calls.find(([url]) => url === `${BASE_URL}/drafts`)
+    const payload = JSON.parse(call[1].body)
+    const text = Buffer.from(payload.message.raw, 'base64url').toString('utf8')
+    const [head, body] = text.split('\r\n\r\n')
+
+    return {
+      threadId: payload.message.threadId,
+      headers: head.split('\r\n'),
+      body: Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString('utf8'),
+    }
+  }
+
+  const BASE_INPUT = { threadId: null, to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+  it('replies to the last sender inside the thread with the threading headers', async () => {
+    routeDraft(
+      replyThread([
+        received(
+          'm1',
+          { 'Message-ID': '<m1@acme.com>', From: 'me@soporti.dev', To: 'ana@acme.com', Subject: 'Order 1042' },
+          ['SENT']
+        ),
+        received('m2', {
+          'Message-ID': '<m2@acme.com>',
+          References: '<m1@acme.com>',
+          From: 'Ana <ana@acme.com>',
+          To: 'me@soporti.dev',
+          Cc: 'bob@acme.com',
+          Subject: 'Re: Order 1042',
+        }),
+      ])
+    )
+
+    const draft = await createDraft(7, { ...BASE_INPUT, threadId: 't1', body: 'Hola Ana' })
+
+    expect(draft).toEqual({
+      draftId: 'r-1',
+      threadId: 't1',
+      to: ['Ana <ana@acme.com>'],
+      cc: [],
+      bcc: [],
+      subject: 'Re: Order 1042',
+      url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#drafts?compose=m-9',
+      sent: false,
+    })
+    const sent = sentDraft()
+    expect(sent.threadId).toBe('t1')
+    expect(sent.headers).toEqual(
+      expect.arrayContaining([
+        'To: "Ana" <ana@acme.com>',
+        'Subject: Re: Order 1042',
+        'In-Reply-To: <m2@acme.com>',
+        'References: <m1@acme.com> <m2@acme.com>',
+      ])
+    )
+    expect(sent.body).toBe('Hola Ana')
+    expect(global.fetch.mock.calls[0][0]).toContain('/threads/t1?format=metadata')
+  })
+
+  it('copies everyone else but the user on reply all, preferring Reply-To and skipping existing drafts', async () => {
+    routeDraft(
+      replyThread([
+        received('m1', {
+          'Message-ID': '<m1@acme.com>',
+          From: 'Ana <ana@acme.com>',
+          'Reply-To': 'support@acme.com',
+          To: 'Me <ME@soporti.dev>, bob@acme.com',
+          Cc: 'carl@acme.com, support@acme.com',
+          Subject: 'Pricing',
+        }),
+        received('m2', { From: 'me@soporti.dev', Subject: 'Re: Pricing' }, ['DRAFT']),
+      ])
+    )
+
+    const draft = await createDraft(7, { ...BASE_INPUT, threadId: 't1', replyAll: true })
+
+    expect(draft.to).toEqual(['support@acme.com'])
+    expect(draft.cc).toEqual(['bob@acme.com', 'carl@acme.com'])
+    expect(draft.subject).toBe('Re: Pricing')
+  })
+
+  it('writes again to the same people when the user sent the last message', async () => {
+    routeDraft(
+      replyThread([
+        received(
+          'm1',
+          { From: 'me@soporti.dev', To: 'ana@acme.com', Cc: 'ana@acme.com, bob@acme.com', Subject: 'Hi' },
+          ['SENT']
+        ),
+      ])
+    )
+
+    const replyOne = await createDraft(7, { ...BASE_INPUT, threadId: 't1' })
+    const replyAll = await createDraft(7, { ...BASE_INPUT, threadId: 't1', replyAll: true })
+
+    expect(replyOne).toMatchObject({ to: ['ana@acme.com'], cc: [] })
+    expect(replyAll).toMatchObject({ to: ['ana@acme.com'], cc: ['bob@acme.com'] })
+  })
+
+  it('uses the recipients the user named over the ones of the thread', async () => {
+    routeDraft(replyThread([received('m1', { From: 'ana@acme.com', Subject: 'Hi' })]))
+
+    const draft = await createDraft(7, { ...BASE_INPUT, threadId: 't1', to: ['ops@acme.com'], bcc: ['me@soporti.dev'] })
+
+    expect(draft).toMatchObject({ to: ['ops@acme.com'], cc: [], bcc: ['me@soporti.dev'] })
+  })
+
+  it('creates a new email outside any thread and redacts secrets from it', async () => {
+    routeDraft(null)
+
+    const draft = await createDraft(7, {
+      ...BASE_INPUT,
+      to: ['ana@acme.com'],
+      subject: 'Your return',
+      body: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to log in',
+    })
+
+    expect(draft).toMatchObject({ to: ['ana@acme.com'], subject: 'Your return', sent: false })
+    const sent = sentDraft()
+    expect(sent.threadId).toBeUndefined()
+    expect(sent.body).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a new email without a subject or a recipient before calling Gmail', async () => {
+    await expect(createDraft(7, { ...BASE_INPUT, to: ['ana@acme.com'] })).rejects.toThrow(
+      'A new email needs a subject.'
+    )
+    await expect(createDraft(7, { ...BASE_INPUT, subject: 'Hi' })).rejects.toThrow(
+      'The draft needs at least one recipient in "to".'
+    )
+    await expect(createDraft(7, { ...BASE_INPUT, to: ['Ana Ruiz'], subject: 'Hi' })).rejects.toThrow(
+      '"Ana Ruiz" must be a single email address'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects a recipient that smuggles in a second address, even on a reply', async () => {
+    routeDraft(replyThread([received('m1', { From: 'ana@acme.com', Subject: 'Hi' })]))
+
+    await expect(createDraft(7, { ...BASE_INPUT, threadId: 't1', cc: ['x <a@b.com>, evil@x.com'] })).rejects.toThrow(
+      '"x <a@b.com>, evil@x.com" must be a single email address'
+    )
+    await expect(
+      createDraft(7, { ...BASE_INPUT, threadId: 't1', bcc: ['A" <evil@x.com>, "B <a@b.com>'] })
+    ).rejects.toThrow('must be a single email address')
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('replies to a sender whose display name has inner quotes as one valid recipient', async () => {
+    routeDraft(replyThread([received('m1', { From: 'Ana "Boss" Ruiz <ana@acme.com>', Subject: 'Hi' })]))
+
+    const draft = await createDraft(7, { ...BASE_INPUT, threadId: 't1' })
+
+    expect(draft.to).toEqual(['Ana "Boss" Ruiz <ana@acme.com>'])
+    expect(sentDraft().headers).toContain('To: "Ana \\"Boss\\" Ruiz" <ana@acme.com>')
+  })
+
+  it('refuses to reply when the thread sender has no usable address', async () => {
+    routeDraft(replyThread([received('m1', { From: 'undisclosed-recipients:;', Subject: 'Hi' })]))
+
+    await expect(createDraft(7, { ...BASE_INPUT, threadId: 't1' })).rejects.toThrow(
+      '"undisclosed-recipients:;" is not an email address.'
+    )
+  })
+
+  it('fails clearly when the thread has nothing to reply to', async () => {
+    routeDraft(replyThread([received('m1', { From: 'me@soporti.dev' }, ['DRAFT'])]))
+
+    await expect(createDraft(7, { ...BASE_INPUT, threadId: 't1' })).rejects.toThrow(
+      'Gmail thread t1 has no message to reply to.'
+    )
+  })
+
+  it('links to the drafts folder without an account when the email is unknown', async () => {
+    describeGoogleConnection.mockResolvedValue(null)
+    routeDraft(null)
+
+    const draft = await createDraft(7, { ...BASE_INPUT, to: ['ana@acme.com'], subject: 'Hi' })
+
+    expect(draft.url).toBe('https://mail.google.com/mail#drafts?compose=m-9')
   })
 })
 

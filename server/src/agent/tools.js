@@ -940,6 +940,47 @@ Plain words match anywhere in the message, so start with the distinctive term (a
   ]
 }
 
+const GMAIL_RECIPIENTS_PARAM = z.array(z.string()).nullable().default(null)
+
+export function buildGmailDraftTools(userId) {
+  return [
+    tool({
+      name: 'create_gmail_draft',
+      description: `Save an email as a draft in the user's own Gmail — a reply inside an existing thread, or a new email. It is NEVER sent: the draft waits in the user's Drafts folder until they review and send it from Gmail. Call it when the user asks you to reply to, answer or write an email.
+For a reply, pass the threadId (from search_gmail_messages or get_gmail_thread): the draft joins that conversation, the subject becomes "Re: …" of the thread and \`subject\` is ignored. Leave \`to\` and \`cc\` null to answer the last sender (or, when the user wrote last, the same recipients again); set \`replyAll\` to copy everyone else on the last message. For a new email, leave threadId null and pass \`to\` and \`subject\`.
+Returns the recipients and subject actually used and a url that opens the draft in Gmail — give the user that url.`,
+      parameters: z.object({
+        threadId: z.string().nullable().default(null).describe('The Gmail threadId to reply in. Null for a new email.'),
+        to: GMAIL_RECIPIENTS_PARAM.describe(
+          'Recipients, each "ana@acme.com" or "Ana Ruiz <ana@acme.com>". Null on a reply to keep the recipients Gmail would use; required for a new email.'
+        ),
+        cc: GMAIL_RECIPIENTS_PARAM.describe(
+          'Cc recipients. Null on a reply to keep the default (empty unless replyAll).'
+        ),
+        bcc: GMAIL_RECIPIENTS_PARAM.describe('Bcc recipients. Null for none.'),
+        subject: z
+          .string()
+          .nullable()
+          .default(null)
+          .describe('Subject of a new email. Ignored on a reply, which keeps the subject of the thread.'),
+        body: z
+          .string()
+          .describe(
+            'The email text, plain text with line breaks, in the language of the thread. No Markdown: it is not rendered. Include the greeting and sign-off.'
+          ),
+        replyAll: z
+          .boolean()
+          .default(false)
+          .describe('On a reply with to/cc left null, also copy everyone else on the last message.'),
+      }),
+      execute: async input => {
+        const draft = await gmail.createDraft(userId, input)
+        return JSON.stringify(draft)
+      },
+    }),
+  ]
+}
+
 function parseInstant(value, timezone) {
   if (value === null) return { value: null }
 
@@ -1651,7 +1692,10 @@ const INTEGRATION_TOOLS = {
   helpjuice: HELPJUICE_TOOLS,
   shopify: SHOPIFY_TOOLS,
   granola: ({ userId }) => buildGranolaTools(userId),
-  gmail: ({ userId, timezone }) => buildGmailTools(userId, timezone),
+  gmail: ({ userId, timezone, gmailDrafts }) => {
+    const readTools = buildGmailTools(userId, timezone)
+    return gmailDrafts ? [...readTools, ...buildGmailDraftTools(userId)] : readTools
+  },
   'google-calendar': ({ userId, timezone }) => buildGoogleCalendarTools(userId, timezone),
   figma: ({ figmaComments }) => (figmaComments ? [...FIGMA_TOOLS, ...FIGMA_WRITE_TOOLS] : FIGMA_TOOLS),
   zendesk: ({ userId, zendeskWrites }) => buildZendeskTools(userId, zendeskWrites),

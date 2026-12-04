@@ -26,7 +26,7 @@ import { isPostgresConfigured } from '../postgres/settings.js'
 import { isBetterstackConfigured } from '../betterstack/settings.js'
 import { isAwsConfigured } from '../aws/settings.js'
 import { isGranolaConfigured } from '../granola/settings.js'
-import { isGmailConfigured, isGoogleCalendarConfigured } from '../google-workspace/settings.js'
+import { isGmailConfigured, isGmailDraftsConfigured, isGoogleCalendarConfigured } from '../google-workspace/settings.js'
 import { getFigmaCommentsEnabled, isFigmaConfigured } from '../figma/settings.js'
 import { getZendeskConnection } from '../zendesk/settings.js'
 import { isSendcloudConfigured } from '../sendcloud/settings.js'
@@ -89,6 +89,7 @@ export async function createAgent(
     awsConfigured,
     granolaConfigured,
     gmailConfigured,
+    gmailDrafts,
     calendarConfigured,
     figmaConfigured,
     zendeskConnection,
@@ -114,6 +115,7 @@ export async function createAgent(
     isAwsConfigured(),
     isGranolaConfigured(userId),
     isGmailConfigured(userId),
+    isGmailDraftsConfigured(userId),
     isGoogleCalendarConfigured(userId),
     isFigmaConfigured(),
     getZendeskConnection(userId),
@@ -156,6 +158,7 @@ export async function createAgent(
     shortcutWrites,
     figmaComments: figmaConfigured && figmaCommentsEnabled,
     zendeskWrites: Boolean(zendeskConnection?.writesEnabled),
+    gmailDrafts,
     slackConfigured,
     slackChannelId,
     hubspot: hubspotAccess,

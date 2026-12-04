@@ -120,6 +120,7 @@ vi.mock('../granola/client.js', () => ({
 vi.mock('../gmail/client.js', () => ({
   searchMessages: vi.fn(),
   getThread: vi.fn(),
+  createDraft: vi.fn(),
   DEFAULT_SEARCH_RESULTS: 10,
   MAX_SEARCH_RESULTS: 25,
   MAX_MESSAGE_CHARS: 5000,
@@ -259,6 +260,7 @@ const {
   SELECTABLE_TOOL_NAMES,
   buildGranolaTools,
   buildGmailTools,
+  buildGmailDraftTools,
   buildGoogleCalendarTools,
   buildSlackReadTools,
   buildZendeskTools,
@@ -986,6 +988,7 @@ describe('buildAgentTools', () => {
       shortcutWrites: true,
       figmaComments: true,
       zendeskWrites: true,
+      gmailDrafts: true,
       slackConfigured: true,
       hubspot: HUBSPOT_WEB_RUN,
       codeChanges: { pendingPath: () => null },
@@ -994,6 +997,7 @@ describe('buildAgentTools', () => {
       shortcutWrites: false,
       figmaComments: false,
       zendeskWrites: false,
+      gmailDrafts: false,
       slackConfigured: false,
       hubspot: { ...HUBSPOT_WEB_RUN, permissions: HUBSPOT_READ_ACCESS },
       codeChanges: null,
@@ -1559,6 +1563,37 @@ describe('buildGmailTools', () => {
   })
 })
 
+describe('buildGmailDraftTools', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('saves a draft in the mailbox of one user and returns where to open it', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const draft = {
+      draftId: 'r-1',
+      threadId: 't1',
+      to: ['ana@acme.com'],
+      url: 'https://mail.google.com/x',
+      sent: false,
+    }
+    gmailMod.createDraft.mockResolvedValue(draft)
+    const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
+
+    const [create] = buildGmailDraftTools(7)
+    const result = await create.execute(input)
+
+    expect(JSON.parse(result)).toEqual(draft)
+    expect(gmailMod.createDraft).toHaveBeenCalledTimes(1)
+    expect(gmailMod.createDraft).toHaveBeenCalledWith(7, input)
+  })
+
+  it('tells the model the draft is never sent', () => {
+    const [create] = buildGmailDraftTools(7)
+
+    expect(create.name).toBe('create_gmail_draft')
+    expect(create.description).toContain('NEVER sent')
+  })
+})
+
 describe('buildGoogleCalendarTools', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -1660,6 +1695,21 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
       ...TIME_TOOL_NAMES,
     ])
     expect(names(buildAgentTools(selection, {}, { userId: 7 }))).toEqual(TIME_TOOL_NAMES)
+  })
+
+  it('adds the draft tool only when the user granted Gmail compose', () => {
+    const selection = { unrestricted: false, repos: [], integrations: ['gmail'] }
+    const configured = { gmailConfigured: true }
+
+    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: true }))).toEqual([
+      'search_gmail_messages',
+      'get_gmail_thread',
+      'create_gmail_draft',
+      ...TIME_TOOL_NAMES,
+    ])
+    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: false }))).not.toContain(
+      'create_gmail_draft'
+    )
   })
 
   it('binds the tools to the user and the time zone of the context', async () => {

@@ -8,14 +8,24 @@ const SCOPES = [
   'email',
   'profile',
   'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
   'https://www.googleapis.com/auth/calendar.readonly',
 ]
-const DISCONNECTED = { available: true, connected: false, email: null, gmail: false, calendar: false, scopes: SCOPES }
+const DISCONNECTED = {
+  available: true,
+  connected: false,
+  email: null,
+  gmail: false,
+  gmailDrafts: false,
+  calendar: false,
+  scopes: SCOPES,
+}
 const CONNECTED = {
   available: true,
   connected: true,
   email: 'ana@acme.com',
   gmail: true,
+  gmailDrafts: true,
   calendar: true,
   scopes: SCOPES,
 }
@@ -87,7 +97,7 @@ describe('GoogleConnection', () => {
     expect(screen.getByText('Calendar')).toHaveClass('badge--success')
     expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument()
-    expect(screen.queryByText(/keep both boxes ticked/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/keep every box ticked/i)).not.toBeInTheDocument()
   })
 
   it('points out a permission the user did not grant', async () => {
@@ -97,7 +107,18 @@ describe('GoogleConnection', () => {
 
     expect(await screen.findByText('Calendar not granted')).not.toHaveClass('badge--success')
     expect(screen.getByText('Gmail')).toHaveClass('badge--success')
-    expect(screen.getByText(/keep both boxes ticked/i)).toBeInTheDocument()
+    expect(screen.getByText(/keep every box ticked/i)).toBeInTheDocument()
+  })
+
+  it('asks a user connected before drafts existed to reconnect for them', async () => {
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse({ ...CONNECTED, gmailDrafts: false }))
+
+    render(<GoogleConnection token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByText('Gmail drafts not granted')).not.toHaveClass('badge--success')
+    expect(screen.getByText('Gmail')).toHaveClass('badge--success')
+    expect(screen.getByText(/keep every box ticked/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
   })
 
   it('reconnects through the same code flow', async () => {

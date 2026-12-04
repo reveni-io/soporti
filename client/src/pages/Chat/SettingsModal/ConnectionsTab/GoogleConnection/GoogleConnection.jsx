@@ -4,6 +4,7 @@ import './GoogleConnection.css'
 
 const GOOGLE_SERVICES = [
   { key: 'gmail', label: 'Gmail' },
+  { key: 'gmailDrafts', label: 'Gmail drafts' },
   { key: 'calendar', label: 'Calendar' },
 ]
 
@@ -34,9 +35,9 @@ export default function GoogleConnection({ token, onLogout, onConnectionsChange 
       </div>
 
       <p className="connections-tab__help">
-        Lets Soporti search and read <strong>your</strong> email, list the events of <strong>your</strong> calendar and
-        check when your colleagues are free. Read-only: it never sends, drafts or deletes an email and never creates or
-        changes an event.
+        Lets Soporti search and read <strong>your</strong> email, save replies and new emails as drafts for you to
+        review, list the events of <strong>your</strong> calendar and check when your colleagues are free. It never
+        sends or deletes an email and never creates or changes an event.
       </p>
 
       {!connection.available && (
@@ -91,7 +92,7 @@ function GrantedAccess({ connection }) {
 
       {isPartial && (
         <p className="connections-tab__help">
-          Google let you untick a permission. Reconnect and keep both boxes ticked to add the missing one.
+          Some permissions are missing. Reconnect Google and keep every box ticked to add them.
         </p>
       )}
     </div>

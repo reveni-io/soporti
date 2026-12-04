@@ -5,7 +5,12 @@ import {
   getGoogleConnection as getStoredGoogleConnection,
   upsertGoogleConnection,
 } from '../db/google-connections.js'
-import { CALENDAR_READONLY_SCOPE, GMAIL_READONLY_SCOPE, GOOGLE_WORKSPACE_SCOPES } from '../constants.js'
+import {
+  CALENDAR_READONLY_SCOPE,
+  GMAIL_COMPOSE_SCOPE,
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_WORKSPACE_SCOPES,
+} from '../constants.js'
 import { decryptSecret, encryptSecret } from '../auth/secret-cipher.js'
 
 const CACHE_TTL_MS = 60_000
@@ -79,6 +84,10 @@ export async function isGmailConfigured(userId) {
   return hasGrantedScope(userId, GMAIL_READONLY_SCOPE)
 }
 
+export async function isGmailDraftsConfigured(userId) {
+  return hasGrantedScope(userId, GMAIL_COMPOSE_SCOPE)
+}
+
 export async function isGoogleCalendarConfigured(userId) {
   return hasGrantedScope(userId, CALENDAR_READONLY_SCOPE)
 }
@@ -150,6 +159,7 @@ export async function describeGoogleConnection(userId) {
     connected: Boolean(connection),
     email: connection?.email ?? null,
     gmail: granted.includes(GMAIL_READONLY_SCOPE),
+    gmailDrafts: granted.includes(GMAIL_COMPOSE_SCOPE),
     calendar: granted.includes(CALENDAR_READONLY_SCOPE),
     scopes: available ? GOOGLE_WORKSPACE_SCOPES : null,
   }

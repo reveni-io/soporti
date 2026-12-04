@@ -33,6 +33,7 @@ export const INTEGRATION_WRITE_TOOL_NAMES = {
     'add_shortcut_comment',
   ],
   figma: ['post_figma_comment'],
+  gmail: ['create_gmail_draft'],
   zendesk: ['zendesk_post_internal_note'],
   hubspot: [
     'create_hubspot_record',
@@ -113,7 +114,7 @@ export const INTEGRATION_TOOL_NAMES = {
   ],
   helpjuice: ['search_helpjuice_articles', 'get_helpjuice_article'],
   granola: ['search_granola_notes', 'get_granola_note'],
-  gmail: ['search_gmail_messages', 'get_gmail_thread'],
+  gmail: ['search_gmail_messages', 'get_gmail_thread', ...INTEGRATION_WRITE_TOOL_NAMES.gmail],
   'google-calendar': ['list_calendar_events', 'query_calendar_free_busy'],
   zendesk: [
     'zendesk_get_ticket',
