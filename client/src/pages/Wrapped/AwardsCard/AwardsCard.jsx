@@ -1,5 +1,5 @@
 import WrappedCard from '../WrappedCard/WrappedCard.jsx'
-import { formatNumber } from '../wrapped-format.js'
+import { formatNames, formatNumber } from '../wrapped-format.js'
 import { stepStyle } from '../wrapped-motion.js'
 import './AwardsCard.css'
 
@@ -13,12 +13,6 @@ const AWARD_COPY = {
   active_days: { title: 'Most consistent', stat: value => `Active on ${formatNumber(value)} different days` },
   deepest_questions: { title: 'Deepest questions', stat: value => `${formatNumber(value)} s per run on average` },
   channels: { title: 'All-rounders', stat: value => `${formatNumber(value)} channels each` },
-}
-
-function describeWinners(winners) {
-  if (winners.length === 1) return `User ${winners[0]}`
-
-  return `Users ${winners.slice(0, -1).join(', ')} and ${winners.at(-1)}`
 }
 
 export default function AwardsCard({ wrapped, tone }) {
@@ -36,9 +30,7 @@ export default function AwardsCard({ wrapped, tone }) {
         ))}
       </ol>
 
-      <p className="wrapped-card__note awards-card__footnote">
-        Names go in once each person says yes. Shared and automation accounts don’t compete.
-      </p>
+      <p className="wrapped-card__note awards-card__footnote">Shared and automation accounts don’t compete.</p>
     </WrappedCard>
   )
 }
@@ -51,8 +43,8 @@ function AwardRow({ award, position, step }) {
       <span className="awards-card__badge">{String(position).padStart(BADGE_DIGITS, '0')}</span>
       <div className="awards-card__text">
         <div className="awards-card__heading">
+          <span className="awards-card__winner">{formatNames(award.winners)}</span>
           <span className="awards-card__title">{copy.title}</span>
-          <span className="awards-card__winner">{describeWinners(award.winners)}</span>
         </div>
         <span className="awards-card__stat">{copy.stat(award.value)}</span>
       </div>

@@ -36,6 +36,14 @@ describe('parseWrappedEdition', () => {
     expect(error).toMatch(/^The edition does not match the format\. reviews\.prs: /)
   })
 
+  it('wants each award winner as a name', () => {
+    const awards = [{ award: 'most_runs', winners: [1], value: 640 }]
+
+    const { error } = parseWrappedEdition(withChanges({ awards }))
+
+    expect(error).toMatch(/^The edition does not match the format\. awards\.0\.winners\.0: /)
+  })
+
   it('rejects an unknown time zone and a period that ends before it starts', () => {
     expect(parseWrappedEdition(withChanges({ timeZone: 'Mars/Olympus' })).error).toBe(
       'The edition does not match the format. timeZone: Unknown time zone.'

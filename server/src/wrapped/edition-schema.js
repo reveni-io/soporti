@@ -69,7 +69,7 @@ const EDITION_SCHEMA = z
       weekend: z.object({ saturday: count, sunday: count }),
       night: z.object({ minRuns: count, maxRuns: count }),
     }),
-    awards: z.array(z.object({ award: name, winners: z.array(z.number().int().positive()).min(1), value: amount })),
+    awards: z.array(z.object({ award: name, winners: z.array(name).min(1), value: amount })),
   })
   .refine(edition => edition.from <= edition.to, { message: 'Must not start after "to"', path: ['from'] })
 

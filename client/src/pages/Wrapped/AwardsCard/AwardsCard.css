@@ -55,12 +55,14 @@
   gap: var(--wrapped-sp2);
 }
 
-.awards-card__title {
+.awards-card__winner {
+  min-width: 0;
   font-weight: 700;
   font-size: var(--wrapped-fs-body);
 }
 
-.awards-card__winner {
+.awards-card__title {
+  flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: var(--wrapped-fs-label);
   color: var(--wrapped-muted);
