@@ -1,0 +1,61 @@
+.diagnose-card__tickets {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wrapped-sp3);
+  color: var(--green-bright);
+}
+
+.diagnose-card__unit {
+  font-weight: 600;
+  font-size: var(--wrapped-fs-stat);
+  color: var(--wrapped-ink);
+}
+
+.diagnose-card__lead {
+  font-weight: 500;
+}
+
+.diagnose-card__tiles {
+  margin-top: var(--wrapped-sp5);
+}
+
+.diagnose-card__caption {
+  margin: 0;
+}
+
+.diagnose-card__months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: calc(var(--wrapped-unit) * 200);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--wrapped-sp2);
+  align-items: end;
+}
+
+.diagnose-card__month {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--wrapped-sp1);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+}
+
+.diagnose-card__bar {
+  width: 100%;
+  height: calc(var(--column-share) * 70%);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--green-bright);
+}
+
+.diagnose-card__month--partial .diagnose-card__bar {
+  background: rgba(var(--green-bright-rgb), 0.4);
+}
+
+.diagnose-card__name {
+  color: var(--wrapped-muted);
+}

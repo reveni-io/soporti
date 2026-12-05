@@ -93,6 +93,18 @@
   animation: sidebar-nav-live 1.8s ease-out infinite;
 }
 
+.sidebar-nav__badge {
+  margin-left: auto;
+  padding: 0 var(--sp2);
+  border-radius: var(--radius-pill);
+  background-color: var(--green-bright);
+  color: var(--green-deep);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
 @keyframes sidebar-nav-live {
   0% {
     box-shadow: 0 0 0 0 rgba(var(--green-bright-rgb), 0.55);
@@ -106,7 +118,7 @@
 @media (max-width: 768px) {
   .sidebar-nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sp1);
     padding: var(--sp1) var(--sp3) var(--sp3);
   }
@@ -141,6 +153,13 @@
     position: absolute;
     top: var(--sp2);
     right: var(--sp2);
+    margin-left: 0;
+  }
+
+  .sidebar-nav__badge {
+    position: absolute;
+    top: var(--sp1);
+    right: var(--sp1);
     margin-left: 0;
   }
 }

@@ -22,6 +22,7 @@ import AdminStats from './AdminStats/AdminStats.jsx'
 import AdminSubagents from './AdminSubagents/AdminSubagents.jsx'
 import AdminUsers from './AdminUsers/AdminUsers.jsx'
 import AdminVideo from './AdminVideo/AdminVideo.jsx'
+import AdminWrapped from './AdminWrapped/AdminWrapped.jsx'
 import { INTEGRATION_CATALOG } from './integration-catalog.js'
 
 const INTEGRATION_COMPONENTS = {
@@ -64,6 +65,7 @@ export const SECTION_GROUPS = [
     sections: [
       { path: 'users', label: 'Users', icon: 'users', Component: AdminUsers },
       { path: 'authentication', label: 'Authentication', icon: 'shield', Component: AdminAuthentication },
+      { path: 'wrapped', label: 'Wrapped', icon: 'spark', Component: AdminWrapped },
     ],
   },
   {

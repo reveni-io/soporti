@@ -5,6 +5,7 @@ import adminSetupStatusRouter from './admin-setup-status.js'
 import adminSendcloudRouter from './admin-sendcloud.js'
 import adminAwsRouter from './admin-aws.js'
 import adminPostgresRouter from './admin-postgres.js'
+import adminWrappedRouter from './admin-wrapped.js'
 import adminHubspotRouter from './admin-hubspot.js'
 import adminVideoRouter from './admin-video.js'
 import adminJevRouter from './admin-jev.js'
@@ -348,6 +349,7 @@ router.use('/config/postgres', adminPostgresRouter)
 router.use('/config/hubspot', adminHubspotRouter)
 router.use('/config/aws', adminAwsRouter)
 router.use('/config/video', adminVideoRouter)
+router.use('/config/wrapped', adminWrappedRouter)
 router.use('/config/jev', adminJevRouter)
 
 router.get('/users', async (_req, res) => {

@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import GridPattern from '../../../../common/GridPattern/GridPattern.jsx'
 import IntegrationIcon from '../../../../common/IntegrationIcon/IntegrationIcon.jsx'
+import { useWrappedPromo } from '../../../../hooks/useWrappedPromo/useWrappedPromo.js'
 import { sampleExampleQuestions } from '../../example-questions.js'
+import WrappedBanner from '../WrappedBanner/WrappedBanner.jsx'
 
 const COMPACT_NUMBER_FORMAT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
@@ -17,8 +19,10 @@ function buildStatTiles(stats) {
     .map(tile => ({ ...tile, value: COMPACT_NUMBER_FORMAT.format(tile.value) }))
 }
 
-export default function ChatEmptyState({ hasSourcesSelected, integrations, stats, onTryExample }) {
+export default function ChatEmptyState({ hasSourcesSelected, integrations, stats, wrappedYear = null, onTryExample }) {
   const exampleQuestions = useMemo(() => sampleExampleQuestions(integrations), [integrations])
+  const wrappedPromo = useWrappedPromo(wrappedYear)
+  const isWrappedBannerVisible = wrappedYear !== null && !wrappedPromo.isSeen && !wrappedPromo.isBannerDismissed
 
   if (!hasSourcesSelected) {
     return (
@@ -35,6 +39,7 @@ export default function ChatEmptyState({ hasSourcesSelected, integrations, stats
   return (
     <div className="chat__empty">
       <GridPattern variant="surface" />
+      {isWrappedBannerVisible && <WrappedBanner year={wrappedYear} onDismiss={wrappedPromo.dismissBanner} />}
       <h2>Ask Soporti anything</h2>
       <p>
         I can explore code, query data, read docs and help articles, and dig into tickets and errors using the tools

@@ -57,6 +57,9 @@ vi.mock('../pages/VideoStudio/VideoStudio.jsx', () => ({
 vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
+vi.mock('../pages/Wrapped/Wrapped.jsx', () => ({
+  default: () => <div data-testid="wrapped-page" />,
+}))
 vi.mock('../common/AuthGate/AuthGate.jsx', () => ({
   default: ({ children }) => <div data-testid="auth-gate">{children}</div>,
 }))
@@ -169,6 +172,11 @@ describe('Router', () => {
   it('renders the videos page behind the sign-in gate at /videos', () => {
     renderAt('/videos')
     expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('videos-page'))
+  })
+
+  it('renders the wrapped behind the sign-in gate at /wrapped', () => {
+    renderAt('/wrapped')
+    expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('wrapped-page'))
   })
 
   it('renders the video studio behind the sign-in gate for a uuid', () => {

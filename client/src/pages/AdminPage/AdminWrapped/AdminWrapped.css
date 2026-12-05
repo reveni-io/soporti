@@ -1,0 +1,5 @@
+.textarea.admin-wrapped__edition {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: pre;
+}

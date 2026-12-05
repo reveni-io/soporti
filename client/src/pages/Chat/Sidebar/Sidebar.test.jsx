@@ -41,6 +41,7 @@ function withVideos(respond, videos = NO_VIDEOS) {
 describe('Sidebar', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    localStorage.clear()
     global.fetch = vi.fn().mockImplementation(withVideos(() => Promise.resolve({ ok: true, json: async () => ({}) })))
   })
 
@@ -67,6 +68,27 @@ describe('Sidebar', () => {
 
     expect(screen.getByRole('link', { name: /bots/i })).toHaveAttribute('href', '/bots')
     expect(screen.getByRole('img', { name: 'A bot has something new' })).toBeInTheDocument()
+  })
+
+  it('promotes the wrapped edition until it is watched', () => {
+    const { unmount } = render(<Sidebar {...defaultProps} wrappedYear={2031} />, { wrapper: MemoryRouter })
+
+    expect(screen.getByRole('link', { name: /Your year with Soporti/ })).toHaveAttribute('href', '/wrapped')
+    expect(screen.getByText('New')).toBeInTheDocument()
+
+    unmount()
+    localStorage.setItem('soporti_wrapped_seen', '2031')
+    render(<Sidebar {...defaultProps} wrappedYear={2031} />, { wrapper: MemoryRouter })
+
+    expect(screen.queryByRole('link', { name: /Your year with Soporti/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Wrapped 2031' })).toBeInTheDocument()
+    expect(screen.queryByText('New')).toBeNull()
+  })
+
+  it('leaves the wrapped out while there is no edition to watch', () => {
+    render(<Sidebar {...defaultProps} />, { wrapper: MemoryRouter })
+
+    expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull()
   })
 
   it('renders sidebar title', async () => {

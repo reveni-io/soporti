@@ -1,0 +1,33 @@
+.story-progress {
+  display: flex;
+  gap: var(--wrapped-sp1);
+}
+
+.story-progress__track {
+  position: relative;
+  flex: 1;
+  height: calc(var(--wrapped-unit) * 3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--player-ink-rgb), 0.28);
+}
+
+.story-progress__track--done {
+  background: rgb(var(--player-ink-rgb));
+}
+
+.story-progress__fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--player-ink-rgb));
+  transform-origin: left center;
+  animation-name: story-progress-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes story-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+}

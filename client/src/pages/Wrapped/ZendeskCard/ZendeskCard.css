@@ -1,0 +1,135 @@
+.zendesk-card__title {
+  margin: var(--wrapped-sp2) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--wrapped-fs-stat);
+  line-height: 1.1;
+}
+
+.zendesk-card__lead {
+  font-size: var(--wrapped-fs-body);
+}
+
+.zendesk-card__stack {
+  position: relative;
+  height: calc(var(--wrapped-unit) * 190);
+  margin-top: var(--wrapped-sp5);
+}
+
+.zendesk-card__sheet {
+  position: absolute;
+  box-sizing: border-box;
+  height: 72%;
+  border-radius: var(--wrapped-radius);
+  border: 1px solid var(--border-high);
+  background: var(--white);
+}
+
+.zendesk-card__sheet--back {
+  left: 13%;
+  right: 1%;
+  top: 0;
+  rotate: 4deg;
+  animation: zendesk-card-drop 0.9s var(--ease-out-expo) 0.5s both;
+}
+
+.zendesk-card__sheet--middle {
+  left: 6%;
+  right: 8%;
+  top: 10%;
+  rotate: -3deg;
+  animation: zendesk-card-drop 0.9s var(--ease-out-expo) 0.7s both;
+}
+
+.zendesk-card__sheet--front {
+  left: 0;
+  right: 12%;
+  top: 26%;
+  padding: var(--wrapped-sp4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--wrapped-sp2);
+  border: none;
+  background: var(--green-deep);
+  color: var(--green-inverse);
+  animation:
+    zendesk-card-drop 0.9s var(--ease-out-expo) 0.9s both,
+    zendesk-card-hover 3.4s ease-in-out 2s infinite alternate;
+}
+
+.zendesk-card__note-label {
+  display: flex;
+  align-items: center;
+  gap: var(--wrapped-sp2);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--green-bright);
+}
+
+.zendesk-card__dot {
+  width: var(--wrapped-sp2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--orange-500);
+  animation: zendesk-card-blink 1.2s steps(2, jump-none) infinite;
+}
+
+.zendesk-card__line {
+  height: var(--wrapped-sp2);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--green-inverse-rgb), 0.3);
+  animation-delay: calc(0.9s + var(--wrapped-step) * 0.22s);
+}
+
+.zendesk-card__line--long {
+  width: 92%;
+}
+
+.zendesk-card__line--mid {
+  width: 78%;
+}
+
+.zendesk-card__line--wide {
+  width: 85%;
+}
+
+.zendesk-card__line--short {
+  width: 40%;
+  background: rgba(var(--green-bright-rgb), 0.6);
+}
+
+.zendesk-card__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wrapped-sp2);
+}
+
+.zendesk-card__tiles .stat-tile {
+  padding: var(--wrapped-sp3);
+}
+
+.zendesk-card__tiles .stat-tile__value {
+  font-size: calc(var(--wrapped-fs-stat) * 0.85);
+}
+
+@keyframes zendesk-card-drop {
+  from {
+    opacity: 0;
+    translate: 0 -60%;
+    rotate: 0deg;
+  }
+}
+
+@keyframes zendesk-card-hover {
+  to {
+    translate: 0 -6%;
+  }
+}
+
+@keyframes zendesk-card-blink {
+  to {
+    opacity: 0.2;
+  }
+}

@@ -1,0 +1,81 @@
+.intro-card__title {
+  font-size: calc(var(--wrapped-fs-title) * 1.2);
+  line-height: 0.98;
+}
+
+.intro-card__lead {
+  max-width: 78%;
+  color: var(--wrapped-muted);
+}
+
+.intro-card__sun {
+  position: absolute;
+  right: -44%;
+  bottom: -14%;
+  width: 108%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--green-bright);
+  animation:
+    intro-card-rise-in 1.4s var(--ease-out-expo) 0.2s both,
+    intro-card-breathe 5s ease-in-out 1.6s infinite alternate;
+}
+
+.intro-card__ring {
+  position: absolute;
+  right: 10%;
+  bottom: 11%;
+  width: 77%;
+  fill: none;
+  stroke: var(--orange-500);
+  stroke-width: 9;
+  stroke-dasharray: 72 8;
+  stroke-linecap: round;
+  animation:
+    intro-card-draw 1.6s var(--ease-out-expo) 0.5s both,
+    intro-card-spin 24s linear infinite;
+}
+
+.intro-card__moon {
+  position: absolute;
+  left: 10%;
+  bottom: 11%;
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--green-inverse);
+  animation:
+    wrapped-pop 0.9s var(--ease-spring) 0.9s both,
+    intro-card-float 3.2s ease-in-out 1.8s infinite alternate;
+}
+
+@keyframes intro-card-rise-in {
+  from {
+    transform: translateY(40%) scale(0.6);
+  }
+}
+
+@keyframes intro-card-breathe {
+  to {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes intro-card-draw {
+  from {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+}
+
+@keyframes intro-card-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes intro-card-float {
+  to {
+    transform: translateY(-18%);
+  }
+}

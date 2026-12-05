@@ -11,6 +11,7 @@ import SharedArtifact from '../pages/SharedArtifact/SharedArtifact.jsx'
 import Videos from '../pages/Videos/Videos.jsx'
 import VideoStudio from '../pages/VideoStudio/VideoStudio.jsx'
 import Analytics from '../pages/Analytics/Analytics.jsx'
+import Wrapped from '../pages/Wrapped/Wrapped.jsx'
 import AuthGate from '../common/AuthGate/AuthGate.jsx'
 import ScreenTransition from '../common/ScreenTransition/ScreenTransition.jsx'
 import UpdateToast from '../common/UpdateToast/UpdateToast.jsx'
@@ -106,6 +107,14 @@ export default function Router() {
           <Route path={ROUTES.VIDEO} element={<VideoRoute />} />
           <Route path={ROUTES.ANALYTICS} element={<AnalyticsRoute />} />
           <Route path={ROUTES.ANALYTICS_DASHBOARD} element={<AnalyticsRoute />} />
+          <Route
+            path={ROUTES.WRAPPED}
+            element={
+              <AuthGate>
+                <Wrapped />
+              </AuthGate>
+            }
+          />
           <Route path="*" element={<Landing />} />
         </Routes>
       </ScreenTransition>

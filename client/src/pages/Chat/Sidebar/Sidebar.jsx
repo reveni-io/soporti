@@ -2,10 +2,12 @@ import Icon from '../../../common/Icon/Icon.jsx'
 import { useConversations } from '../hooks/useConversations/useConversations.js'
 import { useDrawerSwipe } from '../hooks/useDrawerSwipe/useDrawerSwipe.js'
 import { useVideos } from '../../../hooks/useVideos/useVideos.js'
+import { useWrappedPromo } from '../../../hooks/useWrappedPromo/useWrappedPromo.js'
 import ConversationList from './ConversationList/ConversationList.jsx'
 import SidebarFooter from './SidebarFooter/SidebarFooter.jsx'
 import SidebarHeader from './SidebarHeader/SidebarHeader.jsx'
 import SidebarNav from './SidebarNav/SidebarNav.jsx'
+import SidebarWrapped from './SidebarWrapped/SidebarWrapped.jsx'
 import SourcePicker from './SourcePicker/SourcePicker.jsx'
 import './Sidebar.css'
 
@@ -26,6 +28,7 @@ export default function Sidebar({
   activeConversations,
   selectedConversationId,
   hasUnreadBots = false,
+  wrappedYear = null,
   integrations,
   repos,
   token,
@@ -45,6 +48,8 @@ export default function Sidebar({
     searchedQuery: searchedConversationQuery,
   } = useConversations(token, conversationsReloadKey, activeConversations)
   const swipe = useDrawerSwipe({ isOpen, onOpen, onClose })
+  const { isSeen: isWrappedSeen } = useWrappedPromo(wrappedYear)
+  const isWrappedNew = wrappedYear !== null && !isWrappedSeen
 
   const className = [
     'sidebar',
@@ -70,12 +75,15 @@ export default function Sidebar({
             />
             New chat
           </button>
+          {isWrappedNew && <SidebarWrapped year={wrappedYear} onNavigate={onClose} />}
         </div>
 
         <div className="sidebar__body">
           <SidebarNav
             isVideoGenerating={isVideoGenerating}
             hasUnreadBots={hasUnreadBots}
+            wrappedYear={wrappedYear}
+            isWrappedNew={isWrappedNew}
             onNavigate={onClose}
             onOpenArtifacts={onOpenArtifacts}
           />

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SidebarNav from './SidebarNav.jsx'
@@ -99,5 +99,34 @@ describe('SidebarNav', () => {
 
     expect(screen.getByRole('link', { name: 'Bots' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Videos' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('links to the wrapped and marks it as new until it is watched', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} wrappedYear={2031} isWrappedNew onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const link = screen.getByRole('link', { name: /^Wrapped 2031/ })
+    expect(link).toHaveAttribute('href', '/wrapped')
+    expect(within(link).getByText('New')).toBeInTheDocument()
+
+    rerender(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} wrappedYear={2031} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'Wrapped 2031' })).toBeInTheDocument()
+    expect(screen.queryByText('New')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull()
   })
 })

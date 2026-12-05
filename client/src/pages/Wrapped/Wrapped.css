@@ -1,0 +1,31 @@
+.wrapped-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp4);
+  padding: var(--sp6);
+  background: var(--green-night);
+  color: var(--green-inverse);
+}
+
+.wrapped-page__status {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--sidebar-text-soft);
+  animation: wrapped-page-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes wrapped-page-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-page__status {
+    animation: none;
+  }
+}

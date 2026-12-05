@@ -176,3 +176,6 @@ export const SEND_CASE_REPLY_TOOL = 'send_case_reply'
 export const LEGAL_REPLY_SENT_EVENT = 'soporti:legal-reply-sent'
 
 export const PERCENT = 100
+
+export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
+export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'

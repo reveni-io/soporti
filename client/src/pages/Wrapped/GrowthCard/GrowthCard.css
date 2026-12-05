@@ -1,0 +1,110 @@
+.growth-card__chart {
+  position: relative;
+  margin: auto 0 0;
+}
+
+.growth-card__chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.growth-card__area {
+  fill: rgba(var(--green-bright-rgb), 0.22);
+  animation: growth-card-reveal 1.8s var(--ease-out-expo) 0.6s both;
+}
+
+.growth-card__line {
+  fill: none;
+  stroke: var(--green-bright);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: growth-card-draw 1.8s var(--ease-in-out) 0.5s both;
+}
+
+.growth-card__dot {
+  fill: var(--green-bright);
+  stroke: var(--green-night);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wrapped-pop var(--motion-reveal) var(--ease-spring) both;
+  animation-delay: calc(var(--wrapped-enter-delay) + var(--wrapped-step) * var(--wrapped-step-delay) * 1.6);
+}
+
+.growth-card__dot--record {
+  fill: var(--orange-500);
+}
+
+.growth-card__pulse {
+  fill: none;
+  stroke: var(--orange-500);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: growth-card-pulse 1.8s ease-out 2.4s infinite;
+}
+
+.growth-card__value {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-caption);
+  white-space: nowrap;
+  animation-delay: 2s;
+}
+
+.growth-card__value--first {
+  transform: translate(var(--wrapped-sp2), -160%);
+}
+
+.growth-card__value--record {
+  transform: translate(calc(-100% - var(--wrapped-sp3)), -50%);
+}
+
+.growth-card__value--last {
+  transform: translate(-100%, 60%);
+}
+
+.growth-card__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--wrapped-sp2);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  color: var(--wrapped-muted);
+}
+
+.growth-card__footnote {
+  margin-top: var(--wrapped-sp1);
+  font-size: var(--wrapped-fs-label);
+}
+
+@keyframes growth-card-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes growth-card-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes growth-card-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
