@@ -3,6 +3,7 @@ import express from 'express'
 import request from 'supertest'
 
 const getConversationStats = vi.fn()
+const getConversationActivity = vi.fn()
 const getMessageStats = vi.fn()
 const getUserStats = vi.fn()
 const getRunTotals = vi.fn()
@@ -11,7 +12,7 @@ const getTopTools = vi.fn()
 const countChannelRuns = vi.fn()
 const countDistinctSubjects = vi.fn()
 
-vi.mock('../db/stats.js', () => ({ getConversationStats, getMessageStats, getUserStats }))
+vi.mock('../db/stats.js', () => ({ getConversationStats, getConversationActivity, getMessageStats, getUserStats }))
 vi.mock('../db/agent-runs.js', () => ({
   getRunTotals,
   getRunsByChannel,
@@ -44,6 +45,7 @@ beforeEach(() => {
     activeUsers: 5,
     bySource: [{ source: 'web', conversations: 40 }],
   })
+  getConversationActivity.mockResolvedValue([{ bucket: '2026-12-01T00:00:00.000Z', conversations: 40 }])
   getMessageStats.mockResolvedValue({ messages: 120, userMessages: 60 })
   getRunTotals.mockResolvedValue(TOTALS)
   getRunsByChannel.mockResolvedValue([
@@ -66,6 +68,7 @@ describe('GET /api/admin/stats', () => {
       conversations: 40,
       activeUsers: 5,
       conversationsBySource: [{ source: 'web', conversations: 40 }],
+      activity: { bucket: 'week', series: [{ bucket: '2026-12-01T00:00:00.000Z', conversations: 40 }] },
       messages: 120,
       userMessages: 60,
       reviewedPullRequests: 3,
@@ -80,7 +83,19 @@ describe('GET /api/admin/stats', () => {
       topUsers: [{ userId: 1, email: 'ana@example.com', runs: 8, inputTokens: 90_000 }],
     })
     expect(getConversationStats).toHaveBeenCalledWith(null)
+    expect(getConversationActivity).toHaveBeenCalledWith(null, 'week')
     expect(getRunTotals).toHaveBeenCalledWith(null)
+  })
+
+  it('charts the activity per hour up to a day and per day beyond it', async () => {
+    const hourly = await request(app).get('/api/admin/stats?hours=24')
+    const daily = await request(app).get('/api/admin/stats?hours=720')
+
+    expect(hourly.body.stats.activity.bucket).toBe('hour')
+    expect(daily.body.stats.activity.bucket).toBe('day')
+    expect(getConversationActivity).toHaveBeenCalledTimes(2)
+    expect(getConversationActivity.mock.calls.map(call => call[1])).toEqual(['hour', 'day'])
+    expect(getConversationActivity.mock.calls[1][0]).toBeInstanceOf(Date)
   })
 
   it('turns the range into a start date every source is filtered by', async () => {
@@ -190,6 +205,7 @@ describe('GET /api/admin/stats', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const down = () => Promise.reject(new Error('db down'))
     getConversationStats.mockImplementation(down)
+    getConversationActivity.mockImplementation(down)
     getMessageStats.mockImplementation(down)
     getRunTotals.mockImplementation(down)
     getRunsByChannel.mockImplementation(down)
@@ -210,6 +226,7 @@ describe('GET /api/admin/stats', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const down = () => Promise.reject(new Error('db down'))
     getConversationStats.mockImplementation(down)
+    getConversationActivity.mockImplementation(down)
     getMessageStats.mockImplementation(down)
     getRunTotals.mockImplementation(down)
     getRunsByChannel.mockImplementation(down)

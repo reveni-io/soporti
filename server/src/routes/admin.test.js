@@ -337,6 +337,13 @@ vi.mock('./admin-hubspot.js', async () => {
   hubspotRouter.post('/test', hubspotRouteReached)
   return { default: hubspotRouter }
 })
+const setupStatusRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
+vi.mock('./admin-setup-status.js', async () => {
+  const { Router } = await import('express')
+  const setupStatusRouter = Router()
+  setupStatusRouter.get('/', setupStatusRouteReached)
+  return { default: setupStatusRouter }
+})
 const videoRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
 vi.mock('./admin-video.js', async () => {
   const { Router } = await import('express')
@@ -486,6 +493,7 @@ beforeEach(() => {
   hubspotRouteReached.mockClear()
   awsRouteReached.mockClear()
   videoRouteReached.mockClear()
+  setupStatusRouteReached.mockClear()
 })
 
 describe('GET /api/admin/status', () => {
@@ -619,6 +627,26 @@ describe('/api/admin/config/sendcloud', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ reached: true })
     expect(sendcloudRouteReached).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('/api/admin/setup-status', () => {
+  it('rejects a non-admin with 403 before the setup status route', async () => {
+    currentDbRole = 'user'
+
+    const res = await request(app).get('/api/admin/setup-status')
+
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: 'Admin access required.' })
+    expect(setupStatusRouteReached).not.toHaveBeenCalled()
+  })
+
+  it('lets an admin reach the setup status route', async () => {
+    const res = await request(app).get('/api/admin/setup-status')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ reached: true })
+    expect(setupStatusRouteReached).toHaveBeenCalledTimes(1)
   })
 })
 

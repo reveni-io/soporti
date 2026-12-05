@@ -36,8 +36,14 @@ const recordingDb = drizzle({
 
 vi.mock('./index.js', () => ({ getDb: () => db }))
 
-const { getUsageStats, getConversationStats, getMessageStats, getUserStats, USAGE_WINDOW_DAYS } =
-  await import('./stats.js')
+const {
+  getUsageStats,
+  getConversationStats,
+  getConversationActivity,
+  getMessageStats,
+  getUserStats,
+  USAGE_WINDOW_DAYS,
+} = await import('./stats.js')
 
 beforeEach(() => {
   queue = []
@@ -212,5 +218,67 @@ describe('getUserStats', () => {
         lastActiveAt: null,
       },
     ])
+  })
+})
+
+describe('getConversationActivity', () => {
+  beforeEach(() => {
+    db = recordingDb
+  })
+
+  it('counts the conversations per day and fills the days without any with zero', async () => {
+    executedRows = [
+      { bucket: new Date('2026-12-02T00:00:00Z'), conversations: 4 },
+      { bucket: new Date('2026-12-04T00:00:00Z'), conversations: '7' },
+    ]
+
+    const series = await getConversationActivity(
+      new Date('2026-12-01T15:30:00Z'),
+      'day',
+      new Date('2026-12-04T09:00:00Z')
+    )
+
+    expect(series).toEqual([
+      { bucket: '2026-12-01T00:00:00.000Z', conversations: 0 },
+      { bucket: '2026-12-02T00:00:00.000Z', conversations: 4 },
+      { bucket: '2026-12-03T00:00:00.000Z', conversations: 0 },
+      { bucket: '2026-12-04T00:00:00.000Z', conversations: 7 },
+    ])
+  })
+
+  it('groups by the bucket it is given, in UTC, from the start of the range', async () => {
+    const since = new Date('2026-12-04T06:20:00Z')
+
+    const series = await getConversationActivity(since, 'hour', new Date('2026-12-04T08:05:00Z'))
+
+    const [{ text, params }] = executed
+    expect(squash(text)).toContain(`date_trunc($1, "conversations"."created_at", 'UTC')`)
+    expect(params).toEqual(['hour', since.toISOString()])
+    expect(series.map(point => point.bucket)).toEqual([
+      '2026-12-04T06:00:00.000Z',
+      '2026-12-04T07:00:00.000Z',
+      '2026-12-04T08:00:00.000Z',
+    ])
+  })
+
+  it('starts all time at the week of the first conversation, on a monday', async () => {
+    executedRows = [{ bucket: '2026-11-16 00:00:00+00', conversations: 3 }]
+
+    const series = await getConversationActivity(null, 'week', new Date('2026-12-03T12:00:00Z'))
+
+    const [{ text, params }] = executed
+    expect(squash(text)).toContain('where true')
+    expect(params).toEqual(['week'])
+    expect(series).toEqual([
+      { bucket: '2026-11-16T00:00:00.000Z', conversations: 3 },
+      { bucket: '2026-11-23T00:00:00.000Z', conversations: 0 },
+      { bucket: '2026-11-30T00:00:00.000Z', conversations: 0 },
+    ])
+  })
+
+  it('returns a single empty bucket when there are no conversations at all', async () => {
+    const series = await getConversationActivity(null, 'day', new Date('2026-12-05T10:00:00Z'))
+
+    expect(series).toEqual([{ bucket: '2026-12-05T00:00:00.000Z', conversations: 0 }])
   })
 })

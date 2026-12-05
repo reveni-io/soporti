@@ -103,6 +103,13 @@
 
   --artifact-panel-width: 30rem;
   --sidebar-width: 17.5rem;
+  --admin-sidebar-width: 16.5rem;
+  --admin-content-width: 72rem;
+  --admin-chart-height: 11rem;
+  --admin-text-width: 40rem;
+  --admin-tile-min-width: 15rem;
+  --admin-panel-min-width: 18rem;
+  --admin-panel-wide-min-width: 28rem;
   --sidebar-list-min-height: 14rem;
   --bots-panel-width: 17rem;
   --schedules-panel-width: 20rem;

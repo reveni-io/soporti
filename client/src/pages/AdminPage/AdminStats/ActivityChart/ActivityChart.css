@@ -1,0 +1,88 @@
+.activity-chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp2);
+  margin: 0;
+}
+
+.activity-chart__plot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: var(--admin-chart-height);
+  padding-top: var(--sp5);
+  border-bottom: 1px solid var(--chart-axis);
+}
+
+.activity-chart__plot::before {
+  content: '';
+  position: absolute;
+  top: var(--sp5);
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--chart-grid);
+}
+
+.activity-chart__peak {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.activity-chart__bars {
+  display: flex;
+  justify-content: center;
+  flex: 1;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-chart__bar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  max-width: var(--sp12);
+}
+
+.activity-chart__fill {
+  width: 100%;
+  background-color: var(--chart-1);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.activity-chart__bar:hover .activity-chart__fill {
+  background-color: var(--text-primary);
+}
+
+.activity-chart__bar:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 1;
+  padding: var(--sp1) var(--sp2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  color: var(--text-on-emphasis);
+  background-color: var(--bg-emphasis);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.activity-chart__axis {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}

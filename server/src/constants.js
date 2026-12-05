@@ -190,6 +190,9 @@ export const STATS_RANGE_ALL = 'all'
 export const STATS_RANGE_HOURS = [1, 3, 24, 168, 720, 2160]
 export const TOP_TOOLS_LIMIT = 10
 export const TOP_USERS_LIMIT = 20
+export const ACTIVITY_BUCKET_HOUR = 'hour'
+export const ACTIVITY_BUCKET_DAY = 'day'
+export const ACTIVITY_BUCKET_WEEK = 'week'
 
 export const MCP_JOB_RUNNING = 'running'
 export const MCP_JOB_DONE = 'done'

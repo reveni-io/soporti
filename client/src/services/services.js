@@ -116,6 +116,10 @@ export function getAdminStats(token, hours) {
   return request(`/api/admin/stats?hours=${hours}`, { token, errorMessage: 'Failed to load the stats' })
 }
 
+export function getAdminSetupStatus(token) {
+  return request('/api/admin/setup-status', { token, errorMessage: 'Failed to load the setup status' })
+}
+
 export async function streamChat(token, body, signal) {
   const response = await send('/api/chat', { method: 'POST', token, body, signal })
   await assertOk(response, 'Server error')

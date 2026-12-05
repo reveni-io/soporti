@@ -8,6 +8,8 @@ export const ROUTES = {
   SCHEDULE_NEW: '/schedules/new',
   SCHEDULE: '/schedules/:scheduleId',
   ADMIN: '/admin',
+  ADMIN_INTEGRATIONS: '/admin/integrations',
+  ADMIN_LLM: '/admin/llm',
   ADMIN_GUARDS: '/admin/guards',
   ADMIN_GITHUB: '/admin/github',
   SHARE: '/share/:shareId',

@@ -1,0 +1,101 @@
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  min-height: var(--topbar-height);
+  padding: var(--sp2) var(--sp8);
+  background-color: rgba(var(--bg-app-rgb), 0.85);
+  border-bottom: 1px solid var(--border-default);
+  backdrop-filter: blur(var(--blur-glass));
+}
+
+.admin-topbar .admin-topbar__menu {
+  display: none;
+}
+
+.admin-topbar__crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-topbar__trail {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.admin-topbar__crumb + .admin-topbar__crumb::before {
+  content: '/';
+  margin-right: var(--sp2);
+  color: var(--text-muted);
+}
+
+.admin-topbar__crumb--current {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+.admin-topbar__crumb-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.admin-topbar__crumb-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.admin-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.admin-topbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .admin-topbar {
+    min-height: calc(var(--topbar-height) + var(--safe-top));
+    padding: var(--safe-top) calc(var(--sp2) + var(--safe-right)) 0 calc(var(--sp2) + var(--safe-left));
+  }
+
+  .admin-topbar .admin-topbar__menu {
+    display: inline-flex;
+  }
+
+  .admin-topbar__crumb:not(.admin-topbar__crumb--current) {
+    display: none;
+  }
+
+  .admin-topbar__crumb + .admin-topbar__crumb--current::before {
+    content: none;
+  }
+
+  .admin-topbar__back-label {
+    display: none;
+  }
+
+  .admin-topbar__back {
+    width: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0;
+    justify-content: center;
+  }
+}

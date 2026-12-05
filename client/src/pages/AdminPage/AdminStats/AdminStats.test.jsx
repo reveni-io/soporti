@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import AdminStats from './AdminStats.jsx'
 
 const sampleStats = {
@@ -169,11 +170,13 @@ describe('AdminStats', () => {
     render(<AdminStats token="tok" onLogout={vi.fn()} />)
     await screen.findByText('128')
 
-    await user.selectOptions(screen.getByRole('combobox', { name: /range/i }), '3')
+    await user.click(screen.getByRole('button', { name: 'Last 3 hours' }))
 
     expect(await screen.findByText('6')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[1][0]).toContain('/api/admin/stats?hours=3')
-    expect(screen.getByRole('combobox', { name: /range/i })).toHaveValue('3')
+    expect(screen.getByRole('button', { name: 'Last 3 hours' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('offers the hourly ranges alongside the daily ones', async () => {
@@ -182,9 +185,9 @@ describe('AdminStats', () => {
     render(<AdminStats token="tok" onLogout={vi.fn()} />)
     await screen.findByText('128')
 
-    const labels = screen.getAllByRole('option').map(option => option.textContent)
+    const options = within(screen.getByRole('group', { name: 'Range' })).getAllByRole('button')
 
-    expect(labels).toEqual([
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual([
       'Last hour',
       'Last 3 hours',
       'Last 24 hours',
@@ -193,7 +196,8 @@ describe('AdminStats', () => {
       'Last 90 days',
       'All time',
     ])
-    expect(screen.getByRole('combobox', { name: /range/i })).toHaveValue('all')
+    expect(options.map(option => option.textContent)).toEqual(['1h', '3h', '24h', '7d', '30d', '90d', 'All'])
+    expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows the empty states when nothing has run yet', async () => {
@@ -258,7 +262,7 @@ describe('AdminStats', () => {
     render(<AdminStats token="tok" onLogout={vi.fn()} />)
     await screen.findByText('Failed to load the stats.')
 
-    await user.selectOptions(screen.getByRole('combobox', { name: /range/i }), '3')
+    await user.click(screen.getByRole('button', { name: 'Last 3 hours' }))
 
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(screen.queryByText('Failed to load the stats.')).not.toBeInTheDocument()
@@ -288,5 +292,38 @@ describe('AdminStats', () => {
     await waitFor(() => {
       expect(onLogout).toHaveBeenCalled()
     })
+  })
+
+  it('charts the conversations over time from the activity series', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      okResponse({
+        ...sampleStats,
+        activity: {
+          bucket: 'day',
+          series: [
+            { bucket: '2026-12-03T00:00:00.000Z', conversations: 4 },
+            { bucket: '2026-12-04T00:00:00.000Z', conversations: 10 },
+          ],
+        },
+      })
+    )
+
+    render(<AdminStats token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByRole('img', { name: '14 conversations, at most 10 in one day' })).toBeInTheDocument()
+    expect(screen.getByText('Conversations over time')).toBeInTheDocument()
+  })
+
+  it('shows what is left to set up next to the chart when the setup status is known', async () => {
+    global.fetch = vi.fn().mockResolvedValue(okResponse(sampleStats))
+
+    render(
+      <MemoryRouter>
+        <AdminStats token="tok" onLogout={vi.fn()} setupStatus={{ llm: true, github: true, sentry: true }} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('2 of 14 integrations')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all integrations' })).toHaveAttribute('href', '/admin/integrations')
   })
 })

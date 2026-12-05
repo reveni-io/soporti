@@ -4,8 +4,8 @@ import { hasIntegrationIcon } from '../../../common/IntegrationIcon/icon-paths.j
 
 const NAV_ICON_SIZE = 16
 
-export default function AdminNavIcon({ id }) {
-  if (hasIntegrationIcon(id)) return <IntegrationIcon id={id} size={NAV_ICON_SIZE} />
+export default function AdminNavIcon({ id, size = NAV_ICON_SIZE }) {
+  if (hasIntegrationIcon(id)) return <IntegrationIcon id={id} size={size} />
 
-  return <Icon name={id} size={NAV_ICON_SIZE} />
+  return <Icon name={id} size={size} />
 }

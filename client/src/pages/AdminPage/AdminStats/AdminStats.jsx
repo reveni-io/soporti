@@ -1,6 +1,7 @@
 import { STATS_RANGE_OPTIONS } from '../../../constants.js'
-import AdminSection from '../AdminSection/AdminSection.jsx'
+import ActivityChart from './ActivityChart/ActivityChart.jsx'
 import ChannelTable from './ChannelTable/ChannelTable.jsx'
+import SetupHealth from './SetupHealth/SetupHealth.jsx'
 import ToolsTable from './ToolsTable/ToolsTable.jsx'
 import TopUsersTable from './TopUsersTable/TopUsersTable.jsx'
 import { useAdminStats } from './hooks/useAdminStats/useAdminStats.js'
@@ -8,37 +9,39 @@ import { sourceLabel } from './channels.js'
 import { formatCount, formatDuration, formatPercent, formatTokens } from './format.js'
 import './AdminStats.css'
 
-export default function AdminStats({ token, onLogout }) {
+export default function AdminStats({ token, onLogout, setupStatus }) {
   const { range, setRange, stats, loading, error } = useAdminStats(token, onLogout)
 
   return (
-    <AdminSection title="Stats">
-      <p className="admin__muted">
-        Everything Soporti has handled: web, Slack and MCP conversations, scheduled runs, PR reviews and auto-diagnosed
-        tickets, and who consumes the most. Token counts start when the agent-run tracking was deployed.
-      </p>
-
-      <label className="admin-stats__range">
-        Range
-        <select
-          className="input admin-stats__range-select"
-          value={range}
-          onChange={event => setRange(event.target.value)}
-        >
+    <div className="admin-stats">
+      <div className="admin-stats__toolbar">
+        <p className="admin__muted admin-stats__intro">
+          Web, Slack and MCP conversations, scheduled runs, PR reviews and auto-diagnosed tickets. Token counts start
+          when the agent-run tracking was deployed.
+        </p>
+        <div className="admin-stats__range" role="group" aria-label="Range">
           {STATS_RANGE_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+            <button
+              key={option.value}
+              type="button"
+              className="admin-stats__range-option"
+              aria-pressed={option.value === range}
+              aria-label={option.label}
+              title={option.label}
+              onClick={() => setRange(option.value)}
+            >
+              {option.shortLabel}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
 
-      <StatsContent stats={stats} loading={loading} error={error} />
-    </AdminSection>
+      <StatsContent stats={stats} loading={loading} error={error} setupStatus={setupStatus} />
+    </div>
   )
 }
 
-function StatsContent({ stats, loading, error }) {
+function StatsContent({ stats, loading, error, setupStatus }) {
   if (loading) return <p className="admin__muted">Loading...</p>
   if (error) return <p className="alert alert--error">{error}</p>
   if (!stats) return null
@@ -47,55 +50,82 @@ function StatsContent({ stats, loading, error }) {
 
   return (
     <>
-      <div className="admin-stats__cards">
+      <div className="admin-stats__kpis">
         <StatCard
+          isHeadline
           label="Conversations"
           value={formatCount(stats.conversations)}
           hint={describeSources(stats.conversationsBySource)}
         />
+        <StatCard isHeadline label="Agent runs" value={formatCount(runs?.runs)} hint={describeFailures(runs)} />
         <StatCard
-          label="Messages"
-          value={formatCount(stats.messages)}
-          hint={`${formatCount(stats.userMessages)} asked`}
-        />
-        <StatCard label="PRs reviewed" value={formatCount(stats.reviewedPullRequests)} />
-        <StatCard label="Tickets diagnosed" value={formatCount(stats.diagnosedTickets)} />
-        <StatCard label="MCP queries" value={formatCount(stats.mcpQueries)} />
-        <StatCard label="Active users" value={formatCount(stats.activeUsers)} />
-        <StatCard label="Agent runs" value={formatCount(runs?.runs)} hint={describeFailures(runs)} />
-        <StatCard label="LLM requests" value={formatCount(runs?.requests)} />
-        <StatCard
+          isHeadline
           label="Response time"
           value={formatDuration(runs?.p50DurationMs)}
           hint={`p95 ${formatDuration(runs?.p95DurationMs)}`}
         />
-        <StatCard label="Input tokens" value={formatTokens(runs?.inputTokens)} />
-        <StatCard label="Output tokens" value={formatTokens(runs?.outputTokens)} />
-        <StatCard
-          label="Cache read"
-          value={formatTokens(runs?.cachedInputTokens)}
-          hint={`${formatPercent(runs?.cachedInputTokens, runs?.inputTokens)} of input`}
-        />
-        <StatCard label="Cache write" value={formatTokens(runs?.cacheWriteTokens)} />
+        <StatCard isHeadline label="Active users" value={formatCount(stats.activeUsers)} />
       </div>
 
-      <h3 className="admin__subsection-title">Top users</h3>
-      <TopUsersTable rows={stats.topUsers} />
+      <div className="admin-stats__row">
+        <Panel title="Conversations over time" isWide>
+          <ActivityChart activity={stats.activity} />
+        </Panel>
+        <SetupHealth setupStatus={setupStatus} />
+      </div>
 
-      <h3 className="admin__subsection-title">By channel</h3>
-      <ChannelTable rows={stats.byChannel} />
+      <div className="admin-stats__row">
+        <Panel title="More numbers" isWide>
+          <div className="admin-stats__cards">
+            <StatCard
+              label="Messages"
+              value={formatCount(stats.messages)}
+              hint={`${formatCount(stats.userMessages)} asked`}
+            />
+            <StatCard label="PRs reviewed" value={formatCount(stats.reviewedPullRequests)} />
+            <StatCard label="Tickets diagnosed" value={formatCount(stats.diagnosedTickets)} />
+            <StatCard label="MCP queries" value={formatCount(stats.mcpQueries)} />
+            <StatCard label="LLM requests" value={formatCount(runs?.requests)} />
+            <StatCard label="Input tokens" value={formatTokens(runs?.inputTokens)} />
+            <StatCard label="Output tokens" value={formatTokens(runs?.outputTokens)} />
+            <StatCard
+              label="Cache read"
+              value={formatTokens(runs?.cachedInputTokens)}
+              hint={`${formatPercent(runs?.cachedInputTokens, runs?.inputTokens)} of input`}
+            />
+            <StatCard label="Cache write" value={formatTokens(runs?.cacheWriteTokens)} />
+          </div>
+        </Panel>
+        <Panel title="Most used tools">
+          <ToolsTable tools={stats.tools} />
+        </Panel>
+      </div>
 
-      <h3 className="admin__subsection-title">Most used tools</h3>
-      <ToolsTable tools={stats.tools} />
+      <Panel title="By channel">
+        <ChannelTable rows={stats.byChannel} />
+      </Panel>
+
+      <Panel title="Top users">
+        <TopUsersTable rows={stats.topUsers} />
+      </Panel>
     </>
   )
 }
 
-function StatCard({ label, value, hint }) {
+function Panel({ title, isWide = false, children }) {
   return (
-    <div className="admin-stats__card">
-      <span className="admin-stats__card-value">{value}</span>
+    <section className={`card admin-stats__panel${isWide ? ' admin-stats__panel--wide' : ''}`}>
+      <h2 className="admin-stats__panel-title">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function StatCard({ label, value, hint, isHeadline = false }) {
+  return (
+    <div className={`admin-stats__card${isHeadline ? ' admin-stats__card--headline' : ''}`}>
       <span className="admin-stats__card-label">{label}</span>
+      <span className="admin-stats__card-value">{value}</span>
       {hint && <span className="admin-stats__card-hint">{hint}</span>}
     </div>
   )

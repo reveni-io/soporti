@@ -239,100 +239,30 @@ describe('AdminPage', () => {
     expect(screen.queryByTestId('admin-users')).not.toBeInTheDocument()
   })
 
-  it('lands on the Stats section by default, with the section nav visible', async () => {
+  it('opens the admin panel on the dashboard for an admin', async () => {
     mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
     mockStatus(true)
 
     renderPage()
 
     expect(await screen.findByTestId('admin-stats')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-authentication')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Stats' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Authentication' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Google Drive' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Helpjuice' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Integrations' })).toBeInTheDocument()
     expect(screen.getByText('boss@x.io')).toBeInTheDocument()
-  })
-
-  it('deep-links straight into the Google Drive section', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-
-    renderPage('/admin/google-drive')
-
-    expect(await screen.findByTestId('admin-google-drive')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-users')).not.toBeInTheDocument()
-  })
-
-  it('deep-links straight into the Database section', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-
-    renderPage('/admin/database')
-
-    expect(await screen.findByTestId('admin-database')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-users')).not.toBeInTheDocument()
-  })
-
-  it('marks only the open section in the nav, and moves the marker along when switching', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-    const user = userEvent.setup()
-
-    renderPage()
-    await screen.findByTestId('admin-stats')
-
-    expect(screen.getByRole('link', { name: 'Stats' }).querySelector('.admin__nav-indicator')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Users' }).querySelector('.admin__nav-indicator')).toBeNull()
-
-    await user.click(screen.getByRole('link', { name: 'Users' }))
-
-    expect(await screen.findByTestId('admin-users')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Users' }).querySelector('.admin__nav-indicator')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Stats' }).querySelector('.admin__nav-indicator')).toBeNull()
-  })
-
-  it('switches the panel to the dark theme from the header', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-    const user = userEvent.setup()
-
-    renderPage()
-    await screen.findByTestId('admin-stats')
-    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
-
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-
-    document.documentElement.removeAttribute('data-theme')
-    localStorage.clear()
-  })
-
-  it('switches sections through the nav', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-    const user = userEvent.setup()
-
-    renderPage()
-    await screen.findByTestId('admin-stats')
-
-    await user.click(screen.getByRole('link', { name: 'Authentication' }))
-
-    expect(await screen.findByTestId('admin-authentication')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-stats')).not.toBeInTheDocument()
   })
 
   it('deep-links straight into a section', async () => {
     mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
     mockStatus(true)
 
-    renderPage('/admin/authentication')
+    renderPage('/admin/google-drive')
 
-    expect(await screen.findByTestId('admin-authentication')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-users')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('admin-google-drive')).toBeInTheDocument()
+    expect(screen.queryByTestId('admin-stats')).not.toBeInTheDocument()
   })
 
-  it('keeps a labelled way back to the chat and a labelled log out in the header', async () => {
+  it('logs out from the panel', async () => {
     const logout = vi.fn()
     mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' }, logout })
     mockStatus(true)
@@ -346,31 +276,6 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(logout).toHaveBeenCalledWith(expect.anything())
-  })
-
-  it('scrolls the section nav so a deep-linked section is in view', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300)
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
-    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function () {
-      return this.classList.contains('admin__nav-link--active') ? 900 : 0
-    })
-
-    renderPage('/admin/database')
-    await screen.findByTestId('admin-database')
-
-    expect(screen.getByRole('navigation').scrollLeft).toBe(800)
-  })
-
-  it('redirects unknown sections to the first one', async () => {
-    mockAuth({ isAuthenticated: true, user: { email: 'boss@x.io', role: 'admin' } })
-    mockStatus(true)
-
-    renderPage('/admin/nonexistent')
-
-    expect(await screen.findByTestId('admin-stats')).toBeInTheDocument()
   })
 
   it('surfaces a status check failure', async () => {

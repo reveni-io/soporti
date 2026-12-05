@@ -8,6 +8,7 @@ import AdminGoogleDrive from './AdminGoogleDrive/AdminGoogleDrive.jsx'
 import AdminGuards from './AdminGuards/AdminGuards.jsx'
 import AdminHelpjuice from './AdminHelpjuice/AdminHelpjuice.jsx'
 import AdminHubspot from './AdminHubspot/AdminHubspot.jsx'
+import AdminIntegrations from './AdminIntegrations/AdminIntegrations.jsx'
 import AdminKnowledge from './AdminKnowledge/AdminKnowledge.jsx'
 import AdminLangfuse from './AdminLangfuse/AdminLangfuse.jsx'
 import AdminLlm from './AdminLlm/AdminLlm.jsx'
@@ -21,29 +22,76 @@ import AdminStats from './AdminStats/AdminStats.jsx'
 import AdminSubagents from './AdminSubagents/AdminSubagents.jsx'
 import AdminUsers from './AdminUsers/AdminUsers.jsx'
 import AdminVideo from './AdminVideo/AdminVideo.jsx'
+import { INTEGRATION_CATALOG } from './integration-catalog.js'
+
+const INTEGRATION_COMPONENTS = {
+  github: AdminGithub,
+  'google-drive': AdminGoogleDrive,
+  notion: AdminNotion,
+  helpjuice: AdminHelpjuice,
+  database: AdminDatabase,
+  shopify: AdminShopify,
+  sendcloud: AdminSendcloud,
+  hubspot: AdminHubspot,
+  shortcut: AdminShortcut,
+  figma: AdminFigma,
+  sentry: AdminSentry,
+  betterstack: AdminBetterstack,
+  aws: AdminAws,
+  slack: AdminSlack,
+}
+
+export const DASHBOARD_SECTION = {
+  path: 'stats',
+  label: 'Dashboard',
+  icon: 'layout',
+  description: 'How Soporti is being used, and what still needs setting up.',
+  Component: AdminStats,
+}
+
+export const INTEGRATIONS_SECTION = {
+  path: 'integrations',
+  label: 'Integrations',
+  icon: 'plug',
+  description: 'The tools the assistant can reach. Credentials live in the database and are never shown again.',
+  Component: AdminIntegrations,
+}
+
+export const SECTION_GROUPS = [
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    sections: [
+      { path: 'users', label: 'Users', icon: 'users', Component: AdminUsers },
+      { path: 'authentication', label: 'Authentication', icon: 'shield', Component: AdminAuthentication },
+    ],
+  },
+  {
+    id: 'assistant',
+    label: 'Assistant',
+    sections: [
+      { path: 'llm', label: 'LLM', icon: 'spark', Component: AdminLlm },
+      { path: 'subagents', label: 'Subagents', icon: 'subagents', Component: AdminSubagents },
+      { path: 'video', label: 'Video', icon: 'video', Component: AdminVideo },
+      { path: 'guards', label: 'Guards', icon: 'bot', Component: AdminGuards },
+      { path: 'knowledge', label: 'Knowledge base', icon: 'help-center', Component: AdminKnowledge },
+    ],
+  },
+  {
+    id: 'observability',
+    label: 'Observability',
+    sections: [{ path: 'langfuse', label: 'Langfuse', icon: 'clock', Component: AdminLangfuse }],
+  },
+]
+
+const INTEGRATION_SECTIONS = INTEGRATION_CATALOG.map(integration => ({
+  ...integration,
+  Component: INTEGRATION_COMPONENTS[integration.path],
+}))
 
 export const SECTIONS = [
-  { path: 'stats', label: 'Stats', icon: 'chart', Component: AdminStats },
-  { path: 'users', label: 'Users', icon: 'users', Component: AdminUsers },
-  { path: 'authentication', label: 'Authentication', icon: 'shield', Component: AdminAuthentication },
-  { path: 'llm', label: 'LLM', icon: 'spark', Component: AdminLlm },
-  { path: 'subagents', label: 'Subagents', icon: 'subagents', Component: AdminSubagents },
-  { path: 'video', label: 'Video', icon: 'video', Component: AdminVideo },
-  { path: 'guards', label: 'Guards', icon: 'bot', Component: AdminGuards },
-  { path: 'knowledge', label: 'Knowledge base', icon: 'help-center', Component: AdminKnowledge },
-  { path: 'github', label: 'GitHub', icon: 'github', Component: AdminGithub },
-  { path: 'google-drive', label: 'Google Drive', icon: 'google-drive', Component: AdminGoogleDrive },
-  { path: 'notion', label: 'Notion', icon: 'notion', Component: AdminNotion },
-  { path: 'helpjuice', label: 'Helpjuice', icon: 'help-circle', Component: AdminHelpjuice },
-  { path: 'database', label: 'Database', icon: 'database', Component: AdminDatabase },
-  { path: 'shopify', label: 'Shopify', icon: 'shopify', Component: AdminShopify },
-  { path: 'sendcloud', label: 'Sendcloud', icon: 'sendcloud', Component: AdminSendcloud },
-  { path: 'hubspot', label: 'HubSpot', icon: 'hubspot', Component: AdminHubspot },
-  { path: 'shortcut', label: 'Shortcut', icon: 'shortcut', Component: AdminShortcut },
-  { path: 'figma', label: 'Figma', icon: 'figma', Component: AdminFigma },
-  { path: 'sentry', label: 'Sentry', icon: 'sentry', Component: AdminSentry },
-  { path: 'betterstack', label: 'Better Stack', icon: 'betterstack', Component: AdminBetterstack },
-  { path: 'aws', label: 'AWS', icon: 'aws', Component: AdminAws },
-  { path: 'slack', label: 'Slack', icon: 'slack', Component: AdminSlack },
-  { path: 'langfuse', label: 'Langfuse', icon: 'clock', Component: AdminLangfuse },
+  DASHBOARD_SECTION,
+  INTEGRATIONS_SECTION,
+  ...SECTION_GROUPS.flatMap(group => group.sections),
+  ...INTEGRATION_SECTIONS,
 ]
