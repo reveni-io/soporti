@@ -9,6 +9,7 @@ const HOURS_PER_WORK_WEEK = 40
 const MS_PER_DAY = 86_400_000
 const DAYS_PER_MONTH = 30.44
 const MONTHS_PER_YEAR = 12
+const NAME_LIST_FORMAT = new Intl.ListFormat(LOCALE, { type: 'conjunction' })
 const NUMBER_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 
 const CHANNEL_LABELS = {
@@ -85,6 +86,10 @@ export function formatPeriod(from, to) {
 
 export function timeZoneCity(timeZone) {
   return timeZone.split('/').pop().replaceAll('_', ' ')
+}
+
+export function formatNames(names) {
+  return NAME_LIST_FORMAT.format(names.map(String))
 }
 
 export function formatHour(hour) {

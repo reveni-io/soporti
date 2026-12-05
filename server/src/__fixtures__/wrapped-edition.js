@@ -45,7 +45,7 @@ export const wrappedEditionFixture = {
     night: { minRuns: 5, maxRuns: 20 },
   },
   awards: [
-    { award: 'most_runs', winners: [1], value: 640 },
-    { award: 'channels', winners: [2, 3], value: 3 },
+    { award: 'most_runs', winners: ['Ada Lovelace'], value: 640 },
+    { award: 'channels', winners: ['Grace Hopper', 'Alan Turing'], value: 3 },
   ],
 }

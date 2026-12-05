@@ -56,12 +56,12 @@ export const wrappedFixture = {
     night: { minRuns: 5, maxRuns: 20 },
   },
   awards: [
-    { award: 'most_runs', winners: [1], value: 640 },
-    { award: 'code_searches', winners: [2], value: 1200 },
-    { award: 'mcp_runs', winners: [1], value: 210 },
-    { award: 'active_days', winners: [3], value: 70 },
-    { award: 'deepest_questions', winners: [4], value: 95 },
-    { award: 'channels', winners: [5, 2], value: 3 },
+    { award: 'most_runs', winners: ['Ada Lovelace'], value: 640 },
+    { award: 'code_searches', winners: ['Grace Hopper'], value: 1200 },
+    { award: 'mcp_runs', winners: ['Ada Lovelace'], value: 210 },
+    { award: 'active_days', winners: ['Katherine Johnson'], value: 70 },
+    { award: 'deepest_questions', winners: ['Alan Turing'], value: 95 },
+    { award: 'channels', winners: ['Margaret Hamilton', 'Grace Hopper'], value: 3 },
   ],
   you: {
     runs: 640,
