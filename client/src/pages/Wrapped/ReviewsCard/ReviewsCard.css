@@ -1,0 +1,69 @@
+.reviews-card__prs {
+  font-size: calc(var(--wrapped-fs-hero) * 1.08);
+}
+
+.reviews-card__lead {
+  font-weight: 700;
+}
+
+.reviews-card__repos {
+  margin-top: var(--wrapped-sp5);
+}
+
+.reviews-card .bar-list {
+  gap: var(--wrapped-sp2);
+}
+
+.reviews-card__share {
+  margin-top: var(--wrapped-sp2);
+  color: var(--wrapped-ink);
+}
+
+.reviews-card__fact {
+  padding: var(--wrapped-sp3) var(--wrapped-sp4);
+  border-radius: var(--wrapped-radius);
+  background: var(--bg-warm);
+  color: var(--green-deep);
+}
+
+.reviews-card__fact--dark {
+  background: var(--green-deep);
+  color: var(--green-inverse);
+}
+
+.reviews-card__fact-label {
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--orange-900);
+}
+
+.reviews-card__fact--dark .reviews-card__fact-label {
+  color: var(--green-bright);
+}
+
+.reviews-card__fact-text {
+  margin: var(--wrapped-sp1) 0 0;
+  font-size: var(--wrapped-fs-body);
+  line-height: 1.4;
+}
+
+.reviews-card__orbit {
+  position: absolute;
+  top: -12%;
+  right: -22%;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: calc(var(--wrapped-unit) * 18) dashed rgba(var(--green-deep-rgb), 0.12);
+  animation:
+    wrapped-pop 1.2s var(--ease-spring) 0.3s both,
+    reviews-card-spin 30s linear infinite;
+}
+
+@keyframes reviews-card-spin {
+  to {
+    rotate: 360deg;
+  }
+}

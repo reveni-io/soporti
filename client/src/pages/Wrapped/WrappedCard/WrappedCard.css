@@ -1,0 +1,201 @@
+.wrapped-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  background: var(--wrapped-bg);
+  color: var(--wrapped-ink);
+  font-family: var(--font-body);
+}
+
+.wrapped-card--night,
+.wrapped-card--deep {
+  --wrapped-bg: var(--green-night);
+  --wrapped-ink: var(--green-inverse);
+  --wrapped-muted: rgba(var(--green-inverse-rgb), 0.78);
+  --wrapped-accent: var(--green-bright);
+  --wrapped-track: rgba(var(--green-inverse-rgb), 0.14);
+  --wrapped-fill: var(--green-bright);
+  --wrapped-tile-bg: rgba(var(--green-inverse-rgb), 0.06);
+  --wrapped-tile-ink: var(--green-inverse);
+  --wrapped-tile-border: rgba(var(--green-inverse-rgb), 0.2);
+}
+
+.wrapped-card--deep {
+  --wrapped-bg: var(--green-deep);
+}
+
+.wrapped-card--bright,
+.wrapped-card--orange {
+  --wrapped-bg: var(--green-bright);
+  --wrapped-ink: var(--green-deep);
+  --wrapped-muted: var(--green-deep-soft);
+  --wrapped-accent: var(--green-deep);
+  --wrapped-track: rgba(var(--green-deep-rgb), 0.15);
+  --wrapped-fill: var(--green-deep);
+  --wrapped-tile-bg: var(--green-deep);
+  --wrapped-tile-ink: var(--green-inverse);
+  --wrapped-tile-border: transparent;
+}
+
+.wrapped-card--orange {
+  --wrapped-bg: var(--orange-500);
+}
+
+.wrapped-card--cream,
+.wrapped-card--mint {
+  --wrapped-bg: var(--bg-warm);
+  --wrapped-ink: var(--green-deep);
+  --wrapped-muted: var(--green-mid);
+  --wrapped-accent: var(--orange-700);
+  --wrapped-track: var(--border-low);
+  --wrapped-fill: var(--green-deep);
+  --wrapped-tile-bg: var(--white);
+  --wrapped-tile-ink: var(--green-deep);
+  --wrapped-tile-border: var(--border-low);
+}
+
+.wrapped-card--mint {
+  --wrapped-bg: var(--green-inverse);
+}
+
+.wrapped-card__decor {
+  position: absolute;
+  inset: 0;
+}
+
+.wrapped-card__body {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--wrapped-sp-top) var(--wrapped-sp6) var(--wrapped-sp6);
+  display: flex;
+  flex-direction: column;
+}
+
+.wrapped-card__label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wrapped-accent);
+}
+
+.wrapped-card__title {
+  margin: var(--wrapped-sp4) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--wrapped-fs-title);
+  line-height: 1;
+}
+
+.wrapped-card__hero {
+  margin: var(--wrapped-sp4) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--wrapped-fs-hero);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.wrapped-card__lead {
+  margin: var(--wrapped-sp3) 0 0;
+  font-size: var(--wrapped-fs-lead);
+  line-height: 1.45;
+}
+
+.wrapped-card__note {
+  margin: var(--wrapped-sp3) 0 0;
+  font-size: var(--wrapped-fs-caption);
+  line-height: 1.45;
+  color: var(--wrapped-muted);
+}
+
+.wrapped-card__bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wrapped-sp3);
+}
+
+.wrapped-card__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wrapped-sp3);
+}
+
+.wrapped-rise,
+.wrapped-pop,
+.wrapped-fade,
+.wrapped-grow-x,
+.wrapped-grow-y {
+  animation-duration: var(--motion-reveal);
+  animation-timing-function: var(--ease-out-expo);
+  animation-fill-mode: both;
+  animation-delay: calc(var(--wrapped-enter-delay) + var(--wrapped-step, 0) * var(--wrapped-step-delay));
+}
+
+.wrapped-rise {
+  animation-name: wrapped-rise;
+}
+
+.wrapped-pop {
+  animation-name: wrapped-pop;
+  animation-timing-function: var(--ease-spring);
+}
+
+.wrapped-fade {
+  animation-name: wrapped-fade;
+}
+
+.wrapped-grow-x {
+  transform-origin: left center;
+  animation-name: wrapped-grow-x;
+}
+
+.wrapped-grow-y {
+  transform-origin: center bottom;
+  animation-name: wrapped-grow-y;
+}
+
+@keyframes wrapped-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--wrapped-sp5));
+  }
+}
+
+@keyframes wrapped-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes wrapped-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wrapped-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes wrapped-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-card *,
+  .wrapped-card *::before,
+  .wrapped-card *::after {
+    animation: none !important;
+  }
+}

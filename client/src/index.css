@@ -146,6 +146,30 @@
   --fs-display-xl: clamp(4.5rem, 21vw, 19rem);
 
   --layout-landing-max: 75rem;
+
+  --wrapped-card-width: 24.375rem;
+  --wrapped-card-height: 52.75rem;
+  --wrapped-card-ratio: 390 / 844;
+  --wrapped-chrome-height: 6rem;
+  --wrapped-unit: min(0.11848cqh, 0.25641cqw);
+  --wrapped-fs-label: calc(var(--wrapped-unit) * 12);
+  --wrapped-fs-caption: calc(var(--wrapped-unit) * 13);
+  --wrapped-fs-body: calc(var(--wrapped-unit) * 15);
+  --wrapped-fs-lead: calc(var(--wrapped-unit) * 17);
+  --wrapped-fs-stat: calc(var(--wrapped-unit) * 26);
+  --wrapped-fs-title: calc(var(--wrapped-unit) * 50);
+  --wrapped-fs-hero: calc(var(--wrapped-unit) * 96);
+  --wrapped-sp1: calc(var(--wrapped-unit) * 4);
+  --wrapped-sp2: calc(var(--wrapped-unit) * 8);
+  --wrapped-sp3: calc(var(--wrapped-unit) * 12);
+  --wrapped-sp4: calc(var(--wrapped-unit) * 16);
+  --wrapped-sp5: calc(var(--wrapped-unit) * 24);
+  --wrapped-sp6: calc(var(--wrapped-unit) * 28);
+  --wrapped-sp-top: calc(var(--wrapped-unit) * 76);
+  --wrapped-radius: calc(var(--wrapped-unit) * 14);
+  --wrapped-bar: calc(var(--wrapped-unit) * 8);
+  --wrapped-enter-delay: 0.35s;
+  --wrapped-step-delay: 0.11s;
 }
 
 :root,

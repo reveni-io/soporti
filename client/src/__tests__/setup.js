@@ -31,6 +31,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
+if (typeof window.AnimationEvent === 'undefined') {
+  window.AnimationEvent = class AnimationEvent extends Event {}
+}
+
 if (typeof window.matchMedia !== 'function') {
   window.matchMedia = query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })
 }

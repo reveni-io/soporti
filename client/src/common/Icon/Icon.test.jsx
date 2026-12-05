@@ -30,6 +30,18 @@ describe('Icon', () => {
     expect(container.querySelector('[data-icon="share"]')).toHaveAttribute('viewBox', '0 0 16 16')
   })
 
+  it('renders the volume icons for the sound toggle', () => {
+    const { container } = render(
+      <>
+        <Icon name="volume" />
+        <Icon name="volume-off" />
+      </>
+    )
+
+    expect(container.querySelectorAll('[data-icon="volume"] path')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-icon="volume-off"] line')).toHaveLength(2)
+  })
+
   it('renders the bot icon', () => {
     const { container } = render(<Icon name="bot" />)
 

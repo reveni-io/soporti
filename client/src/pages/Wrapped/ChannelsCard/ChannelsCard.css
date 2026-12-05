@@ -1,0 +1,15 @@
+.channels-card__lead {
+  font-size: var(--wrapped-fs-body);
+}
+
+.channels-card__bars {
+  margin-top: var(--wrapped-sp5);
+}
+
+.channels-card .bar-list {
+  gap: var(--wrapped-sp2);
+}
+
+.channels-card .bar-list__track {
+  height: calc(var(--wrapped-bar) * 0.8);
+}

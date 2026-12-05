@@ -33,7 +33,7 @@ import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import { summarizeSources } from './source-summary.js'
 import { toggleSourceSelection } from './source-selection.js'
 import { DEFAULT_PROFILE, SHARED_PARAM, YOLO_SOURCE } from '../../constants.js'
-import { absoluteAppUrl, createShare, getIntegrations } from '../../services/services.js'
+import { absoluteAppUrl, createShare, getIntegrations, getWrappedAvailability } from '../../services/services.js'
 import './Chat.css'
 
 const SIDEBAR_COLLAPSED_KEY = 'sidebarCollapsed'
@@ -88,6 +88,7 @@ export default function Chat({ initialQuestion = '' }) {
     initialValue: [],
     reloadKey: integrationsReloadKey,
   })
+  const wrappedYear = useAuthedResource(getWrappedAvailability, { key: 'year', token, initialValue: null })
   const artifacts = useArtifacts(token, logout)
   const artifactShare = useArtifactShare(token, logout)
   const {
@@ -226,6 +227,7 @@ export default function Chat({ initialQuestion = '' }) {
         activeConversations={activeConversations}
         selectedConversationId={view.isChatView ? sessionId : null}
         hasUnreadBots={bots.bots.some(hasUnread)}
+        wrappedYear={wrappedYear}
         integrations={integrations}
         repos={repos}
         token={token}
@@ -296,6 +298,7 @@ export default function Chat({ initialQuestion = '' }) {
             onShare={handleShare}
             onLogout={logout}
             integrations={integrations}
+            wrappedYear={wrappedYear}
             token={token}
             skills={skills.skills}
             initialQuestion={initialQuestion}

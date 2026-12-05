@@ -1,0 +1,117 @@
+.your-year-card__sun {
+  position: absolute;
+  right: -18%;
+  top: 64%;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--orange-500);
+  animation: your-year-card-grow 1.4s var(--ease-out-expo) 0.1s both;
+}
+
+.your-year-card__private {
+  align-self: flex-end;
+  margin-top: calc(var(--wrapped-sp5) * -1);
+  padding: var(--wrapped-sp1) var(--wrapped-sp3);
+  border: 1px dashed var(--wrapped-tile-border);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+}
+
+.your-year-card__intro {
+  margin: var(--wrapped-sp6) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: calc(var(--wrapped-fs-title) * 0.8);
+}
+
+.your-year-card__runs {
+  margin-top: var(--wrapped-sp3);
+  color: var(--wrapped-accent);
+}
+
+.your-year-card__times {
+  margin: var(--wrapped-sp1) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--wrapped-fs-stat);
+}
+
+.your-year-card__rank {
+  align-self: flex-start;
+  margin: var(--wrapped-sp3) 0 0;
+  padding: var(--wrapped-sp2) var(--wrapped-sp4);
+  border-radius: var(--radius-pill);
+  background: var(--wrapped-accent);
+  color: var(--wrapped-bg);
+  font-weight: 700;
+  font-size: var(--wrapped-fs-body);
+}
+
+.your-year-card__tiles {
+  margin-top: var(--wrapped-sp5);
+}
+
+.your-year-card__persona {
+  display: flex;
+  align-items: center;
+  gap: var(--wrapped-sp4);
+  padding: var(--wrapped-sp4);
+  border-radius: var(--wrapped-radius);
+  background: var(--green-inverse);
+  color: var(--green-deep);
+  transform-origin: center bottom;
+  animation: your-year-card-flip 1s var(--ease-out-expo) both;
+  animation-delay: calc(var(--wrapped-enter-delay) + var(--wrapped-step) * var(--wrapped-step-delay));
+}
+
+.your-year-card__persona-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: calc(var(--wrapped-unit) * 52);
+  aspect-ratio: 1;
+  border-radius: var(--wrapped-radius);
+  background: var(--green-deep);
+  color: var(--green-bright);
+}
+
+.your-year-card__persona-label {
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-mid);
+}
+
+.your-year-card__persona-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: calc(var(--wrapped-fs-stat) * 0.85);
+  line-height: 1.1;
+}
+
+.your-year-card__persona-text {
+  margin: var(--wrapped-sp1) 0 0;
+  font-size: var(--wrapped-fs-caption);
+  line-height: 1.35;
+}
+
+.your-year-card__empty {
+  margin-top: auto;
+}
+
+@keyframes your-year-card-grow {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes your-year-card-flip {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-80deg);
+  }
+}

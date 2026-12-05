@@ -1,0 +1,22 @@
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wrapped-sp1);
+  padding: var(--wrapped-sp3) var(--wrapped-sp4);
+  border: 1px solid var(--wrapped-tile-border);
+  border-radius: var(--wrapped-radius);
+  background: var(--wrapped-tile-bg);
+  color: var(--wrapped-tile-ink);
+}
+
+.stat-tile__value {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--wrapped-fs-stat);
+  line-height: 1.1;
+}
+
+.stat-tile__caption {
+  font-size: var(--wrapped-fs-caption);
+  line-height: 1.35;
+}

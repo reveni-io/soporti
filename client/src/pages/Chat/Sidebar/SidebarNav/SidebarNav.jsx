@@ -9,7 +9,14 @@ function navLinkClassName({ isActive }) {
   return isActive ? 'sidebar-nav__item sidebar-nav__item--active' : 'sidebar-nav__item'
 }
 
-export default function SidebarNav({ isVideoGenerating, hasUnreadBots = false, onOpenArtifacts, onNavigate }) {
+export default function SidebarNav({
+  isVideoGenerating,
+  hasUnreadBots = false,
+  wrappedYear = null,
+  isWrappedNew = false,
+  onOpenArtifacts,
+  onNavigate,
+}) {
   return (
     <nav className="sidebar-nav" aria-label="Workspace">
       <NavLink className={navLinkClassName} to={ROUTES.BOTS} onClick={onNavigate}>
@@ -34,6 +41,13 @@ export default function SidebarNav({ isVideoGenerating, hasUnreadBots = false, o
         <Icon name="clock" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
         Scheduled queries
       </NavLink>
+      {wrappedYear !== null && (
+        <Link className="sidebar-nav__item" to={ROUTES.WRAPPED}>
+          <Icon name="spark" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
+          Wrapped {wrappedYear}
+          {isWrappedNew && <span className="sidebar-nav__badge">New</span>}
+        </Link>
+      )}
     </nav>
   )
 }

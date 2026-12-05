@@ -1,0 +1,60 @@
+.hook-card__runs {
+  margin-top: var(--wrapped-sp4);
+}
+
+.hook-card__times {
+  margin: var(--wrapped-sp2) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: calc(var(--wrapped-fs-stat) * 1.15);
+}
+
+.hook-card__lead {
+  max-width: 80%;
+}
+
+.hook-card__hours {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: calc(var(--wrapped-fs-hero) * 0.8);
+  line-height: 0.95;
+}
+
+.hook-card__weeks {
+  margin: 0;
+  font-size: var(--wrapped-fs-lead);
+  font-weight: 700;
+}
+
+.hook-card__stripe {
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  top: 49%;
+  height: 7.5%;
+  background: var(--green-deep);
+  transform: rotate(-8deg);
+  animation: hook-card-sweep 1.1s var(--ease-out-expo) 0.7s both;
+}
+
+.hook-card__stripe--thin {
+  top: 58%;
+  height: 1.6%;
+  background: var(--orange-500);
+  animation-delay: 0.95s;
+  animation-direction: reverse;
+  animation-name: hook-card-sweep-back;
+}
+
+@keyframes hook-card-sweep {
+  from {
+    transform: rotate(-8deg) translateX(-110%);
+  }
+}
+
+@keyframes hook-card-sweep-back {
+  to {
+    transform: rotate(-8deg) translateX(110%);
+  }
+}

@@ -116,6 +116,14 @@ export function getAdminStats(token, hours) {
   return request(`/api/admin/stats?hours=${hours}`, { token, errorMessage: 'Failed to load the stats' })
 }
 
+export function getWrapped(token) {
+  return request('/api/wrapped', { token, errorMessage: 'Could not load your Wrapped.' })
+}
+
+export function getWrappedAvailability(token) {
+  return request('/api/wrapped/availability', { token, errorMessage: 'Could not check the Wrapped.' })
+}
+
 export function getAdminSetupStatus(token) {
   return request('/api/admin/setup-status', { token, errorMessage: 'Failed to load the setup status' })
 }
@@ -574,6 +582,28 @@ export function saveAnthropicModel(token, model) {
     token,
     body: { model },
     errorMessage: 'Failed to save the model',
+  })
+}
+
+export function getWrappedSettings(token) {
+  return request('/api/admin/config/wrapped', { token, errorMessage: 'Failed to load the Wrapped settings' })
+}
+
+export function saveWrappedEdition(token, edition) {
+  return request('/api/admin/config/wrapped/edition', {
+    method: 'PUT',
+    token,
+    body: { edition },
+    errorMessage: 'Failed to save the Wrapped edition',
+  })
+}
+
+export function saveWrappedVisibleUntil(token, visibleUntil) {
+  return request('/api/admin/config/wrapped/visible-until', {
+    method: 'PUT',
+    token,
+    body: { visibleUntil },
+    errorMessage: 'Failed to save the Wrapped end date',
   })
 }
 

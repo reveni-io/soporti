@@ -1,0 +1,89 @@
+.awards-card__list {
+  list-style: none;
+  margin: var(--wrapped-sp5) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wrapped-sp2);
+}
+
+.awards-card__award {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wrapped-sp3);
+  padding: var(--wrapped-sp2) var(--wrapped-sp3);
+  border: 1px solid var(--wrapped-tile-border);
+  border-radius: var(--wrapped-radius);
+  background: var(--wrapped-tile-bg);
+  color: var(--wrapped-tile-ink);
+  animation: awards-card-slide 0.9s var(--ease-out-expo) both;
+  animation-delay: calc(var(--wrapped-enter-delay) + var(--wrapped-step) * var(--wrapped-step-delay) * 2);
+}
+
+.awards-card__award::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(var(--green-bright-rgb), 0.35) 50%, transparent 70%);
+  translate: -100% 0;
+  animation: awards-card-shine 1.2s ease-in-out both;
+  animation-delay: calc(var(--wrapped-enter-delay) + var(--wrapped-step) * var(--wrapped-step-delay) * 2 + 0.5s);
+}
+
+.awards-card__badge {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wrapped-unit) * 40);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--green-bright);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-caption);
+}
+
+.awards-card__award:nth-child(even) .awards-card__badge {
+  background: var(--orange-500);
+}
+
+.awards-card__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--wrapped-sp2);
+}
+
+.awards-card__title {
+  font-weight: 700;
+  font-size: var(--wrapped-fs-body);
+}
+
+.awards-card__winner {
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  color: var(--wrapped-muted);
+  white-space: nowrap;
+}
+
+.awards-card__stat {
+  font-size: var(--wrapped-fs-caption);
+}
+
+.awards-card__footnote {
+  margin-top: auto;
+}
+
+@keyframes awards-card-slide {
+  from {
+    opacity: 0;
+    translate: -40% 0;
+  }
+}
+
+@keyframes awards-card-shine {
+  to {
+    translate: 100% 0;
+  }
+}

@@ -21,4 +21,5 @@ export const ROUTES = {
   VIDEO: '/videos/:id',
   ANALYTICS: '/analytics',
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',
+  WRAPPED: '/wrapped',
 }

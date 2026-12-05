@@ -47,6 +47,7 @@ export default function ChatPanel({
   onNewChat,
   sourcesLabel,
   onOpenSources,
+  wrappedYear = null,
 }) {
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_SEEN_KEY))
 
@@ -120,6 +121,7 @@ export default function ChatPanel({
               hasSourcesSelected={hasSourcesSelected}
               integrations={integrations}
               stats={stats}
+              wrappedYear={wrappedYear}
               onTryExample={fill}
             />
           )}

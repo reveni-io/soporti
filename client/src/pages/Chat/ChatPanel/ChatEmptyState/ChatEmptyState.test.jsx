@@ -1,12 +1,17 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import ChatEmptyState from './ChatEmptyState.jsx'
 
 const INTEGRATIONS = [
   { id: 'github', name: 'GitHub', description: 'Explore repositories' },
   { id: 'postgres', name: 'PostgreSQL', description: 'Query data' },
 ]
+
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('ChatEmptyState', () => {
   it('asks for a source when none is selected', () => {
@@ -76,5 +81,47 @@ describe('ChatEmptyState', () => {
     )
 
     expect(container.querySelector('.chat__stats')).toBeNull()
+  })
+
+  it('invites to the wrapped until it is watched or put off', async () => {
+    render(
+      <ChatEmptyState
+        hasSourcesSelected
+        integrations={INTEGRATIONS}
+        stats={null}
+        wrappedYear={2031}
+        onTryExample={vi.fn()}
+      />,
+      { wrapper: MemoryRouter }
+    )
+
+    expect(screen.getByRole('link', { name: 'Play my Wrapped' })).toHaveAttribute('href', '/wrapped')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Later' }))
+
+    expect(screen.queryByRole('region', { name: 'Soporti Wrapped' })).toBeNull()
+    expect(localStorage.getItem('soporti_wrapped_banner_dismissed')).toBe('2031')
+  })
+
+  it('leaves the wrapped out once that edition was watched', () => {
+    localStorage.setItem('soporti_wrapped_seen', '2031')
+
+    render(
+      <ChatEmptyState
+        hasSourcesSelected
+        integrations={INTEGRATIONS}
+        stats={null}
+        wrappedYear={2031}
+        onTryExample={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('region', { name: 'Soporti Wrapped' })).toBeNull()
+  })
+
+  it('shows no wrapped while there is no edition to watch', () => {
+    render(<ChatEmptyState hasSourcesSelected integrations={INTEGRATIONS} stats={null} onTryExample={vi.fn()} />)
+
+    expect(screen.queryByRole('region', { name: 'Soporti Wrapped' })).toBeNull()
   })
 })

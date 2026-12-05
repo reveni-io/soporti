@@ -1,0 +1,97 @@
+.rush-hour-card__title {
+  font-size: calc(var(--wrapped-fs-title) * 1.08);
+}
+
+.rush-hour-card__rows {
+  gap: 0;
+}
+
+.rush-hour-card__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--wrapped-sp3);
+  padding: var(--wrapped-sp3) 0;
+  border-top: 1px solid rgba(var(--green-deep-rgb), 0.35);
+  font-size: var(--wrapped-fs-body);
+}
+
+.rush-hour-card__row:first-child {
+  border-top-width: 2px;
+  border-top-color: var(--green-deep);
+}
+
+.rush-hour-card__value {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--wrapped-fs-stat);
+  white-space: nowrap;
+}
+
+.rush-hour-card__night {
+  margin-top: var(--wrapped-sp2);
+  padding: var(--wrapped-sp4);
+  border-radius: var(--wrapped-radius);
+  background: var(--green-deep);
+  color: var(--green-inverse);
+}
+
+.rush-hour-card__night-label {
+  display: flex;
+  align-items: center;
+  gap: var(--wrapped-sp2);
+  font-family: var(--font-mono);
+  font-size: var(--wrapped-fs-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-bright);
+}
+
+.rush-hour-card__moon {
+  width: var(--wrapped-sp3);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset calc(var(--wrapped-unit) * -4) calc(var(--wrapped-unit) * -2) 0 0 var(--green-inverse);
+  animation: rush-hour-card-twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.rush-hour-card__night-text {
+  margin: var(--wrapped-sp1) 0 0;
+  font-size: var(--wrapped-fs-body);
+  line-height: 1.45;
+}
+
+.rush-hour-card__clock {
+  position: absolute;
+  right: -26%;
+  top: 31%;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--green-deep-rgb), 0.25);
+  animation: wrapped-pop 1s var(--ease-spring) 0.2s both;
+}
+
+.rush-hour-card__hand {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  width: 2px;
+  height: 36%;
+  background: rgba(var(--green-deep-rgb), 0.4);
+  transform-origin: bottom center;
+  rotate: var(--clock-angle);
+  animation: rush-hour-card-wind 2.2s var(--ease-out-expo) 0.4s both;
+}
+
+@keyframes rush-hour-card-wind {
+  from {
+    rotate: calc(var(--clock-angle) - 720deg);
+  }
+}
+
+@keyframes rush-hour-card-twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
