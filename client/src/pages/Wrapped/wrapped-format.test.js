@@ -5,6 +5,7 @@ import {
   formatLongDay,
   formatLongMonth,
   formatMonth,
+  formatNames,
   formatNumber,
   formatPeriod,
   formatShortDay,
@@ -56,6 +57,16 @@ describe('timeZoneCity', () => {
   it('names the city of a time zone', () => {
     expect(timeZoneCity('Europe/Lisbon')).toBe('Lisbon')
     expect(timeZoneCity('America/New_York')).toBe('New York')
+  })
+})
+
+describe('formatNames', () => {
+  it('joins the names into a plain list', () => {
+    expect(formatNames(['Ada Lovelace'])).toBe('Ada Lovelace')
+    expect(formatNames(['Ada Lovelace', 'Grace Hopper'])).toBe('Ada Lovelace and Grace Hopper')
+    expect(formatNames(['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])).toBe(
+      'Ada Lovelace, Grace Hopper and Alan Turing'
+    )
   })
 })
 
