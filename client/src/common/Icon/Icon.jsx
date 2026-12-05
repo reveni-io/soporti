@@ -330,6 +330,22 @@ const ICON_SHAPES = {
     </>
   ),
   'chevron-down': <polyline points="6 9 12 15 18 9" />,
+  layout: (
+    <>
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </>
+  ),
+  plug: (
+    <>
+      <path d="M9 2v6" />
+      <path d="M15 2v6" />
+      <path d="M6 8h12v4a6 6 0 0 1-12 0z" />
+      <path d="M12 18v4" />
+    </>
+  ),
   sliders: (
     <>
       <line x1="21" y1="5" x2="14" y2="5" />

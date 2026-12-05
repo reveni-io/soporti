@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { createSession, requireAdmin } from '../middleware/auth.js'
 import adminStatsRouter from './admin-stats.js'
+import adminSetupStatusRouter from './admin-setup-status.js'
 import adminSendcloudRouter from './admin-sendcloud.js'
 import adminAwsRouter from './admin-aws.js'
 import adminPostgresRouter from './admin-postgres.js'
@@ -341,6 +342,7 @@ router.post('/bootstrap', async (req, res) => {
 router.use(requireAdmin)
 
 router.use('/stats', adminStatsRouter)
+router.use('/setup-status', adminSetupStatusRouter)
 router.use('/config/sendcloud', adminSendcloudRouter)
 router.use('/config/postgres', adminPostgresRouter)
 router.use('/config/hubspot', adminHubspotRouter)

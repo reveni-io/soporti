@@ -1,0 +1,229 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import AdminLayout from './AdminLayout.jsx'
+
+vi.mock('../AdminStats/AdminStats.jsx', () => ({
+  default: ({ setupStatus }) => <div data-testid="admin-stats">{setupStatus ? 'status loaded' : 'no status'}</div>,
+}))
+
+vi.mock('../AdminUsers/AdminUsers.jsx', () => ({
+  default: () => <div data-testid="admin-users" />,
+}))
+
+vi.mock('../AdminAuthentication/AdminAuthentication.jsx', () => ({
+  default: () => <div data-testid="admin-authentication" />,
+}))
+
+vi.mock('../AdminGuards/AdminGuards.jsx', () => ({
+  default: () => <div data-testid="admin-guards" />,
+}))
+
+vi.mock('../AdminSentry/AdminSentry.jsx', () => ({
+  default: ({ token }) => <div data-testid="admin-sentry">{token}</div>,
+}))
+
+const ADMIN = { email: 'boss@x.io', role: 'admin' }
+const SETUP_STATUS = { llm: true, github: true, sentry: true, notion: false }
+
+function setupStatusResponse(status) {
+  return { ok: true, status: 200, json: async () => ({ status }) }
+}
+
+function setupStatusCalls() {
+  return global.fetch.mock.calls.filter(([url]) => url.includes('/api/admin/setup-status'))
+}
+
+beforeEach(() => {
+  global.fetch = vi.fn().mockResolvedValue(setupStatusResponse(SETUP_STATUS))
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  document.documentElement.removeAttribute('data-theme')
+  localStorage.clear()
+})
+
+describe('AdminLayout', () => {
+  it('lands on the dashboard and hands it the setup status once loaded', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('status loaded')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Integrations 2/14' })).toBeInTheDocument()
+    expect(setupStatusCalls()).toHaveLength(1)
+    expect(setupStatusCalls()[0][1].headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('opens an integration with its icon, status and a way back to the catalog', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/sentry']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByTestId('admin-sentry')).toHaveTextContent('tok')
+    expect(screen.getByRole('heading', { level: 1, name: 'Sentry' })).toBeInTheDocument()
+    expect(screen.getByText('Inspect production errors, issues and alerts.')).toBeInTheDocument()
+    expect(await screen.findByText('Configured')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Integrations' })).toHaveAttribute('href', '/admin/integrations')
+  })
+
+  it('goes from the catalog to an integration and checks the status again on the way', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/integrations']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('link', { name: 'Manage Sentry' }))
+
+    expect(await screen.findByTestId('admin-sentry')).toBeInTheDocument()
+    await waitFor(() => expect(setupStatusCalls()).toHaveLength(2))
+  })
+
+  it('moves the nav marker to the section it switches to', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/stats']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await screen.findByTestId('admin-stats')
+
+    expect(screen.getByRole('link', { name: 'Dashboard' }).querySelector('.admin-sidebar__indicator')).not.toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Authentication' }))
+
+    expect(await screen.findByTestId('admin-authentication')).toBeInTheDocument()
+    expect(screen.queryByTestId('admin-stats')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Authentication' }).querySelector('.admin-sidebar__indicator')
+    ).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'Dashboard' }).querySelector('.admin-sidebar__indicator')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Authentication' })).toBeInTheDocument()
+  })
+
+  it('opens the menu as a drawer and closes it with the scrim, escape or a navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/stats']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await screen.findByTestId('admin-stats')
+    const sidebar = screen.getByRole('complementary')
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    expect(sidebar).toHaveClass('admin-sidebar--open')
+
+    await user.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(sidebar).not.toHaveClass('admin-sidebar--open')
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await user.keyboard('{Escape}')
+    expect(sidebar).not.toHaveClass('admin-sidebar--open')
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await user.click(screen.getByRole('link', { name: 'Users' }))
+    expect(await screen.findByTestId('admin-users')).toBeInTheDocument()
+    expect(sidebar).not.toHaveClass('admin-sidebar--open')
+    expect(screen.queryByRole('button', { name: 'Close menu' })).not.toBeInTheDocument()
+  })
+
+  it('switches the panel to the dark theme from the top bar', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/stats']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await screen.findByTestId('admin-stats')
+
+    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  })
+
+  it('keeps a labelled way back to the chat and a labelled log out', async () => {
+    const onLogout = vi.fn()
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/stats']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={onLogout} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await screen.findByTestId('admin-stats')
+
+    expect(screen.getByRole('link', { name: 'Go to chat' })).toHaveAttribute('href', '/chat')
+
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the old jev and legal paths to guards and unknown paths to the dashboard', async () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/admin/jev']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByTestId('admin-guards')).toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={['/admin/nonexistent']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByTestId('admin-stats')).toBeInTheDocument()
+  })
+
+  it('still renders every section when the setup status cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })
+
+    render(
+      <MemoryRouter initialEntries={['/admin/integrations']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Manage Sentry' })).toBeInTheDocument()
+    await waitFor(() => expect(setupStatusCalls()).toHaveLength(1))
+    expect(screen.getByRole('link', { name: 'Integrations' })).toBeInTheDocument()
+    expect(screen.queryByText('Configured')).not.toBeInTheDocument()
+  })
+})

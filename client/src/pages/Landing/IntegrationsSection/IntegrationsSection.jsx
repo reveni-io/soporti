@@ -13,7 +13,7 @@ const FIRST_POINT_INDEX = 3
 const POINTS = [
   'Read-only by default: the few write actions stay off until an admin switches them on',
   'Gmail, Calendar, Granola and Zendesk connect per person, so nobody reads anyone else’s',
-  'Credentials live in your own database, set from /admin and rotated without a redeploy',
+  'Credentials live in your own database: /admin lists every integration with what is connected and what is missing, and rotates keys without a redeploy',
 ]
 
 export default function IntegrationsSection() {

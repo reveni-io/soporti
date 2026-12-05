@@ -18,4 +18,16 @@ describe('AdminNavIcon', () => {
     expect(svg).toBeInTheDocument()
     expect(svg).toHaveAttribute('stroke', 'currentColor')
   })
+
+  it('draws either kind of icon at the size it is given', () => {
+    const { container } = render(
+      <>
+        <AdminNavIcon id="sentry" size={24} />
+        <AdminNavIcon id="plug" size={24} />
+      </>
+    )
+
+    expect(container.querySelector('[data-icon="sentry"]')).toHaveAttribute('width', '24')
+    expect(container.querySelector('[data-icon="plug"]')).toHaveAttribute('width', '24')
+  })
 })

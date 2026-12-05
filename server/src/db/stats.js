@@ -2,11 +2,20 @@ import { sql, and, gte, isNotNull, desc } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { conversations, conversationMessages, users } from './schema.js'
 import { runCountersByUser } from './agent-runs.js'
-import { TOP_USERS_LIMIT } from '../constants.js'
+import { ACTIVITY_BUCKET_DAY, ACTIVITY_BUCKET_HOUR, ACTIVITY_BUCKET_WEEK, TOP_USERS_LIMIT } from '../constants.js'
 
 export const USAGE_WINDOW_DAYS = 7
 
 const USER_ROLE = 'user'
+const HOUR_MS = 60 * 60 * 1000
+const DAYS_PER_WEEK = 7
+const MONDAY_OFFSET = 6
+
+const BUCKET_MS = {
+  [ACTIVITY_BUCKET_HOUR]: HOUR_MS,
+  [ACTIVITY_BUCKET_DAY]: 24 * HOUR_MS,
+  [ACTIVITY_BUCKET_WEEK]: DAYS_PER_WEEK * 24 * HOUR_MS,
+}
 
 const CONVERSATION_AGGREGATES = {
   conversations: sql`count(*)::int`,
@@ -141,4 +150,47 @@ export async function getMessageStats(since) {
     messages: row?.messages ?? 0,
     userMessages: row?.userMessages ?? 0,
   }
+}
+
+function truncateToBucket(date, bucket) {
+  const truncated = new Date(date)
+  truncated.setUTCMinutes(0, 0, 0)
+  if (bucket === ACTIVITY_BUCKET_HOUR) return truncated
+
+  truncated.setUTCHours(0)
+  if (bucket === ACTIVITY_BUCKET_DAY) return truncated
+
+  const daysSinceMonday = (truncated.getUTCDay() + MONDAY_OFFSET) % DAYS_PER_WEEK
+  truncated.setUTCDate(truncated.getUTCDate() - daysSinceMonday)
+  return truncated
+}
+
+function fillBuckets(counts, { start, end, bucket }) {
+  const series = []
+
+  for (let time = start.getTime(); time <= end.getTime(); time += BUCKET_MS[bucket]) {
+    const key = new Date(time).toISOString()
+    series.push({ bucket: key, conversations: counts.get(key) ?? 0 })
+  }
+
+  return series
+}
+
+export async function getConversationActivity(since, bucket, now = new Date()) {
+  const { rows } = await getDb().execute(sql`
+    select date_trunc(${bucket}, ${conversations.createdAt}, 'UTC') as "bucket", count(*)::int as "conversations"
+    from ${conversations}
+    where ${since ? gte(conversations.createdAt, since) : sql`true`}
+    group by 1
+    order by 1
+  `)
+
+  const counts = new Map(rows.map(row => [new Date(row.bucket).toISOString(), Number(row.conversations)]))
+  const first = since ?? rows[0]?.bucket ?? now
+
+  return fillBuckets(counts, {
+    start: truncateToBucket(first, bucket),
+    end: truncateToBucket(now, bucket),
+    bucket,
+  })
 }

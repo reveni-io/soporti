@@ -145,13 +145,13 @@ export const EMPTY_CELL = '—'
 export const STATS_RANGE_ALL = 'all'
 
 export const STATS_RANGE_OPTIONS = [
-  { value: '1', label: 'Last hour' },
-  { value: '3', label: 'Last 3 hours' },
-  { value: '24', label: 'Last 24 hours' },
-  { value: '168', label: 'Last 7 days' },
-  { value: '720', label: 'Last 30 days' },
-  { value: '2160', label: 'Last 90 days' },
-  { value: STATS_RANGE_ALL, label: 'All time' },
+  { value: '1', label: 'Last hour', shortLabel: '1h' },
+  { value: '3', label: 'Last 3 hours', shortLabel: '3h' },
+  { value: '24', label: 'Last 24 hours', shortLabel: '24h' },
+  { value: '168', label: 'Last 7 days', shortLabel: '7d' },
+  { value: '720', label: 'Last 30 days', shortLabel: '30d' },
+  { value: '2160', label: 'Last 90 days', shortLabel: '90d' },
+  { value: STATS_RANGE_ALL, label: 'All time', shortLabel: 'All' },
 ]
 
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/

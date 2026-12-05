@@ -20,7 +20,9 @@ describe('IntegrationsSection', () => {
 
     expect(screen.getByText(/read-only by default/i)).toBeInTheDocument()
     expect(screen.getByText(/gmail, calendar, granola and zendesk connect per person/i)).toBeInTheDocument()
-    expect(screen.getByText(/credentials live in your own database/i)).toBeInTheDocument()
+    expect(screen.getByText(/credentials live in your own database/i)).toHaveTextContent(
+      /lists every integration with what is connected and what is missing/i
+    )
   })
 
   it('puts every integration in the orbit', () => {

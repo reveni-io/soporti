@@ -1,0 +1,21 @@
+.setup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  padding: 0 var(--sp2);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.setup-badge__dot {
+  width: var(--sp2);
+  height: var(--sp2);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.setup-badge__dot--on {
+  background-color: var(--accent-strong);
+  box-shadow: none;
+}
