@@ -70,6 +70,12 @@ describe('formatNames', () => {
   })
 })
 
+describe('formatNames with an older edition', () => {
+  it('shows numeric winners as text instead of failing', () => {
+    expect(formatNames([5, 2])).toBe('5 and 2')
+  })
+})
+
 describe('channelLabel', () => {
   it('names the known channels and falls back to the id', () => {
     expect(channelLabel('pr_review')).toBe('Pull request reviews')

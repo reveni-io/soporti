@@ -89,7 +89,7 @@ export function timeZoneCity(timeZone) {
 }
 
 export function formatNames(names) {
-  return NAME_LIST_FORMAT.format(names)
+  return NAME_LIST_FORMAT.format(names.map(String))
 }
 
 export function formatHour(hour) {
