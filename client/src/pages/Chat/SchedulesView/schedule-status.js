@@ -28,3 +28,7 @@ export function describeRow(schedule) {
 
   return prefix ? `${prefix} · ${cadence}` : cadence
 }
+
+export function runsReloadKey(schedule) {
+  return `${schedule.lastRunAt}:${schedule.running}`
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { YOLO_SOURCE } from '../../constants.js'
-import { summarizeSources } from './source-summary.js'
+import { profileOption, summarizeSources } from './source-summary.js'
 
 const INTEGRATIONS = [{ id: 'notion', name: 'Notion' }]
 
@@ -41,5 +41,12 @@ describe('summarizeSources', () => {
 
   it('says when no source is selected and defaults an unknown profile to the first one', () => {
     expect(summarizeSources({ selectedSources: [], integrations: [], profile: 'unknown' })).toBe('No source · Support')
+  })
+})
+
+describe('profileOption', () => {
+  it('finds the profile and falls back to the first one when it is unknown', () => {
+    expect(profileOption('tech')).toMatchObject({ id: 'tech', label: 'Tech' })
+    expect(profileOption('unknown')).toMatchObject({ id: 'support', label: 'Support' })
   })
 })

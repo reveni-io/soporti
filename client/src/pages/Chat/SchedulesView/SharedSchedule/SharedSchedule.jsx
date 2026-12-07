@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { PROFILE_OPTIONS, SCHEDULE_STATUS_ERROR } from '../../../../constants.js'
+import { SCHEDULE_STATUS_ERROR } from '../../../../constants.js'
 import { describeSchedule } from '../../describe-schedule.js'
+import { profileOption } from '../../source-summary.js'
 import { useScheduleActions } from '../../hooks/useScheduleActions/useScheduleActions.js'
 import { useScheduleRuns } from '../../hooks/useScheduleRuns/useScheduleRuns.js'
 import EditorTopbar from '../ScheduleEditor/EditorTopbar/EditorTopbar.jsx'
@@ -9,27 +10,20 @@ import ScheduleRuns from '../ScheduleEditor/ScheduleRuns/ScheduleRuns.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
 import { timezoneCity } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
+import { runsReloadKey } from '../schedule-status.js'
 import RunAnswerModal from './RunAnswerModal/RunAnswerModal.jsx'
 import './SharedSchedule.css'
 
 const CARD_ICON_SIZE = 16
 const RUNNING_NOTE = 'You can leave this page: the answer will be listed here.'
 
-function runsKey(schedule) {
-  return `${schedule.lastRunAt}:${schedule.running}`
-}
-
 function failureText(schedule) {
   return schedule.lastError ? `The last run failed: ${schedule.lastError}` : 'The last run failed.'
 }
 
-function profileOption(profile) {
-  return PROFILE_OPTIONS.find(option => option.id === profile) ?? PROFILE_OPTIONS[0]
-}
-
 export default function SharedSchedule({ token, onLogout, schedule, integrations, onChanged }) {
   const actions = useScheduleActions({ token, schedule, onLogout, onChanged })
-  const runs = useScheduleRuns(token, schedule.id, { reloadKey: runsKey(schedule), onLogout })
+  const runs = useScheduleRuns(token, schedule.id, { reloadKey: runsReloadKey(schedule), onLogout })
   const [openRunId, setOpenRunId] = useState(null)
   const openRun = runs.runs.find(run => run.id === openRunId) ?? null
   const hasFailed = schedule.lastStatus === SCHEDULE_STATUS_ERROR && !schedule.running

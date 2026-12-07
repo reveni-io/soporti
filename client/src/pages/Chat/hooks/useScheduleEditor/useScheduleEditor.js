@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
-import { deleteSchedule, runSchedule, setSchedulePaused, updateSchedule } from '../../../../services/services.js'
+import { deleteSchedule, updateSchedule } from '../../../../services/services.js'
 import { draftFromSchedule, draftProblem, toScheduleInput } from '../../SchedulesView/schedule-draft.js'
+import { ACTION_DELETE, ACTION_SAVE, useScheduleActions } from '../useScheduleActions/useScheduleActions.js'
 import { useScheduleDraft } from '../useScheduleDraft/useScheduleDraft.js'
 
 const SAVED_NOTICE_MS = 3_000
 const SAVE_SHORTCUT_KEY = 's'
-
-export const ACTION_SAVE = 'save'
-export const ACTION_RUN = 'run'
-export const ACTION_PAUSE = 'pause'
-export const ACTION_DELETE = 'delete'
 
 function isSaveShortcut(event) {
   return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === SAVE_SHORTCUT_KEY
@@ -18,23 +13,14 @@ function isSaveShortcut(event) {
 
 export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged, onDeleted }) {
   const { draft, isDirty, update, discard } = useScheduleDraft(drafts, schedule.id, draftFromSchedule(schedule))
-  const action = useSaveField(onLogout)
-  const [pending, setPending] = useState(null)
+  const actions = useScheduleActions({ token, schedule, onLogout, onChanged })
   const [isSavedNoticeVisible, setIsSavedNoticeVisible] = useState(false)
   const problem = draftProblem(draft)
-
-  async function perform(name, request) {
-    setPending(name)
-    const isDone = await action.save(request)
-    if (isDone) await onChanged()
-    setPending(null)
-    return isDone
-  }
 
   async function save() {
     if (!isDirty || problem) return false
 
-    const isDone = await perform(ACTION_SAVE, () => updateSchedule(token, schedule.id, toScheduleInput(draft)))
+    const isDone = await actions.perform(ACTION_SAVE, () => updateSchedule(token, schedule.id, toScheduleInput(draft)))
     if (!isDone) return false
 
     discard()
@@ -45,17 +31,11 @@ export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged
   async function runNow() {
     if (isDirty && !(await save())) return
 
-    await perform(ACTION_RUN, () => runSchedule(token, schedule.id))
-  }
-
-  function togglePaused() {
-    return perform(ACTION_PAUSE, () => setSchedulePaused(token, schedule.id, !schedule.paused))
+    await actions.runNow()
   }
 
   async function remove() {
-    setPending(ACTION_DELETE)
-    const isDone = await action.save(() => deleteSchedule(token, schedule.id))
-    setPending(null)
+    const isDone = await actions.perform(ACTION_DELETE, () => deleteSchedule(token, schedule.id), { reload: false })
     if (!isDone) return
 
     discard()
@@ -92,11 +72,11 @@ export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged
     discard,
     save,
     runNow,
-    togglePaused,
+    togglePaused: actions.togglePaused,
     remove,
-    pending,
-    error: action.error,
-    clearError: action.clearError,
+    pending: actions.pending,
+    error: actions.error,
+    clearError: actions.clearError,
     isSavedNoticeVisible,
   }
 }

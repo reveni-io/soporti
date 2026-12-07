@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { SCHEDULE_STATUS_ERROR, SCHEDULE_TITLE_MAX_LENGTH } from '../../../../constants.js'
-import { ACTION_RUN, ACTION_SAVE, useScheduleEditor } from '../../hooks/useScheduleEditor/useScheduleEditor.js'
+import { ACTION_RUN, ACTION_SAVE } from '../../hooks/useScheduleActions/useScheduleActions.js'
+import { useScheduleEditor } from '../../hooks/useScheduleEditor/useScheduleEditor.js'
 import { useScheduleRuns } from '../../hooks/useScheduleRuns/useScheduleRuns.js'
 import { toggleSourceSelection } from '../../source-selection.js'
 import CadencePicker from '../CadencePicker/CadencePicker.jsx'
@@ -10,6 +11,7 @@ import QuestionField from '../QuestionField/QuestionField.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
 import { formatMoment, timezoneCity } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
+import { runsReloadKey } from '../schedule-status.js'
 import EditorTopbar from './EditorTopbar/EditorTopbar.jsx'
 import ScheduleRuns from './ScheduleRuns/ScheduleRuns.jsx'
 import ShareScheduleModal from './ShareScheduleModal/ShareScheduleModal.jsx'
@@ -26,10 +28,6 @@ function scheduleMoment(schedule, instant) {
   return formatMoment(instant, { timezone: schedule.timezone })
 }
 
-function runsKey(schedule) {
-  return `${schedule.lastRunAt}:${schedule.running}`
-}
-
 export default function ScheduleEditor({
   token,
   onLogout,
@@ -43,7 +41,7 @@ export default function ScheduleEditor({
   onOpenConversation,
 }) {
   const editor = useScheduleEditor({ token, schedule, drafts, onLogout, onChanged, onDeleted })
-  const runs = useScheduleRuns(token, schedule.id, { reloadKey: runsKey(schedule), onLogout })
+  const runs = useScheduleRuns(token, schedule.id, { reloadKey: runsReloadKey(schedule), onLogout })
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { draft, update } = editor
   const hasFailed = schedule.lastStatus === SCHEDULE_STATUS_ERROR && !schedule.running

@@ -50,6 +50,24 @@ describe('useScheduleActions', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('performs an action without reloading the list when asked to', async () => {
+    const onChanged = vi.fn()
+    const request = vi.fn().mockResolvedValue()
+    const { result } = renderHook(() =>
+      useScheduleActions({ token: 'tok', schedule: SCHEDULE, onLogout: vi.fn(), onChanged })
+    )
+
+    let isDone
+    await act(async () => {
+      isDone = await result.current.perform('delete', request, { reload: false })
+    })
+
+    expect(isDone).toBe(true)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(onChanged).not.toHaveBeenCalled()
+    expect(result.current.pending).toBeNull()
+  })
+
   it('exposes the error of a failed action without reloading', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This scheduled query is already running.' }, 409))
     const onChanged = vi.fn()
@@ -78,14 +96,5 @@ describe('useScheduleActions', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(result.current.error).toBeNull()
-  })
-
-  it('never has unsaved changes to block the run', () => {
-    const { result } = renderHook(() =>
-      useScheduleActions({ token: 'tok', schedule: SCHEDULE, onLogout: vi.fn(), onChanged: vi.fn() })
-    )
-
-    expect(result.current.isDirty).toBe(false)
-    expect(result.current.problem).toBeNull()
   })
 })

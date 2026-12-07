@@ -138,9 +138,10 @@ describe('useScheduleEditor', () => {
     expect(requestOf(global.fetch.mock.calls[1])).toMatchObject({ method: 'PATCH', body: { paused: false } })
   })
 
-  it('deletes the schedule and hands its id back', async () => {
+  it('deletes the schedule and hands its id back without reloading the list first', async () => {
     const onDeleted = vi.fn()
-    const { result } = renderHook(() => useEditorWithDrafts({ onDeleted }))
+    const onChanged = vi.fn()
+    const { result } = renderHook(() => useEditorWithDrafts({ onDeleted, onChanged }))
 
     await act(async () => {
       await result.current.editor.remove()
@@ -149,6 +150,7 @@ describe('useScheduleEditor', () => {
     expect(requestOf(global.fetch.mock.calls[0])).toMatchObject({ method: 'DELETE' })
     expect(onDeleted).toHaveBeenCalledTimes(1)
     expect(onDeleted).toHaveBeenCalledWith(3)
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
   it('logs out instead of showing an error on a 401', async () => {
