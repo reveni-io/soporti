@@ -126,7 +126,12 @@ describe('setupReviewWebhook', () => {
       action: 'created',
       repository: { full_name: 'acme-io/app' },
       issue: { number: 3, pull_request: { url: 'x' } },
-      comment: { id: 42, body: 'oye @soporti-bot, ¿esto cuadra?', user: { login: 'dev' } },
+      comment: {
+        id: 42,
+        body: 'hey @soporti-bot, does this add up?',
+        user: { login: 'dev' },
+        author_association: 'MEMBER',
+      },
     }
     const body = JSON.stringify(payload)
     const res = await request(app)

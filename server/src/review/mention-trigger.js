@@ -2,7 +2,7 @@ import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION_COMMAND } from '../constants.j
 import { buildTrigger } from './trigger.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const COMMAND_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -12,9 +12,7 @@ function mentionsLogin(body, login) {
   return new RegExp(`(^|[^\\w@])@${escapeRegExp(login)}(?![\\w-])`, 'i').test(body)
 }
 
-function isTrustedReviewCommand(comment, login) {
-  if (!COMMAND_ASSOCIATIONS.has(comment.author_association)) return false
-
+function isReviewCommand(comment, login) {
   return new RegExp(`^\\s*@${escapeRegExp(login)}\\s+review(?![\\w-])`, 'i').test(comment.body)
 }
 
@@ -34,6 +32,7 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
 
   const author = comment.user?.login ?? ''
   if (author.toLowerCase() === reviewerLogin.toLowerCase()) return null
+  if (!TRUSTED_ASSOCIATIONS.has(comment.author_association)) return null
   if (!mentionsLogin(comment.body, reviewerLogin)) return null
 
   const repoFullName = payload.repository?.full_name
@@ -43,7 +42,7 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
   if (!prNumber) return null
 
   const channel = eventName === 'issue_comment' ? 'issue' : 'review_thread'
-  if (isTrustedReviewCommand(comment, reviewerLogin)) {
+  if (isReviewCommand(comment, reviewerLogin)) {
     return buildReviewCommand(channel, repoFullName, prNumber, comment)
   }
   if (channel === 'issue') return buildMention(channel, repoFullName, prNumber, comment)
