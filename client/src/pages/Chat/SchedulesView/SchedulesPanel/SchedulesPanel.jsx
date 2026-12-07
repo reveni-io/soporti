@@ -123,10 +123,6 @@ function ScheduleItems({ schedules, unsavedIds }) {
   )
 }
 
-function rowSubline(schedule) {
-  return schedule.isOwner ? describeRow(schedule) : `${describeRow(schedule)} · by ${schedule.ownerName}`
-}
-
 function StatusTile({ status }) {
   const icon = STATUS_ICONS[status]
 
@@ -151,7 +147,8 @@ function ScheduleRow({ schedule, isActive, isUnsaved }) {
       <StatusTile status={status} />
       <span className="schedules-panel__text">
         <span className="schedules-panel__name">{scheduleName(schedule)}</span>
-        <span className={`schedules-panel__sub schedules-panel__sub--${status}`}>{rowSubline(schedule)}</span>
+        <span className={`schedules-panel__sub schedules-panel__sub--${status}`}>{describeRow(schedule)}</span>
+        {!schedule.isOwner && <span className="schedules-panel__owner">by {schedule.ownerName}</span>}
       </span>
       <span className="schedules-panel__meta">
         {isUnsaved && <span className="schedules-panel__unsaved" role="img" aria-label="Unsaved changes" />}
