@@ -264,13 +264,56 @@ describe('the model handed to the adapter', () => {
 
     expect(innerModel[method]).toHaveBeenCalledTimes(1)
     const [sent] = innerModel[method].mock.calls[0]
-    expect(sent.tools).toBe(tools)
+    expect(sent.tools).toEqual(tools)
     expect(sent.prompt[0]).toBe(userMessage)
     expect(sent.prompt[1]).toBe(assistantMessage)
     expect(sent.prompt[2].content[0].output.value[0]).toBe(svgPart)
     expect(sent.prompt[2].content[0].output.value[1]).toBe(imagePart)
     expect(sent.prompt[2].content[1]).toBe(textResult)
     expect(sent.prompt[2].content[2]).toBe(approval)
+  })
+
+  it.each(['doGenerate', 'doStream'])('drops strict from the function tools on %s and keeps the rest', async method => {
+    const wrapped = await buildWrappedModel()
+    const inputSchema = { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } } }
+    const functionTool = { type: 'function', name: 'list_tickets', inputSchema, strict: true }
+    const toolSearch = { type: 'provider', id: 'anthropic.tool_search_bm25_20251119', name: 'tool_search', args: {} }
+
+    await wrapped[method]({ prompt: [], tools: [functionTool, toolSearch] })
+
+    expect(innerModel[method]).toHaveBeenCalledTimes(1)
+    const [sent] = innerModel[method].mock.calls[0]
+    expect(sent.tools).toEqual([{ type: 'function', name: 'list_tickets', inputSchema }, toolSearch])
+    expect(functionTool.strict).toBe(true)
+  })
+
+  it('never sends a tool as strict, because anthropic rejects the numeric bounds of a strict schema', async () => {
+    const { createAnthropic: realCreateAnthropic } = await vi.importActual('@ai-sdk/anthropic')
+    const { aisdk: realAisdk } = await vi.importActual('@openai/agents-extensions/ai-sdk')
+    const { withTrace } = await import('@openai/agents')
+    const fetch = vi.fn().mockResolvedValue(anthropicMessageResponse())
+    createAnthropic.mockImplementationOnce(opts => realCreateAnthropic({ ...opts, fetch }))
+    aisdk.mockImplementationOnce(realAisdk)
+    getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
+    getAnthropicModel.mockResolvedValue('claude-haiku-5-5')
+    const parameters = {
+      type: 'object',
+      properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } },
+      required: ['limit'],
+      additionalProperties: false,
+    }
+    const tool = { type: 'function', name: 'list_tickets', description: 'Lists tickets.', parameters, strict: true }
+
+    const { model } = await provider.buildModel()
+    const request = { input: 'hi', modelSettings: {}, tools: [tool], handoffs: [], outputType: 'text', tracing: false }
+    await withTrace('anthropic-strict-test', () => model.getResponse(request))
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(fetch.mock.calls[0][1].body)
+    expect(body.tools).toHaveLength(1)
+    expect(body.tools[0].name).toBe('list_tickets')
+    expect(body.tools[0]).not.toHaveProperty('strict')
+    expect(body.tools[0].input_schema.properties.limit).toEqual({ type: 'integer', minimum: 1, maximum: 100 })
   })
 
   it('sends an image a tool returned to anthropic as an image block of the tool result', async () => {
