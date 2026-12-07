@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { anthropic as anthropicTools, createAnthropic } from '@ai-sdk/anthropic'
 import { aiSdkToolSearchTool, aisdk } from '@openai/agents-extensions/ai-sdk'
 import { getAnthropicApiKey, getAnthropicModel } from './settings.js'
@@ -15,6 +16,7 @@ const KEPT_TOOL_USES = 10
 const MIN_CLEARED_TOKENS = 100_000
 const HTTP_URL_RE = /^https?:\/\//
 const ANTHROPIC_IMAGE_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+const REASONING_PART_TYPES = new Set(['reasoning-start', 'reasoning-delta', 'reasoning-end'])
 const CONTEXT_MANAGEMENT = {
   edits: [
     {
@@ -80,6 +82,25 @@ function toAnthropicCallOptions(options) {
   return callOptions
 }
 
+function withResponseScopedReasoningIds(stream) {
+  const responseScope = randomUUID()
+
+  return stream.pipeThrough(
+    new TransformStream({
+      transform(part, controller) {
+        const isReasoning = REASONING_PART_TYPES.has(part.type)
+        controller.enqueue(isReasoning ? { ...part, id: `${responseScope}:${part.id}` } : part)
+      },
+    })
+  )
+}
+
+async function streamFromAnthropic(model, options) {
+  const result = await model.doStream(toAnthropicCallOptions(options))
+
+  return { ...result, stream: withResponseScopedReasoningIds(result.stream) }
+}
+
 function forAnthropic(model) {
   return {
     get specificationVersion() {
@@ -95,7 +116,7 @@ function forAnthropic(model) {
       return model.supportedUrls
     },
     doGenerate: options => model.doGenerate(toAnthropicCallOptions(options)),
-    doStream: options => model.doStream(toAnthropicCallOptions(options)),
+    doStream: options => streamFromAnthropic(model, options),
   }
 }
 

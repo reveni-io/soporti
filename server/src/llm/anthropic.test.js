@@ -54,6 +54,71 @@ function anthropicMessageResponse() {
   )
 }
 
+function anthropicSseResponse(blocks, stopReason) {
+  const events = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-haiku-5-5',
+        content: [],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      },
+    },
+    ...blocks.flatMap((block, index) => anthropicSseBlock(block, index)),
+    { type: 'message_delta', delta: { stop_reason: stopReason }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' },
+  ]
+  const body = events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+}
+
+function anthropicSseBlock(block, index) {
+  if (block.type === 'thinking') {
+    return [
+      { type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '' } },
+      { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: block.signature } },
+      { type: 'content_block_stop', index },
+    ]
+  }
+  if (block.type === 'tool_use') {
+    return [
+      {
+        type: 'content_block_start',
+        index,
+        content_block: { type: 'tool_use', id: block.id, name: block.name, input: {} },
+      },
+      { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: block.json } },
+      { type: 'content_block_stop', index },
+    ]
+  }
+
+  return [
+    { type: 'content_block_start', index, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index, delta: { type: 'text_delta', text: block.text } },
+    { type: 'content_block_stop', index },
+  ]
+}
+
+async function readStream(stream) {
+  const parts = []
+  for await (const part of stream) parts.push(part)
+
+  return parts
+}
+
+function streamOf(parts) {
+  return new ReadableStream({
+    start(controller) {
+      parts.forEach(part => controller.enqueue(part))
+      controller.close()
+    },
+  })
+}
+
 function anthropicToolSearchTurnResponse() {
   return new Response(
     JSON.stringify({
@@ -217,7 +282,7 @@ describe('the model handed to the adapter', () => {
   it.each(['doGenerate', 'doStream'])(
     'turns the media parts of a tool result into anthropic image parts on %s',
     async method => {
-      const result = { content: [] }
+      const result = { content: [], stream: streamOf([]) }
       innerModel[method].mockResolvedValue(result)
       const wrapped = await buildWrappedModel()
       const base64Part = { type: 'media', data: PNG_BASE64, mediaType: 'image/png' }
@@ -226,7 +291,7 @@ describe('the model handed to the adapter', () => {
 
       const returned = await wrapped[method]({ prompt, maxOutputTokens: 512 })
 
-      expect(returned).toBe(result)
+      expect(returned.content).toBe(result.content)
       expect(innerModel[method]).toHaveBeenCalledTimes(1)
       const [sent] = innerModel[method].mock.calls[0]
       expect(sent.maxOutputTokens).toBe(512)
@@ -241,6 +306,7 @@ describe('the model handed to the adapter', () => {
   )
 
   it.each(['doGenerate', 'doStream'])('passes every other message and part through untouched on %s', async method => {
+    innerModel[method].mockResolvedValue({ content: [], stream: streamOf([]) })
     const wrapped = await buildWrappedModel()
     const userMessage = { role: 'user', content: [{ type: 'text', text: 'show me the frame' }] }
     const assistantMessage = {
@@ -274,6 +340,7 @@ describe('the model handed to the adapter', () => {
   })
 
   it.each(['doGenerate', 'doStream'])('drops strict from the function tools on %s and keeps the rest', async method => {
+    innerModel[method].mockResolvedValue({ content: [], stream: streamOf([]) })
     const wrapped = await buildWrappedModel()
     const inputSchema = { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } } }
     const functionTool = { type: 'function', name: 'list_tickets', inputSchema, strict: true }
@@ -285,6 +352,71 @@ describe('the model handed to the adapter', () => {
     const [sent] = innerModel[method].mock.calls[0]
     expect(sent.tools).toEqual([{ type: 'function', name: 'list_tickets', inputSchema }, toolSearch])
     expect(functionTool.strict).toBe(true)
+  })
+
+  it('gives the thinking of each streamed response ids of its own, since anthropic numbers blocks from zero every time', async () => {
+    const thinkingParts = [
+      { type: 'reasoning-start', id: '0' },
+      { type: 'reasoning-delta', id: '0', delta: '' },
+      { type: 'reasoning-end', id: '0', providerMetadata: { anthropic: { signature: 'sig-1' } } },
+      { type: 'text-start', id: '1' },
+    ]
+    innerModel.doStream.mockImplementation(async () => ({ stream: streamOf(thinkingParts), request: { body: 'sent' } }))
+    const wrapped = await buildWrappedModel()
+
+    const first = await wrapped.doStream({ prompt: [] })
+    const firstParts = await readStream(first.stream)
+    const secondParts = await readStream((await wrapped.doStream({ prompt: [] })).stream)
+
+    expect(innerModel.doStream).toHaveBeenCalledTimes(2)
+    expect(first.request).toEqual({ body: 'sent' })
+    expect(firstParts.map(part => part.type)).toEqual([
+      'reasoning-start',
+      'reasoning-delta',
+      'reasoning-end',
+      'text-start',
+    ])
+    expect(new Set(firstParts.slice(0, 3).map(part => part.id)).size).toBe(1)
+    expect(firstParts[0].id).not.toBe(secondParts[0].id)
+    expect(firstParts[2].providerMetadata).toEqual({ anthropic: { signature: 'sig-1' } })
+    expect(firstParts[3]).toEqual({ type: 'text-start', id: '1' })
+  })
+
+  it('keeps every earlier turn of a streamed run with thinking unchanged, so anthropic can read it from the cache', async () => {
+    const { createAnthropic: realCreateAnthropic } = await vi.importActual('@ai-sdk/anthropic')
+    const { aisdk: realAisdk } = await vi.importActual('@openai/agents-extensions/ai-sdk')
+    const { Agent, run, tool } = await import('@openai/agents')
+    const lookUp = sql => ({ type: 'tool_use', id: `toolu_${sql}`, name: 'query_database', json: `{"sql":"${sql}"}` })
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(anthropicSseResponse([{ type: 'thinking', signature: 'sig-1' }, lookUp('a')], 'tool_use'))
+      .mockResolvedValueOnce(anthropicSseResponse([{ type: 'thinking', signature: 'sig-2' }, lookUp('b')], 'tool_use'))
+      .mockResolvedValueOnce(anthropicSseResponse([{ type: 'text', text: 'Done.' }], 'end_turn'))
+    createAnthropic.mockImplementationOnce(opts => realCreateAnthropic({ ...opts, fetch }))
+    aisdk.mockImplementationOnce(realAisdk)
+    getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
+    getAnthropicModel.mockResolvedValue('claude-haiku-5-5')
+    const queryDatabase = tool({
+      name: 'query_database',
+      description: 'Runs a query.',
+      parameters: z.object({ sql: z.string() }),
+      execute: async ({ sql }) => `rows for ${sql}`,
+    })
+    const { model } = await provider.buildModel()
+
+    const result = await run(new Agent({ name: 'Soporti', model, tools: [queryDatabase] }), 'Check it.', {
+      stream: true,
+    })
+    for await (const _event of result) continue
+    await result.completed
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const [, second, third] = fetch.mock.calls.map(([, init]) => JSON.parse(init.body).messages)
+    expect(third.slice(0, second.length)).toEqual(second)
+    const signatures = third
+      .filter(message => message.role === 'assistant')
+      .map(message => message.content.filter(block => block.type === 'thinking').map(block => block.signature))
+    expect(signatures).toEqual([['sig-1'], ['sig-2']])
   })
 
   it('never sends a tool as strict, because anthropic rejects the numeric bounds of a strict schema', async () => {
