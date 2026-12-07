@@ -1,4 +1,5 @@
 import express from 'express'
+import rateLimit from 'express-rate-limit'
 import { verifySignature } from './signature.js'
 import { detectTrigger } from './trigger.js'
 import { detectMention } from './mention-trigger.js'
@@ -6,6 +7,8 @@ import { createIssueCommentReaction, createReviewCommentReaction } from '../gith
 import { REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
 
 const MS_PER_SECOND = 1000
+const DELIVERY_WINDOW_MS = 60 * MS_PER_SECOND
+const DELIVERIES_PER_WINDOW = 600
 
 function acknowledgeCommand(job, logger) {
   const react = job.channel === 'review_thread' ? createReviewCommentReaction : createIssueCommentReaction
@@ -30,7 +33,15 @@ export function createGithubWebhookRouter({
 }) {
   const router = express.Router()
 
-  router.post('/', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+  const deliveryLimiter = rateLimit({
+    windowMs: DELIVERY_WINDOW_MS,
+    limit: DELIVERIES_PER_WINDOW,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many webhook deliveries. Please wait a moment.' },
+  })
+
+  router.post('/', deliveryLimiter, express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
     let secret
     try {
       secret = await getSecret()

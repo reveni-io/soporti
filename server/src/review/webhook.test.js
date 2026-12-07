@@ -292,6 +292,20 @@ describe('POST /api/webhooks/github', () => {
     expect(queue.enqueue).not.toHaveBeenCalled()
   })
 
+  it('answers 429 once a caller exceeds 600 deliveries a minute', async () => {
+    const app = buildApp(queue, { logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn() } })
+    const statuses = []
+
+    for (let i = 0; i < 601; i += 1) {
+      const res = await request(app).post('/api/webhooks/github').set('Content-Type', 'application/json').send('{}')
+      statuses.push(res.status)
+    }
+
+    expect(statuses.slice(0, 600).every(status => status === 401)).toBe(true)
+    expect(statuses[600]).toBe(429)
+    expect(queue.enqueue).not.toHaveBeenCalled()
+  })
+
   it('accepts but does not queue non-trigger events', async () => {
     const payload = { ...triggerPayload(), action: 'opened' }
     const res = await post(buildApp(queue), payload)
