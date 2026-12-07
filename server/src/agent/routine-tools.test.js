@@ -15,7 +15,7 @@ vi.mock('../db/routines.js', () => ({
 
 const { countRoutines, createRoutine, deleteRoutine, getRoutine, listRoutines, updateRoutine } =
   await import('../db/routines.js')
-const { buildRoutineTools } = await import('./routine-tools.js')
+const { buildCreateRoutineTool, buildRoutineTools } = await import('./routine-tools.js')
 
 const NOW = new Date('2026-11-17T10:00:00Z')
 const SCOPE = { botId: 4, userId: 7 }
@@ -257,5 +257,21 @@ describe('buildRoutineTools', () => {
         error: 'No routine with id 99. Call list_routines for the ids.',
       })
     })
+  })
+})
+
+describe('buildCreateRoutineTool', () => {
+  it('builds create_routine alone, storing the routine for the bot with its profile and time zone', async () => {
+    const createTool = buildCreateRoutineTool(CONTEXT)
+
+    const result = JSON.parse(await createTool.execute(CREATE_INPUT))
+
+    expect(createTool.name).toBe('create_routine')
+    expect(createRoutine).toHaveBeenCalledTimes(1)
+    expect(createRoutine).toHaveBeenCalledWith(
+      SCOPE,
+      expect.objectContaining({ timezone: 'Europe/Madrid', sources: ['yolo'], profile: 'tech', paused: false })
+    )
+    expect(result).toMatchObject({ id: 9, schedule: 'every weekday at 17:00 (Europe/Madrid)' })
   })
 })
