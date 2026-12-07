@@ -9,9 +9,11 @@ vi.mock('../db/schedules.js', () => ({
   createSchedule: vi.fn(),
   updateSchedule: vi.fn(),
   setSchedulePaused: vi.fn(),
-  setScheduleShared: vi.fn(),
+  listScheduleShares: vi.fn(),
+  setScheduleShares: vi.fn(),
   deleteSchedule: vi.fn(),
 }))
+vi.mock('../db/users.js', () => ({ listOtherPeople: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
 vi.mock('../schedules/manual-run.js', () => ({ startManualRun: vi.fn() }))
 
@@ -22,9 +24,11 @@ const {
   createSchedule,
   updateSchedule,
   setSchedulePaused,
-  setScheduleShared,
+  listScheduleShares,
+  setScheduleShares,
   deleteSchedule,
 } = await import('../db/schedules.js')
+const { listOtherPeople } = await import('../db/users.js')
 const { isConfigured } = await import('../llm/model.js')
 const { startManualRun } = await import('../schedules/manual-run.js')
 const { trackScheduleRun } = await import('../schedules/run-tracker.js')
@@ -51,13 +55,17 @@ const STORED_SCHEDULE = {
   monthDay: null,
   timezone: 'Europe/Madrid',
   paused: false,
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Me',
   nextRunAt: new Date('2030-01-01T08:00:00Z'),
 }
 
-const TEAMMATE_SCHEDULE = { ...STORED_SCHEDULE, userId: 4, shared: true, isOwner: false, ownerName: 'Ana' }
+const TEAMMATE_SCHEDULE = { ...STORED_SCHEDULE, userId: 4, sharedCount: 1, isOwner: false, ownerName: 'Ana' }
+const PEOPLE = [
+  { id: 4, name: 'Ana', email: 'ana@x.io' },
+  { id: 7, name: 'Bruno', email: 'bruno@x.io' },
+]
 const OWNER_ONLY_ERROR = 'Only the owner of a scheduled query can edit, share or delete it.'
 const RUN_ID = '0b4e7a52-6f1d-4c3e-9a2b-5d8f1e7c3a90'
 
@@ -92,16 +100,16 @@ describe('schedules routes', () => {
   describe('GET /', () => {
     it('returns the schedules of the user and the ones shared with them, with who owns each', async () => {
       listSchedules.mockResolvedValue([
-        { id: 1, question: 'Failed payments', shared: true, isOwner: true, ownerName: 'Me' },
-        { id: 2, question: 'Open PRs', shared: true, isOwner: false, ownerName: 'Ana' },
+        { id: 1, question: 'Failed payments', sharedCount: 2, isOwner: true, ownerName: 'Me' },
+        { id: 2, question: 'Open PRs', sharedCount: 1, isOwner: false, ownerName: 'Ana' },
       ])
 
       const res = await request(app).get('/')
 
       expect(res.status).toBe(200)
       expect(res.body.schedules).toEqual([
-        { id: 1, question: 'Failed payments', shared: true, isOwner: true, ownerName: 'Me', running: false },
-        { id: 2, question: 'Open PRs', shared: true, isOwner: false, ownerName: 'Ana', running: false },
+        { id: 1, question: 'Failed payments', sharedCount: 2, isOwner: true, ownerName: 'Me', running: false },
+        { id: 2, question: 'Open PRs', sharedCount: 1, isOwner: false, ownerName: 'Ana', running: false },
       ])
       expect(listSchedules).toHaveBeenCalledTimes(1)
       expect(listSchedules).toHaveBeenCalledWith(1)
@@ -424,62 +432,147 @@ describe('schedules routes', () => {
     })
   })
 
-  describe('PUT /:id/sharing', () => {
+  describe('GET /:id/sharing', () => {
     beforeEach(() => {
       getSchedule.mockResolvedValue(STORED_SCHEDULE)
+      listOtherPeople.mockResolvedValue(PEOPLE)
+      listScheduleShares.mockResolvedValue([7])
     })
 
-    it('rejects a shared value that is not a boolean', async () => {
-      const res = await request(app).put('/3/sharing').send({ shared: 'yes' })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error).toBe('Shared must be true or false.')
-      expect(setScheduleShared).not.toHaveBeenCalled()
-    })
-
-    it('shares the scheduled query of the owner with the team', async () => {
-      setScheduleShared.mockResolvedValue({ ...STORED_SCHEDULE, shared: true })
-
-      const res = await request(app).put('/3/sharing').send({ shared: true })
+    it('returns the people the owner can pick and who the query is shared with', async () => {
+      const res = await request(app).get('/3/sharing')
 
       expect(res.status).toBe(200)
-      expect(res.body.schedule).toMatchObject({ id: 3, shared: true, isOwner: true, running: false })
-      expect(setScheduleShared).toHaveBeenCalledTimes(1)
-      expect(setScheduleShared).toHaveBeenCalledWith(3, 1, true)
+      expect(res.body).toEqual({ people: PEOPLE, sharedWith: [7] })
+      expect(listOtherPeople).toHaveBeenCalledTimes(1)
+      expect(listOtherPeople).toHaveBeenCalledWith(1)
+      expect(listScheduleShares).toHaveBeenCalledWith(3, 1)
     })
 
     it('returns 404 when the schedule does not exist or is not visible to the user', async () => {
       getSchedule.mockResolvedValue(null)
 
-      const res = await request(app).put('/3/sharing').send({ shared: true })
+      const res = await request(app).get('/3/sharing')
 
       expect(res.status).toBe(404)
-      expect(res.body.error).toBe('Scheduled query not found.')
-      expect(setScheduleShared).not.toHaveBeenCalled()
+      expect(listOtherPeople).not.toHaveBeenCalled()
     })
 
-    it('refuses a teammate the query is only shared with', async () => {
+    it('refuses a person the query is shared with', async () => {
       getSchedule.mockResolvedValue(TEAMMATE_SCHEDULE)
 
-      const res = await request(app).put('/3/sharing').send({ shared: false })
+      const res = await request(app).get('/3/sharing')
 
       expect(res.status).toBe(403)
       expect(res.body.error).toBe(OWNER_ONLY_ERROR)
-      expect(setScheduleShared).not.toHaveBeenCalled()
+      expect(listOtherPeople).not.toHaveBeenCalled()
     })
 
-    it('returns 404 when the schedule disappears before it is updated', async () => {
-      setScheduleShared.mockResolvedValue(null)
+    it('returns 404 when the schedule disappears before its shares are read', async () => {
+      listScheduleShares.mockResolvedValue(null)
 
-      const res = await request(app).put('/3/sharing').send({ shared: true })
+      const res = await request(app).get('/3/sharing')
 
       expect(res.status).toBe(404)
     })
 
     it('returns 500 when the DB fails', async () => {
-      setScheduleShared.mockRejectedValue(new Error('boom'))
+      listOtherPeople.mockRejectedValue(new Error('boom'))
 
-      const res = await request(app).put('/3/sharing').send({ shared: true })
+      const res = await request(app).get('/3/sharing')
+
+      expect(res.status).toBe(500)
+      expect(res.body.error).toBe('Failed to load who the scheduled query is shared with.')
+    })
+  })
+
+  describe('PUT /:id/sharing', () => {
+    beforeEach(() => {
+      getSchedule.mockResolvedValue(STORED_SCHEDULE)
+      listOtherPeople.mockResolvedValue(PEOPLE)
+    })
+
+    it('rejects a body that is not a list of user ids', async () => {
+      const res = await request(app).put('/3/sharing').send({ userIds: 'everyone' })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Send the people to share with as a list of user ids.')
+      expect(setScheduleShares).not.toHaveBeenCalled()
+    })
+
+    it('shares the query of the owner with the people picked', async () => {
+      setScheduleShares.mockResolvedValue({ ...STORED_SCHEDULE, sharedCount: 2 })
+
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [4, 7] })
+
+      expect(res.status).toBe(200)
+      expect(res.body.schedule).toMatchObject({ id: 3, sharedCount: 2, isOwner: true, running: false })
+      expect(setScheduleShares).toHaveBeenCalledTimes(1)
+      expect(setScheduleShares).toHaveBeenCalledWith(3, 1, [4, 7])
+    })
+
+    it('unshares the query from everyone', async () => {
+      setScheduleShares.mockResolvedValue(STORED_SCHEDULE)
+
+      const res = await request(app).put('/3/sharing').send({ userIds: [] })
+
+      expect(res.status).toBe(200)
+      expect(setScheduleShares).toHaveBeenCalledTimes(1)
+      expect(setScheduleShares).toHaveBeenCalledWith(3, 1, [])
+    })
+
+    it('refuses to share with someone who is not in the people list', async () => {
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [4, 99] })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('You can only share with people who have a Soporti account.')
+      expect(setScheduleShares).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the schedule does not exist or is not visible to the user', async () => {
+      getSchedule.mockResolvedValue(null)
+
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [4] })
+
+      expect(res.status).toBe(404)
+      expect(res.body.error).toBe('Scheduled query not found.')
+      expect(setScheduleShares).not.toHaveBeenCalled()
+    })
+
+    it('refuses a person the query is shared with', async () => {
+      getSchedule.mockResolvedValue(TEAMMATE_SCHEDULE)
+
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [7] })
+
+      expect(res.status).toBe(403)
+      expect(res.body.error).toBe(OWNER_ONLY_ERROR)
+      expect(setScheduleShares).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the schedule disappears before it is updated', async () => {
+      setScheduleShares.mockResolvedValue(null)
+
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [4] })
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      setScheduleShares.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app)
+        .put('/3/sharing')
+        .send({ userIds: [4] })
 
       expect(res.status).toBe(500)
       expect(res.body.error).toBe('Failed to update the scheduled query.')

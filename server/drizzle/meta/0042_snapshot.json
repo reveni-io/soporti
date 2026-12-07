@@ -1,5 +1,5 @@
 {
-  "id": "44637773-f9c0-4776-9790-f990f62e8986",
+  "id": "9e736850-e9d8-416f-b882-4d622f012b90",
   "prevId": "b6119ba1-1434-4214-9958-9fbcafccad5c",
   "version": "7",
   "dialect": "postgresql",
@@ -2545,6 +2545,108 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.schedule_shares": {
+      "name": "schedule_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "schedule_id": {
+          "name": "schedule_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "schedule_shares_schedule_user_idx": {
+          "name": "schedule_shares_schedule_user_idx",
+          "columns": [
+            {
+              "expression": "schedule_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "schedule_shares_user_idx": {
+          "name": "schedule_shares_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "schedule_shares_schedule_id_schedules_id_fk": {
+          "name": "schedule_shares_schedule_id_schedules_id_fk",
+          "tableFrom": "schedule_shares",
+          "tableTo": "schedules",
+          "columnsFrom": [
+            "schedule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_shares_user_id_users_id_fk": {
+          "name": "schedule_shares_user_id_users_id_fk",
+          "tableFrom": "schedule_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.schedules": {
       "name": "schedules",
       "schema": "",
@@ -2635,13 +2737,6 @@
         },
         "paused": {
           "name": "paused",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "shared": {
-          "name": "shared",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

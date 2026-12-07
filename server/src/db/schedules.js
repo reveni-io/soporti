@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
 import { SCHEDULE_ONCE } from '../constants.js'
 import { getDb } from './index.js'
-import { schedules, users } from './schema.js'
+import { scheduleShares, schedules, users } from './schema.js'
+import { userDisplayName } from './users.js'
 
 const scheduleColumns = {
   id: schedules.id,
@@ -16,7 +17,6 @@ const scheduleColumns = {
   monthDay: schedules.monthDay,
   timezone: schedules.timezone,
   paused: schedules.paused,
-  shared: schedules.shared,
   nextRunAt: schedules.nextRunAt,
   lastRunAt: schedules.lastRunAt,
   lastStatus: schedules.lastStatus,
@@ -38,7 +38,8 @@ function isOwner(userId) {
 function viewerColumns(userId) {
   return {
     isOwner: isOwner(userId),
-    ownerName: sql`coalesce(nullif(${users.name}, ''), ${users.email}, '')`,
+    ownerName: userDisplayName(),
+    sharedCount: sql`(select count(*)::int from ${scheduleShares} where ${scheduleShares.scheduleId} = ${schedules.id})`,
   }
 }
 
@@ -50,8 +51,12 @@ function ownedSchedules(userId) {
   return and(eq(schedules.userId, userId), isNull(schedules.botId))
 }
 
+function sharedWith(userId) {
+  return sql`exists (select 1 from ${scheduleShares} where ${scheduleShares.scheduleId} = ${schedules.id} and ${scheduleShares.userId} = ${userId})`
+}
+
 function accessibleSchedules(userId) {
-  return and(isNull(schedules.botId), or(eq(schedules.userId, userId), eq(schedules.shared, true)))
+  return and(isNull(schedules.botId), or(eq(schedules.userId, userId), sharedWith(userId)))
 }
 
 function accessibleSchedule(id, userId) {
@@ -113,8 +118,40 @@ export async function updateSchedule(id, userId, schedule) {
   return updateWhere(ownedSchedule(id, userId), schedule, userId)
 }
 
-export async function setScheduleShared(id, userId, shared) {
-  return updateWhere(ownedSchedule(id, userId), { shared }, userId)
+function selectOwnedId(db, id, userId) {
+  return db.select({ id: schedules.id }).from(schedules).where(ownedSchedule(id, userId))
+}
+
+export async function listScheduleShares(id, userId) {
+  const [owned] = await selectOwnedId(getDb(), id, userId).limit(1)
+  if (!owned) return null
+
+  const rows = await getDb()
+    .select({ userId: scheduleShares.userId })
+    .from(scheduleShares)
+    .where(eq(scheduleShares.scheduleId, id))
+    .orderBy(asc(scheduleShares.userId))
+
+  return rows.map(row => row.userId)
+}
+
+async function replaceShares(tx, id, userId, userIds) {
+  const [owned] = await selectOwnedId(tx, id, userId).for('update')
+  if (!owned) return false
+
+  await tx.delete(scheduleShares).where(eq(scheduleShares.scheduleId, id))
+  if (userIds.length > 0) {
+    await tx.insert(scheduleShares).values(userIds.map(sharedUserId => ({ scheduleId: id, userId: sharedUserId })))
+  }
+
+  return true
+}
+
+export async function setScheduleShares(id, userId, userIds) {
+  const isReplaced = await getDb().transaction(tx => replaceShares(tx, id, userId, userIds))
+  if (!isReplaced) return null
+
+  return findSchedule(id, userId)
 }
 
 export async function setSchedulePaused(id, userId, { paused, nextRunAt }) {

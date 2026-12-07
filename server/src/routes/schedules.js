@@ -17,14 +17,17 @@ import {
   getSchedule,
   listSchedules,
   setSchedulePaused,
-  setScheduleShared,
+  listScheduleShares,
+  setScheduleShares,
   updateSchedule,
 } from '../db/schedules.js'
+import { listOtherPeople } from '../db/users.js'
 import { isConfigured } from '../llm/model.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isScheduleRunning } from '../schedules/run-tracker.js'
+import { parseShareUserIds } from '../schedules/sharing.js'
 import { parseScheduleTiming } from '../schedules/timing.js'
 
 const ID_RE = /^\d{1,9}$/
@@ -90,11 +93,9 @@ function parseScheduleInput(body) {
   return { value: { title: title.value, question: question.value, ...settings.value, ...timing.value } }
 }
 
-function parseShared(body) {
-  const { shared } = body ?? {}
-  if (typeof shared !== 'boolean') return { error: 'Shared must be true or false.' }
-
-  return { value: shared }
+function areAllPeople(userIds, people) {
+  const peopleIds = new Set(people.map(person => person.id))
+  return userIds.every(userId => peopleIds.has(userId))
 }
 
 async function findOwnerRefusal(req) {
@@ -166,15 +167,33 @@ export default function schedulesRoute(conversationStore) {
     }
   })
 
+  router.get('/:id/sharing', async (req, res) => {
+    try {
+      const refusal = await findOwnerRefusal(req)
+      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+      const sharedWith = await listScheduleShares(req.scheduleId, req.user.id)
+      if (!sharedWith) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+
+      res.json({ people: await listOtherPeople(req.user.id), sharedWith })
+    } catch (err) {
+      console.error('Failed to load the sharing of a schedule:', err)
+      res.status(500).json({ error: 'Failed to load who the scheduled query is shared with.' })
+    }
+  })
+
   router.put('/:id/sharing', async (req, res) => {
-    const { error, value: shared } = parseShared(req.body)
+    const { error, value: userIds } = parseShareUserIds(req.body)
     if (error) return res.status(400).json({ error })
 
     try {
       const refusal = await findOwnerRefusal(req)
       if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+      if (!areAllPeople(userIds, await listOtherPeople(req.user.id))) {
+        return res.status(400).json({ error: 'You can only share with people who have a Soporti account.' })
+      }
 
-      const updated = await setScheduleShared(req.scheduleId, req.user.id, shared)
+      const updated = await setScheduleShares(req.scheduleId, req.user.id, userIds)
       if (!updated) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
 
       res.json({ schedule: withRunning(updated) })

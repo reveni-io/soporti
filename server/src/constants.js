@@ -22,6 +22,7 @@ export const SCHEDULE_STATUS_OK = 'ok'
 export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
 export const MAX_SCHEDULES_PER_USER = 20
+export const MAX_SCHEDULE_SHARES = 100
 export const SCHEDULE_RUNS_LIMIT = 20
 export const LLM_NOT_CONFIGURED_ERROR =
   'The assistant is not configured yet. Ask an admin to set it up in /admin (LLM section).'

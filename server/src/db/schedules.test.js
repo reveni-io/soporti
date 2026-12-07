@@ -12,8 +12,8 @@ vi.mock('drizzle-orm', async importOriginal => ({
 let queue = []
 let calls = []
 
-function makeChain(op) {
-  const call = { op, steps: {} }
+function makeChain(op, arg) {
+  const call = { op, arg, steps: {} }
   calls.push(call)
   const chain = {
     from: () => chain,
@@ -53,7 +53,7 @@ function makeChain(op) {
 }
 
 const db = {
-  select: () => makeChain('select'),
+  select: arg => makeChain('select', arg),
   insert: () => makeChain('insert'),
   update: () => makeChain('update'),
   delete: () => makeChain('delete'),
@@ -62,7 +62,8 @@ const db = {
 
 vi.mock('./index.js', () => ({ getDb: () => db }))
 
-const { schedules, users } = await import('./schema.js')
+const { PgDialect } = await import('drizzle-orm/pg-core')
+const { scheduleShares, schedules, users } = await import('./schema.js')
 
 const {
   listSchedules,
@@ -71,7 +72,8 @@ const {
   createSchedule,
   updateSchedule,
   setSchedulePaused,
-  setScheduleShared,
+  listScheduleShares,
+  setScheduleShares,
   deleteSchedule,
   claimDueSchedules,
   markScheduleRun,
@@ -97,25 +99,36 @@ beforeEach(() => {
 })
 
 const OWN_SCHEDULES_ONLY = { op: 'isNull', col: schedules.botId }
-const OWNED_OR_SHARED = {
-  op: 'or',
-  preds: [
-    { op: 'eq', col: schedules.userId, val: 7 },
-    { op: 'eq', col: schedules.shared, val: true },
-  ],
-}
-const ACCESSIBLE_SCHEDULE = {
-  op: 'and',
-  preds: [
-    { op: 'eq', col: schedules.id, val: 1 },
-    { op: 'and', preds: [OWN_SCHEDULES_ONLY, OWNED_OR_SHARED] },
-  ],
+const SHARED_WITH_USER = {
+  sql: 'exists (select 1 from "schedule_shares" where "schedule_shares"."schedule_id" = "schedules"."id" and "schedule_shares"."user_id" = $1)',
+  params: [7],
 }
 const OWNED_SCHEDULE = {
   op: 'and',
   preds: [{ op: 'eq', col: schedules.id, val: 1 }, { op: 'eq', col: schedules.userId, val: 7 }, OWN_SCHEDULES_ONLY],
 }
-const PUBLIC_SCHEDULE = { id: 1, question: 'Failed payments', shared: false, isOwner: true, ownerName: 'Ana' }
+const PUBLIC_SCHEDULE = { id: 1, question: 'Failed payments', sharedCount: 0, isOwner: true, ownerName: 'Ana' }
+
+function render(fragment) {
+  const { sql, params } = new PgDialect().sqlToQuery(fragment)
+  return { sql, params }
+}
+
+function expectOwnedOrShared(predicate) {
+  expect(predicate.op).toBe('and')
+  expect(predicate.preds[0]).toEqual(OWN_SCHEDULES_ONLY)
+
+  const [owned, shared] = predicate.preds[1].preds
+  expect(predicate.preds[1].op).toBe('or')
+  expect(owned).toEqual({ op: 'eq', col: schedules.userId, val: 7 })
+  expect(render(shared)).toEqual(SHARED_WITH_USER)
+}
+
+function expectAccessibleSchedule(predicate) {
+  expect(predicate.op).toBe('and')
+  expect(predicate.preds[0]).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+  expectOwnedOrShared(predicate.preds[1])
+}
 
 describe('listSchedules', () => {
   it('returns the rows from the DB', async () => {
@@ -125,13 +138,25 @@ describe('listSchedules', () => {
     expect(await listSchedules(7)).toEqual(rows)
   })
 
-  it('lists the scheduled queries of the user and the ones shared by others, never the routines of a bot', async () => {
+  it('lists the scheduled queries of the user and the ones shared with them, never the routines of a bot', async () => {
     queue = [[]]
 
     await listSchedules(7)
 
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where).toEqual({ op: 'and', preds: [OWN_SCHEDULES_ONLY, OWNED_OR_SHARED] })
+    expectOwnedOrShared(select.steps.where)
+  })
+
+  it('says with how many people each query is shared', async () => {
+    queue = [[]]
+
+    await listSchedules(7)
+
+    const select = calls.find(call => call.op === 'select')
+    expect(render(select.arg.sharedCount)).toEqual({
+      sql: '(select count(*)::int from "schedule_shares" where "schedule_shares"."schedule_id" = "schedules"."id")',
+      params: [],
+    })
   })
 
   it('joins the owner to name who shared each query', async () => {
@@ -152,7 +177,7 @@ describe('getSchedule', () => {
 
     expect(await getSchedule(1, 7)).toEqual(row)
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where).toEqual(ACCESSIBLE_SCHEDULE)
+    expectAccessibleSchedule(select.steps.where)
     expect(select.steps.innerJoin.table).toBe(users)
     expect(select.steps.limit).toBe(1)
   })
@@ -197,7 +222,7 @@ describe('createSchedule', () => {
     const insert = calls.find(call => call.op === 'insert')
     expect(insert.steps.values).toEqual({ ...SCHEDULE_INPUT, userId: 7 })
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where).toEqual(ACCESSIBLE_SCHEDULE)
+    expectAccessibleSchedule(select.steps.where)
   })
 })
 
@@ -230,22 +255,62 @@ describe('updateSchedule', () => {
   })
 })
 
-describe('setScheduleShared', () => {
-  it('stores the sharing flag of a scheduled query the user owns and returns it re-read', async () => {
-    const shared = { ...PUBLIC_SCHEDULE, shared: true }
-    queue = [[{ id: 1 }], [shared]]
+describe('listScheduleShares', () => {
+  it('returns the ids of the people a scheduled query of the user is shared with', async () => {
+    queue = [[{ id: 1 }], [{ userId: 4 }, { userId: 9 }]]
 
-    expect(await setScheduleShared(1, 7, true)).toEqual(shared)
-    const update = calls.find(call => call.op === 'update')
-    expect(update.steps.set).toMatchObject({ shared: true })
-    expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
-    expect(update.steps.where).toEqual(OWNED_SCHEDULE)
+    expect(await listScheduleShares(1, 7)).toEqual([4, 9])
+    const [owned, shares] = calls.filter(call => call.op === 'select')
+    expect(owned.steps.where).toEqual(OWNED_SCHEDULE)
+    expect(shares.steps.where).toEqual({ op: 'eq', col: scheduleShares.scheduleId, val: 1 })
   })
 
-  it('returns null when the user does not own the scheduled query', async () => {
+  it('returns an empty list when the query is shared with nobody', async () => {
+    queue = [[{ id: 1 }], []]
+
+    expect(await listScheduleShares(1, 7)).toEqual([])
+  })
+
+  it('returns null without reading the shares when the user does not own the query', async () => {
     queue = [[]]
 
-    expect(await setScheduleShared(1, 7, false)).toBeNull()
+    expect(await listScheduleShares(1, 7)).toBeNull()
+    expect(calls.filter(call => call.op === 'select')).toHaveLength(1)
+  })
+})
+
+describe('setScheduleShares', () => {
+  it('replaces the people the query is shared with and returns it re-read', async () => {
+    const shared = { ...PUBLIC_SCHEDULE, sharedCount: 2 }
+    queue = [[{ id: 1 }], [], [], [shared]]
+
+    expect(await setScheduleShares(1, 7, [4, 9])).toEqual(shared)
+    const [locked, reread] = calls.filter(call => call.op === 'select')
+    expect(locked.steps.where).toEqual(OWNED_SCHEDULE)
+    expect(locked.steps.for).toEqual({ strength: 'update', config: undefined })
+    const remove = calls.find(call => call.op === 'delete')
+    expect(remove.steps.where).toEqual({ op: 'eq', col: scheduleShares.scheduleId, val: 1 })
+    const insert = calls.find(call => call.op === 'insert')
+    expect(insert.steps.values).toEqual([
+      { scheduleId: 1, userId: 4 },
+      { scheduleId: 1, userId: 9 },
+    ])
+    expectAccessibleSchedule(reread.steps.where)
+    expect(calls.map(call => call.op)).toEqual(['select', 'delete', 'insert', 'select'])
+  })
+
+  it('unshares from everyone without inserting anything', async () => {
+    queue = [[{ id: 1 }], [], [PUBLIC_SCHEDULE]]
+
+    expect(await setScheduleShares(1, 7, [])).toEqual(PUBLIC_SCHEDULE)
+    expect(calls.map(call => call.op)).toEqual(['select', 'delete', 'select'])
+  })
+
+  it('returns null without touching the shares when the user does not own the query', async () => {
+    queue = [[]]
+
+    expect(await setScheduleShares(1, 7, [4])).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -261,7 +326,7 @@ describe('setSchedulePaused', () => {
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject({ paused: true, nextRunAt })
     expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
-    expect(update.steps.where).toEqual(ACCESSIBLE_SCHEDULE)
+    expectAccessibleSchedule(update.steps.where)
   })
 
   it('returns null when the schedule does not exist or is neither owned nor shared', async () => {
