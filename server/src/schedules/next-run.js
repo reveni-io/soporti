@@ -131,3 +131,10 @@ export function isValidTimezone(timezone) {
     return false
   }
 }
+
+export function parseTimezone(value) {
+  if (value === null || value === undefined) return { value: null }
+  if (!isValidTimezone(value)) return { error: 'Timezone must be a valid IANA time zone name.' }
+
+  return { value }
+}

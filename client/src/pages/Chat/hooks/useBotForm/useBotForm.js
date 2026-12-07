@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   BOT_AVATAR_COLORS,
   BOT_AVATAR_SHAPES,
+  BROWSER_TIMEZONE,
   DEFAULT_BOT_AVATAR_MOOD,
   DEFAULT_PROFILE,
 } from '../../../../constants.js'
@@ -60,7 +61,7 @@ export function useBotForm({ bot, token, onLogout, onCreated, onUpdated, onDelet
   }
 
   function persist(fields) {
-    if (!bot) return createBot(token, fields)
+    if (!bot) return createBot(token, { ...fields, timezone: BROWSER_TIMEZONE })
 
     return updateBot(token, bot.id, fields)
   }
