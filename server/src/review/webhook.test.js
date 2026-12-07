@@ -306,6 +306,36 @@ describe('POST /api/webhooks/github', () => {
     expect(queue.enqueue).not.toHaveBeenCalled()
   })
 
+  it('rejects a body that is not JSON with 401 and keeps serving later deliveries', async () => {
+    const app = buildApp(queue)
+
+    const rejected = await request(app)
+      .post('/api/webhooks/github')
+      .set('Content-Type', 'text/plain')
+      .set('X-GitHub-Event', 'pull_request')
+      .set('X-Hub-Signature-256', sign('x'))
+      .send('x')
+    const accepted = await post(app, triggerPayload())
+
+    expect(rejected.status).toBe(401)
+    expect(accepted.status).toBe(202)
+    expect(queue.enqueue).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 500 and logs the error when handling a delivery fails', async () => {
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    queue.enqueue.mockImplementation(() => {
+      throw new Error('queue exploded')
+    })
+
+    const res = await post(buildApp(queue, { logger }), triggerPayload())
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to handle the webhook delivery.' })
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to handle the webhook delivery:', expect.any(Error))
+  })
+
   it('accepts but does not queue non-trigger events', async () => {
     const payload = { ...triggerPayload(), action: 'opened' }
     const res = await post(buildApp(queue), payload)

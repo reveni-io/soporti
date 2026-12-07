@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export function verifySignature({ secret, rawBody, signatureHeader }) {
-  if (!secret || !rawBody || typeof signatureHeader !== 'string') return false
+  if (!secret || !Buffer.isBuffer(rawBody) || typeof signatureHeader !== 'string') return false
   if (!signatureHeader.startsWith('sha256=')) return false
 
   const expected = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`
