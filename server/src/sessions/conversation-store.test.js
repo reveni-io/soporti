@@ -33,6 +33,7 @@ vi.mock('./postgres-session.js', () => ({
 vi.mock('../db/index.js', () => ({ getDb: vi.fn(() => null) }))
 
 vi.mock('../llm/model.js', () => ({
+  replaysReasoning: vi.fn(async ({ channel }) => channel === 'bots'),
   usesContinuationToken: vi.fn(async () => true),
   wrapSession: vi.fn(async session => ({ wrapped: true, underlyingSession: session })),
 }))
@@ -40,6 +41,7 @@ vi.mock('../llm/model.js', () => ({
 import { conversations, conversationMessages } from '../db/schema.js'
 import { usesContinuationToken, wrapSession } from '../llm/model.js'
 import { ConversationStore } from './conversation-store.js'
+import { BOT_HISTORY_MAX_CHARS } from '../constants.js'
 
 const COL_FIELD = new Map([
   [conversations.id, 'id'],
@@ -417,8 +419,16 @@ describe('ConversationStore', () => {
     const web = await store.resolveWeb(null, 5)
 
     expect(bot.session.wrapped).toBe(true)
-    expect(bot.session.underlyingSession.options).toEqual({ maxReplayChars: 300_000 })
-    expect(web.session.underlyingSession.options).toEqual({})
+    expect(bot.session.underlyingSession.options.maxReplayChars).toBe(BOT_HISTORY_MAX_CHARS)
+    expect(web.session.underlyingSession.options.maxReplayChars).toBeNull()
+  })
+
+  it('replays stored reasoning only when the provider of the channel does', async () => {
+    const bot = await store.resolveBot(4, 5)
+    const web = await store.resolveWeb(null, 5)
+
+    expect(bot.session.underlyingSession.options.replaysReasoning).toBe(true)
+    expect(web.session.underlyingSession.options.replaysReasoning).toBe(false)
   })
 
   it('resolveBot does not duplicate the conversation when a concurrent insert wins the race', async () => {

@@ -6,7 +6,7 @@ import { nonBotConversations, ownedWebConversation, ownedWebConversations } from
 import { toRenderMessage } from '../db/conversation-render.js'
 import { buildExcerpt, buildSnippet, toContainsPattern } from './conversation-search.js'
 import { PostgresSession } from './postgres-session.js'
-import { usesContinuationToken, wrapSession } from '../llm/model.js'
+import { replaysReasoning, usesContinuationToken, wrapSession } from '../llm/model.js'
 import { BOT_HISTORY_MAX_CHARS, LLM_CHANNEL_BOTS, LLM_CHANNEL_CHAT, SCHEDULE_RUNS_LIMIT } from '../constants.js'
 
 const RETENTION_MS = 14 * 24 * 60 * 60 * 1000
@@ -24,14 +24,17 @@ export class ConversationStore {
     this._cleanupInterval.unref()
   }
 
-  async buildSession(conversationId, channel) {
-    return wrapSession(new PostgresSession(conversationId, this.db), { channel })
+  async buildSession(conversationId, channel, { maxReplayChars = null } = {}) {
+    const session = new PostgresSession(conversationId, this.db, {
+      maxReplayChars,
+      replaysReasoning: await replaysReasoning({ channel }),
+    })
+
+    return wrapSession(session, { channel })
   }
 
   async buildBotSession(conversationId) {
-    return wrapSession(new PostgresSession(conversationId, this.db, { maxReplayChars: BOT_HISTORY_MAX_CHARS }), {
-      channel: LLM_CHANNEL_BOTS,
-    })
+    return this.buildSession(conversationId, LLM_CHANNEL_BOTS, { maxReplayChars: BOT_HISTORY_MAX_CHARS })
   }
 
   async carriedResponseId(storedId, channel) {

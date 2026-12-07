@@ -4,6 +4,7 @@ const openaiProvider = {
   id: 'openai',
   label: 'OpenAI',
   continuationToken: true,
+  replaysReasoning: false,
   isConfigured: vi.fn(),
   buildModel: vi.fn(),
   modelSettings: vi.fn(),
@@ -16,6 +17,7 @@ const anthropicProvider = {
   id: 'anthropic',
   label: 'Anthropic',
   continuationToken: false,
+  replaysReasoning: true,
   isConfigured: vi.fn(),
   buildModel: vi.fn(),
   modelSettings: vi.fn(),
@@ -43,6 +45,7 @@ const {
   isProviderConfigured,
   resolveModelForAgent,
   usesContinuationToken,
+  replaysReasoning,
   withToolSearch,
   wrapSession,
 } = await import('./model.js')
@@ -281,6 +284,23 @@ describe('usesContinuationToken', () => {
   it('is false for anthropic, whose messages api is stateless', async () => {
     getLlmProvider.mockResolvedValue('anthropic')
     expect(await usesContinuationToken()).toBe(false)
+  })
+})
+
+describe('replaysReasoning', () => {
+  it('reports whether the active provider replays stored reasoning', async () => {
+    getLlmProvider.mockResolvedValue('anthropic')
+    expect(await replaysReasoning()).toBe(true)
+
+    getLlmProvider.mockResolvedValue('openai')
+    expect(await replaysReasoning()).toBe(false)
+  })
+
+  it('answers for the channel provider, not the active one', async () => {
+    getLlmProvider.mockResolvedValue('openai')
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
+
+    expect(await replaysReasoning({ channel: 'bots' })).toBe(true)
   })
 })
 

@@ -3,8 +3,8 @@ import { getDb } from '../db/index.js'
 import { conversationItems } from '../db/schema.js'
 import { keepRecentTurns } from './replay-window.js'
 
-const REPLAYABLE_ONLY = sql`${conversationItems.item}->>'type' is distinct from 'reasoning'`
-const ID_STRIPPED_TYPES = new Set(['function_call', 'function_call_result'])
+const WITHOUT_REASONING = sql`${conversationItems.item}->>'type' is distinct from 'reasoning'`
+const ID_STRIPPED_TYPES = new Set(['function_call', 'function_call_result', 'reasoning'])
 
 function toReplayableItem(item) {
   if (!item || typeof item !== 'object') return item
@@ -19,11 +19,22 @@ function toReplayableItem(item) {
   return item
 }
 
+function hasReplayableContent(item) {
+  if (item?.type !== 'reasoning') return true
+
+  return typeof item.content?.[0]?.text === 'string'
+}
+
+function toReplayableItems(rows) {
+  return rows.map(row => toReplayableItem(row.item)).filter(hasReplayableContent)
+}
+
 export class PostgresSession {
-  constructor(conversationId, db = getDb(), { maxReplayChars = null } = {}) {
+  constructor(conversationId, db = getDb(), { maxReplayChars = null, replaysReasoning = false } = {}) {
     this.conversationId = conversationId
     this.db = db
     this.maxReplayChars = maxReplayChars
+    this.replaysReasoning = replaysReasoning
   }
 
   async getSessionId() {
@@ -31,7 +42,8 @@ export class PostgresSession {
   }
 
   async getItems(limit) {
-    const replayable = and(eq(conversationItems.conversationId, this.conversationId), REPLAYABLE_ONLY)
+    const ofConversation = eq(conversationItems.conversationId, this.conversationId)
+    const replayable = this.replaysReasoning ? ofConversation : and(ofConversation, WITHOUT_REASONING)
 
     if (limit !== undefined && limit !== null) {
       const rows = await this.db
@@ -40,7 +52,7 @@ export class PostgresSession {
         .where(replayable)
         .orderBy(desc(conversationItems.seq))
         .limit(limit)
-      return rows.map(r => toReplayableItem(r.item)).reverse()
+      return toReplayableItems(rows).reverse()
     }
 
     const rows = await this.db
@@ -48,7 +60,7 @@ export class PostgresSession {
       .from(conversationItems)
       .where(replayable)
       .orderBy(asc(conversationItems.seq))
-    const items = rows.map(r => toReplayableItem(r.item))
+    const items = toReplayableItems(rows)
 
     return this.maxReplayChars ? keepRecentTurns(items, this.maxReplayChars) : items
   }
