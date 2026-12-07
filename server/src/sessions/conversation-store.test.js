@@ -740,15 +740,13 @@ describe('ConversationStore', () => {
 
   it('getScheduleRunMessages returns the question alone while the run has not answered yet', async () => {
     db._tables.get(conversations).push({ id: 'r1', source: 'web', userId: 5, scheduleId: 3 })
-    db._tables
-      .get(conversationMessages)
-      .push({
-        id: 1,
-        conversationId: 'r1',
-        role: 'user',
-        parts: [{ type: 'text', content: 'Q' }],
-        createdAt: new Date(1),
-      })
+    db._tables.get(conversationMessages).push({
+      id: 1,
+      conversationId: 'r1',
+      role: 'user',
+      parts: [{ type: 'text', content: 'Q' }],
+      createdAt: new Date(1),
+    })
 
     expect(await store.getScheduleRunMessages('r1', { scheduleId: 3, userId: 5 })).toEqual([
       { role: 'user', content: 'Q' },
