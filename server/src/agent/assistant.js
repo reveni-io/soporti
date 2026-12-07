@@ -19,8 +19,7 @@ import {
 } from './system-prompt.js'
 import { buildSubagentTools, claimedToolNames, parentConfiguredFlags, resolveActiveSubagents } from './subagents.js'
 import { getMainAgentTools } from './settings.js'
-import { canonicalizeTimezone, describeInstant } from './clock.js'
-import { DEFAULT_TIMEZONE } from '../constants.js'
+import { describeInstant, resolveUserZone } from './clock.js'
 import { isYoloMode, buildSourcePolicy } from './sources.js'
 import { buildRepoCatalogPrompt } from './repo-catalog.js'
 import { areShortcutWritesEnabled, isShortcutConfigured } from '../shortcut/settings.js'
@@ -79,8 +78,7 @@ export async function createAgent(
     channel = null,
   } = {}
 ) {
-  const userTimezone = canonicalizeTimezone(timezone)
-  const zone = userTimezone ?? DEFAULT_TIMEZONE
+  const { zone, isUserTimezone } = resolveUserZone(timezone)
   const policy = buildSourcePolicy(selectedSources)
   const { botId, botPrompt } = resolveBotRole(bot, { unattended })
 
@@ -207,9 +205,7 @@ export async function createAgent(
     }),
   ]
   if (botPrompt) parts.push(botPrompt)
-  const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), {
-    isUserTimezone: Boolean(userTimezone),
-  })
+  const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
   parts.push(profileInstructions, `## Current context\n\n${datePrompt}\n\n${sourceInstructions}`)
   if (catalogPrompt && hasRepoTools) parts.push(catalogPrompt)
   if (userInstructions) {

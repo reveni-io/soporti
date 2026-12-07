@@ -1,4 +1,5 @@
 import { isValidTimezone, offsetMs, shiftParts, toInstant, weekdayOf, zonedParts } from '../schedules/next-run.js'
+import { DEFAULT_TIMEZONE } from '../constants.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
@@ -58,6 +59,12 @@ export function canonicalizeTimezone(timezone) {
   if (!isValidTimezone(timezone)) return null
 
   return new Intl.DateTimeFormat('en-US', { timeZone: timezone }).resolvedOptions().timeZone
+}
+
+export function resolveUserZone(timezone) {
+  const userTimezone = canonicalizeTimezone(timezone)
+
+  return { zone: userTimezone ?? DEFAULT_TIMEZONE, isUserTimezone: Boolean(userTimezone) }
 }
 
 export function describeInstant(instant, timezone) {

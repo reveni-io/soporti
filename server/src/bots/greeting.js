@@ -2,15 +2,16 @@ import { Agent, run } from '@openai/agents'
 import { resolveModelForAgent } from '../llm/model.js'
 import { BOT_GREETING_TURN, buildBotGreetingPrompt, buildCurrentDatePrompt } from '../agent/system-prompt.js'
 import { buildCreateRoutineTool } from '../agent/routine-tools.js'
-import { canonicalizeTimezone, describeInstant } from '../agent/clock.js'
+import { describeInstant, resolveUserZone } from '../agent/clock.js'
 import { listRoutines } from '../db/routines.js'
 import { describeRoutineSchedule } from './routines.js'
-import { DEFAULT_TIMEZONE, LLM_CHANNEL_BOTS, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { LLM_CHANNEL_BOTS, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const GREETING_MAX_TURNS = 4
 
 function fallbackGreeting(name, routines) {
   const greeting = `Hi! I'm ${name}. Tell me what you need and I'll get on it.`
+
   if (routines.length === 0) return greeting
 
   const list = routines.map(routine => `- **${routine.title}**: ${describeRoutineSchedule(routine)}`).join('\n')
@@ -28,11 +29,8 @@ async function loadCreatedRoutines(bot, userId) {
 }
 
 async function writeGreeting(bot, { userId, timezone }) {
-  const userTimezone = canonicalizeTimezone(timezone)
-  const zone = userTimezone ?? DEFAULT_TIMEZONE
-  const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), {
-    isUserTimezone: Boolean(userTimezone),
-  })
+  const { zone, isUserTimezone } = resolveUserZone(timezone)
+  const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
 
   const { model, modelSettings } = await resolveModelForAgent({ channel: LLM_CHANNEL_BOTS })
   const agent = new Agent({
