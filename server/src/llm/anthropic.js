@@ -43,7 +43,7 @@ export async function buildModel({ modelId: override = null } = {}) {
     throw new Error('Anthropic model not configured. Set it in the admin panel (LLM section).')
   }
 
-  return { modelId, model: aisdk(withToolResultImages(createAnthropic({ apiKey: key })(modelId))) }
+  return { modelId, model: aisdk(forAnthropic(createAnthropic({ apiKey: key })(modelId))) }
 }
 
 function toAnthropicToolContentPart(part) {
@@ -66,11 +66,21 @@ function toAnthropicMessage(message) {
   return { ...message, content: message.content.map(toAnthropicToolPart) }
 }
 
-function toAnthropicCallOptions(options) {
-  return { ...options, prompt: options.prompt.map(toAnthropicMessage) }
+function withoutStrict(tool) {
+  if (tool.type !== 'function') return tool
+
+  const { strict: _strict, ...looseTool } = tool
+  return looseTool
 }
 
-function withToolResultImages(model) {
+function toAnthropicCallOptions(options) {
+  const callOptions = { ...options, prompt: options.prompt.map(toAnthropicMessage) }
+  if (options.tools) callOptions.tools = options.tools.map(withoutStrict)
+
+  return callOptions
+}
+
+function forAnthropic(model) {
   return {
     get specificationVersion() {
       return model.specificationVersion
