@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import { findUserById } from '../db/users.js'
 import { guardRepoSelection, OPEN_PULL_REQUEST_TOOL_NAME } from './sources.js'
 
@@ -24,7 +24,7 @@ export function buildCodeChangeTools({ session, allowedRepos = null, userId = nu
   const guard = guardRepoSelection(allowedRepos)
 
   return [
-    tool({
+    defineTool({
       name: 'edit_file',
       description: `Replace an exact piece of text in a file of a repository. This CHANGES CODE: only call it when the request you are answering asks for a code change. ${WORKING_COPY_NOTE}
 
@@ -48,7 +48,7 @@ Read the lines first with get_file_contents and copy oldText from it verbatim �
         return JSON.stringify(result)
       }),
     }),
-    tool({
+    defineTool({
       name: 'write_file',
       description: `Create a file, or replace the whole content of one, in a repository. This CHANGES CODE: only call it when the request you are answering asks for a code change. ${WORKING_COPY_NOTE}
 
@@ -63,7 +63,7 @@ Use it for new files. To change part of an existing file use edit_file instead: 
         return JSON.stringify(result)
       }),
     }),
-    tool({
+    defineTool({
       name: 'delete_file',
       description: `Delete a file from a repository. This CHANGES CODE: only call it when the request you are answering asks for it, and search for anything that still imports or references the file first. ${WORKING_COPY_NOTE} ${BLOCKED_PATHS_NOTE}`,
       parameters: z.object({
@@ -75,7 +75,7 @@ Use it for new files. To change part of an existing file use edit_file instead: 
         return JSON.stringify(result)
       }),
     }),
-    tool({
+    defineTool({
       name: 'continue_pull_request',
       description:
         'Pick up an open pull request that Soporti opened earlier — its branch starts with "soporti/" — so the edits you make next land on top of it and the next open_pull_request pushes a new commit to that same pull request instead of opening another. Call it before your first edit whenever the request is a follow-up to an existing pull request: one opened in an earlier turn, another thread or another conversation. It changes nothing on GitHub by itself. Pull requests opened by people or by other tools cannot be continued. Returns the number, url, title and branch.',
@@ -92,7 +92,7 @@ Use it for new files. To change part of an existing file use edit_file instead: 
         return JSON.stringify(result)
       }),
     }),
-    tool({
+    defineTool({
       name: OPEN_PULL_REQUEST_TOOL_NAME,
       description:
         'Publish your pending edits to a repository as a DRAFT pull request. This WRITES to GitHub: it commits every pending edit on the repo, pushes a new "soporti/…" branch and opens a draft pull request against the default branch. When a pull request is already loaded for the repo — opened by an earlier open_pull_request of this conversation or picked up with continue_pull_request — it pushes the new commit to that pull request instead. Call it once the change is complete and you have re-read the edited lines. Returns the number, url, title, branch, `draft`, `created` (false when the commit went to an existing pull request) and the files it touched with their status. A person still has to review the pull request and mark it ready: share its url.',

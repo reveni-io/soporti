@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { z } from 'zod'
 
 const anthropicFactory = vi.fn()
 const innerModel = {
@@ -46,6 +47,40 @@ function anthropicMessageResponse() {
       model: 'claude-opus-5',
       content: [{ type: 'text', text: 'ok' }],
       stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } }
+  )
+}
+
+function anthropicToolSearchTurnResponse() {
+  return new Response(
+    JSON.stringify({
+      type: 'message',
+      id: 'msg_0',
+      role: 'assistant',
+      model: 'claude-haiku-5-5',
+      content: [
+        { type: 'thinking', thinking: '', signature: 'sig-before-search' },
+        {
+          type: 'server_tool_use',
+          id: 'srvtoolu_1',
+          name: 'tool_search_tool_bm25',
+          input: { query: 'zendesk ticket' },
+        },
+        {
+          type: 'tool_search_tool_result',
+          tool_use_id: 'srvtoolu_1',
+          content: {
+            type: 'tool_search_tool_search_result',
+            tool_references: [{ type: 'tool_reference', tool_name: 'zendesk_get_ticket' }],
+          },
+        },
+        { type: 'thinking', thinking: '', signature: 'sig-after-search' },
+        { type: 'tool_use', id: 'toolu_1', name: 'zendesk_get_ticket', input: { ticket: '239806' } },
+      ],
+      stop_reason: 'tool_use',
       stop_sequence: null,
       usage: { input_tokens: 1, output_tokens: 1 },
     }),
@@ -436,6 +471,39 @@ describe('withToolSearch', () => {
       name: 'tool_search',
       providerData: { aiSdkProviderTool: { id: 'anthropic.tool_search_bm25_20251119' } },
     })
+  })
+  it('replays thinking around a tool search in the order anthropic sent it, as anthropic requires', async () => {
+    const { createAnthropic: realCreateAnthropic } = await vi.importActual('@ai-sdk/anthropic')
+    const { aisdk: realAisdk } = await vi.importActual('@openai/agents-extensions/ai-sdk')
+    const { Agent, run, tool } = await import('@openai/agents')
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(anthropicToolSearchTurnResponse())
+      .mockResolvedValueOnce(anthropicMessageResponse())
+    const getTicket = tool({
+      name: 'zendesk_get_ticket',
+      description: 'Reads a ticket.',
+      parameters: z.object({ ticket: z.string() }),
+      execute: async () => 'The ticket.',
+    })
+    const agent = new Agent({
+      name: 'Soporti',
+      model: realAisdk(realCreateAnthropic({ apiKey: 'sk-test', fetch })('claude-haiku-5-5')),
+      tools: provider.withToolSearch([getTicket], { deferredNames: new Set(['zendesk_get_ticket']) }),
+    })
+
+    await run(agent, 'Review the open tickets.')
+
+    const [, assistantTurn] = JSON.parse(fetch.mock.calls[1][1].body).messages
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(assistantTurn.role).toBe('assistant')
+    expect(assistantTurn.content.map(block => block.signature ?? block.type)).toEqual([
+      'sig-before-search',
+      'server_tool_use',
+      'tool_search_tool_result',
+      'sig-after-search',
+      'tool_use',
+    ])
   })
 })
 

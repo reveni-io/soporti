@@ -300,7 +300,8 @@ One `Router` per resource, default-exported. Validate first, return the app's er
 
 ### Agent
 
-- New tools go in `agent/tools.js` following the existing structure, with a Zod schema and a description written for the model.
+- New tools go in `agent/tools.js` following the existing structure, with a Zod schema and a description written for the model. Build every tool with `defineTool` (`agent/define-tool.js`), never with the SDK's `tool` directly: it keeps the reason a tool failed in what the model reads back, which the SDK's default error message drops.
+- Every `run()` passes `toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR` and `tracing: AGENT_RUN_TRACING`. The latter turns off the SDK's task and turn spans, so the agent span stays the root of each Langfuse trace and carries the question and the answer.
 - Tool registration is **enforced at the tool layer, not only in the prompt**: `buildSourcePolicy` (`agent/sources.js`) decides which tools exist for the selected sources, and `buildBasePrompt` only injects a section for tools that were registered. When you add a source-gated capability, update both.
 - Prompt text lives in `agent/system-prompt.js` (chat) or `review/prompt.js` (PR reviews) — never inline a multi-paragraph prompt at a call site.
 - The system prompt is **not** part of the conversation history: `instructions` are a per-request field, so anything conversation-scoped (like an invoked skill) must be re-derived and re-injected on every turn.

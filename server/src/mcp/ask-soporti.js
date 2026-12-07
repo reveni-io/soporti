@@ -7,7 +7,13 @@ import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { UNKNOWN_TOOL } from '../agent/run-items.js'
-import { LLM_CHANNEL_MCP, AGENT_CHANNEL_MCP, EMPTY_ANSWER_ERROR, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import {
+  LLM_CHANNEL_MCP,
+  AGENT_CHANNEL_MCP,
+  EMPTY_ANSWER_ERROR,
+  AGENT_RUN_TRACING,
+  TOOL_NOT_FOUND_BEHAVIOR,
+} from '../constants.js'
 
 export function resolveScopedSources(requested, scope) {
   const requestedList = Array.isArray(requested) ? requested : []
@@ -90,6 +96,7 @@ export async function executeAskSoporti({
         maxTurns: config.agent.maxIterations,
         signal,
         toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+        tracing: AGENT_RUN_TRACING,
         session: conversation.session,
         previousResponseId,
       })

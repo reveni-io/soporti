@@ -128,6 +128,7 @@ describe('runSchedule', () => {
       maxTurns: 42,
       session: { id: 'session' },
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
       errorHandlers: { maxTurns: expect.any(Function) },
     })
   })
@@ -335,7 +336,12 @@ describe('runSchedule', () => {
       expect(run).toHaveBeenCalledWith(
         clonedAgent,
         ['h1', { role: 'user', content: expect.stringContaining('all 42 turns') }],
-        { context: { id: 'ctx' }, maxTurns: 1, toolNotFoundBehavior: 'return_error_to_model' }
+        {
+          context: { id: 'ctx' },
+          maxTurns: 1,
+          toolNotFoundBehavior: 'return_error_to_model',
+          tracing: { includeTaskAndTurnSpans: false },
+        }
       )
       const [, turn] = store.saveTurn.mock.calls[0]
       expect(turn.lastResponseId).toBeNull()

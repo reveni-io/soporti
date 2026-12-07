@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import { GUARD_IDS_SEPARATOR, GUARD_RESULT_CASE, GUARD_RESULT_CHECK, PERCENT } from '../constants.js'
 import { checkContent, checkTicketReply } from '../guards/check.js'
 import { findGuardByName } from '../guards/registry.js'
@@ -106,7 +106,7 @@ async function sendFromChat(sender, { caseId, warningsConfirmed }) {
 }
 
 function buildSendTool(sender) {
-  return tool({
+  return defineTool({
     name: 'send_case_reply',
     description: [
       'Send the draft of a case shown in this conversation to the customer, through the Zendesk or HubSpot ticket it came from, as the user.',
@@ -197,7 +197,7 @@ export function buildGuardTools({ guards, userId = null, guardCases = null, revi
   const reviewNote = review ? [REVIEW_NOTE] : []
 
   return [
-    tool({
+    defineTool({
       name: 'ask_guard',
       description: [
         'Pass something through the guards set up in Soporti and get their answers and warnings. A guard only warns: it never approves, blocks or sends anything.',

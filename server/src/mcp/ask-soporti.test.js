@@ -209,6 +209,7 @@ describe('executeAskSoporti', () => {
       maxTurns: expect.any(Number),
       signal,
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
       session: { id: 'session' },
       previousResponseId: undefined,
     })

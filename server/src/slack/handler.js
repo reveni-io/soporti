@@ -13,6 +13,7 @@ import {
   AGENT_CHANNEL_SLACK,
   RUN_STATUS_ERROR,
   RUN_STATUS_OK,
+  AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
 
@@ -134,6 +135,7 @@ export async function processMessage({
         stream: true,
         maxTurns: config.agent.maxIterations,
         toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+        tracing: AGENT_RUN_TRACING,
         session,
         previousResponseId: prevResponseId,
       })

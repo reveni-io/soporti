@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import * as aws from '../aws/client.js'
 
 const ACCOUNT_PARAM = z
@@ -21,7 +21,7 @@ const DIMENSIONS_PARAM = z
     'Metric dimensions exactly as aws_list_metrics returns them, e.g. [{"name": "ServiceName", "value": "api"}].'
   )
 
-export const listAwsAccountsTool = tool({
+export const listAwsAccountsTool = defineTool({
   name: 'aws_list_accounts',
   description:
     'List the names of the AWS accounts Soporti can read (for example one per environment). Every other AWS tool takes one of these names as `account`. An empty list means there is a single account — the one Soporti runs against — and `account` must be left out.',
@@ -29,7 +29,7 @@ export const listAwsAccountsTool = tool({
   execute: async () => JSON.stringify(await aws.listAccounts()),
 })
 
-export const listAwsAlarmsTool = tool({
+export const listAwsAlarmsTool = defineTool({
   name: 'aws_list_alarms',
   description:
     'List the CloudWatch alarms of an AWS account, newest state change first. By default only the alarms firing right now (state ALARM). Autoscaling alarms (TargetTracking-*) are left out because firing is their normal job: they only tell the cluster to scale. Each alarm has its state reason, description and the metric and threshold it watches.',
@@ -44,7 +44,7 @@ export const listAwsAlarmsTool = tool({
   execute: async input => JSON.stringify(await aws.listAlarms(input)),
 })
 
-export const listAwsEcsClustersTool = tool({
+export const listAwsEcsClustersTool = defineTool({
   name: 'aws_list_ecs_clusters',
   description:
     'List the ECS clusters of an AWS account with how many services are active and how many tasks are running or pending in each.',
@@ -52,7 +52,7 @@ export const listAwsEcsClustersTool = tool({
   execute: async input => JSON.stringify(await aws.listEcsClusters(input)),
 })
 
-export const listAwsEcsServicesTool = tool({
+export const listAwsEcsServicesTool = defineTool({
   name: 'aws_list_ecs_services',
   description:
     'List the services of an ECS cluster with their health, unhealthy ones first: desired, running and pending tasks, whether a deployment is in progress, the task definition revision they run and when the current deployment started. Use it to answer "is anything down?" or "what was deployed today?".',
@@ -60,7 +60,7 @@ export const listAwsEcsServicesTool = tool({
   execute: async input => JSON.stringify(await aws.listEcsServices(input)),
 })
 
-export const getAwsEcsServiceTool = tool({
+export const getAwsEcsServiceTool = defineTool({
   name: 'aws_get_ecs_service',
   description:
     'Get one ECS service in detail: its deployments with their rollout state, its latest events (failed health checks, tasks that could not be placed, steady state reached) and the tasks that stopped recently with the reason and the exit code of each container (out of memory, essential container exited, failed health check). ECS only keeps stopped tasks for about an hour.',
@@ -72,7 +72,7 @@ export const getAwsEcsServiceTool = tool({
   execute: async input => JSON.stringify(await aws.getEcsService(input)),
 })
 
-export const listAwsMetricsTool = tool({
+export const listAwsMetricsTool = defineTool({
   name: 'aws_list_metrics',
   description:
     "Discover CloudWatch metrics that received data in the last 3 hours. Without a namespace it lists the namespaces: the AWS ones (AWS/ECS, AWS/RDS, AWS/ApplicationELB…) and the custom ones the team publishes. With a namespace it lists that namespace's metrics and the dimensions of each, which aws_get_metric_data needs verbatim.",
@@ -85,7 +85,7 @@ export const listAwsMetricsTool = tool({
   execute: async input => JSON.stringify(await aws.listMetrics(input)),
 })
 
-export const getAwsMetricDataTool = tool({
+export const getAwsMetricDataTool = defineTool({
   name: 'aws_get_metric_data',
   description:
     'Read the values of one CloudWatch metric over a time range, oldest first, with its min, max, average and latest value. The range defaults to the last 3 hours and can span up to 63 days; the period is widened on its own so the answer stays under about 120 datapoints.',

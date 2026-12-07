@@ -12,6 +12,7 @@ import {
   AGENT_CHANNEL_SCHEDULE,
   EMPTY_ANSWER_ERROR,
   SUBAGENT_TOOL_PREFIX,
+  AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
 
@@ -41,7 +42,7 @@ function buildWrapUp(agent, maxTurns, state) {
       const wrapUpResult = await run(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildTurnLimitPrompt(maxTurns) }],
-        { context, maxTurns: WRAP_UP_TURNS, toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR }
+        { context, maxTurns: WRAP_UP_TURNS, toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR, tracing: AGENT_RUN_TRACING }
       )
       state.wrappedUp = true
 
@@ -96,6 +97,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
           maxTurns,
           session,
           toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
           errorHandlers: { maxTurns: buildWrapUp(agent, maxTurns, state) },
         })
       )

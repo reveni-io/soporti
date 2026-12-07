@@ -31,6 +31,7 @@ import {
   RUN_STATUS_ERROR,
   RUN_STATUS_OK,
   UUID_RE,
+  AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
 
@@ -371,6 +372,7 @@ async function runAgentTurn(agent, agentInput, { session, previousResponseId, tu
       stream: true,
       maxTurns: config.agent.maxIterations,
       toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+      tracing: AGENT_RUN_TRACING,
       session,
       previousResponseId,
     })

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import { DEFAULT_TIMEZONE } from '../constants.js'
 import { isValidTimezone } from '../schedules/next-run.js'
 import { describeInstant, describeRelative, parseTimeInput, resolveTimeRange } from './clock.js'
@@ -28,7 +28,7 @@ export function buildTimeTools(timezone = DEFAULT_TIMEZONE) {
   const timezoneParam = buildTimezoneParam(timezone)
 
   return [
-    tool({
+    defineTool({
       name: 'get_current_time',
       description:
         "Get the current date and time. Your training data does not tell you what day it is, so call this before you work with any date: to know what 'now', 'today' or 'this morning' means, to tell how long ago something happened, or to fill the time range of a search. Returns the instant in UTC and in the requested time zone, with its UTC offset and weekday, plus the Unix epoch in seconds.",
@@ -40,7 +40,7 @@ export function buildTimeTools(timezone = DEFAULT_TIMEZONE) {
         return JSON.stringify(describeInstant(new Date(), zone))
       },
     }),
-    tool({
+    defineTool({
       name: 'resolve_time_range',
       description:
         "Turn a relative period ('the last hour', 'the last 7 days', 'today', 'yesterday', 'this week', 'last month') into an exact time range. It is computed in a time zone, with daylight saving handled. Use it instead of doing date arithmetic yourself, and pass `from` and `to` straight to any tool or query that filters by time. `from` is inclusive and `to` exclusive, both in UTC ISO 8601, with the local equivalents alongside.",
@@ -75,7 +75,7 @@ export function buildTimeTools(timezone = DEFAULT_TIMEZONE) {
         })
       },
     }),
-    tool({
+    defineTool({
       name: 'convert_time',
       description:
         "Convert a timestamp between time zones and formats. Use it to read a UTC timestamp or Unix epoch that another tool returned in the user's time zone, or to turn a wall-clock time the user gave ('since 9:30', 'on the 3rd at noon') into an exact instant. Returns the instant in UTC and in the target zone, its weekday, and how long ago or how far ahead of now it is.",

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import {
   HUBSPOT_API_VERSION,
   HUBSPOT_MAX_FILTER_GROUPS,
@@ -209,7 +209,7 @@ function guarded(name, { refusal, run }) {
 }
 
 function hubspotTool({ name, description, parameters, refusal, run }) {
-  return tool({ name, description, parameters, execute: guarded(name, { refusal, run }) })
+  return defineTool({ name, description, parameters, execute: guarded(name, { refusal, run }) })
 }
 
 function customObjectTypeParam(typeField) {
