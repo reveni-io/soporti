@@ -61,6 +61,17 @@ describe('MarkdownContent', () => {
     ).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it('shows an untrusted image inside a link as plain text of that single link', () => {
+    const { container } = render(
+      <MarkdownContent content="[![logo](https://attacker.example/x.png)](https://example.com)" isStreaming={false} />
+    )
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'logo' })).toHaveAttribute('href', 'https://example.com')
+    expect(container.querySelector('a a')).toBeNull()
+  })
+
   it('displays a figma render inline', () => {
     const src = 'https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/frame.png'
 
