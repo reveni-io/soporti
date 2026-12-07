@@ -8,6 +8,7 @@ import { useSmoothText } from '../../../hooks/useSmoothText/useSmoothText.js'
 
 const REMARK_PLUGINS = [remarkGfm]
 const NO_CITATIONS = []
+const TRUSTED_IMAGE_HOSTS = new Set(['figma-alpha-api.s3.us-west-2.amazonaws.com'])
 
 export default function MarkdownContent({
   content,
@@ -46,12 +47,32 @@ export default function MarkdownContent({
     [citations, onSelectCitation]
   )
 
-  const components = useMemo(() => ({ code, a }), [code, a])
+  const components = useMemo(() => ({ code, a, img: MarkdownImage }), [code, a])
   const markdown = useMemo(() => wrapMermaidBlocks(text), [text])
 
   return (
     <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>
       {markdown}
     </ReactMarkdown>
+  )
+}
+
+function isTrustedImage(src) {
+  try {
+    const url = new URL(src)
+
+    return url.protocol === 'https:' && TRUSTED_IMAGE_HOSTS.has(url.hostname)
+  } catch {
+    return false
+  }
+}
+
+function MarkdownImage({ src, alt }) {
+  if (isTrustedImage(src)) return <img src={src} alt={alt} />
+
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer">
+      {alt || src}
+    </a>
   )
 }
