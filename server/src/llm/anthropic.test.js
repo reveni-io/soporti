@@ -159,6 +159,10 @@ describe('the anthropic provider descriptor', () => {
     expect(provider.label).toBe('Anthropic')
     expect(provider.continuationToken).toBe(false)
   })
+
+  it('replays the stored thinking, so a follow-up message reads the earlier turns from the cache', () => {
+    expect(provider.replaysReasoning).toBe(true)
+  })
 })
 
 describe('isConfigured', () => {
@@ -508,7 +512,7 @@ describe('modelSettings', () => {
   it('uses adaptive thinking rather than a token budget, which current models reject', () => {
     const { anthropic } = provider.modelSettings('claude-opus-5', { intent: 'chat' }).providerData.providerOptions
 
-    expect(anthropic.thinking).toEqual({ type: 'adaptive' })
+    expect(anthropic.thinking.type).toBe('adaptive')
     expect(anthropic).not.toHaveProperty('budgetTokens')
     expect(anthropic.thinking).not.toHaveProperty('budgetTokens')
   })
@@ -532,7 +536,7 @@ describe('modelSettings', () => {
   it('still returns the thinking and caching options when called with no effort at all', () => {
     const { anthropic } = provider.modelSettings('claude-opus-5').providerData.providerOptions
 
-    expect(anthropic.thinking).toEqual({ type: 'adaptive' })
+    expect(anthropic.thinking).toEqual({ type: 'adaptive', blockBinding: { prefixMismatchBehavior: 'drop_block' } })
     expect(anthropic.cacheControl).toEqual({ type: 'ephemeral' })
     expect(anthropic).not.toHaveProperty('effort')
   })
@@ -582,8 +586,15 @@ describe('modelSettings on the wire', () => {
   it('keeps sending thinking and caching alongside the clearing edit', async () => {
     const { body } = await sendThroughRealAdapter(provider.modelSettings('claude-opus-5', { effort: 'high' }))
 
-    expect(body.thinking).toEqual({ type: 'adaptive' })
+    expect(body.thinking.type).toBe('adaptive')
     expect(body.cache_control).toEqual({ type: 'ephemeral' })
+  })
+
+  it('asks anthropic to drop thinking that no longer matches the history instead of rejecting the request', async () => {
+    const { body, betas } = await sendThroughRealAdapter(provider.modelSettings('claude-haiku-5-5'))
+
+    expect(body.thinking).toEqual({ type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } })
+    expect(betas).toContain('thinking-binding-controls-2026-08-01')
   })
 })
 

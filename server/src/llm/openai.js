@@ -5,6 +5,7 @@ import { getOpenAIApiKey, getOpenAIModel } from './settings.js'
 export const id = 'openai'
 export const label = 'OpenAI'
 export const continuationToken = true
+export const replaysReasoning = false
 
 const CODEX_MODELS = /codex/i
 const REASONING_MODELS = /^(gpt-5|o\d)/i

@@ -45,6 +45,10 @@ describe('the openai provider descriptor', () => {
     expect(provider.label).toBe('OpenAI')
     expect(provider.continuationToken).toBe(true)
   })
+
+  it('never replays stored reasoning, whose ids the responses api rejects once their response expires', () => {
+    expect(provider.replaysReasoning).toBe(false)
+  })
 })
 
 describe('the openai client', () => {

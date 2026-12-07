@@ -49,6 +49,7 @@ describe('the provider contract', () => {
       expect(typeof provider.modelSettings).toBe('function')
       expect(typeof provider.wrapSession).toBe('function')
       expect(typeof provider.continuationToken).toBe('boolean')
+      expect(typeof provider.replaysReasoning).toBe('boolean')
       expect(typeof provider.label).toBe('string')
     }
   })

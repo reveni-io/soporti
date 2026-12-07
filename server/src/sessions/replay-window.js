@@ -1,26 +1,48 @@
+const WINDOW_STEPS = 2
+
 function isUserMessage(item) {
   return item?.role === 'user' && (item.type === undefined || item.type === 'message')
 }
 
-function findWindowStart(items, maxChars) {
-  let used = 0
+function cumulativeChars(items) {
+  const offsets = [0]
 
-  for (let index = items.length - 1; index >= 0; index--) {
-    used += JSON.stringify(items[index]).length
-    if (used > maxChars) return index + 1
-  }
+  for (const item of items) offsets.push(offsets.at(-1) + JSON.stringify(item).length)
 
-  return 0
+  return offsets
+}
+
+function windowOffset(chars, maxChars) {
+  if (chars <= maxChars) return 0
+
+  const step = maxChars / WINDOW_STEPS
+  return Math.ceil((chars - maxChars) / step) * step
+}
+
+function findWindowStart(items, offsets, start) {
+  const boundary = items.findIndex((item, index) => offsets[index] >= start && isUserMessage(item))
+  if (boundary !== -1) return boundary
+
+  return items.findLastIndex(isUserMessage)
+}
+
+function withoutStaleReasoning(items, { offsets, first, current, maxChars }) {
+  let turnOffset = current
+
+  return items.slice(first).filter((item, index) => {
+    if (isUserMessage(item)) turnOffset = windowOffset(offsets[first + index], maxChars)
+
+    return item?.type !== 'reasoning' || turnOffset === current
+  })
 }
 
 export function keepRecentTurns(items, maxChars) {
-  const start = findWindowStart(items, maxChars)
-  if (start === 0) return items
+  const offsets = cumulativeChars(items)
+  const current = windowOffset(offsets.at(-1), maxChars)
+  if (current === 0) return items
 
-  const boundary = items.findIndex((item, index) => index >= start && isUserMessage(item))
-  if (boundary !== -1) return items.slice(boundary)
+  const first = findWindowStart(items, offsets, current)
+  if (first === -1) return items
 
-  const newestTurn = items.findLastIndex(isUserMessage)
-
-  return newestTurn === -1 ? items : items.slice(newestTurn)
+  return withoutStaleReasoning(items, { offsets, first, current, maxChars })
 }

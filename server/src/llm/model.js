@@ -66,6 +66,11 @@ export async function wrapSession(underlyingSession, { channel = null } = {}) {
   return provider.wrapSession(underlyingSession)
 }
 
+export async function replaysReasoning({ channel = null } = {}) {
+  const { provider } = await resolveSelection(channel)
+  return provider.replaysReasoning
+}
+
 export async function usesContinuationToken({ channel = null } = {}) {
   const { provider } = await resolveSelection(channel)
   return provider.continuationToken

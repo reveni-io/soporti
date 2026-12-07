@@ -7,6 +7,7 @@ import { WRITE_TOOL_NAMES } from '../agent/sources.js'
 export const id = 'anthropic'
 export const label = 'Anthropic'
 export const continuationToken = false
+export const replaysReasoning = true
 
 const MAX_RETRIES = 2
 const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 529])
@@ -17,6 +18,7 @@ const MIN_CLEARED_TOKENS = 100_000
 const HTTP_URL_RE = /^https?:\/\//
 const ANTHROPIC_IMAGE_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
 const REASONING_PART_TYPES = new Set(['reasoning-start', 'reasoning-delta', 'reasoning-end'])
+const THINKING = { type: 'adaptive', blockBinding: { prefixMismatchBehavior: 'drop_block' } }
 const CONTEXT_MANAGEMENT = {
   edits: [
     {
@@ -129,7 +131,7 @@ export function retryPolicy({ normalized }) {
 
 export function modelSettings(_modelId, { effort } = {}) {
   const anthropicOptions = {
-    thinking: { type: 'adaptive' },
+    thinking: THINKING,
     cacheControl: { type: 'ephemeral' },
     contextManagement: CONTEXT_MANAGEMENT,
   }
