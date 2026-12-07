@@ -33,11 +33,7 @@ function PeopleList({ people, selectedIds, onToggle }) {
       {people.map(person => (
         <li key={person.id}>
           <label className="people-picker__row">
-            <input
-              type="checkbox"
-              checked={selectedIds.includes(person.id)}
-              onChange={() => onToggle(person.id)}
-            />
+            <input type="checkbox" checked={selectedIds.includes(person.id)} onChange={() => onToggle(person.id)} />
             <span className="people-picker__person">
               <span className="people-picker__name">{person.name}</span>
               {person.email !== person.name && <span className="people-picker__email">{person.email}</span>}

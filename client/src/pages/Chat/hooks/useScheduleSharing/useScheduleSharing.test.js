@@ -114,9 +114,7 @@ describe('useScheduleSharing', () => {
     let resolve
     global.fetch = vi.fn().mockReturnValue(new Promise(done => (resolve = done)))
 
-    const { result, unmount } = renderHook(() =>
-      useScheduleSharing({ token: 'tok', scheduleId: 3, onLogout: vi.fn() })
-    )
+    const { result, unmount } = renderHook(() => useScheduleSharing({ token: 'tok', scheduleId: 3, onLogout: vi.fn() }))
     unmount()
     resolve(respond({ people: PEOPLE, sharedWith: [7] }))
     await Promise.resolve()
