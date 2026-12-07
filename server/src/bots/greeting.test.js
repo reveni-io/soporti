@@ -56,7 +56,11 @@ describe('generateGreeting', () => {
     expect(agent.instructions).toContain('> Triage the new Zendesk tickets.')
     expect(agent.instructions).toContain('in Europe/Madrid')
     expect(input).toBe('(You were just created. Introduce yourself.)')
-    expect(options).toEqual({ maxTurns: 4, toolNotFoundBehavior: 'return_error_to_model' })
+    expect(options).toEqual({
+      maxTurns: 4,
+      toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
+    })
   })
 
   it('falls back to UTC and says so when the time zone of the user is not known', async () => {

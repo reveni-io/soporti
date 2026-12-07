@@ -1,6 +1,6 @@
 import { extname } from 'node:path'
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
 import { readBinaryFile } from '../repo-pool/index.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
@@ -122,7 +122,7 @@ function buildFileTools(ctx) {
   const versionId = ctx.job.id
 
   return [
-    tool({
+    defineTool({
       name: 'list_project_files',
       description:
         'List the files of the video project with their sizes, and the assets of the video (fonts and images) with their sizes, plus the limits.',
@@ -136,7 +136,7 @@ function buildFileTools(ctx) {
         })
       },
     }),
-    tool({
+    defineTool({
       name: 'read_project_file',
       description: 'Read a whole file of the video project.',
       parameters: z.object({ path: PATH_PARAM }),
@@ -147,13 +147,13 @@ function buildFileTools(ctx) {
         return json({ path, content })
       },
     }),
-    tool({
+    defineTool({
       name: 'write_project_file',
       description: `Create a file of the video project or replace it entirely. Text files only (.js, .css, .json, .svg), lowercase paths, never under assets/ or kit/; at most ${MAX_FILES} files, ${formatSize(MAX_FILE_BYTES)} each and ${formatSize(MAX_FILES_BYTES)} in total.`,
       parameters: z.object({ path: PATH_PARAM, content: z.string().describe('The whole content of the file.') }),
       execute: ({ path, content }) => writeFile(ctx, path, content),
     }),
-    tool({
+    defineTool({
       name: 'edit_project_file',
       description:
         'Change part of a project file by exact string replacement. oldString must match the file exactly, whitespace included, and appear once unless replaceAll is true.',
@@ -173,7 +173,7 @@ function buildFileTools(ctx) {
         return writeFile(ctx, input.path, edited.value)
       },
     }),
-    tool({
+    defineTool({
       name: 'delete_project_file',
       description: 'Delete a file of the video project. Remember to remove it from project.json too.',
       parameters: z.object({ path: PATH_PARAM }),
@@ -243,7 +243,7 @@ async function useAttachmentImage(ctx, { imageId, name }) {
 
 function buildAssetTools(ctx) {
   return [
-    tool({
+    defineTool({
       name: 'copy_repo_asset',
       description: `Copy a font (woff2, woff, ttf, otf) or an image (svg, png, jpg, webp, gif) from one of the brief's repositories into the video's assets, at most ${formatSize(MAX_ASSET_BYTES)} each and ${formatSize(MAX_ASSETS_BYTES)} per video. Copying to an existing name replaces it.`,
       parameters: z.object({
@@ -253,7 +253,7 @@ function buildAssetTools(ctx) {
       }),
       execute: input => guarded(() => copyRepoAsset(ctx, input)),
     }),
-    tool({
+    defineTool({
       name: 'use_attachment_image',
       description:
         "Add an image attached to the brief to the video's assets, so the video can show it. The name's extension must match the image type.",
@@ -325,14 +325,14 @@ async function previewFrames(ctx, { times, columns }) {
 
 function buildReviewTools(ctx) {
   return [
-    tool({
+    defineTool({
       name: 'check_video',
       description:
         "Bundle the project and load it in Chromium like the renderer does. Reports boot errors, contract problems, exceptions from update(t), the soundtrack's level, the cues, every caption with the reading time it needs at the brief's pace, and how long a seek takes. The version only succeeds when the last check of the final files has no errors.",
       parameters: z.object({}),
       execute: () => guarded(async () => summarizeCheck(await runVideoCheck(ctx))),
     }),
-    tool({
+    defineTool({
       name: 'preview_frames',
       description: `Draw the video at the given instants and look at them as one contact sheet image, each tile labelled with its time. Use it across every scene to review the composition, the text and the brand, and after each fix. Up to ${MAX_SHEET_TIMES} instants per sheet.`,
       parameters: z.object({
@@ -347,7 +347,7 @@ function buildReviewTools(ctx) {
       }),
       execute: input => guarded(() => previewFrames(ctx, input)),
     }),
-    tool({
+    defineTool({
       name: 'report_progress',
       description:
         'Tell the user, in one short sentence in the language of the brief, what you are doing or have just achieved. It appears live in the studio next to the video.',

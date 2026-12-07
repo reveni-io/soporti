@@ -177,6 +177,7 @@ export const POSTGRES_OID_TIMESTAMP = 1114
 export const POSTGRES_OID_TIMESTAMPTZ = 1184
 
 export const TOOL_NOT_FOUND_BEHAVIOR = 'return_error_to_model'
+export const AGENT_RUN_TRACING = { includeTaskAndTurnSpans: false }
 
 export const AGENT_CHANNEL_WEB = 'web'
 export const AGENT_CHANNEL_SLACK = 'slack'

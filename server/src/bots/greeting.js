@@ -5,7 +5,7 @@ import { buildCreateRoutineTool } from '../agent/routine-tools.js'
 import { describeInstant, resolveUserZone } from '../agent/clock.js'
 import { listRoutines } from '../db/routines.js'
 import { describeRoutineSchedule } from './routines.js'
-import { LLM_CHANNEL_BOTS, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { LLM_CHANNEL_BOTS, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const GREETING_MAX_TURNS = 4
 
@@ -43,6 +43,7 @@ async function writeGreeting(bot, { userId, timezone }) {
   const result = await run(agent, BOT_GREETING_TURN, {
     maxTurns: GREETING_MAX_TURNS,
     toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+    tracing: AGENT_RUN_TRACING,
   })
 
   return typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''

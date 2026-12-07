@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from '../agent/define-tool.js'
 import { CHART_TYPES, reconcileChart } from './chart.js'
 import { QueryError, runChartQuery } from './query.js'
 import { UnknownDatabaseError, resolveDatabase } from '../postgres/client.js'
@@ -79,7 +79,7 @@ async function submitChart(ctx, input) {
 }
 
 export function buildSubmitChartTool(ctx) {
-  return tool({
+  return defineTool({
     name: 'submit_chart',
     description:
       'Submit the final query and the chart of the card. The query is run to validate it: an error comes back as { error } so you can fix the query and submit again. On success it returns { ok, database, rowCount, truncated, columns, chart }, where chart is the chart that was saved, adjusted to the columns the query really returns. The last successful submission is the one that is kept.',

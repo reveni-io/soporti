@@ -1,4 +1,4 @@
-import { tool } from '@openai/agents'
+import { defineTool } from '../agent/define-tool.js'
 import { z } from 'zod'
 import {
   canPushToRepository,
@@ -125,7 +125,7 @@ function describeSuggestion({ login, knowledge, load }) {
 export function buildReviewerSuggestion(context, { logger = console } = {}) {
   let suggestion = null
 
-  const suggestTool = tool({
+  const suggestTool = defineTool({
     name: 'suggest_reviewer',
     description: [
       'Suggest one person to review this pull request. Use it only when the REVIEW.md asks for a reviewer suggestion.',

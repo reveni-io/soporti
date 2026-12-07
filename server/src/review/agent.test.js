@@ -403,6 +403,7 @@ describe('runReviewAgent', () => {
       maxTurns: 42,
       signal: controller.signal,
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
       errorHandlers: { maxTurns: expect.any(Function) },
     })
   })
@@ -509,6 +510,7 @@ describe('runReviewAgent', () => {
       maxTurns: 1,
       signal: controller.signal,
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
     })
     expect(wrapUpOptions.context).toBe(context)
     expect(options.logger.warn).not.toHaveBeenCalled()

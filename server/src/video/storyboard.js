@@ -9,7 +9,7 @@ import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } 
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
 import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
-import { AGENT_CHANNEL_VIDEO_STORYBOARD, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { AGENT_CHANNEL_VIDEO_STORYBOARD, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video storyboard'
 const STORYBOARD_MAX_TURNS = 80
@@ -105,7 +105,13 @@ async function runStoryboardAgent(video, { userId, signal }) {
       const result = await runStreamed(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildStoryboardTurnLimitMessage(STORYBOARD_MAX_TURNS) }],
-        { context, maxTurns: WRAP_UP_TURNS, signal, toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR }
+        {
+          context,
+          maxTurns: WRAP_UP_TURNS,
+          signal,
+          toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
+        }
       )
 
       return { finalOutput: result.finalOutput }
@@ -128,6 +134,7 @@ async function runStoryboardAgent(video, { userId, signal }) {
           maxTurns: STORYBOARD_MAX_TURNS,
           signal,
           toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
           errorHandlers: { maxTurns: wrapUp },
         })
       })

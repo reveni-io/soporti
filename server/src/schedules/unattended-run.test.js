@@ -54,6 +54,7 @@ describe('runUnattended', () => {
       maxTurns: 30,
       session: undefined,
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
       errorHandlers: { maxTurns: expect.any(Function) },
     })
     expect(withTrace).toHaveBeenCalledWith('Agent workflow', expect.any(Function), {

@@ -11,7 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
-import { AGENT_CHANNEL_VIDEO, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
 const WRAP_UP_TURNS = 1
@@ -79,7 +79,13 @@ function wrapUpHandler({ agent, finalAnswerModelSettings, ctx }) {
       const result = await runStreamed(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildCompositionTurnLimitMessage(config.video.maxTurns) }],
-        { context, maxTurns: WRAP_UP_TURNS, signal: ctx.signal, toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR }
+        {
+          context,
+          maxTurns: WRAP_UP_TURNS,
+          signal: ctx.signal,
+          toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
+        }
       )
 
       return { finalOutput: result.finalOutput }
@@ -107,6 +113,7 @@ function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
           maxTurns: config.video.maxTurns,
           signal,
           toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
           errorHandlers: { maxTurns: wrapUpHandler({ agent, finalAnswerModelSettings, ctx }) },
         })
       })

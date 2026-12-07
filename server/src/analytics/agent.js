@@ -7,7 +7,7 @@ import { runStreamed } from '../agent/run-streamed.js'
 import { ANALYTICS_INSTRUCTIONS, buildChartPrompt } from './prompt.js'
 import { buildSubmitChartTool, describeToolStep } from './tools.js'
 import { shortenText } from './text.js'
-import { AGENT_CHANNEL_ANALYTICS, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { AGENT_CHANNEL_ANALYTICS, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Analytics chart'
 const MAX_TURNS = 30
@@ -60,6 +60,7 @@ function runChartAgent(agent, ctx, database) {
           maxTurns: MAX_TURNS,
           signal,
           toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
         })
       })
       if (typeof result.finalOutput === 'string') ctx.state.reply = result.finalOutput

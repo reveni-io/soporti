@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { tool } from '@openai/agents'
+import { defineTool } from './define-tool.js'
 import { saveArtifactVersion } from '../db/artifacts.js'
 import { inlineArtifactMermaid } from './artifact-mermaid.js'
 import { ARTIFACT_IDENTIFIER_RE, MAX_ARTIFACT_HTML_CHARS, MAX_ARTIFACT_TITLE_LENGTH } from '../constants.js'
@@ -14,7 +14,7 @@ export function buildArtifactTools(conversationId, onPublished) {
   if (!conversationId) return []
 
   return [
-    tool({
+    defineTool({
       name: 'render_artifact',
       description:
         'Publish an artifact — a self-contained page of HTML, CSS and JS — into a side panel next to the conversation. Use it for substantial, self-contained deliverables the user will keep, share, print or iterate on: documents first (reports, runbooks, guides, postmortems), and interactive pages (dashboards, explorers, calculators, forms) when the user needs to operate the result. Publishing the same identifier again replaces it with a new version and the user can switch between them.',

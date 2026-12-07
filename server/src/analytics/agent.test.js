@@ -151,6 +151,7 @@ describe('generateChart', () => {
       maxTurns: 30,
       signal,
       toolNotFoundBehavior: 'return_error_to_model',
+      tracing: { includeTaskAndTurnSpans: false },
     })
   })
 

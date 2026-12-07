@@ -1,4 +1,5 @@
-import { Agent, MaxTurnsExceededError, run, tool } from '@openai/agents'
+import { Agent, MaxTurnsExceededError, run } from '@openai/agents'
+import { defineTool } from '../agent/define-tool.js'
 import { z } from 'zod'
 import {
   getDirectoryContents,
@@ -39,6 +40,7 @@ import {
   MAX_FIND_RESULTS,
   MAX_SEARCH_RESULTS,
   REVIEW_TURN_LIMIT_ERROR,
+  AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
 import { renderNumberedPatch } from './diff.js'
@@ -95,13 +97,13 @@ export function buildRepoTools(repoFullName, rootPath = null) {
   }
 
   return [
-    tool({
+    defineTool({
       name: 'get_directory_contents',
       description: 'List files and subdirectories at a given path inside the repository. Use empty path for root.',
       parameters: z.object({ path: z.string().default('') }),
       execute: async input => JSON.stringify(await ops.getDirectoryContents(input.path)),
     }),
-    tool({
+    defineTool({
       name: 'get_file_contents',
       description: `Read the contents of a file. Prefer a targeted window over a whole file: pass centerLine (a diff hunk line, a search_code match, a stacktrace frame) to get that line with contextLines on each side. Without centerLine it returns up to \`limit\` lines from \`offset\`, defaulting to the first ${DEFAULT_FILE_LINES}. The response includes totalLines, truncated and nextOffset to page when more is genuinely needed.`,
       parameters: z.object({
@@ -121,7 +123,7 @@ export function buildRepoTools(repoFullName, rootPath = null) {
           })
         ),
     }),
-    tool({
+    defineTool({
       name: 'search_code',
       description:
         'Search the repository code. Returns matching {path, line, snippet} entries. Supports literal or regex search, case-insensitive matching, and a path glob filter: a file-name glob ("*.js") matches at any depth, and a leading directory ("src/api/**/*.js", "src/api/") limits the search to it.',
@@ -142,7 +144,7 @@ export function buildRepoTools(repoFullName, rootPath = null) {
           })
         ),
     }),
-    tool({
+    defineTool({
       name: 'find_files',
       description:
         'Find files by name or path pattern (shell wildcards, e.g. "auth.js", "src/*/index.ts") without reading their content.',
@@ -152,7 +154,7 @@ export function buildRepoTools(repoFullName, rootPath = null) {
       }),
       execute: async input => JSON.stringify(await ops.findFiles(input.pattern, { maxResults: input.maxResults })),
     }),
-    tool({
+    defineTool({
       name: 'git_log_file',
       description:
         'Recent git history of a file: hash, author, date and subject of the last N commits that touched it.',
@@ -162,7 +164,7 @@ export function buildRepoTools(repoFullName, rootPath = null) {
       }),
       execute: async input => JSON.stringify(await ops.gitLogFile(input.path, { limit: input.limit })),
     }),
-    tool({
+    defineTool({
       name: 'git_blame',
       description: 'Blame a file (optionally a line range) to see who last touched each line and when.',
       parameters: z.object({
@@ -208,7 +210,7 @@ export function buildDiffTools({ files, changes = null, rootPath = null, diffBas
   }
 
   const tools = [
-    tool({
+    defineTool({
       name: 'get_file_diff',
       description: `Read the unified diff of one file changed by this PR. Every line starts with its RIGHT-side (new file) line number, the number to cite in findings; removed lines have none. Only paths from the "Files changed" list are accepted. Returns up to \`limit\` lines from \`offset\` (default ${DEFAULT_DIFF_LINES}); when the response is truncated, call again with nextOffset — a diff that was not inlined in the message counts as reviewed only once all of it was returned. Call it for several files in the same turn.`,
       parameters: diffPageParameters(),
@@ -229,7 +231,7 @@ export function buildDiffTools({ files, changes = null, rootPath = null, diffBas
 
   if (changes?.status === 'incremental') {
     tools.push(
-      tool({
+      defineTool({
         name: 'get_diff_since_last_review',
         description:
           'Read what changed in one file between the commit of your last review and the current head, numbered like get_file_diff. Only paths from the "Changed since your last review" section are accepted. Pages like get_file_diff. It does not replace the full diff: a file counts as reviewed only once its full diff was inlined in the message or read with get_file_diff.',
@@ -300,7 +302,13 @@ export async function runReviewAgent({
       const result = await run(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildTurnLimitMessage(maxTurns) }],
-        { context, maxTurns: WRAP_UP_TURNS, signal, toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR }
+        {
+          context,
+          maxTurns: WRAP_UP_TURNS,
+          signal,
+          toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+          tracing: AGENT_RUN_TRACING,
+        }
       )
       wrappedUp = true
 
@@ -322,6 +330,7 @@ export async function runReviewAgent({
             maxTurns,
             signal,
             toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+            tracing: AGENT_RUN_TRACING,
             errorHandlers: { maxTurns: wrapUp },
           })
         )
