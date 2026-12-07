@@ -29,6 +29,16 @@ describe('SourcesField', () => {
     expect(onToggleSource).toHaveBeenCalledWith('integration:notion')
   })
 
+  it('only names the selected sources when it is read-only', () => {
+    render(
+      <SourcesField sources={['reveni-io/soporti', 'integration:notion']} integrations={INTEGRATIONS} isReadOnly />
+    )
+
+    const chips = within(screen.getByRole('list', { name: 'Selected sources' })).getAllByRole('listitem')
+    expect(chips.map(chip => chip.textContent)).toEqual(['soporti', 'Notion'])
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('explains yolo and asks for a source when none is selected', () => {
     const { rerender } = render(
       <SourcesField

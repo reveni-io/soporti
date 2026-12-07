@@ -709,6 +709,63 @@ describe('ConversationStore', () => {
     ])
   })
 
+  it('getScheduleRunMessages returns only the scheduled question and its first answer', async () => {
+    db._tables.get(conversations).push({ id: 'r1', source: 'web', userId: 5, scheduleId: 3 })
+    db._tables.get(conversationMessages).push(
+      { id: 1, conversationId: 'r1', role: 'user', parts: [{ type: 'text', content: 'Q' }], createdAt: new Date(1) },
+      {
+        id: 2,
+        conversationId: 'r1',
+        role: 'assistant',
+        parts: [{ type: 'text', content: 'Answer' }],
+        createdAt: new Date(2),
+      },
+      {
+        id: 3,
+        conversationId: 'r1',
+        role: 'user',
+        parts: [{ type: 'text', content: 'Follow-up' }],
+        createdAt: new Date(3),
+      },
+      { id: 4, conversationId: 'r1', role: 'assistant', parts: [], createdAt: new Date(4) }
+    )
+
+    const messages = await store.getScheduleRunMessages('r1', { scheduleId: 3, userId: 5 })
+
+    expect(messages).toEqual([
+      { role: 'user', content: 'Q' },
+      { role: 'assistant', parts: [{ type: 'text', content: 'Answer' }] },
+    ])
+  })
+
+  it('getScheduleRunMessages returns the question alone while the run has not answered yet', async () => {
+    db._tables.get(conversations).push({ id: 'r1', source: 'web', userId: 5, scheduleId: 3 })
+    db._tables.get(conversationMessages).push({
+      id: 1,
+      conversationId: 'r1',
+      role: 'user',
+      parts: [{ type: 'text', content: 'Q' }],
+      createdAt: new Date(1),
+    })
+
+    expect(await store.getScheduleRunMessages('r1', { scheduleId: 3, userId: 5 })).toEqual([
+      { role: 'user', content: 'Q' },
+    ])
+  })
+
+  it('getScheduleRunMessages returns null for a run of another schedule, of another owner, or unknown', async () => {
+    db._tables
+      .get(conversations)
+      .push(
+        { id: 'other-schedule', source: 'web', userId: 5, scheduleId: 4 },
+        { id: 'other-owner', source: 'web', userId: 9, scheduleId: 3 }
+      )
+
+    expect(await store.getScheduleRunMessages('other-schedule', { scheduleId: 3, userId: 5 })).toBeNull()
+    expect(await store.getScheduleRunMessages('other-owner', { scheduleId: 3, userId: 5 })).toBeNull()
+    expect(await store.getScheduleRunMessages('missing', { scheduleId: 3, userId: 5 })).toBeNull()
+  })
+
   it('listScheduleRuns returns an empty list for a schedule that never ran', async () => {
     expect(await store.listScheduleRuns(3, 5)).toEqual([])
   })

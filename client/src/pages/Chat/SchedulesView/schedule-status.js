@@ -28,3 +28,11 @@ export function describeRow(schedule) {
 
   return prefix ? `${prefix} · ${cadence}` : cadence
 }
+
+export function runsReloadKey(schedule) {
+  return `${schedule.lastRunAt}:${schedule.running}`
+}
+
+export function sharedWithLabel(count) {
+  return count === 1 ? 'Shared with 1 person' : `Shared with ${count} people`
+}

@@ -9,6 +9,7 @@ describe('ScheduleDemo', () => {
     expect(screen.getByText('Morning Sentry digest')).toBeInTheDocument()
     expect(screen.getByText(/every weekday at 9, summarize the new sentry issues/i)).toBeInTheDocument()
     expect(screen.getByText('Every weekday · 09:00 Europe/Madrid')).toBeInTheDocument()
+    expect(screen.getByText('Shared with 2 people')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
     expect(screen.getByText('Run now')).toBeInTheDocument()
     expect(screen.getByText('Posted to #support · 2 new issues')).toBeInTheDocument()

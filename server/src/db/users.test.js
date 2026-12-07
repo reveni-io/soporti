@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('drizzle-orm', async importOriginal => ({
+  ...(await importOriginal()),
+  and: (...preds) => ({ op: 'and', preds }),
+  ne: (col, val) => ({ op: 'ne', col, val }),
+  isNotNull: col => ({ op: 'isNotNull', col }),
+}))
+
 let queue = []
 let calls = []
 
@@ -8,7 +15,10 @@ function makeChain(op, arg) {
   calls.push(call)
   const chain = {
     from: () => chain,
-    where: () => chain,
+    where: v => {
+      call.steps.where = v
+      return chain
+    },
     limit: () => chain,
     orderBy: () => chain,
     set: v => {
@@ -48,8 +58,10 @@ const {
   createUserWithPassword,
   countAdmins,
   listUsers,
+  listOtherPeople,
   setAdminCredentials,
 } = await import('./users.js')
+const { users } = await import('./schema.js')
 
 beforeEach(() => {
   queue = []
@@ -239,5 +251,23 @@ describe('setAdminCredentials', () => {
     expect(user).toEqual(created)
     const insert = calls.find(c => c.op === 'insert')
     expect(insert.steps.values).toMatchObject({ email: 'h@x.io', role: 'admin', passwordHash: 'hash', name: 'Hal' })
+  })
+})
+
+describe('listOtherPeople', () => {
+  it('lists the people with an email except the asking user, with their id, name and email', async () => {
+    const people = [{ id: 4, name: 'Bea', email: 'bea@x.io' }]
+    queue = [people]
+
+    expect(await listOtherPeople(1)).toEqual(people)
+    const select = calls.find(c => c.op === 'select')
+    expect(Object.keys(select.arg)).toEqual(['id', 'name', 'email'])
+    expect(select.steps.where).toEqual({
+      op: 'and',
+      preds: [
+        { op: 'isNotNull', col: users.email },
+        { op: 'ne', col: users.id, val: 1 },
+      ],
+    })
   })
 })

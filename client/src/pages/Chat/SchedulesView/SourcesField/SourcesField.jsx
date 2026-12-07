@@ -25,7 +25,15 @@ function SourceIcon({ source }) {
   return <Icon name="code" size={CHIP_ICON_SIZE} />
 }
 
-export default function SourcesField({ sources, profile, onToggleSource, onSelectProfile, integrations, repos }) {
+export default function SourcesField({
+  sources,
+  profile,
+  onToggleSource,
+  onSelectProfile,
+  integrations,
+  repos,
+  isReadOnly = false,
+}) {
   const [isPickerOpen, setIsPickerOpen] = useState(false)
 
   return (
@@ -36,14 +44,16 @@ export default function SourcesField({ sources, profile, onToggleSource, onSelec
             <li key={source} className="chip chip--pill sources-field__chip">
               <SourceIcon source={source} />
               {sourceLabel(source, integrations)}
-              <button
-                type="button"
-                className="sources-field__remove"
-                aria-label={`Remove ${sourceLabel(source, integrations)}`}
-                onClick={() => onToggleSource(source)}
-              >
-                <Icon name="close" size={CHIP_ICON_SIZE} />
-              </button>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  className="sources-field__remove"
+                  aria-label={`Remove ${sourceLabel(source, integrations)}`}
+                  onClick={() => onToggleSource(source)}
+                >
+                  <Icon name="close" size={CHIP_ICON_SIZE} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -51,14 +61,16 @@ export default function SourcesField({ sources, profile, onToggleSource, onSelec
       {sources.length === 0 && (
         <p className="sources-field__empty">Pick at least one source, or YOLO to let the agent choose.</p>
       )}
-      <button
-        type="button"
-        className="btn btn--secondary btn--sm sources-field__add"
-        onClick={() => setIsPickerOpen(true)}
-      >
-        <Icon name="plus" size={CHIP_ICON_SIZE} />
-        {sources.length > 0 ? 'Change sources' : 'Add a source'}
-      </button>
+      {!isReadOnly && (
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm sources-field__add"
+          onClick={() => setIsPickerOpen(true)}
+        >
+          <Icon name="plus" size={CHIP_ICON_SIZE} />
+          {sources.length > 0 ? 'Change sources' : 'Add a source'}
+        </button>
+      )}
       {isPickerOpen && (
         <SourcesSheet
           selectedSources={sources}

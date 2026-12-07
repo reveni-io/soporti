@@ -89,6 +89,24 @@ export const schedules = pgTable(
   table => [index('schedules_next_run_idx').on(table.nextRunAt), index('schedules_bot_idx').on(table.botId)]
 )
 
+export const scheduleShares = pgTable(
+  'schedule_shares',
+  {
+    id: serial('id').primaryKey(),
+    scheduleId: integer('schedule_id')
+      .notNull()
+      .references(() => schedules.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('schedule_shares_schedule_user_idx').on(table.scheduleId, table.userId),
+    index('schedule_shares_user_idx').on(table.userId),
+  ]
+)
+
 export const conversations = pgTable(
   'conversations',
   {

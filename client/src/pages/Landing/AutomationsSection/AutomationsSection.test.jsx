@@ -27,6 +27,9 @@ describe('AutomationsSection', () => {
 
     await user.click(screen.getByRole('tab', { name: /runs on a schedule/i }))
     expect(screen.getByRole('tab', { name: /runs on a schedule/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /runs on a schedule/i })).toHaveTextContent(
+      'Share one with the people you pick so it keeps working while you are away.'
+    )
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Scheduled queries')
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'lp-automations-tab-schedule')
 

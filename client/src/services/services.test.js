@@ -61,6 +61,9 @@ import {
   saveSlackCredential,
   saveUserInstructions,
   setBotRoutinePaused,
+  getScheduleSharing,
+  setScheduleSharing,
+  getScheduleRun,
   searchConversations,
   sendVideoMessage,
   shareVideoVersion,
@@ -619,6 +622,53 @@ describe('endpoints', () => {
     expect(options.method).toBe('PUT')
     expect(options.headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(options.body)).toEqual({ question: 'Open PRs?', frequency: 'hourly', minute: 30 })
+  })
+
+  it('reads the people a scheduled query can be shared with', async () => {
+    await getScheduleSharing('tok', 3)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/sharing')
+    expect(options.method).toBe('GET')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('falls back to a generic message when the people cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getScheduleSharing('tok', 3)).rejects.toThrow('Failed to load the people')
+  })
+
+  it('shares a scheduled query with the people picked', async () => {
+    await setScheduleSharing('tok', 3, [4, 7])
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/sharing')
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+    expect(JSON.parse(options.body)).toEqual({ userIds: [4, 7] })
+  })
+
+  it('falls back to a generic message when the people cannot be saved', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(setScheduleSharing('tok', 3, [])).rejects.toThrow(
+      'Failed to save who the scheduled query is shared with'
+    )
+  })
+
+  it('reads the answer of one run of a scheduled query', async () => {
+    await getScheduleRun('tok', 3, 'run-1')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/runs/run-1')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('falls back to a generic message when the answer of a run cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getScheduleRun('tok', 3, 'run-1')).rejects.toThrow('Failed to load the answer')
   })
 
   it('deletes a scheduled query', async () => {

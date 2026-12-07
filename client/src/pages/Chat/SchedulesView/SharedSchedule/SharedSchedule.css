@@ -1,0 +1,49 @@
+.shared-schedule__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.shared-schedule__name {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-3xl);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.shared-schedule__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.shared-schedule__question {
+  max-height: 20rem;
+  overflow-y: auto;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.shared-schedule__text {
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+}
+
+.shared-schedule__hint {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}
+
+.shared-schedule__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--sp4);
+}

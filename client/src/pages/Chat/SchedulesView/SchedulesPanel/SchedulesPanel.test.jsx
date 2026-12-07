@@ -17,6 +17,9 @@ const DIGEST = {
   paused: false,
   running: false,
   lastStatus: 'ok',
+  sharedCount: 0,
+  isOwner: true,
+  ownerName: 'Me',
   nextRunAt: '2026-12-03T09:00:00Z',
 }
 
@@ -31,6 +34,9 @@ const REFUNDS = {
   paused: false,
   running: false,
   lastStatus: 'error',
+  sharedCount: 0,
+  isOwner: true,
+  ownerName: 'Me',
   nextRunAt: '2026-12-02T10:15:00Z',
 }
 
@@ -46,7 +52,19 @@ const CHURN = {
   paused: true,
   running: false,
   lastStatus: null,
+  sharedCount: 0,
+  isOwner: true,
+  ownerName: 'Me',
   nextRunAt: '2027-01-01T08:00:00Z',
+}
+
+const OPEN_PRS = {
+  ...DIGEST,
+  id: 8,
+  title: 'Open PRs',
+  sharedCount: 1,
+  isOwner: false,
+  ownerName: 'Ana',
 }
 
 beforeEach(() => {
@@ -161,6 +179,106 @@ describe('SchedulesPanel', () => {
     const button = screen.getByRole('button', { name: 'New' })
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('title', 'You can have up to 20 scheduled queries. Delete one to make room.')
+  })
+
+  it('lists the queries shared by teammates after the own ones, with who shared each', () => {
+    render(
+      <MemoryRouter>
+        <SchedulesPanel
+          schedules={[{ ...DIGEST, sharedCount: 3 }, CHURN, OPEN_PRS]}
+          loading={false}
+          error={null}
+          unsavedIds={[]}
+          isEditorOpen={false}
+          onCreate={vi.fn()}
+          isSidebarCollapsed={false}
+          onOpenSidebar={vi.fn()}
+          onExpandSidebar={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('2 of 20 · sorted by next run')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Shared with you' })).toBeInTheDocument()
+    const lists = screen.getAllByRole('list')
+    expect(lists).toHaveLength(2)
+    expect(
+      within(lists[0])
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href'))
+    ).toEqual(['/schedules/1', '/schedules/3'])
+    const digest = within(lists[0]).getByRole('link', { name: /Failed payments digest/ })
+    const openPrs = within(lists[1]).getByRole('link', { name: /Open PRs/ })
+    expect(openPrs).toHaveAttribute('href', '/schedules/8')
+    expect(within(openPrs).getByText('Daily at 09:00')).toBeInTheDocument()
+    expect(within(openPrs).getByText('by Ana')).toBeInTheDocument()
+    expect(within(digest).queryByText(/^by /)).toBeNull()
+
+    expect(within(digest).getByRole('img', { name: 'Shared with 3 people' })).toBeInTheDocument()
+    expect(within(openPrs).queryByRole('img')).toBeNull()
+    expect(within(screen.getByRole('link', { name: /Monthly churn/ })).queryByRole('img')).toBeNull()
+  })
+
+  it('shows only the shared section when the user has no query of their own', () => {
+    render(
+      <MemoryRouter>
+        <SchedulesPanel
+          schedules={[OPEN_PRS]}
+          loading={false}
+          error={null}
+          unsavedIds={[]}
+          isEditorOpen={false}
+          onCreate={vi.fn()}
+          isSidebarCollapsed={false}
+          onOpenSidebar={vi.fn()}
+          onExpandSidebar={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByText(/of 20/)).toBeNull()
+    expect(screen.queryByText('No scheduled queries yet.')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Shared with you' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open PRs/ })).toBeInTheDocument()
+  })
+
+  it('counts only the own queries towards the limit', () => {
+    const own = count => Array.from({ length: count }, (_, index) => ({ ...DIGEST, id: index + 1 }))
+    const shared = Array.from({ length: 5 }, (_, index) => ({ ...OPEN_PRS, id: 100 + index }))
+    const { rerender } = render(
+      <MemoryRouter>
+        <SchedulesPanel
+          schedules={[...own(19), ...shared]}
+          loading={false}
+          error={null}
+          unsavedIds={[]}
+          isEditorOpen={false}
+          onCreate={vi.fn()}
+          isSidebarCollapsed={false}
+          onOpenSidebar={vi.fn()}
+          onExpandSidebar={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByText('19 of 20 · sorted by next run')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New' })).toBeEnabled()
+
+    rerender(
+      <MemoryRouter>
+        <SchedulesPanel
+          schedules={[...own(20), ...shared]}
+          loading={false}
+          error={null}
+          unsavedIds={[]}
+          isEditorOpen={false}
+          onCreate={vi.fn()}
+          isSidebarCollapsed={false}
+          onOpenSidebar={vi.fn()}
+          onExpandSidebar={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('button', { name: 'New' })).toBeDisabled()
   })
 
   it('shows the loading, error and empty states', () => {

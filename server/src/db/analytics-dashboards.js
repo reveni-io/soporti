@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { analyticsCards, analyticsDashboards, users } from './schema.js'
+import { userDisplayName } from './users.js'
 import { ANALYTICS_STATUS_GENERATING } from '../constants.js'
 
 const FIRST_DASHBOARD_NAME = 'My dashboard'
@@ -28,7 +29,7 @@ function dashboardColumns(userId) {
     name: analyticsDashboards.name,
     shared: analyticsDashboards.shared,
     isOwner: isOwner(userId),
-    ownerName: sql`coalesce(nullif(${users.name}, ''), ${users.email}, '')`,
+    ownerName: userDisplayName(),
     createdAt: analyticsDashboards.createdAt,
     updatedAt: analyticsDashboards.updatedAt,
   }

@@ -1,0 +1,17 @@
+.modal.run-answer-modal {
+  max-width: 48rem;
+  max-height: 90vh;
+}
+
+.run-answer-modal__messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.run-answer-modal__status {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}

@@ -20,8 +20,10 @@ function sourcesLabel(selectedSources, integrations) {
   return `${selectedSources.length} sources`
 }
 
-export function summarizeSources({ selectedSources, integrations, profile }) {
-  const profileLabel = PROFILE_OPTIONS.find(option => option.id === profile)?.label ?? PROFILE_OPTIONS[0].label
+export function profileOption(profile) {
+  return PROFILE_OPTIONS.find(option => option.id === profile) ?? PROFILE_OPTIONS[0]
+}
 
-  return [sourcesLabel(selectedSources, integrations), profileLabel].join(SEPARATOR)
+export function summarizeSources({ selectedSources, integrations, profile }) {
+  return [sourcesLabel(selectedSources, integrations), profileOption(profile).label].join(SEPARATOR)
 }

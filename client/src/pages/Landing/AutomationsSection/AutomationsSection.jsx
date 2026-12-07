@@ -42,7 +42,7 @@ const AUTOMATIONS = [
     id: 'schedule',
     icon: <Icon name="clock" size={ICON_SIZE} />,
     title: 'Runs on a schedule',
-    text: 'Save a question with a cadence, from hourly to every weekday or monthly, in your own time zone. Name it, pause it or run it now from its own page, see every past answer, and get told why when a run fails. Each run lands as a conversation you can continue, or as a post in the channel you named.',
+    text: 'Save a question with a cadence, from hourly to every weekday or monthly, in your own time zone. Name it, pause it or run it now from its own page, see every past answer, and get told why when a run fails. Each run lands as a conversation you can continue, or as a post in the channel you named. Share one with the people you pick so it keeps working while you are away.',
     Demo: ScheduleDemo,
   },
   {

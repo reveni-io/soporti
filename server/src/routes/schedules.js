@@ -8,6 +8,7 @@ import {
   SCHEDULE_FREQUENCIES,
   SCHEDULE_QUESTION_MAX_LENGTH,
   SCHEDULE_TITLE_MAX_LENGTH,
+  UUID_RE,
 } from '../constants.js'
 import {
   countSchedules,
@@ -16,17 +17,23 @@ import {
   getSchedule,
   listSchedules,
   setSchedulePaused,
+  listScheduleShares,
+  setScheduleShares,
   updateSchedule,
 } from '../db/schedules.js'
+import { listOtherPeople } from '../db/users.js'
 import { isConfigured } from '../llm/model.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isScheduleRunning } from '../schedules/run-tracker.js'
+import { parseShareUserIds } from '../schedules/sharing.js'
 import { parseScheduleTiming } from '../schedules/timing.js'
 
 const ID_RE = /^\d{1,9}$/
 const SCHEDULE_NOT_FOUND = 'Scheduled query not found.'
+const OWNER_ONLY_ERROR = 'Only the owner of a scheduled query can edit, share or delete it.'
+const RUN_NOT_FOUND = 'Run not found.'
 
 function parseQuestion(question) {
   if (typeof question !== 'string' || question.trim().length === 0) {
@@ -86,6 +93,19 @@ function parseScheduleInput(body) {
   return { value: { title: title.value, question: question.value, ...settings.value, ...timing.value } }
 }
 
+function areAllPeople(userIds, people) {
+  const peopleIds = new Set(people.map(person => person.id))
+  return userIds.every(userId => peopleIds.has(userId))
+}
+
+async function findOwnerRefusal(req) {
+  const schedule = await getSchedule(req.scheduleId, req.user.id)
+  if (!schedule) return { status: 404, error: SCHEDULE_NOT_FOUND }
+  if (!schedule.isOwner) return { status: 403, error: OWNER_ONLY_ERROR }
+
+  return null
+}
+
 function withRunning(schedule) {
   return { ...schedule, running: isScheduleRunning(schedule.id) }
 }
@@ -134,12 +154,51 @@ export default function schedulesRoute(conversationStore) {
     if (error) return res.status(400).json({ error })
 
     try {
+      const refusal = await findOwnerRefusal(req)
+      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
       const schedule = await updateSchedule(req.scheduleId, req.user.id, { ...value, nextRunAt: computeNextRun(value) })
       if (!schedule) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
 
       res.json({ schedule: withRunning(schedule) })
     } catch (err) {
       console.error('Failed to update a schedule:', err)
+      res.status(500).json({ error: 'Failed to update the scheduled query.' })
+    }
+  })
+
+  router.get('/:id/sharing', async (req, res) => {
+    try {
+      const refusal = await findOwnerRefusal(req)
+      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+      const sharedWith = await listScheduleShares(req.scheduleId, req.user.id)
+      if (!sharedWith) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+
+      res.json({ people: await listOtherPeople(req.user.id), sharedWith })
+    } catch (err) {
+      console.error('Failed to load the sharing of a schedule:', err)
+      res.status(500).json({ error: 'Failed to load who the scheduled query is shared with.' })
+    }
+  })
+
+  router.put('/:id/sharing', async (req, res) => {
+    const { error, value: userIds } = parseShareUserIds(req.body)
+    if (error) return res.status(400).json({ error })
+
+    try {
+      const refusal = await findOwnerRefusal(req)
+      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+      if (!areAllPeople(userIds, await listOtherPeople(req.user.id))) {
+        return res.status(400).json({ error: 'You can only share with people who have a Soporti account.' })
+      }
+
+      const updated = await setScheduleShares(req.scheduleId, req.user.id, userIds)
+      if (!updated) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+
+      res.json({ schedule: withRunning(updated) })
+    } catch (err) {
+      console.error('Failed to change the sharing of a schedule:', err)
       res.status(500).json({ error: 'Failed to update the scheduled query.' })
     }
   })
@@ -165,6 +224,9 @@ export default function schedulesRoute(conversationStore) {
 
   router.delete('/:id', async (req, res) => {
     try {
+      const refusal = await findOwnerRefusal(req)
+      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
       const removed = await deleteSchedule(req.scheduleId, req.user.id)
       if (!removed) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
 
@@ -197,10 +259,30 @@ export default function schedulesRoute(conversationStore) {
       const schedule = await getSchedule(req.scheduleId, req.user.id)
       if (!schedule) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
 
-      res.json({ runs: await conversationStore.listScheduleRuns(schedule.id, req.user.id) })
+      res.json({ runs: await conversationStore.listScheduleRuns(schedule.id, schedule.userId) })
     } catch (err) {
       console.error('Failed to list the runs of a schedule:', err)
       res.status(500).json({ error: 'Failed to list the runs of the scheduled query.' })
+    }
+  })
+
+  router.get('/:id/runs/:runId', async (req, res) => {
+    if (!UUID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
+
+    try {
+      const schedule = await getSchedule(req.scheduleId, req.user.id)
+      if (!schedule) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+
+      const messages = await conversationStore.getScheduleRunMessages(req.params.runId, {
+        scheduleId: schedule.id,
+        userId: schedule.userId,
+      })
+      if (!messages) return res.status(404).json({ error: RUN_NOT_FOUND })
+
+      res.json({ messages })
+    } catch (err) {
+      console.error('Failed to load a run of a schedule:', err)
+      res.status(500).json({ error: 'Failed to load the run.' })
     }
   })
 

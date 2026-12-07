@@ -18,6 +18,9 @@ const SCHEDULE = {
   monthDay: null,
   timezone: 'UTC',
   paused: false,
+  sharedCount: 0,
+  isOwner: true,
+  ownerName: 'Me',
   running: false,
   lastStatus: null,
   lastError: null,
@@ -92,11 +95,22 @@ describe('SchedulesView', () => {
     expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Failed payments digest')
   })
 
+  it('opens a query shared by a teammate read-only', async () => {
+    serveSchedules([{ ...SCHEDULE, id: 8, title: 'Open PRs', sharedCount: 1, isOwner: false, ownerName: 'Ana' }])
+    render(<ViewHarness view={listView({ scheduleId: 8 })} />)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Open PRs' })).toBeInTheDocument()
+    expect(screen.getAllByText('Shared by Ana')).not.toHaveLength(0)
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
   it('says when the selected scheduled query no longer exists', async () => {
     const view = listView({ scheduleId: 99 })
     render(<ViewHarness view={view} />)
 
     expect(await screen.findByRole('heading', { name: 'This scheduled query is gone' })).toBeInTheDocument()
+    expect(screen.getByText('It was deleted, or it is no longer shared with you.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
 

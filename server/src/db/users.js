@@ -1,4 +1,4 @@
-import { eq, count } from 'drizzle-orm'
+import { and, asc, eq, count, isNotNull, ne, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { users } from './schema.js'
 
@@ -9,6 +9,18 @@ const userColumns = {
   name: users.name,
   picture: users.picture,
   role: users.role,
+}
+
+export function userDisplayName() {
+  return sql`coalesce(nullif(${users.name}, ''), ${users.email}, '')`
+}
+
+export async function listOtherPeople(userId) {
+  return getDb()
+    .select({ id: users.id, name: userDisplayName(), email: users.email })
+    .from(users)
+    .where(and(isNotNull(users.email), ne(users.id, userId)))
+    .orderBy(asc(sql`lower(${userDisplayName()})`), asc(users.id))
 }
 
 function normalizeEmail(email) {

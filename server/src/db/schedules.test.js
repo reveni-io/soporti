@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('drizzle-orm', async importOriginal => ({
   ...(await importOriginal()),
   and: (...preds) => ({ op: 'and', preds }),
+  or: (...preds) => ({ op: 'or', preds }),
   eq: (col, val) => ({ op: 'eq', col, val }),
   lte: (col, val) => ({ op: 'lte', col, val }),
   isNull: col => ({ op: 'isNull', col }),
@@ -11,11 +12,15 @@ vi.mock('drizzle-orm', async importOriginal => ({
 let queue = []
 let calls = []
 
-function makeChain(op) {
-  const call = { op, steps: {} }
+function makeChain(op, arg) {
+  const call = { op, arg, steps: {} }
   calls.push(call)
   const chain = {
     from: () => chain,
+    innerJoin: (table, on) => {
+      call.steps.innerJoin = { table, on }
+      return chain
+    },
     where: value => {
       call.steps.where = value
       return chain
@@ -48,7 +53,7 @@ function makeChain(op) {
 }
 
 const db = {
-  select: () => makeChain('select'),
+  select: arg => makeChain('select', arg),
   insert: () => makeChain('insert'),
   update: () => makeChain('update'),
   delete: () => makeChain('delete'),
@@ -57,7 +62,8 @@ const db = {
 
 vi.mock('./index.js', () => ({ getDb: () => db }))
 
-const { schedules } = await import('./schema.js')
+const { PgDialect } = await import('drizzle-orm/pg-core')
+const { scheduleShares, schedules, users } = await import('./schema.js')
 
 const {
   listSchedules,
@@ -66,6 +72,8 @@ const {
   createSchedule,
   updateSchedule,
   setSchedulePaused,
+  listScheduleShares,
+  setScheduleShares,
   deleteSchedule,
   claimDueSchedules,
   markScheduleRun,
@@ -91,41 +99,90 @@ beforeEach(() => {
 })
 
 const OWN_SCHEDULES_ONLY = { op: 'isNull', col: schedules.botId }
+const SHARED_WITH_USER = {
+  sql: 'exists (select 1 from "schedule_shares" where "schedule_shares"."schedule_id" = "schedules"."id" and "schedule_shares"."user_id" = $1)',
+  params: [7],
+}
+const OWNED_SCHEDULE = {
+  op: 'and',
+  preds: [{ op: 'eq', col: schedules.id, val: 1 }, { op: 'eq', col: schedules.userId, val: 7 }, OWN_SCHEDULES_ONLY],
+}
+const PUBLIC_SCHEDULE = { id: 1, question: 'Failed payments', sharedCount: 0, isOwner: true, ownerName: 'Ana' }
+
+function render(fragment) {
+  const { sql, params } = new PgDialect().sqlToQuery(fragment)
+  return { sql, params }
+}
+
+function expectOwnedOrShared(predicate) {
+  expect(predicate.op).toBe('and')
+  expect(predicate.preds[0]).toEqual(OWN_SCHEDULES_ONLY)
+
+  const [owned, shared] = predicate.preds[1].preds
+  expect(predicate.preds[1].op).toBe('or')
+  expect(owned).toEqual({ op: 'eq', col: schedules.userId, val: 7 })
+  expect(render(shared)).toEqual(SHARED_WITH_USER)
+}
+
+function expectAccessibleSchedule(predicate) {
+  expect(predicate.op).toBe('and')
+  expect(predicate.preds[0]).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+  expectOwnedOrShared(predicate.preds[1])
+}
 
 describe('listSchedules', () => {
   it('returns the rows from the DB', async () => {
-    const rows = [{ id: 1, question: 'Failed payments' }]
+    const rows = [PUBLIC_SCHEDULE]
     queue = [rows]
 
     expect(await listSchedules(7)).toEqual(rows)
   })
 
-  it('lists only the scheduled queries of the user, never the routines of a bot', async () => {
+  it('lists the scheduled queries of the user and the ones shared with them, never the routines of a bot', async () => {
     queue = [[]]
 
     await listSchedules(7)
 
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where.preds).toEqual([{ op: 'eq', col: schedules.userId, val: 7 }, OWN_SCHEDULES_ONLY])
+    expectOwnedOrShared(select.steps.where)
+  })
+
+  it('says with how many people each query is shared', async () => {
+    queue = [[]]
+
+    await listSchedules(7)
+
+    const select = calls.find(call => call.op === 'select')
+    expect(render(select.arg.sharedCount)).toEqual({
+      sql: '(select count(*)::int from "schedule_shares" where "schedule_shares"."schedule_id" = "schedules"."id")',
+      params: [],
+    })
+  })
+
+  it('joins the owner to name who shared each query', async () => {
+    queue = [[]]
+
+    await listSchedules(7)
+
+    const select = calls.find(call => call.op === 'select')
+    expect(select.steps.innerJoin.table).toBe(users)
+    expect(select.steps.innerJoin.on).toEqual({ op: 'eq', col: users.id, val: schedules.userId })
   })
 })
 
 describe('getSchedule', () => {
-  it('returns the scheduled query of the user', async () => {
-    const row = { id: 1, userId: 7, question: 'Failed payments' }
+  it('returns a scheduled query the user can access, with its owner', async () => {
+    const row = { ...PUBLIC_SCHEDULE, userId: 4, isOwner: false }
     queue = [[row]]
 
     expect(await getSchedule(1, 7)).toEqual(row)
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where.preds).toEqual([
-      { op: 'eq', col: schedules.id, val: 1 },
-      { op: 'eq', col: schedules.userId, val: 7 },
-      OWN_SCHEDULES_ONLY,
-    ])
+    expectAccessibleSchedule(select.steps.where)
+    expect(select.steps.innerJoin.table).toBe(users)
     expect(select.steps.limit).toBe(1)
   })
 
-  it('returns null when the schedule does not exist or is not owned', async () => {
+  it('returns null when the schedule does not exist or is neither owned nor shared', async () => {
     queue = [[]]
 
     expect(await getSchedule(1, 7)).toBeNull()
@@ -145,77 +202,134 @@ describe('countSchedules', () => {
     expect(await countSchedules(7)).toBe(0)
   })
 
-  it('does not count the routines of a bot against the limit', async () => {
+  it('counts only the scheduled queries of the user, never the shared ones nor the routines of a bot', async () => {
     queue = [[{ total: 0 }]]
 
     await countSchedules(7)
 
     const select = calls.find(call => call.op === 'select')
-    expect(select.steps.where.preds).toContainEqual(OWN_SCHEDULES_ONLY)
+    expect(select.steps.where.preds).toEqual([{ op: 'eq', col: schedules.userId, val: 7 }, OWN_SCHEDULES_ONLY])
   })
 })
 
 describe('createSchedule', () => {
-  it('inserts the schedule for the given user', async () => {
-    const created = { id: 1, ...SCHEDULE_INPUT }
-    queue = [[created]]
+  it('inserts the schedule for the given user and returns it with its sharing details', async () => {
+    queue = [[{ id: 1 }], [PUBLIC_SCHEDULE]]
 
     const schedule = await createSchedule(7, SCHEDULE_INPUT)
 
-    expect(schedule).toEqual(created)
+    expect(schedule).toEqual(PUBLIC_SCHEDULE)
     const insert = calls.find(call => call.op === 'insert')
     expect(insert.steps.values).toEqual({ ...SCHEDULE_INPUT, userId: 7 })
+    const select = calls.find(call => call.op === 'select')
+    expectAccessibleSchedule(select.steps.where)
   })
 })
 
 describe('updateSchedule', () => {
-  it('updates the schedule and stamps updatedAt', async () => {
-    const updated = { id: 1, ...SCHEDULE_INPUT }
-    queue = [[updated]]
+  it('updates the schedule, stamps updatedAt and returns it re-read', async () => {
+    queue = [[{ id: 1 }], [PUBLIC_SCHEDULE]]
 
     const schedule = await updateSchedule(1, 7, SCHEDULE_INPUT)
 
-    expect(schedule).toEqual(updated)
+    expect(schedule).toEqual(PUBLIC_SCHEDULE)
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject(SCHEDULE_INPUT)
     expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
   })
 
-  it('returns null when the schedule does not exist or is not owned', async () => {
+  it('returns null without reading when the schedule does not exist or is not owned', async () => {
     queue = [[]]
 
     expect(await updateSchedule(1, 7, SCHEDULE_INPUT)).toBeNull()
+    expect(calls.filter(call => call.op === 'select')).toHaveLength(0)
   })
 
-  it('never touches the routine of a bot', async () => {
+  it('updates only a scheduled query the user owns, never a shared one nor the routine of a bot', async () => {
     queue = [[]]
 
     await updateSchedule(1, 7, SCHEDULE_INPUT)
 
     const update = calls.find(call => call.op === 'update')
-    expect(update.steps.where.preds).toEqual([
-      { op: 'eq', col: schedules.id, val: 1 },
-      { op: 'eq', col: schedules.userId, val: 7 },
-      OWN_SCHEDULES_ONLY,
+    expect(update.steps.where).toEqual(OWNED_SCHEDULE)
+  })
+})
+
+describe('listScheduleShares', () => {
+  it('returns the ids of the people a scheduled query of the user is shared with', async () => {
+    queue = [[{ id: 1 }], [{ userId: 4 }, { userId: 9 }]]
+
+    expect(await listScheduleShares(1, 7)).toEqual([4, 9])
+    const [owned, shares] = calls.filter(call => call.op === 'select')
+    expect(owned.steps.where).toEqual(OWNED_SCHEDULE)
+    expect(shares.steps.where).toEqual({ op: 'eq', col: scheduleShares.scheduleId, val: 1 })
+  })
+
+  it('returns an empty list when the query is shared with nobody', async () => {
+    queue = [[{ id: 1 }], []]
+
+    expect(await listScheduleShares(1, 7)).toEqual([])
+  })
+
+  it('returns null without reading the shares when the user does not own the query', async () => {
+    queue = [[]]
+
+    expect(await listScheduleShares(1, 7)).toBeNull()
+    expect(calls.filter(call => call.op === 'select')).toHaveLength(1)
+  })
+})
+
+describe('setScheduleShares', () => {
+  it('replaces the people the query is shared with and returns it re-read', async () => {
+    const shared = { ...PUBLIC_SCHEDULE, sharedCount: 2 }
+    queue = [[{ id: 1 }], [], [], [shared]]
+
+    expect(await setScheduleShares(1, 7, [4, 9])).toEqual(shared)
+    const [locked, reread] = calls.filter(call => call.op === 'select')
+    expect(locked.steps.where).toEqual(OWNED_SCHEDULE)
+    expect(locked.steps.for).toEqual({ strength: 'update', config: undefined })
+    const remove = calls.find(call => call.op === 'delete')
+    expect(remove.steps.where).toEqual({ op: 'eq', col: scheduleShares.scheduleId, val: 1 })
+    const insert = calls.find(call => call.op === 'insert')
+    expect(insert.steps.values).toEqual([
+      { scheduleId: 1, userId: 4 },
+      { scheduleId: 1, userId: 9 },
     ])
+    expectAccessibleSchedule(reread.steps.where)
+    expect(calls.map(call => call.op)).toEqual(['select', 'delete', 'insert', 'select'])
+  })
+
+  it('unshares from everyone without inserting anything', async () => {
+    queue = [[{ id: 1 }], [], [PUBLIC_SCHEDULE]]
+
+    expect(await setScheduleShares(1, 7, [])).toEqual(PUBLIC_SCHEDULE)
+    expect(calls.map(call => call.op)).toEqual(['select', 'delete', 'select'])
+  })
+
+  it('returns null without touching the shares when the user does not own the query', async () => {
+    queue = [[]]
+
+    expect(await setScheduleShares(1, 7, [4])).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
 describe('setSchedulePaused', () => {
-  it('stores the paused flag and the next run of the scheduled query of the user', async () => {
+  it('stores the paused flag and the next run of a scheduled query the user can access', async () => {
     const nextRunAt = new Date('2026-07-28T07:00:00Z')
-    queue = [[{ id: 1, paused: true, nextRunAt }]]
+    const paused = { ...PUBLIC_SCHEDULE, paused: true, nextRunAt }
+    queue = [[{ id: 1 }], [paused]]
 
     const schedule = await setSchedulePaused(1, 7, { paused: true, nextRunAt })
 
-    expect(schedule).toEqual({ id: 1, paused: true, nextRunAt })
+    expect(schedule).toEqual(paused)
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject({ paused: true, nextRunAt })
     expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
-    expect(update.steps.where.preds).toContainEqual(OWN_SCHEDULES_ONLY)
+    expectAccessibleSchedule(update.steps.where)
   })
 
-  it('returns null when the schedule does not exist or is not owned', async () => {
+  it('returns null when the schedule does not exist or is neither owned nor shared', async () => {
     queue = [[]]
 
     expect(await setSchedulePaused(1, 7, { paused: false, nextRunAt: new Date() })).toBeNull()
@@ -235,13 +349,13 @@ describe('deleteSchedule', () => {
     expect(await deleteSchedule(1, 7)).toBe(false)
   })
 
-  it('never deletes the routine of a bot', async () => {
+  it('deletes only a scheduled query the user owns, never a shared one nor the routine of a bot', async () => {
     queue = [[]]
 
     await deleteSchedule(1, 7)
 
     const remove = calls.find(call => call.op === 'delete')
-    expect(remove.steps.where.preds).toContainEqual(OWN_SCHEDULES_ONLY)
+    expect(remove.steps.where).toEqual(OWNED_SCHEDULE)
   })
 })
 
