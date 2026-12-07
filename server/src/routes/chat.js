@@ -4,7 +4,7 @@ import { traceAgentRun } from '../agent/run-tracking.js'
 import { createAgent } from '../agent/assistant.js'
 import { buildUserTurn } from '../agent/user-turn.js'
 import config from '../config.js'
-import { isValidTimezone } from '../schedules/next-run.js'
+import { parseTimezone } from '../schedules/next-run.js'
 import { YOLO_SOURCE, buildSourcesFooter, isYoloMode } from '../agent/sources.js'
 import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
@@ -67,13 +67,6 @@ function sanitizeInput(rawArgs) {
   } catch {
     return {}
   }
-}
-
-function parseTimezone(value) {
-  if (value === null || value === undefined) return { value: null }
-  if (!isValidTimezone(value)) return { error: 'Timezone must be a valid IANA time zone name.' }
-
-  return { value }
 }
 
 function parseMessage(message) {

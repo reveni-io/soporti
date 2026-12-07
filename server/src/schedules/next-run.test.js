@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeNextRun, isValidTimezone } from './next-run.js'
+import { computeNextRun, isValidTimezone, parseTimezone } from './next-run.js'
 
 const MADRID = 'Europe/Madrid'
 const KOLKATA = 'Asia/Kolkata'
@@ -235,5 +235,20 @@ describe('isValidTimezone', () => {
   it('rejects a non-string or empty value', () => {
     expect(isValidTimezone(undefined)).toBe(false)
     expect(isValidTimezone('')).toBe(false)
+  })
+})
+
+describe('parseTimezone', () => {
+  it('reads a missing time zone as none', () => {
+    expect(parseTimezone(undefined)).toEqual({ value: null })
+    expect(parseTimezone(null)).toEqual({ value: null })
+  })
+
+  it('accepts an IANA time zone name', () => {
+    expect(parseTimezone(MADRID)).toEqual({ value: MADRID })
+  })
+
+  it('rejects an unknown name', () => {
+    expect(parseTimezone('Mars/Olympus')).toEqual({ error: 'Timezone must be a valid IANA time zone name.' })
   })
 })
