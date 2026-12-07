@@ -69,6 +69,7 @@ export default function ScheduleDemo() {
                   {setting}
                 </span>
               ))}
+              <span className="badge badge--success">Shared with the team</span>
             </div>
           </div>
 
