@@ -1,0 +1,1 @@
+ALTER TABLE "schedules" ADD COLUMN "shared" boolean DEFAULT false NOT NULL;

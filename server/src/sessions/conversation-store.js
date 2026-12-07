@@ -330,6 +330,21 @@ export class ConversationStore {
     return this._loadMessages(conversationId)
   }
 
+  async getScheduleRunMessages(conversationId, { scheduleId, userId }) {
+    const [conversation] = await this.db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(ownedWebConversation(conversationId, userId), eq(conversations.scheduleId, scheduleId)))
+      .limit(1)
+
+    if (!conversation) return null
+
+    const messages = await this._loadMessages(conversationId)
+    const answerIndex = messages.findIndex(message => message.role === 'assistant')
+
+    return answerIndex === -1 ? messages : messages.slice(0, answerIndex + 1)
+  }
+
   async getBotMessages(botId, userId) {
     const conversation = await this._findBot(botId, userId)
     if (!conversation) return []

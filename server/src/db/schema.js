@@ -78,6 +78,7 @@ export const schedules = pgTable(
     runDate: text('run_date'),
     timezone: text('timezone').notNull(),
     paused: boolean('paused').notNull().default(false),
+    shared: boolean('shared').notNull().default(false),
     nextRunAt: timestamp('next_run_at', { withTimezone: true }).notNull(),
     lastRunAt: timestamp('last_run_at', { withTimezone: true }),
     lastStatus: text('last_status'),
