@@ -7,7 +7,6 @@ vi.mock('@openai/agents', () => ({
 vi.mock('../config.js', () => ({ default: { agent: { maxIterations: 7 }, schedules: { maxTurns: 42 } } }))
 vi.mock('../llm/model.js', () => ({ resolveModelForAgent: vi.fn() }))
 vi.mock('../agent/assistant.js', () => ({ createAgent: vi.fn() }))
-vi.mock('../knowledge/client.js', () => ({ searchSimilarCases: vi.fn() }))
 vi.mock('../db/users.js', () => ({ getCustomInstructions: vi.fn() }))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 vi.mock('../db/legal-cases.js', () => ({ deleteLegalCases: vi.fn() }))
@@ -16,7 +15,6 @@ vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal
 const { run } = await import('@openai/agents')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { createAgent } = await import('../agent/assistant.js')
-const { searchSimilarCases } = await import('../knowledge/client.js')
 const { getCustomInstructions } = await import('../db/users.js')
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { deleteLegalCases } = await import('../db/legal-cases.js')
@@ -46,7 +44,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   createAgent.mockResolvedValue({ name: 'agent', clone: vi.fn() })
   resolveModelForAgent.mockResolvedValue({ finalAnswerModelSettings: { toolChoice: 'none' } })
-  searchSimilarCases.mockResolvedValue([])
   getCustomInstructions.mockResolvedValue('Be brief.')
   run.mockResolvedValue({ finalOutput: 'Two payments failed.', lastResponseId: 'resp_1', newItems: [] })
   notifyUser.mockResolvedValue(1)
@@ -62,6 +59,7 @@ describe('runSchedule', () => {
     expect(store.createScheduled).toHaveBeenCalledWith(7, 3)
     expect(store.saveTurn).toHaveBeenCalledWith(CONVERSATION_ID, {
       lastResponseId: 'resp_1',
+      channel: 'bots',
       session: { id: 'session' },
       uiMessages: [
         { role: 'user', parts: [{ type: 'text', content: 'Failed payments in the last 24h' }] },
@@ -124,6 +122,7 @@ describe('runSchedule', () => {
       guardCases: { conversationId: expect.any(String), onChecked: expect.any(Function) },
       unattended: true,
       timezone: 'Europe/Madrid',
+      channel: 'bots',
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Failed payments in the last 24h', {
       maxTurns: 42,
@@ -146,15 +145,15 @@ describe('runSchedule', () => {
     })
   })
 
-  it('sends the similar cases in the user turn, ahead of the question', async () => {
+  it('sends the question as the user turn and runs on the bots channel', async () => {
     const store = makeStore()
-    searchSimilarCases.mockResolvedValue([{ question: 'Why did it fail?', answer: 'The card expired.' }])
 
     await runSchedule(SCHEDULE, store)
 
     const [, input] = run.mock.calls[0]
-    expect(input).toContain('The card expired.')
-    expect(input.endsWith('Failed payments in the last 24h')).toBe(true)
+    expect(input).toBe('Failed payments in the last 24h')
+    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'support', expect.objectContaining({ channel: 'bots' }))
+    expect(store.saveTurn).toHaveBeenCalledWith(CONVERSATION_ID, expect.objectContaining({ channel: 'bots' }))
   })
 
   it('appends the consulted sources in yolo mode', async () => {
@@ -197,6 +196,7 @@ describe('runSchedule', () => {
       guardCases: { conversationId: expect.any(String), onChecked: expect.any(Function) },
       unattended: true,
       timezone: 'Europe/Madrid',
+      channel: 'bots',
     })
   })
 

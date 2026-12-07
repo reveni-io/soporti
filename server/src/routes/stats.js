@@ -1,35 +1,38 @@
 import { Router } from 'express'
 import { getUsageStats, USAGE_WINDOW_DAYS } from '../db/stats.js'
-import { countSolvedCases } from '../knowledge/client.js'
 
 const CACHE_TTL_MS = 5 * 60 * 1000
 
 let cache = null
 
-export function clearStatsCache() {
+const router = Router()
+
+export function _resetStatsCacheForTests() {
   cache = null
 }
 
-const router = Router()
+async function loadUsage() {
+  try {
+    return await getUsageStats()
+  } catch (err) {
+    console.error('Usage stats failed:', err?.message)
+    return null
+  }
+}
 
 router.get('/', async (_req, res) => {
   if (cache && cache.expiresAt > Date.now()) {
     return res.json({ stats: cache.stats })
   }
 
-  const [usage, solvedCases] = await Promise.allSettled([getUsageStats(), countSolvedCases()])
-  if (usage.status === 'rejected') console.error('Usage stats failed:', usage.reason?.message)
-  if (solvedCases.status === 'rejected') console.error('Solved cases count failed:', solvedCases.reason?.message)
-
+  const usage = await loadUsage()
   const stats = {
     windowDays: USAGE_WINDOW_DAYS,
-    conversations: usage.status === 'fulfilled' ? usage.value.conversations : null,
-    activeUsers: usage.status === 'fulfilled' ? usage.value.activeUsers : null,
-    solvedCases: solvedCases.status === 'fulfilled' ? solvedCases.value : null,
+    conversations: usage?.conversations ?? null,
+    activeUsers: usage?.activeUsers ?? null,
   }
 
-  const anyAvailable = [stats.conversations, stats.activeUsers, stats.solvedCases].some(v => v !== null)
-  if (anyAvailable) {
+  if (usage) {
     cache = { stats, expiresAt: Date.now() + CACHE_TTL_MS }
   }
 

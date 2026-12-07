@@ -29,7 +29,7 @@ export function useAuthedConfig(fetchConfig, token, onLogout) {
   }, [fetchConfig, token, onLogout, reloadKey])
 
   const patchConfig = useCallback(patch => {
-    setConfig(prev => ({ ...prev, ...patch }))
+    setConfig(prev => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
   }, [])
 
   function reload() {

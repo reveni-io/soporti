@@ -7,7 +7,7 @@ import { toRenderMessage } from '../db/conversation-render.js'
 import { buildExcerpt, buildSnippet, toContainsPattern } from './conversation-search.js'
 import { PostgresSession } from './postgres-session.js'
 import { usesContinuationToken, wrapSession } from '../llm/model.js'
-import { BOT_HISTORY_MAX_CHARS, SCHEDULE_RUNS_LIMIT } from '../constants.js'
+import { BOT_HISTORY_MAX_CHARS, LLM_CHANNEL_BOTS, LLM_CHANNEL_CHAT, SCHEDULE_RUNS_LIMIT } from '../constants.js'
 
 const RETENTION_MS = 14 * 24 * 60 * 60 * 1000
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000
@@ -24,20 +24,22 @@ export class ConversationStore {
     this._cleanupInterval.unref()
   }
 
-  async buildSession(conversationId) {
-    return wrapSession(new PostgresSession(conversationId, this.db))
+  async buildSession(conversationId, channel) {
+    return wrapSession(new PostgresSession(conversationId, this.db), { channel })
   }
 
   async buildBotSession(conversationId) {
-    return wrapSession(new PostgresSession(conversationId, this.db, { maxReplayChars: BOT_HISTORY_MAX_CHARS }))
+    return wrapSession(new PostgresSession(conversationId, this.db, { maxReplayChars: BOT_HISTORY_MAX_CHARS }), {
+      channel: LLM_CHANNEL_BOTS,
+    })
   }
 
-  async carriedResponseId(storedId) {
+  async carriedResponseId(storedId, channel) {
     if (!storedId) return undefined
-    return (await usesContinuationToken()) ? storedId : undefined
+    return (await usesContinuationToken({ channel })) ? storedId : undefined
   }
 
-  async resolveWeb(sessionId, userId) {
+  async resolveWeb(sessionId, userId, { channel = LLM_CHANNEL_CHAT } = {}) {
     let conversationId = sessionId
 
     if (conversationId) {
@@ -57,8 +59,8 @@ export class ConversationStore {
         } else {
           return {
             conversationId,
-            session: await this.buildSession(conversationId),
-            previousResponseId: await this.carriedResponseId(existing.lastResponseId),
+            session: await this.buildSession(conversationId, channel),
+            previousResponseId: await this.carriedResponseId(existing.lastResponseId, channel),
             isNewConversation: false,
           }
         }
@@ -74,13 +76,13 @@ export class ConversationStore {
 
     return {
       conversationId,
-      session: await this.buildSession(conversationId),
+      session: await this.buildSession(conversationId, channel),
       previousResponseId: undefined,
       isNewConversation: true,
     }
   }
 
-  async resolveExistingWeb(conversationId, userId) {
+  async resolveExistingWeb(conversationId, userId, { channel = LLM_CHANNEL_CHAT } = {}) {
     const [existing] = await this.db
       .select({ id: conversations.id, lastResponseId: conversations.lastResponseId })
       .from(conversations)
@@ -91,8 +93,8 @@ export class ConversationStore {
 
     return {
       conversationId: existing.id,
-      session: await this.buildSession(existing.id),
-      previousResponseId: await this.carriedResponseId(existing.lastResponseId),
+      session: await this.buildSession(existing.id, channel),
+      previousResponseId: await this.carriedResponseId(existing.lastResponseId, channel),
       isNewConversation: false,
     }
   }
@@ -101,7 +103,7 @@ export class ConversationStore {
     return {
       conversationId: row.id,
       session: await this.buildBotSession(row.id),
-      previousResponseId: await this.carriedResponseId(row.lastResponseId),
+      previousResponseId: await this.carriedResponseId(row.lastResponseId, LLM_CHANNEL_BOTS),
       isNewConversation: false,
     }
   }
@@ -132,7 +134,7 @@ export class ConversationStore {
 
     await this.db.insert(conversations).values({ id: conversationId, source: 'web', userId, scheduleId })
 
-    return { conversationId, session: await this.buildSession(conversationId) }
+    return { conversationId, session: await this.buildSession(conversationId, LLM_CHANNEL_BOTS) }
   }
 
   async resolveSlack(channelId, threadTs, userId) {
@@ -140,8 +142,8 @@ export class ConversationStore {
     if (existing) {
       return {
         conversationId: existing.id,
-        session: await this.buildSession(existing.id),
-        previousResponseId: await this.carriedResponseId(existing.lastResponseId),
+        session: await this.buildSession(existing.id, LLM_CHANNEL_CHAT),
+        previousResponseId: await this.carriedResponseId(existing.lastResponseId, LLM_CHANNEL_CHAT),
         isNewConversation: false,
       }
     }
@@ -161,8 +163,8 @@ export class ConversationStore {
     const conversationId = row.id
     return {
       conversationId,
-      session: await this.buildSession(conversationId),
-      previousResponseId: await this.carriedResponseId(row.lastResponseId),
+      session: await this.buildSession(conversationId, LLM_CHANNEL_CHAT),
+      previousResponseId: await this.carriedResponseId(row.lastResponseId, LLM_CHANNEL_CHAT),
       isNewConversation: true,
     }
   }
@@ -185,10 +187,10 @@ export class ConversationStore {
     return userMessages.length
   }
 
-  async saveTurn(conversationId, { lastResponseId, uiMessages = [], session, unpersistedItems } = {}) {
+  async saveTurn(conversationId, { lastResponseId, uiMessages = [], session, unpersistedItems, channel = null } = {}) {
     const set = { updatedAt: new Date() }
-    if (lastResponseId !== undefined && (await usesContinuationToken())) {
-      set.lastResponseId = lastResponseId ?? null
+    if (lastResponseId !== undefined) {
+      set.lastResponseId = (await usesContinuationToken({ channel })) ? (lastResponseId ?? null) : null
     }
 
     const firstUser = uiMessages.find(m => m.role === 'user')

@@ -8,6 +8,8 @@ export const ANTHROPIC_MODEL_KEY = 'anthropic_model'
 export const REASONING_EFFORT_KEY = 'reasoning_effort'
 
 const MODEL_KEYS = { openai: OPENAI_MODEL_KEY, anthropic: ANTHROPIC_MODEL_KEY }
+const CHANNEL_PROVIDER_FIELD = 'provider'
+const CHANNEL_MODEL_FIELD = 'model'
 
 const CACHE_TTL_MS = 60_000
 const cache = new Map()
@@ -71,6 +73,27 @@ export async function setAnthropicModel(model) {
 
 export async function getProviderModel(providerId) {
   return getCachedValue(MODEL_KEYS[providerId])
+}
+
+function channelKey(channel, field) {
+  return `llm_channel_${channel}_${field}`
+}
+
+export async function getChannelSelection(channel) {
+  const [provider, model] = await Promise.all([
+    getCachedValue(channelKey(channel, CHANNEL_PROVIDER_FIELD)),
+    getCachedValue(channelKey(channel, CHANNEL_MODEL_FIELD)),
+  ])
+
+  return { provider, model }
+}
+
+export async function setChannelProvider(channel, provider) {
+  await setValue(channelKey(channel, CHANNEL_PROVIDER_FIELD), provider)
+}
+
+export async function setChannelModel(channel, model) {
+  await setValue(channelKey(channel, CHANNEL_MODEL_FIELD), model)
 }
 
 export async function getReasoningEffort() {

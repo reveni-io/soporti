@@ -106,12 +106,17 @@ import {
   setAnthropicModel,
   getReasoningEffort,
   setReasoningEffort,
+  getChannelSelection,
+  setChannelModel,
+  setChannelProvider,
 } from '../llm/settings.js'
+import { isChannelConfigured } from '../llm/model.js'
 import { DEFAULT_PROVIDER, isKnownProvider, listProviders } from '../llm/registry.js'
 import { getMainAgentTools, setMainAgentTools } from '../agent/settings.js'
 import {
   DEFAULT_REASONING_EFFORT,
   EMAIL_RE,
+  LLM_CHANNELS,
   MAX_ACTIVE_SUBAGENTS,
   MAX_EMAIL_LENGTH,
   MAX_INSTRUCTIONS_LENGTH,
@@ -140,15 +145,7 @@ import { isZendeskConfigured } from '../zendesk/settings.js'
 import { isSendcloudConfigured } from '../sendcloud/settings.js'
 import { isHubspotConfigured } from '../hubspot/settings.js'
 import { isConfigured as isShopifyConfigured } from '../shopify/client.js'
-import {
-  getOwnApiKey,
-  getKnowledgeApiKey,
-  setKnowledgeApiKey,
-  getVectorStoreId,
-  setVectorStoreId,
-} from '../knowledge/settings.js'
 import { countAdmins, setAdminCredentials, createUserWithPassword, listUsers, findUserByEmail } from '../db/users.js'
-import { clearStatsCache } from './stats.js'
 
 const router = Router()
 
@@ -158,7 +155,6 @@ const ID_RE = /^\d{1,9}$/
 const API_KEY_MAX_LENGTH = 300
 const GOOGLE_CLIENT_SECRET_MAX_LENGTH = 200
 const MODEL_ID_MAX_LENGTH = 100
-const VECTOR_STORE_ID_MAX_LENGTH = 200
 const SHOPIFY_TOKEN_URL_MAX_LENGTH = 2000
 const SHOPIFY_TOKEN_AUTHORIZATION_MAX_LENGTH = 2000
 const HTTP_PROTOCOLS = ['http:', 'https:']
@@ -287,6 +283,39 @@ function parseModelId(value) {
     maxLength: MODEL_ID_MAX_LENGTH,
     message: 'That does not look like a valid model id.',
   })
+}
+
+function parseChannelProvider(value) {
+  if (value === '' || isKnownProvider(value)) return { value }
+
+  return { error: 'That is not a supported LLM provider (empty to follow the active provider).' }
+}
+
+async function describeChannel(channel) {
+  const [{ provider, model }, configured] = await Promise.all([
+    getChannelSelection(channel),
+    isChannelConfigured(channel),
+  ])
+
+  return { id: channel, provider: isKnownProvider(provider) ? provider : '', model: model ?? '', configured }
+}
+
+function saveChannelHandler({ field, parse, save }) {
+  return async function handleSaveChannel(req, res) {
+    const { channel } = req.params
+    if (!LLM_CHANNELS.includes(channel)) return res.status(404).json({ error: 'LLM channel not found.' })
+
+    const { error, value } = parse(req.body?.[field])
+    if (error) return res.status(400).json({ error })
+
+    try {
+      await save(channel, value)
+      res.json({ [field]: value, configured: await isChannelConfigured(channel) })
+    } catch (err) {
+      console.error(`Admin set llm channel ${field} error:`, err)
+      res.status(500).json({ error: `Failed to save the channel ${field}.` })
+    }
+  }
 }
 
 function invalidName(name) {
@@ -599,14 +628,16 @@ router.put('/config/github/writes', async (req, res) => {
 
 router.get('/config/llm', async (_req, res) => {
   try {
-    const [provider, openaiApiKey, openaiModel, anthropicApiKey, anthropicModel, reasoningEffort] = await Promise.all([
-      getLlmProvider(),
-      getOpenAIApiKey(),
-      getOpenAIModel(),
-      getAnthropicApiKey(),
-      getAnthropicModel(),
-      getReasoningEffort(),
-    ])
+    const [provider, openaiApiKey, openaiModel, anthropicApiKey, anthropicModel, reasoningEffort, channels] =
+      await Promise.all([
+        getLlmProvider(),
+        getOpenAIApiKey(),
+        getOpenAIModel(),
+        getAnthropicApiKey(),
+        getAnthropicModel(),
+        getReasoningEffort(),
+        Promise.all(LLM_CHANNELS.map(describeChannel)),
+      ])
 
     res.json({
       provider: isKnownProvider(provider) ? provider : DEFAULT_PROVIDER,
@@ -617,6 +648,7 @@ router.get('/config/llm', async (_req, res) => {
       anthropicModel: anthropicModel ?? '',
       reasoningEffort: REASONING_EFFORT_LEVELS.includes(reasoningEffort) ? reasoningEffort : DEFAULT_REASONING_EFFORT,
       reasoningEffortLevels: REASONING_EFFORT_LEVELS,
+      channels,
     })
   } catch (err) {
     console.error('Admin get llm config error:', err)
@@ -640,6 +672,16 @@ router.put('/config/llm/provider', async (req, res) => {
   }
 })
 
+router.put(
+  '/config/llm/channels/:channel/provider',
+  saveChannelHandler({ field: 'provider', parse: parseChannelProvider, save: setChannelProvider })
+)
+
+router.put(
+  '/config/llm/channels/:channel/model',
+  saveChannelHandler({ field: 'model', parse: parseModelId, save: setChannelModel })
+)
+
 router.put('/config/llm/reasoning-effort', async (req, res) => {
   const { effort } = req.body ?? {}
 
@@ -662,7 +704,6 @@ router.put('/config/openai/api-key', async (req, res) => {
 
   try {
     await setOpenAIApiKey(value)
-    clearStatsCache()
     res.json({ apiKeyConfigured: value.length > 0 })
   } catch (err) {
     console.error('Admin set openai api key error:', err)
@@ -954,57 +995,6 @@ router.delete('/subagents/:id', async (req, res) => {
   } catch (err) {
     console.error('Admin delete subagent error:', err)
     res.status(500).json({ error: 'Failed to delete the subagent.' })
-  }
-})
-
-router.get('/config/knowledge', async (_req, res) => {
-  try {
-    const [ownApiKey, effectiveApiKey, vectorStoreId] = await Promise.all([
-      getOwnApiKey(),
-      getKnowledgeApiKey(),
-      getVectorStoreId(),
-    ])
-
-    res.json({
-      apiKeyConfigured: Boolean(ownApiKey),
-      keyAvailable: Boolean(effectiveApiKey),
-      vectorStoreId: vectorStoreId ?? '',
-    })
-  } catch (err) {
-    console.error('Admin get knowledge config error:', err)
-    res.status(500).json({ error: 'Failed to read the knowledge base settings.' })
-  }
-})
-
-router.put('/config/knowledge/api-key', async (req, res) => {
-  const { error, value } = parseApiKey(req.body?.apiKey)
-  if (error) return res.status(400).json({ error })
-
-  try {
-    await setKnowledgeApiKey(value)
-    clearStatsCache()
-    res.json({ apiKeyConfigured: value.length > 0, keyAvailable: Boolean(await getKnowledgeApiKey()) })
-  } catch (err) {
-    console.error('Admin set knowledge api key error:', err)
-    res.status(500).json({ error: 'Failed to save the knowledge base API key.' })
-  }
-})
-
-router.put('/config/knowledge/vector-store', async (req, res) => {
-  const { error, value } = parseSecret(req.body?.vectorStoreId, {
-    field: 'vectorStoreId',
-    maxLength: VECTOR_STORE_ID_MAX_LENGTH,
-    message: 'That does not look like a valid vector store id.',
-  })
-  if (error) return res.status(400).json({ error })
-
-  try {
-    await setVectorStoreId(value)
-    clearStatsCache()
-    res.json({ vectorStoreId: value })
-  } catch (err) {
-    console.error('Admin set knowledge vector store error:', err)
-    res.status(500).json({ error: 'Failed to save the vector store id.' })
   }
 })
 

@@ -385,6 +385,7 @@ describe('runReviewAgent', () => {
     const result = await runReviewAgent(agentRun({ signal: controller.signal }))
 
     expect(result).toEqual({ output: { findings: [], note: 'ok' }, wrappedUp: false })
+    expect(mockResolveModel).toHaveBeenCalledWith({ channel: 'review' })
     expect(MockAgent).toHaveBeenCalledTimes(1)
     expect(MockAgent.mock.calls[0][0]).toEqual({
       name: 'Soporti Review Finder (security)',

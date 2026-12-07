@@ -113,6 +113,7 @@ describe('createMentionAgent', () => {
     await createMentionAgent('acme-io/app', { rootPath: '/tmp/wt' })
 
     const options = MockAgent.mock.calls[0][0]
+    expect(mockResolveModel).toHaveBeenCalledWith({ channel: 'review' })
     expect(options.model).toBe('test-model')
     expect(options.outputType).toBeUndefined()
     expect(options.tools.map(t => t.name)).toContain('get_file_contents')

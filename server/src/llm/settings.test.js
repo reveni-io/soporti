@@ -18,6 +18,9 @@ const {
   getProviderModel,
   getReasoningEffort,
   setReasoningEffort,
+  getChannelSelection,
+  setChannelProvider,
+  setChannelModel,
   REASONING_EFFORT_KEY,
   LLM_PROVIDER_KEY,
   OPENAI_API_KEY_KEY,
@@ -197,6 +200,38 @@ describe('getReasoningEffort', () => {
 
     expect(await getReasoningEffort()).toBe('low')
     expect(setConfigValue).toHaveBeenCalledWith(REASONING_EFFORT_KEY, 'low')
+  })
+})
+
+describe('getChannelSelection', () => {
+  it('reads the provider and model stored for the channel', async () => {
+    getConfigValue.mockImplementation(async key =>
+      key === 'llm_channel_bots_provider' ? 'anthropic' : ' claude-haiku-5-5 '
+    )
+
+    expect(await getChannelSelection('bots')).toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5' })
+    expect(getConfigValue).toHaveBeenCalledTimes(2)
+    expect(getConfigValue).toHaveBeenCalledWith('llm_channel_bots_provider')
+    expect(getConfigValue).toHaveBeenCalledWith('llm_channel_bots_model')
+  })
+
+  it('returns nulls when the channel has no override', async () => {
+    getConfigValue.mockResolvedValue(null)
+
+    expect(await getChannelSelection('mcp')).toEqual({ provider: null, model: null })
+  })
+
+  it('saves each value under the channel and invalidates its cache, an empty one clearing the override', async () => {
+    getConfigValue.mockResolvedValue('anthropic')
+    expect((await getChannelSelection('review')).provider).toBe('anthropic')
+
+    getConfigValue.mockResolvedValue('')
+    await setChannelProvider('review', '')
+    await setChannelModel('review', 'gpt-6-luna')
+
+    expect(await getChannelSelection('review')).toEqual({ provider: null, model: null })
+    expect(setConfigValue).toHaveBeenCalledWith('llm_channel_review_provider', '')
+    expect(setConfigValue).toHaveBeenCalledWith('llm_channel_review_model', 'gpt-6-luna')
   })
 })
 

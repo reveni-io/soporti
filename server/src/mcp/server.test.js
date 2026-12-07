@@ -170,7 +170,7 @@ describe('mcp server', () => {
   it('opens a fresh thread for every question', async () => {
     await postCall(makeApp(), legacyCall({ question: 'What failed?' }))
 
-    expect(conversationStore.resolveWeb).toHaveBeenCalledWith(null, 7)
+    expect(conversationStore.resolveWeb).toHaveBeenCalledWith(null, 7, { channel: 'mcp' })
   })
 
   it('saves the turn on the thread, so the web app can show it and follow_up can continue it', async () => {
@@ -188,6 +188,7 @@ describe('mcp server', () => {
       lastResponseId: 'resp-9',
       session: SESSION,
       unpersistedItems: [{ type: 'message' }],
+      channel: 'mcp',
       uiMessages: [
         { role: 'user', parts: [{ type: 'text', content: 'What failed?' }] },
         { role: 'assistant', parts: [{ type: 'text', content: 'Two payments failed.' }] },
@@ -643,7 +644,7 @@ describe('follow_up', () => {
 
     const result = sseData(res.text).find(msg => msg.id === 1).result
     expect(result.content).toEqual([{ type: 'text', text: `The answer.${FOLLOW_UP_HINT}` }])
-    expect(conversationStore.resolveExistingWeb).toHaveBeenCalledWith(CONVERSATION_ID, 7)
+    expect(conversationStore.resolveExistingWeb).toHaveBeenCalledWith(CONVERSATION_ID, 7, { channel: 'mcp' })
     expect(executeAskSoporti).toHaveBeenCalledWith(
       expect.objectContaining({
         question: 'And?',

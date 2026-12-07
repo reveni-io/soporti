@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminLlm from './AdminLlm.jsx'
 
@@ -8,6 +8,12 @@ const PROVIDERS = [
   { id: 'anthropic', label: 'Anthropic' },
 ]
 const EFFORT_LEVELS = ['low', 'medium', 'high']
+const CHANNELS = [
+  { id: 'chat', provider: '', model: '', configured: true },
+  { id: 'bots', provider: '', model: '', configured: true },
+  { id: 'mcp', provider: '', model: '', configured: true },
+  { id: 'review', provider: '', model: '', configured: true },
+]
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -20,6 +26,7 @@ function mockGet({
   anthropicApiKeyConfigured = false,
   anthropicModel = '',
   reasoningEffort = 'medium',
+  channels = CHANNELS,
 } = {}) {
   return {
     ok: true,
@@ -33,6 +40,7 @@ function mockGet({
       anthropicModel,
       reasoningEffort,
       reasoningEffortLevels: EFFORT_LEVELS,
+      channels,
     }),
   }
 }
@@ -61,8 +69,11 @@ describe('AdminLlm', () => {
 
     const select = await screen.findByRole('combobox', { name: /active provider/i })
     expect(select).toHaveValue('anthropic')
-    expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Anthropic' })).toBeInTheDocument()
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['OpenAI', 'Anthropic'])
   })
 
   it('does not switch the provider until save is pressed', async () => {
@@ -192,8 +203,10 @@ describe('AdminLlm', () => {
 
     await screen.findByDisplayValue('gpt-4o')
     expect(screen.getByDisplayValue('claude-opus-5')).toBeInTheDocument()
-    expect(screen.getByText('configured')).toBeInTheDocument()
-    expect(screen.getByText('not configured')).toBeInTheDocument()
+    const openaiKey = screen.getByRole('heading', { name: 'OpenAI API key' }).closest('section')
+    const anthropicKey = screen.getByRole('heading', { name: 'Anthropic API key' }).closest('section')
+    expect(within(openaiKey).getByText('configured')).toBeInTheDocument()
+    expect(within(anthropicKey).getByText('not configured')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Paste a new key to replace it')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('sk-ant-...')).toBeInTheDocument()
   })
@@ -244,9 +257,9 @@ describe('AdminLlm', () => {
     const user = userEvent.setup()
 
     render(<AdminLlm token="tok" onLogout={vi.fn()} />)
-    await screen.findByText('configured')
+    const openaiKey = (await screen.findByRole('heading', { name: 'OpenAI API key' })).closest('section')
 
-    await user.click(screen.getByRole('button', { name: /remove/i }))
+    await user.click(within(openaiKey).getByRole('button', { name: /remove/i }))
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
     expect(global.fetch.mock.calls[1][0]).toContain('/api/admin/config/openai/api-key')
@@ -339,6 +352,140 @@ describe('AdminLlm', () => {
 
     await waitFor(() => {
       expect(onLogout).toHaveBeenCalled()
+    })
+  })
+
+  describe('model per channel', () => {
+    it('shows every channel following the active provider until one is picked', async () => {
+      global.fetch = vi.fn().mockResolvedValue(mockGet())
+
+      render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+
+      for (const title of ['Chat', 'Bots and routines', 'MCP', 'PR review']) {
+        expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+        expect(screen.getByRole('combobox', { name: `${title} provider` })).toHaveValue('')
+        expect(screen.getByRole('textbox', { name: `${title} model` })).toHaveValue('')
+      }
+      const options = within(screen.getByRole('combobox', { name: 'Chat provider' })).getAllByRole('option')
+      expect(options.map(option => option.textContent)).toEqual(['Same as the active provider', 'OpenAI', 'Anthropic'])
+    })
+
+    it('shows the stored override of a channel and whether it can run', async () => {
+      global.fetch = vi.fn().mockResolvedValue(
+        mockGet({
+          channels: [
+            { id: 'chat', provider: '', model: '', configured: true },
+            { id: 'bots', provider: 'anthropic', model: 'claude-haiku-5-5', configured: false },
+            { id: 'mcp', provider: '', model: '', configured: true },
+            { id: 'review', provider: '', model: '', configured: true },
+          ],
+        })
+      )
+
+      render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+
+      expect(await screen.findByRole('combobox', { name: 'Bots and routines provider' })).toHaveValue('anthropic')
+      expect(screen.getByRole('textbox', { name: 'Bots and routines model' })).toHaveValue('claude-haiku-5-5')
+      const channels = screen.getByRole('heading', { name: 'Model per channel' }).closest('section')
+      expect(within(channels).getAllByText('not configured')).toHaveLength(1)
+    })
+
+    it('saves the provider of one channel and refreshes its status', async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          mockGet({
+            anthropicApiKeyConfigured: true,
+            channels: CHANNELS.map(channel => ({ ...channel, configured: false })),
+          })
+        )
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ provider: 'anthropic', configured: true }),
+        })
+      const user = userEvent.setup()
+
+      render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+      const select = await screen.findByRole('combobox', { name: 'Bots and routines provider' })
+
+      await user.selectOptions(select, 'anthropic')
+      await user.click(screen.getByRole('button', { name: 'Save bots provider' }))
+
+      expect(await screen.findByText('Saved')).toBeInTheDocument()
+      expect(global.fetch).toHaveBeenCalledTimes(2)
+      const [url, options] = global.fetch.mock.calls[1]
+      expect(url).toContain('/api/admin/config/llm/channels/bots/provider')
+      expect(options.method).toBe('PUT')
+      expect(JSON.parse(options.body)).toEqual({ provider: 'anthropic' })
+      expect(select).toHaveValue('anthropic')
+      const channels = screen.getByRole('heading', { name: 'Model per channel' }).closest('section')
+      expect(within(channels).getAllByText('not configured')).toHaveLength(3)
+      expect(screen.getByRole('combobox', { name: 'Chat provider' })).toHaveValue('')
+    })
+
+    it('saves the model of one channel', async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(mockGet())
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ model: 'gpt-6-luna', configured: true }) })
+      const user = userEvent.setup()
+
+      render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+      const input = await screen.findByRole('textbox', { name: 'MCP model' })
+
+      await user.type(input, 'gpt-6-luna')
+      await user.click(screen.getByRole('button', { name: 'Save MCP model' }))
+
+      expect(await screen.findByText('Saved')).toBeInTheDocument()
+      const [url, options] = global.fetch.mock.calls[1]
+      expect(url).toContain('/api/admin/config/llm/channels/mcp/model')
+      expect(JSON.parse(options.body)).toEqual({ model: 'gpt-6-luna' })
+      expect(input).toHaveValue('gpt-6-luna')
+    })
+
+    it('clears the model of a channel so it follows the provider model again', async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          mockGet({
+            channels: [
+              { id: 'chat', provider: '', model: '', configured: true },
+              { id: 'bots', provider: '', model: '', configured: true },
+              { id: 'mcp', provider: '', model: '', configured: true },
+              { id: 'review', provider: 'anthropic', model: 'claude-haiku-5-5', configured: true },
+            ],
+          })
+        )
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ model: '', configured: true }) })
+      const user = userEvent.setup()
+
+      render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+
+      await user.click(await screen.findByRole('button', { name: 'Clear review model' }))
+
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'PR review model' })).toHaveValue(''))
+      const [url, options] = global.fetch.mock.calls[1]
+      expect(url).toContain('/api/admin/config/llm/channels/review/model')
+      expect(JSON.parse(options.body)).toEqual({ model: '' })
+      expect(screen.queryByRole('button', { name: 'Clear review model' })).not.toBeInTheDocument()
+    })
+
+    it('logs out on a 401 when saving a channel provider', async () => {
+      const onLogout = vi.fn()
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(mockGet())
+        .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      const user = userEvent.setup()
+
+      render(<AdminLlm token="tok" onLogout={onLogout} />)
+      const select = await screen.findByRole('combobox', { name: 'Chat provider' })
+
+      await user.selectOptions(select, 'openai')
+      await user.click(screen.getByRole('button', { name: 'Save chat provider' }))
+
+      await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     })
   })
 })

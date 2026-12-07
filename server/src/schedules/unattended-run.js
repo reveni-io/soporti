@@ -8,6 +8,7 @@ import { getCustomInstructions } from '../db/users.js'
 import { toolCallsFromResult } from '../agent/run-items.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import {
+  LLM_CHANNEL_BOTS,
   AGENT_CHANNEL_SCHEDULE,
   EMPTY_ANSWER_ERROR,
   SUBAGENT_TOOL_PREFIX,
@@ -36,7 +37,7 @@ export function loadCustomInstructions(userId) {
 function buildWrapUp(agent, maxTurns, state) {
   return async function wrapUp({ context, runData }) {
     try {
-      const { finalAnswerModelSettings } = await resolveModelForAgent()
+      const { finalAnswerModelSettings } = await resolveModelForAgent({ channel: LLM_CHANNEL_BOTS })
       const wrapUpResult = await run(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildTurnLimitPrompt(maxTurns) }],
@@ -74,6 +75,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     timezone,
     bot,
     guardCases,
+    channel: LLM_CHANNEL_BOTS,
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
 

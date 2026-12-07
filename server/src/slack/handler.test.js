@@ -17,10 +17,6 @@ vi.mock('../config.js', () => ({
   },
 }))
 
-vi.mock('../knowledge/client.js', () => ({
-  searchSimilarCases: vi.fn(async () => []),
-}))
-
 vi.mock('../db/users.js', () => ({
   upsertSlackUser: vi.fn(async ({ slackId }) => ({ id: 1, slackId, name: null })),
   getCustomInstructions: vi.fn(async () => null),
@@ -32,7 +28,6 @@ vi.mock('../db/agent-runs.js', () => ({
 
 import { run } from '@openai/agents'
 import { createAgent } from '../agent/assistant.js'
-import { searchSimilarCases } from '../knowledge/client.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { processMessage } from './handler.js'
 
@@ -246,8 +241,7 @@ describe('processMessage', () => {
     })
   })
 
-  it('searches similar cases on the message that opens the thread and sends them in the user turn', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why 500?', answer: 'Bad token', score: 0.9 }])
+  it('builds the agent for the chat channel and sends the message as the user turn', async () => {
     run.mockResolvedValue(createStreamMock([]))
 
     await processMessage({
@@ -255,19 +249,16 @@ describe('processMessage', () => {
       selectedSources: [],
       session: {},
       profile: 'tech',
-      isNewConversation: true,
     })
 
-    expect(searchSimilarCases).toHaveBeenCalledTimes(1)
-    expect(searchSimilarCases).toHaveBeenCalledWith('why 500?')
-    expect(run.mock.calls[0][1]).toContain('Bad token')
-    expect(run.mock.calls[0][1].endsWith('why 500?')).toBe(true)
+    expect(run.mock.calls[0][1]).toBe('why 500?')
     expect(createAgent).toHaveBeenCalledWith([], 'tech', {
       customInstructions: '',
       userId: null,
       slackChannelId: undefined,
       onNestedToolCall: expect.any(Function),
       onNestedUsage: expect.any(Function),
+      channel: 'chat',
     })
   })
 
@@ -280,7 +271,6 @@ describe('processMessage', () => {
       session: {},
       profile: 'support',
       slackChannelId: 'D0123ABCD',
-      isNewConversation: false,
     })
 
     expect(createAgent).toHaveBeenCalledTimes(1)
@@ -291,23 +281,7 @@ describe('processMessage', () => {
     )
   })
 
-  it('skips the similar cases search on a reply to an existing thread', async () => {
-    run.mockResolvedValue(createStreamMock([]))
-
-    await processMessage({
-      message: 'and the retries?',
-      selectedSources: [],
-      session: {},
-      profile: 'tech',
-      isNewConversation: false,
-    })
-
-    expect(searchSimilarCases).not.toHaveBeenCalled()
-    expect(run.mock.calls[0][1]).toBe('and the retries?')
-  })
-
   it('sends the same input on both attempts when the first turn is retried', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why 500?', answer: 'Bad token', score: 0.9 }])
     run
       .mockRejectedValueOnce(new Error('previous response not found'))
       .mockResolvedValueOnce(
@@ -320,11 +294,10 @@ describe('processMessage', () => {
       session: {},
       previousResponseId: 'resp_previous',
       profile: 'tech',
-      isNewConversation: true,
     })
 
     expect(run.mock.calls[1][1]).toBe(run.mock.calls[0][1])
-    expect(run.mock.calls[1][1]).toContain('Bad token')
+    expect(run.mock.calls[1][1]).toBe('why 500?')
   })
 
   it('retries without the context token when the first turn fails before sending text', async () => {

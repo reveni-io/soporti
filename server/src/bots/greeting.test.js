@@ -29,6 +29,7 @@ describe('generateGreeting', () => {
     const greeting = await generateGreeting(BOT)
 
     expect(greeting).toBe('Hi, I am Ticket triager. Shall we look at today’s tickets?')
+    expect(resolveModelForAgent).toHaveBeenCalledWith({ channel: 'bots' })
     expect(run).toHaveBeenCalledTimes(1)
     const [agent, input, options] = run.mock.calls[0]
     expect(agent).toMatchObject({

@@ -3,12 +3,11 @@ import { createAgent } from '../agent/assistant.js'
 import { buildUserTurn } from '../agent/user-turn.js'
 import { buildSourcesFooter } from '../agent/sources.js'
 import config from '../config.js'
-import { searchSimilarCases } from '../knowledge/client.js'
 import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { UNKNOWN_TOOL } from '../agent/run-items.js'
-import { AGENT_CHANNEL_MCP, EMPTY_ANSWER_ERROR, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { LLM_CHANNEL_MCP, AGENT_CHANNEL_MCP, EMPTY_ANSWER_ERROR, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 export function resolveScopedSources(requested, scope) {
   const requestedList = Array.isArray(requested) ? requested : []
@@ -43,8 +42,7 @@ export async function executeAskSoporti({
       .catch(err => console.error('Failed to report MCP progress:', err))
   }
 
-  const [similarCases, customInstructions, skills] = await Promise.all([
-    conversation.isNewConversation ? searchSimilarCases(question) : [],
+  const [customInstructions, skills] = await Promise.all([
     getCustomInstructions(userId).catch(err => {
       console.error('Failed to load custom instructions:', err)
       return null
@@ -69,8 +67,9 @@ export async function executeAskSoporti({
     delegated: true,
     onNestedToolCall: call => nestedToolCalls.push(call),
     onNestedUsage: usage => nestedUsage.push(usage),
+    channel: LLM_CHANNEL_MCP,
   })
-  const agentInput = buildUserTurn(question, { similarCases, commands: skills.map(skill => skill.name) })
+  const agentInput = buildUserTurn(question, { commands: skills.map(skill => skill.name) })
 
   const textParts = []
   const callIdToName = new Map()

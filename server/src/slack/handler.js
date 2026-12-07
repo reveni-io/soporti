@@ -4,12 +4,17 @@ import { createAgent } from '../agent/assistant.js'
 import { buildUserTurn } from '../agent/user-turn.js'
 import { buildSourcesFooter, isYoloMode } from '../agent/sources.js'
 import config from '../config.js'
-import { searchSimilarCases } from '../knowledge/client.js'
 import { upsertSlackUser, getCustomInstructions } from '../db/users.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { UNKNOWN_TOOL, toolNames } from '../agent/run-items.js'
 import { extractUsage, formatUsage, sumUsage } from '../llm/usage.js'
-import { AGENT_CHANNEL_SLACK, RUN_STATUS_ERROR, RUN_STATUS_OK, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import {
+  LLM_CHANNEL_CHAT,
+  AGENT_CHANNEL_SLACK,
+  RUN_STATUS_ERROR,
+  RUN_STATUS_OK,
+  TOOL_NOT_FOUND_BEHAVIOR,
+} from '../constants.js'
 
 function log(icon, ...args) {
   const timestamp = new Date().toISOString().slice(11, 23)
@@ -93,18 +98,11 @@ export async function processMessage({
   slackUserId,
   slackUserName,
   slackChannelId,
-  isNewConversation,
   onProgress,
 }) {
   log('👤', `Slack user ID: ${slackUserId || 'unknown'}`)
 
-  const [similarCases, { userId, customInstructions }] = await Promise.all([
-    isNewConversation ? searchSimilarCases(message) : [],
-    loadSlackUserContext(slackUserId, slackUserName),
-  ])
-  if (similarCases.length > 0) {
-    log('📚', `Found ${similarCases.length} similar case(s)`)
-  }
+  const { userId, customInstructions } = await loadSlackUserContext(slackUserId, slackUserName)
   if (customInstructions) {
     log('🧭', `Custom instructions applied (${customInstructions.length} chars)`)
   }
@@ -117,8 +115,9 @@ export async function processMessage({
     slackChannelId,
     onNestedToolCall: call => turn.toolCalls.push(call),
     onNestedUsage: usage => turn.nestedUsage.push(usage),
+    channel: LLM_CHANNEL_CHAT,
   })
-  const agentInput = buildUserTurn(message, { similarCases })
+  const agentInput = buildUserTurn(message)
   const startTime = Date.now()
   let runUsage = null
 

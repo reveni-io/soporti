@@ -13,7 +13,6 @@ function buildStatTiles(stats) {
   return [
     { label: 'Conversations this week', value: stats.conversations },
     { label: 'Teammates this week', value: stats.activeUsers },
-    { label: 'Solved cases learned', value: stats.solvedCases },
   ]
     .filter(tile => tile.value > 0)
     .map(tile => ({ ...tile, value: COMPACT_NUMBER_FORMAT.format(tile.value) }))

@@ -1704,11 +1704,9 @@ const INTEGRATION_TOOLS = {
   slack: ({ userId, slackChannelId, timezone }) => buildSlackReadTools({ userId, slackChannelId, timezone }),
 }
 
-export const SELECTABLE_TOOL_NAMES = new Set([
-  ...REPO_TOOL_NAMES,
-  ...REPO_WRITE_TOOL_NAMES,
-  ...Object.values(INTEGRATION_TOOL_NAMES).flat(),
-])
+export const DEFERRED_TOOL_NAMES = new Set(Object.values(INTEGRATION_TOOL_NAMES).flat())
+
+export const SELECTABLE_TOOL_NAMES = new Set([...REPO_TOOL_NAMES, ...REPO_WRITE_TOOL_NAMES, ...DEFERRED_TOOL_NAMES])
 
 export function selectToolsByName(tools, names) {
   const allowed = new Set(Array.isArray(names) ? names : [])

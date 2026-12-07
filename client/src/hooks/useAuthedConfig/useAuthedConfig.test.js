@@ -66,6 +66,20 @@ describe('useAuthedConfig', () => {
     expect(result.current.config).toEqual({ tokenConfigured: true, org: 'my-org' })
   })
 
+  it('builds a patch from the latest config when given a function, so back-to-back patches both land', async () => {
+    const fetchConfig = vi.fn().mockResolvedValue({ items: ['a'], org: 'my-org' })
+
+    const { result } = renderHook(() => useAuthedConfig(fetchConfig, 'tok', vi.fn()))
+    await waitFor(() => expect(result.current.config).not.toBeNull())
+
+    act(() => {
+      result.current.patchConfig(prev => ({ items: [...prev.items, 'b'] }))
+      result.current.patchConfig(prev => ({ items: [...prev.items, 'c'] }))
+    })
+
+    expect(result.current.config).toEqual({ items: ['a', 'b', 'c'], org: 'my-org' })
+  })
+
   it('ignores a resolution that lands after unmount', async () => {
     let resolveConfig
     const fetchConfig = vi.fn().mockReturnValue(new Promise(resolve => (resolveConfig = resolve)))

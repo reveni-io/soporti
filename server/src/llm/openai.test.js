@@ -4,6 +4,7 @@ const setDefaultOpenAIClient = vi.fn()
 const compactionSessionConstructor = vi.fn()
 vi.mock('@openai/agents', () => ({
   setDefaultOpenAIClient,
+  toolSearchTool: () => ({ type: 'hosted_tool', name: 'tool_search', providerData: { type: 'tool_search' } }),
   OpenAIResponsesCompactionSession: class MockCompactionSession {
     constructor(opts) {
       compactionSessionConstructor(opts)
@@ -199,6 +200,47 @@ describe('modelSettings', () => {
 describe('finalAnswerSettings', () => {
   it('forbids tool calls while keeping the tool definitions a history of tool calls needs', () => {
     expect(provider.finalAnswerSettings()).toEqual({ toolChoice: 'none' })
+  })
+})
+
+describe('withToolSearch', () => {
+  const DEFERRED = new Set(['get_sentry_issue'])
+  const SENTRY = { type: 'function', name: 'get_sentry_issue', deferLoading: false }
+  const READ_FILE = { type: 'function', name: 'read_file', deferLoading: false }
+
+  it('defers the named tools and adds the hosted tool search on a model that supports it', async () => {
+    const tools = await provider.withToolSearch([SENTRY, READ_FILE], { modelId: 'gpt-5.4', deferredNames: DEFERRED })
+
+    expect(tools).toEqual([
+      { type: 'function', name: 'get_sentry_issue', deferLoading: true },
+      READ_FILE,
+      { type: 'hosted_tool', name: 'tool_search', providerData: { type: 'tool_search' } },
+    ])
+    expect(SENTRY.deferLoading).toBe(false)
+  })
+
+  it('recognizes the later model families as supporting it', async () => {
+    for (const modelId of ['gpt-5.4-mini', 'gpt-5.10', 'gpt-6', 'gpt-6-luna']) {
+      const tools = await provider.withToolSearch([SENTRY], { modelId, deferredNames: DEFERRED })
+
+      expect(tools.at(-1).name).toBe('tool_search')
+    }
+  })
+
+  it('loads every tool as before on a model without tool search', async () => {
+    for (const modelId of ['gpt-5.2-codex', 'gpt-5.3', 'gpt-5', 'gpt-4o', 'o3']) {
+      const tools = [SENTRY, READ_FILE]
+
+      expect(await provider.withToolSearch(tools, { modelId, deferredNames: DEFERRED })).toBe(tools)
+    }
+  })
+
+  it('checks the stored model when the caller names none', async () => {
+    getOpenAIModel.mockResolvedValue('gpt-5.2-codex')
+    const tools = [SENTRY]
+
+    expect(await provider.withToolSearch(tools, { modelId: null, deferredNames: DEFERRED })).toBe(tools)
+    expect(getOpenAIModel).toHaveBeenCalledTimes(1)
   })
 })
 

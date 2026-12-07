@@ -64,14 +64,13 @@ describe('ChatEmptyState', () => {
       <ChatEmptyState
         hasSourcesSelected
         integrations={INTEGRATIONS}
-        stats={{ conversations: 1200, activeUsers: 0, solvedCases: 8 }}
+        stats={{ conversations: 1200, activeUsers: 0 }}
         onTryExample={vi.fn()}
       />
     )
 
     expect(screen.getByText('1.2K')).toBeInTheDocument()
     expect(screen.getByText('Conversations this week')).toBeInTheDocument()
-    expect(screen.getByText('8')).toBeInTheDocument()
     expect(screen.queryByText('Teammates this week')).not.toBeInTheDocument()
   })
 

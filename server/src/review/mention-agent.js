@@ -2,7 +2,7 @@ import { Agent, run } from '@openai/agents'
 import config from '../config.js'
 import { resolveModelForAgent } from '../llm/model.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
-import { AGENT_CHANNEL_PR_MENTION, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { LLM_CHANNEL_REVIEW, AGENT_CHANNEL_PR_MENTION, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 import { buildRepoTools, buildDataTools } from './agent.js'
 import { inline } from './context.js'
 import { buildMentionInstructions } from './prompt.js'
@@ -12,7 +12,7 @@ const MAX_COMMENT_CHARS = 2000
 const MAX_THREAD_COMMENTS = 30
 
 export async function createMentionAgent(repoFullName, { rootPath = null } = {}) {
-  const { model, modelSettings } = await resolveModelForAgent()
+  const { model, modelSettings } = await resolveModelForAgent({ channel: LLM_CHANNEL_REVIEW })
 
   return new Agent({
     name: 'Soporti Mention Responder',

@@ -9,7 +9,6 @@ import AdminGuards from './AdminGuards/AdminGuards.jsx'
 import AdminHelpjuice from './AdminHelpjuice/AdminHelpjuice.jsx'
 import AdminHubspot from './AdminHubspot/AdminHubspot.jsx'
 import AdminIntegrations from './AdminIntegrations/AdminIntegrations.jsx'
-import AdminKnowledge from './AdminKnowledge/AdminKnowledge.jsx'
 import AdminLangfuse from './AdminLangfuse/AdminLangfuse.jsx'
 import AdminLlm from './AdminLlm/AdminLlm.jsx'
 import AdminNotion from './AdminNotion/AdminNotion.jsx'
@@ -76,7 +75,6 @@ export const SECTION_GROUPS = [
       { path: 'subagents', label: 'Subagents', icon: 'subagents', Component: AdminSubagents },
       { path: 'video', label: 'Video', icon: 'video', Component: AdminVideo },
       { path: 'guards', label: 'Guards', icon: 'bot', Component: AdminGuards },
-      { path: 'knowledge', label: 'Knowledge base', icon: 'help-center', Component: AdminKnowledge },
     ],
   },
   {

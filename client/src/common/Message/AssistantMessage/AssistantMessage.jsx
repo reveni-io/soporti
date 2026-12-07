@@ -1,5 +1,4 @@
 import CopyButton from '../../CopyButton/CopyButton.jsx'
-import FeedbackButtons from '../../FeedbackButtons/FeedbackButtons.jsx'
 import Icon from '../../Icon/Icon.jsx'
 import AgentSteps from '../../AgentSteps/AgentSteps.jsx'
 import ArtifactCard from '../../ArtifactCard/ArtifactCard.jsx'
@@ -19,7 +18,6 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
   const answer = answerMarkdown(message.parts)
   const { citations, isOpen, selectedUrl, select, toggle } = useCitations(answer)
   const canCopy = !isStreaming && answer.length > 0
-  const canRate = !isStreaming && Boolean(message.feedbackId)
 
   return (
     <div className="message message--assistant">
@@ -46,10 +44,9 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
           <Citations citations={citations} isOpen={isOpen} selectedUrl={selectedUrl} onToggle={toggle} />
         )}
 
-        {(canCopy || canRate) && (
+        {canCopy && (
           <div className="message__actions">
-            {canCopy && <CopyButton text={answer} ariaLabel="Copy answer" />}
-            {canRate && <FeedbackButtons feedbackId={message.feedbackId} authToken={token} />}
+            <CopyButton text={answer} ariaLabel="Copy answer" />
           </div>
         )}
       </div>

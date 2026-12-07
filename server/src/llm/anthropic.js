@@ -1,5 +1,5 @@
-import { createAnthropic } from '@ai-sdk/anthropic'
-import { aisdk } from '@openai/agents-extensions/ai-sdk'
+import { anthropic as anthropicTools, createAnthropic } from '@ai-sdk/anthropic'
+import { aiSdkToolSearchTool, aisdk } from '@openai/agents-extensions/ai-sdk'
 import { getAnthropicApiKey, getAnthropicModel } from './settings.js'
 import { WRITE_TOOL_NAMES } from '../agent/sources.js'
 
@@ -113,6 +113,16 @@ export function modelSettings(_modelId, { effort } = {}) {
 
 export function finalAnswerSettings() {
   return {}
+}
+
+function deferTool(tool) {
+  return { ...tool, providerData: { ...tool.providerData, anthropic: { deferLoading: true } } }
+}
+
+export function withToolSearch(tools, { deferredNames }) {
+  const marked = tools.map(tool => (deferredNames.has(tool.name) ? deferTool(tool) : tool))
+
+  return [...marked, aiSdkToolSearchTool(anthropicTools.tools.toolSearchBm25_20251119())]
 }
 
 export function wrapSession(underlyingSession) {

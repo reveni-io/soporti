@@ -145,27 +145,25 @@ describe('ChatPanel', () => {
 
   describe('stats', () => {
     it('shows stat tiles in the empty state', async () => {
-      mockApi({ stats: { windowDays: 7, conversations: 128, activeUsers: 9, solvedCases: 12900 } })
+      mockApi({ stats: { windowDays: 7, conversations: 12900, activeUsers: 9 } })
       render(<ChatPanel {...defaultProps} />)
 
       await waitFor(() => {
         expect(screen.getByText('Conversations this week')).toBeInTheDocument()
       })
-      expect(screen.getByText('128')).toBeInTheDocument()
+      expect(screen.getByText('12.9K')).toBeInTheDocument()
       expect(screen.getByText('Teammates this week')).toBeInTheDocument()
       expect(screen.getByText('9')).toBeInTheDocument()
-      expect(screen.getByText('12.9K')).toBeInTheDocument()
     })
 
     it('hides tiles whose value is zero or unavailable', async () => {
-      mockApi({ stats: { windowDays: 7, conversations: 0, activeUsers: null, solvedCases: 96 } })
+      mockApi({ stats: { windowDays: 7, conversations: 0, activeUsers: 4 } })
       render(<ChatPanel {...defaultProps} />)
 
       await waitFor(() => {
-        expect(screen.getByText('Solved cases learned')).toBeInTheDocument()
+        expect(screen.getByText('Teammates this week')).toBeInTheDocument()
       })
       expect(screen.queryByText('Conversations this week')).not.toBeInTheDocument()
-      expect(screen.queryByText('Teammates this week')).not.toBeInTheDocument()
     })
 
     it('hides the stats row when the fetch fails', async () => {

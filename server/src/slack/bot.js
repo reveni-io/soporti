@@ -7,10 +7,9 @@ import { getSlackSettings } from './settings.js'
 import { startAutoDiagnose, stopAutoDiagnose } from './auto-diagnose-poller.js'
 import { describeToolCall } from './task-labels.js'
 import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
-import { storePendingFeedback, processFeedback } from '../knowledge/feedback.js'
-import { isKnowledgeBaseConfigured } from '../knowledge/client.js'
 import { isConfigured as isLlmConfigured } from '../llm/model.js'
 import { upsertSlackUser, getCustomInstructions, updateCustomInstructions } from '../db/users.js'
+import { LLM_CHANNEL_CHAT } from '../constants.js'
 
 const MAX_INSTRUCTIONS_LENGTH = 50_000
 const SLACK_SOURCES = [YOLO_SOURCE]
@@ -274,7 +273,7 @@ async function runAndReply({ client, channelId, threadTs, question, displayQuest
     )
 
     const user = slackUserId ? await upsertSlackUser({ slackId: slackUserId, name: null }) : null
-    const { conversationId, session, previousResponseId, isNewConversation } = await conversationStore.resolveSlack(
+    const { conversationId, session, previousResponseId } = await conversationStore.resolveSlack(
       channelId,
       threadTs,
       user?.id ?? null
@@ -289,7 +288,6 @@ async function runAndReply({ client, channelId, threadTs, question, displayQuest
       profile: DEFAULT_PROFILE,
       slackUserId,
       slackChannelId: channelId,
-      isNewConversation,
       onProgress: progress.handleProgress,
     })
 
@@ -297,38 +295,10 @@ async function runAndReply({ client, channelId, threadTs, question, displayQuest
       lastResponseId: result.lastResponseId,
       session,
       unpersistedItems: result.unpersistedItems,
+      channel: LLM_CHANNEL_CHAT,
     })
 
     await deliverAnswer({ client, channelId, threadTs, progress, result })
-
-    if (await isKnowledgeBaseConfigured()) {
-      const feedbackId = storePendingFeedback(question, result.text)
-
-      await client.chat.postMessage({
-        channel: channelId,
-        thread_ts: threadTs,
-        blocks: [
-          {
-            type: 'actions',
-            elements: [
-              {
-                type: 'button',
-                text: { type: 'plain_text', text: '\ud83d\udc4d' },
-                action_id: 'feedback_positive',
-                value: feedbackId,
-              },
-              {
-                type: 'button',
-                text: { type: 'plain_text', text: '\ud83d\udc4e' },
-                action_id: 'feedback_negative',
-                value: feedbackId,
-              },
-            ],
-          },
-        ],
-        text: 'Was this helpful?',
-      })
-    }
   } catch (err) {
     console.error('[slack] Agent error:', err)
 
@@ -375,30 +345,6 @@ export async function startSlackBot(store) {
 
     await runAndReply({ client, channelId, threadTs, question, displayQuestion, slackUserId, teamId })
   })
-
-  async function handleFeedback({ action, body, client, ack }, useful) {
-    await ack()
-    try {
-      const result = await processFeedback(action.value, useful)
-      const text =
-        useful && result.saved
-          ? '\u2705 Thanks! This case has been saved for future reference.'
-          : useful
-            ? '\u2705 Thanks for the feedback!'
-            : "Noted. We'll work on improving!"
-      await client.chat.update({
-        channel: body.channel.id,
-        ts: body.message.ts,
-        blocks: [{ type: 'section', text: { type: 'mrkdwn', text } }],
-        text,
-      })
-    } catch (err) {
-      console.error('[slack] Feedback error:', err)
-    }
-  }
-
-  slackApp.action('feedback_positive', async args => handleFeedback(args, true))
-  slackApp.action('feedback_negative', async args => handleFeedback(args, false))
 
   slackApp.command('/soporti', async ({ command, ack, respond }) => {
     await ack()

@@ -3,7 +3,14 @@ import { z } from 'zod'
 import { isConfigured } from '../llm/model.js'
 import { VALID_PROFILES } from '../agent/system-prompt.js'
 import { listSkills } from '../db/skills.js'
-import { MAX_SOURCES, MAX_SOURCE_LENGTH, MAX_SKILLS_PER_REQUEST, MCP_JOB_DONE, MCP_JOB_FAILED } from '../constants.js'
+import {
+  LLM_CHANNEL_MCP,
+  MAX_SOURCES,
+  MAX_SOURCE_LENGTH,
+  MAX_SKILLS_PER_REQUEST,
+  MCP_JOB_DONE,
+  MCP_JOB_FAILED,
+} from '../constants.js'
 import { appendFollowUpHint, executeAskSoporti, resolveScopedSources } from './ask-soporti.js'
 import { executeListSources } from './list-sources.js'
 
@@ -197,6 +204,7 @@ export function createSoportiMcpServer({ user, apiKey, conversationStore, jobs }
       lastResponseId,
       session: conversation.session,
       unpersistedItems,
+      channel: LLM_CHANNEL_MCP,
       uiMessages: [
         {
           role: 'user',
@@ -255,7 +263,7 @@ export function createSoportiMcpServer({ user, apiKey, conversationStore, jobs }
     if (denied) return errorResult(`Sources not allowed for this API key: ${denied.join(', ')}.`)
 
     try {
-      const conversation = await conversationStore.resolveWeb(null, user.id)
+      const conversation = await conversationStore.resolveWeb(null, user.id, { channel: LLM_CHANNEL_MCP })
       const thread = { conversation, skillIds: args.skillIds ?? [] }
 
       return await startRun(ctx, { thread, question, sources, profile: args.profile })
@@ -274,7 +282,9 @@ export function createSoportiMcpServer({ user, apiKey, conversationStore, jobs }
     const { sources } = resolveScopedSources(undefined, apiKey?.sources)
 
     try {
-      const conversation = await conversationStore.resolveExistingWeb(args.conversationId, user.id)
+      const conversation = await conversationStore.resolveExistingWeb(args.conversationId, user.id, {
+        channel: LLM_CHANNEL_MCP,
+      })
       if (!conversation) return errorResult('Conversation not found.')
 
       const skillIds = await conversationStore.getInvokedSkillIds(conversation.conversationId)

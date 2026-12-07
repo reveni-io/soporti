@@ -1,4 +1,5 @@
 import { withConversationLock } from '../sessions/conversation-lock.js'
+import { LLM_CHANNEL_BOTS } from '../constants.js'
 
 export function buildBotTurnItems(note, answer) {
   return [
@@ -12,6 +13,7 @@ export async function appendToBotChat(conversationStore, { conversationId, sessi
     return conversationStore.saveTurn(conversationId, {
       lastResponseId: null,
       session,
+      channel: LLM_CHANNEL_BOTS,
       unpersistedItems: items,
       uiMessages: [{ role: 'assistant', parts }],
     })

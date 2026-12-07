@@ -48,6 +48,7 @@ describe('runUnattended', () => {
       unattended: true,
       timezone: 'Europe/Madrid',
       bot: { name: 'Ticket triager', description: 'Triage tickets.' },
+      channel: 'bots',
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
