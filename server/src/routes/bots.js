@@ -9,6 +9,7 @@ import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
+import { parseTimezone } from '../schedules/next-run.js'
 
 const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
@@ -78,10 +79,10 @@ async function loadBot(req, res, next) {
   }
 }
 
-async function storeGreeting(conversationStore, bot, userId) {
+async function storeGreeting(conversationStore, bot, { userId, timezone }) {
   try {
     const conversation = await conversationStore.resolveBot(bot.id, userId)
-    const greeting = await generateGreeting(bot)
+    const greeting = await generateGreeting(bot, { userId, timezone })
 
     await appendToBotChat(conversationStore, conversation, {
       parts: [{ type: 'text', content: greeting }],
@@ -115,13 +116,16 @@ export default function botsRoute(conversationStore) {
     const { error, value } = parseBotInput(req.body)
     if (error) return res.status(400).json({ error })
 
+    const parsedTimezone = parseTimezone(req.body?.timezone)
+    if (parsedTimezone.error) return res.status(400).json({ error: parsedTimezone.error })
+
     try {
       if ((await countBots(req.user.id)) >= MAX_BOTS_PER_USER) {
         return res.status(422).json({ error: `You can only have ${MAX_BOTS_PER_USER} bots.` })
       }
 
       const bot = await createBot(req.user.id, { ...value, avatarSeed: value.avatarSeed ?? randomUUID() })
-      await storeGreeting(conversationStore, bot, req.user.id)
+      await storeGreeting(conversationStore, bot, { userId: req.user.id, timezone: parsedTimezone.value })
 
       res.status(201).json({ bot })
     } catch (err) {

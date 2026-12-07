@@ -98,7 +98,9 @@ describe('bots routes', () => {
 
   describe('POST /', () => {
     it('creates the bot with a fresh avatar and stores its greeting before answering', async () => {
-      const res = await request(app).post('/').send(BOT_BODY)
+      const res = await request(app)
+        .post('/')
+        .send({ ...BOT_BODY, timezone: 'Europe/Madrid' })
 
       expect(res.status).toBe(201)
       expect(res.body.bot).toMatchObject({ id: 4, name: 'Ticket triager', profile: 'tech' })
@@ -107,7 +109,11 @@ describe('bots routes', () => {
       expect(input).toMatchObject(BOT_BODY)
       expect(input.avatarSeed).toMatch(UUID_RE)
       expect(store.resolveBot).toHaveBeenCalledWith(4, 7)
-      expect(generateGreeting).toHaveBeenCalledWith(expect.objectContaining({ id: 4, name: 'Ticket triager' }))
+      expect(generateGreeting).toHaveBeenCalledTimes(1)
+      expect(generateGreeting).toHaveBeenCalledWith(expect.objectContaining({ id: 4, name: 'Ticket triager' }), {
+        userId: 7,
+        timezone: 'Europe/Madrid',
+      })
       expect(store.saveTurn).toHaveBeenCalledTimes(1)
       expect(store.saveTurn).toHaveBeenCalledWith('bot-conversation', {
         lastResponseId: null,
@@ -146,6 +152,14 @@ describe('bots routes', () => {
       })
     })
 
+    it('writes the greeting without a time zone when the browser sends none', async () => {
+      const res = await request(app).post('/').send(BOT_BODY)
+
+      expect(res.status).toBe(201)
+      expect(generateGreeting).toHaveBeenCalledTimes(1)
+      expect(generateGreeting).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }), { userId: 7, timezone: null })
+    })
+
     it('creates the bot without a pinned avatar style when none is sent', async () => {
       await request(app).post('/').send(BOT_BODY)
 
@@ -164,6 +178,7 @@ describe('bots routes', () => {
       [{ avatarSeed: 42 }, 'The avatar seed must be 1 to 64 letters, digits or hyphens.'],
       [{ avatarStyle: { shape: 'star' } }, expect.stringMatching(/^The avatar shape must be one of: round, /)],
       [{ avatarStyle: { hue: 360 } }, 'The avatar hue must be a whole number from 0 to 359.'],
+      [{ timezone: 'Mars/Olympus' }, 'Timezone must be a valid IANA time zone name.'],
     ])('rejects %o', async (override, error) => {
       const res = await request(app)
         .post('/')
@@ -223,6 +238,18 @@ describe('bots routes', () => {
         avatarSeed: null,
         avatarStyle: null,
       })
+    })
+
+    it('ignores a time zone and never writes a greeting', async () => {
+      updateBot.mockResolvedValue(BOT)
+
+      const res = await request(app)
+        .put('/4')
+        .send({ ...BOT_BODY, timezone: 'Europe/Madrid' })
+
+      expect(res.status).toBe(200)
+      expect(updateBot).toHaveBeenCalledTimes(1)
+      expect(generateGreeting).not.toHaveBeenCalled()
     })
 
     it('updates the avatar style the user picked', async () => {
