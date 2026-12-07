@@ -56,6 +56,7 @@ describe('BotFormModal', () => {
       profile: 'tech',
       avatarSeed: expect.stringMatching(/^[0-9a-f]{32}$/),
       avatarStyle: { shape: expect.any(String), hue: expect.any(Number), tone: expect.any(String), mood: 'neutral' },
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     })
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith({ ...TRIAGER, id: 8 })
