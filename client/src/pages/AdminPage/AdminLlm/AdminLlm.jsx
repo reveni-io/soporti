@@ -2,6 +2,8 @@ import {
   getLlmConfig,
   saveAnthropicApiKey,
   saveAnthropicModel,
+  saveLlmChannelModel,
+  saveLlmChannelProvider,
   saveLlmProvider,
   saveOpenAIApiKey,
   saveOpenAIModel,
@@ -14,6 +16,7 @@ import SecretField from '../SecretField/SecretField.jsx'
 import SelectField from '../SelectField/SelectField.jsx'
 import StatusRow from '../StatusRow/StatusRow.jsx'
 import ValueField from '../ValueField/ValueField.jsx'
+import { FOLLOW_ACTIVE_PROVIDER, LLM_CHANNEL_DETAILS } from './channels.js'
 
 export default function AdminLlm({ token, onLogout }) {
   const { config, error, patchConfig } = useAuthedConfig(getLlmConfig, token, onLogout)
@@ -25,24 +28,55 @@ export default function AdminLlm({ token, onLogout }) {
     }
   }
 
+  function saveChannelField(saveValue, channelId, field) {
+    return async function save(value) {
+      const data = await saveValue(token, channelId, value)
+      patchConfig(prev => ({
+        channels: prev.channels.map(channel =>
+          channel.id === channelId ? { ...channel, [field]: data[field], configured: data.configured } : channel
+        ),
+      }))
+    }
+  }
+
   if (error || !config) return <AdminSectionStatus title="LLM" error={error} />
+
+  const providerOptions = config.providers.map(provider => ({ value: provider.id, label: provider.label }))
 
   return (
     <>
       <AdminSection title="Active provider">
         <p className="admin__muted">
-          The provider the assistant and the PR-review agents run on. Only the selected provider needs credentials — the
-          other one keeps whatever you saved for it.
+          The provider every agent runs on unless its channel below picks another one. Only the providers in use need
+          credentials — the other one keeps whatever you saved for it.
         </p>
 
         <SelectField
           savedValue={config.provider}
-          options={config.providers.map(provider => ({ value: provider.id, label: provider.label }))}
+          options={providerOptions}
           ariaLabel="Active provider"
           saveLabel="Save provider"
           onSave={saveField(saveLlmProvider, { configKey: 'provider', responseKey: 'provider' })}
           onLogout={onLogout}
         />
+      </AdminSection>
+
+      <AdminSection title="Model per channel">
+        <p className="admin__muted">
+          Run each channel on its own provider and model, for example a cheaper one for bots and routines. A channel
+          left empty follows the active provider and its model below; the provider it picks needs its API key here.
+        </p>
+
+        {config.channels.map(channel => (
+          <ChannelFields
+            key={channel.id}
+            channel={channel}
+            providerOptions={providerOptions}
+            onSaveProvider={saveChannelField(saveLlmChannelProvider, channel.id, 'provider')}
+            onSaveModel={saveChannelField(saveLlmChannelModel, channel.id, 'model')}
+            onLogout={onLogout}
+          />
+        ))}
       </AdminSection>
 
       <AdminSection title="Reasoning effort">
@@ -63,10 +97,7 @@ export default function AdminLlm({ token, onLogout }) {
       </AdminSection>
 
       <AdminSection title="OpenAI API key">
-        <p className="admin__muted">
-          Stored in the database and never shown again after saving. Also used by the knowledge base when it has no key
-          of its own.
-        </p>
+        <p className="admin__muted">Stored in the database and never shown again after saving.</p>
 
         <StatusRow configured={config.openaiApiKeyConfigured} />
 
@@ -122,8 +153,7 @@ export default function AdminLlm({ token, onLogout }) {
       <AdminSection title="Anthropic model">
         <p className="admin__muted">
           Required while Anthropic is the active provider (e.g. <code>claude-opus-5</code>, <code>claude-sonnet-5</code>
-          ). Anthropic keeps no conversation state, so history is replayed from this app on every turn and the knowledge
-          base keeps using OpenAI.
+          ). Anthropic keeps no conversation state, so history is replayed from this app on every turn.
         </p>
 
         <ValueField
@@ -134,6 +164,39 @@ export default function AdminLlm({ token, onLogout }) {
           saveLabel="Save Anthropic model"
         />
       </AdminSection>
+    </>
+  )
+}
+
+function ChannelFields({ channel, providerOptions, onSaveProvider, onSaveModel, onLogout }) {
+  const { title, name, description } = LLM_CHANNEL_DETAILS[channel.id]
+
+  return (
+    <>
+      <h3 className="admin__subsection-title">{title}</h3>
+      <p className="admin__muted">{description}</p>
+
+      <StatusRow configured={channel.configured} />
+
+      <SelectField
+        savedValue={channel.provider}
+        options={[{ value: FOLLOW_ACTIVE_PROVIDER, label: 'Same as the active provider' }, ...providerOptions]}
+        ariaLabel={`${title} provider`}
+        saveLabel={`Save ${name} provider`}
+        onSave={onSaveProvider}
+        onLogout={onLogout}
+      />
+
+      <ValueField
+        savedValue={channel.model}
+        onSave={onSaveModel}
+        onLogout={onLogout}
+        placeholder="Same as the provider model below"
+        ariaLabel={`${title} model`}
+        saveLabel={`Save ${name} model`}
+        removable
+        removeLabel={`Clear ${name} model`}
+      />
     </>
   )
 }

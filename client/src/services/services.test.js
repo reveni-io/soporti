@@ -62,7 +62,6 @@ import {
   saveUserInstructions,
   setBotRoutinePaused,
   searchConversations,
-  sendFeedback,
   sendVideoMessage,
   shareVideoVersion,
   signInWithGoogle,
@@ -388,14 +387,6 @@ describe('endpoints', () => {
     const [url, options] = lastCall()
     expect(url).toBe('/api/share/abc123')
     expect(options.headers).toEqual({})
-  })
-
-  it('sends feedback for a message', async () => {
-    await sendFeedback('tok', 'fb-1', false)
-
-    const [url, options] = lastCall()
-    expect(url).toBe('/api/feedback')
-    expect(JSON.parse(options.body)).toEqual({ feedbackId: 'fb-1', useful: false })
   })
 
   it('renders a mermaid diagram', async () => {

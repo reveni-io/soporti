@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@openai/agents'
-import { resolveModelForAgent } from '../llm/model.js'
-import { buildAgentTools, excludeToolsByName, REPO_TOOL_NAMES, restrictToolsByName } from './tools.js'
+import { resolveModelForAgent, withToolSearch } from '../llm/model.js'
+import {
+  buildAgentTools,
+  DEFERRED_TOOL_NAMES,
+  excludeToolsByName,
+  REPO_TOOL_NAMES,
+  restrictToolsByName,
+} from './tools.js'
 import {
   buildBasePrompt,
   buildBotPrompt,
@@ -70,6 +76,7 @@ export async function createAgent(
     bot = null,
     slackChannelId = null,
     guardCases = null,
+    channel = null,
   } = {}
 ) {
   const userTimezone = canonicalizeTimezone(timezone)
@@ -213,13 +220,16 @@ export async function createAgent(
   if (subagentsPrompt) parts.push(subagentsPrompt)
   if (skillsPrompt) parts.push(skillsPrompt)
 
-  const { model, modelSettings } = await resolveModelForAgent()
+  const [{ model, modelSettings }, tools] = await Promise.all([
+    resolveModelForAgent({ channel }),
+    withToolSearch([...parentTools, ...subagentTools], { channel, deferredNames: DEFERRED_TOOL_NAMES }),
+  ])
 
   return new Agent({
     name: 'Soporti',
     model,
     instructions: parts.join('\n\n'),
-    tools: [...parentTools, ...subagentTools],
+    tools,
     modelSettings,
   })
 }

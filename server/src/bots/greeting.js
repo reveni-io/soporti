@@ -1,6 +1,7 @@
 import { Agent, run } from '@openai/agents'
 import { resolveModelForAgent } from '../llm/model.js'
 import { BOT_GREETING_TURN, buildBotGreetingPrompt } from '../agent/system-prompt.js'
+import { LLM_CHANNEL_BOTS } from '../constants.js'
 
 const GREETING_TURNS = 1
 
@@ -9,7 +10,7 @@ function fallbackGreeting(name) {
 }
 
 async function writeGreeting(bot) {
-  const { model, modelSettings } = await resolveModelForAgent()
+  const { model, modelSettings } = await resolveModelForAgent({ channel: LLM_CHANNEL_BOTS })
   const agent = new Agent({ name: bot.name, model, instructions: buildBotGreetingPrompt(bot), modelSettings })
   const result = await run(agent, BOT_GREETING_TURN, { maxTurns: GREETING_TURNS })
 

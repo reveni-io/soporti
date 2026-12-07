@@ -1,13 +1,12 @@
-import { buildAttachmentsPrompt, buildSimilarCasesPrompt, buildQuestionPrompt } from './system-prompt.js'
+import { buildAttachmentsPrompt, buildQuestionPrompt } from './system-prompt.js'
 import { PROMPT_SECTION_SEPARATOR } from '../constants.js'
 
-export function buildUserTurn(message, { similarCases = [], commands = [], attachments = [] } = {}) {
-  const casesPrompt = buildSimilarCasesPrompt(similarCases)
+export function buildUserTurn(message, { commands = [], attachments = [] } = {}) {
   const attachmentsPrompt = buildAttachmentsPrompt(attachments)
   const prefix = commands.map(name => `/${name}`).join(' ')
   const question = prefix ? `${prefix} ${message}` : message
 
-  if (!casesPrompt && !attachmentsPrompt) return question
+  if (!attachmentsPrompt) return question
 
-  return [casesPrompt, attachmentsPrompt, buildQuestionPrompt(question)].filter(Boolean).join(PROMPT_SECTION_SEPARATOR)
+  return [attachmentsPrompt, buildQuestionPrompt(question)].join(PROMPT_SECTION_SEPARATOR)
 }

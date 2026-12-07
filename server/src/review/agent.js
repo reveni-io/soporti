@@ -31,6 +31,7 @@ import {
 import { resolveModelForAgent } from '../llm/model.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import {
+  LLM_CHANNEL_REVIEW,
   DEFAULT_CONTEXT_LINES,
   DEFAULT_FILE_LINES,
   DEFAULT_FIND_RESULTS,
@@ -287,7 +288,9 @@ export async function runReviewAgent({
   signal,
   logger = console,
 }) {
-  const { model, modelSettings, finalAnswerModelSettings } = await resolveModelForAgent()
+  const { model, modelSettings, finalAnswerModelSettings } = await resolveModelForAgent({
+    channel: LLM_CHANNEL_REVIEW,
+  })
   const agent = new Agent({ name, model, instructions, tools, outputType, modelSettings })
   const input = `${sharedContext.text}\n\n${task}`
   let wrappedUp = false

@@ -5,14 +5,12 @@ vi.mock('@openai/agents', () => ({
   withTrace: vi.fn((_name, runAgent) => runAgent()),
 }))
 vi.mock('../agent/assistant.js', () => ({ createAgent: vi.fn() }))
-vi.mock('../knowledge/client.js', () => ({ searchSimilarCases: vi.fn() }))
 vi.mock('../db/users.js', () => ({ getCustomInstructions: vi.fn() }))
 vi.mock('../db/skills.js', () => ({ getSkillsByIds: vi.fn() }))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 
 const { run } = await import('@openai/agents')
 const { createAgent } = await import('../agent/assistant.js')
-const { searchSimilarCases } = await import('../knowledge/client.js')
 const { getCustomInstructions } = await import('../db/users.js')
 const { getSkillsByIds } = await import('../db/skills.js')
 const { recordAgentRun } = await import('../db/agent-runs.js')
@@ -72,7 +70,6 @@ function toolOutput(callId = 'call-1') {
 beforeEach(() => {
   vi.clearAllMocks()
   createAgent.mockResolvedValue({ name: 'agent' })
-  searchSimilarCases.mockResolvedValue([])
   getCustomInstructions.mockResolvedValue('Be brief.')
   getSkillsByIds.mockResolvedValue([])
   run.mockResolvedValue(makeStream([textDelta('The answer.')]))
@@ -140,23 +137,15 @@ describe('executeAskSoporti', () => {
       delegated: true,
       onNestedToolCall: expect.any(Function),
       onNestedUsage: expect.any(Function),
+      channel: 'mcp',
     })
   })
 
-  it('sends the similar cases in the user turn, ahead of the question', async () => {
-    searchSimilarCases.mockResolvedValue([{ question: 'Why did it fail?', answer: 'The card expired.' }])
-
+  it('sends the question as the user turn, unchanged', async () => {
     await executeAskSoporti(askArgs({ question: 'What failed?' }))
 
     const [, input] = run.mock.calls[0]
-    expect(input).toContain('The card expired.')
-    expect(input.endsWith('What failed?')).toBe(true)
-  })
-
-  it('looks for no similar cases when continuing an existing thread', async () => {
-    await executeAskSoporti(askArgs({ conversation: makeConversation({ isNewConversation: false }) }))
-
-    expect(searchSimilarCases).not.toHaveBeenCalled()
+    expect(input).toBe('What failed?')
   })
 
   it('runs without custom instructions when they cannot be loaded', async () => {
@@ -172,6 +161,7 @@ describe('executeAskSoporti', () => {
       delegated: true,
       onNestedToolCall: expect.any(Function),
       onNestedUsage: expect.any(Function),
+      channel: 'mcp',
     })
   })
 
@@ -188,6 +178,7 @@ describe('executeAskSoporti', () => {
       delegated: true,
       onNestedToolCall: expect.any(Function),
       onNestedUsage: expect.any(Function),
+      channel: 'mcp',
     })
   })
 

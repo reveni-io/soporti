@@ -108,6 +108,7 @@ describe('runBotRoutine', () => {
     expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn).toHaveBeenCalledWith('bot-conversation', {
       lastResponseId: null,
+      channel: 'bots',
       session: SESSION,
       unpersistedItems: [
         {
@@ -185,6 +186,7 @@ describe('runBotRoutine', () => {
     expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn).toHaveBeenCalledWith('bot-conversation', {
       lastResponseId: null,
+      channel: 'bots',
       session: SESSION,
       unpersistedItems: [],
       uiMessages: [

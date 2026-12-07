@@ -12,10 +12,10 @@ const createAnthropic = vi.fn(opts => {
   anthropicFactory(opts)
   return modelId => ({ ...innerModel, modelId })
 })
-vi.mock('@ai-sdk/anthropic', () => ({ createAnthropic }))
+vi.mock('@ai-sdk/anthropic', async importOriginal => ({ ...(await importOriginal()), createAnthropic }))
 
 const aisdk = vi.fn(rawModel => ({ wrapped: rawModel }))
-vi.mock('@openai/agents-extensions/ai-sdk', () => ({ aisdk }))
+vi.mock('@openai/agents-extensions/ai-sdk', async importOriginal => ({ ...(await importOriginal()), aisdk }))
 
 const getAnthropicApiKey = vi.fn()
 const getAnthropicModel = vi.fn()
@@ -406,6 +406,36 @@ describe('retryPolicy', () => {
 describe('finalAnswerSettings', () => {
   it('leaves the tool choice alone, because the ai-sdk adapter drops every tool definition for none', () => {
     expect(provider.finalAnswerSettings()).toEqual({})
+  })
+})
+
+describe('withToolSearch', () => {
+  const DEFERRED = new Set(['get_sentry_issue'])
+
+  it('defers the named tools through the anthropic provider options and keeps the rest loaded', () => {
+    const sentry = { type: 'function', name: 'get_sentry_issue', providerData: { cacheHint: true } }
+    const readFile = { type: 'function', name: 'read_file' }
+
+    const [deferred, loaded] = provider.withToolSearch([sentry, readFile], { deferredNames: DEFERRED })
+
+    expect(deferred).toEqual({
+      type: 'function',
+      name: 'get_sentry_issue',
+      providerData: { cacheHint: true, anthropic: { deferLoading: true } },
+    })
+    expect(sentry.providerData).toEqual({ cacheHint: true })
+    expect(loaded).toBe(readFile)
+  })
+
+  it('adds the bm25 tool search as a server tool the model can call', () => {
+    const tools = provider.withToolSearch([{ type: 'function', name: 'get_sentry_issue' }], { deferredNames: DEFERRED })
+
+    expect(tools).toHaveLength(2)
+    expect(tools[1]).toMatchObject({
+      type: 'hosted_tool',
+      name: 'tool_search',
+      providerData: { aiSdkProviderTool: { id: 'anthropic.tool_search_bm25_20251119' } },
+    })
   })
 })
 

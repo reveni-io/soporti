@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let registeredEventHandlers = {}
-let registeredActionHandlers = {}
 let registeredCommandHandlers = {}
 let _mockAppInstance = null
 
@@ -14,9 +13,6 @@ vi.mock('@slack/bolt', () => ({
       }
       event(name, handler) {
         registeredEventHandlers[name] = handler
-      }
-      action(name, handler) {
-        registeredActionHandlers[name] = handler
       }
       command(name, handler) {
         registeredCommandHandlers[name] = handler
@@ -58,15 +54,6 @@ vi.mock('./auto-diagnose-poller.js', () => ({
   stopAutoDiagnose: vi.fn(),
 }))
 
-vi.mock('../knowledge/feedback.js', () => ({
-  storePendingFeedback: vi.fn(() => 'feedback-1'),
-  processFeedback: vi.fn(),
-}))
-
-vi.mock('../knowledge/client.js', () => ({
-  isKnowledgeBaseConfigured: vi.fn(async () => true),
-}))
-
 vi.mock('../llm/model.js', () => ({
   isConfigured: vi.fn(async () => true),
 }))
@@ -82,7 +69,6 @@ vi.mock('../db/users.js', () => ({
 }))
 
 const { processMessage } = await import('./handler.js')
-const { isKnowledgeBaseConfigured } = await import('../knowledge/client.js')
 const { isConfigured } = await import('../llm/model.js')
 
 function buildMockStreamer() {
@@ -138,7 +124,6 @@ function buildMockConversationStore() {
       conversationId: 'conv-1',
       session: { id: 'sess-1' },
       previousResponseId: undefined,
-      isNewConversation: true,
     })),
     saveTurn: vi.fn(async () => {}),
   }
@@ -151,7 +136,6 @@ describe('Slack bot', () => {
     vi.clearAllMocks()
     vi.resetModules()
     registeredEventHandlers = {}
-    registeredActionHandlers = {}
     registeredCommandHandlers = {}
     _mockAppInstance = null
     slackSettingsState.current = { botToken: 'xoxb-test', appToken: 'xapp-test', signingSecret: 'secret' }
@@ -353,13 +337,12 @@ describe('Slack bot', () => {
       await startSlackBot(conversationStore)
     })
 
-    it('runs the agent and asks whether the answer helped', async () => {
-      processMessage.mockResolvedValue({ text: 'Agent response' })
+    it('runs the agent on the thread conversation and saves the turn on the chat channel', async () => {
+      processMessage.mockResolvedValue({ text: 'Agent response', lastResponseId: 'resp-1', unpersistedItems: [] })
       conversationStore.resolveSlack.mockResolvedValue({
         conversationId: 'conv-1',
         session: { id: 'sess-1' },
         previousResponseId: undefined,
-        isNewConversation: false,
       })
 
       await registeredEventHandlers['app_mention']({
@@ -373,22 +356,16 @@ describe('Slack bot', () => {
           message: 'test question',
           selectedSources: ['yolo'],
           profile: 'support',
-          isNewConversation: false,
+          conversationId: 'conv-1',
         })
       )
-      expect(mockClient.chat.postMessage).toHaveBeenCalledWith(expect.objectContaining({ text: 'Was this helpful?' }))
-    })
-
-    it('omits the feedback prompt when the knowledge base is not configured', async () => {
-      isKnowledgeBaseConfigured.mockResolvedValueOnce(false)
-      processMessage.mockResolvedValue({ text: 'Agent response' })
-
-      await registeredEventHandlers['app_mention']({
-        event: { text: '<@U123BOT> test question', ts: 'ev-ts', channel: 'C123' },
-        client: mockClient,
-        context: { teamId: 'T123' },
+      expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+      expect(conversationStore.saveTurn).toHaveBeenCalledWith('conv-1', {
+        lastResponseId: 'resp-1',
+        session: { id: 'sess-1' },
+        unpersistedItems: [],
+        channel: 'chat',
       })
-
       expect(mockClient.chat.postMessage).not.toHaveBeenCalledWith(
         expect.objectContaining({ text: 'Was this helpful?' })
       )
@@ -854,51 +831,6 @@ describe('Slack bot', () => {
           task_display_mode: 'timeline',
         })
       )
-    })
-  })
-
-  describe('feedback handlers', () => {
-    let mockClient
-
-    beforeEach(async () => {
-      mockClient = buildMockClient()
-      await startSlackBot(buildMockConversationStore())
-    })
-
-    it('updates message with positive feedback when feedback is saved', async () => {
-      const { processFeedback } = await import('../knowledge/feedback.js')
-      processFeedback.mockResolvedValue({ saved: true })
-
-      await registeredActionHandlers['feedback_positive']({
-        action: { value: 'feedback-1' },
-        body: { channel: { id: 'C123' }, message: { ts: 'msg-ts' } },
-        client: mockClient,
-        ack: vi.fn(),
-      })
-
-      expect(mockClient.chat.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ts: 'msg-ts',
-          text: expect.stringContaining('saved for future reference'),
-        })
-      )
-    })
-
-    it('logs error when processFeedback throws', async () => {
-      const { processFeedback } = await import('../knowledge/feedback.js')
-      processFeedback.mockRejectedValue(new Error('bad feedback store'))
-
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      await registeredActionHandlers['feedback_negative']({
-        action: { value: 'feedback-1' },
-        body: { channel: { id: 'C123' }, message: { ts: 'msg-ts' } },
-        client: mockClient,
-        ack: vi.fn(),
-      })
-
-      expect(consoleSpy).toHaveBeenCalledWith('[slack] Feedback error:', expect.any(Error))
-      consoleSpy.mockRestore()
     })
   })
 

@@ -45,11 +45,10 @@ const getAnthropicModel = vi.fn()
 const setAnthropicModel = vi.fn()
 const getReasoningEffort = vi.fn()
 const setReasoningEffort = vi.fn()
-const getKnowledgeOwnApiKey = vi.fn()
-const getKnowledgeApiKey = vi.fn()
-const setKnowledgeApiKey = vi.fn()
-const getVectorStoreId = vi.fn()
-const setVectorStoreId = vi.fn()
+const getChannelSelection = vi.fn()
+const setChannelProvider = vi.fn()
+const setChannelModel = vi.fn()
+const isChannelConfigured = vi.fn()
 
 const getAuthMethods = vi.fn()
 const setAuthMethods = vi.fn()
@@ -114,8 +113,6 @@ const getSlackSigningSecret = vi.fn()
 const setSlackSigningSecret = vi.fn()
 const restartSlackBot = vi.fn(async () => null)
 
-const clearStatsCache = vi.fn()
-
 const listSubagents = vi.fn()
 const createSubagent = vi.fn()
 const updateSubagent = vi.fn()
@@ -157,7 +154,6 @@ const INTEGRATION_CHECK_MOCKS = [
   isSlackConfigured,
 ]
 
-vi.mock('./stats.js', () => ({ clearStatsCache, default: {} }))
 vi.mock('../auth/setup-code.js', () => ({ verifySetupCode, announceSetupCode }))
 vi.mock('../auth/allowed-domains.js', () => ({ getAllowedDomains, setAllowedDomains }))
 vi.mock('../auth/auth-methods.js', () => ({ getAuthMethods, setAuthMethods }))
@@ -270,7 +266,11 @@ vi.mock('../llm/settings.js', () => ({
   setAnthropicModel,
   getReasoningEffort,
   setReasoningEffort,
+  getChannelSelection,
+  setChannelProvider,
+  setChannelModel,
 }))
+vi.mock('../llm/model.js', () => ({ isChannelConfigured }))
 vi.mock('../llm/registry.js', () => ({
   DEFAULT_PROVIDER: 'openai',
   isKnownProvider: id => id === 'openai' || id === 'anthropic',
@@ -278,13 +278,6 @@ vi.mock('../llm/registry.js', () => ({
     { id: 'openai', label: 'OpenAI' },
     { id: 'anthropic', label: 'Anthropic' },
   ],
-}))
-vi.mock('../knowledge/settings.js', () => ({
-  getOwnApiKey: getKnowledgeOwnApiKey,
-  getKnowledgeApiKey,
-  setKnowledgeApiKey,
-  getVectorStoreId,
-  setVectorStoreId,
 }))
 vi.mock('../db/users.js', () => ({
   countAdmins,
@@ -477,12 +470,12 @@ beforeEach(() => {
   setAnthropicModel.mockReset()
   getReasoningEffort.mockReset()
   setReasoningEffort.mockReset()
-  getKnowledgeOwnApiKey.mockReset()
-  getKnowledgeApiKey.mockReset()
-  setKnowledgeApiKey.mockReset()
-  getVectorStoreId.mockReset()
-  setVectorStoreId.mockReset()
-  clearStatsCache.mockReset()
+  getChannelSelection.mockReset()
+  getChannelSelection.mockResolvedValue({ provider: null, model: null })
+  setChannelProvider.mockReset()
+  setChannelModel.mockReset()
+  isChannelConfigured.mockReset()
+  isChannelConfigured.mockResolvedValue(true)
   listSubagents.mockReset().mockResolvedValue([])
   createSubagent.mockReset()
   updateSubagent.mockReset()
@@ -2296,6 +2289,12 @@ describe('GET /api/admin/config/llm', () => {
       anthropicModel: 'claude-opus-5',
       reasoningEffort: 'low',
       reasoningEffortLevels: ['low', 'medium', 'high'],
+      channels: [
+        { id: 'chat', provider: '', model: '', configured: true },
+        { id: 'bots', provider: '', model: '', configured: true },
+        { id: 'mcp', provider: '', model: '', configured: true },
+        { id: 'review', provider: '', model: '', configured: true },
+      ],
     })
     expect(JSON.stringify(res.body)).not.toContain('secret')
   })
@@ -2358,6 +2357,108 @@ describe('PUT /api/admin/config/llm/provider', () => {
   })
 })
 
+describe('GET /api/admin/config/llm channels', () => {
+  it('reports each channel override and whether it can run', async () => {
+    getChannelSelection.mockImplementation(async channel =>
+      channel === 'bots' ? { provider: 'anthropic', model: 'claude-haiku-5-5' } : { provider: null, model: null }
+    )
+    isChannelConfigured.mockImplementation(async channel => channel !== 'review')
+
+    const res = await request(app).get('/api/admin/config/llm')
+
+    expect(res.body.channels).toEqual([
+      { id: 'chat', provider: '', model: '', configured: true },
+      { id: 'bots', provider: 'anthropic', model: 'claude-haiku-5-5', configured: true },
+      { id: 'mcp', provider: '', model: '', configured: true },
+      { id: 'review', provider: '', model: '', configured: false },
+    ])
+  })
+
+  it('reports a stored provider that is no longer registered as following the active one', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'gemini', model: null })
+
+    const res = await request(app).get('/api/admin/config/llm')
+
+    expect(res.body.channels.every(channel => channel.provider === '')).toBe(true)
+  })
+})
+
+describe('PUT /api/admin/config/llm/channels/:channel/provider', () => {
+  it('saves a supported provider for the channel', async () => {
+    const res = await request(app).put('/api/admin/config/llm/channels/bots/provider').send({ provider: 'anthropic' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ provider: 'anthropic', configured: true })
+    expect(setChannelProvider).toHaveBeenCalledTimes(1)
+    expect(setChannelProvider).toHaveBeenCalledWith('bots', 'anthropic')
+    expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+  })
+
+  it('clears the override with an empty string', async () => {
+    isChannelConfigured.mockResolvedValue(false)
+
+    const res = await request(app).put('/api/admin/config/llm/channels/mcp/provider').send({ provider: '' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ provider: '', configured: false })
+    expect(setChannelProvider).toHaveBeenCalledWith('mcp', '')
+  })
+
+  it('rejects an unsupported provider', async () => {
+    for (const provider of ['gemini', 42, undefined]) {
+      const res = await request(app).put('/api/admin/config/llm/channels/chat/provider').send({ provider })
+
+      expect(res.status).toBe(400)
+    }
+    expect(setChannelProvider).not.toHaveBeenCalled()
+  })
+
+  it('returns a 404 for an unknown channel', async () => {
+    const res = await request(app).put('/api/admin/config/llm/channels/video/provider').send({ provider: 'openai' })
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'LLM channel not found.' })
+    expect(setChannelProvider).not.toHaveBeenCalled()
+  })
+
+  it('returns a 500 without leaking the error when the write fails', async () => {
+    setChannelProvider.mockRejectedValue(new Error('connection refused to db-primary'))
+
+    const res = await request(app).put('/api/admin/config/llm/channels/chat/provider').send({ provider: 'openai' })
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to save the channel provider.' })
+  })
+})
+
+describe('PUT /api/admin/config/llm/channels/:channel/model', () => {
+  it('saves a trimmed model id for the channel', async () => {
+    const res = await request(app)
+      .put('/api/admin/config/llm/channels/review/model')
+      .send({ model: '  claude-haiku-5-5  ' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ model: 'claude-haiku-5-5', configured: true })
+    expect(setChannelModel).toHaveBeenCalledTimes(1)
+    expect(setChannelModel).toHaveBeenCalledWith('review', 'claude-haiku-5-5')
+  })
+
+  it('clears the model with an empty string', async () => {
+    const res = await request(app).put('/api/admin/config/llm/channels/chat/model').send({ model: '' })
+
+    expect(res.status).toBe(200)
+    expect(setChannelModel).toHaveBeenCalledWith('chat', '')
+  })
+
+  it('rejects a model id that is not a single token', async () => {
+    expect((await request(app).put('/api/admin/config/llm/channels/chat/model').send({ model: 'a b' })).status).toBe(
+      400
+    )
+    expect((await request(app).put('/api/admin/config/llm/channels/chat/model').send({})).status).toBe(400)
+    expect(setChannelModel).not.toHaveBeenCalled()
+  })
+})
+
 describe('PUT /api/admin/config/llm/reasoning-effort', () => {
   it('saves a supported effort level', async () => {
     const res = await request(app).put('/api/admin/config/llm/reasoning-effort').send({ effort: 'high' })
@@ -2393,7 +2494,6 @@ describe('PUT /api/admin/config/openai/api-key', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ apiKeyConfigured: true })
     expect(setOpenAIApiKey).toHaveBeenCalledWith('sk-new')
-    expect(clearStatsCache).toHaveBeenCalled()
   })
 
   it('clears the key with an empty string', async () => {
@@ -2480,91 +2580,6 @@ describe('PUT /api/admin/config/anthropic/model', () => {
       (await request(app).put('/api/admin/config/anthropic/model').send({ model: 'claude opus with spaces' })).status
     ).toBe(400)
     expect(setAnthropicModel).not.toHaveBeenCalled()
-  })
-})
-
-describe('GET /api/admin/config/knowledge', () => {
-  it('reports the vector store and whether a dedicated key is set, never the key itself', async () => {
-    getKnowledgeOwnApiKey.mockResolvedValue('sk-knowledge-secret')
-    getKnowledgeApiKey.mockResolvedValue('sk-knowledge-secret')
-    getVectorStoreId.mockResolvedValue('vs_123')
-
-    const res = await request(app).get('/api/admin/config/knowledge')
-
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ apiKeyConfigured: true, keyAvailable: true, vectorStoreId: 'vs_123' })
-    expect(JSON.stringify(res.body)).not.toContain('sk-knowledge-secret')
-  })
-
-  it('reports a key is available through the provider key alone', async () => {
-    getKnowledgeOwnApiKey.mockResolvedValue(null)
-    getKnowledgeApiKey.mockResolvedValue('sk-from-llm-section')
-    getVectorStoreId.mockResolvedValue('vs_123')
-
-    const res = await request(app).get('/api/admin/config/knowledge')
-
-    expect(res.body).toEqual({ apiKeyConfigured: false, keyAvailable: true, vectorStoreId: 'vs_123' })
-  })
-
-  it('reports no key available when neither a dedicated nor a provider key is set', async () => {
-    getKnowledgeOwnApiKey.mockResolvedValue(null)
-    getKnowledgeApiKey.mockResolvedValue(null)
-    getVectorStoreId.mockResolvedValue('vs_123')
-
-    const res = await request(app).get('/api/admin/config/knowledge')
-
-    expect(res.body).toEqual({ apiKeyConfigured: false, keyAvailable: false, vectorStoreId: 'vs_123' })
-  })
-})
-
-describe('PUT /api/admin/config/knowledge/api-key', () => {
-  it('saves a trimmed key and busts the stats cache', async () => {
-    getKnowledgeApiKey.mockResolvedValue('sk-knowledge')
-
-    const res = await request(app).put('/api/admin/config/knowledge/api-key').send({ apiKey: '  sk-knowledge  ' })
-
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ apiKeyConfigured: true, keyAvailable: true })
-    expect(setKnowledgeApiKey).toHaveBeenCalledWith('sk-knowledge')
-    expect(clearStatsCache).toHaveBeenCalled()
-  })
-
-  it('clears the key with an empty string so it falls back to the provider key', async () => {
-    getKnowledgeApiKey.mockResolvedValue('sk-from-llm-section')
-
-    const res = await request(app).put('/api/admin/config/knowledge/api-key').send({ apiKey: '' })
-
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ apiKeyConfigured: false, keyAvailable: true })
-    expect(setKnowledgeApiKey).toHaveBeenCalledWith('')
-  })
-})
-
-describe('PUT /api/admin/config/knowledge/vector-store', () => {
-  it('saves a trimmed vector store id', async () => {
-    const res = await request(app).put('/api/admin/config/knowledge/vector-store').send({ vectorStoreId: '  vs_new  ' })
-
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ vectorStoreId: 'vs_new' })
-    expect(setVectorStoreId).toHaveBeenCalledWith('vs_new')
-    expect(clearStatsCache).toHaveBeenCalled()
-  })
-
-  it('clears the vector store with an empty string', async () => {
-    const res = await request(app).put('/api/admin/config/knowledge/vector-store').send({ vectorStoreId: '' })
-
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ vectorStoreId: '' })
-    expect(setVectorStoreId).toHaveBeenCalledWith('')
-  })
-
-  it('rejects non-strings and id-shaped garbage', async () => {
-    expect((await request(app).put('/api/admin/config/knowledge/vector-store').send({})).status).toBe(400)
-    expect(
-      (await request(app).put('/api/admin/config/knowledge/vector-store').send({ vectorStoreId: 'vs with spaces' }))
-        .status
-    ).toBe(400)
-    expect(setVectorStoreId).not.toHaveBeenCalled()
   })
 })
 

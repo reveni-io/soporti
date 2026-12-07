@@ -111,6 +111,7 @@ describe('bots routes', () => {
       expect(store.saveTurn).toHaveBeenCalledTimes(1)
       expect(store.saveTurn).toHaveBeenCalledWith('bot-conversation', {
         lastResponseId: null,
+        channel: 'bots',
         session: SESSION,
         unpersistedItems: [
           { type: 'message', role: 'user', content: '(You were just created. Introduce yourself.)' },

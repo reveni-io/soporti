@@ -198,10 +198,6 @@ export function getSharedConversation(shareId) {
   return request(`/api/share/${shareId}`, { errorMessage: 'not_found' })
 }
 
-export function sendFeedback(token, feedbackId, useful) {
-  return request('/api/feedback', { method: 'POST', token, body: { feedbackId, useful } })
-}
-
 export function renderMermaid(token, chart) {
   return request('/api/mermaid/render', { method: 'POST', token, body: { chart } })
 }
@@ -540,6 +536,24 @@ export function saveLlmProvider(token, provider) {
   })
 }
 
+export function saveLlmChannelProvider(token, channel, provider) {
+  return request(`/api/admin/config/llm/channels/${channel}/provider`, {
+    method: 'PUT',
+    token,
+    body: { provider },
+    errorMessage: 'Failed to save the channel provider',
+  })
+}
+
+export function saveLlmChannelModel(token, channel, model) {
+  return request(`/api/admin/config/llm/channels/${channel}/model`, {
+    method: 'PUT',
+    token,
+    body: { model },
+    errorMessage: 'Failed to save the channel model',
+  })
+}
+
 export function saveOpenAIApiKey(token, apiKey) {
   return request('/api/admin/config/openai/api-key', {
     method: 'PUT',
@@ -745,28 +759,6 @@ export function deleteSubagent(token, id) {
     method: 'DELETE',
     token,
     errorMessage: 'Failed to delete the subagent',
-  })
-}
-
-export function getKnowledgeConfig(token) {
-  return request('/api/admin/config/knowledge', { token, errorMessage: 'Failed to load the knowledge base settings' })
-}
-
-export function saveKnowledgeApiKey(token, apiKey) {
-  return request('/api/admin/config/knowledge/api-key', {
-    method: 'PUT',
-    token,
-    body: { apiKey },
-    errorMessage: 'Failed to save the API key',
-  })
-}
-
-export function saveKnowledgeVectorStore(token, vectorStoreId) {
-  return request('/api/admin/config/knowledge/vector-store', {
-    method: 'PUT',
-    token,
-    body: { vectorStoreId },
-    errorMessage: 'Failed to save the vector store id',
   })
 }
 

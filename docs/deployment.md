@@ -48,7 +48,9 @@ Platform and Render — see [One-click deploys](#one-click-deploys) below.
 
 `/admin` → **LLM** selects which provider the assistant and the PR-review agents
 run on. Both providers' credentials are stored side by side, so switching back is
-just re-selecting the other one — nothing is cleared.
+just re-selecting the other one — nothing is cleared. Under **Model per channel**,
+the chat, bots and routines, MCP and PR review can each run on a provider and
+model of their own; a channel left empty follows the active provider.
 
 |                          | OpenAI                                       | Anthropic                                        |
 | ------------------------ | -------------------------------------------- | ------------------------------------------------ |
@@ -58,12 +60,8 @@ just re-selecting the other one — nothing is cleared.
 | Context compaction       | Yes, via the Responses compaction session     | Old tool results cleared server-side past 600K input tokens (history kept intact) |
 | Transient-error retries  | The `openai` client retries                   | The agent runner retries (429/5xx and network)    |
 
-Two consequences worth knowing before switching:
+One consequence worth knowing before switching:
 
-- **The knowledge base stays on OpenAI.** It is built on OpenAI Vector Stores,
-  which Anthropic has no equivalent for. Under Anthropic, set a dedicated OpenAI
-  key in `/admin` → **Knowledge base**; leave it empty and it reuses the OpenAI
-  key from the LLM section.
 - **Conversations created before this version resume with a one-turn model
   transcript under Anthropic.** While OpenAI held the conversation server-side
   the app only persisted the first turn locally, so there is nothing else to

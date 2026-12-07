@@ -34,6 +34,7 @@ function toolList(names = AVAILABLE_TOOL_NAMES) {
 vi.mock('./tools.js', () => ({
   allTools: REPO_TOOLS.map(name => ({ name })),
   REPO_TOOL_NAMES: new Set(REPO_TOOLS),
+  DEFERRED_TOOL_NAMES: new Set(['get_sentry_issue', 'search_notion_pages']),
   buildAgentTools: vi.fn(() => toolList()),
   selectToolsByName: (tools, names) => tools.filter(candidate => (names ?? []).includes(candidate.name)),
   restrictToolsByName: (tools, names) =>
@@ -49,8 +50,10 @@ const mockResolveModel = vi.fn(async () => ({
 }))
 const mockIsConfigured = vi.fn(async () => true)
 const mockIsProviderConfigured = vi.fn(async () => true)
+const mockWithToolSearch = vi.fn(async tools => tools)
 vi.mock('../llm/model.js', () => ({
   resolveModelForAgent: (...a) => mockResolveModel(...a),
+  withToolSearch: (...a) => mockWithToolSearch(...a),
   isConfigured: (...a) => mockIsConfigured(...a),
   isProviderConfigured: (...a) => mockIsProviderConfigured(...a),
 }))
@@ -149,6 +152,7 @@ describe('createAgent', () => {
     listEnabledSubagents.mockReset().mockResolvedValue([])
     mockIsConfigured.mockReset().mockResolvedValue(true)
     mockIsProviderConfigured.mockReset().mockResolvedValue(true)
+    mockWithToolSearch.mockReset().mockImplementation(async tools => tools)
     mockResolveModel.mockReset().mockResolvedValue({
       provider: 'openai',
       modelId: 'gpt-4o',
@@ -217,6 +221,33 @@ describe('createAgent', () => {
     const agent = await createAgent([], 'support')
     expect(agent.name).toBe('Soporti')
     expect(agent.model).toBe('gpt-4o')
+  })
+
+  it('resolves the model and the tool search for the channel it runs on', async () => {
+    await createAgent([], 'support', { channel: 'bots' })
+
+    expect(mockResolveModel).toHaveBeenCalledTimes(1)
+    expect(mockResolveModel).toHaveBeenCalledWith({ channel: 'bots' })
+    expect(mockWithToolSearch).toHaveBeenCalledTimes(1)
+    expect(mockWithToolSearch).toHaveBeenCalledWith(expect.any(Array), {
+      channel: 'bots',
+      deferredNames: new Set(['get_sentry_issue', 'search_notion_pages']),
+    })
+  })
+
+  it('runs on the active provider when no channel is given', async () => {
+    await createAgent([], 'support')
+
+    expect(mockResolveModel).toHaveBeenCalledWith({ channel: null })
+  })
+
+  it('hands the agent the tools the provider prepared for tool search', async () => {
+    const searchable = [{ name: 'list_repos' }, { name: 'tool_search' }]
+    mockWithToolSearch.mockResolvedValue(searchable)
+
+    const agent = await createAgent([], 'support')
+
+    expect(agent.tools).toBe(searchable)
   })
 
   it('passes the settings resolved by the llm layer straight to the agent', async () => {

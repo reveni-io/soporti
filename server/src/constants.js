@@ -129,6 +129,12 @@ export const DEFAULT_REASONING_EFFORT = 'medium'
 export const EXTENDED_REASONING_EFFORT_LEVELS = [...REASONING_EFFORT_LEVELS, 'xhigh', 'max']
 export const DEFAULT_VIDEO_REASONING_EFFORT = 'max'
 
+export const LLM_CHANNEL_CHAT = 'chat'
+export const LLM_CHANNEL_BOTS = 'bots'
+export const LLM_CHANNEL_MCP = 'mcp'
+export const LLM_CHANNEL_REVIEW = 'review'
+export const LLM_CHANNELS = [LLM_CHANNEL_CHAT, LLM_CHANNEL_BOTS, LLM_CHANNEL_MCP, LLM_CHANNEL_REVIEW]
+
 export const VIDEO_STAGE_DRAFTING = 'drafting'
 export const VIDEO_STAGE_STORYBOARD = 'storyboard'
 export const VIDEO_STAGE_PRODUCTION = 'production'

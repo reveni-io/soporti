@@ -338,26 +338,6 @@ describe('useChat', () => {
     expect(parts.some(p => p.type === 'error' && p.content === 'Something went wrong')).toBe(true)
   })
 
-  it('tags the answer with the feedback id the stream announces', async () => {
-    global.fetch = vi
-      .fn()
-      .mockResolvedValue(
-        createSSEResponse([
-          { type: 'session_id', sessionId: 'sess-1' },
-          { type: 'feedback_id', feedbackId: 42 },
-          { type: 'done' },
-        ])
-      )
-
-    const { result } = renderHook(() => useChat('token', vi.fn()))
-
-    await act(async () => {
-      await result.current.sendMessage('hi', { selectedSources: [], profile: 'support' })
-    })
-
-    expect(result.current.messages[1].feedbackId).toBe(42)
-  })
-
   it('calls onAuthError on 401 response', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,

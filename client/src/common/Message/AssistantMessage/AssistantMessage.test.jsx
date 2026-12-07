@@ -13,10 +13,6 @@ afterEach(() => {
   useClipboard(REAL_CLIPBOARD)
 })
 
-vi.mock('../../FeedbackButtons/FeedbackButtons.jsx', () => ({
-  default: ({ feedbackId }) => <div data-testid="feedback">{feedbackId}</div>,
-}))
-
 describe('AssistantMessage', () => {
   it('shows a typing indicator while there is nothing to render yet', () => {
     const { container } = render(<AssistantMessage message={{ parts: [] }} isStreaming />)
@@ -156,22 +152,6 @@ describe('AssistantMessage', () => {
     )
 
     expect(container.querySelector('.message__bubble').textContent).toBe('')
-  })
-
-  it('offers feedback only once the answer is complete', () => {
-    const message = { parts: [{ type: 'text', content: 'done' }], feedbackId: 'fb-1' }
-    const { rerender } = render(<AssistantMessage message={message} isStreaming token="tok" />)
-    expect(screen.queryByTestId('feedback')).not.toBeInTheDocument()
-
-    rerender(<AssistantMessage message={message} isStreaming={false} token="tok" />)
-
-    expect(screen.getByTestId('feedback').textContent).toBe('fb-1')
-  })
-
-  it('offers no feedback without a feedback id', () => {
-    render(<AssistantMessage message={{ parts: [{ type: 'text', content: 'done' }] }} isStreaming={false} />)
-
-    expect(screen.queryByTestId('feedback')).not.toBeInTheDocument()
   })
 
   it('copies every text part of the answer, in order, as markdown', async () => {

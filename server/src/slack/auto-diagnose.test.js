@@ -9,10 +9,6 @@ vi.mock('../agent/assistant.js', () => ({
   createAgent: vi.fn(() => ({ name: 'agent' })),
 }))
 
-vi.mock('../knowledge/client.js', () => ({
-  searchSimilarCases: vi.fn(async () => []),
-}))
-
 vi.mock('../config.js', () => ({
   default: {
     agent: { maxIterations: 7 },
@@ -24,7 +20,6 @@ vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 
 import { run } from '@openai/agents'
 import { createAgent } from '../agent/assistant.js'
-import { searchSimilarCases } from '../knowledge/client.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { diagnoseTicket } from './auto-diagnose.js'
 
@@ -43,23 +38,10 @@ describe('diagnoseTicket', () => {
     })
   })
 
-  it('sends the similar cases in the user turn, ahead of the ticket', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why is it broken?', answer: 'A stale cache.' }])
-
-    await diagnoseTicket(TICKET)
-
-    const [, input] = run.mock.calls[0]
-    expect(input).toContain('A stale cache.')
-    expect(input.indexOf('A stale cache.')).toBeLessThan(input.indexOf('roto'))
-  })
-
-  it('keeps the similar cases alongside the ticket text when there are screenshots', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why is it broken?', answer: 'A stale cache.' }])
-
+  it('keeps the ticket text alongside the screenshots', async () => {
     await diagnoseTicket(TICKET, { images: ['data:image/png;base64,AQID'] })
 
     const [, input] = run.mock.calls[0]
-    expect(input[0].content[0].text).toContain('A stale cache.')
     expect(input[0].content[0].text).toContain('roto')
   })
 
@@ -83,12 +65,6 @@ describe('diagnoseTicket', () => {
     const out = await diagnoseTicket(TICKET)
     expect(out).toContain('[redacted]')
     expect(out).not.toContain('ghp_')
-  })
-
-  it('does not fail when similar-case search throws', async () => {
-    searchSimilarCases.mockRejectedValueOnce(new Error('vector store down'))
-    const out = await diagnoseTicket(TICKET)
-    expect(out).toBe('Diagnóstico: ok')
   })
 
   it('serializes a non-string finalOutput defensively', async () => {

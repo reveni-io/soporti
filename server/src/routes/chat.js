@@ -5,8 +5,6 @@ import { createAgent } from '../agent/assistant.js'
 import { buildUserTurn } from '../agent/user-turn.js'
 import config from '../config.js'
 import { isValidTimezone } from '../schedules/next-run.js'
-import { searchSimilarCases, isKnowledgeBaseConfigured } from '../knowledge/client.js'
-import { storePendingFeedback } from '../knowledge/feedback.js'
 import { YOLO_SOURCE, buildSourcesFooter, isYoloMode } from '../agent/sources.js'
 import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
@@ -24,6 +22,8 @@ import { toGuardPart } from '../guards/check.js'
 import { botTarget, conversationTarget, notifyUser } from '../push/notify.js'
 import {
   AGENT_CHANNEL_WEB,
+  LLM_CHANNEL_BOTS,
+  LLM_CHANNEL_CHAT,
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_CHARS,
   MAX_CHAT_MESSAGE_LENGTH,
@@ -209,13 +209,6 @@ function describeAttachment(attachment) {
   return `${attachment.name} (${attachment.text.length} chars${attachment.truncated ? ', truncated' : ''})`
 }
 
-function collectText(parts) {
-  return parts
-    .filter(p => p.type === 'text')
-    .map(p => p.content)
-    .join('')
-}
-
 function lastText(parts) {
   const last = parts.findLast(p => p.type === 'text' && p.content.trim().length > 0)
 
@@ -261,14 +254,11 @@ async function loadInvokedSkills(skillIds, userId) {
   })
 }
 
-function logIncomingMessage(request, { conversationId, similarCases, customInstructions, invokedSkills, newSkills }) {
+function logIncomingMessage(request, { conversationId, customInstructions, invokedSkills, newSkills }) {
   console.log(`\n${'─'.repeat(60)}`)
   log('📩', `New message: "${request.message.slice(0, 120)}"`)
   log('📂', `Sources: ${request.sources.length > 0 ? request.sources.join(', ') : '(none selected)'}`)
   log('💬', `Conversation: ${conversationId}`)
-  if (similarCases.length > 0) {
-    log('📚', `Found ${similarCases.length} similar case(s)`)
-  }
   if (customInstructions) {
     log('🧭', `Custom instructions applied (${customInstructions.length} chars)`)
   }
@@ -481,9 +471,8 @@ function inConversation(conversationStore, { bot, userId, resolved, res }, task)
   })
 }
 
-async function loadTurnContext(conversationStore, request, { conversationId, isNewConversation, userId }) {
-  const [similarCases, customInstructions, carriedSkillIds] = await Promise.all([
-    isNewConversation ? searchSimilarCases(request.message) : [],
+async function loadTurnContext(conversationStore, request, { conversationId, userId }) {
+  const [customInstructions, carriedSkillIds] = await Promise.all([
     getCustomInstructions(userId).catch(err => {
       console.error('Failed to load custom instructions:', err)
       return null
@@ -498,12 +487,13 @@ async function loadTurnContext(conversationStore, request, { conversationId, isN
   const invokedSkills = await loadInvokedSkills(activeSkillIds, userId)
   const newSkills = invokedSkills.filter(s => request.skillIds.includes(s.id))
 
-  return { similarCases, customInstructions, invokedSkills, newSkills }
+  return { customInstructions, invokedSkills, newSkills }
 }
 
 async function runChatTurn(turnContext, { session, previousResponseId }) {
   const { res, conversationStore, request, bot, userId, conversationId, agentInput, turn, context, sender } =
     turnContext
+  const channel = bot ? LLM_CHANNEL_BOTS : LLM_CHANNEL_CHAT
 
   try {
     const agent = await createAgent(request.sources, request.profile, {
@@ -525,6 +515,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       onNestedUsage: usage => turn.nestedUsage.push(usage),
       timezone: request.timezone,
       bot: describeBot(bot),
+      channel,
     })
     const agentStart = Date.now()
 
@@ -544,16 +535,11 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
     const footer = isYoloMode(request.sources) ? buildSourcesFooter(turn.toolCalls) : null
     if (footer) turn.sendText(footer)
 
-    const finalText = collectText(turn.parts)
-    if (await isKnowledgeBaseConfigured()) {
-      const feedbackId = storePendingFeedback(request.message, finalText)
-      sendEvent(res, { type: 'feedback_id', feedbackId })
-    }
-
     await conversationStore.saveTurn(conversationId, {
       lastResponseId,
       session,
       unpersistedItems,
+      channel,
       uiMessages: [
         { role: 'user', parts: buildUserParts(request, context.newSkills) },
         { role: 'assistant', parts: turn.parts },
@@ -627,7 +613,6 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
 
   const context = await loadTurnContext(conversationStore, request, {
     conversationId,
-    isNewConversation: resolved.isNewConversation,
     userId,
   })
 
@@ -635,7 +620,6 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
 
   const agentInput = buildAgentInput(
     buildUserTurn(request.message, {
-      similarCases: context.similarCases,
       commands: context.newSkills.map(s => s.name),
       attachments: request.attachments,
     }),

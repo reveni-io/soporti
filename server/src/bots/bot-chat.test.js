@@ -32,6 +32,7 @@ describe('appendToBotChat', () => {
     expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn).toHaveBeenCalledWith('bot-conversation', {
       lastResponseId: null,
+      channel: 'bots',
       session: { id: 'session' },
       unpersistedItems: items,
       uiMessages: [{ role: 'assistant', parts }],

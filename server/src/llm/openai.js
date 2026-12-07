@@ -1,5 +1,5 @@
 import OpenAI from 'openai'
-import { OpenAIResponsesCompactionSession, setDefaultOpenAIClient } from '@openai/agents'
+import { OpenAIResponsesCompactionSession, setDefaultOpenAIClient, toolSearchTool } from '@openai/agents'
 import { getOpenAIApiKey, getOpenAIModel } from './settings.js'
 
 export const id = 'openai'
@@ -8,6 +8,7 @@ export const continuationToken = true
 
 const CODEX_MODELS = /codex/i
 const REASONING_MODELS = /^(gpt-5|o\d)/i
+const TOOL_SEARCH_MODELS = /^gpt-(5\.([4-9]|\d{2,})|[6-9]|\d{2,})(?!\d)/i
 const CODEX_VERBOSITY = 'medium'
 const EFFORT_FALLBACKS = new Map([
   ['xhigh', 'high'],
@@ -64,6 +65,14 @@ export function modelSettings(modelId, { effort } = {}) {
 
 export function finalAnswerSettings() {
   return { toolChoice: 'none' }
+}
+
+export async function withToolSearch(tools, { modelId, deferredNames }) {
+  const resolved = modelId ?? (await getOpenAIModel())
+  if (!TOOL_SEARCH_MODELS.test(resolved ?? '')) return tools
+
+  const marked = tools.map(tool => (deferredNames.has(tool.name) ? { ...tool, deferLoading: true } : tool))
+  return [...marked, toolSearchTool()]
 }
 
 export async function wrapSession(underlyingSession) {

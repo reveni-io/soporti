@@ -9,6 +9,7 @@ const openaiProvider = {
   modelSettings: vi.fn(),
   finalAnswerSettings: vi.fn(),
   wrapSession: vi.fn(),
+  withToolSearch: vi.fn(),
 }
 
 const anthropicProvider = {
@@ -20,34 +21,43 @@ const anthropicProvider = {
   modelSettings: vi.fn(),
   finalAnswerSettings: vi.fn(),
   wrapSession: vi.fn(),
+  withToolSearch: vi.fn(),
 }
 
 const PROVIDERS = { openai: openaiProvider, anthropic: anthropicProvider }
 
-vi.mock('./registry.js', () => ({ getProvider: id => PROVIDERS[id] ?? PROVIDERS.openai }))
+vi.mock('./registry.js', () => ({
+  getProvider: id => PROVIDERS[id] ?? PROVIDERS.openai,
+  isKnownProvider: id => Object.hasOwn(PROVIDERS, id ?? ''),
+}))
 
 const getLlmProvider = vi.fn()
 const getReasoningEffort = vi.fn()
-vi.mock('./settings.js', () => ({ getLlmProvider, getReasoningEffort }))
+const getChannelSelection = vi.fn()
+vi.mock('./settings.js', () => ({ getChannelSelection, getLlmProvider, getReasoningEffort }))
 
 const {
   describeProvider,
+  isChannelConfigured,
   isConfigured,
   isProviderConfigured,
   resolveModelForAgent,
   usesContinuationToken,
+  withToolSearch,
   wrapSession,
 } = await import('./model.js')
 
 beforeEach(() => {
   getLlmProvider.mockReset().mockResolvedValue('openai')
   getReasoningEffort.mockReset().mockResolvedValue('medium')
+  getChannelSelection.mockReset().mockResolvedValue({ provider: null, model: null })
   for (const provider of [openaiProvider, anthropicProvider]) {
     provider.isConfigured.mockReset()
     provider.buildModel.mockReset()
     provider.modelSettings.mockReset()
     provider.finalAnswerSettings.mockReset().mockReturnValue({})
     provider.wrapSession.mockReset()
+    provider.withToolSearch.mockReset()
   }
 })
 
@@ -271,5 +281,125 @@ describe('usesContinuationToken', () => {
   it('is false for anthropic, whose messages api is stateless', async () => {
     getLlmProvider.mockResolvedValue('anthropic')
     expect(await usesContinuationToken()).toBe(false)
+  })
+})
+
+describe('channel selection', () => {
+  it('builds the channel provider and model instead of the active ones', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-haiku-5-5' })
+    anthropicProvider.buildModel.mockResolvedValue({ modelId: 'claude-haiku-5-5', model: 'wrapped-haiku' })
+    anthropicProvider.modelSettings.mockReturnValue({})
+
+    const resolved = await resolveModelForAgent({ channel: 'bots' })
+
+    expect(resolved.model).toBe('wrapped-haiku')
+    expect(getChannelSelection).toHaveBeenCalledWith('bots')
+    expect(anthropicProvider.buildModel).toHaveBeenCalledWith({ modelId: 'claude-haiku-5-5' })
+    expect(openaiProvider.buildModel).not.toHaveBeenCalled()
+  })
+
+  it('follows the active provider and its model when the channel has no override', async () => {
+    getLlmProvider.mockResolvedValue('anthropic')
+    anthropicProvider.buildModel.mockResolvedValue({ modelId: 'claude-sonnet-5-5', model: 'wrapped' })
+    anthropicProvider.modelSettings.mockReturnValue({})
+
+    await resolveModelForAgent({ channel: 'chat' })
+
+    expect(anthropicProvider.buildModel).toHaveBeenCalledWith({ modelId: null })
+  })
+
+  it('uses the channel provider with its own stored model when the channel names no model', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
+    anthropicProvider.buildModel.mockResolvedValue({ modelId: 'claude-sonnet-5-5', model: 'wrapped' })
+    anthropicProvider.modelSettings.mockReturnValue({})
+
+    await resolveModelForAgent({ channel: 'mcp' })
+
+    expect(anthropicProvider.buildModel).toHaveBeenCalledWith({ modelId: null })
+    expect(getLlmProvider).not.toHaveBeenCalled()
+  })
+
+  it('runs a channel model on the active provider when the channel names no provider', async () => {
+    getChannelSelection.mockResolvedValue({ provider: null, model: 'gpt-6-luna' })
+    openaiProvider.buildModel.mockResolvedValue({ modelId: 'gpt-6-luna', model: 'gpt-6-luna' })
+    openaiProvider.modelSettings.mockReturnValue({})
+
+    await resolveModelForAgent({ channel: 'review' })
+
+    expect(openaiProvider.buildModel).toHaveBeenCalledWith({ modelId: 'gpt-6-luna' })
+  })
+
+  it('ignores a stored channel provider that is no longer registered', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'gemini', model: null })
+    getLlmProvider.mockResolvedValue('anthropic')
+    anthropicProvider.buildModel.mockResolvedValue({ modelId: 'claude-sonnet-5-5', model: 'wrapped' })
+    anthropicProvider.modelSettings.mockReturnValue({})
+
+    await resolveModelForAgent({ channel: 'bots' })
+
+    expect(anthropicProvider.buildModel).toHaveBeenCalledWith({ modelId: null })
+  })
+
+  it('lets an explicit provider override win over the channel', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'openai', model: 'gpt-6-luna' })
+    anthropicProvider.buildModel.mockResolvedValue({ modelId: 'claude-opus-5', model: 'wrapped' })
+    anthropicProvider.modelSettings.mockReturnValue({})
+
+    await resolveModelForAgent({ channel: 'chat', provider: 'anthropic', model: 'claude-opus-5' })
+
+    expect(anthropicProvider.buildModel).toHaveBeenCalledWith({ modelId: 'claude-opus-5' })
+    expect(getChannelSelection).not.toHaveBeenCalled()
+  })
+
+  it('reports whether the channel provider can run the channel model', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-haiku-5-5' })
+    anthropicProvider.isConfigured.mockResolvedValue(false)
+
+    expect(await isChannelConfigured('bots')).toBe(false)
+    expect(anthropicProvider.isConfigured).toHaveBeenCalledWith({ modelId: 'claude-haiku-5-5' })
+  })
+
+  it('wraps the session with the channel provider', async () => {
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
+    const underlying = { id: 'postgres-session' }
+    anthropicProvider.wrapSession.mockReturnValue(underlying)
+
+    expect(await wrapSession(underlying, { channel: 'bots' })).toBe(underlying)
+    expect(anthropicProvider.wrapSession).toHaveBeenCalledWith(underlying)
+    expect(openaiProvider.wrapSession).not.toHaveBeenCalled()
+  })
+
+  it('reports the continuation token of the channel provider, not the active one', async () => {
+    getLlmProvider.mockResolvedValue('openai')
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
+
+    expect(await usesContinuationToken({ channel: 'bots' })).toBe(false)
+    expect(await usesContinuationToken()).toBe(true)
+  })
+})
+
+describe('withToolSearch', () => {
+  const DEFERRED = new Set(['sentry_search'])
+
+  it('hands the tools to the channel provider with its model and the deferred names', async () => {
+    const tools = [{ name: 'read_file' }, { name: 'sentry_search' }]
+    const searchable = [...tools, { name: 'tool_search' }]
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-haiku-5-5' })
+    anthropicProvider.withToolSearch.mockResolvedValue(searchable)
+
+    expect(await withToolSearch(tools, { channel: 'bots', deferredNames: DEFERRED })).toBe(searchable)
+    expect(anthropicProvider.withToolSearch).toHaveBeenCalledTimes(1)
+    expect(anthropicProvider.withToolSearch).toHaveBeenCalledWith(tools, {
+      modelId: 'claude-haiku-5-5',
+      deferredNames: DEFERRED,
+    })
+  })
+
+  it('leaves the tools alone when none of them can be deferred', async () => {
+    const tools = [{ name: 'read_file' }]
+
+    expect(await withToolSearch(tools, { deferredNames: DEFERRED })).toBe(tools)
+    expect(openaiProvider.withToolSearch).not.toHaveBeenCalled()
+    expect(getLlmProvider).not.toHaveBeenCalled()
   })
 })

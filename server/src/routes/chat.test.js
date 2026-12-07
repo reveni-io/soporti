@@ -27,15 +27,6 @@ vi.mock('../config.js', () => ({
   },
 }))
 
-vi.mock('../knowledge/client.js', () => ({
-  searchSimilarCases: vi.fn(async () => []),
-  isKnowledgeBaseConfigured: vi.fn(async () => true),
-}))
-
-vi.mock('../knowledge/feedback.js', () => ({
-  storePendingFeedback: vi.fn(() => 'test-feedback-id'),
-}))
-
 vi.mock('../db/users.js', () => ({
   getCustomInstructions: vi.fn(async () => null),
 }))
@@ -64,7 +55,6 @@ vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal
 
 import { run } from '@openai/agents'
 import { createAgent } from '../agent/assistant.js'
-import { isKnowledgeBaseConfigured, searchSimilarCases } from '../knowledge/client.js'
 import { isConfigured } from '../llm/model.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { recordAgentRun } from '../db/agent-runs.js'
@@ -203,27 +193,6 @@ describe('POST /api/chat', () => {
       .map(line => JSON.parse(line.replace('data: ', '')))
   }
 
-  it('emits a feedback_id when the knowledge base is configured', async () => {
-    run.mockResolvedValue(
-      createStreamMock([{ type: 'raw_model_stream_event', data: { type: 'output_text_delta', delta: 'Hi' } }])
-    )
-
-    const res = await request(app).post('/').send({ message: 'test' })
-
-    expect(streamEvents(res).some(e => e.type === 'feedback_id')).toBe(true)
-  })
-
-  it('omits the feedback_id when the knowledge base is not configured', async () => {
-    isKnowledgeBaseConfigured.mockResolvedValueOnce(false)
-    run.mockResolvedValue(
-      createStreamMock([{ type: 'raw_model_stream_event', data: { type: 'output_text_delta', delta: 'Hi' } }])
-    )
-
-    const res = await request(app).post('/').send({ message: 'test' })
-
-    expect(streamEvents(res).some(e => e.type === 'feedback_id')).toBe(false)
-  })
-
   it('resolves a web conversation for the request user', async () => {
     run.mockResolvedValue(createStreamMock([]))
 
@@ -244,19 +213,6 @@ describe('POST /api/chat', () => {
     })
   })
 
-  it('searches similar cases on the first message of a conversation and sends them in the user turn', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why 500?', answer: 'Bad token', score: 0.9 }])
-    run.mockResolvedValue(createStreamMock([]))
-
-    await request(app).post('/').send({ message: 'why does it 500?' })
-
-    expect(searchSimilarCases).toHaveBeenCalledTimes(1)
-    expect(searchSimilarCases).toHaveBeenCalledWith('why does it 500?')
-    expect(run.mock.calls[0][1]).toContain('Bad token')
-    expect(run.mock.calls[0][1]).toContain("## The user's question")
-    expect(run.mock.calls[0][1].endsWith('why does it 500?')).toBe(true)
-  })
-
   it('lets only a person in the web chat send ticket replies, not a request made with an API key', async () => {
     run.mockResolvedValue(createStreamMock([]))
 
@@ -266,8 +222,7 @@ describe('POST /api/chat', () => {
     expect(guardCases).toMatchObject({ sendable: false, turnStartedAt: expect.any(Date) })
   })
 
-  it('keeps the similar cases out of the system prompt so the prefix stays cacheable', async () => {
-    searchSimilarCases.mockResolvedValueOnce([{ question: 'Why 500?', answer: 'Bad token', score: 0.9 }])
+  it('builds the agent for the chat channel with the request context', async () => {
     run.mockResolvedValue(createStreamMock([]))
 
     await request(app).post('/').send({ message: 'why does it 500?' })
@@ -291,16 +246,16 @@ describe('POST /api/chat', () => {
       onNestedUsage: expect.any(Function),
       timezone: null,
       bot: null,
+      channel: 'chat',
     })
   })
 
-  it('skips the similar cases search on a follow-up message so the prompt stays cacheable', async () => {
+  it('sends a plain message as the user turn, unchanged', async () => {
     conversationStore.resolveWeb.mockResolvedValue(buildResolvedWeb({ isNewConversation: false }))
     run.mockResolvedValue(createStreamMock([]))
 
     await request(app).post('/').send({ message: 'and what about the retries?', sessionId: TEST_CONVERSATION_ID })
 
-    expect(searchSimilarCases).not.toHaveBeenCalled()
     expect(run.mock.calls[0][1]).toBe('and what about the retries?')
   })
 
@@ -341,7 +296,7 @@ describe('POST /api/chat', () => {
 
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
-      expect.objectContaining({ session, unpersistedItems: turnHistory })
+      expect.objectContaining({ session, unpersistedItems: turnHistory, channel: 'chat' })
     )
   })
 
@@ -414,6 +369,7 @@ describe('POST /api/chat', () => {
       onNestedUsage: expect.any(Function),
       timezone: null,
       bot: null,
+      channel: 'chat',
     })
   })
 
@@ -445,6 +401,7 @@ describe('POST /api/chat', () => {
       onNestedUsage: expect.any(Function),
       timezone: null,
       bot: null,
+      channel: 'chat',
     })
   })
 
@@ -713,6 +670,7 @@ describe('POST /api/chat', () => {
       onNestedUsage: expect.any(Function),
       timezone: null,
       bot: null,
+      channel: 'chat',
     })
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
@@ -806,6 +764,7 @@ describe('POST /api/chat', () => {
       onNestedUsage: expect.any(Function),
       timezone: null,
       bot: null,
+      channel: 'chat',
     })
   })
 
@@ -1294,6 +1253,7 @@ describe('POST /api/chat', () => {
       expect(conversationStore.saveTurn).toHaveBeenCalledWith(
         BOT_CONVERSATION_ID,
         expect.objectContaining({
+          channel: 'bots',
           uiMessages: [
             { role: 'user', parts: [{ type: 'text', content: 'hello' }] },
             { role: 'assistant', parts: [{ type: 'text', content: 'On it.' }] },
@@ -1314,6 +1274,7 @@ describe('POST /api/chat', () => {
         expect.objectContaining({
           conversationId: BOT_CONVERSATION_ID,
           bot: { id: 4, name: 'Ticket triager', description: 'Triage the new Zendesk tickets.' },
+          channel: 'bots',
         })
       )
     })

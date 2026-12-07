@@ -1,9 +1,9 @@
 import { buildUserTurn } from '../agent/user-turn.js'
 import { deleteLegalCases } from '../db/legal-cases.js'
 import { toGuardPart } from '../guards/check.js'
-import { searchSimilarCases } from '../knowledge/client.js'
 import { conversationTarget, notifyUser } from '../push/notify.js'
 import { loadCustomInstructions, runUnattended } from './unattended-run.js'
+import { LLM_CHANNEL_BOTS } from '../constants.js'
 
 const DEFAULT_NOTIFICATION_TITLE = 'Scheduled question'
 
@@ -13,10 +13,7 @@ async function answerSchedule(schedule, conversationStore, { conversationId, ses
   const guardCases = { conversationId, onChecked: result => guardParts.push(toGuardPart(result)) }
 
   try {
-    const [similarCases, customInstructions] = await Promise.all([
-      searchSimilarCases(schedule.question),
-      loadCustomInstructions(schedule.userId),
-    ])
+    const customInstructions = await loadCustomInstructions(schedule.userId)
 
     const { result, answer, text, wrappedUp } = await runUnattended(
       {
@@ -25,7 +22,7 @@ async function answerSchedule(schedule, conversationStore, { conversationId, ses
         userId: schedule.userId,
         timezone: schedule.timezone,
         customInstructions,
-        input: buildUserTurn(schedule.question, { similarCases }),
+        input: buildUserTurn(schedule.question),
         question: schedule.question,
       },
       { session, conversationId, guardCases }
@@ -34,6 +31,7 @@ async function answerSchedule(schedule, conversationStore, { conversationId, ses
     await conversationStore.saveTurn(conversationId, {
       lastResponseId: wrappedUp ? null : result?.lastResponseId,
       session,
+      channel: LLM_CHANNEL_BOTS,
       uiMessages: [
         { role: 'user', parts: [{ type: 'text', content: schedule.question }] },
         { role: 'assistant', parts: [{ type: 'text', content: text }, ...guardParts] },

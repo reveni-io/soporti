@@ -296,6 +296,19 @@ describe('ConversationStore', () => {
     expect(db._tables.get(conversations)[0].lastResponseId).toBe('resp_42')
   })
 
+  it('resolves a web conversation on the chat channel unless told otherwise', async () => {
+    await store.resolveWeb(null, 5)
+    await store.resolveWeb(null, 5, { channel: 'mcp' })
+
+    expect(wrapSession.mock.calls.map(([, options]) => options)).toEqual([{ channel: 'chat' }, { channel: 'mcp' }])
+  })
+
+  it('wraps a bot conversation for the bots channel', async () => {
+    await store.resolveBot(4, 5)
+
+    expect(wrapSession).toHaveBeenCalledWith(expect.anything(), { channel: 'bots' })
+  })
+
   it('buildSession lets the active provider decide how to wrap the postgres session', async () => {
     const bare = { id: 'bare-session' }
     wrapSession.mockResolvedValue(bare)
@@ -535,17 +548,19 @@ describe('ConversationStore', () => {
     expect(await store.countTurns('c3')).toBe(0)
   })
 
-  it('saveTurn does not persist a token a stateless provider produced', async () => {
+  it('saveTurn clears the stored token after a turn on a stateless provider, so a later turn cannot resume from it', async () => {
     usesContinuationToken.mockResolvedValue(false)
     db._tables.get(conversations).push({ id: 'c1', source: 'web', userId: 5, title: null, lastResponseId: 'resp_old' })
 
     await store.saveTurn('c1', {
       lastResponseId: 'msg_anthropic',
+      channel: 'mcp',
       uiMessages: [{ role: 'user', parts: [{ type: 'text', content: 'Hello' }] }],
     })
 
     const conv = db._tables.get(conversations).find(c => c.id === 'c1')
-    expect(conv.lastResponseId).toBe('resp_old')
+    expect(conv.lastResponseId).toBeNull()
+    expect(usesContinuationToken).toHaveBeenCalledWith({ channel: 'mcp' })
     expect(db._tables.get(conversationMessages)).toHaveLength(1)
   })
 

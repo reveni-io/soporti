@@ -32,9 +32,9 @@ const HIGHLIGHTS = [
     text: 'Ask the next question while the last answer is still arriving.',
   },
   {
-    icon: 'check',
-    title: 'Learns from a 👍',
-    text: 'A good answer becomes a solved case that later questions reuse.',
+    icon: 'sliders',
+    title: 'A model per channel',
+    text: 'A lighter model for bots and routines, a stronger one for the chat.',
   },
   {
     icon: 'share',

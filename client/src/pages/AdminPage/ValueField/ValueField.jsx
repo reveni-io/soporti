@@ -6,6 +6,7 @@ export default function ValueField({
   onSave,
   onLogout,
   placeholder,
+  ariaLabel,
   type = 'text',
   min,
   step,
@@ -42,6 +43,7 @@ export default function ValueField({
           min={min}
           step={step}
           placeholder={placeholder}
+          aria-label={ariaLabel}
           autoComplete="off"
           value={value}
           onChange={event => setEdited(event.target.value)}

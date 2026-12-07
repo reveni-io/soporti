@@ -11,6 +11,8 @@ describe('HighlightsGrid', () => {
     expect(within(list).getByText('Support or Tech')).toBeInTheDocument()
     expect(within(list).getByText('Your model, your keys')).toBeInTheDocument()
     expect(within(list).getByText(/OpenAI or Anthropic/)).toBeInTheDocument()
+    expect(within(list).getByText('A model per channel')).toBeInTheDocument()
+    expect(within(list).queryByText(/solved case/)).not.toBeInTheDocument()
     expect(within(list).getByText('Let Me Soporti That For You')).toBeInTheDocument()
   })
 })
