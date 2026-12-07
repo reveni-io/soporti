@@ -40,6 +40,11 @@ describe('verifySignature', () => {
     expect(verifySignature({ secret: SECRET, rawBody: Buffer.from('x'), signatureHeader: 'sha256=abc' })).toBe(false)
   })
 
+  it('rejects a body that is not a raw buffer without throwing', () => {
+    const signatureHeader = sign(Buffer.from('{}'))
+    expect(verifySignature({ secret: SECRET, rawBody: {}, signatureHeader })).toBe(false)
+  })
+
   it('rejects when the secret is empty', () => {
     const rawBody = Buffer.from('x')
     expect(verifySignature({ secret: '', rawBody, signatureHeader: sign(rawBody) })).toBe(false)

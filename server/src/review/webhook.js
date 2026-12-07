@@ -33,15 +33,7 @@ export function createGithubWebhookRouter({
 }) {
   const router = express.Router()
 
-  const deliveryLimiter = rateLimit({
-    windowMs: DELIVERY_WINDOW_MS,
-    limit: DELIVERIES_PER_WINDOW,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: 'Too many webhook deliveries. Please wait a moment.' },
-  })
-
-  router.post('/', deliveryLimiter, express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+  async function handleDelivery(req, res) {
     let secret
     try {
       secret = await getSecret()
@@ -92,6 +84,23 @@ export function createGithubWebhookRouter({
 
     logger.log(`[review] Skipped ${job.dedupeKey} (${result.reason})`)
     return res.status(202).json({ queued: false, reason: result.reason })
+  }
+
+  const deliveryLimiter = rateLimit({
+    windowMs: DELIVERY_WINDOW_MS,
+    limit: DELIVERIES_PER_WINDOW,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many webhook deliveries. Please wait a moment.' },
+  })
+
+  router.post('/', deliveryLimiter, express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+    try {
+      await handleDelivery(req, res)
+    } catch (err) {
+      logger.error('[review] Failed to handle the webhook delivery:', err)
+      if (!res.headersSent) res.status(500).json({ error: 'Failed to handle the webhook delivery.' })
+    }
   })
 
   return router
