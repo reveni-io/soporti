@@ -115,7 +115,12 @@ describe('POST /api/webhooks/github', () => {
       action: 'created',
       repository: { full_name: 'acme-io/app' },
       issue: { number: 7, pull_request: { url: 'x' } },
-      comment: { id: 100, body: 'oye @soporti-bot, la HU sc-1234 dice otra cosa', user: { login: 'dev' } },
+      comment: {
+        id: 100,
+        body: 'hey @soporti-bot, story sc-1234 says otherwise',
+        user: { login: 'dev' },
+        author_association: 'MEMBER',
+      },
     }
 
     const res = await post(buildApp(queue), payload, { event: 'issue_comment' })
@@ -186,14 +191,19 @@ describe('POST /api/webhooks/github', () => {
     )
   })
 
-  it('answers the review command as a plain mention when the author is not a collaborator', async () => {
-    const res = await post(buildApp(queue), commandPayload({ association: 'NONE' }), { event: 'issue_comment' })
-
-    expect(res.body).toEqual({ queued: true })
-    expect(queue.enqueue).toHaveBeenCalledTimes(1)
-    expect(queue.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'mention', dedupeKey: 'acme-io/app#7@mention-300' })
+  it('ignores mentions from authors who are not owners, members or collaborators', async () => {
+    const command = await post(buildApp(queue), commandPayload({ association: 'NONE' }), { event: 'issue_comment' })
+    const question = await post(
+      buildApp(queue),
+      commandPayload({ association: 'CONTRIBUTOR', body: '@soporti-bot what is in the users table?' }),
+      { event: 'issue_comment' }
     )
+
+    expect(command.status).toBe(202)
+    expect(command.body).toEqual({ queued: false })
+    expect(question.status).toBe(202)
+    expect(question.body).toEqual({ queued: false })
+    expect(queue.enqueue).not.toHaveBeenCalled()
     expect(mockCreateIssueCommentReaction).not.toHaveBeenCalled()
   })
 
@@ -225,7 +235,7 @@ describe('POST /api/webhooks/github', () => {
       action: 'created',
       repository: { full_name: 'acme-io/app' },
       issue: { number: 7, pull_request: { url: 'x' } },
-      comment: { id: 101, body: 'just chatting', user: { login: 'dev' } },
+      comment: { id: 101, body: 'just chatting', user: { login: 'dev' }, author_association: 'MEMBER' },
     }
 
     const res = await post(buildApp(queue), payload, { event: 'issue_comment' })

@@ -6,7 +6,12 @@ function issuePayload(overrides = {}) {
     action: 'created',
     repository: { full_name: 'acme-io/app' },
     issue: { number: 7, pull_request: { url: 'https://api.github.com/repos/acme-io/app/pulls/7' } },
-    comment: { id: 100, body: 'Hey @soporti-bot, does this match sc-1234?', user: { login: 'dev' } },
+    comment: {
+      id: 100,
+      body: 'Hey @soporti-bot, does this match sc-1234?',
+      user: { login: 'dev' },
+      author_association: 'MEMBER',
+    },
     ...overrides,
   }
 }
@@ -20,6 +25,7 @@ function reviewCommentPayload(overrides = {}) {
       id: 200,
       body: '@Soporti-Bot why is this rounded here?',
       user: { login: 'dev' },
+      author_association: 'COLLABORATOR',
       path: 'src/refunds.js',
       line: 12,
       diff_hunk: '@@ -1 +1,2 @@',
@@ -161,16 +167,28 @@ describe('detectMention', () => {
     )
   })
 
-  it('sends the review command to the mention responder when the author is not a collaborator', () => {
-    for (const association of ['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'NONE', undefined]) {
-      const payload = issuePayload()
-      payload.comment.body = '@soporti-bot review'
-      payload.comment.author_association = association
+  it('ignores mentions and review commands from authors who are not owners, members or collaborators', () => {
+    for (const association of [
+      'CONTRIBUTOR',
+      'FIRST_TIME_CONTRIBUTOR',
+      'FIRST_TIMER',
+      'NONE',
+      'MANNEQUIN',
+      undefined,
+    ]) {
+      for (const body of ['@soporti-bot review', '@soporti-bot what is in the users table?']) {
+        const issue = issuePayload()
+        issue.comment.body = body
+        issue.comment.author_association = association
+        const thread = reviewCommentPayload()
+        thread.comment.body = body
+        thread.comment.author_association = association
 
-      expect(detectMention({ eventName: 'issue_comment', payload, reviewerLogin: 'soporti-bot' })).toMatchObject({
-        kind: 'mention',
-        dedupeKey: 'acme-io/app#7@mention-100',
-      })
+        expect(detectMention({ eventName: 'issue_comment', payload: issue, reviewerLogin: 'soporti-bot' })).toBeNull()
+        expect(
+          detectMention({ eventName: 'pull_request_review_comment', payload: thread, reviewerLogin: 'soporti-bot' })
+        ).toBeNull()
+      }
     }
   })
 
