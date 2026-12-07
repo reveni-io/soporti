@@ -18,7 +18,7 @@ const SCHEDULE = {
   monthDay: null,
   timezone: 'Europe/Madrid',
   paused: false,
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Ada',
   running: false,
@@ -30,6 +30,7 @@ const SCHEDULE = {
 
 const RUNS = [{ id: 'run-2', excerpt: '12 merchants had failed payments.', createdAt: '2026-12-02T08:00:00Z' }]
 const REPOS = { repos: [], loading: false, error: null }
+const PEOPLE = [{ id: 9, name: 'Bea', email: 'bea@x.io' }]
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -67,6 +68,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-02T12:00:00Z'))
   global.fetch = vi.fn(async url => {
     if (url.endsWith('/runs')) return respond({ runs: RUNS })
+    if (url.endsWith('/sharing')) return respond({ people: PEOPLE, sharedWith: [] })
     return respond({ schedule: SCHEDULE })
   })
 })
@@ -126,13 +128,14 @@ describe('ScheduleEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Share' }))
 
     expect(screen.getByRole('dialog', { name: 'Share scheduled query' })).toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: /Bea/ })).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog', { name: 'Share scheduled query' })).toBeNull()
   })
 
-  it('marks a scheduled query shared with the team', () => {
+  it('says with how many people the scheduled query is shared', () => {
     const { rerender } = render(
       <EditorHarness
         schedule={SCHEDULE}
@@ -142,18 +145,29 @@ describe('ScheduleEditor', () => {
         onOpenConversation={vi.fn()}
       />
     )
-    expect(screen.queryByText('Shared with the team')).toBeNull()
+    expect(screen.queryByText(/^Shared with/)).toBeNull()
 
     rerender(
       <EditorHarness
-        schedule={{ ...SCHEDULE, shared: true }}
+        schedule={{ ...SCHEDULE, sharedCount: 1 }}
         isJustCreated={false}
         onChanged={vi.fn()}
         onDeleted={vi.fn()}
         onOpenConversation={vi.fn()}
       />
     )
-    expect(screen.getByText('Shared with the team')).toBeInTheDocument()
+    expect(screen.getByText('Shared with 1 person')).toBeInTheDocument()
+
+    rerender(
+      <EditorHarness
+        schedule={{ ...SCHEDULE, sharedCount: 3 }}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Shared with 3 people')).toBeInTheDocument()
   })
 
   it('saves an edited question from the unsaved bar', async () => {

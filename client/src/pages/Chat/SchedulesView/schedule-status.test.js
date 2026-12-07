@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeRow, runsReloadKey, scheduleStatus } from './schedule-status.js'
+import { describeRow, runsReloadKey, scheduleStatus, sharedWithLabel } from './schedule-status.js'
 
 const DAILY = { frequency: 'daily', hour: 9, minute: 0, paused: false, running: false, lastStatus: 'ok' }
 
@@ -28,5 +28,12 @@ describe('runsReloadKey', () => {
     expect(runsReloadKey(idle)).toBe(runsReloadKey({ ...idle }))
     expect(runsReloadKey({ ...idle, running: true })).not.toBe(runsReloadKey(idle))
     expect(runsReloadKey({ ...idle, lastRunAt: '2026-12-03T08:00:00Z' })).not.toBe(runsReloadKey(idle))
+  })
+})
+
+describe('sharedWithLabel', () => {
+  it('says with how many people a query is shared', () => {
+    expect(sharedWithLabel(1)).toBe('Shared with 1 person')
+    expect(sharedWithLabel(3)).toBe('Shared with 3 people')
   })
 })

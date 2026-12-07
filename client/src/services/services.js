@@ -406,12 +406,16 @@ export function getScheduleRuns(token, id) {
   return request(`/api/schedules/${id}/runs`, { token, errorMessage: 'Failed to load the runs' })
 }
 
-export function setScheduleShared(token, id, shared) {
+export function getScheduleSharing(token, id) {
+  return request(`/api/schedules/${id}/sharing`, { token, errorMessage: 'Failed to load the people' })
+}
+
+export function setScheduleSharing(token, id, userIds) {
   return request(`/api/schedules/${id}/sharing`, {
     method: 'PUT',
     token,
-    body: { shared },
-    errorMessage: shared ? 'Failed to share the scheduled query' : 'Failed to stop sharing the scheduled query',
+    body: { userIds },
+    errorMessage: 'Failed to save who the scheduled query is shared with',
   })
 }
 

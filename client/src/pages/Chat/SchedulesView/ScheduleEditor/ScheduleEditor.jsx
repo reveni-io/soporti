@@ -11,7 +11,7 @@ import QuestionField from '../QuestionField/QuestionField.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
 import { formatMoment, timezoneCity } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
-import { runsReloadKey } from '../schedule-status.js'
+import { runsReloadKey, sharedWithLabel } from '../schedule-status.js'
 import EditorTopbar from './EditorTopbar/EditorTopbar.jsx'
 import ScheduleRuns from './ScheduleRuns/ScheduleRuns.jsx'
 import ShareScheduleModal from './ShareScheduleModal/ShareScheduleModal.jsx'
@@ -148,7 +148,9 @@ export default function ScheduleEditor({
 function RunSummary({ schedule, runs, onOpenConversation }) {
   return (
     <p className="schedule-editor__meta">
-      {schedule.shared && <span className="badge badge--success">Shared with the team</span>}
+      {schedule.sharedCount > 0 && (
+        <span className="badge badge--success">{sharedWithLabel(schedule.sharedCount)}</span>
+      )}
       <LastRun schedule={schedule} runs={runs} onOpenConversation={onOpenConversation} />
     </p>
   )

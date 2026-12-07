@@ -17,7 +17,7 @@ const DIGEST = {
   paused: false,
   running: false,
   lastStatus: 'ok',
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Me',
   nextRunAt: '2026-12-03T09:00:00Z',
@@ -34,7 +34,7 @@ const REFUNDS = {
   paused: false,
   running: false,
   lastStatus: 'error',
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Me',
   nextRunAt: '2026-12-02T10:15:00Z',
@@ -52,7 +52,7 @@ const CHURN = {
   paused: true,
   running: false,
   lastStatus: null,
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Me',
   nextRunAt: '2027-01-01T08:00:00Z',
@@ -62,7 +62,7 @@ const OPEN_PRS = {
   ...DIGEST,
   id: 8,
   title: 'Open PRs',
-  shared: true,
+  sharedCount: 1,
   isOwner: false,
   ownerName: 'Ana',
 }
@@ -185,7 +185,7 @@ describe('SchedulesPanel', () => {
     render(
       <MemoryRouter>
         <SchedulesPanel
-          schedules={[{ ...DIGEST, shared: true }, CHURN, OPEN_PRS]}
+          schedules={[{ ...DIGEST, sharedCount: 3 }, CHURN, OPEN_PRS]}
           loading={false}
           error={null}
           unsavedIds={[]}
@@ -214,8 +214,8 @@ describe('SchedulesPanel', () => {
     expect(within(openPrs).getByText('by Ana')).toBeInTheDocument()
     expect(within(digest).queryByText(/^by /)).toBeNull()
 
-    expect(within(digest).getByRole('img', { name: 'Shared with the team' })).toBeInTheDocument()
-    expect(within(openPrs).queryByRole('img', { name: 'Shared with the team' })).toBeNull()
+    expect(within(digest).getByRole('img', { name: 'Shared with 3 people' })).toBeInTheDocument()
+    expect(within(openPrs).queryByRole('img')).toBeNull()
     expect(within(screen.getByRole('link', { name: /Monthly churn/ })).queryByRole('img')).toBeNull()
   })
 

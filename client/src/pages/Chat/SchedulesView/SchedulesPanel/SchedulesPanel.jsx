@@ -6,7 +6,14 @@ import { ROUTES } from '../../../../router/constants.js'
 import SidebarToggles from '../../SidebarToggles/SidebarToggles.jsx'
 import { formatNextRunShort } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
-import { STATUS_ACTIVE, STATUS_FAILING, STATUS_PAUSED, describeRow, scheduleStatus } from '../schedule-status.js'
+import {
+  STATUS_ACTIVE,
+  STATUS_FAILING,
+  STATUS_PAUSED,
+  describeRow,
+  scheduleStatus,
+  sharedWithLabel,
+} from '../schedule-status.js'
 import './SchedulesPanel.css'
 
 const NEW_ICON_SIZE = 14
@@ -152,8 +159,8 @@ function ScheduleRow({ schedule, isActive, isUnsaved }) {
       </span>
       <span className="schedules-panel__meta">
         {isUnsaved && <span className="schedules-panel__unsaved" role="img" aria-label="Unsaved changes" />}
-        {schedule.isOwner && schedule.shared && (
-          <span className="schedules-panel__shared" role="img" aria-label="Shared with the team">
+        {schedule.isOwner && schedule.sharedCount > 0 && (
+          <span className="schedules-panel__shared" role="img" aria-label={sharedWithLabel(schedule.sharedCount)}>
             <Icon name="users" size={SHARED_ICON_SIZE} />
           </span>
         )}

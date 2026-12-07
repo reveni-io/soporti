@@ -17,7 +17,7 @@ const SCHEDULE = {
   monthDay: null,
   timezone: 'Europe/Madrid',
   paused: false,
-  shared: true,
+  sharedCount: 1,
   isOwner: false,
   ownerName: 'Ana',
   running: false,

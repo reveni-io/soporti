@@ -1,0 +1,17 @@
+.modal.share-schedule-modal {
+  gap: var(--sp4);
+  max-width: 32rem;
+  max-height: 90vh;
+}
+
+.share-schedule-modal__intro {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.share-schedule-modal__status,
+.share-schedule-modal__summary {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}

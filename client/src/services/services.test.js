@@ -61,7 +61,8 @@ import {
   saveSlackCredential,
   saveUserInstructions,
   setBotRoutinePaused,
-  setScheduleShared,
+  getScheduleSharing,
+  setScheduleSharing,
   getScheduleRun,
   searchConversations,
   sendVideoMessage,
@@ -623,23 +624,37 @@ describe('endpoints', () => {
     expect(JSON.parse(options.body)).toEqual({ question: 'Open PRs?', frequency: 'hourly', minute: 30 })
   })
 
-  it('shares a scheduled query with the team', async () => {
-    await setScheduleShared('tok', 3, true)
+  it('reads the people a scheduled query can be shared with', async () => {
+    await getScheduleSharing('tok', 3)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/sharing')
+    expect(options.method).toBe('GET')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('falls back to a generic message when the people cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getScheduleSharing('tok', 3)).rejects.toThrow('Failed to load the people')
+  })
+
+  it('shares a scheduled query with the people picked', async () => {
+    await setScheduleSharing('tok', 3, [4, 7])
 
     const [url, options] = lastCall()
     expect(url).toBe('/api/schedules/3/sharing')
     expect(options.method).toBe('PUT')
     expect(options.headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(options.body)).toEqual({ shared: true })
+    expect(JSON.parse(options.body)).toEqual({ userIds: [4, 7] })
   })
 
-  it.each([
-    [true, 'Failed to share the scheduled query'],
-    [false, 'Failed to stop sharing the scheduled query'],
-  ])('falls back to a generic message when sharing is set to %s and fails', async (shared, message) => {
+  it('falls back to a generic message when the people cannot be saved', async () => {
     global.fetch = vi.fn().mockResolvedValue(fail(500))
 
-    await expect(setScheduleShared('tok', 3, shared)).rejects.toThrow(message)
+    await expect(setScheduleSharing('tok', 3, [])).rejects.toThrow(
+      'Failed to save who the scheduled query is shared with'
+    )
   })
 
   it('reads the answer of one run of a scheduled query', async () => {

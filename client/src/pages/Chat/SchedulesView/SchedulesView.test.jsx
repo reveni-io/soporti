@@ -18,7 +18,7 @@ const SCHEDULE = {
   monthDay: null,
   timezone: 'UTC',
   paused: false,
-  shared: false,
+  sharedCount: 0,
   isOwner: true,
   ownerName: 'Me',
   running: false,
@@ -96,7 +96,7 @@ describe('SchedulesView', () => {
   })
 
   it('opens a query shared by a teammate read-only', async () => {
-    serveSchedules([{ ...SCHEDULE, id: 8, title: 'Open PRs', shared: true, isOwner: false, ownerName: 'Ana' }])
+    serveSchedules([{ ...SCHEDULE, id: 8, title: 'Open PRs', sharedCount: 1, isOwner: false, ownerName: 'Ana' }])
     render(<ViewHarness view={listView({ scheduleId: 8 })} />)
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Open PRs' })).toBeInTheDocument()
