@@ -1,9 +1,9 @@
-.modal.share-dashboard-modal {
+.modal.team-share-modal {
   gap: var(--sp4);
   max-width: 32rem;
 }
 
-.share-dashboard-modal__switch-row {
+.team-share-modal__switch-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -11,27 +11,27 @@
   cursor: pointer;
 }
 
-.share-dashboard-modal__switch-copy {
+.team-share-modal__switch-copy {
   display: flex;
   flex-direction: column;
   gap: var(--sp1);
   min-width: 0;
 }
 
-.share-dashboard-modal__label {
+.team-share-modal__label {
   color: var(--text-primary);
   font-size: var(--fs-md);
   font-weight: 600;
 }
 
-.share-dashboard-modal__description,
-.share-dashboard-modal__text {
+.team-share-modal__description,
+.team-share-modal__text {
   color: var(--text-secondary);
   font-size: var(--fs-md);
   text-wrap: pretty;
 }
 
-.share-dashboard-modal__switch {
+.team-share-modal__switch {
   position: relative;
   flex-shrink: 0;
   width: 2.25rem;
@@ -46,7 +46,7 @@
     box-shadow 0.15s ease;
 }
 
-.share-dashboard-modal__switch::before {
+.team-share-modal__switch::before {
   position: absolute;
   top: calc(var(--sp1) / 2);
   left: calc(var(--sp1) / 2);
@@ -58,58 +58,58 @@
   transition: transform 0.15s ease;
 }
 
-.share-dashboard-modal__switch:checked {
+.team-share-modal__switch:checked {
   background: var(--green-chart);
 }
 
-.share-dashboard-modal__switch:checked::before {
+.team-share-modal__switch:checked::before {
   transform: translateX(var(--sp4));
 }
 
-.share-dashboard-modal__switch:focus-visible {
+.team-share-modal__switch:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.share-dashboard-modal__switch:disabled {
+.team-share-modal__switch:disabled {
   cursor: progress;
 }
 
-.share-dashboard-modal__link {
+.team-share-modal__link {
   display: flex;
   flex-direction: column;
   gap: var(--sp1);
   min-width: 0;
 }
 
-.share-dashboard-modal__link-row {
+.team-share-modal__link-row {
   display: flex;
   align-items: center;
   gap: var(--sp2);
 }
 
-.input.share-dashboard-modal__url {
+.input.team-share-modal__url {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
 }
 
-.share-dashboard-modal__note {
+.team-share-modal__note {
   color: var(--text-muted);
   font-size: var(--fs-md);
 }
 
 @media (max-width: 768px) {
-  .share-dashboard-modal__link-row .copy-button {
+  .team-share-modal__link-row .copy-button {
     align-self: stretch;
     padding: 0 var(--sp3);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .share-dashboard-modal__switch,
-  .share-dashboard-modal__switch::before {
+  .team-share-modal__switch,
+  .team-share-modal__switch::before {
     transition: none;
   }
 }
