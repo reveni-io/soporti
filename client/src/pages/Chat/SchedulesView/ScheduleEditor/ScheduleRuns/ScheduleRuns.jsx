@@ -5,7 +5,7 @@ import './ScheduleRuns.css'
 const ICON_SIZE = 16
 const ANSWER_FALLBACK = 'Answer saved'
 
-export default function ScheduleRuns({ runs, loading, error, isRunning, timezone, onOpen }) {
+export default function ScheduleRuns({ runs, loading, error, isRunning, timezone, hint, runningNote, onOpen }) {
   return (
     <section className="schedule-card schedule-runs" aria-labelledby="schedule-runs-title">
       <div className="schedule-runs__header">
@@ -13,14 +13,14 @@ export default function ScheduleRuns({ runs, loading, error, isRunning, timezone
           <Icon name="refresh" size={ICON_SIZE} />
           Runs
         </h3>
-        <span className="schedule-runs__hint">each one is a conversation in your sidebar</span>
+        <span className="schedule-runs__hint">{hint}</span>
       </div>
       {isRunning && (
         <div className="schedule-runs__running" role="status">
           <span className="schedule-runs__spinner" aria-hidden="true" />
           <span className="schedule-runs__text">
             <span className="schedule-runs__excerpt">Running now…</span>
-            <span className="schedule-runs__when">You can leave this page: the answer lands in your sidebar.</span>
+            <span className="schedule-runs__when">{runningNote}</span>
           </span>
         </div>
       )}

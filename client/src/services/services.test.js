@@ -61,6 +61,8 @@ import {
   saveSlackCredential,
   saveUserInstructions,
   setBotRoutinePaused,
+  setScheduleShared,
+  getScheduleRun,
   searchConversations,
   sendVideoMessage,
   shareVideoVersion,
@@ -619,6 +621,39 @@ describe('endpoints', () => {
     expect(options.method).toBe('PUT')
     expect(options.headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(options.body)).toEqual({ question: 'Open PRs?', frequency: 'hourly', minute: 30 })
+  })
+
+  it('shares a scheduled query with the team', async () => {
+    await setScheduleShared('tok', 3, true)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/sharing')
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+    expect(JSON.parse(options.body)).toEqual({ shared: true })
+  })
+
+  it.each([
+    [true, 'Failed to share the scheduled query'],
+    [false, 'Failed to stop sharing the scheduled query'],
+  ])('falls back to a generic message when sharing is set to %s and fails', async (shared, message) => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(setScheduleShared('tok', 3, shared)).rejects.toThrow(message)
+  })
+
+  it('reads the answer of one run of a scheduled query', async () => {
+    await getScheduleRun('tok', 3, 'run-1')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/schedules/3/runs/run-1')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('falls back to a generic message when the answer of a run cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getScheduleRun('tok', 3, 'run-1')).rejects.toThrow('Failed to load the answer')
   })
 
   it('deletes a scheduled query', async () => {

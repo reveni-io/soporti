@@ -18,6 +18,9 @@ const SCHEDULE = {
   monthDay: null,
   timezone: 'Europe/Madrid',
   paused: false,
+  shared: false,
+  isOwner: true,
+  ownerName: 'Ada',
   running: false,
   lastStatus: 'ok',
   lastError: null,
@@ -93,6 +96,64 @@ describe('ScheduleEditor', () => {
 
     expect(onOpenConversation).toHaveBeenCalledTimes(1)
     expect(onOpenConversation).toHaveBeenCalledWith('run-2')
+  })
+
+  it('tells the owner each run is a conversation in their sidebar', async () => {
+    render(
+      <EditorHarness
+        schedule={SCHEDULE}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+
+    expect(await screen.findByText('each one is a conversation in your sidebar')).toBeInTheDocument()
+  })
+
+  it('opens the sharing of the scheduled query from the topbar', async () => {
+    render(
+      <EditorHarness
+        schedule={SCHEDULE}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }))
+
+    expect(screen.getByRole('dialog', { name: 'Share scheduled query' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    expect(screen.queryByRole('dialog', { name: 'Share scheduled query' })).toBeNull()
+  })
+
+  it('marks a scheduled query shared with the team', () => {
+    const { rerender } = render(
+      <EditorHarness
+        schedule={SCHEDULE}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+    expect(screen.queryByText('Shared with the team')).toBeNull()
+
+    rerender(
+      <EditorHarness
+        schedule={{ ...SCHEDULE, shared: true }}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Shared with the team')).toBeInTheDocument()
   })
 
   it('saves an edited question from the unsaved bar', async () => {

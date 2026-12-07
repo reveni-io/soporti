@@ -6,6 +6,7 @@ import EditorTopbar from './EditorTopbar.jsx'
 
 const SCHEDULE = {
   id: 4,
+  isOwner: true,
   paused: false,
   running: false,
   lastStatus: 'ok',
@@ -109,6 +110,38 @@ describe('EditorTopbar', () => {
 
     expect(screen.getByText('Running now…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled()
+  })
+
+  it('opens the sharing of the scheduled query for its owner', async () => {
+    const onShare = vi.fn()
+    render(
+      <MemoryRouter>
+        <EditorTopbar schedule={SCHEDULE} editor={IDLE_EDITOR} onShare={onShare} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }))
+
+    expect(onShare).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
+  it('lets a teammate pause and run a shared query, but not share nor delete it', async () => {
+    const runNow = vi.fn()
+    const togglePaused = vi.fn()
+    render(
+      <MemoryRouter>
+        <EditorTopbar schedule={{ ...SCHEDULE, isOwner: false }} editor={{ ...IDLE_EDITOR, runNow, togglePaused }} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(togglePaused).toHaveBeenCalledTimes(1)
+    expect(runNow).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
   it('asks before deleting', async () => {

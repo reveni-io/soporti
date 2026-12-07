@@ -8,7 +8,7 @@ import { STATUS_FAILING, STATUS_PAUSED, STATUS_RUNNING, scheduleStatus } from '.
 import './EditorTopbar.css'
 
 const BACK_ICON_SIZE = 20
-const RUN_ICON_SIZE = 12
+const ACTION_ICON_SIZE = 12
 
 function pillText(schedule, status) {
   if (status === STATUS_RUNNING) return 'Running now…'
@@ -24,7 +24,7 @@ function runLabel({ isRunning, isDirty }) {
   return isDirty ? 'Save and run' : 'Run now'
 }
 
-export default function EditorTopbar({ schedule, editor }) {
+export default function EditorTopbar({ schedule, editor, onShare }) {
   const status = scheduleStatus(schedule)
   const isRunning = schedule.running || editor.pending === ACTION_RUN
   const isBusy = editor.pending !== null
@@ -62,16 +62,24 @@ export default function EditorTopbar({ schedule, editor }) {
           {isRunning ? (
             <span className="editor-topbar__spinner" aria-hidden="true" />
           ) : (
-            <Icon name="play" size={RUN_ICON_SIZE} />
+            <Icon name="play" size={ACTION_ICON_SIZE} />
           )}
           {runLabel({ isRunning, isDirty: editor.isDirty })}
         </button>
-        <DeleteControl
-          label="Delete"
-          question="Delete this scheduled query?"
-          busy={editor.pending === ACTION_DELETE}
-          onDelete={editor.remove}
-        />
+        {schedule.isOwner && (
+          <>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={onShare}>
+              <Icon name="share" size={ACTION_ICON_SIZE} />
+              Share
+            </button>
+            <DeleteControl
+              label="Delete"
+              question="Delete this scheduled query?"
+              busy={editor.pending === ACTION_DELETE}
+              onDelete={editor.remove}
+            />
+          </>
+        )}
       </div>
     </header>
   )

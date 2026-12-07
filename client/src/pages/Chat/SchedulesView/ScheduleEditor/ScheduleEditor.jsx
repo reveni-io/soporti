@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { SCHEDULE_STATUS_ERROR, SCHEDULE_TITLE_MAX_LENGTH } from '../../../../constants.js'
 import { ACTION_RUN, ACTION_SAVE, useScheduleEditor } from '../../hooks/useScheduleEditor/useScheduleEditor.js'
@@ -11,12 +12,15 @@ import { formatMoment, timezoneCity } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
 import EditorTopbar from './EditorTopbar/EditorTopbar.jsx'
 import ScheduleRuns from './ScheduleRuns/ScheduleRuns.jsx'
+import ShareScheduleModal from './ShareScheduleModal/ShareScheduleModal.jsx'
 import './ScheduleEditor.css'
 
 const CARD_ICON_SIZE = 16
 const NOTICE_ICON_SIZE = 18
 const APPLE_PLATFORM_RE = /Mac|iPhone|iPad/
 const SAVE_SHORTCUT_LABEL = APPLE_PLATFORM_RE.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
+const RUNS_HINT = 'each one is a conversation in your sidebar'
+const RUNNING_NOTE = 'You can leave this page: the answer lands in your sidebar.'
 
 function scheduleMoment(schedule, instant) {
   return formatMoment(instant, { timezone: schedule.timezone })
@@ -40,12 +44,13 @@ export default function ScheduleEditor({
 }) {
   const editor = useScheduleEditor({ token, schedule, drafts, onLogout, onChanged, onDeleted })
   const runs = useScheduleRuns(token, schedule.id, { reloadKey: runsKey(schedule), onLogout })
+  const [isShareOpen, setIsShareOpen] = useState(false)
   const { draft, update } = editor
   const hasFailed = schedule.lastStatus === SCHEDULE_STATUS_ERROR && !schedule.running
 
   return (
     <section className="schedule-page schedule-editor" aria-label={scheduleName(schedule)}>
-      <EditorTopbar schedule={schedule} editor={editor} />
+      <EditorTopbar schedule={schedule} editor={editor} onShare={() => setIsShareOpen(true)} />
 
       <div className="schedule-page__scroll">
         <div className="schedule-page__body">
@@ -120,6 +125,8 @@ export default function ScheduleEditor({
             error={runs.error}
             isRunning={schedule.running}
             timezone={schedule.timezone}
+            hint={RUNS_HINT}
+            runningNote={RUNNING_NOTE}
             onOpen={onOpenConversation}
           />
         </div>
@@ -127,17 +134,35 @@ export default function ScheduleEditor({
 
       {editor.isDirty && <UnsavedBar editor={editor} />}
       {!editor.isDirty && editor.isSavedNoticeVisible && <SavedNotice schedule={schedule} />}
+      {isShareOpen && (
+        <ShareScheduleModal
+          token={token}
+          schedule={schedule}
+          onChanged={onChanged}
+          onLogout={onLogout}
+          onClose={() => setIsShareOpen(false)}
+        />
+      )}
     </section>
   )
 }
 
 function RunSummary({ schedule, runs, onOpenConversation }) {
-  if (!schedule.lastRunAt) return <p className="schedule-editor__meta">Not run yet</p>
+  return (
+    <p className="schedule-editor__meta">
+      {schedule.shared && <span className="badge badge--success">Shared with the team</span>}
+      <LastRun schedule={schedule} runs={runs} onOpenConversation={onOpenConversation} />
+    </p>
+  )
+}
+
+function LastRun({ schedule, runs, onOpenConversation }) {
+  if (!schedule.lastRunAt) return <span>Not run yet</span>
 
   const [lastRun] = runs
 
   return (
-    <p className="schedule-editor__meta">
+    <>
       <span>Last run {scheduleMoment(schedule, schedule.lastRunAt)}</span>
       {lastRun && (
         <>
@@ -147,7 +172,7 @@ function RunSummary({ schedule, runs, onOpenConversation }) {
           </button>
         </>
       )}
-    </p>
+    </>
   )
 }
 

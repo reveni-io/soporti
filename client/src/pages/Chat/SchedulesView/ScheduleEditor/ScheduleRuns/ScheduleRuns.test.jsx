@@ -50,6 +50,24 @@ describe('ScheduleRuns', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
+  it('shows the hint and the running note it is given', () => {
+    render(
+      <ScheduleRuns
+        runs={RUNS}
+        loading={false}
+        error={null}
+        isRunning
+        timezone="UTC"
+        hint="the answers land in Ana's chat"
+        runningNote="You can leave this page: the answer will be listed here."
+        onOpen={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("the answers land in Ana's chat")).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('You can leave this page: the answer will be listed here.')
+  })
+
   it('shows only the run in progress when there are no runs yet', () => {
     render(<ScheduleRuns runs={[]} loading={false} error={null} isRunning timezone="UTC" onOpen={vi.fn()} />)
 

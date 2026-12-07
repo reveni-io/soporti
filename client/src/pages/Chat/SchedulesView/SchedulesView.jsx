@@ -5,6 +5,7 @@ import ScheduleCreate from './ScheduleCreate/ScheduleCreate.jsx'
 import ScheduleEditor from './ScheduleEditor/ScheduleEditor.jsx'
 import SchedulesIntro from './SchedulesIntro/SchedulesIntro.jsx'
 import SchedulesPanel from './SchedulesPanel/SchedulesPanel.jsx'
+import SharedSchedule from './SharedSchedule/SharedSchedule.jsx'
 import { NEW_DRAFT_KEY, applyExample, newDraft } from './schedule-draft.js'
 import './SchedulesView.css'
 
@@ -69,6 +70,18 @@ export default function SchedulesView({
         />
       )
     }
+    if (selected && !selected.isOwner) {
+      return (
+        <SharedSchedule
+          key={selected.id}
+          token={token}
+          onLogout={onLogout}
+          schedule={selected}
+          integrations={integrations}
+          onChanged={reload}
+        />
+      )
+    }
     if (selected) {
       return (
         <ScheduleEditor
@@ -115,7 +128,7 @@ function ScheduleMissing({ onBack }) {
   return (
     <section className="schedule-page schedule-page--missing">
       <h2 className="schedule-page__missing-title">This scheduled query is gone</h2>
-      <p className="schedule-page__missing-text">It was deleted, or it belongs to someone else.</p>
+      <p className="schedule-page__missing-text">It was deleted, or it is no longer shared with you.</p>
       <button type="button" className="btn btn--secondary" onClick={onBack}>
         Back to the list
       </button>

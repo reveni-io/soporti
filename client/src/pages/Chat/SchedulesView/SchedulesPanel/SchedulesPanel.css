@@ -52,6 +52,13 @@
   color: var(--text-muted);
 }
 
+.schedules-panel__group {
+  padding: var(--sp4) var(--sp2) var(--sp2);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
 .schedules-panel__list {
   flex: 1;
   min-height: 0;
@@ -178,6 +185,11 @@
   height: var(--sp2);
   border-radius: var(--radius-pill);
   background-color: var(--orange-500);
+}
+
+.schedules-panel__shared {
+  display: inline-flex;
+  color: var(--text-muted);
 }
 
 .schedules-panel__when {
