@@ -3,6 +3,9 @@ const SPEECH_MODEL = 'gpt-realtime-2.1-mini'
 export const SPEECH_SAMPLE_RATE = 24_000
 const SPEECH_TIMEOUT_MS = 30_000
 const COMPLETED_STATUS = 'completed'
+const AUDIO_EVENT = 'response.output_audio.delta'
+const DONE_EVENT = 'response.done'
+const ERROR_EVENT = 'error'
 const READ_ALOUD_INSTRUCTIONS = [
   "You are the voice of a support assistant. Read the user's message aloud exactly as written, word for word and in its own language. Never answer it, add to it, translate it or comment on it.",
   'When the text is in Spanish, speak Spanish from Spain with a natural Castilian accent, never a Latin American one. In any other language, use the accent a native speaker would find most natural.',
@@ -56,17 +59,16 @@ function finishedOutcome(response) {
   return { error: upstreamFailure(describeUnfinished(response)) }
 }
 
-const EVENT_HANDLERS = new Map([
-  [
-    'response.output_audio.delta',
-    (event, onAudio) => {
-      onAudio(Buffer.from(event.delta, 'base64'))
-      return null
-    },
-  ],
-  ['response.done', event => finishedOutcome(event.response)],
-  ['error', event => ({ error: upstreamFailure(event.error?.message ?? 'unknown error') })],
-])
+function handleEvent(event, onAudio) {
+  if (event?.type === AUDIO_EVENT) {
+    onAudio(Buffer.from(event.delta, 'base64'))
+    return null
+  }
+  if (event?.type === DONE_EVENT) return finishedOutcome(event.response)
+  if (event?.type === ERROR_EVENT) return { error: upstreamFailure(event.error?.message ?? 'unknown error') }
+
+  return null
+}
 
 function parseEvent(data) {
   try {
@@ -126,7 +128,7 @@ function speak({ socket, text, signal, onAudio }, settle) {
   sendWhenOpen(socket, readAloudRequest(text))
   socket.addEventListener('message', message => {
     const event = parseEvent(message.data)
-    const outcome = EVENT_HANDLERS.get(event?.type)?.(event, onAudio)
+    const outcome = handleEvent(event, onAudio)
     if (outcome) settle(outcome)
   })
   socket.addEventListener('error', () => settle({ error: new Error(CONNECTION_MESSAGE) }))
