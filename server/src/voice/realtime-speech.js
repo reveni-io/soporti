@@ -1,5 +1,5 @@
 const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
-const SPEECH_MODEL = 'gpt-realtime-2.1-mini'
+export const SPEECH_MODEL = 'gpt-realtime-2.1-mini'
 export const SPEECH_SAMPLE_RATE = 24_000
 const SPEECH_TIMEOUT_MS = 30_000
 const COMPLETED_STATUS = 'completed'
@@ -54,7 +54,7 @@ function describeUnfinished(response) {
 }
 
 function finishedOutcome(response) {
-  if (response?.status === COMPLETED_STATUS) return { isDone: true }
+  if (response?.status === COMPLETED_STATUS) return { usage: response.usage ?? null }
 
   return { error: upstreamFailure(describeUnfinished(response)) }
 }
@@ -162,7 +162,7 @@ export function readAloud({ apiKey, text, voice, signal, onAudio }) {
     let isSettled = false
     const timer = setTimeout(() => settle({ error: new Error(TIMEOUT_MESSAGE) }), SPEECH_TIMEOUT_MS)
 
-    function settle({ error }) {
+    function settle({ error, usage }) {
       if (isSettled) return
 
       isSettled = true
@@ -170,7 +170,7 @@ export function readAloud({ apiKey, text, voice, signal, onAudio }) {
       socket.close()
       if (error) return reject(error)
 
-      resolve()
+      resolve(usage)
     }
 
     speak({ socket, text, signal, onAudio }, settle)

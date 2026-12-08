@@ -92,10 +92,10 @@ describe('readAloud', () => {
     socket.emit('message', { data: 'not json' })
     socket.receive(audioDelta([1, 2]))
     socket.receive(audioDelta([3, 4]))
-    socket.receive({ type: 'response.done', response: { status: 'completed' } })
+    socket.receive({ type: 'response.done', response: { status: 'completed', usage: { output_tokens: 42 } } })
     socket.emit('close', { code: 1000 })
 
-    await expect(pending).resolves.toBeUndefined()
+    await expect(pending).resolves.toEqual({ output_tokens: 42 })
     expect(onAudio).toHaveBeenCalledTimes(2)
     expect([...onAudio.mock.calls[0][0]]).toEqual([1, 2])
     expect([...onAudio.mock.calls[1][0]]).toEqual([3, 4])
@@ -111,7 +111,7 @@ describe('readAloud', () => {
 
     expect(socket.close).not.toHaveBeenCalled()
     socket.receive({ type: 'response.done', response: { status: 'completed' } })
-    await expect(pending).resolves.toBeUndefined()
+    await expect(pending).resolves.toBeNull()
   })
 
   it('fails with the reason OpenAI gives in an error event', async () => {
