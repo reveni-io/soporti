@@ -95,7 +95,7 @@
 .lp-voice__transcript {
   display: flex;
   flex-direction: column;
-  gap: var(--sp2);
+  gap: var(--sp3);
   padding: var(--sp4);
   border: 1px solid rgba(var(--green-inverse-rgb), 0.07);
   border-radius: var(--radius-2xl);
@@ -109,30 +109,27 @@
   color: var(--green-inverse);
 }
 
-.lp-voice__speaker {
-  margin-top: var(--sp2);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(var(--green-inverse-rgb), 0.45);
+.lp-voice__question,
+.lp-voice__answer {
+  max-width: 88%;
+  padding: var(--sp2) var(--sp3);
+  font-size: var(--fs-md);
+  line-height: 1.5;
 }
 
 .lp-voice__question {
-  align-self: flex-start;
-  padding: var(--sp2) var(--sp3);
-  font-size: var(--fs-md);
-  line-height: 1.45;
-  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xl) var(--radius-sm);
-  color: rgba(var(--green-inverse-rgb), 0.78);
-  background: rgba(var(--green-bright-rgb), 0.1);
+  align-self: flex-end;
+  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
+  color: var(--green-inverse);
+  background: rgba(var(--green-bright-rgb), 0.14);
 }
 
 .lp-voice__answer {
-  font-family: var(--font-heading);
-  font-size: var(--fs-lg);
-  line-height: 1.45;
-  color: var(--green-inverse);
+  align-self: flex-start;
+  border: 1px solid rgba(var(--green-inverse-rgb), 0.08);
+  border-radius: var(--radius-xl);
+  color: rgba(var(--green-inverse-rgb), 0.85);
+  background: rgba(var(--green-inverse-rgb), 0.04);
 }
 
 @media (max-width: 960px) {

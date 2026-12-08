@@ -68,13 +68,10 @@ describe('VoiceMode', () => {
       />
     )
 
-    expect(screen.getByText('Searching code', { selector: '.voice-mode__status' })).toHaveClass(
-      'voice-mode__status--busy'
-    )
-    expect(within(screen.getByRole('region', { name: 'Transcript' })).getByText('Searching code')).toBeInTheDocument()
+    expect(screen.getByText('Searching code')).toHaveClass('voice-mode__status--busy')
   })
 
-  it('keeps a live transcript of the conversation beside the call, with any error', () => {
+  it('keeps a live transcript beside the call, rendered like the chat, with any error', () => {
     const messages = [
       { role: 'user', content: 'Is checkout down?' },
       { role: 'assistant', parts: [{ type: 'text', content: '**No**, it is up.' }] },
@@ -83,14 +80,16 @@ describe('VoiceMode', () => {
       <VoiceMode
         voice={voiceSession({ phase: 'speaking', error: 'Failed to read the answer aloud' })}
         messages={messages}
+        isLoading={false}
         token="token"
         onClose={vi.fn()}
       />
     )
 
     const transcript = within(screen.getByRole('region', { name: 'Transcript' }))
-    expect(transcript.getByText('Is checkout down?')).toBeInTheDocument()
-    expect(transcript.getByText('No, it is up.')).toHaveClass('voice-transcript__text')
+    expect(transcript.getByText('Is checkout down?')).toHaveClass('message__bubble--user')
+    expect(transcript.getByText('No').tagName).toBe('STRONG')
+    expect(screen.getByRole('dialog', { name: 'Voice mode' })).toHaveAttribute('data-theme', 'dark')
     expect(transcript.getByText('Failed to read the answer aloud')).toHaveClass('alert--error')
     expect(screen.queryByText(/Ask anything out loud/)).not.toBeInTheDocument()
   })

@@ -194,6 +194,11 @@ export default function Chat({ initialQuestion = '' }) {
     setIsVoiceOpen(false)
   }
 
+  function handleOpenArtifactFromVoice(artifactId) {
+    handleCloseVoice()
+    artifacts.openArtifact(artifactId)
+  }
+
   function handleNewChat() {
     newChat()
     view.showChat()
@@ -359,10 +364,12 @@ export default function Chat({ initialQuestion = '' }) {
         <VoiceMode
           voice={voice}
           messages={messages}
+          isLoading={isLoading}
           avatarVersion={voiceConfig?.avatarVersion ?? null}
           title={bot?.name ?? null}
           token={token}
           onLogout={logout}
+          onOpenArtifact={handleOpenArtifactFromVoice}
           onClose={handleCloseVoice}
         />
       )}

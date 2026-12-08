@@ -128,13 +128,15 @@ vi.mock('./hooks/useVoiceConversation/useVoiceConversation.js', () => ({
 }))
 
 vi.mock('./VoiceMode/VoiceMode.jsx', () => ({
-  default: ({ avatarVersion, title, messages, onClose }) => (
+  default: ({ avatarVersion, title, messages, isLoading, onOpenArtifact, onClose }) => (
     <div
       data-testid="voice-mode"
       data-avatar={avatarVersion ?? ''}
       data-title={title ?? ''}
       data-messages={messages.length}
+      data-loading={String(isLoading)}
     >
+      <button onClick={() => onOpenArtifact('art-1')}>Open Voice Artifact</button>
       <button onClick={onClose}>End Voice</button>
     </div>
   ),
@@ -1401,12 +1403,26 @@ describe('Chat', () => {
       expect(voiceSession.start).toHaveBeenCalledWith()
       expect(screen.getByTestId('voice-mode')).toHaveAttribute('data-avatar', 'abc123')
       expect(screen.getByTestId('voice-mode')).toHaveAttribute('data-messages', '0')
+      expect(screen.getByTestId('voice-mode')).toHaveAttribute('data-loading', 'false')
 
       await userEvent.click(screen.getByRole('button', { name: 'End Voice' }))
 
       expect(voiceSession.end).toHaveBeenCalledTimes(1)
       expect(voiceSession.end).toHaveBeenCalledWith()
       expect(screen.queryByTestId('voice-mode')).not.toBeInTheDocument()
+    })
+
+    it('ends the call and opens an artifact picked from the transcript', async () => {
+      signIn()
+      mockVoiceConfig({ available: true, avatarVersion: null })
+
+      render(<Chat />, { wrapper: MemoryRouter })
+      await userEvent.click(await screen.findByRole('button', { name: 'Start Voice' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Open Voice Artifact' }))
+
+      expect(voiceSession.end).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('voice-mode')).not.toBeInTheDocument()
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/artifacts/art-1', expect.anything()))
     })
 
     it('does not reopen voice mode after the session expired and the person signed in again', async () => {
