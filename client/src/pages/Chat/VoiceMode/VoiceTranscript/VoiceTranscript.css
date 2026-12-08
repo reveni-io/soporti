@@ -79,67 +79,17 @@
   color: rgba(var(--green-inverse-rgb), 0.55);
 }
 
-.voice-transcript__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp5);
-  list-style: none;
-}
-
-.voice-transcript__entry {
+.voice-transcript__message {
   animation: voice-transcript-enter var(--motion-slow) var(--ease-out-expo);
 }
 
-.voice-transcript__speaker {
-  display: block;
-  margin-bottom: var(--sp2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(var(--green-inverse-rgb), 0.45);
-}
-
-.voice-transcript__text {
-  font-size: var(--fs-lg);
-  line-height: 1.55;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  color: rgba(var(--green-inverse-rgb), 0.78);
-}
-
-.voice-transcript__entry--user .voice-transcript__text {
-  display: inline-block;
-  max-width: 100%;
-  padding: var(--sp2) var(--sp4);
-  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xl) var(--radius-sm);
-  background: rgba(var(--green-bright-rgb), 0.1);
-}
-
-.voice-transcript__entry--latest .voice-transcript__text {
-  font-family: var(--font-heading);
-  font-size: var(--fs-2xl);
-  line-height: 1.45;
-  color: var(--green-inverse);
-}
-
-.voice-transcript__entry--pending .voice-transcript__text {
-  color: rgba(var(--green-inverse-rgb), 0.45);
+.voice-transcript__pending .message__bubble {
+  opacity: 0.6;
   animation: voice-transcript-blink 1.2s var(--ease-in-out) infinite;
 }
 
-.voice-transcript__entry--pending .voice-transcript__text::after {
+.voice-transcript__pending .message__bubble::after {
   content: '…';
-}
-
-.voice-transcript__caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: var(--sp1);
-  vertical-align: -0.12em;
-  background: var(--green-bright);
-  animation: voice-transcript-blink 0.8s steps(2) infinite;
 }
 
 @keyframes voice-transcript-enter {
@@ -159,17 +109,12 @@
   .voice-transcript {
     padding: var(--sp4) var(--sp4) 0;
   }
-
-  .voice-transcript__entry--latest .voice-transcript__text {
-    font-size: var(--fs-xl);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-transcript__entry,
+  .voice-transcript__message,
   .voice-transcript__live-dot,
-  .voice-transcript__caret,
-  .voice-transcript__entry--pending .voice-transcript__text {
+  .voice-transcript__pending .message__bubble {
     animation: none;
   }
 }
