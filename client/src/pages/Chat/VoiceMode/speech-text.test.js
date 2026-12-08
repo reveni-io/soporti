@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assistantText, takeSpeechChunks, toSpeakableText } from './speech-text.js'
+import { assistantText, spokenPart, takeSpeechChunks, toSpeakableText } from './speech-text.js'
 
 describe('toSpeakableText', () => {
   it('drops code blocks, URLs and markdown symbols that would be read aloud', () => {
@@ -94,6 +94,30 @@ describe('takeSpeechChunks', () => {
 
   it('returns nothing when only markup is left', () => {
     expect(takeSpeechChunks('```js\nx()\n```', 0, { final: true }).chunks).toEqual([])
+  })
+})
+
+describe('spokenPart', () => {
+  it('keeps everything when there is nothing meant only for the screen', () => {
+    expect(spokenPart('No, it is up.')).toEqual({ text: 'No, it is up.', isComplete: false })
+  })
+
+  it('stops at the line that opens the on-screen details and knows the spoken part is over', () => {
+    const text = 'No, it is up. The details are on screen.\n\n---\n\n| Carrier | Orders |\n|---|---|\n| SEUR | 712 |'
+
+    expect(spokenPart(text)).toEqual({ text: 'No, it is up. The details are on screen.\n\n', isComplete: true })
+  })
+
+  it('waits for the separator line to be complete, so a longer line is not taken for it', () => {
+    expect(spokenPart('Done.\n---')).toEqual({ text: 'Done.\n---', isComplete: false })
+    expect(spokenPart('Done.\n--- not a separator\nMore.')).toEqual({
+      text: 'Done.\n--- not a separator\nMore.',
+      isComplete: false,
+    })
+  })
+
+  it('does not mistake a table rule for the separator', () => {
+    expect(spokenPart('Here:\n| a | b |\n|---|---|\n').isComplete).toBe(false)
   })
 })
 

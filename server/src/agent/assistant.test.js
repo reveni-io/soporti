@@ -383,7 +383,9 @@ describe('createAgent', () => {
 
     const voiceIdx = agent.instructions.indexOf('## This is a voice conversation')
     expect(voiceIdx).toBeGreaterThan(agent.instructions.indexOf('Active skill(s) for this conversation'))
-    expect(agent.instructions).toContain('Never use markdown or symbols')
+    expect(agent.instructions).toContain('No markdown or symbols in this part')
+    expect(agent.instructions).toContain('below a line that contains only `---`')
+    expect(agent.instructions).toContain('ask one short clarifying question')
   })
 
   it('leaves the voice rules out of a text conversation', async () => {
