@@ -188,6 +188,32 @@ describe('useVoiceConversation', () => {
     expect(request.headers).toEqual({ Authorization: 'Bearer token', 'Content-Type': 'audio/webm;codecs=opus' })
   })
 
+  it('reads only the spoken part, right away, and keeps the turn open while the on-screen details stream', async () => {
+    const hook = setup()
+    await askQuestion(hook)
+    const spoken = 'No, it is up. The details are on screen.\n\n---\n\n'
+
+    hook.update({
+      messages: [{ role: 'user', content: QUESTION }, assistant(`${spoken}| Carrier | Orders |`)],
+      isLoading: true,
+    })
+    await waitFor(() => expect(spokenTexts()).toEqual(['No, it is up.', 'The details are on screen.']))
+    await waitFor(() => expect(context().sources).toHaveLength(2))
+    await finishSpeaking()
+
+    await waitFor(() => expect(hook.result.current.phase).toBe(VOICE_PHASES.THINKING))
+
+    hook.update({
+      messages: [
+        { role: 'user', content: QUESTION },
+        assistant(`${spoken}| Carrier | Orders |\n|---|---|\n| SEUR | 712 |`),
+      ],
+      isLoading: false,
+    })
+    await waitFor(() => expect(hook.result.current.phase).toBe(VOICE_PHASES.LISTENING))
+    expect(spokenTexts()).toEqual(['No, it is up.', 'The details are on screen.'])
+  })
+
   it('reads the answer aloud sentence by sentence while it streams and then listens again', async () => {
     const hook = setup()
     await askQuestion(hook)

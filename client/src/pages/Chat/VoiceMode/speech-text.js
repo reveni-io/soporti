@@ -17,6 +17,8 @@ const BLANK_LINES_RE = /\s*\n\s*/g
 const SENTENCE_END_RE = /[.!?…]+["'”’)\]]*(?=\s)|\n+/g
 const CLAUSE_END_RE = /[,;:]\s+/g
 
+const SCREEN_ONLY_SEPARATOR_RE = /^[ \t]*-{3,}[ \t]*\r?\n/m
+
 const FIRST_CHUNK_CHARS = 12
 const TARGET_CHUNK_CHARS = 260
 const MAX_CHUNK_CHARS = 600
@@ -115,6 +117,13 @@ function groupSentences(sentences, isFirstChunk) {
   if (current) chunks.push(current)
 
   return chunks
+}
+
+export function spokenPart(text) {
+  const separator = SCREEN_ONLY_SEPARATOR_RE.exec(text)
+  if (!separator) return { text, isComplete: false }
+
+  return { text: text.slice(0, separator.index), isComplete: true }
 }
 
 export function takeSpeechChunks(text, consumed, { final = false, isFirstChunk = false } = {}) {

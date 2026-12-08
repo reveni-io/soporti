@@ -3,7 +3,7 @@ import { isUnauthorized, streamSpeech, transcribeSpeech } from '../../../../serv
 import { openMicrophone } from '../../VoiceMode/microphone.js'
 import { startUtteranceRecorder } from '../../VoiceMode/utterance-recorder.js'
 import { createSpeechQueue } from '../../VoiceMode/speech-queue.js'
-import { assistantText, takeSpeechChunks } from '../../VoiceMode/speech-text.js'
+import { assistantText, spokenPart, takeSpeechChunks } from '../../VoiceMode/speech-text.js'
 import { runningToolLabel } from '../../VoiceMode/running-tool.js'
 
 export const VOICE_PHASES = {
@@ -237,15 +237,15 @@ export function useVoiceConversation({ token, onLogout, messages, isLoading, onS
     if (!turn || !session || messages.length <= turn.baseCount) return
 
     const answer = messages.at(-1)
-    const isFinal = !isLoading
-    const { chunks, consumed } = takeSpeechChunks(assistantText(answer), turn.consumed, {
-      final: isFinal,
+    const spoken = spokenPart(assistantText(answer))
+    const { chunks, consumed } = takeSpeechChunks(spoken.text, turn.consumed, {
+      final: spoken.isComplete || !isLoading,
       isFirstChunk: turn.isFirstChunk,
     })
     turn.consumed = consumed
     if (chunks.length > 0) turn.isFirstChunk = false
     chunks.forEach(chunk => session.queue.speak(chunk))
-    if (!isFinal) return
+    if (isLoading) return
 
     turn.streamDone = true
     const failure = lastErrorOf(answer)

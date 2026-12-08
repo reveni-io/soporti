@@ -24,7 +24,7 @@ const POINTS = [
   {
     icon: 'zap',
     title: 'The same Soporti',
-    text: 'Same sources, skills and tools as the text chat, and the whole exchange stays in the conversation as text.',
+    text: 'Same sources, skills and tools as the text chat. It says the answer like a colleague would and leaves code, tables and links on screen instead of reading them out.',
   },
   {
     icon: 'bot',
