@@ -1,11 +1,17 @@
 import { getOpenAIApiKey } from '../llm/settings.js'
-import { readAloud, warmUpSpeech } from './realtime-speech.js'
+import { readAloud, SPEECH_MODEL, SPEECH_SAMPLE_RATE, warmUpSpeech } from './realtime-speech.js'
 import { getVoice } from './settings.js'
+import { traceVoiceCall } from './tracing.js'
+import { speechUsage, transcriptionUsage } from './usage.js'
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TRANSCRIPTION_MODEL = 'gpt-transcribe'
+const TRANSCRIPTION_SPAN = 'Voice transcription'
+const SPEECH_SPAN = 'Voice speech'
 const NOT_CONFIGURED_MESSAGE = 'Voice mode needs an OpenAI API key: configure it in /admin → LLM.'
 const ERROR_DETAIL_CHARS = 200
+const BYTES_PER_KB = 1024
+const PCM_BYTES_PER_SECOND = SPEECH_SAMPLE_RATE * 2
 
 async function requireApiKey() {
   const apiKey = await getOpenAIApiKey()
@@ -22,8 +28,15 @@ async function upstreamError(response) {
   )
 }
 
-export async function transcribeSpeech({ audio, mimeType, extension }) {
-  const apiKey = await requireApiKey()
+function describeRecording(mimeType, audio) {
+  return `${mimeType}, ${Math.round(audio.length / BYTES_PER_KB)} KB`
+}
+
+function describeSpeech(bytes) {
+  return `${(bytes / PCM_BYTES_PER_SECOND).toFixed(1)} s of speech`
+}
+
+async function requestTranscription({ apiKey, audio, mimeType, extension }) {
   const form = new FormData()
   form.append('file', new Blob([audio], { type: mimeType }), `speech.${extension}`)
   form.append('model', TRANSCRIPTION_MODEL)
@@ -35,14 +48,40 @@ export async function transcribeSpeech({ audio, mimeType, extension }) {
   })
   if (!response.ok) throw await upstreamError(response)
 
-  const data = await response.json()
-  return typeof data.text === 'string' ? data.text.trim() : ''
+  return response.json()
 }
 
-export async function synthesizeSpeech(text, { signal, onAudio }) {
-  const [apiKey, voice] = await Promise.all([requireApiKey(), getVoice()])
+export async function transcribeSpeech({ audio, mimeType, extension, userId }) {
+  const apiKey = await requireApiKey()
+  const span = {
+    name: TRANSCRIPTION_SPAN,
+    model: TRANSCRIPTION_MODEL,
+    userId,
+    input: describeRecording(mimeType, audio),
+  }
 
-  return readAloud({ apiKey, text, voice, signal, onAudio })
+  return traceVoiceCall(span, async () => {
+    const data = await requestTranscription({ apiKey, audio, mimeType, extension })
+    const text = typeof data.text === 'string' ? data.text.trim() : ''
+
+    return { result: text, output: text, usage: transcriptionUsage(data.usage) }
+  })
+}
+
+export async function synthesizeSpeech(text, { signal, onAudio, userId }) {
+  const [apiKey, voice] = await Promise.all([requireApiKey(), getVoice()])
+  let bytes = 0
+
+  function forward(chunk) {
+    bytes += chunk.length
+    onAudio(chunk)
+  }
+
+  return traceVoiceCall({ name: SPEECH_SPAN, model: SPEECH_MODEL, userId, input: text }, async () => {
+    const usage = await readAloud({ apiKey, text, voice, signal, onAudio: forward })
+
+    return { result: undefined, output: describeSpeech(bytes), usage: speechUsage(usage) }
+  })
 }
 
 export async function prepareSpeech() {

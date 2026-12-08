@@ -8,7 +8,20 @@ vi.mock('./settings.js', () => ({ getVoice }))
 
 const readAloud = vi.fn()
 const warmUpSpeech = vi.fn()
-vi.mock('./realtime-speech.js', () => ({ readAloud, warmUpSpeech }))
+vi.mock('./realtime-speech.js', () => ({
+  readAloud,
+  warmUpSpeech,
+  SPEECH_MODEL: 'gpt-realtime-2.1-mini',
+  SPEECH_SAMPLE_RATE: 24_000,
+}))
+
+const traced = []
+const traceVoiceCall = vi.fn(async (span, call) => {
+  const outcome = await call()
+  traced.push({ span, outcome })
+  return outcome.result
+})
+vi.mock('./tracing.js', () => ({ traceVoiceCall }))
 
 const { prepareSpeech, synthesizeSpeech, transcribeSpeech } = await import('./client.js')
 
@@ -16,6 +29,7 @@ const fetchMock = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  traced.length = 0
   vi.stubGlobal('fetch', fetchMock)
   getOpenAIApiKey.mockResolvedValue('sk-test')
   getVoice.mockResolvedValue('cedar')
@@ -40,6 +54,22 @@ describe('transcribeSpeech', () => {
     expect(options.body.get('model')).toBe('gpt-transcribe')
     expect(options.body.get('file').name).toBe('speech.webm')
     expect(options.body.get('file').type).toBe('audio/webm')
+  })
+
+  it('records the call with what it heard and the seconds of audio it was billed for', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ text: 'hola', usage: { type: 'duration', seconds: 3.2 } }),
+    })
+
+    await transcribeSpeech({ audio: Buffer.alloc(2_048), mimeType: 'audio/webm', extension: 'webm', userId: 7 })
+
+    expect(traced).toEqual([
+      {
+        span: { name: 'Voice transcription', model: 'gpt-transcribe', userId: 7, input: 'audio/webm, 2 KB' },
+        outcome: { result: 'hola', output: 'hola', usage: { details: { input_audio_seconds: 3.2 } } },
+      },
+    ])
   })
 
   it('returns an empty string when the response carries no text', async () => {
@@ -76,11 +106,15 @@ describe('transcribeSpeech', () => {
 
 describe('synthesizeSpeech', () => {
   it('reads the text aloud in the configured voice, handing the audio over as it arrives', async () => {
-    readAloud.mockResolvedValue(undefined)
+    const chunk = Buffer.alloc(48_000)
+    readAloud.mockImplementation(async ({ onAudio: forward }) => {
+      forward(chunk)
+      return { input_tokens: 90, output_tokens: 120, output_token_details: { text_tokens: 20, audio_tokens: 100 } }
+    })
     const controller = new AbortController()
     const onAudio = vi.fn()
 
-    await synthesizeSpeech('Checkout is fine.', { signal: controller.signal, onAudio })
+    await synthesizeSpeech('Checkout is fine.', { signal: controller.signal, onAudio, userId: 7 })
 
     expect(readAloud).toHaveBeenCalledTimes(1)
     expect(readAloud).toHaveBeenCalledWith({
@@ -88,8 +122,23 @@ describe('synthesizeSpeech', () => {
       text: 'Checkout is fine.',
       voice: 'cedar',
       signal: controller.signal,
-      onAudio,
+      onAudio: expect.any(Function),
     })
+    expect(onAudio).toHaveBeenCalledWith(chunk)
+    expect(traced).toEqual([
+      {
+        span: { name: 'Voice speech', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Checkout is fine.' },
+        outcome: {
+          result: undefined,
+          output: '1.0 s of speech',
+          usage: {
+            input_tokens: 90,
+            output_tokens: 120,
+            details: { input: 90, input_cache_read: 0, output: 20, output_audio: 100 },
+          },
+        },
+      },
+    ])
   })
 
   it('asks for an OpenAI key in /admin when none is configured', async () => {

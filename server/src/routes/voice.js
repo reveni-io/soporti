@@ -71,7 +71,7 @@ router.post(
       if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
 
       prepareSpeech().catch(err => console.error('Failed to prepare the voice:', err))
-      const text = await transcribeSpeech({ audio: req.body, mimeType, extension })
+      const text = await transcribeSpeech({ audio: req.body, mimeType, extension, userId: req.user.id })
       res.json({ text })
     } catch (err) {
       console.error('Failed to transcribe the recording:', err)
@@ -101,7 +101,11 @@ router.post('/speech', async (req, res) => {
   try {
     if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
 
-    await synthesizeSpeech(value, { signal: abortOnDisconnect(res), onAudio: chunk => sendAudio(res, chunk) })
+    await synthesizeSpeech(value, {
+      signal: abortOnDisconnect(res),
+      onAudio: chunk => sendAudio(res, chunk),
+      userId: req.user.id,
+    })
     startAudio(res)
     res.end()
   } catch (err) {

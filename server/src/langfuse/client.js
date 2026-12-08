@@ -57,7 +57,7 @@ function generationFields(data) {
   const model = stripProviderPrefix(data.model)
 
   return {
-    name: model ?? data.type,
+    name: data.name ?? model ?? data.type,
     type: 'generation',
     model,
     usage: data.usage,
@@ -174,10 +174,12 @@ function usageDetailAttributes(usage) {
     ['input_cache_creation', cacheWrite],
     ['output', tokenCount(usage?.output_tokens)],
   ].filter(([, tokens]) => tokens !== null)
+  const details = Object.entries(usage?.details ?? {}).filter(([, amount]) => Number.isFinite(amount))
+  const merged = Object.fromEntries([...buckets, ...details])
 
-  if (buckets.length === 0) return []
+  if (Object.keys(merged).length === 0) return []
 
-  return [stringAttribute('langfuse.observation.usage_details', JSON.stringify(Object.fromEntries(buckets)))]
+  return [stringAttribute('langfuse.observation.usage_details', JSON.stringify(merged))]
 }
 
 function usageAttributes(usage) {

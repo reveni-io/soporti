@@ -18,6 +18,10 @@ const { default: voiceRouter } = await import('./voice.js')
 
 const app = express()
 app.use(express.json())
+app.use((req, _res, next) => {
+  req.user = { id: 7 }
+  next()
+})
 app.use('/api/voice', voiceRouter)
 
 function collectBinary(response, done) {
@@ -82,6 +86,7 @@ describe('POST /api/voice/transcriptions', () => {
       audio: Buffer.from('opus-bytes'),
       mimeType: 'audio/webm',
       extension: 'webm',
+      userId: 7,
     })
     expect(prepareSpeech).toHaveBeenCalledTimes(1)
     expect(prepareSpeech).toHaveBeenCalledWith()
@@ -169,6 +174,7 @@ describe('POST /api/voice/speech', () => {
     expect(synthesizeSpeech).toHaveBeenCalledWith('Checkout is fine.', {
       signal: expect.any(AbortSignal),
       onAudio: expect.any(Function),
+      userId: 7,
     })
   })
 
