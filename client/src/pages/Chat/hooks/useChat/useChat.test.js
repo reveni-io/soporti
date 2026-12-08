@@ -208,6 +208,39 @@ describe('useChat', () => {
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).attachments).toEqual([])
   })
 
+  it('marks a message spoken in voice mode so the answer is written for the ear', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(createSSEResponse([{ type: 'session_id', sessionId: 'sess-1' }, { type: 'done' }]))
+
+    const { result } = renderHook(() => useChat('token', vi.fn()))
+
+    await act(async () => {
+      await result.current.sendMessage('is checkout down?', {
+        selectedSources: ['org/repo'],
+        profile: 'support',
+        voice: true,
+      })
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ message: 'is checkout down?', voice: true })
+  })
+
+  it('leaves the voice flag out of a typed message', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(createSSEResponse([{ type: 'session_id', sessionId: 'sess-1' }, { type: 'done' }]))
+
+    const { result } = renderHook(() => useChat('token', vi.fn()))
+
+    await act(async () => {
+      await result.current.sendMessage('hi', { selectedSources: ['org/repo'], profile: 'support' })
+    })
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).not.toHaveProperty('voice')
+  })
+
   it('does not send empty messages', async () => {
     global.fetch = vi.fn()
     const { result } = renderHook(() => useChat('token', vi.fn()))

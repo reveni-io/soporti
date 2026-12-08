@@ -100,6 +100,15 @@ import {
   deletePushSubscription,
   sendTestPush,
   stopChat,
+  getVoiceConfig,
+  transcribeSpeech,
+  streamSpeech,
+  getVoiceAvatar,
+  getVoiceSettings,
+  saveVoice,
+  saveVoiceEnabled,
+  uploadVoiceAvatar,
+  deleteVoiceAvatar,
 } from './services.js'
 
 const ORIGINAL_BASE = import.meta.env.VITE_API_URL
@@ -1175,5 +1184,76 @@ describe('stopChat', () => {
     global.fetch = vi.fn().mockResolvedValue(fail(500))
 
     await expect(stopChat('tok', 'req-1')).rejects.toThrow('Failed to stop the answer')
+  })
+})
+
+describe('voice mode', () => {
+  it('reads whether voice mode is available', async () => {
+    global.fetch.mockResolvedValue(ok({ voice: { available: true, avatarVersion: null } }))
+
+    expect(await getVoiceConfig('tok')).toEqual({ voice: { available: true, avatarVersion: null } })
+    expect(lastCall()[0]).toBe('/api/voice')
+  })
+
+  it('uploads a recording with its own audio type', async () => {
+    const audio = new Blob(['opus'], { type: 'audio/webm;codecs=opus' })
+    global.fetch.mockResolvedValue(ok({ text: 'hello' }))
+
+    expect(await transcribeSpeech('tok', audio)).toEqual({ text: 'hello' })
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/voice/transcriptions')
+    expect(options.method).toBe('POST')
+    expect(options.headers).toEqual({ Authorization: 'Bearer tok', 'Content-Type': 'audio/webm;codecs=opus' })
+    expect(options.body).toBe(audio)
+  })
+
+  it('streams the spoken audio of a text and can be cancelled', async () => {
+    const response = { ok: true, status: 200, body: new ReadableStream() }
+    global.fetch.mockResolvedValue(response)
+    const controller = new AbortController()
+
+    expect(await streamSpeech('tok', 'Hello.', controller.signal)).toBe(response)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/voice/speech')
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({ text: 'Hello.' })
+    expect(options.signal).toBe(controller.signal)
+  })
+
+  it('reports why the spoken audio could not be streamed', async () => {
+    global.fetch.mockResolvedValue({ ok: false, status: 422, json: async () => ({ error: 'Voice mode is off.' }) })
+
+    await expect(streamSpeech('tok', 'Hello.')).rejects.toMatchObject({ message: 'Voice mode is off.', status: 422 })
+  })
+
+  it('downloads the avatar', async () => {
+    const glb = new Blob(['glTF'])
+    global.fetch.mockResolvedValue({ ok: true, status: 200, blob: async () => glb })
+
+    expect(await getVoiceAvatar('tok')).toBe(glb)
+    expect(lastCall()[0]).toBe('/api/voice/avatar')
+  })
+
+  it('manages the voice and the avatar from the admin', async () => {
+    const file = new File(['glTF'], 'cto.glb')
+
+    await getVoiceSettings('tok')
+    expect(lastCall()[0]).toBe('/api/admin/config/voice')
+
+    await saveVoiceEnabled('tok', true)
+    expect(lastCall()).toEqual([
+      '/api/admin/config/voice/enabled',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ enabled: true }) }),
+    ])
+
+    await saveVoice('tok', 'onyx')
+    expect(lastCall()[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ voice: 'onyx' }) })
+
+    await uploadVoiceAvatar('tok', file)
+    expect(lastCall()[1]).toMatchObject({ method: 'PUT', body: file, headers: { 'Content-Type': 'model/gltf-binary' } })
+
+    await deleteVoiceAvatar('tok')
+    expect(lastCall()).toEqual(['/api/admin/config/voice/avatar', expect.objectContaining({ method: 'DELETE' })])
   })
 })

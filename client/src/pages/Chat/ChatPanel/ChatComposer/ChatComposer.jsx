@@ -14,6 +14,7 @@ const RESPONDING_PLACEHOLDER = 'Soporti is responding...'
 const NO_SOURCES_PLACEHOLDER = 'Select a source first...'
 const TEXTAREA_ROWS = 2
 const SOURCES_ICON_SIZE = 14
+const VOICE_HINT = 'Talk to Soporti'
 
 function resolvePlaceholder(isLoading, hasSourcesSelected) {
   if (!hasSourcesSelected) return NO_SOURCES_PLACEHOLDER
@@ -48,6 +49,7 @@ export default function ChatComposer({
   token,
   sourcesLabel,
   onOpenSources,
+  onStartVoice = null,
 }) {
   const fileInputRef = useRef(null)
   const isInputLocked = isLoading || !hasSourcesSelected
@@ -132,6 +134,19 @@ export default function ChatComposer({
           </button>
 
           {onOpenSources && <SourcesChip label={sourcesLabel} onClick={onOpenSources} />}
+
+          {onStartVoice && (
+            <button
+              type="button"
+              className="composer__btn composer__btn--voice"
+              onClick={onStartVoice}
+              disabled={isInputLocked}
+              title={VOICE_HINT}
+              aria-label={VOICE_HINT}
+            >
+              <Icon name="audio-lines" size={17} strokeWidth={1.9} />
+            </button>
+          )}
 
           {isLoading ? (
             <button

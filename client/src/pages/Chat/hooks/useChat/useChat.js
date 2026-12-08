@@ -145,7 +145,7 @@ function toBusyBotIds(chats) {
     .map(chat => chat.botId)
 }
 
-function chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId }) {
+function chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId, voice }) {
   const body = {
     requestId,
     sessionId: chat.sessionId,
@@ -156,6 +156,7 @@ function chatRequestBody(chat, text, { selectedSources, profile, skills, attachm
     attachments: attachments.map(({ previewUrl: _previewUrl, ...sent }) => sent),
     timezone: BROWSER_TIMEZONE,
   }
+  if (voice) body.voice = true
 
   if (!chat.botId) return body
 
@@ -246,7 +247,7 @@ export function useChat(token, onAuthError, onArtifactPublished, botId = null) {
   )
 
   const sendMessage = useCallback(
-    async (text, { selectedSources, profile, skills = [], attachments = [] }) => {
+    async (text, { selectedSources, profile, skills = [], attachments = [], voice = false }) => {
       const key = currentKey()
       const chat = chatsRef.current[key]
       if (!chat || !text.trim() || chat.isLoading) return
@@ -271,7 +272,7 @@ export function useChat(token, onAuthError, onArtifactPublished, botId = null) {
         requestIds.current.set(key, requestId)
         const response = await streamChat(
           token,
-          chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId }),
+          chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId, voice }),
           abortController.signal
         )
 

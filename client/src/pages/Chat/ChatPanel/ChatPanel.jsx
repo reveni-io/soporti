@@ -47,6 +47,7 @@ export default function ChatPanel({
   onNewChat,
   sourcesLabel,
   onOpenSources,
+  onStartVoice = null,
   wrappedYear = null,
 }) {
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_SEEN_KEY))
@@ -171,6 +172,7 @@ export default function ChatPanel({
         token={token}
         sourcesLabel={sourcesLabel}
         onOpenSources={onOpenSources}
+        onStartVoice={onStartVoice}
       />
 
       {tourOpen && <TourModal integrations={integrations} onClose={closeTour} onTryExample={handleTourExample} />}

@@ -177,6 +177,7 @@ function parseChatRequest(body) {
       attachments: parsedAttachments.value,
       timezone: parsedTimezone.value,
       botId: parsedBotId.value,
+      voice: body.voice === true,
     },
   }
 }
@@ -511,6 +512,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       timezone: request.timezone,
       bot: describeBot(bot),
       channel,
+      voice: request.voice,
     })
     const agentStart = Date.now()
 

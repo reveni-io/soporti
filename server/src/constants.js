@@ -72,6 +72,14 @@ export const MAX_IMAGE_MB = 7
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024
 export const MAX_ATTACHMENT_NAME_LENGTH = 200
 
+export const VOICE_OPTIONS = ['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse']
+export const DEFAULT_VOICE = 'ash'
+export const MAX_SPEECH_CHARS = 1_000
+const MAX_VOICE_AUDIO_MB = 10
+export const MAX_VOICE_AUDIO_BYTES = MAX_VOICE_AUDIO_MB * 1024 * 1024
+export const MAX_VOICE_AVATAR_MB = 20
+export const MAX_VOICE_AVATAR_BYTES = MAX_VOICE_AVATAR_MB * 1024 * 1024
+
 export const MAX_SOURCES = 50
 export const MAX_SOURCE_LENGTH = 200
 export const MAX_SKILLS_PER_REQUEST = 10

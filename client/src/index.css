@@ -20,6 +20,7 @@
   --green-night-rgb: 2, 22, 2;
   --green-inverse-rgb: 240, 251, 238;
   --green-chart-rgb: 47, 158, 44;
+  --green-mint-rgb: 150, 245, 200;
   --bg-warm-rgb: 250, 244, 240;
   --orange-500-rgb: 242, 133, 54;
 
@@ -146,6 +147,13 @@
   --fs-display-xl: clamp(4.5rem, 21vw, 19rem);
 
   --layout-landing-max: 75rem;
+
+  --voice-preview-height: clamp(15rem, 46vmin, 25rem);
+  --voice-control-size: 3rem;
+  --voice-main-control-size: 4rem;
+  --voice-panel-radius: 1.75rem;
+  --voice-backdrop: #050806;
+  --voice-layer: 300;
 
   --wrapped-card-width: 24.375rem;
   --wrapped-card-height: 52.75rem;

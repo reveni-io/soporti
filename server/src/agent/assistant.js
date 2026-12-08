@@ -16,6 +16,7 @@ import {
   buildProfileInstructions,
   buildSkillsPrompt,
   buildSubagentsPrompt,
+  buildVoicePrompt,
 } from './system-prompt.js'
 import { buildSubagentTools, claimedToolNames, parentConfiguredFlags, resolveActiveSubagents } from './subagents.js'
 import { getMainAgentTools } from './settings.js'
@@ -76,6 +77,7 @@ export async function createAgent(
     slackChannelId = null,
     guardCases = null,
     channel = null,
+    voice = false,
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
@@ -215,6 +217,7 @@ export async function createAgent(
   }
   if (subagentsPrompt) parts.push(subagentsPrompt)
   if (skillsPrompt) parts.push(skillsPrompt)
+  if (voice) parts.push(buildVoicePrompt())
 
   const [{ model, modelSettings }, tools] = await Promise.all([
     resolveModelForAgent({ channel }),

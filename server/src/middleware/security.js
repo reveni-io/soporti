@@ -7,6 +7,9 @@ import { OAUTH_REGISTER_PATH } from '../constants.js'
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 const ANALYTICS_PATH = '/api/analytics'
 const ANALYTICS_REQUESTS_PER_MINUTE = 300
+const VOICE_PATH = '/api/voice'
+const VOICE_REQUESTS_PER_MINUTE = 240
+const OWN_LIMIT_PATHS = [ANALYTICS_PATH, VOICE_PATH]
 
 function parseTrustProxy(value) {
   if (value === 'false') return false
@@ -24,8 +27,8 @@ function isAllowedOrigin(origin, allowedOrigins) {
   }
 }
 
-function isAnalyticsRequest(req) {
-  return req.originalUrl.startsWith(`${ANALYTICS_PATH}/`)
+function hasOwnLimit(req) {
+  return OWN_LIMIT_PATHS.some(path => req.originalUrl.startsWith(`${path}/`))
 }
 
 export function mcpOriginGuard(req, res, next) {
@@ -72,7 +75,7 @@ export function setupSecurity(app) {
     limit: 60,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: isAnalyticsRequest,
+    skip: hasOwnLimit,
     message: { error: 'Too many requests. Please wait a moment.' },
   })
 
@@ -100,12 +103,21 @@ export function setupSecurity(app) {
     message: { error: 'Too many requests. Please wait a moment.' },
   })
 
+  const voiceLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: VOICE_REQUESTS_PER_MINUTE,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please wait a moment.' },
+  })
+
   app.use('/api/chat', chatLimiter)
   app.use('/api/auth/login', authLimiter)
   app.use('/api/admin/bootstrap', authLimiter)
   app.use(OAUTH_REGISTER_PATH, authLimiter)
   app.use('/api/mcp', mcpOriginGuard, mcpLimiter)
   app.use(ANALYTICS_PATH, analyticsLimiter)
+  app.use(`${VOICE_PATH}/`, voiceLimiter)
   app.use('/api/', generalLimiter)
 
   app.disable('x-powered-by')

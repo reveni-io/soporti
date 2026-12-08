@@ -1,0 +1,118 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+const getOpenAIApiKey = vi.fn()
+vi.mock('../llm/settings.js', () => ({ getOpenAIApiKey }))
+
+const getVoice = vi.fn()
+vi.mock('./settings.js', () => ({ getVoice }))
+
+const readAloud = vi.fn()
+const warmUpSpeech = vi.fn()
+vi.mock('./realtime-speech.js', () => ({ readAloud, warmUpSpeech }))
+
+const { prepareSpeech, synthesizeSpeech, transcribeSpeech } = await import('./client.js')
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.stubGlobal('fetch', fetchMock)
+  getOpenAIApiKey.mockResolvedValue('sk-test')
+  getVoice.mockResolvedValue('cedar')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('transcribeSpeech', () => {
+  it('sends the recording to the transcription model and returns the trimmed text', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ text: '  is checkout down?  ' }) })
+
+    const text = await transcribeSpeech({ audio: Buffer.from('audio'), mimeType: 'audio/webm', extension: 'webm' })
+
+    expect(text).toBe('is checkout down?')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://api.openai.com/v1/audio/transcriptions')
+    expect(options.method).toBe('POST')
+    expect(options.headers).toEqual({ Authorization: 'Bearer sk-test' })
+    expect(options.body.get('model')).toBe('gpt-transcribe')
+    expect(options.body.get('file').name).toBe('speech.webm')
+    expect(options.body.get('file').type).toBe('audio/webm')
+  })
+
+  it('returns an empty string when the response carries no text', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) })
+
+    expect(await transcribeSpeech({ audio: Buffer.from('a'), mimeType: 'audio/mp4', extension: 'mp4' })).toBe('')
+  })
+
+  it('fails with the upstream status when OpenAI rejects the recording', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, text: async () => 'Invalid file format.' })
+
+    await expect(
+      transcribeSpeech({ audio: Buffer.from('a'), mimeType: 'audio/webm', extension: 'webm' })
+    ).rejects.toThrow('OpenAI could not transcribe the audio (HTTP 400): Invalid file format.')
+  })
+
+  it('still reports the status when the error body cannot be read', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, text: async () => Promise.reject(new Error('gone')) })
+
+    await expect(
+      transcribeSpeech({ audio: Buffer.from('a'), mimeType: 'audio/webm', extension: 'webm' })
+    ).rejects.toThrow('(HTTP 500): ')
+  })
+
+  it('asks for an OpenAI key in /admin when none is configured', async () => {
+    getOpenAIApiKey.mockResolvedValue(null)
+
+    await expect(
+      transcribeSpeech({ audio: Buffer.from('a'), mimeType: 'audio/webm', extension: 'webm' })
+    ).rejects.toThrow('configure it in /admin')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('synthesizeSpeech', () => {
+  it('reads the text aloud in the configured voice, handing the audio over as it arrives', async () => {
+    readAloud.mockResolvedValue(undefined)
+    const controller = new AbortController()
+    const onAudio = vi.fn()
+
+    await synthesizeSpeech('Checkout is fine.', { signal: controller.signal, onAudio })
+
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud).toHaveBeenCalledWith({
+      apiKey: 'sk-test',
+      text: 'Checkout is fine.',
+      voice: 'cedar',
+      signal: controller.signal,
+      onAudio,
+    })
+  })
+
+  it('asks for an OpenAI key in /admin when none is configured', async () => {
+    getOpenAIApiKey.mockResolvedValue(null)
+
+    await expect(synthesizeSpeech('Hi', { onAudio: vi.fn() })).rejects.toThrow('configure it in /admin')
+    expect(readAloud).not.toHaveBeenCalled()
+  })
+})
+
+describe('prepareSpeech', () => {
+  it('opens a connection for the next answer ahead of time, in the configured voice', async () => {
+    await prepareSpeech()
+
+    expect(warmUpSpeech).toHaveBeenCalledTimes(1)
+    expect(warmUpSpeech).toHaveBeenCalledWith({ apiKey: 'sk-test', voice: 'cedar' })
+  })
+
+  it('does nothing without an OpenAI key', async () => {
+    getOpenAIApiKey.mockResolvedValue(null)
+
+    await prepareSpeech()
+
+    expect(warmUpSpeech).not.toHaveBeenCalled()
+  })
+})

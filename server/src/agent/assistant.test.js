@@ -374,6 +374,24 @@ describe('createAgent', () => {
     expect(agent.instructions).toContain('Always be concise.')
   })
 
+  it('adds the voice conversation rules last when the turn comes from voice mode', async () => {
+    const agent = await createAgent([], 'support', {
+      customInstructions: 'Always be concise.',
+      skills: [{ name: 'bug-triage', instructions: 'Always ask for repro steps.' }],
+      voice: true,
+    })
+
+    const voiceIdx = agent.instructions.indexOf('## This is a voice conversation')
+    expect(voiceIdx).toBeGreaterThan(agent.instructions.indexOf('Active skill(s) for this conversation'))
+    expect(agent.instructions).toContain('Never use markdown or symbols')
+  })
+
+  it('leaves the voice rules out of a text conversation', async () => {
+    const agent = await createAgent([], 'support')
+
+    expect(agent.instructions).not.toContain('This is a voice conversation')
+  })
+
   it('omits the skills block when no skill is attached', async () => {
     const agent = await createAgent([], 'support')
     expect(agent.instructions).not.toContain('Active skill')

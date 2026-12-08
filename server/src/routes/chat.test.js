@@ -247,7 +247,26 @@ describe('POST /api/chat', () => {
       timezone: null,
       bot: null,
       channel: 'chat',
+      voice: false,
     })
+  })
+
+  it('builds a voice agent when the message comes from voice mode', async () => {
+    run.mockResolvedValue(createStreamMock([]))
+
+    await request(app).post('/').send({ message: 'is checkout down?', voice: true })
+
+    expect(createAgent).toHaveBeenCalledTimes(1)
+    expect(createAgent).toHaveBeenCalledWith([], undefined, expect.objectContaining({ voice: true }))
+  })
+
+  it('ignores a voice flag that is not exactly true', async () => {
+    run.mockResolvedValue(createStreamMock([]))
+
+    await request(app).post('/').send({ message: 'is checkout down?', voice: 'yes' })
+
+    expect(createAgent).toHaveBeenCalledTimes(1)
+    expect(createAgent).toHaveBeenCalledWith([], undefined, expect.objectContaining({ voice: false }))
   })
 
   it('sends a plain message as the user turn, unchanged', async () => {
@@ -370,6 +389,7 @@ describe('POST /api/chat', () => {
       timezone: null,
       bot: null,
       channel: 'chat',
+      voice: false,
     })
   })
 
@@ -402,6 +422,7 @@ describe('POST /api/chat', () => {
       timezone: null,
       bot: null,
       channel: 'chat',
+      voice: false,
     })
   })
 
@@ -671,6 +692,7 @@ describe('POST /api/chat', () => {
       timezone: null,
       bot: null,
       channel: 'chat',
+      voice: false,
     })
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
@@ -765,6 +787,7 @@ describe('POST /api/chat', () => {
       timezone: null,
       bot: null,
       channel: 'chat',
+      voice: false,
     })
   })
 

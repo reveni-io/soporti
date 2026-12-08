@@ -16,6 +16,7 @@ import LandingNav from './LandingNav/LandingNav.jsx'
 import McpSection from './McpSection/McpSection.jsx'
 import QuestionsMarquee from './QuestionsMarquee/QuestionsMarquee.jsx'
 import SecuritySection from './SecuritySection/SecuritySection.jsx'
+import VoiceSection from './VoiceSection/VoiceSection.jsx'
 import { INTRO_PHASES, useIntro } from './hooks/useIntro/useIntro.js'
 
 const LOGGED_IN_CTA = { href: ROUTES.CHAT, label: 'Open Soporti' }
@@ -42,6 +43,7 @@ export default function Landing({ hideCta = false }) {
         <LandingHero cta={visibleCta} isIntroPlaying={intro.phase === INTRO_PHASES.PLAYING} />
         <QuestionsMarquee />
         <AnswersSection />
+        <VoiceSection />
         <BentoSection />
         <IntegrationsSection />
         <AutomationsSection />

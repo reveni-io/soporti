@@ -47,6 +47,28 @@ describe('ChatComposer', () => {
     expect(container.querySelector('.composer__card')).not.toHaveClass('composer__card--locked')
   })
 
+  it('opens voice mode from the voice button when it is available', async () => {
+    const onStartVoice = vi.fn()
+    render(<ChatComposer {...BASE_PROPS} onStartVoice={onStartVoice} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Talk to Soporti' }))
+
+    expect(onStartVoice).toHaveBeenCalledTimes(1)
+    expect(onStartVoice).toHaveBeenCalledWith(expect.objectContaining({ type: 'click' }))
+  })
+
+  it('hides the voice button when voice mode is not configured', () => {
+    render(<ChatComposer {...BASE_PROPS} />)
+
+    expect(screen.queryByRole('button', { name: 'Talk to Soporti' })).not.toBeInTheDocument()
+  })
+
+  it('disables the voice button while an answer is streaming', () => {
+    render(<ChatComposer {...BASE_PROPS} isLoading onStartVoice={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'Talk to Soporti' })).toBeDisabled()
+  })
+
   it('disables the textarea and asks for a source when none is selected', () => {
     const { container } = render(<ChatComposer {...BASE_PROPS} hasSourcesSelected={false} />)
 
