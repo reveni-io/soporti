@@ -56,14 +56,17 @@ function finishedOutcome(response) {
   return { error: upstreamFailure(describeUnfinished(response)) }
 }
 
-const EVENT_HANDLERS = {
-  'response.output_audio.delta': (event, onAudio) => {
-    onAudio(Buffer.from(event.delta, 'base64'))
-    return null
-  },
-  'response.done': event => finishedOutcome(event.response),
-  error: event => ({ error: upstreamFailure(event.error?.message ?? 'unknown error') }),
-}
+const EVENT_HANDLERS = new Map([
+  [
+    'response.output_audio.delta',
+    (event, onAudio) => {
+      onAudio(Buffer.from(event.delta, 'base64'))
+      return null
+    },
+  ],
+  ['response.done', event => finishedOutcome(event.response)],
+  ['error', event => ({ error: upstreamFailure(event.error?.message ?? 'unknown error') })],
+])
 
 function parseEvent(data) {
   try {
@@ -123,7 +126,7 @@ function speak({ socket, text, signal, onAudio }, settle) {
   sendWhenOpen(socket, readAloudRequest(text))
   socket.addEventListener('message', message => {
     const event = parseEvent(message.data)
-    const outcome = EVENT_HANDLERS[event?.type]?.(event, onAudio)
+    const outcome = EVENT_HANDLERS.get(event?.type)?.(event, onAudio)
     if (outcome) settle(outcome)
   })
   socket.addEventListener('error', () => settle({ error: new Error(CONNECTION_MESSAGE) }))

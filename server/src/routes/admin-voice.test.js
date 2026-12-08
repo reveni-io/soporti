@@ -176,6 +176,26 @@ describe('PUT /api/admin/config/voice/avatar', () => {
     expect(saveVoiceAvatar).not.toHaveBeenCalled()
   })
 
+  it('rejects a request that carries no file', async () => {
+    const res = await request(app)
+      .put('/api/admin/config/voice/avatar')
+      .send({ avatar: ['glTF'] })
+
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: 'The avatar must be a binary glTF (.glb) file.' })
+    expect(saveVoiceAvatar).not.toHaveBeenCalled()
+  })
+
+  it('rejects a file too short to be a binary glTF', async () => {
+    const res = await request(app)
+      .put('/api/admin/config/voice/avatar')
+      .set('Content-Type', 'model/gltf-binary')
+      .send(Buffer.from('glTF'))
+
+    expect(res.status).toBe(400)
+    expect(saveVoiceAvatar).not.toHaveBeenCalled()
+  })
+
   it('returns a generic 500 when the avatar cannot be stored', async () => {
     saveVoiceAvatar.mockRejectedValue(new Error('connection refused'))
 

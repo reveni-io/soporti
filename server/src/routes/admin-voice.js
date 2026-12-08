@@ -17,13 +17,21 @@ const router = Router()
 const GLB_MAGIC = 'glTF'
 const GLB_HEADER_BYTES = 12
 const AVATAR_CONTENT_TYPES = ['model/gltf-binary', 'application/octet-stream']
+const NOT_GLB_ERROR = 'The avatar must be a binary glTF (.glb) file.'
 
 function describeAvatar(info) {
   return info ? { bytes: info.bytes, updatedAt: info.updatedAt } : null
 }
 
-function isGlb(buffer) {
-  return Buffer.isBuffer(buffer) && buffer.length >= GLB_HEADER_BYTES && buffer.toString('ascii', 0, 4) === GLB_MAGIC
+function parseAvatar(body) {
+  if (!Buffer.isBuffer(body)) return { error: NOT_GLB_ERROR }
+
+  const avatar = Buffer.from(body)
+  if (avatar.length < GLB_HEADER_BYTES || avatar.toString('ascii', 0, GLB_MAGIC.length) !== GLB_MAGIC) {
+    return { error: NOT_GLB_ERROR }
+  }
+
+  return { value: avatar }
 }
 
 router.get('/', async (_req, res) => {
@@ -77,10 +85,11 @@ router.put('/voice', async (req, res) => {
 })
 
 router.put('/avatar', raw({ type: AVATAR_CONTENT_TYPES, limit: MAX_VOICE_AVATAR_BYTES }), async (req, res) => {
-  if (!isGlb(req.body)) return res.status(400).json({ error: 'The avatar must be a binary glTF (.glb) file.' })
+  const { error, value } = parseAvatar(req.body)
+  if (error) return res.status(400).json({ error })
 
   try {
-    const saved = await saveVoiceAvatar(req.body)
+    const saved = await saveVoiceAvatar(value)
     res.json({ avatar: describeAvatar(saved) })
   } catch (err) {
     console.error('Failed to save the avatar:', err)

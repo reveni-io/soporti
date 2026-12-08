@@ -102,6 +102,18 @@ describe('readAloud', () => {
     expect(socket.close).toHaveBeenCalledTimes(1)
   })
 
+  it('ignores events named like built-in object properties instead of finishing early', async () => {
+    const pending = readAloud({ apiKey: 'sk-test', text: 'Hi', voice: 'ash', onAudio: vi.fn() })
+    const socket = usedSocket()
+
+    socket.receive({ type: 'constructor' })
+    socket.receive({ type: 'toString' })
+
+    expect(socket.close).not.toHaveBeenCalled()
+    socket.receive({ type: 'response.done', response: { status: 'completed' } })
+    await expect(pending).resolves.toBeUndefined()
+  })
+
   it('fails with the reason OpenAI gives in an error event', async () => {
     const pending = readAloud({ apiKey: 'sk-test', text: 'Hi', voice: 'ash' })
 
