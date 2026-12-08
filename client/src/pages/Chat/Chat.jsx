@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useChat } from './hooks/useChat/useChat.js'
 import { useArtifacts } from './hooks/useArtifacts/useArtifacts.js'
 import { useBots } from './hooks/useBots/useBots.js'
@@ -8,6 +8,7 @@ import { useScheduleDrafts } from './hooks/useScheduleDrafts/useScheduleDrafts.j
 import { useConversationLink } from './hooks/useConversationLink/useConversationLink.js'
 import { useLinkParam } from './hooks/useLinkParam/useLinkParam.js'
 import { useAppBadge } from './hooks/useAppBadge/useAppBadge.js'
+import { useVoiceConversation } from './hooks/useVoiceConversation/useVoiceConversation.js'
 import { useArtifactShare } from '../../hooks/useArtifactShare/useArtifactShare.js'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
@@ -30,10 +31,17 @@ import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
 import RoutinesModal from './RoutinesModal/RoutinesModal.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
+import VoiceMode from './VoiceMode/VoiceMode.jsx'
 import { summarizeSources } from './source-summary.js'
 import { toggleSourceSelection } from './source-selection.js'
 import { DEFAULT_PROFILE, SHARED_PARAM, YOLO_SOURCE } from '../../constants.js'
-import { absoluteAppUrl, createShare, getIntegrations, getWrappedAvailability } from '../../services/services.js'
+import {
+  absoluteAppUrl,
+  createShare,
+  getIntegrations,
+  getVoiceConfig,
+  getWrappedAvailability,
+} from '../../services/services.js'
 import './Chat.css'
 
 const SIDEBAR_COLLAPSED_KEY = 'sidebarCollapsed'
@@ -64,6 +72,7 @@ export default function Chat({ initialQuestion = '' }) {
   const [botForm, setBotForm] = useState(null)
   const [routinesOpen, setRoutinesOpen] = useState(false)
   const [sourcesOpen, setSourcesOpen] = useState(false)
+  const [isVoiceOpen, setIsVoiceOpen] = useState(false)
   const {
     token,
     user,
@@ -89,6 +98,7 @@ export default function Chat({ initialQuestion = '' }) {
     reloadKey: integrationsReloadKey,
   })
   const wrappedYear = useAuthedResource(getWrappedAvailability, { key: 'year', token, initialValue: null })
+  const voiceConfig = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
   const artifacts = useArtifacts(token, logout)
   const artifactShare = useArtifactShare(token, logout)
   const {
@@ -118,10 +128,22 @@ export default function Chat({ initialQuestion = '' }) {
     reloadBots: bots.reload,
     onLogout: logout,
   })
+  const voice = useVoiceConversation({
+    token,
+    onLogout: logout,
+    messages,
+    isLoading,
+    onSend: handleVoiceSend,
+    onStop: stopGeneration,
+  })
   useConversationLink(token, loadConversation)
   useAppBadge(unreadTotal(bots.bots))
   const sharedLink = useLinkParam(SHARED_PARAM)
   const push = usePushNotifications(token, logout)
+
+  useEffect(() => {
+    if (!token) setIsVoiceOpen(false)
+  }, [token])
 
   if (!isAuthenticated) {
     return (
@@ -148,13 +170,28 @@ export default function Chat({ initialQuestion = '' }) {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed))
   }
 
-  function handleSend(text, skills = [], attachments = []) {
-    if (bot) {
-      sendMessage(text, { selectedSources: BOT_SOURCES, profile: bot.profile, skills, attachments })
-      return
-    }
+  function sendContext() {
+    if (bot) return { selectedSources: BOT_SOURCES, profile: bot.profile }
 
-    sendMessage(text, { selectedSources, profile: selectedProfile, skills, attachments })
+    return { selectedSources, profile: selectedProfile }
+  }
+
+  function handleSend(text, skills = [], attachments = []) {
+    sendMessage(text, { ...sendContext(), skills, attachments })
+  }
+
+  function handleVoiceSend(text) {
+    sendMessage(text, { ...sendContext(), voice: true })
+  }
+
+  function handleOpenVoice() {
+    setIsVoiceOpen(true)
+    voice.start()
+  }
+
+  function handleCloseVoice() {
+    voice.end()
+    setIsVoiceOpen(false)
   }
 
   function handleNewChat() {
@@ -314,8 +351,20 @@ export default function Chat({ initialQuestion = '' }) {
             onNewChat={handleNewChat}
             sourcesLabel={summarizeSources({ selectedSources, integrations, profile: selectedProfile })}
             onOpenSources={bot ? null : () => setSourcesOpen(true)}
+            onStartVoice={voiceConfig?.available ? handleOpenVoice : null}
           />
         </ScreenTransition>
+      )}
+      {isVoiceOpen && (
+        <VoiceMode
+          voice={voice}
+          messages={messages}
+          avatarVersion={voiceConfig?.avatarVersion ?? null}
+          title={bot?.name ?? null}
+          token={token}
+          onLogout={logout}
+          onClose={handleCloseVoice}
+        />
       )}
       {artifacts.openId && (
         <ArtifactPanel

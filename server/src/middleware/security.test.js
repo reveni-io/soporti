@@ -138,10 +138,21 @@ describe('setupSecurity', () => {
     expect(app.use).toHaveBeenCalledWith('/api/analytics', 'rate-limiter')
   })
 
-  it('keeps analytics requests out of the general rate limiter', () => {
+  it('gives voice mode its own rate limiter with 240 req/min, as every spoken sentence is a request', () => {
+    setupSecurity(app)
+    const voiceCall = mockRateLimit.mock.calls[5][0]
+    expect(voiceCall.windowMs).toBe(60_000)
+    expect(voiceCall.limit).toBe(240)
+    expect(voiceCall.message).toEqual({ error: 'Too many requests. Please wait a moment.' })
+    expect(app.use).toHaveBeenCalledWith('/api/voice/', 'rate-limiter')
+  })
+
+  it('keeps analytics and voice requests out of the general rate limiter', () => {
     setupSecurity(app)
     const { skip } = mockRateLimit.mock.calls[1][0]
 
+    expect(skip({ originalUrl: '/api/voice/speech' })).toBe(true)
+    expect(skip({ originalUrl: '/api/voice' })).toBe(false)
     expect(skip({ originalUrl: '/api/analytics/cards' })).toBe(true)
     expect(skip({ originalUrl: '/api/analytics/cards/8c1d2e3f-4a5b-4c6d-9e7f-a0b1c2d3e4f5/data' })).toBe(true)
     expect(skip({ originalUrl: '/api/videos' })).toBe(false)
@@ -160,7 +171,7 @@ describe('setupSecurity', () => {
 
   it('calls app.use the expected number of times', () => {
     setupSecurity(app)
-    expect(app.use).toHaveBeenCalledTimes(9)
+    expect(app.use).toHaveBeenCalledTimes(10)
   })
 })
 

@@ -21,6 +21,7 @@ import AdminStats from './AdminStats/AdminStats.jsx'
 import AdminSubagents from './AdminSubagents/AdminSubagents.jsx'
 import AdminUsers from './AdminUsers/AdminUsers.jsx'
 import AdminVideo from './AdminVideo/AdminVideo.jsx'
+import AdminVoice from './AdminVoice/AdminVoice.jsx'
 import AdminWrapped from './AdminWrapped/AdminWrapped.jsx'
 import { INTEGRATION_CATALOG } from './integration-catalog.js'
 
@@ -74,6 +75,7 @@ export const SECTION_GROUPS = [
       { path: 'llm', label: 'LLM', icon: 'spark', Component: AdminLlm },
       { path: 'subagents', label: 'Subagents', icon: 'subagents', Component: AdminSubagents },
       { path: 'video', label: 'Video', icon: 'video', Component: AdminVideo },
+      { path: 'voice', label: 'Voice', icon: 'audio-lines', Component: AdminVoice },
       { path: 'guards', label: 'Guards', icon: 'bot', Component: AdminGuards },
     ],
   },

@@ -1,0 +1,17 @@
+.admin-voice__avatar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp3);
+}
+
+.admin-voice__avatar-status {
+  flex: 1;
+  min-width: var(--admin-tile-min-width);
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.admin-voice__file {
+  display: none;
+}

@@ -1,3 +1,5 @@
+const GLB_CONTENT_TYPE = 'model/gltf-binary'
+
 function apiBase() {
   return import.meta.env.VITE_API_URL || ''
 }
@@ -141,6 +143,30 @@ export function stopChat(token, requestId) {
     body: { requestId },
     errorMessage: 'Failed to stop the answer',
   })
+}
+
+export function getVoiceConfig(token) {
+  return request('/api/voice', { token, errorMessage: 'Failed to load the voice settings' })
+}
+
+export function transcribeSpeech(token, audio) {
+  return request('/api/voice/transcriptions', {
+    method: 'POST',
+    token,
+    file: audio,
+    contentType: audio.type,
+    errorMessage: 'Failed to understand the recording',
+  })
+}
+
+export async function streamSpeech(token, text, signal) {
+  const response = await send('/api/voice/speech', { method: 'POST', token, body: { text }, signal })
+  await assertOk(response, 'Failed to read the answer aloud')
+  return response
+}
+
+export function getVoiceAvatar(token) {
+  return requestBlob('/api/voice/avatar', { token, errorMessage: 'Failed to load the avatar' })
 }
 
 export function uploadAttachment(token, file, contentType, name) {
@@ -635,6 +661,46 @@ export function saveWrappedVisibleUntil(token, visibleUntil) {
     token,
     body: { visibleUntil },
     errorMessage: 'Failed to save the Wrapped end date',
+  })
+}
+
+export function getVoiceSettings(token) {
+  return request('/api/admin/config/voice', { token, errorMessage: 'Failed to load the voice settings' })
+}
+
+export function saveVoiceEnabled(token, enabled) {
+  return request('/api/admin/config/voice/enabled', {
+    method: 'PUT',
+    token,
+    body: { enabled },
+    errorMessage: 'Failed to turn voice mode on or off',
+  })
+}
+
+export function saveVoice(token, voice) {
+  return request('/api/admin/config/voice/voice', {
+    method: 'PUT',
+    token,
+    body: { voice },
+    errorMessage: 'Failed to save the voice',
+  })
+}
+
+export function uploadVoiceAvatar(token, file) {
+  return request('/api/admin/config/voice/avatar', {
+    method: 'PUT',
+    token,
+    file,
+    contentType: GLB_CONTENT_TYPE,
+    errorMessage: 'Failed to upload the avatar',
+  })
+}
+
+export function deleteVoiceAvatar(token) {
+  return request('/api/admin/config/voice/avatar', {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to remove the avatar',
   })
 }
 

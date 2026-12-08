@@ -1,0 +1,131 @@
+import { Router, raw } from 'express'
+import { prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
+import { isVoiceAvailable } from '../voice/settings.js'
+import { SPEECH_SAMPLE_RATE } from '../voice/realtime-speech.js'
+import { getVoiceAvatar, getVoiceAvatarInfo } from '../db/voice-avatars.js'
+import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES } from '../constants.js'
+
+const router = Router()
+
+const AUDIO_EXTENSIONS = {
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+}
+const UNAVAILABLE_ERROR =
+  'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM.'
+const SPEECH_CONTENT_TYPE = `audio/pcm;rate=${SPEECH_SAMPLE_RATE}`
+const AVATAR_CONTENT_TYPE = 'model/gltf-binary'
+
+function baseMimeType(header) {
+  return String(header || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase()
+}
+
+function parseSpeechText(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) return { error: 'A "text" string is required.' }
+
+  const text = value.trim()
+  if (text.length > MAX_SPEECH_CHARS) return { error: `The text is too long (max ${MAX_SPEECH_CHARS} characters).` }
+
+  return { value: text }
+}
+
+function abortOnDisconnect(res) {
+  const controller = new AbortController()
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort()
+  })
+
+  return controller.signal
+}
+
+router.get('/', async (_req, res) => {
+  try {
+    const [available, avatar] = await Promise.all([isVoiceAvailable(), getVoiceAvatarInfo()])
+
+    res.json({ voice: { available, avatarVersion: avatar?.sha256 ?? null } })
+  } catch (err) {
+    console.error('Failed to load the voice settings:', err)
+    res.status(500).json({ error: 'Failed to load the voice settings.' })
+  }
+})
+
+router.post(
+  '/transcriptions',
+  raw({ type: Object.keys(AUDIO_EXTENSIONS), limit: MAX_VOICE_AUDIO_BYTES }),
+  async (req, res) => {
+    const mimeType = baseMimeType(req.headers['content-type'])
+    const extension = AUDIO_EXTENSIONS[mimeType]
+    if (!extension) return res.status(400).json({ error: 'Unsupported audio format.' })
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'The recording is empty.' })
+    }
+
+    try {
+      if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
+
+      prepareSpeech().catch(err => console.error('Failed to prepare the voice:', err))
+      const text = await transcribeSpeech({ audio: req.body, mimeType, extension })
+      res.json({ text })
+    } catch (err) {
+      console.error('Failed to transcribe the recording:', err)
+      res.status(500).json({ error: 'Failed to transcribe the recording.' })
+    }
+  }
+)
+
+function startAudio(res) {
+  if (res.headersSent) return
+
+  res.setHeader('Content-Type', SPEECH_CONTENT_TYPE)
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.flushHeaders()
+}
+
+function sendAudio(res, chunk) {
+  startAudio(res)
+  res.write(chunk)
+}
+
+router.post('/speech', async (req, res) => {
+  const { error, value } = parseSpeechText(req.body?.text)
+  if (error) return res.status(400).json({ error })
+
+  try {
+    if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
+
+    await synthesizeSpeech(value, { signal: abortOnDisconnect(res), onAudio: chunk => sendAudio(res, chunk) })
+    startAudio(res)
+    res.end()
+  } catch (err) {
+    if (err.name === 'AbortError') return
+    console.error('Failed to synthesize the speech:', err)
+    if (res.headersSent) return res.destroy()
+
+    res.status(500).json({ error: 'Failed to synthesize the speech.' })
+  }
+})
+
+router.get('/avatar', async (_req, res) => {
+  try {
+    const avatar = await getVoiceAvatar()
+    if (!avatar) return res.status(404).json({ error: 'No avatar has been uploaded.' })
+
+    res.setHeader('Content-Type', AVATAR_CONTENT_TYPE)
+    res.setHeader('Cache-Control', 'private, no-cache')
+    res.setHeader('ETag', `"${avatar.sha256}"`)
+    res.send(avatar.data)
+  } catch (err) {
+    console.error('Failed to load the avatar:', err)
+    res.status(500).json({ error: 'Failed to load the avatar.' })
+  }
+})
+
+export default router

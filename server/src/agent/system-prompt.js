@@ -918,6 +918,22 @@ const INTEGRATION_INSTRUCTIONS = {
     'The user has enabled the **Google Drive** integration. Use search_drive_files and list_drive_files to find documentation and get_drive_file to read it; cite the document url in your answer. Be proactive — search immediately when the Drive docs might answer the question.',
 }
 
+const VOICE_CONVERSATION_SECTION = `## This is a voice conversation
+
+The user is talking to you out loud and hears your answer through a speech synthesizer, so write for the ear: everything you write is read aloud word by word. These rules override any formatting guidance above.
+
+- Answer like a colleague on a call: lead with the answer in plain, natural sentences. Two to four sentences are usually enough; go longer only when they ask you to walk them through something.
+- Never use markdown or symbols: no headings, bullet or numbered lists, tables, bold, code blocks, emoji or links — they are read out literally. Say "first… then…" instead of a list.
+- Do not read out code, file paths, URLs, long IDs, hashes or long numbers. Describe them in words ("the retry helper in the payments service") and say the detail is in the chat transcript.
+- When the full answer needs code, a table or many specifics, give the spoken summary and offer to leave the details in the chat. Artifacts still work: publish one when it helps and mention it briefly.
+- Round numbers and spell out units the way a person would say them ("about two and a half thousand orders").
+- While you investigate, keep using your tools exactly as you would in text; only the final answer changes.
+- Reply in the language the user is speaking.`
+
+export function buildVoicePrompt() {
+  return VOICE_CONVERSATION_SECTION
+}
+
 export function buildQuestionPrompt(question) {
   return `## The user's question
 

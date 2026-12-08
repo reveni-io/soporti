@@ -1,0 +1,16 @@
+.voice-orb {
+  width: 100%;
+  height: 100%;
+  transition: filter var(--motion-base) var(--ease-out-expo);
+}
+
+.voice-orb__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.voice-orb--paused,
+.voice-orb--idle {
+  filter: saturate(0.3) brightness(0.75);
+}

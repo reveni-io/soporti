@@ -85,8 +85,10 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
     onNewChat,
     sourcesLabel,
     onOpenSources,
+    onStartVoice,
   }) => (
     <div data-testid="chat" data-sidebar-collapsed={isSidebarCollapsed}>
+      {onStartVoice && <button onClick={onStartVoice}>Start Voice</button>}
       <span data-testid="sources-label">{sourcesLabel}</span>
       {onOpenSources && <button onClick={onOpenSources}>Open Sources</button>}
       <button onClick={onNewChat}>Topbar New Chat</button>
@@ -119,6 +121,25 @@ vi.mock('./SourcesSheet/SourcesSheet.jsx', () => ({
   ),
 }))
 
+const voiceSession = { start: vi.fn(), end: vi.fn(), phase: 'idle' }
+
+vi.mock('./hooks/useVoiceConversation/useVoiceConversation.js', () => ({
+  useVoiceConversation: vi.fn(() => voiceSession),
+}))
+
+vi.mock('./VoiceMode/VoiceMode.jsx', () => ({
+  default: ({ avatarVersion, title, messages, onClose }) => (
+    <div
+      data-testid="voice-mode"
+      data-avatar={avatarVersion ?? ''}
+      data-title={title ?? ''}
+      data-messages={messages.length}
+    >
+      <button onClick={onClose}>End Voice</button>
+    </div>
+  ),
+}))
+
 vi.mock('../../common/Login/Login.jsx', () => ({
   default: ({ onLogin, error }) => (
     <div data-testid="login">
@@ -139,6 +160,7 @@ vi.mock('../../common/ShareModal/ShareModal.jsx', () => ({
 
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useChat } from './hooks/useChat/useChat.js'
+import { useVoiceConversation } from './hooks/useVoiceConversation/useVoiceConversation.js'
 
 describe('Chat', () => {
   beforeEach(() => {
@@ -1326,6 +1348,107 @@ describe('Chat', () => {
 
       expect(screen.getByTestId('chat-shared')).toHaveTextContent('false')
       expect(screen.getByTestId('location')).toHaveTextContent(/^\/chat$/)
+    })
+  })
+
+  describe('voice mode', () => {
+    function signIn(sendMessage = vi.fn()) {
+      useAuth.mockReturnValue({
+        token: 'tok',
+        isAuthenticated: true,
+        loginWithGoogle: vi.fn(),
+        logout: vi.fn(),
+        error: null,
+        isLoggingIn: false,
+      })
+      useChat.mockReturnValue({
+        messages: [],
+        isLoading: false,
+        sendMessage,
+        stopGeneration: vi.fn(),
+        newChat: vi.fn(),
+      })
+    }
+
+    function mockVoiceConfig(voice) {
+      global.fetch = vi.fn(url =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => (String(url).endsWith('/api/voice') ? { voice } : {}),
+        })
+      )
+    }
+
+    it('offers voice mode only when it is available', async () => {
+      signIn()
+      mockVoiceConfig({ available: false, avatarVersion: null })
+
+      render(<Chat />, { wrapper: MemoryRouter })
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/voice', expect.anything()))
+      expect(screen.queryByRole('button', { name: 'Start Voice' })).not.toBeInTheDocument()
+    })
+
+    it('opens voice mode with the avatar and starts listening in the same click', async () => {
+      signIn()
+      mockVoiceConfig({ available: true, avatarVersion: 'abc123' })
+
+      render(<Chat />, { wrapper: MemoryRouter })
+      await userEvent.click(await screen.findByRole('button', { name: 'Start Voice' }))
+
+      expect(voiceSession.start).toHaveBeenCalledTimes(1)
+      expect(voiceSession.start).toHaveBeenCalledWith()
+      expect(screen.getByTestId('voice-mode')).toHaveAttribute('data-avatar', 'abc123')
+      expect(screen.getByTestId('voice-mode')).toHaveAttribute('data-messages', '0')
+
+      await userEvent.click(screen.getByRole('button', { name: 'End Voice' }))
+
+      expect(voiceSession.end).toHaveBeenCalledTimes(1)
+      expect(voiceSession.end).toHaveBeenCalledWith()
+      expect(screen.queryByTestId('voice-mode')).not.toBeInTheDocument()
+    })
+
+    it('does not reopen voice mode after the session expired and the person signed in again', async () => {
+      signIn()
+      mockVoiceConfig({ available: true, avatarVersion: null })
+
+      const { rerender } = render(<Chat />, { wrapper: MemoryRouter })
+      await userEvent.click(await screen.findByRole('button', { name: 'Start Voice' }))
+      expect(screen.getByTestId('voice-mode')).toBeInTheDocument()
+
+      useAuth.mockReturnValue({
+        token: null,
+        isAuthenticated: false,
+        loginWithGoogle: vi.fn(),
+        logout: vi.fn(),
+        error: null,
+        isLoggingIn: false,
+      })
+      rerender(<Chat />)
+      expect(screen.getByTestId('login')).toBeInTheDocument()
+
+      signIn()
+      rerender(<Chat />)
+
+      expect(screen.queryByTestId('voice-mode')).not.toBeInTheDocument()
+    })
+
+    it('sends what was said as a voice message with the selected sources and profile', () => {
+      const sendMessage = vi.fn()
+      signIn(sendMessage)
+      mockVoiceConfig({ available: true, avatarVersion: null })
+
+      render(<Chat />, { wrapper: MemoryRouter })
+      const { onSend } = useVoiceConversation.mock.calls.at(-1)[0]
+      onSend('is checkout down?')
+
+      expect(sendMessage).toHaveBeenCalledTimes(1)
+      expect(sendMessage).toHaveBeenCalledWith('is checkout down?', {
+        selectedSources: ['yolo'],
+        profile: expect.any(String),
+        voice: true,
+      })
     })
   })
 })

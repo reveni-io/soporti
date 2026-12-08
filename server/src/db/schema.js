@@ -708,3 +708,10 @@ export const legalReplies = pgTable(
   },
   table => [index('legal_replies_case_idx').on(table.caseId)]
 )
+
+export const voiceAvatars = pgTable('voice_avatars', {
+  id: serial('id').primaryKey(),
+  data: bytea('data').notNull(),
+  sha256: text('sha256').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})

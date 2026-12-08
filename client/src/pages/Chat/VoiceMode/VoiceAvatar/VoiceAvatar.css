@@ -1,0 +1,33 @@
+.voice-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.voice-avatar__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--motion-reveal) var(--ease-out-expo);
+}
+
+.voice-avatar--ready .voice-avatar__canvas {
+  opacity: 1;
+}
+
+.voice-avatar--loading {
+  background: radial-gradient(circle at 50% 45%, rgba(var(--green-bright-rgb), 0.12), transparent 60%);
+  animation: voice-avatar-pulse 1.6s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes voice-avatar-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-avatar--loading {
+    animation: none;
+  }
+}
