@@ -345,6 +345,33 @@ describe('exportSpans usage details', () => {
     return details === undefined ? undefined : JSON.parse(details)
   }
 
+  it('names a generation after what it did and adds the extra usage buckets a voice call reports', async () => {
+    await exportSpans([
+      buildSpan({
+        type: 'generation',
+        name: 'Voice speech',
+        model: 'gpt-realtime-2.1-mini',
+        usage: {
+          input_tokens: 90,
+          output_tokens: 120,
+          details: { input: 30, input_cache_read: 60, output: 20, output_audio: 100, ignored: 'n/a' },
+        },
+      }),
+    ])
+
+    expect(sentSpans()[0].name).toBe('Voice speech')
+    expect(attributesOf(sentSpans()[0])['langfuse.observation.model.name']).toBe('gpt-realtime-2.1-mini')
+    expect(sentUsageDetails()).toEqual({ input: 30, input_cache_read: 60, output: 20, output_audio: 100 })
+  })
+
+  it('sends a usage made only of seconds of audio', async () => {
+    await exportSpans([
+      buildSpan({ type: 'generation', model: 'gpt-transcribe', usage: { details: { input_audio_seconds: 3.5 } } }),
+    ])
+
+    expect(sentUsageDetails()).toEqual({ input_audio_seconds: 3.5 })
+  })
+
   it.each([
     {
       kind: 'Anthropic cache reads and writes out of the input total',

@@ -17,6 +17,7 @@ const AUDIO_EXTENSIONS = {
 }
 const UNAVAILABLE_ERROR =
   'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM.'
+const EMPTY_RECORDING_ERROR = 'The recording is empty.'
 const SPEECH_CONTENT_TYPE = `audio/pcm;rate=${SPEECH_SAMPLE_RATE}`
 const AVATAR_CONTENT_TYPE = 'model/gltf-binary'
 
@@ -25,6 +26,15 @@ function baseMimeType(header) {
     .split(';')[0]
     .trim()
     .toLowerCase()
+}
+
+function parseRecording(body) {
+  if (!Buffer.isBuffer(body)) return { error: EMPTY_RECORDING_ERROR }
+
+  const recording = Buffer.from(body)
+  if (recording.length === 0) return { error: EMPTY_RECORDING_ERROR }
+
+  return { value: recording }
 }
 
 function parseSpeechText(value) {
@@ -63,15 +73,14 @@ router.post(
     const mimeType = baseMimeType(req.headers['content-type'])
     const extension = AUDIO_EXTENSIONS[mimeType]
     if (!extension) return res.status(400).json({ error: 'Unsupported audio format.' })
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      return res.status(400).json({ error: 'The recording is empty.' })
-    }
+    const recording = parseRecording(req.body)
+    if (recording.error) return res.status(400).json({ error: recording.error })
 
     try {
       if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
 
       prepareSpeech().catch(err => console.error('Failed to prepare the voice:', err))
-      const text = await transcribeSpeech({ audio: req.body, mimeType, extension })
+      const text = await transcribeSpeech({ audio: recording.value, mimeType, extension, userId: req.user.id })
       res.json({ text })
     } catch (err) {
       console.error('Failed to transcribe the recording:', err)
@@ -101,7 +110,11 @@ router.post('/speech', async (req, res) => {
   try {
     if (!(await isVoiceAvailable())) return res.status(422).json({ error: UNAVAILABLE_ERROR })
 
-    await synthesizeSpeech(value, { signal: abortOnDisconnect(res), onAudio: chunk => sendAudio(res, chunk) })
+    await synthesizeSpeech(value, {
+      signal: abortOnDisconnect(res),
+      onAudio: chunk => sendAudio(res, chunk),
+      userId: req.user.id,
+    })
     startAudio(res)
     res.end()
   } catch (err) {
