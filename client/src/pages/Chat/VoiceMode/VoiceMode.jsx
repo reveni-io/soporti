@@ -13,7 +13,17 @@ const DEFAULT_NAME = 'Soporti'
 const LEVEL_BAR_COUNT = 5
 const INTERRUPTIBLE_PHASES = new Set([VOICE_PHASES.THINKING, VOICE_PHASES.SPEAKING, VOICE_PHASES.TRANSCRIBING])
 
-export default function VoiceMode({ voice, messages, avatarVersion, title, token, onLogout, onClose }) {
+export default function VoiceMode({
+  voice,
+  messages,
+  isLoading,
+  avatarVersion,
+  title,
+  token,
+  onLogout,
+  onOpenArtifact,
+  onClose,
+}) {
   const stageRef = useRef(null)
   const [hasAvatarFailed, setHasAvatarFailed] = useState(false)
   useLevelMeter(stageRef, voice.readActivity)
@@ -24,7 +34,13 @@ export default function VoiceMode({ voice, messages, avatarVersion, title, token
   const name = title || DEFAULT_NAME
 
   return (
-    <div className={`voice-mode voice-mode--${voice.phase}`} role="dialog" aria-modal="true" aria-label="Voice mode">
+    <div
+      className={`voice-mode voice-mode--${voice.phase}`}
+      data-theme="dark"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Voice mode"
+    >
       <section ref={stageRef} className="voice-mode__stage" aria-label={name}>
         {showsAvatar ? (
           <VoiceAvatar
@@ -74,7 +90,15 @@ export default function VoiceMode({ voice, messages, avatarVersion, title, token
         </footer>
       </section>
 
-      <VoiceTranscript messages={messages} voice={voice} name={name} onClose={onClose} />
+      <VoiceTranscript
+        messages={messages}
+        isLoading={isLoading}
+        voice={voice}
+        token={token}
+        onLogout={onLogout}
+        onOpenArtifact={onOpenArtifact}
+        onClose={onClose}
+      />
     </div>
   )
 }

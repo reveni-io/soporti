@@ -89,9 +89,7 @@ function VoiceCall() {
       </div>
       <div className="lp-voice__transcript">
         <p className="lp-voice__transcript-title">Transcript</p>
-        <p className="lp-voice__speaker">You</p>
         <p className="lp-voice__question">{QUESTION}</p>
-        <p className="lp-voice__speaker">Soporti</p>
         <p className="lp-voice__answer">{ANSWER}</p>
       </div>
     </div>

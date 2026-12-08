@@ -1,17 +1,18 @@
 import Icon from '../../../../common/Icon/Icon.jsx'
+import Message from '../../../../common/Message/Message.jsx'
 import { useAutoScroll } from '../../hooks/useAutoScroll/useAutoScroll.js'
 import { VOICE_PHASES } from '../../hooks/useVoiceConversation/useVoiceConversation.js'
-import { buildTranscript, SPEAKERS } from '../transcript.js'
+import { pendingUtterance } from '../transcript.js'
 import './VoiceTranscript.css'
 
 const GREETING = 'Ask anything out loud. I will answer here and keep the full transcript in the chat.'
-const USER_LABEL = 'You'
 const SCROLL_KEY = 'voice-transcript'
 
-export default function VoiceTranscript({ messages, voice, name, onClose }) {
+export default function VoiceTranscript({ messages, isLoading, voice, token, onLogout, onOpenArtifact, onClose }) {
   const { scrollRef, contentRef } = useAutoScroll(SCROLL_KEY)
-  const entries = buildTranscript(messages, voice)
+  const pending = pendingUtterance(voice)
   const isLive = voice.phase !== VOICE_PHASES.IDLE
+  const isEmpty = messages.length === 0 && !pending && !voice.error
 
   return (
     <section className="voice-transcript" aria-label="Transcript">
@@ -30,44 +31,26 @@ export default function VoiceTranscript({ messages, voice, name, onClose }) {
 
       <div ref={scrollRef} className="voice-transcript__scroll">
         <div ref={contentRef} className="voice-transcript__content">
-          <TranscriptEntries entries={entries} name={name} />
+          {isEmpty && <p className="voice-transcript__hint">{GREETING}</p>}
+          {messages.map((message, index) => (
+            <div key={index} className="voice-transcript__message">
+              <Message
+                message={message}
+                isStreaming={isLoading && index === messages.length - 1}
+                token={token}
+                onOpenArtifact={onOpenArtifact}
+                onLogout={onLogout}
+              />
+            </div>
+          ))}
+          {pending && (
+            <div className="message message--user voice-transcript__pending">
+              <p className="message__bubble message__bubble--user">{pending}</p>
+            </div>
+          )}
           {voice.error && <p className="alert alert--error">{voice.error}</p>}
         </div>
       </div>
     </section>
-  )
-}
-
-function TranscriptEntries({ entries, name }) {
-  if (entries.length === 0) return <p className="voice-transcript__hint">{GREETING}</p>
-
-  return (
-    <ol className="voice-transcript__list">
-      {entries.map((entry, index) => (
-        <TranscriptEntry key={index} entry={entry} name={name} isLatest={index === entries.length - 1} />
-      ))}
-    </ol>
-  )
-}
-
-function TranscriptEntry({ entry, name, isLatest }) {
-  const isAssistant = entry.speaker === SPEAKERS.ASSISTANT
-  const className = [
-    'voice-transcript__entry',
-    `voice-transcript__entry--${entry.speaker}`,
-    isLatest && isAssistant && !entry.isPending && 'voice-transcript__entry--latest',
-    entry.isPending && 'voice-transcript__entry--pending',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  return (
-    <li className={className}>
-      <span className="voice-transcript__speaker">{isAssistant ? name : USER_LABEL}</span>
-      <p className="voice-transcript__text">
-        {entry.text}
-        {entry.isLive && <span className="voice-transcript__caret" aria-hidden="true" />}
-      </p>
-    </li>
   )
 }
