@@ -549,15 +549,21 @@ describe('modelSettings', () => {
   })
 })
 
+describe('cacheBreakpoint', () => {
+  it('asks anthropic for a cache breakpoint on the input block it is spread onto', () => {
+    expect(provider.cacheBreakpoint()).toEqual({ providerData: { anthropic: { cacheControl: { type: 'ephemeral' } } } })
+  })
+})
+
 describe('modelSettings on the wire', () => {
-  async function sendThroughRealAdapter(modelSettings) {
+  async function sendThroughRealAdapter(modelSettings, input = 'hi') {
     const { createAnthropic: realCreateAnthropic } = await vi.importActual('@ai-sdk/anthropic')
     const { aisdk: realAisdk } = await vi.importActual('@openai/agents-extensions/ai-sdk')
     const fetch = vi.fn().mockResolvedValue(anthropicMessageResponse())
 
     const { withTrace } = await import('@openai/agents')
     const model = realAisdk(realCreateAnthropic({ apiKey: 'sk-test', fetch })('claude-opus-5'))
-    const request = { input: 'hi', modelSettings, tools: [], handoffs: [], outputType: 'text', tracing: false }
+    const request = { input, modelSettings, tools: [], handoffs: [], outputType: 'text', tracing: false }
     await withTrace('anthropic-wire-test', () => model.getResponse(request))
 
     const [, init] = fetch.mock.calls[0]
@@ -587,6 +593,31 @@ describe('modelSettings on the wire', () => {
     const { body } = await sendThroughRealAdapter(provider.modelSettings('claude-opus-5', { effort: 'high' }))
 
     expect(body.thinking.type).toBe('adaptive')
+    expect(body.cache_control).toEqual({ type: 'ephemeral' })
+  })
+
+  it('caches the prompt up to the input block that carries the breakpoint, and the whole prompt as before', async () => {
+    const input = [
+      {
+        role: 'user',
+        content: [
+          { type: 'input_text', text: 'The pull request every agent reads.', ...provider.cacheBreakpoint() },
+          { type: 'input_text', text: 'The task of this agent.' },
+        ],
+      },
+    ]
+
+    const { body } = await sendThroughRealAdapter(provider.modelSettings('claude-sonnet-5-5'), input)
+
+    expect(body.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'The pull request every agent reads.', cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: 'The task of this agent.' },
+        ],
+      },
+    ])
     expect(body.cache_control).toEqual({ type: 'ephemeral' })
   })
 

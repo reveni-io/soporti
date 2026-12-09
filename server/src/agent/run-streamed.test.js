@@ -60,6 +60,36 @@ describe('runStreamed', () => {
     expect(run).toHaveBeenCalledWith(AGENT, INPUT, { maxTurns: 300, signal, stream: true })
   })
 
+  it('calls onAnswerStart once, at the first model event past the stream preamble, and never passes it to the run', async () => {
+    const onAnswerStart = vi.fn()
+    const events = [
+      { type: 'agent_updated_stream_event' },
+      { type: 'raw_model_stream_event', data: { type: 'response_started' } },
+      { type: 'raw_model_stream_event', data: { type: 'model', event: { type: 'stream-start' } } },
+      { type: 'raw_model_stream_event', data: { type: 'model', event: { type: 'response-metadata' } } },
+    ]
+    const answer = [
+      { type: 'raw_model_stream_event', data: { type: 'model', event: { type: 'reasoning-start' } } },
+      { type: 'raw_model_stream_event', data: { type: 'output_text_delta', delta: '{' } },
+    ]
+    run.mockResolvedValue(streamedResult({ events: [...events, ...answer] }).result)
+
+    await runStreamed(AGENT, INPUT, { maxTurns: 15, onAnswerStart })
+
+    expect(onAnswerStart).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledWith(AGENT, INPUT, { maxTurns: 15, stream: true })
+  })
+
+  it('never calls onAnswerStart when the model did not start answering', async () => {
+    const onAnswerStart = vi.fn()
+    const preamble = [{ type: 'raw_model_stream_event', data: { type: 'response_started' } }]
+    run.mockResolvedValue(streamedResult({ events: preamble }).result)
+
+    await runStreamed(AGENT, INPUT, { onAnswerStart })
+
+    expect(onAnswerStart).not.toHaveBeenCalled()
+  })
+
   it('rejects with the error that ended the run', async () => {
     const error = new Error('Cannot connect to API: other side closed')
     run.mockResolvedValue(streamedResult({ error }).result)

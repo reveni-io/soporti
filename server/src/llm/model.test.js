@@ -9,6 +9,7 @@ const openaiProvider = {
   buildModel: vi.fn(),
   modelSettings: vi.fn(),
   finalAnswerSettings: vi.fn(),
+  cacheBreakpoint: vi.fn(),
   wrapSession: vi.fn(),
   withToolSearch: vi.fn(),
 }
@@ -22,6 +23,7 @@ const anthropicProvider = {
   buildModel: vi.fn(),
   modelSettings: vi.fn(),
   finalAnswerSettings: vi.fn(),
+  cacheBreakpoint: vi.fn(),
   wrapSession: vi.fn(),
   withToolSearch: vi.fn(),
 }
@@ -39,6 +41,7 @@ const getChannelSelection = vi.fn()
 vi.mock('./settings.js', () => ({ getChannelSelection, getLlmProvider, getReasoningEffort }))
 
 const {
+  cacheBreakpoint,
   describeProvider,
   isChannelConfigured,
   isConfigured,
@@ -59,6 +62,7 @@ beforeEach(() => {
     provider.buildModel.mockReset()
     provider.modelSettings.mockReset()
     provider.finalAnswerSettings.mockReset().mockReturnValue({})
+    provider.cacheBreakpoint.mockReset()
     provider.wrapSession.mockReset()
     provider.withToolSearch.mockReset()
   }
@@ -301,6 +305,26 @@ describe('replaysReasoning', () => {
     getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
 
     expect(await replaysReasoning({ channel: 'bots' })).toBe(true)
+  })
+})
+
+describe('cacheBreakpoint', () => {
+  it('returns the fields the channel provider needs on an input block to cache the prompt up to it', async () => {
+    const breakpoint = { providerData: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
+    getChannelSelection.mockResolvedValue({ provider: 'anthropic', model: null })
+    anthropicProvider.cacheBreakpoint.mockReturnValue(breakpoint)
+
+    expect(await cacheBreakpoint({ channel: 'review' })).toBe(breakpoint)
+    expect(getChannelSelection).toHaveBeenCalledWith('review')
+    expect(anthropicProvider.cacheBreakpoint).toHaveBeenCalledTimes(1)
+    expect(openaiProvider.cacheBreakpoint).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the active provider without a channel', async () => {
+    openaiProvider.cacheBreakpoint.mockReturnValue({})
+
+    expect(await cacheBreakpoint()).toEqual({})
+    expect(openaiProvider.cacheBreakpoint).toHaveBeenCalledTimes(1)
   })
 })
 

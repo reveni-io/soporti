@@ -19,6 +19,7 @@ const HTTP_URL_RE = /^https?:\/\//
 const ANTHROPIC_IMAGE_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
 const REASONING_PART_TYPES = new Set(['reasoning-start', 'reasoning-delta', 'reasoning-end'])
 const THINKING = { type: 'adaptive', blockBinding: { prefixMismatchBehavior: 'drop_block' } }
+const EPHEMERAL_CACHE = { type: 'ephemeral' }
 const CONTEXT_MANAGEMENT = {
   edits: [
     {
@@ -132,7 +133,7 @@ export function retryPolicy({ normalized }) {
 export function modelSettings(_modelId, { effort } = {}) {
   const anthropicOptions = {
     thinking: THINKING,
-    cacheControl: { type: 'ephemeral' },
+    cacheControl: EPHEMERAL_CACHE,
     contextManagement: CONTEXT_MANAGEMENT,
   }
 
@@ -146,6 +147,10 @@ export function modelSettings(_modelId, { effort } = {}) {
 
 export function finalAnswerSettings() {
   return {}
+}
+
+export function cacheBreakpoint() {
+  return { providerData: { anthropic: { cacheControl: EPHEMERAL_CACHE } } }
 }
 
 function deferTool(tool) {

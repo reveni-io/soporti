@@ -68,6 +68,10 @@ export function finalAnswerSettings() {
   return { toolChoice: 'none' }
 }
 
+export function cacheBreakpoint() {
+  return {}
+}
+
 export async function withToolSearch(tools, { modelId, deferredNames }) {
   const resolved = modelId ?? (await getOpenAIModel())
   if (!TOOL_SEARCH_MODELS.test(resolved ?? '')) return tools

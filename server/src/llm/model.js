@@ -50,6 +50,11 @@ export async function resolveModelForAgent({
   return { model, modelSettings, finalAnswerModelSettings: { ...modelSettings, ...provider.finalAnswerSettings() } }
 }
 
+export async function cacheBreakpoint({ channel = null } = {}) {
+  const { provider } = await resolveSelection(channel)
+  return provider.cacheBreakpoint()
+}
+
 export async function withToolSearch(tools, { channel = null, deferredNames }) {
   if (!tools.some(tool => deferredNames.has(tool.name))) return tools
 

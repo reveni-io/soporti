@@ -5,21 +5,16 @@ import {
   REVIEW_PASS_COMPLETED,
   REVIEW_PASS_FAILED,
 } from '../constants.js'
-import {
-  buildDataTools,
-  buildDiffTools,
-  buildRepoTools,
-  finderOutputSchema,
-  overviewOutputSchema,
-  runReviewAgent,
-} from './agent.js'
+import { buildDiffTools, runReviewAgent } from './agent.js'
+import { selectPassTools } from './pass-tools.js'
 import { inline } from './context.js'
-import { buildFinderInstructions, buildFinderTask, buildOverviewInstructions, buildOverviewTask } from './prompt.js'
-import { mapWithConcurrency } from './concurrency.js'
+import { buildFinderTask, buildOverviewTask } from './prompt.js'
+import { mapWithLeader } from './concurrency.js'
 
 const MAX_PARALLEL_PASSES = 4
 const SHARD_CHANGED_LINES = 1500
 const MAX_CORRECTNESS_SHARDS = 4
+const NO_OVERVIEW_ERROR = 'The overview agent returned no overview.'
 const FINDER_LENSES = [
   { lens: 'correctness', withDataTools: true, isSharded: true, applies: () => true },
   { lens: 'security', withDataTools: false, isSharded: false, applies: () => true },
@@ -36,26 +31,14 @@ export async function runReviewTeam({
   changes = null,
   rootPath = null,
   diffBaseSha = null,
-  overviewTools = [],
+  toolkit,
   signal,
   logger = console,
 }) {
-  const passes = planPasses({ repoFullName: trigger.repoFullName, files, standards, spec })
-  const scope = {
-    trigger,
-    files,
-    sharedContext,
-    changes,
-    rootPath,
-    diffBaseSha,
-    repoTools: buildRepoTools(trigger.repoFullName, rootPath),
-    dataTools: await buildDataTools(),
-    overviewTools,
-    signal,
-    logger,
-  }
+  const passes = planPasses({ files, standards, spec })
+  const scope = { trigger, files, sharedContext, changes, rootPath, diffBaseSha, toolkit, signal, logger }
 
-  const results = await mapWithConcurrency(passes, MAX_PARALLEL_PASSES, pass => runPass(pass, scope))
+  const results = await mapWithLeader(passes, MAX_PARALLEL_PASSES, (pass, onStart) => runPass(pass, scope, onStart))
   const finders = results.filter(result => result.lens !== REVIEW_OVERVIEW_PASS)
   if (finders.every(result => result.status === REVIEW_PASS_FAILED)) throw finders[0].error
 
@@ -75,46 +58,53 @@ export async function runReviewTeam({
   }
 }
 
-function planPasses({ repoFullName, files, standards, spec }) {
+function planPasses({ files, standards, spec }) {
   const finders = FINDER_LENSES.filter(lens => lens.applies({ standards, spec })).flatMap(lens =>
-    lens.isSharded ? shardPasses(repoFullName, lens, files) : [finderPass(repoFullName, lens)]
+    lens.isSharded ? shardPasses(lens, files) : [finderPass(lens)]
   )
 
-  return [overviewPass(repoFullName), ...finders]
+  return [overviewPass(), ...finders]
 }
 
-function overviewPass(repoFullName) {
+function overviewPass() {
   return {
     lens: REVIEW_OVERVIEW_PASS,
     label: REVIEW_OVERVIEW_PASS,
     name: 'Soporti Review Overview',
-    instructions: buildOverviewInstructions(repoFullName),
     task: buildOverviewTask(),
-    outputType: overviewOutputSchema,
-    withDataTools: false,
-    withOverviewTools: true,
+    grants: { withOverviewTools: true },
+    readOutput: readOverview,
   }
 }
 
-function finderPass(repoFullName, { lens, withDataTools }, shard = null) {
+function finderPass({ lens, withDataTools }, shard = null) {
   return {
     lens,
     label: shard ? `${lens} (shard ${shard.index} of ${shard.count})` : lens,
     name: `Soporti Review Finder (${lens})`,
-    instructions: buildFinderInstructions(repoFullName),
     task: buildFinderTask(lens, shard),
-    outputType: finderOutputSchema,
-    withDataTools,
+    grants: { withDataTools },
+    readOutput: readFindings,
   }
 }
 
-function shardPasses(repoFullName, lens, files) {
+function readOverview({ overview }) {
+  if (!overview) throw new Error(NO_OVERVIEW_ERROR)
+
+  return overview
+}
+
+function readFindings({ findings, note }) {
+  return { findings, note }
+}
+
+function shardPasses(lens, files) {
   const reviewable = files.filter(file => !file.generated && !file.empty)
   const shards = sumChangedLines(reviewable) > SHARD_CHANGED_LINES ? splitIntoShards(reviewable) : []
-  if (shards.length < 2) return [finderPass(repoFullName, lens)]
+  if (shards.length < 2) return [finderPass(lens)]
 
   return shards.map((shard, index) =>
-    finderPass(repoFullName, lens, {
+    finderPass(lens, {
       index: index + 1,
       count: shards.length,
       focusFiles: shard.map(file => inline(file.filename)),
@@ -146,20 +136,8 @@ function changedLines(file) {
   return (file.additions ?? 0) + (file.deletions ?? 0)
 }
 
-async function runPass(pass, scope) {
-  const {
-    trigger,
-    files,
-    sharedContext,
-    changes,
-    rootPath,
-    diffBaseSha,
-    repoTools,
-    dataTools,
-    overviewTools,
-    signal,
-    logger,
-  } = scope
+async function runPass(pass, scope, onAnswerStart) {
+  const { trigger, files, sharedContext, changes, rootPath, diffBaseSha, toolkit, signal, logger } = scope
   const subject = `${trigger.repoFullName}#${trigger.prNumber}`
   const diff = buildDiffTools({ files, changes, rootPath, diffBaseSha, inlinedPaths: sharedContext.inlinedPaths })
 
@@ -168,25 +146,27 @@ async function runPass(pass, scope) {
   try {
     const { output, wrappedUp } = await runReviewAgent({
       name: pass.name,
-      instructions: pass.instructions,
-      tools: [
-        ...repoTools,
-        ...diff.tools,
-        ...(pass.withDataTools ? dataTools : []),
-        ...(pass.withOverviewTools ? overviewTools : []),
-      ],
-      outputType: pass.outputType,
+      repoFullName: trigger.repoFullName,
+      tools: selectPassTools(toolkit, diff.tools, pass.grants),
       sharedContext,
       task: pass.task,
       channel: AGENT_CHANNEL_PR_REVIEW,
       subject,
       maxTurns: config.review.maxTurns,
       signal,
+      onAnswerStart,
       logger,
     })
+    const passOutput = pass.readOutput(output)
     if (wrappedUp) logger.warn(`[review] The ${pass.label} pass wrapped up at the turn limit on ${subject}`)
 
-    return { lens: pass.lens, status: REVIEW_PASS_COMPLETED, wrappedUp, output, reviewedPaths: diff.reviewedPaths }
+    return {
+      lens: pass.lens,
+      status: REVIEW_PASS_COMPLETED,
+      wrappedUp,
+      output: passOutput,
+      reviewedPaths: diff.reviewedPaths,
+    }
   } catch (err) {
     if (signal?.aborted) throw err
 

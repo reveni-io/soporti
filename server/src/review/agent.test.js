@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const mockRun = vi.fn()
+const mockRunStreamed = vi.fn()
 const mockWithTrace = vi.fn((_name, runAgent) => runAgent())
 class MockMaxTurnsExceededError extends Error {}
 const MockAgent = vi.fn(function (options) {
@@ -12,9 +12,10 @@ vi.mock('@openai/agents', () => ({
   Agent: MockAgent,
   withTrace: mockWithTrace,
   MaxTurnsExceededError: MockMaxTurnsExceededError,
-  run: mockRun,
   tool: def => def,
 }))
+
+vi.mock('../agent/run-streamed.js', () => ({ runStreamed: (...a) => mockRunStreamed(...a) }))
 
 const mockGetDirectoryContents = vi.fn()
 const mockGetFileContents = vi.fn()
@@ -96,8 +97,13 @@ vi.mock('../config.js', () => ({
   },
 }))
 
+const CACHE_BREAKPOINT = { providerData: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
 const mockResolveModel = vi.fn(async () => resolvedModel({}))
-vi.mock('../llm/model.js', () => ({ resolveModelForAgent: (...a) => mockResolveModel(...a) }))
+const mockCacheBreakpoint = vi.fn(async () => CACHE_BREAKPOINT)
+vi.mock('../llm/model.js', () => ({
+  resolveModelForAgent: (...a) => mockResolveModel(...a),
+  cacheBreakpoint: (...a) => mockCacheBreakpoint(...a),
+}))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 
 function resolvedModel(modelSettings, finalAnswerModelSettings = { ...modelSettings, toolChoice: 'none' }) {
@@ -105,7 +111,8 @@ function resolvedModel(modelSettings, finalAnswerModelSettings = { ...modelSetti
 }
 
 const { recordAgentRun } = await import('../db/agent-runs.js')
-const { overviewOutputSchema, finderOutputSchema, buildRepoTools, buildDataTools, buildDiffTools, runReviewAgent } =
+const { buildReviewInstructions } = await import('./prompt.js')
+const { buildRepoTools, buildDataTools, buildDiffTools, buildReviewToolkit, runReviewAgent } =
   await import('./agent.js')
 
 function overview(overrides = {}) {
@@ -141,13 +148,32 @@ function toolNames(tools) {
   return tools.map(t => t.name)
 }
 
+function verdict(overrides = {}) {
+  return {
+    id: 'F1',
+    verdict: 'confirmed',
+    severity: 'major',
+    duplicateOf: null,
+    suggestionValid: false,
+    evidence: 'src/refunds.js:12 truncates.',
+    ...overrides,
+  }
+}
+
+function reviewOutput(overrides = {}) {
+  return { overview: null, findings: [], note: '', verdicts: [], ...overrides }
+}
+
 const HISTORY = [
   { role: 'user', content: '# Pull Request #7 — Fix rounding\n\n## Your task: the security pass' },
   { type: 'function_call', name: 'get_file_contents', callId: 'call-1', arguments: '{"path":"src/refunds.js"}' },
   { type: 'function_call_result', name: 'get_file_contents', callId: 'call-1', output: 'export function round() {}' },
 ]
 
-const WRAPPED_UP_OUTPUT = { findings: [finding()], note: 'Stopped at the turn limit after reading src/refunds.js.' }
+const WRAPPED_UP_OUTPUT = reviewOutput({
+  findings: [finding()],
+  note: 'Stopped at the turn limit after reading src/refunds.js.',
+})
 
 function runContext() {
   return { usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000 } }
@@ -171,9 +197,8 @@ function hitTurnLimit(context = runContext()) {
 function agentRun(overrides = {}) {
   return {
     name: 'Soporti Review Finder (security)',
-    instructions: 'Find vulnerabilities.',
+    repoFullName: 'acme-io/app',
     tools: [{ name: 'get_file_diff' }],
-    outputType: finderOutputSchema,
     sharedContext: { text: '# Pull Request #7 — Fix rounding', inlinedPaths: [] },
     task: '## Your task: the security pass',
     channel: 'pr_review',
@@ -184,62 +209,94 @@ function agentRun(overrides = {}) {
   }
 }
 
-describe('overviewOutputSchema', () => {
-  it('accepts the overview fields and the verdict, with no findings', () => {
-    const output = overview({
-      verdict: 'approve',
-      diagram: 'sequenceDiagram\n  A->>B: refund',
-      previousFindings: '- Fixed',
-      fixedThreads: ['T1', 'T3'],
+describe('the output format every review agent shares', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  async function reviewOutputSchema() {
+    mockRunStreamed.mockResolvedValueOnce({ finalOutput: reviewOutput() })
+    await runReviewAgent(agentRun())
+
+    return MockAgent.mock.calls.at(-1)[0].outputType
+  }
+
+  it('accepts the overview of the overview agent, with no findings and no verdicts', async () => {
+    const output = reviewOutput({
+      overview: overview({
+        verdict: 'approve',
+        diagram: 'sequenceDiagram\n  A->>B: refund',
+        previousFindings: '- Fixed',
+        fixedThreads: ['T1', 'T3'],
+      }),
     })
 
-    expect(overviewOutputSchema.parse(output)).toEqual(output)
-    expect(overviewOutputSchema.parse({ ...output, findings: [finding()] })).not.toHaveProperty('findings')
+    expect((await reviewOutputSchema()).parse(output)).toEqual(output)
   })
 
-  it('leaves the effort unbounded so the server can clamp it', () => {
-    expect(overviewOutputSchema.parse(overview({ effort: 9 })).effort).toBe(9)
+  it('accepts the findings and the note of a finder pass, with no overview', async () => {
+    const schema = await reviewOutputSchema()
+    const output = reviewOutput({
+      findings: [finding({ startLine: 10, suggestion: 'const cents = Math.round(amount * 100)' })],
+      note: 'Follows CLAUDE.md.',
+    })
+
+    expect(schema.parse(output)).toEqual(output)
+    expect(schema.parse(reviewOutput({ findings: [finding({ line: null })] })).findings[0].line).toBeNull()
   })
 
-  it('rejects an unknown verdict', () => {
-    expect(() => overviewOutputSchema.parse(overview({ verdict: 'request_changes' }))).toThrow()
+  it('accepts the verdicts of a verifier', async () => {
+    const output = reviewOutput({ verdicts: [verdict({ verdict: 'duplicate', duplicateOf: 'F2', severity: 'minor' })] })
+
+    expect((await reviewOutputSchema()).parse(output)).toEqual(output)
   })
 
-  it('requires the list of fixed threads', () => {
-    expect(() => overviewOutputSchema.parse(overview({ fixedThreads: undefined }))).toThrow()
+  it('tags every finding with one of the review categories and leaves the effort unbounded for the server to clamp', async () => {
+    const schema = await reviewOutputSchema()
+
+    for (const category of ['bug', 'security', 'performance', 'maintainability', 'tests', 'standards', 'spec']) {
+      expect(schema.parse(reviewOutput({ findings: [finding({ category })] })).findings[0].category).toBe(category)
+    }
+    expect(schema.parse(reviewOutput({ overview: overview({ effort: 9 }) })).overview.effort).toBe(9)
+  })
+
+  it('rejects unknown verdicts, severities and categories and a finding without a title or fix prompt', async () => {
+    const schema = await reviewOutputSchema()
+
+    expect(() => schema.parse(reviewOutput({ overview: overview({ verdict: 'request_changes' }) }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ overview: overview({ fixedThreads: undefined }) }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ findings: [finding({ severity: 'blocker' })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ findings: [finding({ category: 'vibes' })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ findings: [finding({ title: undefined })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ findings: [finding({ fixPrompt: undefined })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ verdicts: [verdict({ verdict: 'maybe' })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ verdicts: [verdict({ suggestionValid: undefined })] }))).toThrow()
+  })
+
+  it('requires the part of every role, so every agent answers in exactly the same format', async () => {
+    const schema = await reviewOutputSchema()
+
+    for (const part of ['overview', 'findings', 'note', 'verdicts']) {
+      expect(() => schema.parse({ ...reviewOutput(), [part]: undefined })).toThrow()
+    }
   })
 })
 
-describe('finderOutputSchema', () => {
-  it('accepts the findings of a pass and its note', () => {
-    const output = {
-      findings: [finding({ startLine: 10, suggestion: 'const cents = Math.round(amount * 100)' })],
-      note: 'Follows CLAUDE.md.',
+describe('buildReviewToolkit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    for (const configured of [mockShortcutConfigured, mockPostgresConfigured, mockBetterstackConfigured]) {
+      configured.mockReturnValue(false)
     }
-
-    expect(finderOutputSchema.parse(output)).toEqual(output)
+    mockSentryConfigured.mockReturnValue(true)
   })
 
-  it('accepts a finding outside the diff, with no line and no suggestion', () => {
-    const parsed = finderOutputSchema.parse({ findings: [finding({ line: null, severity: 'major' })], note: '' })
+  it('builds the repository and data tools once, next to the tools of the overview agent', async () => {
+    const overviewTools = [{ name: 'suggest_reviewer' }]
 
-    expect(parsed.findings[0].line).toBeNull()
-    expect(parsed.findings[0].suggestion).toBeNull()
-  })
+    const toolkit = await buildReviewToolkit({ repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', overviewTools })
 
-  it('tags every finding with one of the review categories', () => {
-    for (const category of ['bug', 'security', 'performance', 'maintainability', 'tests', 'standards', 'spec']) {
-      const parsed = finderOutputSchema.parse({ findings: [finding({ category })], note: '' })
-      expect(parsed.findings[0].category).toBe(category)
-    }
-  })
-
-  it('rejects unknown severities and categories, a finding without a title or fix prompt and a missing note', () => {
-    expect(() => finderOutputSchema.parse({ findings: [finding({ severity: 'blocker' })], note: '' })).toThrow()
-    expect(() => finderOutputSchema.parse({ findings: [finding({ category: 'vibes' })], note: '' })).toThrow()
-    expect(() => finderOutputSchema.parse({ findings: [finding({ title: undefined })], note: '' })).toThrow()
-    expect(() => finderOutputSchema.parse({ findings: [finding({ fixPrompt: undefined })], note: '' })).toThrow()
-    expect(() => finderOutputSchema.parse({ findings: [] })).toThrow()
+    expect(toolNames(toolkit.repoTools)).toEqual(toolNames(buildRepoTools('acme-io/app')))
+    expect(toolNames(toolkit.dataTools)).toEqual(['get_sentry_issue', 'search_sentry_issues'])
+    expect(toolkit.overviewTools).toBe(overviewTools)
   })
 })
 
@@ -377,39 +434,74 @@ describe('buildDataTools', () => {
 describe('runReviewAgent', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('runs an agent with the resolved model on the shared context followed by its own task', async () => {
+  it('streams an agent with the resolved model on the shared context, cached up to there, followed by its own task', async () => {
     mockResolveModel.mockResolvedValueOnce(resolvedModel({ reasoning: { effort: 'high' } }))
-    mockRun.mockResolvedValue({ finalOutput: { findings: [], note: 'ok' } })
+    mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput({ note: 'ok' }) })
     const controller = new AbortController()
+    const onAnswerStart = vi.fn()
 
-    const result = await runReviewAgent(agentRun({ signal: controller.signal }))
+    const result = await runReviewAgent(agentRun({ signal: controller.signal, onAnswerStart }))
 
-    expect(result).toEqual({ output: { findings: [], note: 'ok' }, wrappedUp: false })
+    expect(result).toEqual({ output: reviewOutput({ note: 'ok' }), wrappedUp: false })
     expect(mockResolveModel).toHaveBeenCalledWith({ channel: 'review' })
+    expect(mockCacheBreakpoint).toHaveBeenCalledWith({ channel: 'review' })
     expect(MockAgent).toHaveBeenCalledTimes(1)
     expect(MockAgent.mock.calls[0][0]).toEqual({
       name: 'Soporti Review Finder (security)',
       model: 'test-model',
-      instructions: 'Find vulnerabilities.',
+      instructions: buildReviewInstructions('acme-io/app'),
       tools: [{ name: 'get_file_diff' }],
-      outputType: finderOutputSchema,
+      outputType: expect.any(Object),
       modelSettings: { reasoning: { effort: 'high' } },
     })
-    expect(mockRun).toHaveBeenCalledTimes(1)
-    const [agentArg, inputArg, optionsArg] = mockRun.mock.calls[0]
+    expect(mockRunStreamed).toHaveBeenCalledTimes(1)
+    const [agentArg, inputArg, optionsArg] = mockRunStreamed.mock.calls[0]
     expect(agentArg).toBeInstanceOf(MockAgent)
-    expect(inputArg).toBe('# Pull Request #7 — Fix rounding\n\n## Your task: the security pass')
+    expect(inputArg).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'input_text', text: '# Pull Request #7 — Fix rounding', ...CACHE_BREAKPOINT },
+          { type: 'input_text', text: '## Your task: the security pass' },
+        ],
+      },
+    ])
     expect(optionsArg).toEqual({
       maxTurns: 42,
       signal: controller.signal,
       toolNotFoundBehavior: 'return_error_to_model',
       tracing: { includeTaskAndTurnSpans: false },
       errorHandlers: { maxTurns: expect.any(Function) },
+      onAnswerStart,
     })
   })
 
+  it('gives every agent the same instructions and output format, whatever its role and task', async () => {
+    mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput() })
+
+    await runReviewAgent(agentRun({ name: 'Soporti Review Overview', task: '# Your role: the overview agent' }))
+    await runReviewAgent(agentRun({ name: 'Soporti Review Verifier', task: '# Your role: a verifier' }))
+
+    const [overviewAgent, verifierAgent] = MockAgent.mock.calls.map(([options]) => options)
+    expect(verifierAgent.instructions).toBe(overviewAgent.instructions)
+    expect(verifierAgent.outputType).toBe(overviewAgent.outputType)
+    const [overviewInput, verifierInput] = mockRunStreamed.mock.calls.map(([, input]) => input[0].content)
+    expect(verifierInput[0]).toEqual(overviewInput[0])
+    expect(verifierInput[1]).not.toEqual(overviewInput[1])
+  })
+
+  it('marks no cache breakpoint when the provider caches the prompt on its own', async () => {
+    mockCacheBreakpoint.mockResolvedValueOnce({})
+    mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput() })
+
+    await runReviewAgent(agentRun())
+
+    const [, input] = mockRunStreamed.mock.calls[0]
+    expect(input[0].content[0]).toEqual({ type: 'input_text', text: '# Pull Request #7 — Fix rounding' })
+  })
+
   it('traces the run with the PR as the session and the pass on that PR as the question', async () => {
-    mockRun.mockResolvedValue({ finalOutput: { findings: [], note: 'ok' } })
+    mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput({ note: 'ok' }) })
 
     await runReviewAgent(agentRun())
 
@@ -420,8 +512,8 @@ describe('runReviewAgent', () => {
   })
 
   it('records the run on its channel against the PR it reviewed', async () => {
-    mockRun.mockResolvedValue({
-      finalOutput: { findings: [], note: 'ok' },
+    mockRunStreamed.mockResolvedValue({
+      finalOutput: reviewOutput({ note: 'ok' }),
       state: { usage: { requests: 4, inputTokens: 40_000, outputTokens: 1500 } },
       newItems: [{ type: 'tool_call_item', rawItem: { name: 'get_file_contents' } }],
     })
@@ -441,7 +533,7 @@ describe('runReviewAgent', () => {
   })
 
   it('throws and records the tokens it burnt when the run produces no final output', async () => {
-    mockRun.mockResolvedValueOnce({
+    mockRunStreamed.mockResolvedValueOnce({
       finalOutput: undefined,
       state: { usage: { requests: 20, inputTokens: 400_000, outputTokens: 8000 } },
       newItems: [{ type: 'tool_call_item', rawItem: { name: 'search_code' } }],
@@ -463,7 +555,7 @@ describe('runReviewAgent', () => {
 
   it('reports the turn limit when the run exceeds it', async () => {
     const cause = new MockMaxTurnsExceededError('Max turns (42) exceeded')
-    mockRun.mockRejectedValue(cause)
+    mockRunStreamed.mockRejectedValue(cause)
 
     const err = await runReviewAgent(agentRun()).catch(e => e)
 
@@ -483,22 +575,24 @@ describe('runReviewAgent', () => {
   it('wraps up at the turn limit with one more call to the same agent, without tools, on the history so far', async () => {
     mockResolveModel.mockResolvedValueOnce(resolvedModel({ reasoning: { effort: 'high' } }))
     const context = runContext()
-    mockRun.mockImplementationOnce(hitTurnLimit(context)).mockResolvedValueOnce({ finalOutput: WRAPPED_UP_OUTPUT })
+    mockRunStreamed
+      .mockImplementationOnce(hitTurnLimit(context))
+      .mockResolvedValueOnce({ finalOutput: WRAPPED_UP_OUTPUT })
     const controller = new AbortController()
     const options = agentRun({ signal: controller.signal })
 
     const result = await runReviewAgent(options)
 
     expect(result).toEqual({ output: WRAPPED_UP_OUTPUT, wrappedUp: true })
-    expect(mockRun).toHaveBeenCalledTimes(2)
+    expect(mockRunStreamed).toHaveBeenCalledTimes(2)
     expect(mockWithTrace).toHaveBeenCalledTimes(1)
-    const [wrapUpAgent, wrapUpInput, wrapUpOptions] = mockRun.mock.calls[1]
+    const [wrapUpAgent, wrapUpInput, wrapUpOptions] = mockRunStreamed.mock.calls[1]
     expect(wrapUpAgent.options).toEqual({
       name: 'Soporti Review Finder (security)',
       model: 'test-model',
-      instructions: 'Find vulnerabilities.',
+      instructions: buildReviewInstructions('acme-io/app'),
       tools: [{ name: 'get_file_diff' }],
-      outputType: finderOutputSchema,
+      outputType: MockAgent.mock.calls[0][0].outputType,
       modelSettings: { reasoning: { effort: 'high' }, toolChoice: 'none' },
     })
     expect(wrapUpInput).toEqual([
@@ -517,7 +611,7 @@ describe('runReviewAgent', () => {
   })
 
   it('records the tokens of the wrap-up call with the run it belongs to', async () => {
-    mockRun.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(async (agent, input, { context }) => {
+    mockRunStreamed.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(async (agent, input, { context }) => {
       context.usage.requests += 1
       context.usage.inputTokens += 90_000
       context.usage.outputTokens += 2000
@@ -539,7 +633,7 @@ describe('runReviewAgent', () => {
   })
 
   it('fails with the turn limit exactly as before when the wrap-up call fails', async () => {
-    mockRun.mockImplementationOnce(hitTurnLimit()).mockRejectedValueOnce(new Error('model unavailable'))
+    mockRunStreamed.mockImplementationOnce(hitTurnLimit()).mockRejectedValueOnce(new Error('model unavailable'))
     const options = agentRun()
 
     const err = await runReviewAgent(options).catch(e => e)
@@ -561,7 +655,7 @@ describe('runReviewAgent', () => {
 
   it('aborts the wrap-up call when the review is superseded', async () => {
     const controller = new AbortController()
-    mockRun.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(
+    mockRunStreamed.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(
       (agent, input, { signal }) =>
         new Promise((resolve, reject) => {
           signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
@@ -570,7 +664,7 @@ describe('runReviewAgent', () => {
     const options = agentRun({ signal: controller.signal })
 
     const running = runReviewAgent(options)
-    await vi.waitFor(() => expect(mockRun).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(mockRunStreamed).toHaveBeenCalledTimes(2))
     controller.abort()
 
     await expect(running).rejects.toThrow('aborted')
@@ -579,7 +673,7 @@ describe('runReviewAgent', () => {
 
   it('rethrows any other run failure unchanged and records it', async () => {
     const failure = new Error('model unavailable')
-    mockRun.mockRejectedValue(failure)
+    mockRunStreamed.mockRejectedValue(failure)
 
     await expect(runReviewAgent(agentRun())).rejects.toBe(failure)
 

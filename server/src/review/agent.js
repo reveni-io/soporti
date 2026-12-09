@@ -1,4 +1,4 @@
-import { Agent, MaxTurnsExceededError, run } from '@openai/agents'
+import { Agent, MaxTurnsExceededError } from '@openai/agents'
 import { defineTool } from '../agent/define-tool.js'
 import { z } from 'zod'
 import {
@@ -29,8 +29,9 @@ import {
   POSTGRES_TOOLS,
   BETTERSTACK_TOOLS,
 } from '../agent/tools.js'
-import { resolveModelForAgent } from '../llm/model.js'
+import { cacheBreakpoint, resolveModelForAgent } from '../llm/model.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
+import { runStreamed } from '../agent/run-streamed.js'
 import {
   LLM_CHANNEL_REVIEW,
   DEFAULT_CONTEXT_LINES,
@@ -39,12 +40,13 @@ import {
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
   MAX_SEARCH_RESULTS,
+  REVIEW_SEVERITIES,
   REVIEW_TURN_LIMIT_ERROR,
   AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
 import { renderNumberedPatch } from './diff.js'
-import { buildTurnLimitMessage } from './prompt.js'
+import { buildReviewInstructions, buildTurnLimitMessage } from './prompt.js'
 
 const DEFAULT_DIFF_LINES = 1000
 const OUTSIDE_PR_ERROR =
@@ -70,7 +72,7 @@ const findingSchema = z.object({
   fixPrompt: z.string(),
 })
 
-export const overviewOutputSchema = z.object({
+const overviewSchema = z.object({
   walkthrough: z.string(),
   changes: z.array(z.object({ label: z.string(), files: z.array(z.string()), summary: z.string() })),
   effort: z.number().int(),
@@ -81,9 +83,20 @@ export const overviewOutputSchema = z.object({
   verdict: z.enum(['comment', 'approve']),
 })
 
-export const finderOutputSchema = z.object({
+const verdictSchema = z.object({
+  id: z.string(),
+  verdict: z.enum(['confirmed', 'downgraded', 'refuted', 'pre_existing', 'duplicate']),
+  severity: z.enum(REVIEW_SEVERITIES),
+  duplicateOf: z.string().nullable(),
+  suggestionValid: z.boolean(),
+  evidence: z.string(),
+})
+
+const reviewOutputSchema = z.object({
+  overview: overviewSchema.nullable(),
   findings: z.array(findingSchema),
   note: z.string(),
+  verdicts: z.array(verdictSchema),
 })
 
 export function buildRepoTools(repoFullName, rootPath = null) {
@@ -277,29 +290,47 @@ export async function buildDataTools() {
   ]
 }
 
+export async function buildReviewToolkit({ repoFullName, rootPath = null, overviewTools = [] }) {
+  return { repoTools: buildRepoTools(repoFullName, rootPath), dataTools: await buildDataTools(), overviewTools }
+}
+
+function buildInput({ sharedContext, task }, breakpoint) {
+  return [
+    {
+      role: 'user',
+      content: [
+        { type: 'input_text', text: sharedContext.text, ...breakpoint },
+        { type: 'input_text', text: task },
+      ],
+    },
+  ]
+}
+
 export async function runReviewAgent({
   name,
-  instructions,
+  repoFullName,
   tools,
-  outputType,
   sharedContext,
   task,
   channel,
   subject,
   maxTurns,
   signal,
+  onAnswerStart = null,
   logger = console,
 }) {
-  const { model, modelSettings, finalAnswerModelSettings } = await resolveModelForAgent({
-    channel: LLM_CHANNEL_REVIEW,
-  })
-  const agent = new Agent({ name, model, instructions, tools, outputType, modelSettings })
-  const input = `${sharedContext.text}\n\n${task}`
+  const [{ model, modelSettings, finalAnswerModelSettings }, breakpoint] = await Promise.all([
+    resolveModelForAgent({ channel: LLM_CHANNEL_REVIEW }),
+    cacheBreakpoint({ channel: LLM_CHANNEL_REVIEW }),
+  ])
+  const instructions = buildReviewInstructions(repoFullName)
+  const agent = new Agent({ name, model, instructions, tools, outputType: reviewOutputSchema, modelSettings })
+  const input = buildInput({ sharedContext, task }, breakpoint)
   let wrappedUp = false
 
   async function wrapUp({ context, runData }) {
     try {
-      const result = await run(
+      const result = await runStreamed(
         agent.clone({ modelSettings: finalAnswerModelSettings }),
         [...runData.history, { role: 'user', content: buildTurnLimitMessage(maxTurns) }],
         {
@@ -326,12 +357,13 @@ export async function runReviewAgent({
       { channel, subject, failureReason: runResult => (runResult?.finalOutput ? null : NO_OUTPUT_ERROR) },
       () =>
         traceAgentRun({ sessionId: subject, question: `${name} on ${subject}` }, () =>
-          run(agent, input, {
+          runStreamed(agent, input, {
             maxTurns,
             signal,
             toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
             tracing: AGENT_RUN_TRACING,
             errorHandlers: { maxTurns: wrapUp },
+            onAnswerStart,
           })
         )
     )
