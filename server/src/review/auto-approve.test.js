@@ -42,6 +42,10 @@ function guardCheck(guard, rows = [row('Is it risky?')]) {
   return { guard, status: 'checked', reason: null, warnings: 0, review: { setVersion: 9, minConfidence: 0.75, rows } }
 }
 
+function requiredCheck(guard, rows) {
+  return { ...guardCheck(guard, rows), required: true }
+}
+
 function notFound() {
   return Object.assign(new Error('Not Found'), { status: 404 })
 }
@@ -94,7 +98,7 @@ describe('buildReviewGuards', () => {
       content,
       attach: ATTACHED,
     })
-    expect(guards.checks).toEqual(names.map(name => guardCheck(name)))
+    expect(guards.checks).toEqual(names.map(name => requiredCheck(name)))
   })
 
   it.each([
@@ -120,7 +124,7 @@ describe('buildReviewGuards', () => {
     expect(getFileText).toHaveBeenCalledTimes(1)
     expect(getFileText).toHaveBeenCalledWith('acme/web', 'REVIEW.md', 'main')
     expect(requestedNames()).toEqual(['MCP Guards'])
-    expect(guards.checks).toEqual([guardCheck('MCP Guards')])
+    expect(guards.checks).toEqual([requiredCheck('MCP Guards')])
   })
 
   it('runs no guard and warns when the REVIEW.md of the base branch cannot be read', async () => {
@@ -133,24 +137,25 @@ describe('buildReviewGuards', () => {
     expect(logger.warn).toHaveBeenCalledWith('[review] Could not read the REVIEW.md of acme/web@main (Bad credentials)')
   })
 
-  it('shows a name no usable guard has as a guard that could not run, which does not count', async () => {
+  it('shows a name no usable guard has as a guard that could not run, so the guards cannot approve the PR', async () => {
     getFileText.mockResolvedValue(reviewMd('Use the guards: "MCP Guards", "Payments"'))
 
     const guards = await buildReviewGuards(CONTEXT, { logger })
 
     expect(requestedNames()).toEqual(['MCP Guards'])
     expect(guards.checks).toEqual([
-      guardCheck('MCP Guards'),
+      requiredCheck('MCP Guards'),
       {
         guard: 'Payments',
         reason: 'there is no guard with this name ready to use: it needs questions and the Jev API key',
         review: null,
+        required: true,
       },
     ])
-    expect(decideAutoApprove({ todayEvent: 'APPROVE', guardChecks: guards.checks })).toMatchObject({
-      event: 'APPROVE',
+    expect(decideAutoApprove({ todayEvent: 'COMMENT', lowRisk: true, guardChecks: guards.checks })).toMatchObject({
+      event: 'COMMENT',
       autoApprove: {
-        approve: true,
+        approve: false,
         checks: [
           { guard: 'MCP Guards', answered: true },
           { guard: 'Payments', answered: false, reason: expect.stringContaining('no guard with this name') },
@@ -176,7 +181,7 @@ describe('buildReviewGuards', () => {
     const guards = await buildReviewGuards(CONTEXT, { logger })
 
     expect(checkContent).toHaveBeenCalledTimes(1)
-    expect(guards.checks).toEqual([guardCheck('MCP Guards')])
+    expect(guards.checks).toEqual([requiredCheck('MCP Guards')])
   })
 
   it('gives no ask_guard when it already passed the PR through every guard', async () => {
@@ -185,7 +190,7 @@ describe('buildReviewGuards', () => {
     const guards = await buildReviewGuards(CONTEXT, { logger })
 
     expect(buildGuardTools).not.toHaveBeenCalled()
-    expect(guards).toEqual({ tools: [], checks: [guardCheck('MCP Guards'), guardCheck('GitHub Review PR')] })
+    expect(guards).toEqual({ tools: [], checks: [requiredCheck('MCP Guards'), requiredCheck('GitHub Review PR')] })
   })
 
   it('gives no tool when no guard can run, or the guards cannot be read', async () => {
@@ -200,73 +205,108 @@ describe('buildReviewGuards', () => {
 
 describe('decideAutoApprove', () => {
   it('keeps today’s event when the review passed no guard', () => {
-    expect(decideAutoApprove({ todayEvent: 'APPROVE', guardChecks: [] })).toEqual({
+    expect(decideAutoApprove({ todayEvent: 'APPROVE', lowRisk: true, guardChecks: [] })).toEqual({
       event: 'APPROVE',
       autoApprove: null,
     })
   })
 
-  it('approves as today when every guard answered with no warning', () => {
+  it('approves a low-risk PR the overview only commented on when every guard REVIEW.md names answered with no warning', () => {
     const result = decideAutoApprove({
-      todayEvent: 'APPROVE',
-      guardChecks: [guardCheck('GitHub Review PR'), guardCheck('Payments')],
+      todayEvent: 'COMMENT',
+      lowRisk: true,
+      guardChecks: [requiredCheck('GitHub Review PR'), guardCheck('Payments')],
     })
 
     expect(result.event).toBe('APPROVE')
     expect(result.autoApprove).toEqual({
       approve: true,
+      byGuards: true,
+      lowRisk: true,
       checks: [
         {
           guard: 'GitHub Review PR',
+          required: true,
           answered: true,
           reason: null,
           setVersion: 9,
           minConfidence: 0.75,
           rows: [row('Is it risky?')],
         },
-        expect.objectContaining({ guard: 'Payments', answered: true }),
+        expect.objectContaining({ guard: 'Payments', required: false, answered: true }),
       ],
     })
   })
 
-  it('never approves on its own: a PR today’s review would not approve keeps its event', () => {
-    const result = decideAutoApprove({ todayEvent: 'COMMENT', guardChecks: [guardCheck('Payments')] })
+  it('does not let a guard the overview asked for through ask_guard approve a PR that is not trivial', () => {
+    const result = decideAutoApprove({ todayEvent: 'COMMENT', lowRisk: true, guardChecks: [guardCheck('Payments')] })
 
-    expect(result).toMatchObject({ event: 'COMMENT', autoApprove: { approve: true } })
+    expect(result).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false, byGuards: false } })
   })
 
-  it('does not approve when a guard warns or is not sure', () => {
+  it('does not approve a PR that is not low risk, even when no guard warns', () => {
     const result = decideAutoApprove({
-      todayEvent: 'APPROVE',
-      guardChecks: [guardCheck('GitHub Review PR'), guardCheck('Payments', [row('Big?', { unsure: true })])],
+      todayEvent: 'COMMENT',
+      lowRisk: false,
+      guardChecks: [requiredCheck('Payments')],
     })
 
-    expect(result).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false } })
+    expect(result).toEqual({
+      event: 'COMMENT',
+      autoApprove: {
+        approve: false,
+        byGuards: false,
+        lowRisk: false,
+        checks: [expect.objectContaining({ guard: 'Payments' })],
+      },
+    })
   })
 
-  it('leaves out a guard that could not run, so the usual rule decides', () => {
-    const failed = { guard: 'Payments', status: 'not_checked', reason: 'the review could not run', review: null }
-
-    const alone = decideAutoApprove({ todayEvent: 'APPROVE', guardChecks: [failed] })
-    const withWarning = decideAutoApprove({
+  it('does not approve when any guard warns or is not sure, even a trivial PR', () => {
+    const notSure = decideAutoApprove({
       todayEvent: 'APPROVE',
-      guardChecks: [failed, guardCheck('Legal', [row('Refund?', { flagged: true })])],
+      lowRisk: true,
+      guardChecks: [requiredCheck('GitHub Review PR'), requiredCheck('Payments', [row('Big?', { unsure: true })])],
+    })
+    const askedWarned = decideAutoApprove({
+      todayEvent: 'APPROVE',
+      lowRisk: true,
+      guardChecks: [requiredCheck('GitHub Review PR'), guardCheck('Legal', [row('Refund?', { flagged: true })])],
     })
 
-    expect(alone.event).toBe('APPROVE')
-    expect(alone.autoApprove).toEqual({
-      approve: true,
-      checks: [
-        {
-          guard: 'Payments',
-          answered: false,
-          reason: 'the review could not run',
-          setVersion: null,
-          minConfidence: null,
-          rows: [],
-        },
-      ],
+    expect(notSure).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false } })
+    expect(askedWarned).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false } })
+  })
+
+  it('leaves the decision to the usual rule when a guard could not run', () => {
+    const failed = { guard: 'Legal', status: 'not_checked', reason: 'the review could not run', review: null }
+
+    const notTrivial = decideAutoApprove({
+      todayEvent: 'COMMENT',
+      lowRisk: true,
+      guardChecks: [requiredCheck('Payments'), failed],
     })
-    expect(withWarning).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false } })
+    const trivial = decideAutoApprove({ todayEvent: 'APPROVE', lowRisk: true, guardChecks: [failed] })
+
+    expect(notTrivial).toMatchObject({ event: 'COMMENT', autoApprove: { approve: false } })
+    expect(trivial).toEqual({
+      event: 'APPROVE',
+      autoApprove: {
+        approve: true,
+        byGuards: false,
+        lowRisk: true,
+        checks: [
+          {
+            guard: 'Legal',
+            required: false,
+            answered: false,
+            reason: 'the review could not run',
+            setVersion: null,
+            minConfidence: null,
+            rows: [],
+          },
+        ],
+      },
+    })
   })
 })

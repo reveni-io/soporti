@@ -213,7 +213,7 @@ describe('renderReviewBody', () => {
     expect(body.split('\n')[0]).toBe('✅ **Approved**: trivial change, safe to merge')
   })
 
-  it('says an approved PR is safe to merge and adds the block of the guards REVIEW.md names', () => {
+  it('says the guards approved the PR and adds the block of the guards REVIEW.md names', () => {
     const check = {
       guard: 'GitHub Review PR',
       answered: true,
@@ -221,13 +221,23 @@ describe('renderReviewBody', () => {
       minConfidence: 0.75,
       rows: [],
     }
-    const autoApprove = { approve: true, checks: [check] }
+    const autoApprove = { approve: true, byGuards: true, lowRisk: true, checks: [check] }
+
+    const body = renderReviewBody(review({ event: 'APPROVE', autoApprove }))
+
+    expect(body.split('\n')[0]).toBe('✅ **Approved**: no guard warned and the review found nothing blocking')
+    expect(body).toContain('✅ Guards · no warnings')
+    expect(body).toContain(', guards (GitHub Review PR)')
+  })
+
+  it('keeps the trivial approval line when the usual rule approved the PR and its guard could not run', () => {
+    const check = { guard: 'GitHub Review PR', answered: false, reason: 'Jev calls are off', rows: [] }
+    const autoApprove = { approve: true, byGuards: false, lowRisk: true, checks: [check] }
 
     const body = renderReviewBody(review({ event: 'APPROVE', autoApprove }))
 
     expect(body.split('\n')[0]).toBe('✅ **Approved**: trivial change, safe to merge')
-    expect(body).toContain('✅ Guards · no warnings')
-    expect(body).toContain(', guards (GitHub Review PR)')
+    expect(body).toContain('The **GitHub Review PR** guard could not run (Jev calls are off). The usual rule decided.')
   })
 
   it('omits every empty section from a clean review', () => {

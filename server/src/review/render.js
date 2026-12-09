@@ -93,7 +93,7 @@ export function renderReviewBody({
   const inlineTitle = isInlineInBody ? 'Actionable comments' : 'Inline comments'
 
   const sections = [
-    renderHeader(event, findings),
+    renderHeader(event, findings, autoApprove),
     renderPartialNote(coverage.notReviewed, passes),
     renderAutoApprove(autoApprove),
     renderJevAnswers(autoApprove),
@@ -206,7 +206,9 @@ function lineRange({ startLine, line }) {
   return { start: Number.isInteger(startLine) && startLine < line ? startLine : line, end: line }
 }
 
-function renderHeader(event, { inline, outside }) {
+function renderHeader(event, { inline, outside }, autoApprove) {
+  if (event === 'APPROVE' && autoApprove?.byGuards)
+    return '✅ **Approved**: no guard warned and the review found nothing blocking'
   if (event === 'APPROVE') return '✅ **Approved**: trivial change, safe to merge'
 
   const actionable = [...inline, ...outside]

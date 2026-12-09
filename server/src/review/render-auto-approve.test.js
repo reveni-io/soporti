@@ -12,18 +12,41 @@ function check(guard, rows = [row('Is it risky?')]) {
 function autoApprove(overrides = {}) {
   return {
     approve: true,
+    byGuards: true,
+    lowRisk: true,
     checks: [check('GitHub Review PR'), check('Payments')],
     ...overrides,
   }
 }
 
 describe('renderAutoApprove', () => {
-  it('says every guard passed raised no warning', () => {
+  it('says every guard passed raised no warning, so Soporti approved the PR', () => {
     const text = renderAutoApprove(autoApprove())
 
     expect(text).toContain('✅ Guards · no warnings')
     expect(text).toContain(
-      'Soporti passed this PR through the **GitHub Review PR** and **Payments** guards, and none raised a warning.'
+      'Soporti passed this PR through the **GitHub Review PR** and **Payments** guards, and none raised a warning, so it approved it.'
+    )
+  })
+
+  it('says why a PR whose guards raised no warning was not approved', () => {
+    const skipped = { guard: 'Legal', answered: false, reason: 'No API key saved', rows: [] }
+
+    const notApproved = { approve: false, byGuards: false }
+
+    const notLowRisk = renderAutoApprove(autoApprove({ ...notApproved, lowRisk: false }))
+    const guardSkipped = renderAutoApprove(autoApprove({ ...notApproved, checks: [check('Payments'), skipped] }))
+    const onlyAsked = renderAutoApprove(autoApprove(notApproved))
+
+    expect(notLowRisk).toContain('✅ Guards · no warnings')
+    expect(notLowRisk).toContain(
+      'none raised a warning, but it did not approve it because the review is not low risk: a pass proposed a critical or major finding, a file was not reviewed or a pass did not finish. Review it as usual.'
+    )
+    expect(guardSkipped).toContain(
+      'Soporti passed this PR through the **Payments** guard, and none raised a warning, but it did not approve it because not every guard could run, and without them it approves only a trivial change. Review it as usual. The **Legal** guard could not run (No API key saved).'
+    )
+    expect(onlyAsked).toContain(
+      'but it did not approve it because only the guards a `Use the guards:` line of the base branch’s `REVIEW.md` names can approve a PR that is not trivial. Review it as usual.'
     )
   })
 
@@ -41,18 +64,16 @@ describe('renderAutoApprove', () => {
     )
   })
 
-  it('says which guards could not run and did not count', () => {
+  it('says which guards could not run', () => {
     const skipped = { guard: 'Legal', answered: false, reason: 'No API key saved', rows: [] }
 
-    const alone = renderAutoApprove(autoApprove({ checks: [skipped] }))
-    const withOthers = renderAutoApprove(autoApprove({ checks: [check('Payments'), skipped] }))
+    const alone = renderAutoApprove(autoApprove({ approve: false, checks: [skipped] }))
+    const trivial = renderAutoApprove(autoApprove({ byGuards: false, checks: [check('Payments'), skipped] }))
 
     expect(alone).toContain('⚪ Guards · could not run')
-    expect(alone).toContain(
-      'The **Legal** guard could not run (No API key saved), so it did not count. The usual rule decided.'
-    )
-    expect(withOthers).toContain(
-      'Soporti passed this PR through the **Payments** guard, and none raised a warning. The **Legal** guard could not run (No API key saved), so it did not count.'
+    expect(alone).toContain('The **Legal** guard could not run (No API key saved). The usual rule decided.')
+    expect(trivial).toContain(
+      'Soporti passed this PR through the **Payments** guard, and none raised a warning. It approved it as a trivial change. The **Legal** guard could not run (No API key saved).'
     )
   })
 

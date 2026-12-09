@@ -53,11 +53,11 @@ function findRequestedGuards(reviewMd) {
 
 function checkRequested(guards, { request, names }, { content, attach }) {
   return Promise.all(
-    names.map(name => {
+    names.map(async name => {
       const guard = findGuardByName(guards, name)
-      if (!guard) return { guard: name, reason: UNKNOWN_GUARD, review: null }
+      if (!guard) return { guard: name, reason: UNKNOWN_GUARD, review: null, required: true }
 
-      return checkContent(guard, { request, content, attach })
+      return { ...(await checkContent(guard, { request, content, attach })), required: true }
     })
   )
 }
@@ -90,9 +90,10 @@ export async function buildReviewGuards(context, { logger = console } = {}) {
   }
 }
 
-function toCheck({ guard, reason, review }) {
+function toCheck({ guard, reason, review, required = false }) {
   return {
     guard,
+    required,
     answered: review !== null,
     reason: review ? null : reason,
     setVersion: review?.setVersion ?? null,
@@ -105,11 +106,22 @@ function hasWarning(check) {
   return check.rows.some(row => row.flagged || row.unsure)
 }
 
-export function decideAutoApprove({ todayEvent, guardChecks }) {
+function canGuardsApprove(checks) {
+  return checks.some(check => check.required) && checks.every(check => check.answered)
+}
+
+function resolveGuardedEvent(todayEvent, lowRisk, checks) {
+  if (checks.some(hasWarning)) return { event: COMMENT, byGuards: false }
+  if (lowRisk && canGuardsApprove(checks)) return { event: APPROVE, byGuards: true }
+
+  return { event: todayEvent, byGuards: false }
+}
+
+export function decideAutoApprove({ todayEvent, lowRisk, guardChecks }) {
   if (guardChecks.length === 0) return { event: todayEvent, autoApprove: null }
 
   const checks = guardChecks.map(toCheck)
-  const approve = !checks.some(hasWarning)
+  const { event, byGuards } = resolveGuardedEvent(todayEvent, lowRisk, checks)
 
-  return { event: todayEvent === APPROVE && !approve ? COMMENT : todayEvent, autoApprove: { approve, checks } }
+  return { event, autoApprove: { approve: event === APPROVE, byGuards, lowRisk, checks } }
 }

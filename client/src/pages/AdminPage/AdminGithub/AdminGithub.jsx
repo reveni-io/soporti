@@ -158,9 +158,11 @@ export default function AdminGithub({ token, onLogout }) {
         <p className="note">
           A repo whose <code>REVIEW.md</code> on the base branch names guards, for example{' '}
           <code>{'Use the guards: "GitHub Review PR"'}</code>, has every PR passed through them on every review and
-          re-review, and Soporti approves it only when they raise no warning. A PR cannot drop its own guards, and one
-          that adds the line does not go through them in its own review. Without a <code>REVIEW.md</code>, or when it
-          names no guard, no guard runs. The guards are in <Link to={ROUTES.ADMIN_GUARDS}>Admin → Guards</Link>.
+          re-review. When every guard answers with no warning and the review is low risk (no critical or major finding,
+          every file reviewed, every pass finished), Soporti approves it, even when it is not a trivial change; a
+          warning stops the approval. A PR cannot drop its own guards, and one that adds the line does not go through
+          them in its own review. Without a <code>REVIEW.md</code>, or when it names no guard, no guard runs. The guards
+          are in <Link to={ROUTES.ADMIN_GUARDS}>Admin → Guards</Link>.
         </p>
       </AdminSection>
 
