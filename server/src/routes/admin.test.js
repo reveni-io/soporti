@@ -65,6 +65,7 @@ const getNotionToken = vi.fn()
 const setNotionToken = vi.fn()
 const getNotionIndexStatus = vi.fn()
 const resetNotionIndex = vi.fn()
+const getPageMarkdown = vi.fn()
 const getShortcutToken = vi.fn()
 const setShortcutToken = vi.fn()
 const getShortcutWritesEnabled = vi.fn(async () => false)
@@ -168,6 +169,7 @@ vi.mock('../auth/google-settings.js', () => ({
 vi.mock('../google-drive/settings.js', () => ({ getDriveCredentials, setDriveCredentials, isDriveConfigured }))
 vi.mock('../notion/settings.js', () => ({ getNotionToken, setNotionToken, isNotionConfigured }))
 vi.mock('../notion/index-sync.js', () => ({ getNotionIndexStatus, resetNotionIndex }))
+vi.mock('../notion/client.js', () => ({ getPageMarkdown }))
 vi.mock('../figma/settings.js', () => ({
   getFigmaToken,
   setFigmaToken,
@@ -408,6 +410,7 @@ beforeEach(() => {
   getNotionToken.mockReset()
   setNotionToken.mockReset()
   resetNotionIndex.mockReset()
+  getPageMarkdown.mockReset()
   getShortcutToken.mockReset()
   setShortcutToken.mockReset()
   getShortcutWritesEnabled.mockReset().mockResolvedValue(false)
@@ -1068,6 +1071,47 @@ describe('GET /api/admin/config/notion', () => {
 
     expect(res.status).toBe(500)
     expect(res.body).toEqual({ error: 'Failed to read the Notion settings.' })
+  })
+})
+
+describe('GET /api/admin/config/notion/pages/:id/unread-blocks', () => {
+  const PAGE_ID = '1c0d0fd3-3443-494d-8db8-a9065405b9aa'
+
+  it('reads the page from Notion and returns the ids of the blocks the integration cannot read', async () => {
+    getPageMarkdown.mockResolvedValue({ markdown: '# Docs', truncated: false, unknownBlockIds: ['b1', 'b2'] })
+
+    const res = await request(app).get(`/api/admin/config/notion/pages/${PAGE_ID}/unread-blocks`)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ blockIds: ['b1', 'b2'] })
+    expect(getPageMarkdown).toHaveBeenCalledTimes(1)
+    expect(getPageMarkdown).toHaveBeenCalledWith(PAGE_ID)
+  })
+
+  it('rejects an id that is not a Notion page id', async () => {
+    const res = await request(app).get('/api/admin/config/notion/pages/not-a-page/unread-blocks')
+
+    expect(res.status).toBe(400)
+    expect(getPageMarkdown).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 when Notion no longer lets the integration read the page', async () => {
+    getPageMarkdown.mockRejectedValue(Object.assign(new Error('Notion API GET failed (404)'), { status: 404 }))
+
+    const res = await request(app).get(`/api/admin/config/notion/pages/${PAGE_ID}/unread-blocks`)
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Notion page not found.' })
+  })
+
+  it('returns 500 when Notion fails for any other reason', async () => {
+    getPageMarkdown.mockRejectedValue(Object.assign(new Error('Notion API GET failed (502)'), { status: 502 }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).get(`/api/admin/config/notion/pages/${PAGE_ID}/unread-blocks`)
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to read the page from Notion.' })
   })
 })
 

@@ -23,6 +23,7 @@ import {
 import { getDriveCredentials, setDriveCredentials } from '../google-drive/settings.js'
 import { getNotionToken, setNotionToken } from '../notion/settings.js'
 import { getNotionIndexStatus, resetNotionIndex } from '../notion/index-sync.js'
+import { getPageMarkdown } from '../notion/client.js'
 import {
   getShortcutToken,
   getShortcutWritesEnabled,
@@ -154,6 +155,8 @@ const router = Router()
 const DOMAIN_REGEX = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/
 const HOST_REGEX = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/
 const ID_RE = /^\d{1,9}$/
+const NOTION_PAGE_ID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i
+const NOT_FOUND_STATUS = 404
 const API_KEY_MAX_LENGTH = 300
 const GOOGLE_CLIENT_SECRET_MAX_LENGTH = 200
 const MODEL_ID_MAX_LENGTH = 100
@@ -1046,6 +1049,19 @@ router.get('/config/notion', async (_req, res) => {
   } catch (err) {
     console.error('Admin get notion config error:', err)
     res.status(500).json({ error: 'Failed to read the Notion settings.' })
+  }
+})
+
+router.get('/config/notion/pages/:id/unread-blocks', async (req, res) => {
+  if (!NOTION_PAGE_ID_RE.test(req.params.id)) return res.status(400).json({ error: 'Invalid Notion page ID.' })
+
+  try {
+    const { unknownBlockIds } = await getPageMarkdown(req.params.id)
+    res.json({ blockIds: unknownBlockIds })
+  } catch (err) {
+    if (err.status === NOT_FOUND_STATUS) return res.status(404).json({ error: 'Notion page not found.' })
+    console.error('Admin read notion unread blocks error:', err.message)
+    res.status(500).json({ error: 'Failed to read the page from Notion.' })
   }
 })
 

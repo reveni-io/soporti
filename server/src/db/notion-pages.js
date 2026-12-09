@@ -83,7 +83,12 @@ export async function countNotionPages() {
 
 export async function listNotionPagesWithUnreadBlocks(limit) {
   return getDb()
-    .select({ title: notionPages.title, url: notionPages.url, unreadBlocks: notionPages.unreadBlocks })
+    .select({
+      id: notionPages.id,
+      title: notionPages.title,
+      url: notionPages.url,
+      unreadBlocks: notionPages.unreadBlocks,
+    })
     .from(notionPages)
     .where(gt(notionPages.unreadBlocks, 0))
     .orderBy(desc(notionPages.unreadBlocks))

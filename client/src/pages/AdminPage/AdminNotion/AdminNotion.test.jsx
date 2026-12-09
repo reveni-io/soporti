@@ -97,7 +97,7 @@ describe('AdminNotion', () => {
       syncing: true,
       lastSyncAt: '2026-12-09T12:00:00.000Z',
       lastError: null,
-      unread: [{ title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
     }
     global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
 
@@ -107,6 +107,67 @@ describe('AdminNotion', () => {
     expect(screen.getByText(/indexing now/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Reveni' })).toHaveAttribute('href', 'https://app.notion.com/p/root')
     expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
+  })
+
+  it('links each unread block of a page to its place in Notion once its blocks are shown', async () => {
+    const index = {
+      ...EMPTY_INDEX,
+      pages: 3,
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+    }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: ['aa-1', 'bb-2'] }) })
+    const user = userEvent.setup()
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+
+    expect(await screen.findByRole('link', { name: 'Block 1' })).toHaveAttribute(
+      'href',
+      'https://app.notion.com/p/root#aa1'
+    )
+    expect(screen.getByRole('link', { name: 'Block 2' })).toHaveAttribute('href', 'https://app.notion.com/p/root#bb2')
+    expect(screen.queryByRole('button', { name: /show blocks/i })).not.toBeInTheDocument()
+    expect(global.fetch.mock.calls[1][0]).toContain('/api/admin/config/notion/pages/root-id/unread-blocks')
+  })
+
+  it('says so when a page has no unread blocks left', async () => {
+    const index = {
+      ...EMPTY_INDEX,
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+    }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: [] }) })
+    const user = userEvent.setup()
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+
+    expect(await screen.findByText('None left')).toBeInTheDocument()
+  })
+
+  it('shows why the blocks of a page could not be read', async () => {
+    const index = {
+      ...EMPTY_INDEX,
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+    }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
+      .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: 'Notion page not found.' }) })
+    const user = userEvent.setup()
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+
+    expect(await screen.findByText('Notion page not found.')).toBeInTheDocument()
   })
 
   it('shows why the last refresh failed', async () => {
