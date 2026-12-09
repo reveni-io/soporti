@@ -22,6 +22,7 @@ const DEFAULT_RETRY_AFTER_MS = 1_000
 const MAX_RETRY_AFTER_MS = 30_000
 const PAGES_ONLY_FILTER = { property: 'object', value: 'page' }
 const LAST_EDITED_FIRST = { direction: 'descending', timestamp: 'last_edited_time' }
+const UNINDEXED_PROPERTY_TYPES = new Set(['title', 'relation'])
 
 function retryAfterMs(header) {
   if (!RETRY_AFTER_SECONDS_RE.test(header ?? '')) return DEFAULT_RETRY_AFTER_MS
@@ -113,6 +114,14 @@ function extractPageTitle(page) {
   return 'Untitled'
 }
 
+function rowDataSourceId(page) {
+  return page.parent?.type === 'data_source_id' ? page.parent.data_source_id : null
+}
+
+function pageType(page) {
+  return rowDataSourceId(page) ? 'row' : 'page'
+}
+
 function toSearchResult(item) {
   const isDataSource = item.object === 'data_source'
 
@@ -120,7 +129,7 @@ function toSearchResult(item) {
     id: item.id,
     title: isDataSource ? extractTextFromRichText(item.title) : extractPageTitle(item),
     url: item.url,
-    type: isDataSource ? 'database' : 'page',
+    type: isDataSource ? 'database' : pageType(item),
     lastEditedTime: item.last_edited_time,
   }
 }
@@ -137,7 +146,8 @@ function toListedPage(page) {
     title: extractPageTitle(page),
     url: page.url,
     lastEditedTime: page.last_edited_time,
-    parentType: page.parent?.type,
+    dataSourceId: rowDataSourceId(page),
+    propertiesText: extractPropertiesText(page),
   }
 }
 
@@ -146,6 +156,12 @@ export async function listPagesByLastEdit(cursor = null) {
   const data = await request('POST', '/search', body)
 
   return { pages: data.results.map(toListedPage), nextCursor: data.has_more ? data.next_cursor : null }
+}
+
+export async function getDataSourceTitle(id) {
+  const dataSource = await request('GET', `/data_sources/${id}`)
+
+  return extractTextFromRichText(dataSource.title)
 }
 
 export async function getPageMarkdown(id) {
@@ -172,14 +188,18 @@ function stringifyDefined(value) {
   return value != null ? String(value) : ''
 }
 
-function extractComputedValue(computed) {
-  if (!computed) return ''
-  return stringifyDefined(computed[computed.type])
-}
-
 function extractDateRange(date) {
   if (!date) return ''
   return date.end ? `${date.start} → ${date.end}` : date.start
+}
+
+function extractUniqueId(uniqueId) {
+  if (uniqueId?.number == null) return ''
+  return uniqueId.prefix ? `${uniqueId.prefix}-${uniqueId.number}` : String(uniqueId.number)
+}
+
+function joinValues(values) {
+  return values.filter(Boolean).join(', ')
 }
 
 const PROPERTY_EXTRACTORS = {
@@ -194,10 +214,19 @@ const PROPERTY_EXTRACTORS = {
   url: prop => prop.url || '',
   email: prop => prop.email || '',
   phone_number: prop => prop.phone_number || '',
-  people: prop => (prop.people || []).map(p => p.name || p.id).join(', '),
+  people: prop => joinValues((prop.people || []).map(p => p.name)),
   relation: prop => `(${(prop.relation || []).length} relations)`,
-  formula: prop => extractComputedValue(prop.formula),
-  rollup: prop => extractComputedValue(prop.rollup),
+  formula: prop => extractPropertyValue(prop.formula),
+  rollup: prop => extractPropertyValue(prop.rollup),
+  string: value => value.string || '',
+  boolean: value => (value.boolean ? 'Yes' : 'No'),
+  array: value => joinValues((value.array || []).map(extractPropertyValue)),
+  files: prop => joinValues((prop.files || []).map(file => file.name)),
+  unique_id: prop => extractUniqueId(prop.unique_id),
+  created_by: prop => prop.created_by?.name || '',
+  last_edited_by: prop => prop.last_edited_by?.name || '',
+  place: prop => joinValues([prop.place?.name, prop.place?.address]),
+  verification: prop => prop.verification?.state || '',
 }
 
 function extractPropertyValue(prop) {
@@ -212,6 +241,14 @@ function extractRowEntry(row) {
     if (value) entry[key] = value
   }
   return entry
+}
+
+function extractPropertiesText(page) {
+  const indexed = Object.entries(page.properties || {}).filter(([, prop]) => !UNINDEXED_PROPERTY_TYPES.has(prop?.type))
+
+  return Object.entries(extractRowEntry({ properties: Object.fromEntries(indexed) }))
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n')
 }
 
 function toRow(row) {
@@ -229,16 +266,18 @@ async function readPage(id) {
   const [page, rendered] = await Promise.all([request('GET', `/pages/${id}`), getPageMarkdown(id)])
   const { markdown } = rendered
   const isTooLong = markdown.length > MAX_PAGE_CHARS
+  const rowProperties = rowDataSourceId(page) ? { properties: extractRowEntry(page) } : {}
 
   return {
     id: page.id,
     title: extractPageTitle(page),
     url: page.url,
     lastEditedTime: page.last_edited_time,
-    type: 'page',
+    type: pageType(page),
     content: isTooLong ? markdown.slice(0, MAX_PAGE_CHARS) : markdown,
     truncated: isTooLong || rendered.truncated,
     unreadBlocks: rendered.unknownBlockIds.length,
+    ...rowProperties,
   }
 }
 

@@ -13,6 +13,7 @@ vi.mock('../db/notion-pages.js', () => ({
   searchIndexedNotionPages: vi.fn(),
 }))
 vi.mock('./client.js', () => ({
+  getDataSourceTitle: vi.fn(),
   getPageMarkdown: vi.fn(),
   isBlockReadable: vi.fn(),
   listPagesByLastEdit: vi.fn(),
@@ -30,7 +31,7 @@ const {
   markNotionPagesSeen,
   upsertNotionPage,
 } = await import('../db/notion-pages.js')
-const { getPageMarkdown, isBlockReadable, listPagesByLastEdit } = await import('./client.js')
+const { getDataSourceTitle, getPageMarkdown, isBlockReadable, listPagesByLastEdit } = await import('./client.js')
 const { isNotionConfigured } = await import('./settings.js')
 const {
   findUnreadableBlocks,
@@ -44,8 +45,10 @@ const {
 const NOW = new Date('2026-12-09T12:00:00.000Z')
 const HOUR_MS = 60 * 60 * 1000
 
-function listedPage(id, lastEditedTime, parentType = 'page_id') {
-  return { id, title: `Página ${id}`, url: `https://app.notion.com/p/${id}`, lastEditedTime, parentType }
+function listedPage(id, lastEditedTime, row = {}) {
+  const url = `https://app.notion.com/p/${id}`
+
+  return { id, title: `Página ${id}`, url, lastEditedTime, dataSourceId: null, propertiesText: '', ...row }
 }
 
 describe('syncNotionIndex', () => {
@@ -84,13 +87,17 @@ describe('syncNotionIndex', () => {
       lastEditedAt: new Date('2026-12-09T11:00:00.000Z'),
       unreadBlocks: 2,
       seenAt: NOW,
+      dataSourceId: null,
+      databaseTitle: null,
       searchTitle: 'pagina a',
       searchContent: ' politica',
+      searchDatabase: '',
     })
     expect(deleteNotionPagesNotSeenSince).toHaveBeenCalledWith(NOW)
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
+      indexVersion: 2,
       lastError: null,
     })
   })
@@ -98,7 +105,7 @@ describe('syncNotionIndex', () => {
   it('sweeps every page again and deletes the unseen ones once a day has passed since the last sweep', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
     const lastFullSyncAt = new Date(NOW.getTime() - 24 * HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt, indexVersion: 2, lastError: null })
     listPagesByLastEdit
       .mockResolvedValueOnce({ pages: [listedPage('a', '2025-01-01T00:00:00.000Z')], nextCursor: 'cursor-2' })
       .mockResolvedValueOnce({ pages: [listedPage('b', '2024-01-01T00:00:00.000Z')], nextCursor: null })
@@ -114,12 +121,13 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
+      indexVersion: 2,
       lastError: null,
     })
   })
 
   it('walks the whole sweep past a partial search result and leaves that result out', async () => {
-    const partial = { id: 'partial', title: '', url: undefined, lastEditedTime: undefined, parentType: undefined }
+    const partial = { id: 'partial', title: '', url: undefined, lastEditedTime: undefined, dataSourceId: null }
     listPagesByLastEdit
       .mockResolvedValueOnce({ pages: [listedPage('a', '2026-12-09T11:00:00.000Z'), partial], nextCursor: 'cursor-2' })
       .mockResolvedValueOnce({ pages: [listedPage('b', '2025-01-01T00:00:00.000Z')], nextCursor: null })
@@ -163,7 +171,7 @@ describe('syncNotionIndex', () => {
 
   it('stops an incremental run at the last refresh minus the overlap and keeps the pages it did not see', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
     listPagesByLastEdit.mockResolvedValue({
       pages: [listedPage('new', '2026-12-09T10:55:00.000Z'), listedPage('old', '2026-12-09T10:00:00.000Z')],
       nextCursor: 'cursor-2',
@@ -178,6 +186,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: lastSyncAt,
+      indexVersion: 2,
       lastError: null,
     })
   })
@@ -199,7 +208,7 @@ describe('syncNotionIndex', () => {
     const lastSyncAt = '2026-12-09T11:45:00.000Z'
     const sameMinute = '2026-12-09T11:44:00.000Z'
     const settled = '2026-12-09T11:40:00.000Z'
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
     listPagesByLastEdit.mockResolvedValue({
       pages: [listedPage('same-minute', sameMinute), listedPage('settled', settled)],
       nextCursor: null,
@@ -242,22 +251,84 @@ describe('syncNotionIndex', () => {
     expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', unreadBlocks: 1 }))
   })
 
-  it('leaves database rows out', async () => {
+  it('indexes database rows with their properties, their body and the name of their database, read once', async () => {
+    const row = { dataSourceId: 'ds', propertiesText: 'Stage: Live' }
     listPagesByLastEdit.mockResolvedValue({
-      pages: [listedPage('row', '2026-12-01T00:00:00.000Z', 'data_source_id'), listedPage('page', NOW.toISOString())],
+      pages: [listedPage('r1', NOW.toISOString(), row), listedPage('r2', NOW.toISOString(), row)],
       nextCursor: null,
     })
+    getDataSourceTitle.mockResolvedValue('Merchants Onboarding')
 
     await syncNotionIndex()
 
-    expect(getIndexedPages).toHaveBeenCalledWith(['page'])
-    expect(upsertNotionPage).toHaveBeenCalledTimes(1)
-    expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'page' }))
+    expect(getDataSourceTitle).toHaveBeenCalledTimes(1)
+    expect(getDataSourceTitle).toHaveBeenCalledWith('ds')
+    expect(upsertNotionPage).toHaveBeenCalledTimes(2)
+    expect(upsertNotionPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'r1',
+        content: 'Stage: Live\n\n# Política',
+        dataSourceId: 'ds',
+        databaseTitle: 'Merchants Onboarding',
+        searchContent: 'stage live politica',
+        searchDatabase: 'merchants onboarding',
+      })
+    )
+  })
+
+  it.each([403, 404])('indexes a row whose database it cannot read (%i), without its name', async status => {
+    const notFound = Object.assign(new Error(`Notion API GET /data_sources/ds failed (${status})`), { status })
+    listPagesByLastEdit.mockResolvedValue({
+      pages: [listedPage('r1', NOW.toISOString(), { dataSourceId: 'ds', propertiesText: 'Stage: Live' })],
+      nextCursor: null,
+    })
+    getDataSourceTitle.mockRejectedValue(notFound)
+
+    await syncNotionIndex()
+
+    expect(upsertNotionPage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'r1', dataSourceId: 'ds', databaseTitle: '', searchDatabase: '' })
+    )
+  })
+
+  it('stops the run without deleting anything when reading the database of a row fails for any reason but not found', async () => {
+    const serverError = Object.assign(new Error('Notion API GET /data_sources/ds failed (500)'), { status: 500 })
+    listPagesByLastEdit.mockResolvedValue({
+      pages: [listedPage('r1', NOW.toISOString(), { dataSourceId: 'ds', propertiesText: '' })],
+      nextCursor: null,
+    })
+    getDataSourceTitle.mockRejectedValue(serverError)
+
+    await syncNotionIndex()
+
+    expect(upsertNotionPage).not.toHaveBeenCalled()
+    expect(deleteNotionPagesNotSeenSince).not.toHaveBeenCalled()
+    expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', { lastError: serverError.message })
+  })
+
+  it('sweeps every page on the first run of a new index version, though the last sweep is recent', async () => {
+    const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, lastError: null })
+    listPagesByLastEdit
+      .mockResolvedValueOnce({ pages: [listedPage('a', '2024-01-01T00:00:00.000Z')], nextCursor: 'cursor-2' })
+      .mockResolvedValueOnce({ pages: [], nextCursor: null })
+
+    await syncNotionIndex()
+
+    expect(listPagesByLastEdit).toHaveBeenCalledTimes(2)
+    expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+    expect(deleteNotionPagesNotSeenSince).toHaveBeenCalledWith(NOW)
+    expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
+      lastSyncAt: NOW.toISOString(),
+      lastFullSyncAt: NOW.toISOString(),
+      indexVersion: 2,
+      lastError: null,
+    })
   })
 
   it('stores the error and keeps the last refresh when a run fails', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
     listPagesByLastEdit.mockRejectedValue(new Error('Notion API POST /search failed (401)'))
 
     await syncNotionIndex()
@@ -266,6 +337,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt,
       lastFullSyncAt: lastSyncAt,
+      indexVersion: 2,
       lastError: 'Notion API POST /search failed (401)',
     })
   })
@@ -328,18 +400,19 @@ describe('syncNotionIndex', () => {
 describe('getNotionIndexStatus', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('reports the page count, the last refresh, the last error and the pages with unread blocks', async () => {
+  it('reports the page and row counts, the last refresh, the last error and the pages with unread blocks', async () => {
     const unread = [{ title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }]
     getConfigValue.mockResolvedValue({
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
       lastError: 'x',
     })
-    countNotionPages.mockResolvedValue(1200)
+    countNotionPages.mockResolvedValue({ pages: 1200, rows: 300 })
     listNotionPagesWithUnreadBlocks.mockResolvedValue(unread)
 
     expect(await getNotionIndexStatus()).toEqual({
       pages: 1200,
+      rows: 300,
       syncing: false,
       lastSyncAt: NOW.toISOString(),
       lastError: 'x',
@@ -352,7 +425,7 @@ describe('getNotionIndexStatus', () => {
     let finishListing
     getConfigValue.mockResolvedValue(null)
     isNotionConfigured.mockResolvedValue(true)
-    countNotionPages.mockResolvedValue(0)
+    countNotionPages.mockResolvedValue({ pages: 0, rows: 0 })
     listNotionPagesWithUnreadBlocks.mockResolvedValue([])
     listPagesByLastEdit.mockReturnValue(
       new Promise(resolve => {
@@ -366,7 +439,7 @@ describe('getNotionIndexStatus', () => {
     finishListing()
     await run
 
-    expect(status).toEqual({ pages: 0, syncing: true, lastSyncAt: null, lastError: null, unread: [] })
+    expect(status).toEqual({ pages: 0, rows: 0, syncing: true, lastSyncAt: null, lastError: null, unread: [] })
   })
 })
 

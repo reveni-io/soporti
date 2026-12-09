@@ -7,7 +7,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-const EMPTY_INDEX = { pages: 0, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
+const EMPTY_INDEX = { pages: 0, rows: 0, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
 
 function mockGet({ tokenConfigured = false, index = EMPTY_INDEX } = {}) {
   return { ok: true, status: 200, json: async () => ({ tokenConfigured, index }) }
@@ -94,6 +94,7 @@ describe('AdminNotion', () => {
   it('shows the search index and the pages with sub-pages the integration cannot read, closed', async () => {
     const index = {
       pages: 1250,
+      rows: 340,
       syncing: true,
       lastSyncAt: '2026-12-09T12:00:00.000Z',
       lastError: null,
@@ -104,6 +105,7 @@ describe('AdminNotion', () => {
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
     expect(await screen.findByText('1250')).toBeInTheDocument()
+    expect(screen.getByText('Database rows').nextSibling).toHaveTextContent('340')
     expect(screen.getByText(/indexing now/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /reveni\s*2 unread/i })).toHaveAttribute('aria-expanded', 'false')
     expect(global.fetch).toHaveBeenCalledTimes(1)

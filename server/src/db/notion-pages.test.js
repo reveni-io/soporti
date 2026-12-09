@@ -67,15 +67,24 @@ describe('notion pages', () => {
       lastEditedAt: EDITED_AT,
       unreadBlocks: 1,
       seenAt: SEEN_AT,
+      dataSourceId: 'ds',
+      databaseTitle: 'Procesos',
       searchTitle: 'politica',
       searchContent: '# politica',
+      searchDatabase: 'procesos',
     })
 
     const [{ op, steps }] = calls
     expect(op).toBe('insert')
     expect(steps.values).toMatchObject({ id: 'a', title: 'Política', unreadBlocks: 1, seenAt: SEEN_AT })
     expect(steps.values.search).toBeDefined()
-    expect(steps.onConflictDoUpdate.set).toMatchObject({ title: 'Política', content: '# Política', seenAt: SEEN_AT })
+    expect(steps.onConflictDoUpdate.set).toMatchObject({
+      title: 'Política',
+      content: '# Política',
+      seenAt: SEEN_AT,
+      dataSourceId: 'ds',
+      databaseTitle: 'Procesos',
+    })
     expect(steps.onConflictDoUpdate.set.id).toBeUndefined()
   })
 
@@ -127,10 +136,10 @@ describe('notion pages', () => {
     expect(calls[0].orderBy.at(-1)).toBe(notionPages.id)
   })
 
-  it('counts the indexed pages', async () => {
-    queue.push([{ total: 1200 }])
+  it('counts the indexed pages and database rows apart', async () => {
+    queue.push([{ pages: 1200, rows: 300 }])
 
-    expect(await countNotionPages()).toBe(1200)
+    expect(await countNotionPages()).toEqual({ pages: 1200, rows: 300 })
   })
 
   it('lists the pages with unread blocks', async () => {

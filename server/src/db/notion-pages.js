@@ -4,8 +4,12 @@ import { notionPages } from './schema.js'
 
 const TEXT_SEARCH_CONFIG = 'simple'
 
-function searchVector({ searchTitle, searchContent }) {
-  return sql`setweight(to_tsvector(${TEXT_SEARCH_CONFIG}::regconfig, ${searchTitle}), 'A') || setweight(to_tsvector(${TEXT_SEARCH_CONFIG}::regconfig, ${searchContent}), 'B')`
+function weighted(text, weight) {
+  return sql`setweight(to_tsvector(${TEXT_SEARCH_CONFIG}::regconfig, ${text}), ${weight})`
+}
+
+function searchVector({ searchTitle, searchContent, searchDatabase }) {
+  return sql`${weighted(searchTitle, 'A')} || ${weighted(searchContent, 'B')} || ${weighted(searchDatabase, 'C')}`
 }
 
 export async function upsertNotionPage(page) {
@@ -16,6 +20,8 @@ export async function upsertNotionPage(page) {
     lastEditedAt: page.lastEditedAt,
     unreadBlocks: page.unreadBlocks,
     seenAt: page.seenAt,
+    dataSourceId: page.dataSourceId,
+    databaseTitle: page.databaseTitle,
     search: searchVector(page),
   }
 
@@ -65,6 +71,8 @@ export async function searchIndexedNotionPages(prefixQuery, { offset, limit }) {
       url: notionPages.url,
       content: notionPages.content,
       lastEditedAt: notionPages.lastEditedAt,
+      dataSourceId: notionPages.dataSourceId,
+      databaseTitle: notionPages.databaseTitle,
     })
     .from(notionPages)
     .where(sql`${notionPages.search} @@ ${query}`)
@@ -74,11 +82,14 @@ export async function searchIndexedNotionPages(prefixQuery, { offset, limit }) {
 }
 
 export async function countNotionPages() {
-  const [row] = await getDb()
-    .select({ total: sql`count(*)::int` })
+  const [counts] = await getDb()
+    .select({
+      pages: sql`(count(*) filter (where ${notionPages.dataSourceId} is null))::int`,
+      rows: sql`(count(*) filter (where ${notionPages.dataSourceId} is not null))::int`,
+    })
     .from(notionPages)
 
-  return row.total
+  return counts
 }
 
 export async function listNotionPagesWithUnreadBlocks(limit) {

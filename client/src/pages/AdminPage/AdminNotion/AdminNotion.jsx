@@ -68,14 +68,17 @@ function IndexStatus({ index, token, onLogout }) {
   return (
     <AdminSection title="Search index">
       <p className="admin__muted">
-        The assistant finds pages by what they say through an index refreshed every 15 minutes. Database rows are left
-        out.
+        The assistant finds pages and database rows by what they say through an index refreshed every 15 minutes.
       </p>
 
       <dl className="admin__kv">
         <div className="admin__kv-row">
           <dt>Pages</dt>
           <dd>{index.pages}</dd>
+        </div>
+        <div className="admin__kv-row">
+          <dt>Database rows</dt>
+          <dd>{index.rows}</dd>
         </div>
         <div className="admin__kv-row">
           <dt>Last refresh</dt>

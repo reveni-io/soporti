@@ -733,6 +733,8 @@ export const notionPages = pgTable(
     unreadBlocks: integer('unread_blocks').notNull().default(0),
     search: tsvector('search').notNull(),
     seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+    dataSourceId: text('data_source_id'),
+    databaseTitle: text('database_title'),
   },
   table => [index('notion_pages_search_idx').using('gin', table.search)]
 )

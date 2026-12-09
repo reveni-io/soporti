@@ -23,7 +23,7 @@ export const INTEGRATIONS = [
     id: 'notion',
     name: 'Notion',
     ring: 'inner',
-    desc: 'Finds the shared pages by what they say, not just their titles, and reads them.',
+    desc: 'Finds the shared pages and database rows by what they say, not just their titles, and reads them.',
   },
   { id: 'shopify', name: 'Shopify', ring: 'inner', desc: 'Looks up orders, products and webhooks, store by store.' },
   {

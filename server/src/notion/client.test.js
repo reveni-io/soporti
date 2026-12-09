@@ -10,13 +10,15 @@ const mockFetch = vi.fn()
 global.fetch = mockFetch
 
 const { setTimeout: sleep } = await import('node:timers/promises')
-const { searchPages, listPagesByLastEdit, getPage, isBlockReadable, isConfigured } = await import('./client.js')
+const { searchPages, listPagesByLastEdit, getPage, getDataSourceTitle, isBlockReadable, isConfigured } =
+  await import('./client.js')
 
 const BASE_URL = 'https://api.notion.com/v1'
 const PAGE_ID = '27679c1d-253f-8047-b564-fc6204c8b5d7'
 const DATA_SOURCE_ID = '33d79c1d-253f-81d2-a1de-e21b4c996772'
 const DATABASE_ID = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d'
 const OTHER_DATA_SOURCE_ID = '9f8e7d6c-5b4a-4321-8fed-cba987654321'
+const ROW_ID = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b'
 const MARKDOWN_PATH = `/pages/${PAGE_ID}/markdown?markdown_version=v2`
 
 function mockResponse(data, ok = true, status = 200) {
@@ -59,6 +61,21 @@ const DATA_SOURCE = {
   last_edited_time: '2026-11-21T10:00:00.000Z',
 }
 
+const ROW = {
+  object: 'page',
+  id: ROW_ID,
+  url: `https://app.notion.com/p/${ROW_ID}`,
+  last_edited_time: '2026-11-23T10:00:00.000Z',
+  parent: { type: 'data_source_id', data_source_id: DATA_SOURCE_ID, database_id: DATABASE_ID },
+  properties: {
+    Name: { type: 'title', title: [{ plain_text: 'Acme' }] },
+    Stage: { type: 'status', status: { name: 'Live' } },
+    Owner: { type: 'people', people: [{ id: 'user-1' }, { id: 'user-2', name: 'Lucía' }] },
+    Deals: { type: 'relation', relation: [{ id: 'deal-1' }] },
+    Notes: { type: 'rich_text', rich_text: [] },
+  },
+}
+
 describe('isConfigured', () => {
   it('returns true when token is set', async () => {
     isNotionConfigured.mockResolvedValueOnce(true)
@@ -74,9 +91,9 @@ describe('isConfigured', () => {
 describe('searchPages', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns pages and databases with their ids, titles and urls', async () => {
+  it('returns pages, database rows and databases with their ids, titles and urls', async () => {
     routeFetch({
-      'POST /search': mockResponse({ results: [{ object: 'page', ...PAGE }, DATA_SOURCE], has_more: false }),
+      'POST /search': mockResponse({ results: [{ object: 'page', ...PAGE }, ROW, DATA_SOURCE], has_more: false }),
     })
 
     const result = await searchPages('process')
@@ -84,6 +101,7 @@ describe('searchPages', () => {
     expect(result).toEqual({
       results: [
         { id: PAGE_ID, title: 'Handover', url: PAGE.url, type: 'page', lastEditedTime: PAGE.last_edited_time },
+        { id: ROW_ID, title: 'Acme', url: ROW.url, type: 'row', lastEditedTime: ROW.last_edited_time },
         {
           id: DATA_SOURCE_ID,
           title: 'Process Check',
@@ -187,6 +205,19 @@ describe('getPage', () => {
     expect(page.content).toBe(markdown)
     expect(page.truncated).toBe(true)
     expect(page.unreadBlocks).toBe(2)
+  })
+
+  it('reads a database row with its properties next to its body', async () => {
+    routeFetch({
+      [`GET /pages/${ROW_ID}`]: mockResponse(ROW),
+      [`GET /pages/${ROW_ID}/markdown?markdown_version=v2`]: mockResponse({ markdown: 'Kickoff notes' }),
+    })
+
+    const row = await getPage(ROW_ID)
+
+    expect(row.type).toBe('row')
+    expect(row.content).toBe('Kickoff notes')
+    expect(row.properties).toEqual({ Name: 'Acme', Stage: 'Live', Owner: 'Lucía', Deals: '(1 relations)' })
   })
 
   it('returns Untitled when a page has no title property', async () => {
@@ -353,8 +384,31 @@ describe('getPage', () => {
               Assignee: { type: 'people', people: [{ name: 'Alice' }, { name: 'Bob' }] },
               Related: { type: 'relation', relation: [{ id: 'r1' }, { id: 'r2' }] },
               Computed: { type: 'formula', formula: { type: 'number', number: 100 } },
+              Due: { type: 'formula', formula: { type: 'date', date: { start: '2024-02-01', end: null } } },
+              Label: { type: 'formula', formula: { type: 'string', string: 'Late' } },
+              Overdue: { type: 'formula', formula: { type: 'boolean', boolean: true } },
+              Paid: { type: 'formula', formula: { type: 'boolean', boolean: false } },
               Summary: { type: 'rollup', rollup: { type: 'number', number: 500 } },
-              Unknown: { type: 'files', files: [] },
+              Owners: {
+                type: 'rollup',
+                rollup: {
+                  type: 'array',
+                  array: [
+                    { type: 'title', title: [{ plain_text: 'Acme' }] },
+                    { type: 'people', people: [{ id: 'user-1' }] },
+                    { type: 'date', date: { start: '2024-03-01', end: null } },
+                  ],
+                },
+              },
+              Partial: { type: 'rollup', rollup: { type: 'unsupported', unsupported: {} } },
+              Attachments: { type: 'files', files: [{ name: 'contract.pdf' }, { name: 'invoice.pdf' }] },
+              Ticket: { type: 'unique_id', unique_id: { prefix: 'TASK', number: 42 } },
+              Number: { type: 'unique_id', unique_id: { prefix: null, number: 7 } },
+              Author: { type: 'created_by', created_by: { object: 'user', id: 'user-1' } },
+              Editor: { type: 'last_edited_by', last_edited_by: { id: 'user-2', name: 'Lucía' } },
+              Office: { type: 'place', place: { name: 'HQ', address: 'Calle Mayor 1, Madrid' } },
+              Review: { type: 'verification', verification: { state: 'verified' } },
+              Unknown: { type: 'button', button: {} },
               Empty: null,
             },
           },
@@ -381,7 +435,18 @@ describe('getPage', () => {
       Assignee: 'Alice, Bob',
       Related: '(2 relations)',
       Computed: '100',
+      Due: '2024-02-01',
+      Label: 'Late',
+      Overdue: 'Yes',
+      Paid: 'No',
       Summary: '500',
+      Owners: 'Acme, 2024-03-01',
+      Attachments: 'contract.pdf, invoice.pdf',
+      Ticket: 'TASK-42',
+      Number: '7',
+      Editor: 'Lucía',
+      Office: 'HQ, Calle Mayor 1, Madrid',
+      Review: 'verified',
     })
   })
 })
@@ -389,7 +454,7 @@ describe('getPage', () => {
 describe('listPagesByLastEdit', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('lists pages from the most recently edited, with their parent type, from a cursor', async () => {
+  it('lists pages from the most recently edited, from a cursor', async () => {
     routeFetch({
       'POST /search': mockResponse({
         results: [{ ...PAGE, parent: { type: 'page_id' } }],
@@ -402,7 +467,14 @@ describe('listPagesByLastEdit', () => {
 
     expect(result).toEqual({
       pages: [
-        { id: PAGE_ID, title: 'Handover', url: PAGE.url, lastEditedTime: PAGE.last_edited_time, parentType: 'page_id' },
+        {
+          id: PAGE_ID,
+          title: 'Handover',
+          url: PAGE.url,
+          lastEditedTime: PAGE.last_edited_time,
+          dataSourceId: null,
+          propertiesText: '',
+        },
       ],
       nextCursor: 'cursor-2',
     })
@@ -414,6 +486,40 @@ describe('listPagesByLastEdit', () => {
     })
   })
 
+  it('lists a database row with its data source and its properties as text, leaving out its title and relations', async () => {
+    routeFetch({ 'POST /search': mockResponse({ results: [ROW], has_more: false }) })
+
+    const { pages } = await listPagesByLastEdit()
+
+    expect(pages).toEqual([
+      {
+        id: ROW_ID,
+        title: 'Acme',
+        url: ROW.url,
+        lastEditedTime: ROW.last_edited_time,
+        dataSourceId: DATA_SOURCE_ID,
+        propertiesText: 'Stage: Live\nOwner: Lucía',
+      },
+    ])
+  })
+
+  it('leaves out the properties Notion returns without a value', async () => {
+    const emptyProperties = {
+      Name: ROW.properties.Name,
+      Code: { type: 'unique_id', unique_id: { prefix: null, number: null } },
+      Score: { type: 'formula', formula: { type: 'string', string: null } },
+      Related: { type: 'rollup', rollup: { type: 'array' } },
+      Checked: { type: 'verification', verification: null },
+    }
+    routeFetch({
+      'POST /search': mockResponse({ results: [{ ...ROW, properties: emptyProperties }], has_more: false }),
+    })
+
+    const { pages } = await listPagesByLastEdit()
+
+    expect(pages[0].propertiesText).toBe('')
+  })
+
   it('reports no cursor on the last page so the walk ends', async () => {
     routeFetch({ 'POST /search': mockResponse({ results: [], has_more: false, next_cursor: 'stale-cursor' }) })
 
@@ -421,6 +527,16 @@ describe('listPagesByLastEdit', () => {
 
     expect(result).toEqual({ pages: [], nextCursor: null })
     expect(requestBody('POST /search').start_cursor).toBeUndefined()
+  })
+})
+
+describe('getDataSourceTitle', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns the name of a data source', async () => {
+    routeFetch({ [`GET /data_sources/${DATA_SOURCE_ID}`]: mockResponse(DATA_SOURCE) })
+
+    expect(await getDataSourceTitle(DATA_SOURCE_ID)).toBe('Process Check')
   })
 })
 
