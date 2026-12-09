@@ -1,4 +1,4 @@
-import { desc, gt, inArray, lt, sql } from 'drizzle-orm'
+import { desc, inArray, lt, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { notionPages } from './schema.js'
 
@@ -18,8 +18,6 @@ export async function upsertNotionPage(page) {
     url: page.url,
     content: page.content,
     lastEditedAt: page.lastEditedAt,
-    unreadBlocks: page.unreadBlocks,
-    unreadBlockList: page.unreadBlockList,
     seenAt: page.seenAt,
     dataSourceId: page.dataSourceId,
     databaseTitle: page.databaseTitle,
@@ -39,18 +37,12 @@ export async function getIndexedPages(ids) {
     .select({
       id: notionPages.id,
       lastEditedAt: notionPages.lastEditedAt,
-      unreadBlocks: notionPages.unreadBlocks,
       databaseTitle: notionPages.databaseTitle,
     })
     .from(notionPages)
     .where(inArray(notionPages.id, ids))
 
-  return new Map(
-    rows.map(row => [
-      row.id,
-      { editedAt: row.lastEditedAt.getTime(), unreadBlocks: row.unreadBlocks, databaseTitle: row.databaseTitle },
-    ])
-  )
+  return new Map(rows.map(row => [row.id, { editedAt: row.lastEditedAt.getTime(), databaseTitle: row.databaseTitle }]))
 }
 
 export async function markNotionPagesSeen(ids, seenAt) {
@@ -101,19 +93,4 @@ export async function countNotionPages() {
     .from(notionPages)
 
   return counts
-}
-
-export async function listNotionPagesWithUnreadBlocks(limit) {
-  return getDb()
-    .select({
-      id: notionPages.id,
-      title: notionPages.title,
-      url: notionPages.url,
-      unreadBlocks: notionPages.unreadBlocks,
-      blocks: notionPages.unreadBlockList,
-    })
-    .from(notionPages)
-    .where(gt(notionPages.unreadBlocks, 0))
-    .orderBy(desc(notionPages.unreadBlocks))
-    .limit(limit)
 }

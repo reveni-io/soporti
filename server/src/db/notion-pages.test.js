@@ -43,7 +43,6 @@ const {
   deleteAllNotionPages,
   deleteNotionPagesNotSeenSince,
   getIndexedPages,
-  listNotionPagesWithUnreadBlocks,
   markNotionPagesSeen,
   searchIndexedNotionPages,
   upsertNotionPage,
@@ -65,8 +64,6 @@ describe('notion pages', () => {
       url: 'https://app.notion.com/p/a',
       content: '# Política',
       lastEditedAt: EDITED_AT,
-      unreadBlocks: 1,
-      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', section: 'Intro' }],
       seenAt: SEEN_AT,
       dataSourceId: 'ds',
       databaseTitle: 'Procesos',
@@ -80,8 +77,6 @@ describe('notion pages', () => {
     expect(steps.values).toMatchObject({
       id: 'a',
       title: 'Política',
-      unreadBlocks: 1,
-      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', section: 'Intro' }],
       seenAt: SEEN_AT,
     })
     expect(steps.values.search).toBeDefined()
@@ -95,14 +90,12 @@ describe('notion pages', () => {
     expect(steps.onConflictDoUpdate.set.id).toBeUndefined()
   })
 
-  it('maps each indexed id to its last edit time, its unread blocks and the name of its database', async () => {
-    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, unreadBlocks: 2, databaseTitle: 'Merchants' }])
+  it('maps each indexed id to its last edit time and the name of its database', async () => {
+    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, databaseTitle: 'Merchants' }])
 
     const indexed = await getIndexedPages(['a', 'b'])
 
-    expect(indexed).toEqual(
-      new Map([['a', { editedAt: EDITED_AT.getTime(), unreadBlocks: 2, databaseTitle: 'Merchants' }]])
-    )
+    expect(indexed).toEqual(new Map([['a', { editedAt: EDITED_AT.getTime(), databaseTitle: 'Merchants' }]]))
   })
 
   it('returns no edit times without querying when there are no ids', async () => {
@@ -149,13 +142,5 @@ describe('notion pages', () => {
     queue.push([{ pages: 1200, rows: 300 }])
 
     expect(await countNotionPages()).toEqual({ pages: 1200, rows: 300 })
-  })
-
-  it('lists the pages with unread blocks and their blocks', async () => {
-    const rows = [{ title: 'Reveni', url: 'u', unreadBlocks: 1, blocks: [{ id: 'b1', url: 'u#b1', section: null }] }]
-    queue.push(rows)
-
-    expect(await listNotionPagesWithUnreadBlocks(20)).toEqual(rows)
-    expect(calls[0].steps).toEqual({ limit: 20 })
   })
 })

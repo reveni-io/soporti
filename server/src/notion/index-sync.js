@@ -5,12 +5,10 @@ import {
   deleteAllNotionPages,
   deleteNotionPagesNotSeenSince,
   getIndexedPages,
-  listNotionPagesWithUnreadBlocks,
   markNotionPagesSeen,
   upsertNotionPage,
 } from '../db/notion-pages.js'
-import { getDataSourceTitle, getPageMarkdown, isBlockReadable, listPagesByLastEdit } from './client.js'
-import { findBlockSection } from './block-section.js'
+import { getDataSourceTitle, getPageMarkdown, listPagesByLastEdit } from './client.js'
 import { foldIndexText } from './search.js'
 import { isNotionConfigured } from './settings.js'
 
@@ -22,8 +20,6 @@ const EDIT_TIME_PRECISION_MS = 60 * 1000
 const REQUEST_SPACING_MS = 400
 const MAX_INDEXED_CHARS = 100_000
 const ERROR_MAX_LENGTH = 500
-const UNREAD_PAGES_LIMIT = 20
-const MAX_CHECKED_BLOCKS = 10
 const NOT_FOUND_STATUS = 404
 const UNREADABLE_DATABASE_STATUSES = new Set([403, 404])
 const INDEX_VERSION = 3
@@ -37,23 +33,6 @@ function isIndexable(page) {
 
 function isBeforeCutoff(page, cutoff) {
   return Date.parse(page.lastEditedTime) < cutoff
-}
-
-async function findUnreadableBlocks(blockIds) {
-  const unreadable = []
-
-  for (const id of blockIds.slice(0, MAX_CHECKED_BLOCKS)) {
-    if (!(await isBlockReadable(id))) unreadable.push(id)
-    await sleep(REQUEST_SPACING_MS)
-  }
-
-  return [...unreadable, ...blockIds.slice(MAX_CHECKED_BLOCKS)]
-}
-
-function describeUnreadBlocks(page, markdown, blockIds) {
-  return blockIds.map(id => {
-    return { id, url: `${page.url}#${id.replaceAll('-', '')}`, section: findBlockSection(markdown, id) }
-  })
 }
 
 async function readDatabaseTitle(dataSourceId) {
@@ -75,8 +54,7 @@ async function findDatabaseTitle(dataSourceId, databaseTitles) {
 }
 
 async function indexPage(page, { seenAt, databaseTitles }) {
-  const { markdown, unknownBlockIds } = await getPageMarkdown(page.id)
-  const unreadable = await findUnreadableBlocks(unknownBlockIds)
+  const { markdown } = await getPageMarkdown(page.id)
   const databaseTitle = await findDatabaseTitle(page.dataSourceId, databaseTitles)
   const content = [page.propertiesText, markdown].filter(Boolean).join('\n\n').slice(0, MAX_INDEXED_CHARS)
 
@@ -86,8 +64,6 @@ async function indexPage(page, { seenAt, databaseTitles }) {
     url: page.url,
     content,
     lastEditedAt: new Date(page.lastEditedTime),
-    unreadBlocks: unreadable.length,
-    unreadBlockList: describeUnreadBlocks(page, markdown, unreadable),
     seenAt,
     dataSourceId: page.dataSourceId,
     databaseTitle,
@@ -115,7 +91,7 @@ function hasCurrentDatabaseTitle(page, entry, databaseTitles) {
 function isIndexedUpToDate(page, { indexed, rereadFrom, databaseTitles }) {
   const editedAt = Date.parse(page.lastEditedTime)
   const entry = indexed.get(page.id)
-  const isUnchanged = entry?.editedAt === editedAt && entry.unreadBlocks === 0 && editedAt < rereadFrom
+  const isUnchanged = entry?.editedAt === editedAt && editedAt < rereadFrom
 
   return isUnchanged && hasCurrentDatabaseTitle(page, entry, databaseTitles)
 }
@@ -218,18 +194,13 @@ export async function syncNotionIndex() {
 }
 
 export async function getNotionIndexStatus() {
-  const [state, counts, unread] = await Promise.all([
-    loadState(),
-    countNotionPages(),
-    listNotionPagesWithUnreadBlocks(UNREAD_PAGES_LIMIT),
-  ])
+  const [state, counts] = await Promise.all([loadState(), countNotionPages()])
 
   return {
     ...counts,
     syncing: isSyncing,
     lastSyncAt: state.lastSyncAt ?? null,
     lastError: state.lastError ?? null,
-    unread,
   }
 }
 
