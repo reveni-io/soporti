@@ -905,13 +905,6 @@ export function getNotionConfig(token) {
   return request('/api/admin/config/notion', { token, errorMessage: 'Failed to load the Notion settings' })
 }
 
-export function getNotionUnreadBlocks(token, pageId) {
-  return request(`/api/admin/config/notion/pages/${encodeURIComponent(pageId)}/unread-blocks`, {
-    token,
-    errorMessage: 'Failed to load the unread blocks',
-  })
-}
-
 export function saveNotionToken(token, value) {
   return request('/api/admin/config/notion/token', {
     method: 'PUT',
