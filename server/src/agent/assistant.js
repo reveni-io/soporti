@@ -184,6 +184,13 @@ export async function createAgent(
   })
   const parentTools = excludeToolsByName(allowed, claimedToolNames(subagents))
 
+  const candidateTools = [...parentTools, ...subagentTools]
+  const [{ model, modelSettings }, tools] = await Promise.all([
+    resolveModelForAgent({ channel }),
+    withToolSearch(candidateTools, { channel, deferredNames: DEFERRED_TOOL_NAMES }),
+  ])
+  const loadsToolsOnDemand = tools !== candidateTools
+
   const parentToolNames = new Set(parentTools.map(candidate => candidate.name))
   const hasRepoTools = parentTools.some(candidate => REPO_TOOL_NAMES.has(candidate.name))
   const parentConfigured = parentConfiguredFlags(configured, parentTools)
@@ -204,6 +211,7 @@ export async function createAgent(
       toolNames: parentToolNames,
       unattended,
       hubspot: hubspotAccess,
+      loadsToolsOnDemand,
     }),
   ]
   if (botPrompt) parts.push(botPrompt)
@@ -218,11 +226,6 @@ export async function createAgent(
   if (subagentsPrompt) parts.push(subagentsPrompt)
   if (skillsPrompt) parts.push(skillsPrompt)
   if (voice) parts.push(buildVoicePrompt())
-
-  const [{ model, modelSettings }, tools] = await Promise.all([
-    resolveModelForAgent({ channel }),
-    withToolSearch([...parentTools, ...subagentTools], { channel, deferredNames: DEFERRED_TOOL_NAMES }),
-  ])
 
   return new Agent({
     name: 'Soporti',

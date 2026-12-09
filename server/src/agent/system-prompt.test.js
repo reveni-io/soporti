@@ -212,6 +212,21 @@ describe('buildBasePrompt', () => {
     expect(prompt).toContain('## Posting to Slack')
   })
 
+  it('tells the agent to load an on-demand tool before calling it when tools load on demand', () => {
+    const prompt = buildBasePrompt(null, { configured: ALL_CONFIGURED, loadsToolsOnDemand: true })
+
+    expect(prompt).toContain('## Tools loaded on demand')
+    expect(prompt).toContain('search for it by name with the tool search tool')
+    expect(prompt).toContain('Never guess a parameter.')
+  })
+
+  it('leaves the on-demand loading rules out when every tool is loaded up front', () => {
+    const prompt = buildBasePrompt(null, { configured: ALL_CONFIGURED })
+
+    expect(prompt).not.toContain('## Tools loaded on demand')
+    expect(prompt).not.toContain('tool search tool')
+  })
+
   it('tells the agent how to read the calendar and find a common free slot', () => {
     const prompt = buildBasePrompt(buildSourcePolicy(['integration:google-calendar']), { configured: ALL_CONFIGURED })
 

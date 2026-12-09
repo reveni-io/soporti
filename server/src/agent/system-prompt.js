@@ -832,6 +832,14 @@ You can change code in a repository with edit_file, write_file and delete_file, 
 - **Follow-ups go to the same pull request.** For more changes to a pull request opened earlier — in this conversation, another thread or another conversation — call continue_pull_request with its number before your first edit, then edit and call ${OPEN_PULL_REQUEST_TOOL_NAME} again: it pushes a new commit to that pull request instead of opening another. Only pull requests Soporti opened (a "soporti/…" branch) can be continued.
 - **When GitHub refuses, report it.** A missing permission is not something to work around: say what failed and that an administrator can grant it in /admin → GitHub.`
 
+const ON_DEMAND_TOOLS_SECTION = `## Tools loaded on demand
+
+Integration tools are loaded on demand: until you load one, it is not in your tool list, so you know its name from these instructions but not its parameters.
+
+- **Load a tool before its first call.** When the tool you need is not in your tool list, search for it by name with the tool search tool, then call it with the exact parameter names, types and limits its definition gives.
+- **Never guess a parameter.** Do not infer its name from the tool's name or from another tool.
+- **When a call is rejected because its arguments do not match, the tool is not broken.** Fix the arguments from the schema in the error and call it again; never tell the user the tool failed.`
+
 const DATE_TIME_SECTION = `## Dates and times
 
 - Your sense of today's date comes from your training data and is wrong. Today's date is in "Current context" below; for anything finer — the time of day, how long ago something happened — call get_current_time.
@@ -857,6 +865,7 @@ export function buildBasePrompt(
     toolNames = new Set(),
     unattended = false,
     hubspot = null,
+    loadsToolsOnDemand = false,
   } = {}
 ) {
   const unrestricted = !policy || policy.unrestricted
@@ -871,6 +880,7 @@ export function buildBasePrompt(
   if (TIME_TOOL_NAMES.every(name => toolNames.has(name))) parts.push(DATE_TIME_SECTION)
   if (toolNames.has(SLACK_POST_TOOL_NAME)) parts.push(SLACK_POST_SECTION)
   if (toolNames.has(OPEN_PULL_REQUEST_TOOL_NAME)) parts.push(CODE_CHANGES_SECTION)
+  if (loadsToolsOnDemand) parts.push(ON_DEMAND_TOOLS_SECTION)
 
   for (const id of available) {
     const section = INTEGRATION_PROMPT_SECTIONS[id]

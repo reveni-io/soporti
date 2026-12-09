@@ -52,7 +52,7 @@ const store = {
 }
 
 const app = express()
-app.use(express.json())
+app.use(express.json({ limit: '2mb' }))
 app.use((req, _res, next) => {
   req.user = { id: 7 }
   next()
@@ -170,7 +170,7 @@ describe('bots routes', () => {
       [{ name: '  ' }, 'The name is required.'],
       [{ name: 'x'.repeat(51) }, 'The name is too long (max 50 characters).'],
       [{ description: '' }, 'The description is required.'],
-      [{ description: 'x'.repeat(1001) }, 'The description is too long (max 1000 characters).'],
+      [{ description: 'x'.repeat(150_001) }, 'The description is too long (max 150000 characters).'],
       [{ profile: 'sales' }, 'Profile must be one of: tech, support.'],
       [{ profile: undefined }, 'Profile must be one of: tech, support.'],
       [{ avatarSeed: 'not a seed!' }, 'The avatar seed must be 1 to 64 letters, digits or hyphens.'],
