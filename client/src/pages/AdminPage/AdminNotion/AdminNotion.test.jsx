@@ -91,7 +91,7 @@ describe('AdminNotion', () => {
     expect(await screen.findByText('That does not look like a valid Notion token.')).toBeInTheDocument()
   })
 
-  it('shows the search index and the pages with sub-pages the integration cannot read', async () => {
+  it('shows the search index and the pages with sub-pages the integration cannot read, closed', async () => {
     const index = {
       pages: 1250,
       syncing: true,
@@ -105,11 +105,11 @@ describe('AdminNotion', () => {
 
     expect(await screen.findByText('1250')).toBeInTheDocument()
     expect(screen.getByText(/indexing now/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Reveni' })).toHaveAttribute('href', 'https://app.notion.com/p/root')
-    expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /reveni\s*2 unread/i })).toHaveAttribute('aria-expanded', 'false')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('links each unread block of a page to its place in Notion once its blocks are shown', async () => {
+  it('opens a page into links to each unread block in Notion, loading them only once', async () => {
     const index = {
       ...EMPTY_INDEX,
       pages: 3,
@@ -123,15 +123,23 @@ describe('AdminNotion', () => {
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+    const toggle = await screen.findByRole('button', { name: /reveni/i })
+    await user.click(toggle)
 
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(await screen.findByRole('link', { name: 'Block 1' })).toHaveAttribute(
       'href',
       'https://app.notion.com/p/root#aa1'
     )
     expect(screen.getByRole('link', { name: 'Block 2' })).toHaveAttribute('href', 'https://app.notion.com/p/root#bb2')
-    expect(screen.queryByRole('button', { name: /show blocks/i })).not.toBeInTheDocument()
     expect(global.fetch.mock.calls[1][0]).toContain('/api/admin/config/notion/pages/root-id/unread-blocks')
+
+    await user.click(toggle)
+    expect(screen.queryByRole('link', { name: 'Block 1' })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(screen.getByRole('link', { name: 'Block 1' })).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
   it('says so when a page has no unread blocks left', async () => {
@@ -147,12 +155,12 @@ describe('AdminNotion', () => {
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+    await user.click(await screen.findByRole('button', { name: /reveni/i }))
 
-    expect(await screen.findByText('None left')).toBeInTheDocument()
+    expect(await screen.findByText('None left.')).toBeInTheDocument()
   })
 
-  it('shows why the blocks of a page could not be read', async () => {
+  it('shows why the blocks of a page could not be read and retries when the page is opened again', async () => {
     const index = {
       ...EMPTY_INDEX,
       unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
@@ -161,13 +169,24 @@ describe('AdminNotion', () => {
       .fn()
       .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
       .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: 'Notion page not found.' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: ['aa-1'] }) })
     const user = userEvent.setup()
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /show blocks/i }))
+    const toggle = await screen.findByRole('button', { name: /reveni/i })
+    await user.click(toggle)
 
-    expect(await screen.findByText('Notion page not found.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(/notion page not found\. close the page and open it again to retry\./i)
+    ).toBeInTheDocument()
+
+    await user.click(toggle)
+    await user.click(toggle)
+
+    expect(await screen.findByRole('link', { name: 'Block 1' })).toBeInTheDocument()
+    expect(screen.queryByText(/notion page not found/i)).not.toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(3)
   })
 
   it('shows why the last refresh failed', async () => {

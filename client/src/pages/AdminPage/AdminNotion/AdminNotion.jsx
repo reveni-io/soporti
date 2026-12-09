@@ -1,11 +1,16 @@
+import { useState } from 'react'
 import { getNotionConfig, saveNotionToken } from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
+import Icon from '../../../common/Icon/Icon.jsx'
 import { formatDateTime } from '../dates.js'
 import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
 import SecretField from '../SecretField/SecretField.jsx'
 import StatusRow from '../StatusRow/StatusRow.jsx'
 import { useUnreadBlocks } from './hooks/useUnreadBlocks/useUnreadBlocks.js'
+import './AdminNotion.css'
+
+const CHEVRON_SIZE = 14
 
 export default function AdminNotion({ token, onLogout }) {
   const { config, error, patchConfig } = useAuthedConfig(getNotionConfig, token, onLogout)
@@ -90,63 +95,60 @@ function UnreadPages({ pages, token, onLogout }) {
     <>
       <p className="admin__muted">
         These pages hold blocks the integration cannot read, mostly sub-pages not shared with it, and those sub-pages
-        are left out of the search. Show a page's blocks, open each one in Notion and share it with the integration (
-        <strong>•••</strong> → <strong>Connections</strong>).
+        are left out of the search. Open a page to list its blocks, open each one in Notion and share it with the
+        integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 
-      <div className="admin__table-wrap">
-        <table className="admin__table">
-          <thead>
-            <tr>
-              <th>Page</th>
-              <th>Unread blocks</th>
-              <th>Blocks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pages.map(page => (
-              <UnreadPageRow key={page.id} page={page} token={token} onLogout={onLogout} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="admin-notion__unread">
+        {pages.map(page => (
+          <UnreadPage key={page.id} page={page} token={token} onLogout={onLogout} />
+        ))}
+      </ul>
     </>
   )
 }
 
-function UnreadPageRow({ page, token, onLogout }) {
+function UnreadPage({ page, token, onLogout }) {
+  const [isOpen, setIsOpen] = useState(false)
   const { blocks, loading, error, load } = useUnreadBlocks({ token, page, onLogout })
+  const listId = `admin-notion-unread-${page.id}`
+
+  function handleToggle() {
+    setIsOpen(!isOpen)
+    if (!isOpen && !blocks && !loading) load()
+  }
 
   return (
-    <tr>
-      <td>
-        <a className="admin__link" href={page.url} target="_blank" rel="noreferrer">
-          {page.title}
-        </a>
-      </td>
-      <td>{page.unreadBlocks}</td>
-      <td>
-        <UnreadBlockLinks blocks={blocks} loading={loading} error={error} onShow={load} />
-      </td>
-    </tr>
+    <li className="admin-notion__unread-page">
+      <button
+        type="button"
+        className="admin-notion__unread-toggle"
+        aria-expanded={isOpen}
+        aria-controls={listId}
+        onClick={handleToggle}
+      >
+        <Icon name="chevron-down" size={CHEVRON_SIZE} className="admin-notion__chevron" />
+        <span className="admin-notion__unread-title">{page.title}</span>
+        <span className="admin__muted">{page.unreadBlocks} unread</span>
+      </button>
+
+      <div id={listId} className="admin-notion__unread-blocks" hidden={!isOpen}>
+        <UnreadBlockLinks blocks={blocks} loading={loading} error={error} />
+      </div>
+    </li>
   )
 }
 
-function UnreadBlockLinks({ blocks, loading, error, onShow }) {
-  if (error) return <p className="alert alert--error">{error}</p>
-  if (!blocks) {
-    return (
-      <button type="button" className="btn btn--secondary btn--sm" onClick={onShow} disabled={loading}>
-        {loading ? 'Loading...' : 'Show blocks'}
-      </button>
-    )
-  }
-  if (blocks.length === 0) return <span className="admin__muted">None left</span>
+function UnreadBlockLinks({ blocks, loading, error }) {
+  if (loading) return <p className="admin__muted">Loading...</p>
+  if (error) return <p className="alert alert--error">{error} Close the page and open it again to retry.</p>
+  if (!blocks) return null
+  if (blocks.length === 0) return <p className="admin__muted">None left.</p>
 
   return (
-    <ul className="admin__chips">
+    <ul className="admin-notion__block-links">
       {blocks.map((block, index) => (
-        <li key={block.id} className="chip">
+        <li key={block.id}>
           <a className="admin__link" href={block.url} target="_blank" rel="noreferrer">
             Block {index + 1}
           </a>
