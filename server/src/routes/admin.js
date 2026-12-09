@@ -1039,10 +1039,19 @@ router.put('/config/google-drive/credentials', async (req, res) => {
   }
 })
 
+async function readNotionIndexStatus() {
+  try {
+    return { index: await getNotionIndexStatus(), indexError: null }
+  } catch (err) {
+    console.error('Admin read notion index error:', err)
+    return { index: null, indexError: 'Failed to read the search index.' }
+  }
+}
+
 router.get('/config/notion', async (_req, res) => {
   try {
-    const [token, index] = await Promise.all([getNotionToken(), getNotionIndexStatus()])
-    res.json({ tokenConfigured: Boolean(token), index })
+    const [token, { index, indexError }] = await Promise.all([getNotionToken(), readNotionIndexStatus()])
+    res.json({ tokenConfigured: Boolean(token), index, indexError })
   } catch (err) {
     console.error('Admin get notion config error:', err)
     res.status(500).json({ error: 'Failed to read the Notion settings.' })

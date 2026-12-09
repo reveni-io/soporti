@@ -1048,7 +1048,7 @@ describe('GET /api/admin/config/notion', () => {
     const res = await request(app).get('/api/admin/config/notion')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ tokenConfigured: true, index })
+    expect(res.body).toEqual({ tokenConfigured: true, index, indexError: null })
     expect(JSON.stringify(res.body)).not.toContain('ntn_secret')
   })
 
@@ -1057,11 +1057,22 @@ describe('GET /api/admin/config/notion', () => {
 
     const res = await request(app).get('/api/admin/config/notion')
 
-    expect(res.body).toEqual({ tokenConfigured: false, index })
+    expect(res.body).toEqual({ tokenConfigured: false, index, indexError: null })
   })
 
-  it('returns 500 when the index status cannot be read', async () => {
+  it('still reports the token when the index status cannot be read, with an error for the index', async () => {
+    getNotionToken.mockResolvedValue('ntn_secret')
     getNotionIndexStatus.mockRejectedValue(new Error('db down'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).get('/api/admin/config/notion')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ tokenConfigured: true, index: null, indexError: 'Failed to read the search index.' })
+  })
+
+  it('returns 500 when the token cannot be read', async () => {
+    getNotionToken.mockRejectedValue(new Error('db down'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const res = await request(app).get('/api/admin/config/notion')

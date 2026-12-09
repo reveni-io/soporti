@@ -33,7 +33,7 @@ export default function AdminNotion({ token, onLogout }) {
         <StatusRow configured={config.tokenConfigured} />
       </AdminSection>
 
-      {config.tokenConfigured && <IndexStatus index={config.index} />}
+      {config.tokenConfigured && <IndexStatus index={config.index} error={config.indexError} />}
 
       <AdminSection title="Setup">
         <ol className="admin__steps">
@@ -64,7 +64,9 @@ export default function AdminNotion({ token, onLogout }) {
   )
 }
 
-function IndexStatus({ index }) {
+function IndexStatus({ index, error }) {
+  if (error) return <AdminSectionStatus title="Search index" error={error} />
+
   return (
     <AdminSection title="Search index">
       <p className="admin__muted">

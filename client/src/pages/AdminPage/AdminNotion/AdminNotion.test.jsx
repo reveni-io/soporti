@@ -158,6 +158,21 @@ describe('AdminNotion', () => {
     expect(screen.getByText('Listed after the next refresh.')).toBeInTheDocument()
   })
 
+  it('shows the error in the search index section and keeps the rest of the page when the index cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tokenConfigured: true, index: null, indexError: 'Failed to read the search index.' }),
+    })
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByText('Failed to read the search index.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Search index' })).toBeInTheDocument()
+    expect(screen.getByText('configured')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save token/i })).toBeInTheDocument()
+  })
+
   it('shows why the last refresh failed', async () => {
     const index = { ...EMPTY_INDEX, lastError: 'Notion API POST /search failed (401)' }
     global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
