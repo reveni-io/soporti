@@ -11,8 +11,10 @@ vi.mock('@openai/agents', () => ({
 vi.mock('../llm/model.js', () => ({ resolveModelForAgent: vi.fn() }))
 vi.mock('../agent/routine-tools.js', () => ({ buildCreateRoutineTool: vi.fn() }))
 vi.mock('../db/routines.js', () => ({ listRoutines: vi.fn() }))
+vi.mock('../agent/run-tracking.js', () => ({ traceAgentRun: vi.fn((_trace, runAgent) => runAgent()) }))
 
 const { run } = await import('@openai/agents')
+const { traceAgentRun } = await import('../agent/run-tracking.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { buildCreateRoutineTool } = await import('../agent/routine-tools.js')
 const { listRoutines } = await import('../db/routines.js')
@@ -61,6 +63,11 @@ describe('generateGreeting', () => {
       toolNotFoundBehavior: 'return_error_to_model',
       tracing: { includeTaskAndTurnSpans: false },
     })
+    expect(traceAgentRun).toHaveBeenCalledTimes(1)
+    expect(traceAgentRun).toHaveBeenCalledWith(
+      { name: 'Ticket triager', channel: 'bot_greeting', userId: 7 },
+      expect.any(Function)
+    )
   })
 
   it('falls back to UTC and says so when the time zone of the user is not known', async () => {

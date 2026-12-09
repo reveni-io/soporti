@@ -1,11 +1,14 @@
 import { createGenerationSpan, withTrace } from '@openai/agents'
+import { AGENT_CHANNEL_VOICE } from '../constants.js'
 
 const TRACE_NAME = 'Voice'
 const ABORT_ERROR = 'AbortError'
 const INTERRUPTED_OUTPUT = 'Interrupted before it finished'
 
-function userMetadata(userId) {
-  return userId ? { userId: String(userId) } : {}
+function voiceMetadata(userId) {
+  const labels = { name: TRACE_NAME, channel: AGENT_CHANNEL_VOICE }
+
+  return userId ? { ...labels, userId: String(userId) } : labels
 }
 
 function recordFailure(span, err) {
@@ -33,5 +36,5 @@ async function runInSpan(data, call) {
 }
 
 export function traceVoiceCall({ name, model, userId, input }, call) {
-  return withTrace(TRACE_NAME, () => runInSpan({ name, model, input }, call), { metadata: userMetadata(userId) })
+  return withTrace(TRACE_NAME, () => runInSpan({ name, model, input }, call), { metadata: voiceMetadata(userId) })
 }
