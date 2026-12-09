@@ -9,6 +9,7 @@ const SCOPES = [
   'profile',
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/gmail.modify',
   'https://www.googleapis.com/auth/calendar.readonly',
 ]
 const DISCONNECTED = {
@@ -17,6 +18,7 @@ const DISCONNECTED = {
   email: null,
   gmail: false,
   gmailDrafts: false,
+  gmailLabels: false,
   calendar: false,
   scopes: SCOPES,
 }
@@ -26,6 +28,7 @@ const CONNECTED = {
   email: 'ana@acme.com',
   gmail: true,
   gmailDrafts: true,
+  gmailLabels: true,
   calendar: true,
   scopes: SCOPES,
 }
@@ -117,6 +120,17 @@ describe('GoogleConnection', () => {
 
     expect(await screen.findByText('Gmail drafts not granted')).not.toHaveClass('badge--success')
     expect(screen.getByText('Gmail')).toHaveClass('badge--success')
+    expect(screen.getByText(/keep every box ticked/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
+  })
+
+  it('asks a user connected before labels existed to reconnect for them', async () => {
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse({ ...CONNECTED, gmailLabels: false }))
+
+    render(<GoogleConnection token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByText('Gmail labels not granted')).not.toHaveClass('badge--success')
+    expect(screen.getByText('Gmail drafts')).toHaveClass('badge--success')
     expect(screen.getByText(/keep every box ticked/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
   })

@@ -5,6 +5,7 @@ import './GoogleConnection.css'
 const GOOGLE_SERVICES = [
   { key: 'gmail', label: 'Gmail' },
   { key: 'gmailDrafts', label: 'Gmail drafts' },
+  { key: 'gmailLabels', label: 'Gmail labels' },
   { key: 'calendar', label: 'Calendar' },
 ]
 
@@ -36,8 +37,9 @@ export default function GoogleConnection({ token, onLogout, onConnectionsChange 
 
       <p className="connections-tab__help">
         Lets Soporti search and read <strong>your</strong> email, save replies and new emails as drafts for you to
-        review, list the events of <strong>your</strong> calendar and check when your colleagues are free. It never
-        sends or deletes an email and never creates or changes an event.
+        review, label your emails with the labels you already have, list the events of <strong>your</strong> calendar
+        and check when your colleagues are free. It never sends, archives or deletes an email and never creates or
+        changes an event.
       </p>
 
       {!connection.available && (

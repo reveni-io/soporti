@@ -1,4 +1,10 @@
-import { MAX_SOURCES, MAX_SOURCE_LENGTH, SLACK_POST_TOOL_NAME } from '../constants.js'
+import {
+  GMAIL_DRAFT_TOOL_NAME,
+  GMAIL_LABEL_TOOL_NAME,
+  MAX_SOURCES,
+  MAX_SOURCE_LENGTH,
+  SLACK_POST_TOOL_NAME,
+} from '../constants.js'
 import { INTEGRATIONS } from './integrations.js'
 
 export const YOLO_SOURCE = 'yolo'
@@ -33,7 +39,7 @@ export const INTEGRATION_WRITE_TOOL_NAMES = {
     'add_shortcut_comment',
   ],
   figma: ['post_figma_comment'],
-  gmail: ['create_gmail_draft'],
+  gmail: [GMAIL_DRAFT_TOOL_NAME, GMAIL_LABEL_TOOL_NAME],
   zendesk: ['zendesk_post_internal_note'],
   hubspot: [
     'create_hubspot_record',

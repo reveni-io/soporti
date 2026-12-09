@@ -23,6 +23,7 @@ const {
   getThread,
   getAttachment,
   createDraft,
+  labelThreads,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -671,6 +672,128 @@ describe('createDraft', () => {
     const draft = await createDraft(7, { ...BASE_INPUT, to: ['ana@acme.com'], subject: 'Hi' })
 
     expect(draft.url).toBe('https://mail.google.com/mail#drafts?compose=m-9')
+  })
+})
+
+describe('labelThreads', () => {
+  const LABELS = {
+    labels: [
+      { id: 'INBOX', name: 'INBOX', type: 'system' },
+      { id: 'TRASH', name: 'TRASH', type: 'system' },
+      { id: 'Label_1', name: 'Customs', type: 'user' },
+      { id: 'Label_2', name: 'Legal/Contracts', type: 'user' },
+    ],
+  }
+
+  function routeLabels(labels, failedThreads = {}) {
+    global.fetch.mockImplementation(async url => {
+      if (url === `${BASE_URL}/labels`) return jsonResponse(labels)
+
+      const threadId = decodeURIComponent(url.slice(`${BASE_URL}/threads/`.length).replace('/modify', ''))
+      if (failedThreads[threadId]) return jsonResponse({ error: { message: 'Not Found' } }, failedThreads[threadId])
+
+      return jsonResponse({ id: threadId })
+    })
+  }
+
+  function modifyCalls() {
+    return global.fetch.mock.calls
+      .filter(([url]) => url.endsWith('/modify'))
+      .map(([url, options]) => ({ url, method: options.method, body: JSON.parse(options.body) }))
+  }
+
+  it('adds and removes the named labels on every thread, matching names without case', async () => {
+    routeLabels(LABELS)
+
+    const result = await labelThreads(7, {
+      threadIds: ['t1', 't/2', 't1'],
+      add: ['customs'],
+      remove: ['Legal/Contracts'],
+    })
+
+    expect(modifyCalls()).toEqual([
+      {
+        url: `${BASE_URL}/threads/t1/modify`,
+        method: 'POST',
+        body: { addLabelIds: ['Label_1'], removeLabelIds: ['Label_2'] },
+      },
+      {
+        url: `${BASE_URL}/threads/t%2F2/modify`,
+        method: 'POST',
+        body: { addLabelIds: ['Label_1'], removeLabelIds: ['Label_2'] },
+      },
+    ])
+    expect(result).toEqual({
+      added: ['Customs'],
+      removed: ['Legal/Contracts'],
+      threads: [
+        { threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' },
+        { threadId: 't/2', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t/2' },
+      ],
+    })
+  })
+
+  it('sends a label named twice only once', async () => {
+    routeLabels(LABELS)
+
+    const result = await labelThreads(7, { threadIds: ['t1'], add: ['Customs', ' customs '], remove: [] })
+
+    expect(modifyCalls()[0].body).toEqual({ addLabelIds: ['Label_1'], removeLabelIds: [] })
+    expect(result.added).toEqual(['Customs'])
+  })
+
+  it('reports a thread that failed and still labels the others', async () => {
+    routeLabels(LABELS, { gone: 404 })
+
+    const result = await labelThreads(7, { threadIds: ['gone', 't1'], add: ['Customs'], remove: [] })
+
+    expect(result.threads).toEqual([
+      { threadId: 'gone', error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.' },
+      { threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' },
+    ])
+  })
+
+  it('changes nothing and lists the labels of the mailbox when a name does not exist', async () => {
+    routeLabels(LABELS)
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs', 'Invoices'], remove: [] })).rejects.toThrow(
+      'No label named "Invoices" in this Gmail, so nothing was changed. Only labels that already exist can be used, and system labels like INBOX, UNREAD or TRASH cannot be changed. The labels of this mailbox are "Customs", "Legal/Contracts".'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
+  it('refuses a system label, so it can never archive or delete', async () => {
+    routeLabels(LABELS)
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['TRASH'], remove: ['INBOX'] })).rejects.toThrow(
+      'No label named "TRASH" in this Gmail'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
+  it('says when the mailbox has no labels of its own and cuts a long list of them', async () => {
+    routeLabels({ labels: [] })
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: [] })).rejects.toThrow(
+      'This mailbox has no labels of its own yet: the user has to create one in Gmail first.'
+    )
+
+    const many = Array.from({ length: 102 }, (_, index) => ({ id: `Label_${index}`, name: `L${index}`, type: 'user' }))
+    routeLabels({ labels: many })
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: [] })).rejects.toThrow(
+      '"L98", "L99", and 2 more.'
+    )
+  })
+
+  it('rejects a call with no label to change, or one label both added and removed, before calling Gmail', async () => {
+    await expect(labelThreads(7, { threadIds: ['t1'], add: [], remove: [] })).rejects.toThrow(
+      'Name at least one label to add or remove.'
+    )
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: ['customs'] })).rejects.toThrow(
+      '"Customs" cannot be added and removed in the same call.'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
   })
 })
 

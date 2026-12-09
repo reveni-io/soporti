@@ -80,6 +80,7 @@ vi.mock('../granola/settings.js', () => ({ isGranolaConfigured: vi.fn(async () =
 vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured: vi.fn(async () => false),
   isGmailDraftsConfigured: vi.fn(async () => false),
+  isGmailLabelsConfigured: vi.fn(async () => false),
   isGoogleCalendarConfigured: vi.fn(async () => false),
 }))
 vi.mock('../zendesk/settings.js', () => ({ getZendeskConnection: vi.fn(async () => null) }))
@@ -106,7 +107,7 @@ const { isPostgresConfigured } = await import('../postgres/settings.js')
 const { isBetterstackConfigured } = await import('../betterstack/settings.js')
 const { isConfigured: isShopifyConfigured } = await import('../shopify/client.js')
 const { isGranolaConfigured } = await import('../granola/settings.js')
-const { isGmailConfigured, isGmailDraftsConfigured, isGoogleCalendarConfigured } =
+const { isGmailConfigured, isGmailDraftsConfigured, isGmailLabelsConfigured, isGoogleCalendarConfigured } =
   await import('../google-workspace/settings.js')
 const { isFigmaConfigured, getFigmaCommentsEnabled } = await import('../figma/settings.js')
 const { getZendeskConnection } = await import('../zendesk/settings.js')
@@ -132,6 +133,7 @@ const CONFIGURATION_CHECKS = [
   isGranolaConfigured,
   isGmailConfigured,
   isGmailDraftsConfigured,
+  isGmailLabelsConfigured,
   isGoogleCalendarConfigured,
   isFigmaConfigured,
   getFigmaCommentsEnabled,
@@ -724,6 +726,7 @@ describe('createAgent', () => {
         figmaComments: false,
         zendeskWrites: false,
         gmailDrafts: false,
+        gmailLabels: false,
         slackConfigured: false,
         slackChannelId: null,
         hubspot: null,
@@ -754,6 +757,7 @@ describe('createAgent', () => {
         figmaComments: false,
         zendeskWrites: false,
         gmailDrafts: false,
+        gmailLabels: false,
         slackConfigured: false,
         slackChannelId: null,
         hubspot: null,
@@ -784,6 +788,7 @@ describe('createAgent', () => {
         figmaComments: false,
         zendeskWrites: false,
         gmailDrafts: false,
+        gmailLabels: false,
         slackConfigured: false,
         slackChannelId: null,
         hubspot: null,
@@ -821,6 +826,17 @@ describe('createAgent', () => {
     expect(isGmailDraftsConfigured).toHaveBeenCalledWith(7)
     const [, , context] = buildAgentTools.mock.calls[0]
     expect(context).toEqual(expect.objectContaining({ userId: 7, gmailDrafts: true }))
+  })
+
+  it('lets the agent label emails once the user granted Gmail modify', async () => {
+    isGmailConfigured.mockResolvedValue(true)
+    isGmailLabelsConfigured.mockResolvedValue(true)
+
+    await createAgent(['integration:gmail'], 'support', { userId: 7 })
+
+    expect(isGmailLabelsConfigured).toHaveBeenLastCalledWith(7)
+    const [, , context] = buildAgentTools.mock.calls[0]
+    expect(context).toEqual(expect.objectContaining({ userId: 7, gmailDrafts: false, gmailLabels: true }))
   })
 
   it('leaves Gmail and Google Calendar unconfigured when there is no user', async () => {

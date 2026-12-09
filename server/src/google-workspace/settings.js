@@ -8,6 +8,7 @@ import {
 import {
   CALENDAR_READONLY_SCOPE,
   GMAIL_COMPOSE_SCOPE,
+  GMAIL_MODIFY_SCOPE,
   GMAIL_READONLY_SCOPE,
   GOOGLE_WORKSPACE_SCOPES,
 } from '../constants.js'
@@ -88,6 +89,10 @@ export async function isGmailDraftsConfigured(userId) {
   return hasGrantedScope(userId, GMAIL_COMPOSE_SCOPE)
 }
 
+export async function isGmailLabelsConfigured(userId) {
+  return hasGrantedScope(userId, GMAIL_MODIFY_SCOPE)
+}
+
 export async function isGoogleCalendarConfigured(userId) {
   return hasGrantedScope(userId, CALENDAR_READONLY_SCOPE)
 }
@@ -160,6 +165,7 @@ export async function describeGoogleConnection(userId) {
     email: connection?.email ?? null,
     gmail: granted.includes(GMAIL_READONLY_SCOPE),
     gmailDrafts: granted.includes(GMAIL_COMPOSE_SCOPE),
+    gmailLabels: granted.includes(GMAIL_MODIFY_SCOPE),
     calendar: granted.includes(CALENDAR_READONLY_SCOPE),
     scopes: available ? GOOGLE_WORKSPACE_SCOPES : null,
   }
