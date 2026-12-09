@@ -34,6 +34,7 @@ import { buildAuthorizationServerMetadata, buildProtectedResourceMetadata } from
 import { AUTHORIZATION_SERVER_METADATA_PATH, OAUTH_BASE_PATH, PROTECTED_RESOURCE_METADATA_PATH } from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
 import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
+import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
 import { startImageRetention, stopImageRetention } from './documents/image-retention.js'
 import { setupReviewWebhook } from './review/index.js'
 import { pool } from './repo-pool/index.js'
@@ -173,12 +174,14 @@ async function startBackgroundWork() {
 
   startSchedulePoller(conversationStore)
   startImageRetention()
+  startNotionIndexSync()
 }
 
 async function shutdown() {
   stopVideoRunner()
   stopSchedulePoller()
   stopImageRetention()
+  stopNotionIndexSync()
   await stopSlackBot()
   await pool.shutdown()
   await shutdownPostgres()

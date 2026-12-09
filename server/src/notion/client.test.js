@@ -4,10 +4,13 @@ const getNotionToken = vi.fn(async () => 'test-notion-token')
 const isNotionConfigured = vi.fn(async () => true)
 vi.mock('./settings.js', () => ({ getNotionToken, isNotionConfigured }))
 
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }))
+
 const mockFetch = vi.fn()
 global.fetch = mockFetch
 
-const { searchPages, getPage, isConfigured } = await import('./client.js')
+const { setTimeout: sleep } = await import('node:timers/promises')
+const { searchPages, listPagesByLastEdit, getPage, isConfigured } = await import('./client.js')
 
 const BASE_URL = 'https://api.notion.com/v1'
 const PAGE_ID = '27679c1d-253f-8047-b564-fc6204c8b5d7'
@@ -380,5 +383,82 @@ describe('getPage', () => {
       Computed: '100',
       Summary: '500',
     })
+  })
+})
+
+describe('listPagesByLastEdit', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lists pages from the most recently edited, with their parent type, from a cursor', async () => {
+    routeFetch({
+      'POST /search': mockResponse({
+        results: [{ ...PAGE, parent: { type: 'page_id' } }],
+        has_more: true,
+        next_cursor: 'cursor-2',
+      }),
+    })
+
+    const result = await listPagesByLastEdit('cursor-1')
+
+    expect(result).toEqual({
+      pages: [
+        { id: PAGE_ID, title: 'Handover', url: PAGE.url, lastEditedTime: PAGE.last_edited_time, parentType: 'page_id' },
+      ],
+      nextCursor: 'cursor-2',
+    })
+    expect(requestBody('POST /search')).toEqual({
+      filter: { property: 'object', value: 'page' },
+      sort: { direction: 'descending', timestamp: 'last_edited_time' },
+      page_size: 100,
+      start_cursor: 'cursor-1',
+    })
+  })
+
+  it('reports no cursor on the last page so the walk ends', async () => {
+    routeFetch({ 'POST /search': mockResponse({ results: [], has_more: false, next_cursor: 'stale-cursor' }) })
+
+    const result = await listPagesByLastEdit()
+
+    expect(result).toEqual({ pages: [], nextCursor: null })
+    expect(requestBody('POST /search').start_cursor).toBeUndefined()
+  })
+})
+
+describe('rate limits', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  function rateLimited(retryAfter) {
+    return { ok: false, status: 429, headers: { get: () => retryAfter }, text: async () => '{"code":"rate_limited"}' }
+  }
+
+  it('waits the seconds Notion asks for and retries', async () => {
+    mockFetch
+      .mockResolvedValueOnce(rateLimited('2'))
+      .mockResolvedValueOnce(mockResponse({ results: [], has_more: false }))
+
+    const result = await searchPages('process')
+
+    expect(result.results).toEqual([])
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(sleep).toHaveBeenCalledTimes(1)
+    expect(sleep).toHaveBeenCalledWith(2000)
+  })
+
+  it('waits a second when Notion does not say how long', async () => {
+    mockFetch
+      .mockResolvedValueOnce(rateLimited(null))
+      .mockResolvedValueOnce(mockResponse({ results: [], has_more: false }))
+
+    await searchPages('process')
+
+    expect(sleep).toHaveBeenCalledTimes(1)
+    expect(sleep).toHaveBeenCalledWith(1000)
+  })
+
+  it('gives up after three retries', async () => {
+    mockFetch.mockResolvedValue(rateLimited('1'))
+
+    await expect(searchPages('process')).rejects.toMatchObject({ status: 429 })
+    expect(mockFetch).toHaveBeenCalledTimes(4)
   })
 })

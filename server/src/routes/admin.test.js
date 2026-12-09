@@ -63,6 +63,8 @@ const setDriveCredentials = vi.fn()
 
 const getNotionToken = vi.fn()
 const setNotionToken = vi.fn()
+const getNotionIndexStatus = vi.fn()
+const resetNotionIndex = vi.fn()
 const getShortcutToken = vi.fn()
 const setShortcutToken = vi.fn()
 const getShortcutWritesEnabled = vi.fn(async () => false)
@@ -165,6 +167,7 @@ vi.mock('../auth/google-settings.js', () => ({
 }))
 vi.mock('../google-drive/settings.js', () => ({ getDriveCredentials, setDriveCredentials, isDriveConfigured }))
 vi.mock('../notion/settings.js', () => ({ getNotionToken, setNotionToken, isNotionConfigured }))
+vi.mock('../notion/index-sync.js', () => ({ getNotionIndexStatus, resetNotionIndex }))
 vi.mock('../figma/settings.js', () => ({
   getFigmaToken,
   setFigmaToken,
@@ -404,6 +407,7 @@ beforeEach(() => {
   setDriveCredentials.mockReset()
   getNotionToken.mockReset()
   setNotionToken.mockReset()
+  resetNotionIndex.mockReset()
   getShortcutToken.mockReset()
   setShortcutToken.mockReset()
   getShortcutWritesEnabled.mockReset().mockResolvedValue(false)
@@ -1032,13 +1036,19 @@ describe('PUT /api/admin/config/google-drive/credentials', () => {
 })
 
 describe('GET /api/admin/config/notion', () => {
+  const index = { pages: 3, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
+
+  beforeEach(() => {
+    getNotionIndexStatus.mockResolvedValue(index)
+  })
+
   it('reports token presence without ever returning the token', async () => {
     getNotionToken.mockResolvedValue('ntn_secret')
 
     const res = await request(app).get('/api/admin/config/notion')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ tokenConfigured: true })
+    expect(res.body).toEqual({ tokenConfigured: true, index })
     expect(JSON.stringify(res.body)).not.toContain('ntn_secret')
   })
 
@@ -1047,7 +1057,17 @@ describe('GET /api/admin/config/notion', () => {
 
     const res = await request(app).get('/api/admin/config/notion')
 
-    expect(res.body).toEqual({ tokenConfigured: false })
+    expect(res.body).toEqual({ tokenConfigured: false, index })
+  })
+
+  it('returns 500 when the index status cannot be read', async () => {
+    getNotionIndexStatus.mockRejectedValue(new Error('db down'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).get('/api/admin/config/notion')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to read the Notion settings.' })
   })
 })
 
@@ -1058,6 +1078,8 @@ describe('PUT /api/admin/config/notion/token', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ tokenConfigured: true })
     expect(setNotionToken).toHaveBeenCalledWith('ntn_new')
+    expect(resetNotionIndex).toHaveBeenCalledTimes(1)
+    expect(resetNotionIndex).toHaveBeenCalledWith({ purge: false })
   })
 
   it('clears the token with an empty string', async () => {
@@ -1066,6 +1088,8 @@ describe('PUT /api/admin/config/notion/token', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ tokenConfigured: false })
     expect(setNotionToken).toHaveBeenCalledWith('')
+    expect(resetNotionIndex).toHaveBeenCalledTimes(1)
+    expect(resetNotionIndex).toHaveBeenCalledWith({ purge: true })
   })
 
   it('rejects non-strings and token-shaped garbage', async () => {
@@ -1075,6 +1099,16 @@ describe('PUT /api/admin/config/notion/token', () => {
       400
     )
     expect(setNotionToken).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 without echoing the token when the index cannot be reset', async () => {
+    resetNotionIndex.mockRejectedValue(new Error('db down ntn_new'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).put('/api/admin/config/notion/token').send({ token: 'ntn_new' })
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to save the Notion token.' })
   })
 })
 

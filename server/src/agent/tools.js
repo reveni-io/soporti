@@ -17,6 +17,7 @@ import {
 } from '../repo-pool/index.js'
 import * as shortcut from '../shortcut/client.js'
 import * as notion from '../notion/client.js'
+import { searchNotion } from '../notion/search.js'
 import * as postgres from '../postgres/client.js'
 import * as sentry from '../sentry/client.js'
 import * as betterstack from '../betterstack/client.js'
@@ -490,13 +491,13 @@ const NOTION_CURSOR_PARAM = z
 export const searchNotionPagesTool = defineTool({
   name: 'search_notion_pages',
   description:
-    'Search Notion pages and databases by title: Notion matches the query against titles only, never against what a page says, so search for words a title would contain. Returns each match with its id, title, url, type ("page" or "database") and last edit. When `truncated` is true there are more matches: pass `nextCursor` as `cursor` before treating the list as complete.',
+    'Search Notion pages by what they say and by their title, and databases by their title. Pass a few distinctive words, not a sentence: a page matches when every word appears in its text or title, ignoring case and accents, and a word also matches longer words that start with it ("devolucion" finds "devoluciones"). If nothing useful comes back, drop a word, or try a synonym or the other language the workspace is written in. Returns each match with its id, title, url, type ("page" or "database") and last edit; a page found by its text also carries a `snippet` of the text around the match, so read the page with get_notion_page before answering from it. The text index refreshes every 15 minutes and leaves out database rows: open the database to read them. When `truncated` is true there are more matches: pass `nextCursor` as `cursor` before treating the list as complete.',
   parameters: z.object({
-    query: z.string().describe('Words to look for in page and database titles.'),
+    query: z.string().describe('A few distinctive words to look for in the text and titles of pages.'),
     cursor: NOTION_CURSOR_PARAM,
   }),
   execute: async input => {
-    const results = await notion.searchPages(input.query, input.cursor)
+    const results = await searchNotion(input.query, input.cursor)
     return JSON.stringify(results)
   },
 })

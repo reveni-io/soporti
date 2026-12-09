@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { MS_PER_SECOND } from '../constants.js'
 import { getNotionToken, isNotionConfigured } from './settings.js'
 
 const BASE_URL = 'https://api.notion.com/v1'
@@ -5,19 +7,37 @@ const NOTION_VERSION = '2026-03-11'
 const MARKDOWN_VERSION = 'v2'
 const REQUEST_TIMEOUT_MS = 15_000
 const SEARCH_PAGE_SIZE = 20
+const LIST_PAGE_SIZE = 100
 const ROWS_PAGE_SIZE = 50
 const MAX_PAGE_CHARS = 50_000
 const WRONG_KIND_STATUSES = new Set([400, 404])
 const NOTION_ID_RE = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi
 const URL_QUERY_RE = /[?#].*$/
 const READERS = [readPage, readDataSource, readDatabase]
+const RATE_LIMITED_STATUS = 429
+const MAX_RATE_LIMIT_RETRIES = 3
+const RETRY_AFTER_SECONDS_RE = /^\d+$/
+const DEFAULT_RETRY_AFTER_MS = 1_000
+const MAX_RETRY_AFTER_MS = 30_000
+const PAGES_ONLY_FILTER = { property: 'object', value: 'page' }
+const LAST_EDITED_FIRST = { direction: 'descending', timestamp: 'last_edited_time' }
 
-async function request(method, path, body) {
-  const token = await getNotionToken()
-  if (!token) {
-    throw new Error('Notion token not configured. Set it in the admin panel (Notion section).')
-  }
+function retryAfterMs(header) {
+  if (!RETRY_AFTER_SECONDS_RE.test(header ?? '')) return DEFAULT_RETRY_AFTER_MS
 
+  return Math.min(Number(header) * MS_PER_SECOND, MAX_RETRY_AFTER_MS)
+}
+
+async function toRequestError(res, method, path) {
+  const text = await res.text()
+  const error = new Error(`Notion API ${method} ${path} failed (${res.status}): ${text}`)
+  error.status = res.status
+  if (res.status === RATE_LIMITED_STATUS) error.retryAfterMs = retryAfterMs(res.headers.get('retry-after'))
+
+  return error
+}
+
+async function send(method, path, { token, body }) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
@@ -33,16 +53,29 @@ async function request(method, path, body) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
 
-    if (!res.ok) {
-      const text = await res.text()
-      const error = new Error(`Notion API ${method} ${path} failed (${res.status}): ${text}`)
-      error.status = res.status
-      throw error
-    }
+    if (!res.ok) throw await toRequestError(res, method, path)
 
     return res.json()
   } finally {
     clearTimeout(timer)
+  }
+}
+
+async function request(method, path, body, retries = MAX_RATE_LIMIT_RETRIES) {
+  const token = await getNotionToken()
+
+  if (!token) {
+    throw new Error('Notion token not configured. Set it in the admin panel (Notion section).')
+  }
+
+  try {
+    return await send(method, path, { token, body })
+  } catch (err) {
+    if (err.status !== RATE_LIMITED_STATUS || retries === 0) throw err
+
+    await sleep(err.retryAfterMs)
+
+    return request(method, path, body, retries - 1)
   }
 }
 
@@ -95,6 +128,33 @@ export async function searchPages(query, cursor = null) {
   const data = await request('POST', '/search', withCursor({ query, page_size: SEARCH_PAGE_SIZE }, cursor))
 
   return { results: (data.results || []).map(toSearchResult), ...paging(data) }
+}
+
+function toListedPage(page) {
+  return {
+    id: page.id,
+    title: extractPageTitle(page),
+    url: page.url,
+    lastEditedTime: page.last_edited_time,
+    parentType: page.parent?.type,
+  }
+}
+
+export async function listPagesByLastEdit(cursor = null) {
+  const body = withCursor({ filter: PAGES_ONLY_FILTER, sort: LAST_EDITED_FIRST, page_size: LIST_PAGE_SIZE }, cursor)
+  const data = await request('POST', '/search', body)
+
+  return { pages: data.results.map(toListedPage), nextCursor: data.has_more ? data.next_cursor : null }
+}
+
+export async function getPageMarkdown(id) {
+  const rendered = await request('GET', `/pages/${id}/markdown?markdown_version=${MARKDOWN_VERSION}`)
+
+  return {
+    markdown: rendered.markdown,
+    truncated: Boolean(rendered.truncated),
+    unknownBlockIds: rendered.unknown_block_ids || [],
+  }
 }
 
 function stringifyDefined(value) {
@@ -155,10 +215,7 @@ async function queryRows(dataSourceId, cursor) {
 }
 
 async function readPage(id) {
-  const [page, rendered] = await Promise.all([
-    request('GET', `/pages/${id}`),
-    request('GET', `/pages/${id}/markdown?markdown_version=${MARKDOWN_VERSION}`),
-  ])
+  const [page, rendered] = await Promise.all([request('GET', `/pages/${id}`), getPageMarkdown(id)])
   const { markdown } = rendered
   const isTooLong = markdown.length > MAX_PAGE_CHARS
 
@@ -169,8 +226,8 @@ async function readPage(id) {
     lastEditedTime: page.last_edited_time,
     type: 'page',
     content: isTooLong ? markdown.slice(0, MAX_PAGE_CHARS) : markdown,
-    truncated: isTooLong || Boolean(rendered.truncated),
-    unreadBlocks: (rendered.unknown_block_ids || []).length,
+    truncated: isTooLong || rendered.truncated,
+    unreadBlocks: rendered.unknownBlockIds.length,
   }
 }
 

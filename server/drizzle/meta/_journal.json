@@ -309,6 +309,13 @@
       "when": 1796750617873,
       "tag": "0043_voice_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796815171618,
+      "tag": "0044_notion_pages",
+      "breakpoints": true
     }
   ]
 }

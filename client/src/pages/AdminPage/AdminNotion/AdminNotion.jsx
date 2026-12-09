@@ -1,5 +1,6 @@
 import { getNotionConfig, saveNotionToken } from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
+import { formatDateTime } from '../dates.js'
 import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
 import SecretField from '../SecretField/SecretField.jsx'
@@ -26,6 +27,8 @@ export default function AdminNotion({ token, onLogout }) {
         <StatusRow configured={config.tokenConfigured} />
       </AdminSection>
 
+      {config.tokenConfigured && <IndexStatus index={config.index} />}
+
       <AdminSection title="Setup">
         <ol className="admin__steps">
           <li>
@@ -51,6 +54,67 @@ export default function AdminNotion({ token, onLogout }) {
           saveLabel="Save token"
         />
       </AdminSection>
+    </>
+  )
+}
+
+function IndexStatus({ index }) {
+  return (
+    <AdminSection title="Search index">
+      <p className="admin__muted">
+        The assistant finds pages by what they say through an index refreshed every 15 minutes. Database rows are left
+        out.
+      </p>
+
+      <dl className="admin__kv">
+        <div className="admin__kv-row">
+          <dt>Pages</dt>
+          <dd>{index.pages}</dd>
+        </div>
+        <div className="admin__kv-row">
+          <dt>Last refresh</dt>
+          <dd>{formatDateTime(index.lastSyncAt)}</dd>
+        </div>
+      </dl>
+
+      {index.syncing && <p className="admin__muted">Indexing now: the page count grows as pages come in.</p>}
+      {index.lastError && <p className="alert alert--error">The last refresh failed: {index.lastError}</p>}
+      {index.unread.length > 0 && <UnreadPages pages={index.unread} />}
+    </AdminSection>
+  )
+}
+
+function UnreadPages({ pages }) {
+  return (
+    <>
+      <p className="admin__muted">
+        These pages hold blocks the integration cannot read, mostly sub-pages not shared with it, and those sub-pages
+        are left out of the search. Open the page and share them with the integration (<strong>•••</strong> →{' '}
+        <strong>Connections</strong>).
+      </p>
+
+      <div className="admin__table-wrap">
+        <table className="admin__table">
+          <thead>
+            <tr>
+              <th>Page</th>
+              <th>Unread blocks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pages.map(page => (
+              <tr key={page.url}>
+                <td>
+                  <a className="admin__link" href={page.url} target="_blank" rel="noreferrer">
+                    {page.title}
+                  </a>
+                </td>
+                <td>{page.unreadBlocks}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }
