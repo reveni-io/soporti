@@ -207,6 +207,12 @@ describe('finalAnswerSettings', () => {
   })
 })
 
+describe('cacheBreakpoint', () => {
+  it('adds nothing to an input block, because openai caches the prompt prefix on its own', () => {
+    expect(provider.cacheBreakpoint()).toEqual({})
+  })
+})
+
 describe('withToolSearch', () => {
   const DEFERRED = new Set(['get_sentry_issue'])
   const SENTRY = { type: 'function', name: 'get_sentry_issue', deferLoading: false }

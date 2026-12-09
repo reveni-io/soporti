@@ -47,6 +47,7 @@ describe('the provider contract', () => {
       expect(typeof provider.isConfigured).toBe('function')
       expect(typeof provider.buildModel).toBe('function')
       expect(typeof provider.modelSettings).toBe('function')
+      expect(typeof provider.cacheBreakpoint).toBe('function')
       expect(typeof provider.wrapSession).toBe('function')
       expect(typeof provider.continuationToken).toBe('boolean')
       expect(typeof provider.replaysReasoning).toBe('boolean')

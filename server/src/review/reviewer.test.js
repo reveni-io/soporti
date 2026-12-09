@@ -38,6 +38,13 @@ vi.mock('./verify.js', () => ({
   verifyFindings: mockVerifyFindings,
 }))
 
+const mockBuildReviewToolkit = vi.fn(async ({ repoFullName, rootPath, overviewTools }) => ({
+  repoTools: [{ name: 'get_file_contents', repoFullName, rootPath }],
+  dataTools: [{ name: 'query_database' }],
+  overviewTools,
+}))
+vi.mock('./agent.js', () => ({ buildReviewToolkit: mockBuildReviewToolkit }))
+
 const mockLoadReviewHistory = vi.fn()
 vi.mock('./history.js', () => ({
   loadReviewHistory: mockLoadReviewHistory,
@@ -342,7 +349,7 @@ describe('runReview', () => {
       baseRef: 'main',
     })
     expect(guardsContext.files.map(file => file.filename)).toEqual(['src/checkout.js'])
-    expect(teamCall().overviewTools).toEqual([askGuard, { name: 'suggest_reviewer' }])
+    expect(teamCall().toolkit.overviewTools).toEqual([askGuard, { name: 'suggest_reviewer' }])
     expect(mockDecideAutoApprove).toHaveBeenCalledTimes(1)
     expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', lowRisk: true, guardChecks })
     const posted = mockCreatePullRequestReview.mock.calls[0][2]
@@ -1297,9 +1304,24 @@ describe('finding verification', () => {
       changes: null,
       rootPath: '/tmp/wt-pr-7',
       diffBaseSha: null,
+      toolkit: teamCall().toolkit,
       signal: controller.signal,
       logger: silentLogger,
     })
+  })
+
+  it('builds the tools once and hands the same ones to the team and the verifiers, so their prompts share the cache', async () => {
+    setupHappyPath({ findings: [MAJOR] })
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    expect(mockBuildReviewToolkit).toHaveBeenCalledTimes(1)
+    expect(mockBuildReviewToolkit).toHaveBeenCalledWith({
+      repoFullName: 'acme-io/app',
+      rootPath: '/tmp/wt-pr-7',
+      overviewTools: [{ name: 'suggest_reviewer' }],
+    })
+    expect(mockVerifyFindings.mock.calls[0][1].toolkit).toBe(teamCall().toolkit)
   })
 
   it('does not post a refuted finding', async () => {
@@ -1646,7 +1668,7 @@ describe('walkthrough comment', () => {
       files: [expect.objectContaining({ filename: 'src/checkout.js', generated: false })],
       reviewerLogin: 'soporti-bot',
     })
-    expect(teamCall().overviewTools).toEqual([{ name: 'suggest_reviewer' }])
+    expect(teamCall().toolkit.overviewTools).toEqual([{ name: 'suggest_reviewer' }])
     expect(postedWalkthrough()).toContain('👥 @ana could be a good reviewer')
   })
 

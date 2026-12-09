@@ -13,6 +13,7 @@ import {
 } from '../github/client.js'
 import { partitionFindings, buildGeneratedMatcher, classifyFiles, findUnreviewedFiles } from './diff.js'
 import { buildSharedContext } from './context.js'
+import { buildReviewToolkit } from './agent.js'
 import { runReviewTeam } from './team.js'
 import { verifyFindings } from './verify.js'
 import { loadReviewHistory } from './history.js'
@@ -128,16 +129,16 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       { trigger: current, pr: latest ?? pr, files: classifiedFiles, reviewerLogin },
       { logger }
     )
-    const team = await runReviewTeam({
-      ...scope,
-      standards,
-      spec,
+    const toolkit = await buildReviewToolkit({
+      repoFullName,
+      rootPath,
       overviewTools: [...guards.tools, reviewerSuggestion.tool],
     })
+    const team = await runReviewTeam({ ...scope, toolkit, standards, spec })
 
     signal?.throwIfAborted()
 
-    const verification = await verifyFindings(team.candidates, scope)
+    const verification = await verifyFindings(team.candidates, { ...scope, toolkit })
     const findings = orderFindings(verification.findings)
 
     signal?.throwIfAborted()

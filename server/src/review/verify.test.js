@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockRunReviewAgent = vi.fn()
-const mockBuildRepoTools = vi.fn()
 const mockBuildDiffTools = vi.fn()
 
 vi.mock('./agent.js', () => ({
-  buildRepoTools: (...args) => mockBuildRepoTools(...args),
   buildDiffTools: (...args) => mockBuildDiffTools(...args),
   runReviewAgent: (...args) => mockRunReviewAgent(...args),
 }))
@@ -50,6 +48,18 @@ function verdict(id, overrides = {}) {
   }
 }
 
+function toolkit() {
+  return {
+    repoTools: [{ name: 'get_file_contents', invoke: vi.fn() }],
+    dataTools: [{ name: 'query_database', invoke: vi.fn(async () => '[{"count":3}]') }],
+    overviewTools: [{ name: 'suggest_reviewer', invoke: vi.fn(async () => 'Suggested @ana.') }],
+  }
+}
+
+function verifierAnswer(verdicts) {
+  return { output: { overview: null, findings: [], note: '', verdicts }, wrappedUp: false }
+}
+
 function scope(overrides = {}) {
   return {
     trigger: trigger(),
@@ -58,6 +68,7 @@ function scope(overrides = {}) {
     changes: null,
     rootPath: '/tmp/wt-pr-7',
     diffBaseSha: 'merge000',
+    toolkit: toolkit(),
     logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
     ...overrides,
   }
@@ -72,20 +83,17 @@ function clustersVerified() {
 }
 
 function confirmEverything() {
-  mockRunReviewAgent.mockImplementation(async ({ task }) => ({
-    output: { verdicts: idsOf(task).map(id => verdict(id)) },
-    wrappedUp: false,
-  }))
+  mockRunReviewAgent.mockImplementation(async ({ task }) => verifierAnswer(idsOf(task).map(id => verdict(id))))
 }
 
 function respondWith(verdicts) {
-  mockRunReviewAgent.mockImplementation(async ({ task }) => ({
-    output: { verdicts: idsOf(task).flatMap(id => verdicts[id] ?? []) },
-    wrappedUp: false,
-  }))
+  mockRunReviewAgent.mockImplementation(async ({ task }) => {
+    return verifierAnswer(idsOf(task).flatMap(id => verdicts[id] ?? []))
+  })
 }
 
-function runUntilAborted({ signal }) {
+function runUntilAborted({ signal, onAnswerStart }) {
+  onAnswerStart()
   return new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
   })
@@ -95,7 +103,6 @@ describe('verifyFindings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockConfig.review.maxTurns = 50
-    mockBuildRepoTools.mockReturnValue([{ name: 'get_file_contents' }])
     mockBuildDiffTools.mockReturnValue({ tools: [{ name: 'get_file_diff' }], reviewedPaths: new Set() })
     confirmEverything()
   })
@@ -295,7 +302,7 @@ describe('verifyFindings', () => {
   })
 
   it('applies the verdicts of a verifier that wrapped up and keeps the findings it did not check as proposed', async () => {
-    mockRunReviewAgent.mockResolvedValue({ output: { verdicts: [verdict('F1')] }, wrappedUp: true })
+    mockRunReviewAgent.mockResolvedValue({ ...verifierAnswer([verdict('F1')]), wrappedUp: true })
 
     const { findings, stats } = await verifyFindings([finding(), finding({ line: 12 })], scope())
 
@@ -364,10 +371,9 @@ describe('verifyFindings', () => {
 
   it('runs at most 4 verifications at once', async () => {
     const pending = []
-    mockRunReviewAgent.mockImplementation(({ task }) => {
-      return new Promise(resolve =>
-        pending.push(() => resolve({ output: { verdicts: idsOf(task).map(id => verdict(id)) }, wrappedUp: false }))
-      )
+    mockRunReviewAgent.mockImplementation(({ task, onAnswerStart }) => {
+      onAnswerStart()
+      return new Promise(resolve => pending.push(() => resolve(verifierAnswer(idsOf(task).map(id => verdict(id))))))
     })
     const candidates = [10, 20, 30, 40, 50].map(line => finding({ line }))
 
@@ -378,6 +384,29 @@ describe('verifyFindings', () => {
     pending.splice(0).forEach(resolve => resolve())
 
     expect((await verifying).findings).toHaveLength(5)
+  })
+
+  it('starts the other verifiers only once the first one starts answering, so they read the prompt it cached', async () => {
+    let firstRun = null
+    mockRunReviewAgent.mockImplementation(options => {
+      if (firstRun) return Promise.resolve(verifierAnswer(idsOf(options.task).map(id => verdict(id))))
+
+      return new Promise(resolve => {
+        firstRun = { options, finish: () => resolve(verifierAnswer(idsOf(options.task).map(id => verdict(id)))) }
+      })
+    })
+    const candidates = [10, 20, 30].map(line => finding({ line }))
+
+    const verifying = verifyFindings(candidates, scope())
+    await vi.waitFor(() => expect(firstRun).not.toBeNull())
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(1)
+
+    firstRun.options.onAnswerStart()
+    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(3))
+    firstRun.finish()
+
+    expect((await verifying).findings).toHaveLength(3)
   })
 
   it('hands the verifier the shared context, the cluster as quoted data and its own tools', async () => {
@@ -396,8 +425,8 @@ describe('verifyFindings', () => {
     expect(run).toEqual(
       expect.objectContaining({
         name: 'Soporti Review Verifier',
+        repoFullName: 'acme-io/app',
         sharedContext: SHARED_CONTEXT,
-        tools: [{ name: 'get_file_contents' }, { name: 'get_file_diff' }],
         channel: 'pr_review_verify',
         subject: 'acme-io/app#7',
         maxTurns: 15,
@@ -405,15 +434,20 @@ describe('verifyFindings', () => {
       })
     )
     expect(run.signal).toBeInstanceOf(AbortSignal)
-    expect(run.instructions).toMatch(/whose job is to try to REFUTE them/)
-    expect(mockBuildRepoTools).toHaveBeenCalledWith('acme-io/app', '/tmp/wt-pr-7')
+    expect(run.tools.map(tool => tool.name)).toEqual([
+      'get_file_contents',
+      'get_file_diff',
+      'query_database',
+      'suggest_reviewer',
+    ])
     expect(mockBuildDiffTools).toHaveBeenCalledWith({
       files: FILES,
       changes: { status: 'incremental', files: [] },
       rootPath: '/tmp/wt-pr-7',
       diffBaseSha: 'merge000',
     })
-    expect(run.task).toMatch(/^## Your task: verify these findings\n\n/)
+    expect(run.task).toMatch(/^# Your role: a verifier\n[\s\S]*whose job is to try to REFUTE them/)
+    expect(run.task).toMatch(/\n## Your task: verify these findings\n\n/)
     expect(run.task).toContain(
       [
         '### F1 — proposed by the correctness pass',
@@ -426,15 +460,16 @@ describe('verifyFindings', () => {
     expect(run.task).toContain('> Breaks CLAUDE.md\n> ## no comments rule\n\nSuggestion: none')
   })
 
-  it('parses a structured verdict for every finding of the cluster', async () => {
-    await verifyFindings([finding()], scope())
+  it('lists the data tools and the tools of the overview agent but never runs them', async () => {
+    const options = scope()
 
-    const { outputType } = mockRunReviewAgent.mock.calls[0][0]
-    expect(outputType.parse({ verdicts: [verdict('F1', { verdict: 'pre_existing' })] })).toEqual({
-      verdicts: [verdict('F1', { verdict: 'pre_existing' })],
-    })
-    expect(() => outputType.parse({ verdicts: [verdict('F1', { verdict: 'maybe' })] })).toThrow()
-    expect(() => outputType.parse({ verdicts: [verdict('F1', { suggestionValid: undefined })] })).toThrow()
+    await verifyFindings([finding()], options)
+
+    const [, , queryDatabase, suggestReviewer] = mockRunReviewAgent.mock.calls[0][0].tools
+    expect(await queryDatabase.invoke({}, '{}')).toMatch(/^query_database is not available to you/)
+    expect(await suggestReviewer.invoke({}, '{}')).toMatch(/^suggest_reviewer is not available to you/)
+    expect(options.toolkit.dataTools[0].invoke).not.toHaveBeenCalled()
+    expect(options.toolkit.overviewTools[0].invoke).not.toHaveBeenCalled()
   })
 
   it('never runs with more turns than the review limit', async () => {

@@ -1,16 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockRunReviewAgent = vi.fn()
-const mockBuildDataTools = vi.fn()
 const mockBuildDiffTools = vi.fn()
 
 vi.mock('./agent.js', () => ({
-  buildRepoTools: (repoFullName, rootPath) => [{ name: 'get_file_contents', repoFullName, rootPath }],
   buildDiffTools: (...args) => mockBuildDiffTools(...args),
-  buildDataTools: (...args) => mockBuildDataTools(...args),
   runReviewAgent: (...args) => mockRunReviewAgent(...args),
-  overviewOutputSchema: 'overview-schema',
-  finderOutputSchema: 'finder-schema',
 }))
 
 vi.mock('../config.js', () => ({ default: { review: { maxTurns: 42 } } }))
@@ -56,6 +51,25 @@ function overviewOutput(overrides = {}) {
   }
 }
 
+function overviewAnswer(overrides = {}) {
+  return { overview: overviewOutput(overrides), findings: [], note: '', verdicts: [] }
+}
+
+function finderAnswer({ findings = [], note = '' } = {}) {
+  return { overview: null, findings, note, verdicts: [] }
+}
+
+function toolkit() {
+  return {
+    repoTools: [{ name: 'get_file_contents', invoke: vi.fn() }],
+    dataTools: [{ name: 'query_database', invoke: vi.fn(async () => '[{"count":3}]') }],
+    overviewTools: [
+      { name: 'ask_guard', invoke: vi.fn(async () => 'No warnings.') },
+      { name: 'suggest_reviewer', invoke: vi.fn(async () => 'Suggested @ana.') },
+    ],
+  }
+}
+
 function teamOptions(overrides = {}) {
   return {
     trigger: trigger(),
@@ -66,13 +80,14 @@ function teamOptions(overrides = {}) {
     changes: null,
     rootPath: '/tmp/wt-pr-7',
     diffBaseSha: 'merge000',
+    toolkit: toolkit(),
     logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
     ...overrides,
   }
 }
 
 function passOf(call) {
-  return call[0].task.match(/^## Your task: the (\w+)/)[1]
+  return call[0].task.match(/## Your task: the (\w+)/)[1]
 }
 
 function runPasses() {
@@ -87,12 +102,18 @@ function agentResult(output, wrappedUp = false) {
   return { output, wrappedUp }
 }
 
+function answerFor(lens, output) {
+  return lens === 'overview' ? { ...finderAnswer(), overview: output } : finderAnswer(output)
+}
+
 function respondByLens(outputs) {
   mockRunReviewAgent.mockImplementation(async options => {
-    const output = outputs[passOf([options])]
+    const lens = passOf([options])
+    const output = outputs[lens]
+    options.onAnswerStart()
     if (output instanceof Error) throw output
-    if (typeof output === 'function') return agentResult(await output(options))
-    return agentResult(output ?? { findings: [], note: `${passOf([options])} ok` })
+    if (typeof output === 'function') return agentResult(answerFor(lens, await output(options)))
+    return agentResult(answerFor(lens, output ?? { findings: [], note: `${lens} ok` }))
   })
 }
 
@@ -103,7 +124,6 @@ function readDiff(options, path) {
 describe('runReviewTeam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockBuildDataTools.mockResolvedValue([{ name: 'query_database' }])
     mockBuildDiffTools.mockImplementation(({ inlinedPaths }) => {
       const reviewedPaths = new Set(inlinedPaths)
       return {
@@ -164,7 +184,7 @@ describe('runReviewTeam', () => {
     expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'spec'])
   })
 
-  it('hands every pass the same shared context followed by its own task and prompt', async () => {
+  it('hands every pass the same shared context followed by its own role and task', async () => {
     await runReviewTeam(
       teamOptions({
         standards: {
@@ -175,52 +195,99 @@ describe('runReviewTeam', () => {
     )
 
     const calls = mockRunReviewAgent.mock.calls.map(([options]) => options)
-    for (const options of calls) expect(options.sharedContext).toBe(SHARED_CONTEXT)
+    for (const options of calls) {
+      expect(options.sharedContext).toBe(SHARED_CONTEXT)
+      expect(options.repoFullName).toBe('acme-io/app')
+    }
     expect(new Set(calls.map(options => options.task)).size).toBe(4)
     expect(callFor('overview')).toEqual(
       expect.objectContaining({
         name: 'Soporti Review Overview',
-        instructions: expect.stringMatching(/You are the overview agent/),
-        outputType: 'overview-schema',
+        task: expect.stringMatching(/^# Your role: the overview agent\n/),
       })
     )
     expect(callFor('standards')).toEqual(
       expect.objectContaining({
         name: 'Soporti Review Finder (standards)',
-        instructions: expect.stringMatching(/You are one of the finder passes/),
-        task: expect.stringMatching(/Quote the rule and the document path/),
-        outputType: 'finder-schema',
+        task: expect.stringMatching(/^# Your role: a finder pass\n[\s\S]*Quote the rule and the document path/),
       })
     )
-    expect(callFor('correctness').instructions).toBe(callFor('standards').instructions)
   })
 
-  it('gives the repo and diff tools to every pass, the data tools only to correctness and spec, and its own tools only to the overview', async () => {
+  it('lists the same tools for every pass, and runs the data tools only for correctness and spec and the guard and reviewer tools only for the overview', async () => {
     const story = { name: 'Totals', story_type: 'bug', state: 'Done', description: 'd', tasks: [] }
-
-    await runReviewTeam(
-      teamOptions({
-        standards: {
-          documents: [{ path: 'CLAUDE.md', content: 'x', truncated: false, modified: false }],
-          notInlined: [],
-        },
-        spec: { configured: true, stories: [{ id: 1, story }] },
-        overviewTools: [{ name: 'ask_guard' }, { name: 'suggest_reviewer' }],
-      })
-    )
-
-    const toolsOf = lens => callFor(lens).tools.map(tool => tool.name)
-    expect(toolsOf('overview')).toEqual(['get_file_contents', 'get_file_diff', 'ask_guard', 'suggest_reviewer'])
-    expect(toolsOf('correctness')).toEqual(['get_file_contents', 'get_file_diff', 'query_database'])
-    expect(toolsOf('security')).toEqual(['get_file_contents', 'get_file_diff'])
-    expect(toolsOf('standards')).toEqual(['get_file_contents', 'get_file_diff'])
-    expect(toolsOf('spec')).toEqual(['get_file_contents', 'get_file_diff', 'query_database'])
-    expect(callFor('overview').tools[0]).toEqual({
-      name: 'get_file_contents',
-      repoFullName: 'acme-io/app',
-      rootPath: '/tmp/wt-pr-7',
+    const options = teamOptions({
+      standards: {
+        documents: [{ path: 'CLAUDE.md', content: 'x', truncated: false, modified: false }],
+        notInlined: [],
+      },
+      spec: { configured: true, stories: [{ id: 1, story }] },
     })
-    expect(mockBuildDataTools).toHaveBeenCalledTimes(1)
+
+    await runReviewTeam(options)
+
+    const toolOf = (lens, name) => callFor(lens).tools.find(tool => tool.name === name)
+    for (const lens of ['overview', 'correctness', 'security', 'standards', 'spec']) {
+      expect(callFor(lens).tools.map(tool => tool.name)).toEqual([
+        'get_file_contents',
+        'get_file_diff',
+        'query_database',
+        'ask_guard',
+        'suggest_reviewer',
+      ])
+    }
+    for (const lens of ['correctness', 'spec']) {
+      expect(await toolOf(lens, 'query_database').invoke({}, '{}')).toBe('[{"count":3}]')
+      expect(await toolOf(lens, 'suggest_reviewer').invoke({}, '{}')).toMatch(/^suggest_reviewer is not available/)
+    }
+    for (const lens of ['overview', 'security', 'standards']) {
+      expect(await toolOf(lens, 'query_database').invoke({}, '{}')).toMatch(/^query_database is not available/)
+    }
+    expect(await toolOf('overview', 'ask_guard').invoke({}, '{}')).toBe('No warnings.')
+    expect(await toolOf('security', 'ask_guard').invoke({}, '{}')).toMatch(/^ask_guard is not available/)
+    expect(options.toolkit.dataTools[0].invoke).toHaveBeenCalledTimes(2)
+    expect(options.toolkit.overviewTools[0].invoke).toHaveBeenCalledTimes(1)
+    expect(options.toolkit.overviewTools[1].invoke).not.toHaveBeenCalled()
+  })
+
+  it('starts the finders only once the overview agent starts answering, so they read the prompt it cached', async () => {
+    let overviewRun = null
+    mockRunReviewAgent.mockImplementation(options => {
+      if (passOf([options]) !== 'overview') return Promise.resolve(agentResult(finderAnswer()))
+
+      return new Promise(resolve => {
+        overviewRun = { options, finish: () => resolve(agentResult(overviewAnswer())) }
+      })
+    })
+
+    const reviewing = runReviewTeam(teamOptions())
+    await vi.waitFor(() => expect(overviewRun).not.toBeNull())
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(runPasses()).toEqual(['overview'])
+
+    overviewRun.options.onAnswerStart()
+    await vi.waitFor(() => expect(runPasses()).toEqual(['overview', 'correctness', 'security']))
+    overviewRun.finish()
+
+    expect((await reviewing).overview).toEqual(overviewOutput())
+  })
+
+  it('reports the overview pass as failed when the overview agent answers without an overview', async () => {
+    const options = teamOptions()
+    mockRunReviewAgent.mockImplementation(async agentOptions => {
+      agentOptions.onAnswerStart()
+      if (passOf([agentOptions]) === 'correctness') return agentResult(finderAnswer({ findings: [finding()] }))
+      return agentResult(finderAnswer())
+    })
+
+    const team = await runReviewTeam(options)
+
+    expect(team.overview).toBeNull()
+    expect(team.passes[0]).toEqual({ lens: 'overview', status: 'failed', wrappedUp: false, note: null })
+    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness' }])
+    expect(options.logger.warn).toHaveBeenCalledWith(
+      '[review] The overview pass failed on acme-io/app#7 (The overview agent returned no overview.); continuing without it'
+    )
   })
 
   it('builds fresh diff tools for every pass on the reviewed checkout', async () => {
@@ -272,7 +339,7 @@ describe('runReviewTeam', () => {
 
     const shards = mockRunReviewAgent.mock.calls
       .map(([options]) => options.task)
-      .filter(task => task.startsWith('## Your task: the correctness pass'))
+      .filter(task => task.includes('## Your task: the correctness pass'))
     expect(shards).toHaveLength(3)
     expect(shards[0]).toContain('you are shard 1 of 3. Your focus files:\n\n- src/a.js\n\n')
     expect(shards[1]).toContain('you are shard 2 of 3. Your focus files:\n\n- src/b.js\n- src/c.js\n\n')
@@ -318,14 +385,17 @@ describe('runReviewTeam', () => {
 
   it('runs at most 4 passes at once', async () => {
     const pending = []
-    mockRunReviewAgent.mockImplementation(() => new Promise(resolve => pending.push(resolve)))
+    mockRunReviewAgent.mockImplementation(options => {
+      options.onAnswerStart()
+      return new Promise(resolve => pending.push(resolve))
+    })
     const files = Array.from({ length: 6 }, (_, index) => file(`src/module-${index}.js`, 1000))
 
     const reviewing = runReviewTeam(teamOptions({ files }))
     await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(4))
-    pending.splice(0).forEach(resolve => resolve(agentResult({ findings: [], note: '' })))
+    pending.splice(0).forEach(resolve => resolve(agentResult(finderAnswer())))
     await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(6))
-    pending.splice(0).forEach(resolve => resolve(agentResult({ findings: [], note: '' })))
+    pending.splice(0).forEach(resolve => resolve(agentResult(finderAnswer())))
 
     expect((await reviewing).passes).toHaveLength(6)
   })
@@ -354,11 +424,11 @@ describe('runReviewTeam', () => {
   it('keeps the findings and the files read by a pass that wrapped up at the turn limit, and flags it', async () => {
     const options = teamOptions()
     mockRunReviewAgent.mockImplementation(async agentOptions => {
-      if (passOf([agentOptions]) === 'overview') return agentResult(overviewOutput())
-      if (passOf([agentOptions]) === 'security') return agentResult({ findings: [], note: 'No holes.' })
+      if (passOf([agentOptions]) === 'overview') return agentResult(overviewAnswer())
+      if (passOf([agentOptions]) === 'security') return agentResult(finderAnswer({ note: 'No holes.' }))
 
       await readDiff(agentOptions, 'src/totals.js')
-      return agentResult({ findings: [finding()], note: 'Stopped early.' }, true)
+      return agentResult(finderAnswer({ findings: [finding()], note: 'Stopped early.' }), true)
     })
 
     const team = await runReviewTeam(options)
@@ -380,7 +450,7 @@ describe('runReviewTeam', () => {
     const options = teamOptions({ files: [file('src/a.js', 1000), file('src/b.js', 1000)] })
     mockRunReviewAgent.mockImplementation(async ({ task }) => {
       if (task.includes('shard 2 of 2')) throw new Error('model unavailable')
-      return agentResult(task.includes('the overview') ? overviewOutput() : { findings: [], note: '' })
+      return agentResult(task.includes('the overview') ? overviewAnswer() : finderAnswer())
     })
 
     const team = await runReviewTeam(options)

@@ -1,10 +1,10 @@
-import { z } from 'zod'
 import config from '../config.js'
 import { AGENT_CHANNEL_PR_REVIEW_VERIFY, REVIEW_BLOCKING_SEVERITIES, REVIEW_SEVERITIES } from '../constants.js'
-import { buildDiffTools, buildRepoTools, runReviewAgent } from './agent.js'
+import { buildDiffTools, runReviewAgent } from './agent.js'
+import { selectPassTools } from './pass-tools.js'
 import { fenced, inline } from './context.js'
-import { buildVerifierInstructions, buildVerifierTask } from './prompt.js'
-import { mapWithConcurrency } from './concurrency.js'
+import { buildVerifierTask } from './prompt.js'
+import { mapWithLeader } from './concurrency.js'
 import { redactSecrets } from './output-guard.js'
 
 const VERIFIED_SEVERITIES = new Set(['critical', 'major', 'minor'])
@@ -21,19 +21,6 @@ const MAX_VERIFIER_TURNS = 15
 const MAX_PARALLEL_VERIFICATIONS = 4
 const VERIFICATION_TIMEOUT_MS = 5 * 60_000
 
-const verificationSchema = z.object({
-  verdicts: z.array(
-    z.object({
-      id: z.string(),
-      verdict: z.enum(['confirmed', 'downgraded', 'refuted', 'pre_existing', 'duplicate']),
-      severity: z.enum(REVIEW_SEVERITIES),
-      duplicateOf: z.string().nullable(),
-      suggestionValid: z.boolean(),
-      evidence: z.string(),
-    })
-  ),
-})
-
 export async function verifyFindings(candidates, { logger = console, ...options }) {
   const scope = { ...options, logger }
   const nits = candidates.filter(finding => !VERIFIED_SEVERITIES.has(finding.severity))
@@ -43,10 +30,10 @@ export async function verifyFindings(candidates, { logger = console, ...options 
   const clusters = clusterEntries(entries).sort(compareClusters)
   const skipped = skipOverflow(clusters.slice(MAX_VERIFIED_CLUSTERS).flat(), logger)
 
-  const verified = await mapWithConcurrency(
+  const verified = await mapWithLeader(
     clusters.slice(0, MAX_VERIFIED_CLUSTERS),
     MAX_PARALLEL_VERIFICATIONS,
-    cluster => verifyCluster(cluster, scope)
+    (cluster, onAnswerStart) => verifyCluster(cluster, scope, onAnswerStart)
   )
   const outcomes = [...verified.flat(), ...skipped]
   const countOutcome = outcome => outcomes.filter(result => result.outcome === outcome).length
@@ -126,11 +113,11 @@ function mostSevereRank(cluster) {
   return Math.min(...cluster.map(({ finding }) => REVIEW_SEVERITIES.indexOf(finding.severity)))
 }
 
-async function verifyCluster(cluster, scope) {
+async function verifyCluster(cluster, scope, onAnswerStart) {
   scope.signal?.throwIfAborted()
 
   try {
-    const { output } = await runVerifier(cluster, scope)
+    const { output } = await runVerifier(cluster, scope, onAnswerStart)
     return applyVerdicts(cluster, output.verdicts, scope.logger)
   } catch (err) {
     if (scope.signal?.aborted) throw err
@@ -142,24 +129,22 @@ async function verifyCluster(cluster, scope) {
   }
 }
 
-async function runVerifier(
-  cluster,
-  { trigger, files, sharedContext, changes = null, rootPath = null, diffBaseSha = null, signal, logger }
-) {
+async function runVerifier(cluster, scope, onAnswerStart) {
+  const { trigger, files, sharedContext, changes = null, rootPath = null, diffBaseSha = null, toolkit } = scope
   const diff = buildDiffTools({ files, changes, rootPath, diffBaseSha })
 
   return runReviewAgent({
     name: 'Soporti Review Verifier',
-    instructions: buildVerifierInstructions(trigger.repoFullName),
-    tools: [...buildRepoTools(trigger.repoFullName, rootPath), ...diff.tools],
-    outputType: verificationSchema,
+    repoFullName: trigger.repoFullName,
+    tools: selectPassTools(toolkit, diff.tools),
     sharedContext,
     task: buildVerifierTask(cluster.map(renderEntry)),
     channel: AGENT_CHANNEL_PR_REVIEW_VERIFY,
     subject: `${trigger.repoFullName}#${trigger.prNumber}`,
     maxTurns: Math.min(MAX_VERIFIER_TURNS, config.review.maxTurns),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(VERIFICATION_TIMEOUT_MS)].filter(Boolean)),
-    logger,
+    signal: AbortSignal.any([scope.signal, AbortSignal.timeout(VERIFICATION_TIMEOUT_MS)].filter(Boolean)),
+    onAnswerStart,
+    logger: scope.logger,
   })
 }
 
