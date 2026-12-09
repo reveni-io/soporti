@@ -54,6 +54,10 @@ vi.mock('../notion/client.js', () => ({
   isConfigured: vi.fn(async () => true),
 }))
 
+vi.mock('../notion/search.js', () => ({
+  searchNotion: vi.fn(),
+}))
+
 vi.mock('../postgres/client.js', () => ({
   listDatabases: vi.fn(),
   listSchemas: vi.fn(),
@@ -1244,22 +1248,22 @@ describe('tool execute functions', () => {
   })
 
   it('searchNotionPagesTool.execute searches Notion from the given cursor and returns JSON', async () => {
-    const notion = await import('../notion/client.js')
-    notion.searchPages.mockResolvedValue({
-      results: [{ id: 'page-1', title: 'Test page' }],
+    const { searchNotion } = await import('../notion/search.js')
+    searchNotion.mockResolvedValue({
+      results: [{ id: 'page-1', title: 'Test page', snippet: 'refund policy' }],
       truncated: true,
-      nextCursor: 'cursor-2',
+      nextCursor: '20',
     })
 
-    const result = await searchNotionPagesTool.execute({ query: 'docs', cursor: 'cursor-1' })
+    const result = await searchNotionPagesTool.execute({ query: 'refund', cursor: null })
 
     expect(JSON.parse(result)).toEqual({
-      results: [{ id: 'page-1', title: 'Test page' }],
+      results: [{ id: 'page-1', title: 'Test page', snippet: 'refund policy' }],
       truncated: true,
-      nextCursor: 'cursor-2',
+      nextCursor: '20',
     })
-    expect(notion.searchPages).toHaveBeenCalledTimes(1)
-    expect(notion.searchPages).toHaveBeenCalledWith('docs', 'cursor-1')
+    expect(searchNotion).toHaveBeenCalledTimes(1)
+    expect(searchNotion).toHaveBeenCalledWith('refund', null)
   })
 
   it('getNotionPageTool.execute reads the page or database from the given cursor and returns JSON', async () => {

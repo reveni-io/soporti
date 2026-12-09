@@ -19,6 +19,12 @@ const bytea = customType({
   },
 })
 
+const tsvector = customType({
+  dataType() {
+    return 'tsvector'
+  },
+})
+
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   googleId: text('google_id').unique(),
@@ -715,3 +721,18 @@ export const voiceAvatars = pgTable('voice_avatars', {
   sha256: text('sha256').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const notionPages = pgTable(
+  'notion_pages',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    url: text('url').notNull(),
+    content: text('content').notNull(),
+    lastEditedAt: timestamp('last_edited_at', { withTimezone: true }).notNull(),
+    unreadBlocks: integer('unread_blocks').notNull().default(0),
+    search: tsvector('search').notNull(),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+  },
+  table => [index('notion_pages_search_idx').using('gin', table.search)]
+)

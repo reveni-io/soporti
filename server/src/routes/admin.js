@@ -22,6 +22,7 @@ import {
 } from '../auth/google-settings.js'
 import { getDriveCredentials, setDriveCredentials } from '../google-drive/settings.js'
 import { getNotionToken, setNotionToken } from '../notion/settings.js'
+import { getNotionIndexStatus, resetNotionIndex } from '../notion/index-sync.js'
 import {
   getShortcutToken,
   getShortcutWritesEnabled,
@@ -1040,8 +1041,8 @@ router.put('/config/google-drive/credentials', async (req, res) => {
 
 router.get('/config/notion', async (_req, res) => {
   try {
-    const token = await getNotionToken()
-    res.json({ tokenConfigured: Boolean(token) })
+    const [token, index] = await Promise.all([getNotionToken(), getNotionIndexStatus()])
+    res.json({ tokenConfigured: Boolean(token), index })
   } catch (err) {
     console.error('Admin get notion config error:', err)
     res.status(500).json({ error: 'Failed to read the Notion settings.' })
@@ -1060,6 +1061,7 @@ router.put('/config/notion/token', async (req, res) => {
   }
 
   try {
+    await resetNotionIndex({ purge: trimmed.length === 0 })
     await setNotionToken(trimmed)
     res.json({ tokenConfigured: trimmed.length > 0 })
   } catch (err) {

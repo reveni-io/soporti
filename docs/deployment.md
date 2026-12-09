@@ -451,6 +451,13 @@ To avoid diagnosing the whole historical backlog on first activation, archived t
   replicas multiplies the effective limits and breaks the review queue's
   in-memory dedup. Run a single server instance unless you know what you are
   doing.
-- **Conversations** are purged 14 days after last use; the app DB stays small.
+- **Conversations** are purged 14 days after last use.
+- **Notion search index**: with a Notion token configured, the server copies the
+  text of every page shared with the integration into the app DB
+  (`notion_pages`), refreshes it every 15 minutes and sweeps it fully every
+  24 hours. The first run indexes everything at about 2.5 requests per second,
+  sharing Notion's rate limit with the assistant (roughly 1–2 hours for 10,000
+  pages), so deploy it outside working hours. Only the instance that holds the
+  leader lock runs it. Removing the token empties the index.
 - The **Slack bot** uses Socket Mode: no public URL needed, works from behind
   NAT, and reconnects when credentials are saved in `/admin`.

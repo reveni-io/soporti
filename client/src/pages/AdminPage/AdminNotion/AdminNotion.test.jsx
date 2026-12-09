@@ -7,8 +7,10 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-function mockGet({ tokenConfigured = false } = {}) {
-  return { ok: true, status: 200, json: async () => ({ tokenConfigured }) }
+const EMPTY_INDEX = { pages: 0, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
+
+function mockGet({ tokenConfigured = false, index = EMPTY_INDEX } = {}) {
+  return { ok: true, status: 200, json: async () => ({ tokenConfigured, index }) }
 }
 
 describe('AdminNotion', () => {
@@ -28,6 +30,7 @@ describe('AdminNotion', () => {
 
     expect(await screen.findByText('not configured')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Search index')).not.toBeInTheDocument()
   })
 
   it('saves a new token and clears the input (write-only)', async () => {
@@ -86,6 +89,35 @@ describe('AdminNotion', () => {
     await user.click(screen.getByRole('button', { name: /save token/i }))
 
     expect(await screen.findByText('That does not look like a valid Notion token.')).toBeInTheDocument()
+  })
+
+  it('shows the search index and the pages with sub-pages the integration cannot read', async () => {
+    const index = {
+      pages: 1250,
+      syncing: true,
+      lastSyncAt: '2026-12-09T12:00:00.000Z',
+      lastError: null,
+      unread: [{ title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+    }
+    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByText('1250')).toBeInTheDocument()
+    expect(screen.getByText(/indexing now/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Reveni' })).toHaveAttribute('href', 'https://app.notion.com/p/root')
+    expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
+  })
+
+  it('shows why the last refresh failed', async () => {
+    const index = { ...EMPTY_INDEX, lastError: 'Notion API POST /search failed (401)' }
+    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
+
+    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
+
+    expect(
+      await screen.findByText(/the last refresh failed: notion api post \/search failed \(401\)/i)
+    ).toBeInTheDocument()
   })
 
   it('logs out on a 401', async () => {

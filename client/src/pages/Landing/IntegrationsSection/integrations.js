@@ -19,7 +19,12 @@ export const INTEGRATIONS = [
     ring: 'inner',
     desc: 'Checks firing alarms, ECS deploys and crashed tasks, and any CloudWatch metric, account by account. Read-only.',
   },
-  { id: 'notion', name: 'Notion', ring: 'inner', desc: 'Reads the pages and databases shared with it.' },
+  {
+    id: 'notion',
+    name: 'Notion',
+    ring: 'inner',
+    desc: 'Finds the shared pages by what they say, not just their titles, and reads them.',
+  },
   { id: 'shopify', name: 'Shopify', ring: 'inner', desc: 'Looks up orders, products and webhooks, store by store.' },
   {
     id: 'google-drive',
