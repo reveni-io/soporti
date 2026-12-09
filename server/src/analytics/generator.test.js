@@ -251,14 +251,22 @@ describe('countActiveGenerations', () => {
 })
 
 describe('recoverInterruptedGenerations', () => {
-  it('fails the cards a restart interrupted', async () => {
+  it('fails the cards a restart interrupted, sparing the ones this process is still generating', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    let finish
+    generateChart.mockImplementation(() => new Promise(resolve => (finish = resolve)))
     failInterruptedCards.mockResolvedValue(2)
+    startGeneration(CARD, 7)
 
     expect(await recoverInterruptedGenerations()).toBe(2)
     expect(failInterruptedCards).toHaveBeenCalledTimes(1)
-    expect(failInterruptedCards).toHaveBeenCalledWith('The chart generation was interrupted by a restart. Try again.')
+    expect(failInterruptedCards).toHaveBeenCalledWith('The chart generation was interrupted by a restart. Try again.', [
+      CARD_ID,
+    ])
     expect(consoleLog).toHaveBeenCalledTimes(1)
+
+    finish(SUBMISSION)
+    await settle()
     consoleLog.mockRestore()
   })
 

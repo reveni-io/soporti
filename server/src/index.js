@@ -39,6 +39,7 @@ import { setupReviewWebhook } from './review/index.js'
 import { pool } from './repo-pool/index.js'
 import { shutdown as shutdownPostgres, isConfigured as isPostgresConfigured } from './postgres/client.js'
 import { runMigrations, shutdown as shutdownDb } from './db/index.js'
+import { runAsLeader } from './db/leader-lock.js'
 import { countAdmins } from './db/users.js'
 import { announceSetupCode } from './auth/setup-code.js'
 import { getGithubToken, getWebhookSecret } from './github/settings.js'
@@ -119,24 +120,6 @@ app.listen(config.port, async () => {
   }
 
   try {
-    await recoverInterruptedDrafts()
-  } catch (err) {
-    console.error('Failed to recover interrupted storyboard drafts:', err.message)
-  }
-
-  try {
-    await startVideoRunner()
-  } catch (err) {
-    console.error('Failed to start the video runner:', err.message)
-  }
-
-  try {
-    await recoverInterruptedGenerations()
-  } catch (err) {
-    console.error('Failed to recover interrupted chart generations:', err.message)
-  }
-
-  try {
     console.log(`PostgreSQL: ${(await isPostgresConfigured()) ? 'configured' : 'not configured'}`)
     if ((await countAdmins()) === 0) {
       console.log('[auth] No admin account exists yet. Open /admin in the web app to create one.')
@@ -160,6 +143,28 @@ app.listen(config.port, async () => {
     console.error('Failed to check for an admin account:', err.message)
   }
 
+  runAsLeader({ onAcquired: startBackgroundWork, onLost: shutdown })
+})
+
+async function startBackgroundWork() {
+  try {
+    await recoverInterruptedDrafts()
+  } catch (err) {
+    console.error('Failed to recover interrupted storyboard drafts:', err.message)
+  }
+
+  try {
+    await startVideoRunner()
+  } catch (err) {
+    console.error('Failed to start the video runner:', err.message)
+  }
+
+  try {
+    await recoverInterruptedGenerations()
+  } catch (err) {
+    console.error('Failed to recover interrupted chart generations:', err.message)
+  }
+
   try {
     await startSlackBot(conversationStore)
   } catch (err) {
@@ -168,7 +173,7 @@ app.listen(config.port, async () => {
 
   startSchedulePoller(conversationStore)
   startImageRetention()
-})
+}
 
 async function shutdown() {
   stopVideoRunner()

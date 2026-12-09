@@ -405,11 +405,14 @@ describe('deleteCard', () => {
 })
 
 describe('failInterruptedCards', () => {
-  it('fails every generating card and counts them', async () => {
+  it('fails every generating card except the active ones and counts them', async () => {
     queue = [[{ id: CARD_ID }, { id: OTHER_ID }]]
 
-    expect(await failInterruptedCards('Interrupted.')).toBe(2)
-    expect(render(calls[0].steps.where)).toEqual({ sql: '"analytics_cards"."status" = $1', params: ['generating'] })
+    expect(await failInterruptedCards('Interrupted.', ['active'])).toBe(2)
+    expect(render(calls[0].steps.where)).toEqual({
+      sql: '("analytics_cards"."status" = $1 and "analytics_cards"."id" not in ($2))',
+      params: ['generating', 'active'],
+    })
     expect(calls[0].steps.set).toEqual({
       status: 'failed',
       step: null,

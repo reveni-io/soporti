@@ -327,14 +327,22 @@ describe('cancelStoryboardDraft', () => {
 })
 
 describe('recoverInterruptedDrafts', () => {
-  it('fails the drafts a restart interrupted', async () => {
+  it('fails the drafts a restart interrupted, sparing the ones this process is still drafting', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    let finish
+    getVideo.mockImplementation(() => new Promise(resolve => (finish = resolve)))
     failInterruptedStoryboards.mockResolvedValue(2)
+    startStoryboardDraft(VIDEO_ID, 7)
 
     expect(await recoverInterruptedDrafts()).toBe(2)
     expect(failInterruptedStoryboards).toHaveBeenCalledTimes(1)
-    expect(failInterruptedStoryboards).toHaveBeenCalledWith('The storyboard was interrupted by a restart. Try again.')
+    expect(failInterruptedStoryboards).toHaveBeenCalledWith('The storyboard was interrupted by a restart. Try again.', [
+      VIDEO_ID,
+    ])
     expect(consoleLog).toHaveBeenCalledTimes(1)
+
+    finish(null)
+    await new Promise(resolve => setTimeout(resolve, 0))
     consoleLog.mockRestore()
   })
 

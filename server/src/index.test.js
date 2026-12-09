@@ -40,6 +40,10 @@ vi.mock('./db/index.js', () => ({
   shutdown: vi.fn(),
 }))
 
+vi.mock('./db/leader-lock.js', () => ({
+  runAsLeader: vi.fn(({ onAcquired }) => onAcquired()),
+}))
+
 vi.mock('./db/users.js', () => ({
   countAdmins: vi.fn().mockResolvedValue(1),
 }))
@@ -209,6 +213,13 @@ app.use((_req, res) => {
 
 describe('index.js app setup', () => {
   describe('boot', () => {
+    it('leaves the background work to the process that holds the leader lock', async () => {
+      const { runAsLeader } = await import('./db/leader-lock.js')
+
+      await vi.waitFor(() => expect(runAsLeader).toHaveBeenCalledTimes(1))
+      expect(runAsLeader).toHaveBeenCalledWith({ onAcquired: expect.any(Function), onLost: expect.any(Function) })
+    })
+
     it('fails the storyboard drafts a restart interrupted', async () => {
       const { recoverInterruptedDrafts } = await import('./video/storyboard.js')
 

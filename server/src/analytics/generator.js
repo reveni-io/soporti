@@ -78,7 +78,7 @@ export function countActiveGenerations(userId) {
 }
 
 export async function recoverInterruptedGenerations() {
-  const count = await failInterruptedCards(INTERRUPTED_ERROR)
+  const count = await failInterruptedCards(INTERRUPTED_ERROR, [...activeGenerations.keys()])
   if (count > 0) console.log(`${LOG_PREFIX} Marked ${count} chart generation(s) interrupted by the restart as failed.`)
 
   return count

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, notInArray } from 'drizzle-orm'
 
 let queue = []
 let calls = []
@@ -193,11 +193,11 @@ describe('failStoryboard', () => {
 })
 
 describe('failInterruptedStoryboards', () => {
-  it('moves every drafting video to the storyboard stage and counts them', async () => {
+  it('moves every drafting video but the active ones to the storyboard stage and counts them', async () => {
     queue = [[{ id: VIDEO_ID }, { id: 'other' }]]
 
-    expect(await failInterruptedStoryboards('Interrupted.')).toBe(2)
-    expect(calls[0].steps.where).toEqual(eq(videos.stage, 'drafting'))
+    expect(await failInterruptedStoryboards('Interrupted.', ['active'])).toBe(2)
+    expect(calls[0].steps.where).toEqual(and(eq(videos.stage, 'drafting'), notInArray(videos.id, ['active'])))
     expect(calls[0].steps.set).toMatchObject({ stage: 'storyboard', storyboardError: 'Interrupted.' })
   })
 })

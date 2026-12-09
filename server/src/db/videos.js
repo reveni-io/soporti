@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, notInArray } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoMessages, videos } from './schema.js'
 import { VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER, VIDEO_STAGE_DRAFTING, VIDEO_STAGE_STORYBOARD } from '../constants.js'
@@ -102,11 +102,11 @@ export async function failStoryboard(id, userId, error) {
   return Boolean(failed)
 }
 
-export async function failInterruptedStoryboards(error) {
+export async function failInterruptedStoryboards(error, activeIds) {
   const failed = await getDb()
     .update(videos)
     .set({ stage: VIDEO_STAGE_STORYBOARD, storyboardError: error, updatedAt: new Date() })
-    .where(eq(videos.stage, VIDEO_STAGE_DRAFTING))
+    .where(and(eq(videos.stage, VIDEO_STAGE_DRAFTING), notInArray(videos.id, activeIds)))
     .returning({ id: videos.id })
 
   return failed.length
