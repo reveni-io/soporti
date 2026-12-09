@@ -7,7 +7,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-const EMPTY_INDEX = { pages: 0, rows: 0, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
+const EMPTY_INDEX = { pages: 0, rows: 0, syncing: false, lastSyncAt: null, lastError: null }
 
 function mockGet({ tokenConfigured = false, index = EMPTY_INDEX } = {}) {
   return { ok: true, status: 200, json: async () => ({ tokenConfigured, index }) }
@@ -91,14 +91,13 @@ describe('AdminNotion', () => {
     expect(await screen.findByText('That does not look like a valid Notion token.')).toBeInTheDocument()
   })
 
-  it('shows the search index and the pages with sub-pages the integration cannot read, closed', async () => {
+  it('shows the search index and how to add pages to it', async () => {
     const index = {
       pages: 1250,
       rows: 340,
       syncing: true,
       lastSyncAt: '2026-12-09T12:00:00.000Z',
       lastError: null,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2, blocks: [] }],
     }
     global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
 
@@ -107,58 +106,8 @@ describe('AdminNotion', () => {
     expect(await screen.findByText('1250')).toBeInTheDocument()
     expect(screen.getByText('Database rows').nextSibling).toHaveTextContent('340')
     expect(screen.getByText(/indexing now/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /reveni\s*2 unread/i })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(/only holds what is shared with the integration/i)).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('opens a page into a link to each unread block in Notion named after its section, without asking the server again', async () => {
-    const blocks = [
-      { id: 'aa-1', url: 'https://app.notion.com/p/root#aa1', section: 'Q4 plan' },
-      { id: 'bb-2', url: 'https://app.notion.com/p/root#bb2', section: 'Logistics' },
-      { id: 'cc-3', url: 'https://app.notion.com/p/root#cc3', section: 'Logistics' },
-      { id: 'dd-4', url: 'https://app.notion.com/p/root#dd4', section: null },
-    ]
-    const index = {
-      ...EMPTY_INDEX,
-      pages: 3,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 4, blocks }],
-    }
-    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
-    const user = userEvent.setup()
-
-    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
-
-    const toggle = await screen.findByRole('button', { name: /reveni/i })
-    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
-
-    await user.click(toggle)
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['After Q4 plan', 'https://app.notion.com/p/root#aa1'],
-      ['After Logistics (1)', 'https://app.notion.com/p/root#bb2'],
-      ['After Logistics (2)', 'https://app.notion.com/p/root#cc3'],
-      ['Untitled block', 'https://app.notion.com/p/root#dd4'],
-    ])
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-
-    await user.click(toggle)
-    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
-  })
-
-  it('says the blocks of a page come with the next refresh when they are not listed yet', async () => {
-    const index = {
-      ...EMPTY_INDEX,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2, blocks: [] }],
-    }
-    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
-    const user = userEvent.setup()
-
-    render(<AdminNotion token="tok" onLogout={vi.fn()} />)
-
-    await user.click(await screen.findByRole('button', { name: /reveni/i }))
-
-    expect(screen.getByText('Listed after the next refresh.')).toBeInTheDocument()
   })
 
   it('shows the error in the search index section and keeps the rest of the page when the index cannot be read', async () => {

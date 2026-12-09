@@ -330,6 +330,13 @@
       "when": 1796838577131,
       "tag": "0046_notion_unread_block_list",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796841773114,
+      "tag": "0047_notion_drop_unread_blocks",
+      "breakpoints": true
     }
   ]
 }

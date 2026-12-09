@@ -1036,7 +1036,7 @@ describe('PUT /api/admin/config/google-drive/credentials', () => {
 })
 
 describe('GET /api/admin/config/notion', () => {
-  const index = { pages: 3, syncing: false, lastSyncAt: null, lastError: null, unread: [] }
+  const index = { pages: 3, syncing: false, lastSyncAt: null, lastError: null }
 
   beforeEach(() => {
     getNotionIndexStatus.mockResolvedValue(index)
