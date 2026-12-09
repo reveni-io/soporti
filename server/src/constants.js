@@ -95,6 +95,8 @@ export const SUBAGENT_TOOL_PREFIX = 'ask_'
 export const SLACK_POST_TOOL_NAME = 'post_slack_message'
 export const GMAIL_DRAFT_TOOL_NAME = 'create_gmail_draft'
 export const GMAIL_LABEL_TOOL_NAME = 'label_gmail_threads'
+export const GMAIL_SEND_TOOL_NAME = 'send_gmail_message'
+export const GMAIL_SEND_DRAFT_TOOL_NAME = 'send_gmail_draft'
 
 export const MAX_API_KEY_NAME_LENGTH = 80
 export const MAX_API_KEYS_PER_USER = 20
