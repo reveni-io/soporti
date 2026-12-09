@@ -608,24 +608,34 @@ export const listDatabaseTablesTool = defineTool({
   },
 })
 
+const MAX_DESCRIBED_TABLES = 10
+
+const DESCRIBED_TABLE_PARAM = z.object({
+  schema: z.string().optional().default('public').describe('Schema of the table (defaults to "public").'),
+  table: z.string().describe('Table name, exactly as list_database_tables lists it.'),
+})
+
 export const describeDatabaseTableTool = defineTool({
   name: 'describe_database_table',
-  description: 'Describe the columns, types, primary keys, and foreign keys of a specific database table.',
+  description: `Describe the columns, types, primary keys and foreign keys of up to ${MAX_DESCRIBED_TABLES} tables of a connected PostgreSQL database in one call. Before writing a query, pass every table it reads (the FROM table and each JOIN, subquery and CTE) together and wait for the result: the columns it lists are the only ones the query may use. Returns { tables }, one entry per table with its schema, table, columns and foreignKeys; a table that does not exist comes back with an \`error\` that names the tables whose name is similar.`,
   parameters: z.object({
     database: DATABASE_PARAM,
-    schema: z.string().optional().default('public').describe('Schema name (defaults to "public").'),
-    table: z.string().describe('Table name to describe.'),
+    tables: z
+      .array(DESCRIBED_TABLE_PARAM)
+      .min(1)
+      .max(MAX_DESCRIBED_TABLES)
+      .describe(`Every table the next query reads, at most ${MAX_DESCRIBED_TABLES}.`),
   }),
   execute: async input => {
-    const info = await postgres.describeTable(input.database, input.schema, input.table)
-    return JSON.stringify(info)
+    const tables = await postgres.describeTables(input.database, input.tables)
+    return JSON.stringify({ tables })
   },
 })
 
 export const queryDatabaseTool = defineTool({
   name: 'query_database',
   description:
-    'Execute a read-only SQL SELECT query against a connected PostgreSQL database. Only SELECT and WITH (CTE) queries are allowed. Results are capped at a configured row limit (100 by default). Always use LIMIT in your queries for efficiency. Describe each table with describe_database_table before querying it.',
+    'Execute a read-only SQL SELECT query against a connected PostgreSQL database. Only SELECT and WITH (CTE) queries are allowed. Results are capped at a configured row limit (100 by default). Always use LIMIT in your queries for efficiency. Write only tables and columns that describe_database_table returned: before the first query on a table, describe every table the query reads in one describe_database_table call and wait for its result. Never guess a column or write a placeholder one to discover the columns. When a column or table does not exist, the error lists the real ones: fix the query from that list.',
   parameters: z.object({
     database: DATABASE_PARAM,
     sql: z.string().describe('SQL SELECT query to execute.'),

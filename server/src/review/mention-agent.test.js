@@ -40,7 +40,7 @@ vi.mock('../postgres/client.js', () => ({
   isConfigured: () => false,
   listSchemas: vi.fn(),
   listTables: vi.fn(),
-  describeTable: vi.fn(),
+  describeTables: vi.fn(),
   runQuery: vi.fn(),
 }))
 vi.mock('../betterstack/client.js', () => ({

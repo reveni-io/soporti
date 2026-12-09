@@ -90,9 +90,10 @@ export function buildSubmitChartTool(ctx) {
 
 function describeTableStep(rawArguments) {
   try {
-    const { table } = JSON.parse(rawArguments || '{}')
+    const { tables } = JSON.parse(rawArguments || '{}')
+    const names = Array.isArray(tables) ? tables.map(entry => entry?.table).filter(Boolean) : []
 
-    return table ? `Reading the columns of ${table}` : UNKNOWN_TABLE_STEP
+    return names.length > 0 ? `Reading the columns of ${names.join(', ')}` : UNKNOWN_TABLE_STEP
   } catch {
     return UNKNOWN_TABLE_STEP
   }

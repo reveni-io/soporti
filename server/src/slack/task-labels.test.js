@@ -112,9 +112,22 @@ describe('describeToolCall', () => {
       title: 'Querying the database',
       details: 'billing',
     })
-    expect(describeToolCall('describe_database_table', JSON.stringify({ schema: 'public', table: 'orders' }))).toEqual({
+    expect(
+      describeToolCall(
+        'describe_database_table',
+        JSON.stringify({
+          tables: [
+            { schema: 'public', table: 'orders' },
+            { schema: 'public', table: 'customers' },
+          ],
+        })
+      )
+    ).toEqual({ title: 'Describing table', details: 'orders, customers' })
+    expect(describeToolCall('describe_database_table', JSON.stringify({ tables: [] }))).toEqual({
       title: 'Describing table',
-      details: 'orders',
+    })
+    expect(describeToolCall('describe_database_table', JSON.stringify({ tables: 'orders' }))).toEqual({
+      title: 'Describing table',
     })
     expect(
       describeToolCall('get_figma_screenshot', JSON.stringify({ file: 'https://figma.com/design/k', nodeId: '1:2' }))
