@@ -46,8 +46,6 @@ const DRAFT_METADATA_QUERY = new URLSearchParams({
   fields: 'id,message(id,threadId,payload/headers)',
 }).toString()
 const ATTACHMENT_QUERY = new URLSearchParams({ format: 'full', fields: 'id,threadId,payload' }).toString()
-const INLINE_DISPOSITION_RE = /^\s*inline\b/i
-const IMAGE_MIME_PREFIX = 'image/'
 export const MAX_LABEL_THREADS = 25
 const LABEL_CONCURRENCY = 5
 const USER_LABEL_TYPE = 'user'
@@ -176,16 +174,8 @@ function extractBody(payload) {
   return collectBodies(payload, 'text/html').map(htmlToText).join('\n\n')
 }
 
-function isInlineImage(part) {
-  const disposition = readHeaders(part.headers)['content-disposition'] || ''
-
-  return part.mimeType.startsWith(IMAGE_MIME_PREFIX) && INLINE_DISPOSITION_RE.test(disposition)
-}
-
 function toAttachmentSummary(part) {
-  const summary = { partId: part.partId, name: part.filename, mimeType: part.mimeType, size: part.body?.size ?? 0 }
-
-  return isInlineImage(part) ? { ...summary, inline: true } : summary
+  return { partId: part.partId, name: part.filename, mimeType: part.mimeType, size: part.body?.size ?? 0 }
 }
 
 function collectAttachments(part, found = []) {

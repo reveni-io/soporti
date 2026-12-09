@@ -263,11 +263,39 @@ describe('getThread', () => {
 
     expect(message.body).toBe('Plain version')
     expect(message.attachments).toEqual([
-      { partId: '1', name: 'image001.png', mimeType: 'image/png', size: 4096, inline: true },
+      { partId: '1', name: 'image001.png', mimeType: 'image/png', size: 4096 },
       { partId: '2', name: 'quote.pdf', mimeType: 'application/pdf', size: 2048 },
       { partId: '3', name: 'damage.jpg', mimeType: 'image/jpeg', size: 9000 },
     ])
     expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists every image shown inside the body with its name, type and size', async () => {
+    const parts = [
+      { partId: '0', mimeType: 'text/plain', filename: '', body: { data: encode('Here is the receipt') } },
+      {
+        partId: '1',
+        mimeType: 'image/jpeg',
+        filename: 'IMG_1150.jpeg',
+        headers: headers({ 'Content-Disposition': 'inline; filename="IMG_1150.jpeg"' }),
+        body: { attachmentId: 'att-photo', size: 2_622_591 },
+      },
+      {
+        partId: '2',
+        mimeType: 'image/jpeg',
+        filename: 'image0.jpeg',
+        headers: headers({ 'Content-Disposition': 'inline; filename="image0.jpeg"' }),
+        body: { attachmentId: 'att-photo-2', size: 370_000 },
+      },
+    ]
+    routeFetch({ '/threads/thread-1?': { id: 'thread-1', messages: [threadMessage('m1', { parts })] } })
+
+    const [message] = (await getThread(7, 'thread-1')).messages
+
+    expect(message.attachments).toEqual([
+      { partId: '1', name: 'IMG_1150.jpeg', mimeType: 'image/jpeg', size: 2_622_591 },
+      { partId: '2', name: 'image0.jpeg', mimeType: 'image/jpeg', size: 370_000 },
+    ])
   })
 
   it('falls back to the html part without its styles', async () => {

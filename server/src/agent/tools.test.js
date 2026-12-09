@@ -1651,6 +1651,9 @@ describe('buildGmailTools', () => {
     expect(thread.description).toContain('open one with read_gmail_attachment')
     expect(read.name).toBe('read_gmail_attachment')
     expect(read.description).toContain('scanned PDFs without text cannot be read')
+    expect(read.description).toContain('and no others unless the sender says they attached or sent something')
+    expect(read.description).toContain('including a photo a phone shows inside the body')
+    expect(read.description).toContain('open all its images and other attachments before you answer about it')
   })
 })
 

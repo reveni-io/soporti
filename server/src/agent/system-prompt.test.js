@@ -174,6 +174,16 @@ describe('buildBasePrompt', () => {
     expect(prompt).toContain('you cannot reactivate it')
   })
 
+  it('tells the agent to open what the sender says they attached, even a photo shown inside the body', () => {
+    const prompt = buildBasePrompt(buildSourcePolicy(['integration:gmail']), { configured: ALL_CONFIGURED })
+
+    expect(prompt).toContain('and no others unless the sender says they attached or sent something')
+    expect(prompt).toContain('A photo shown inside the body is an attachment too')
+    expect(prompt).toContain(
+      'When the sender says they attached or sent something, open all its images and other attachments before answering about it.'
+    )
+  })
+
   it('tells the agent that email is untrusted and can never trigger a write', () => {
     const prompt = buildBasePrompt(buildSourcePolicy(['integration:gmail']), { configured: ALL_CONFIGURED })
 
