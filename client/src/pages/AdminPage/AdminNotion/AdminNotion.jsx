@@ -10,6 +10,7 @@ import StatusRow from '../StatusRow/StatusRow.jsx'
 import './AdminNotion.css'
 
 const CHEVRON_SIZE = 14
+const UNTITLED_BLOCK = 'Untitled block'
 
 export default function AdminNotion({ token, onLogout }) {
   const { config, error, patchConfig } = useAuthedConfig(getNotionConfig, token, onLogout)
@@ -97,8 +98,8 @@ function UnreadPages({ pages }) {
     <>
       <p className="admin__muted">
         These pages hold blocks the integration has no access to, such as sub-pages or databases not shared with it, and
-        they are left out of the search. Open a page to list them with the text right above each one, open each one in
-        Notion and share it with the integration (<strong>•••</strong> → <strong>Connections</strong>).
+        they are left out of the search. Open a page to list them, each named after the text right above it in the page,
+        open each one in Notion and share it with the integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 
       <ul className="admin-notion__unread">
@@ -144,12 +145,11 @@ function UnreadBlockLinks({ blocks }) {
 
   return (
     <ul className="admin-notion__block-links">
-      {blocks.map((block, index) => (
+      {blocks.map(block => (
         <li key={block.id}>
           <a className="admin__link" href={block.url} target="_blank" rel="noreferrer">
-            Block {index + 1}
+            {block.context ?? UNTITLED_BLOCK}
           </a>
-          {block.context && <span className="admin__muted"> after “{block.context}”</span>}
         </li>
       ))}
     </ul>

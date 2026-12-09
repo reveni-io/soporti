@@ -51,11 +51,9 @@ async function findUnreadableBlocks(blockIds) {
 }
 
 function describeUnreadBlocks(page, markdown, blockIds) {
-  return blockIds.map(id => ({
-    id,
-    url: `${page.url}#${id.replaceAll('-', '')}`,
-    context: findBlockContext(markdown, id),
-  }))
+  return blockIds.map(id => {
+    return { id, url: `${page.url}#${id.replaceAll('-', '')}`, context: findBlockContext(markdown, id) }
+  })
 }
 
 async function readDatabaseTitle(dataSourceId) {

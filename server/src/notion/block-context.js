@@ -24,6 +24,7 @@ export function findBlockContext(markdown, blockId) {
   const lines = markdown.split('\n')
   const fragment = `#${blockId.toLowerCase().replace(DASH_RE, '')}`
   const at = lines.findIndex(line => isTagOfBlock(line, fragment))
+
   if (at < 0) return null
 
   const before = lines.slice(0, at).reverse().map(plainText).find(Boolean)

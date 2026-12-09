@@ -111,7 +111,7 @@ describe('AdminNotion', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('opens a page into a link to each unread block in Notion with the text above it, without asking the server again', async () => {
+  it('opens a page into a link to each unread block in Notion named after the text above it, without asking the server again', async () => {
     const blocks = [
       { id: 'aa-1', url: 'https://app.notion.com/p/root#aa1', context: 'Q4 plan' },
       { id: 'bb-2', url: 'https://app.notion.com/p/root#bb2', context: null },
@@ -127,18 +127,20 @@ describe('AdminNotion', () => {
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
     const toggle = await screen.findByRole('button', { name: /reveni/i })
-    expect(screen.queryByRole('link', { name: 'Block 1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Q4 plan' })).not.toBeInTheDocument()
 
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'Block 1' })).toHaveAttribute('href', 'https://app.notion.com/p/root#aa1')
-    expect(screen.getByText('after “Q4 plan”')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Block 2' })).toHaveAttribute('href', 'https://app.notion.com/p/root#bb2')
+    expect(screen.getByRole('link', { name: 'Q4 plan' })).toHaveAttribute('href', 'https://app.notion.com/p/root#aa1')
+    expect(screen.getByRole('link', { name: 'Untitled block' })).toHaveAttribute(
+      'href',
+      'https://app.notion.com/p/root#bb2'
+    )
     expect(global.fetch).toHaveBeenCalledTimes(1)
 
     await user.click(toggle)
-    expect(screen.queryByRole('link', { name: 'Block 1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Q4 plan' })).not.toBeInTheDocument()
   })
 
   it('says the blocks of a page come with the next refresh when they are not listed yet', async () => {
