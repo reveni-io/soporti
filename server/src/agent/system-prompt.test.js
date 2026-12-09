@@ -1277,8 +1277,24 @@ describe('buildRoutineRunTurn', () => {
     })
 
     expect(turn).toContain('The previous run was on Monday 2026-11-16 at 17:00 (Europe/Madrid).')
+    expect(turn).not.toContain('Unix seconds')
     expect(turn).toContain('> Two urgent tickets.\n> Both tagged.')
     expect(turn).not.toContain('first run')
+  })
+
+  it('gives the previous run in unix seconds and asks to search from it instead of a fixed window', () => {
+    const turn = buildRoutineRunTurn({
+      ...RUN,
+      previousRunAt: 'Monday 2026-11-16 at 17:00 (Europe/Madrid)',
+      previousRunSeconds: 1794844800,
+    })
+
+    expect(turn).toContain(
+      'The previous run was on Monday 2026-11-16 at 17:00 (Europe/Madrid) (Unix seconds 1794844800).'
+    )
+    expect(turn).toContain('instead of over a fixed window')
+    expect(turn).toContain('in Gmail, after:1794844800')
+    expect(turn).toContain('read every page before reporting')
   })
 
   it('mentions the previous run even when it had nothing to report', () => {

@@ -907,6 +907,15 @@ const DAY_MS = 86_400_000
 const TIME_INPUT_FORMAT =
   'ISO 8601 with an offset ("2026-11-18T09:00:00+01:00"), or a date or date-time without one, read in the user\'s time zone ("2026-11-18" is midnight there, "2026-11-18 09:00")'
 
+const GMAIL_NEXT_PAGE_NOTICE =
+  'More messages match than were returned. Call search_gmail_messages again with the same query and cursor set to nextCursor to read the next page. Until every page is read the list is partial: never report it as complete.'
+
+function withGmailNextPageNotice(result) {
+  if (!result.nextCursor) return result
+
+  return { ...result, nextPage: GMAIL_NEXT_PAGE_NOTICE }
+}
+
 export function buildGmailTools(userId, timezone = DEFAULT_TIMEZONE) {
   return [
     defineTool({
@@ -914,7 +923,7 @@ export function buildGmailTools(userId, timezone = DEFAULT_TIMEZONE) {
       description: `Search the user's own Gmail mailbox (read-only) with the same syntax as the Gmail search box. Returns the matching messages newest first, each with from, to, subject, date (in the user's time zone), Gmail's snippet, labels (UNREAD, INBOX, SENT, IMPORTANT, CATEGORY_…), its threadId and a url to cite. A snippet is only the first line or two: whenever the answer depends on what an email says, read the conversation with get_gmail_thread, passing the hit's threadId — several hits often share one thread, so read each thread once.
 Operators: from:, to:, cc:, subject:, "exact phrase", OR, -word to exclude, has:attachment, filename:pdf, in:inbox, in:sent, in:anywhere (adds spam and trash), is:unread, is:starred, label:, category:primary, larger:5M, newer_than:7d / older_than:2m (d, m or y), after:2026/11/01 and before:2026/11/15 (dates are read as midnight Pacific time; for an exact boundary in the user's zone pass Unix seconds, e.g. after:1794956400, from convert_time's epochSeconds). A bare domain matches everyone there: from:acme.com.
 Examples: \`from:acme.com newer_than:7d\` · \`subject:(invoice OR factura) has:attachment after:2026/10/01\` · \`"order 1042"\` · \`in:sent to:ana@acme.com\` · \`is:unread in:inbox\`.
-Plain words match anywhere in the message, so start with the distinctive term (a company, a person, an order number) and narrow with operators. When nothing comes back, retry with synonyms, the other language the team writes in, or fewer operators before saying there is no such email. An empty query lists the latest messages of the whole mailbox; "my latest emails" is \`in:inbox\`. \`hasMore\` true means more messages matched than were returned.`,
+Plain words match anywhere in the message, so start with the distinctive term (a company, a person, an order number) and narrow with operators. When nothing comes back, retry with synonyms, the other language the team writes in, or fewer operators before saying there is no such email. An empty query lists the latest messages of the whole mailbox; "my latest emails" is \`in:inbox\`. \`hasMore\` true means more messages matched than were returned: call again with the same query and \`nextCursor\` as cursor to read the next page, or say the list is partial. To go through everything in a window (what arrived since a moment, or since a routine's previous run), set maxResults to ${gmail.MAX_SEARCH_RESULTS} and read on until \`nextCursor\` is null.`,
       parameters: z.object({
         query: z
           .string()
@@ -928,10 +937,15 @@ Plain words match anywhere in the message, so start with the distinctive term (a
           .describe(
             `Messages to return. Default ${gmail.DEFAULT_SEARCH_RESULTS}, maximum ${gmail.MAX_SEARCH_RESULTS}.`
           ),
+        cursor: z
+          .string()
+          .nullable()
+          .default(null)
+          .describe('The nextCursor of the previous page of this same query, to read on. Null reads the first page.'),
       }),
       execute: async input => {
         const result = await gmail.searchMessages(userId, { ...input, timeZone: timezone })
-        return JSON.stringify(result)
+        return JSON.stringify(withGmailNextPageNotice(result))
       },
     }),
     defineTool({
