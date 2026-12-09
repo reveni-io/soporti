@@ -1061,8 +1061,8 @@ router.put('/config/notion/token', async (req, res) => {
   }
 
   try {
-    await setNotionToken(trimmed)
     await resetNotionIndex({ purge: trimmed.length === 0 })
+    await setNotionToken(trimmed)
     res.json({ tokenConfigured: trimmed.length > 0 })
   } catch (err) {
     console.error('Admin set notion token error:', err)

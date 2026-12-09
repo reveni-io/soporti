@@ -1101,7 +1101,7 @@ describe('PUT /api/admin/config/notion/token', () => {
     expect(setNotionToken).not.toHaveBeenCalled()
   })
 
-  it('returns 500 without echoing the token when the index cannot be reset', async () => {
+  it('returns 500 without echoing or storing the token when the index cannot be reset', async () => {
     resetNotionIndex.mockRejectedValue(new Error('db down ntn_new'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -1109,6 +1109,7 @@ describe('PUT /api/admin/config/notion/token', () => {
 
     expect(res.status).toBe(500)
     expect(res.body).toEqual({ error: 'Failed to save the Notion token.' })
+    expect(setNotionToken).not.toHaveBeenCalled()
   })
 })
 
