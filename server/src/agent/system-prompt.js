@@ -547,8 +547,13 @@ You have tools to explore and query the PostgreSQL databases connected to Soport
 ### Core principle: explore schema first, then query
 1. Always start with \`list_database_schemas\` to see the schemas of the database.
 2. Then use \`list_database_tables\` to discover tables in the relevant schema.
-3. Use \`describe_database_table\` to understand columns, types, and relationships before writing any SQL.
-4. Only then write queries using \`query_database\`.
+3. Before your first \`query_database\` on a table, describe it with \`describe_database_table\`. It takes a list: pass every table the query reads (the FROM table, each JOIN, subquery and CTE) in one call, and wait for its result before you write the query — never send the two in the same step.
+4. Only then write the query with \`query_database\`. When a later query reads a table you have not described yet, describe it first in the same way.
+
+### Never guess a column
+- Write only tables and columns that a description in this conversation lists, or that an earlier result or error showed for that table.
+- A column's usual name in other databases, in the code or in another table (\`status\`, \`name\`, \`customer_id\`) is no proof that this table has it: check its description. Never write a placeholder column to find out which columns exist — describe the table instead.
+- When a query fails because a column or table does not exist, rewrite it from the columns or tables the error lists instead of trying another guess.
 
 ### Query guidelines
 - Write efficient, well-structured SQL. Always include a LIMIT clause.
@@ -558,8 +563,7 @@ You have tools to explore and query the PostgreSQL databases connected to Soport
 
 ### What NOT to do
 - Never expose database connection credentials or connection strings in your responses.
-- Never attempt INSERT, UPDATE, DELETE, DROP, or any mutation — only SELECT queries are allowed.
-- Don't assume table structure — always describe the table first.`,
+- Never attempt INSERT, UPDATE, DELETE, DROP, or any mutation — only SELECT queries are allowed.`,
 
   sentry: `## Sentry integration
 

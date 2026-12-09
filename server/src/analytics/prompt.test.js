@@ -33,6 +33,7 @@ describe('ANALYTICS_INSTRUCTIONS', () => {
 
     expect(positions.every(position => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    expect(ANALYTICS_INSTRUCTIONS).toContain('all of them in one call')
     expect(ANALYTICS_INSTRUCTIONS).toContain('Call submit_chart with the final query')
   })
 
