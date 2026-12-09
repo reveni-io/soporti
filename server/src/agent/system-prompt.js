@@ -512,8 +512,8 @@ You have tools to search and read pages from Notion. **Be proactive** — don't 
 - If the user asks a vague question like "what's in Notion?", search with a broad term or common topics to give them an overview.
 
 ### Tools
-- **search_notion_pages**: Search pages by what they say and by title, and databases by title. Pass a few distinctive words: a page matches when every word appears. A page found by its text comes with a snippet of the text around the match; read the page before answering from it. If nothing useful comes back, drop a word, or try a synonym or the other language the workspace is written in.
-- **get_notion_page**: Read a page or database by ID or by its Notion URL. A page comes back as Markdown, tables included. A database comes back as rows, each with the ID of its own page and its properties.
+- **search_notion_pages**: Search pages and database rows by what they say and by title, and databases by title; a row also matches by its properties and its database name. Pass a few distinctive words: a page matches when every word appears. A page found by its text comes with a snippet of the text around the match; read the page before answering from it. If nothing useful comes back, drop a word, or try a synonym or the other language the workspace is written in.
+- **get_notion_page**: Read a page or database by ID or by its Notion URL. A page comes back as Markdown, tables included, and a database row also with its properties. A database comes back as rows, each with the ID of its own page and its properties.
 - When the user shares a Notion URL, pass it as is to get_notion_page.
 - When you find relevant pages, **read them proactively** with get_notion_page to give a complete answer instead of just listing titles.
 - Sub-pages appear as \`<page url="...">title</page>\` and inline databases as \`<database url="...">title</database>\`: read the ones the question needs by passing their url to get_notion_page.

@@ -1,10 +1,16 @@
+import { useState } from 'react'
 import { getNotionConfig, saveNotionToken } from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
+import Icon from '../../../common/Icon/Icon.jsx'
 import { formatDateTime } from '../dates.js'
 import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
 import SecretField from '../SecretField/SecretField.jsx'
 import StatusRow from '../StatusRow/StatusRow.jsx'
+import { useUnreadBlocks } from './hooks/useUnreadBlocks/useUnreadBlocks.js'
+import './AdminNotion.css'
+
+const CHEVRON_SIZE = 14
 
 export default function AdminNotion({ token, onLogout }) {
   const { config, error, patchConfig } = useAuthedConfig(getNotionConfig, token, onLogout)
@@ -27,7 +33,7 @@ export default function AdminNotion({ token, onLogout }) {
         <StatusRow configured={config.tokenConfigured} />
       </AdminSection>
 
-      {config.tokenConfigured && <IndexStatus index={config.index} />}
+      {config.tokenConfigured && <IndexStatus index={config.index} token={token} onLogout={onLogout} />}
 
       <AdminSection title="Setup">
         <ol className="admin__steps">
@@ -58,18 +64,21 @@ export default function AdminNotion({ token, onLogout }) {
   )
 }
 
-function IndexStatus({ index }) {
+function IndexStatus({ index, token, onLogout }) {
   return (
     <AdminSection title="Search index">
       <p className="admin__muted">
-        The assistant finds pages by what they say through an index refreshed every 15 minutes. Database rows are left
-        out.
+        The assistant finds pages and database rows by what they say through an index refreshed every 15 minutes.
       </p>
 
       <dl className="admin__kv">
         <div className="admin__kv-row">
           <dt>Pages</dt>
           <dd>{index.pages}</dd>
+        </div>
+        <div className="admin__kv-row">
+          <dt>Database rows</dt>
+          <dd>{index.rows}</dd>
         </div>
         <div className="admin__kv-row">
           <dt>Last refresh</dt>
@@ -79,42 +88,75 @@ function IndexStatus({ index }) {
 
       {index.syncing && <p className="admin__muted">Indexing now: the page count grows as pages come in.</p>}
       {index.lastError && <p className="alert alert--error">The last refresh failed: {index.lastError}</p>}
-      {index.unread.length > 0 && <UnreadPages pages={index.unread} />}
+      {index.unread.length > 0 && <UnreadPages pages={index.unread} token={token} onLogout={onLogout} />}
     </AdminSection>
   )
 }
 
-function UnreadPages({ pages }) {
+function UnreadPages({ pages, token, onLogout }) {
   return (
     <>
       <p className="admin__muted">
-        These pages hold blocks the integration cannot read, mostly sub-pages not shared with it, and those sub-pages
-        are left out of the search. Open the page and share them with the integration (<strong>•••</strong> →{' '}
-        <strong>Connections</strong>).
+        These pages hold blocks the integration has no access to, such as sub-pages or databases not shared with it, and
+        they are left out of the search. Open a page to list them, open each one in Notion and share it with the
+        integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 
-      <div className="admin__table-wrap">
-        <table className="admin__table">
-          <thead>
-            <tr>
-              <th>Page</th>
-              <th>Unread blocks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pages.map(page => (
-              <tr key={page.url}>
-                <td>
-                  <a className="admin__link" href={page.url} target="_blank" rel="noreferrer">
-                    {page.title}
-                  </a>
-                </td>
-                <td>{page.unreadBlocks}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="admin-notion__unread">
+        {pages.map(page => (
+          <UnreadPage key={page.id} page={page} token={token} onLogout={onLogout} />
+        ))}
+      </ul>
     </>
+  )
+}
+
+function UnreadPage({ page, token, onLogout }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const { blocks, loading, error, load } = useUnreadBlocks({ token, page, onLogout })
+  const listId = `admin-notion-unread-${page.id}`
+
+  function handleToggle() {
+    setIsOpen(!isOpen)
+    if (!isOpen && !blocks && !loading) load()
+  }
+
+  return (
+    <li className="admin-notion__unread-page">
+      <button
+        type="button"
+        className="admin-notion__unread-toggle"
+        aria-expanded={isOpen}
+        aria-controls={listId}
+        onClick={handleToggle}
+      >
+        <Icon name="chevron-down" size={CHEVRON_SIZE} className="admin-notion__chevron" />
+        <span className="admin-notion__unread-title">{page.title}</span>
+        <span className="admin__muted">{page.unreadBlocks} unread</span>
+      </button>
+
+      <div id={listId} className="admin-notion__unread-blocks" hidden={!isOpen}>
+        <UnreadBlockLinks blocks={blocks} loading={loading} error={error} />
+      </div>
+    </li>
+  )
+}
+
+function UnreadBlockLinks({ blocks, loading, error }) {
+  if (loading) return <p className="admin__muted">Loading...</p>
+  if (error) return <p className="alert alert--error">{error} Close the page and open it again to retry.</p>
+  if (!blocks) return null
+  if (blocks.length === 0) return <p className="admin__muted">None left.</p>
+
+  return (
+    <ul className="admin-notion__block-links">
+      {blocks.map((block, index) => (
+        <li key={block.id}>
+          <a className="admin__link" href={block.url} target="_blank" rel="noreferrer">
+            Block {index + 1}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }

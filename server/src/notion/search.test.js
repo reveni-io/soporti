@@ -60,6 +60,17 @@ describe('searchNotion', () => {
     expect(result.results[0].snippet).toBe('Intro Onboarding steps for new merchants.')
   })
 
+  it('marks a database row and names its database', async () => {
+    const row = { ...indexedPage('r', 'Stage: Live'), dataSourceId: 'ds', databaseTitle: 'Merchants' }
+    searchIndexedNotionPages.mockResolvedValue([row, indexedPage('a', 'Live chat')])
+
+    const result = await searchNotion('live')
+
+    expect(result.results[0]).toMatchObject({ id: 'r', type: 'row', database: { id: 'ds', title: 'Merchants' } })
+    expect(result.results[1].type).toBe('page')
+    expect(result.results[1]).not.toHaveProperty('database')
+  })
+
   it('adds the title matches the index did not return, such as databases', async () => {
     const database = { id: 'db', title: 'Merchants Database', url: 'https://app.notion.com/p/db', type: 'database' }
     const duplicate = { id: 'a', title: 'Page a', url: 'https://app.notion.com/p/a', type: 'page' }

@@ -42,7 +42,7 @@ const {
   countNotionPages,
   deleteAllNotionPages,
   deleteNotionPagesNotSeenSince,
-  getIndexedEditTimes,
+  getIndexedPages,
   listNotionPagesWithUnreadBlocks,
   markNotionPagesSeen,
   searchIndexedNotionPages,
@@ -67,28 +67,39 @@ describe('notion pages', () => {
       lastEditedAt: EDITED_AT,
       unreadBlocks: 1,
       seenAt: SEEN_AT,
+      dataSourceId: 'ds',
+      databaseTitle: 'Procesos',
       searchTitle: 'politica',
       searchContent: '# politica',
+      searchDatabase: 'procesos',
     })
 
     const [{ op, steps }] = calls
     expect(op).toBe('insert')
     expect(steps.values).toMatchObject({ id: 'a', title: 'Política', unreadBlocks: 1, seenAt: SEEN_AT })
     expect(steps.values.search).toBeDefined()
-    expect(steps.onConflictDoUpdate.set).toMatchObject({ title: 'Política', content: '# Política', seenAt: SEEN_AT })
+    expect(steps.onConflictDoUpdate.set).toMatchObject({
+      title: 'Política',
+      content: '# Política',
+      seenAt: SEEN_AT,
+      dataSourceId: 'ds',
+      databaseTitle: 'Procesos',
+    })
     expect(steps.onConflictDoUpdate.set.id).toBeUndefined()
   })
 
-  it('maps each indexed id to its last edit time', async () => {
-    queue.push([{ id: 'a', lastEditedAt: EDITED_AT }])
+  it('maps each indexed id to its last edit time, its unread blocks and the name of its database', async () => {
+    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, unreadBlocks: 2, databaseTitle: 'Merchants' }])
 
-    const editTimes = await getIndexedEditTimes(['a', 'b'])
+    const indexed = await getIndexedPages(['a', 'b'])
 
-    expect(editTimes).toEqual(new Map([['a', EDITED_AT.getTime()]]))
+    expect(indexed).toEqual(
+      new Map([['a', { editedAt: EDITED_AT.getTime(), unreadBlocks: 2, databaseTitle: 'Merchants' }]])
+    )
   })
 
   it('returns no edit times without querying when there are no ids', async () => {
-    expect(await getIndexedEditTimes([])).toEqual(new Map())
+    expect(await getIndexedPages([])).toEqual(new Map())
     expect(calls).toEqual([])
   })
 
@@ -127,10 +138,10 @@ describe('notion pages', () => {
     expect(calls[0].orderBy.at(-1)).toBe(notionPages.id)
   })
 
-  it('counts the indexed pages', async () => {
-    queue.push([{ total: 1200 }])
+  it('counts the indexed pages and database rows apart', async () => {
+    queue.push([{ pages: 1200, rows: 300 }])
 
-    expect(await countNotionPages()).toBe(1200)
+    expect(await countNotionPages()).toEqual({ pages: 1200, rows: 300 })
   })
 
   it('lists the pages with unread blocks', async () => {

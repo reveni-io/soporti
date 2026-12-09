@@ -47,12 +47,18 @@ function buildSnippet(content, terms) {
     .trim()
 }
 
+function describeKind(page) {
+  if (!page.dataSourceId) return { type: 'page' }
+
+  return { type: 'row', database: { id: page.dataSourceId, title: page.databaseTitle } }
+}
+
 function toIndexedResult(page, terms) {
   return {
     id: page.id,
     title: page.title,
     url: page.url,
-    type: 'page',
+    ...describeKind(page),
     lastEditedTime: page.lastEditedAt.toISOString(),
     snippet: buildSnippet(page.content, terms),
   }
