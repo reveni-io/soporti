@@ -207,7 +207,7 @@ function lineRange({ startLine, line }) {
 }
 
 function renderHeader(event, { inline, outside }, autoApprove) {
-  if (event === 'APPROVE' && autoApprove)
+  if (event === 'APPROVE' && autoApprove?.byGuards)
     return '✅ **Approved**: no guard warned and the review found nothing blocking'
   if (event === 'APPROVE') return '✅ **Approved**: trivial change, safe to merge'
 
