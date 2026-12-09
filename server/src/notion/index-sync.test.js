@@ -33,14 +33,8 @@ const {
 } = await import('../db/notion-pages.js')
 const { getDataSourceTitle, getPageMarkdown, isBlockReadable, listPagesByLastEdit } = await import('./client.js')
 const { isNotionConfigured } = await import('./settings.js')
-const {
-  findUnreadableBlocks,
-  syncNotionIndex,
-  getNotionIndexStatus,
-  resetNotionIndex,
-  startNotionIndexSync,
-  stopNotionIndexSync,
-} = await import('./index-sync.js')
+const { syncNotionIndex, getNotionIndexStatus, resetNotionIndex, startNotionIndexSync, stopNotionIndexSync } =
+  await import('./index-sync.js')
 
 const NOW = new Date('2026-12-09T12:00:00.000Z')
 const HOUR_MS = 60 * 60 * 1000
@@ -86,6 +80,10 @@ describe('syncNotionIndex', () => {
       content: '# Política',
       lastEditedAt: new Date('2026-12-09T11:00:00.000Z'),
       unreadBlocks: 2,
+      unreadBlockList: [
+        { id: 'x', url: 'https://app.notion.com/p/a#x', section: null },
+        { id: 'y', url: 'https://app.notion.com/p/a#y', section: null },
+      ],
       seenAt: NOW,
       dataSourceId: null,
       databaseTitle: null,
@@ -97,7 +95,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
-      indexVersion: 2,
+      indexVersion: 3,
       lastError: null,
     })
   })
@@ -105,7 +103,7 @@ describe('syncNotionIndex', () => {
   it('sweeps every page again and deletes the unseen ones once a day has passed since the last sweep', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
     const lastFullSyncAt = new Date(NOW.getTime() - 24 * HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt, indexVersion: 2, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt, indexVersion: 3, lastError: null })
     listPagesByLastEdit
       .mockResolvedValueOnce({ pages: [listedPage('a', '2025-01-01T00:00:00.000Z')], nextCursor: 'cursor-2' })
       .mockResolvedValueOnce({ pages: [listedPage('b', '2024-01-01T00:00:00.000Z')], nextCursor: null })
@@ -121,7 +119,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
-      indexVersion: 2,
+      indexVersion: 3,
       lastError: null,
     })
   })
@@ -171,7 +169,7 @@ describe('syncNotionIndex', () => {
 
   it('stops an incremental run at the last refresh minus the overlap and keeps the pages it did not see', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 3, lastError: null })
     listPagesByLastEdit.mockResolvedValue({
       pages: [listedPage('new', '2026-12-09T10:55:00.000Z'), listedPage('old', '2026-12-09T10:00:00.000Z')],
       nextCursor: 'cursor-2',
@@ -186,7 +184,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: lastSyncAt,
-      indexVersion: 2,
+      indexVersion: 3,
       lastError: null,
     })
   })
@@ -208,7 +206,7 @@ describe('syncNotionIndex', () => {
     const lastSyncAt = '2026-12-09T11:45:00.000Z'
     const sameMinute = '2026-12-09T11:44:00.000Z'
     const settled = '2026-12-09T11:40:00.000Z'
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 3, lastError: null })
     listPagesByLastEdit.mockResolvedValue({
       pages: [listedPage('same-minute', sameMinute), listedPage('settled', settled)],
       nextCursor: null,
@@ -240,15 +238,48 @@ describe('syncNotionIndex', () => {
     expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', unreadBlocks: 0 }))
   })
 
-  it('counts only the unknown blocks Notion does not let the integration read', async () => {
+  it('keeps only the unknown blocks Notion does not let the integration read, with a link and the section above each', async () => {
+    const markdown = [
+      '# Goals',
+      '<unknown url="https://www.notion.so/a#preview" />',
+      '## Plans',
+      '<unknown url="https://www.notion.so/a#private" />',
+    ]
     listPagesByLastEdit.mockResolvedValue({ pages: [listedPage('a', NOW.toISOString())], nextCursor: null })
-    getPageMarkdown.mockResolvedValue({ markdown: '# Docs', truncated: false, unknownBlockIds: ['preview', 'private'] })
+    getPageMarkdown.mockResolvedValue({
+      markdown: markdown.join('\n'),
+      truncated: false,
+      unknownBlockIds: ['preview', 'private'],
+    })
     isBlockReadable.mockImplementation(async id => id === 'preview')
 
     await syncNotionIndex()
 
     expect(isBlockReadable).toHaveBeenCalledTimes(2)
-    expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', unreadBlocks: 1 }))
+    expect(upsertNotionPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'a',
+        unreadBlocks: 1,
+        unreadBlockList: [{ id: 'private', url: 'https://app.notion.com/p/a#private', section: 'Plans' }],
+      })
+    )
+  })
+
+  it('asks Notion about at most ten unknown blocks and keeps the ones it did not ask about as unread', async () => {
+    const blockIds = Array.from({ length: 12 }, (_, index) => `block-${index}`)
+    listPagesByLastEdit.mockResolvedValue({ pages: [listedPage('a', NOW.toISOString())], nextCursor: null })
+    getPageMarkdown.mockResolvedValue({ markdown: '# Docs', truncated: false, unknownBlockIds: blockIds })
+    isBlockReadable.mockImplementation(async id => id !== 'block-3')
+
+    await syncNotionIndex()
+
+    expect(isBlockReadable).toHaveBeenCalledTimes(10)
+    expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', unreadBlocks: 3 }))
+    expect(upsertNotionPage.mock.calls[0][0].unreadBlockList.map(block => block.id)).toEqual([
+      'block-3',
+      'block-10',
+      'block-11',
+    ])
   })
 
   it('indexes database rows with their properties, their body and the name of their database, read once', async () => {
@@ -348,14 +379,14 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt: NOW.toISOString(),
       lastFullSyncAt: NOW.toISOString(),
-      indexVersion: 2,
+      indexVersion: 3,
       lastError: null,
     })
   })
 
   it('stores the error and keeps the last refresh when a run fails', async () => {
     const lastSyncAt = new Date(NOW.getTime() - HOUR_MS).toISOString()
-    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 2, lastError: null })
+    getConfigValue.mockResolvedValue({ lastSyncAt, lastFullSyncAt: lastSyncAt, indexVersion: 3, lastError: null })
     listPagesByLastEdit.mockRejectedValue(new Error('Notion API POST /search failed (401)'))
 
     await syncNotionIndex()
@@ -364,7 +395,7 @@ describe('syncNotionIndex', () => {
     expect(setConfigValue).toHaveBeenCalledWith('notion_index_state', {
       lastSyncAt,
       lastFullSyncAt: lastSyncAt,
-      indexVersion: 2,
+      indexVersion: 3,
       lastError: 'Notion API POST /search failed (401)',
     })
   })
@@ -525,19 +556,5 @@ describe('startNotionIndexSync', () => {
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
 
     expect(isNotionConfigured).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('findUnreadableBlocks', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('asks Notion about at most ten blocks and keeps the ones it did not ask about as unread', async () => {
-    const blockIds = Array.from({ length: 12 }, (_, index) => `block-${index}`)
-    isBlockReadable.mockImplementation(async id => id !== 'block-3')
-
-    expect(await findUnreadableBlocks(blockIds)).toEqual(['block-3', 'block-10', 'block-11'])
-    expect(isBlockReadable).toHaveBeenCalledTimes(10)
   })
 })

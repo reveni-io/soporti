@@ -19,6 +19,7 @@ export async function upsertNotionPage(page) {
     content: page.content,
     lastEditedAt: page.lastEditedAt,
     unreadBlocks: page.unreadBlocks,
+    unreadBlockList: page.unreadBlockList,
     seenAt: page.seenAt,
     dataSourceId: page.dataSourceId,
     databaseTitle: page.databaseTitle,
@@ -109,6 +110,7 @@ export async function listNotionPagesWithUnreadBlocks(limit) {
       title: notionPages.title,
       url: notionPages.url,
       unreadBlocks: notionPages.unreadBlocks,
+      blocks: notionPages.unreadBlockList,
     })
     .from(notionPages)
     .where(gt(notionPages.unreadBlocks, 0))

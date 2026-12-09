@@ -1,0 +1,1 @@
+ALTER TABLE "notion_pages" ADD COLUMN "unread_block_list" jsonb DEFAULT '[]'::jsonb NOT NULL;

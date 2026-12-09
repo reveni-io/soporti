@@ -7,10 +7,10 @@ import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
 import SecretField from '../SecretField/SecretField.jsx'
 import StatusRow from '../StatusRow/StatusRow.jsx'
-import { useUnreadBlocks } from './hooks/useUnreadBlocks/useUnreadBlocks.js'
 import './AdminNotion.css'
 
 const CHEVRON_SIZE = 14
+const UNTITLED_BLOCK = 'Untitled block'
 
 export default function AdminNotion({ token, onLogout }) {
   const { config, error, patchConfig } = useAuthedConfig(getNotionConfig, token, onLogout)
@@ -33,7 +33,7 @@ export default function AdminNotion({ token, onLogout }) {
         <StatusRow configured={config.tokenConfigured} />
       </AdminSection>
 
-      {config.tokenConfigured && <IndexStatus index={config.index} token={token} onLogout={onLogout} />}
+      {config.tokenConfigured && <IndexStatus index={config.index} error={config.indexError} />}
 
       <AdminSection title="Setup">
         <ol className="admin__steps">
@@ -64,7 +64,9 @@ export default function AdminNotion({ token, onLogout }) {
   )
 }
 
-function IndexStatus({ index, token, onLogout }) {
+function IndexStatus({ index, error }) {
+  if (error) return <AdminSectionStatus title="Search index" error={error} />
+
   return (
     <AdminSection title="Search index">
       <p className="admin__muted">
@@ -88,37 +90,35 @@ function IndexStatus({ index, token, onLogout }) {
 
       {index.syncing && <p className="admin__muted">Indexing now: the page count grows as pages come in.</p>}
       {index.lastError && <p className="alert alert--error">The last refresh failed: {index.lastError}</p>}
-      {index.unread.length > 0 && <UnreadPages pages={index.unread} token={token} onLogout={onLogout} />}
+      {index.unread.length > 0 && <UnreadPages pages={index.unread} />}
     </AdminSection>
   )
 }
 
-function UnreadPages({ pages, token, onLogout }) {
+function UnreadPages({ pages }) {
   return (
     <>
       <p className="admin__muted">
         These pages hold blocks the integration has no access to, such as sub-pages or databases not shared with it, and
-        they are left out of the search. Open a page to list them, open each one in Notion and share it with the
-        integration (<strong>•••</strong> → <strong>Connections</strong>).
+        they are left out of the search. Open a page to list them by the section they come after, open each one in
+        Notion and share it with the integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 
       <ul className="admin-notion__unread">
         {pages.map(page => (
-          <UnreadPage key={page.id} page={page} token={token} onLogout={onLogout} />
+          <UnreadPage key={page.id} page={page} />
         ))}
       </ul>
     </>
   )
 }
 
-function UnreadPage({ page, token, onLogout }) {
+function UnreadPage({ page }) {
   const [isOpen, setIsOpen] = useState(false)
-  const { blocks, loading, error, load } = useUnreadBlocks({ token, page, onLogout })
   const listId = `admin-notion-unread-${page.id}`
 
   function handleToggle() {
     setIsOpen(!isOpen)
-    if (!isOpen && !blocks && !loading) load()
   }
 
   return (
@@ -136,27 +136,39 @@ function UnreadPage({ page, token, onLogout }) {
       </button>
 
       <div id={listId} className="admin-notion__unread-blocks" hidden={!isOpen}>
-        <UnreadBlockLinks blocks={blocks} loading={loading} error={error} />
+        <UnreadBlockLinks blocks={page.blocks} />
       </div>
     </li>
   )
 }
 
-function UnreadBlockLinks({ blocks, loading, error }) {
-  if (loading) return <p className="admin__muted">Loading...</p>
-  if (error) return <p className="alert alert--error">{error} Close the page and open it again to retry.</p>
-  if (!blocks) return null
-  if (blocks.length === 0) return <p className="admin__muted">None left.</p>
+function UnreadBlockLinks({ blocks }) {
+  if (blocks.length === 0) return <p className="admin__muted">Listed after the next refresh.</p>
 
   return (
     <ul className="admin-notion__block-links">
-      {blocks.map((block, index) => (
+      {labelBlocks(blocks).map(({ block, label }) => (
         <li key={block.id}>
           <a className="admin__link" href={block.url} target="_blank" rel="noreferrer">
-            Block {index + 1}
+            {label}
           </a>
         </li>
       ))}
     </ul>
   )
+}
+
+function labelBlocks(blocks) {
+  const names = blocks.map(block => (block.section ? `After ${block.section}` : UNTITLED_BLOCK))
+
+  return blocks.map((block, index) => {
+    const name = names[index]
+    const total = names.filter(other => other === name).length
+
+    if (total === 1) return { block, label: name }
+
+    const position = names.slice(0, index + 1).filter(other => other === name).length
+
+    return { block, label: `${name} (${position})` }
+  })
 }

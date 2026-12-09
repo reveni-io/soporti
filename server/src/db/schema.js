@@ -731,6 +731,7 @@ export const notionPages = pgTable(
     content: text('content').notNull(),
     lastEditedAt: timestamp('last_edited_at', { withTimezone: true }).notNull(),
     unreadBlocks: integer('unread_blocks').notNull().default(0),
+    unreadBlockList: jsonb('unread_block_list').notNull().default([]),
     search: tsvector('search').notNull(),
     seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
     dataSourceId: text('data_source_id'),

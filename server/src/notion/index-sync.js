@@ -10,6 +10,7 @@ import {
   upsertNotionPage,
 } from '../db/notion-pages.js'
 import { getDataSourceTitle, getPageMarkdown, isBlockReadable, listPagesByLastEdit } from './client.js'
+import { findBlockSection } from './block-section.js'
 import { foldIndexText } from './search.js'
 import { isNotionConfigured } from './settings.js'
 
@@ -25,7 +26,7 @@ const UNREAD_PAGES_LIMIT = 20
 const MAX_CHECKED_BLOCKS = 10
 const NOT_FOUND_STATUS = 404
 const UNREADABLE_DATABASE_STATUSES = new Set([403, 404])
-const INDEX_VERSION = 2
+const INDEX_VERSION = 3
 
 let intervalHandle = null
 let isSyncing = false
@@ -38,15 +39,21 @@ function isBeforeCutoff(page, cutoff) {
   return Date.parse(page.lastEditedTime) < cutoff
 }
 
-export async function findUnreadableBlocks(blockIds, { pauseMs = 0 } = {}) {
+async function findUnreadableBlocks(blockIds) {
   const unreadable = []
 
   for (const id of blockIds.slice(0, MAX_CHECKED_BLOCKS)) {
     if (!(await isBlockReadable(id))) unreadable.push(id)
-    await sleep(pauseMs)
+    await sleep(REQUEST_SPACING_MS)
   }
 
   return [...unreadable, ...blockIds.slice(MAX_CHECKED_BLOCKS)]
+}
+
+function describeUnreadBlocks(page, markdown, blockIds) {
+  return blockIds.map(id => {
+    return { id, url: `${page.url}#${id.replaceAll('-', '')}`, section: findBlockSection(markdown, id) }
+  })
 }
 
 async function readDatabaseTitle(dataSourceId) {
@@ -69,7 +76,7 @@ async function findDatabaseTitle(dataSourceId, databaseTitles) {
 
 async function indexPage(page, { seenAt, databaseTitles }) {
   const { markdown, unknownBlockIds } = await getPageMarkdown(page.id)
-  const unreadable = await findUnreadableBlocks(unknownBlockIds, { pauseMs: REQUEST_SPACING_MS })
+  const unreadable = await findUnreadableBlocks(unknownBlockIds)
   const databaseTitle = await findDatabaseTitle(page.dataSourceId, databaseTitles)
   const content = [page.propertiesText, markdown].filter(Boolean).join('\n\n').slice(0, MAX_INDEXED_CHARS)
 
@@ -80,6 +87,7 @@ async function indexPage(page, { seenAt, databaseTitles }) {
     content,
     lastEditedAt: new Date(page.lastEditedTime),
     unreadBlocks: unreadable.length,
+    unreadBlockList: describeUnreadBlocks(page, markdown, unreadable),
     seenAt,
     dataSourceId: page.dataSourceId,
     databaseTitle,

@@ -98,7 +98,7 @@ describe('AdminNotion', () => {
       syncing: true,
       lastSyncAt: '2026-12-09T12:00:00.000Z',
       lastError: null,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2, blocks: [] }],
     }
     global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
 
@@ -111,84 +111,69 @@ describe('AdminNotion', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('opens a page into links to each unread block in Notion, loading them only once', async () => {
+  it('opens a page into a link to each unread block in Notion named after its section, without asking the server again', async () => {
+    const blocks = [
+      { id: 'aa-1', url: 'https://app.notion.com/p/root#aa1', section: 'Q4 plan' },
+      { id: 'bb-2', url: 'https://app.notion.com/p/root#bb2', section: 'Logistics' },
+      { id: 'cc-3', url: 'https://app.notion.com/p/root#cc3', section: 'Logistics' },
+      { id: 'dd-4', url: 'https://app.notion.com/p/root#dd4', section: null },
+    ]
     const index = {
       ...EMPTY_INDEX,
       pages: 3,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 4, blocks }],
     }
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: ['aa-1', 'bb-2'] }) })
+    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
     const user = userEvent.setup()
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
     const toggle = await screen.findByRole('button', { name: /reveni/i })
+    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
+
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(await screen.findByRole('link', { name: 'Block 1' })).toHaveAttribute(
-      'href',
-      'https://app.notion.com/p/root#aa1'
-    )
-    expect(screen.getByRole('link', { name: 'Block 2' })).toHaveAttribute('href', 'https://app.notion.com/p/root#bb2')
-    expect(global.fetch.mock.calls[1][0]).toContain('/api/admin/config/notion/pages/root-id/unread-blocks')
+    expect(screen.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['After Q4 plan', 'https://app.notion.com/p/root#aa1'],
+      ['After Logistics (1)', 'https://app.notion.com/p/root#bb2'],
+      ['After Logistics (2)', 'https://app.notion.com/p/root#cc3'],
+      ['Untitled block', 'https://app.notion.com/p/root#dd4'],
+    ])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
 
     await user.click(toggle)
-    expect(screen.queryByRole('link', { name: 'Block 1' })).not.toBeInTheDocument()
-
-    await user.click(toggle)
-    expect(screen.getByRole('link', { name: 'Block 1' })).toBeInTheDocument()
-    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
   })
 
-  it('says so when a page has no unread blocks left', async () => {
+  it('says the blocks of a page come with the next refresh when they are not listed yet', async () => {
     const index = {
       ...EMPTY_INDEX,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2, blocks: [] }],
     }
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: [] }) })
+    global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
     const user = userEvent.setup()
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
     await user.click(await screen.findByRole('button', { name: /reveni/i }))
 
-    expect(await screen.findByText('None left.')).toBeInTheDocument()
+    expect(screen.getByText('Listed after the next refresh.')).toBeInTheDocument()
   })
 
-  it('shows why the blocks of a page could not be read and retries when the page is opened again', async () => {
-    const index = {
-      ...EMPTY_INDEX,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2 }],
-    }
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(mockGet({ tokenConfigured: true, index }))
-      .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: 'Notion page not found.' }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ blockIds: ['aa-1'] }) })
-    const user = userEvent.setup()
+  it('shows the error in the search index section and keeps the rest of the page when the index cannot be read', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tokenConfigured: true, index: null, indexError: 'Failed to read the search index.' }),
+    })
 
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
-    const toggle = await screen.findByRole('button', { name: /reveni/i })
-    await user.click(toggle)
-
-    expect(
-      await screen.findByText(/notion page not found\. close the page and open it again to retry\./i)
-    ).toBeInTheDocument()
-
-    await user.click(toggle)
-    await user.click(toggle)
-
-    expect(await screen.findByRole('link', { name: 'Block 1' })).toBeInTheDocument()
-    expect(screen.queryByText(/notion page not found/i)).not.toBeInTheDocument()
-    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(await screen.findByText('Failed to read the search index.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Search index' })).toBeInTheDocument()
+    expect(screen.getByText('configured')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save token/i })).toBeInTheDocument()
   })
 
   it('shows why the last refresh failed', async () => {
