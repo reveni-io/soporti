@@ -88,12 +88,14 @@ describe('notion pages', () => {
     expect(steps.onConflictDoUpdate.set.id).toBeUndefined()
   })
 
-  it('maps each indexed id to its last edit time and its unread blocks', async () => {
-    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, unreadBlocks: 2 }])
+  it('maps each indexed id to its last edit time, its unread blocks and the name of its database', async () => {
+    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, unreadBlocks: 2, databaseTitle: 'Merchants' }])
 
     const indexed = await getIndexedPages(['a', 'b'])
 
-    expect(indexed).toEqual(new Map([['a', { editedAt: EDITED_AT.getTime(), unreadBlocks: 2 }]]))
+    expect(indexed).toEqual(
+      new Map([['a', { editedAt: EDITED_AT.getTime(), unreadBlocks: 2, databaseTitle: 'Merchants' }]])
+    )
   })
 
   it('returns no edit times without querying when there are no ids', async () => {

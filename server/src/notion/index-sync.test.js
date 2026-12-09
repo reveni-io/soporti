@@ -276,6 +276,33 @@ describe('syncNotionIndex', () => {
     )
   })
 
+  it('reads again an unchanged row whose database name changed, and skips one whose name is the same', async () => {
+    const editedAt = '2026-12-01T00:00:00.000Z'
+    listPagesByLastEdit.mockResolvedValue({
+      pages: [
+        listedPage('renamed', editedAt, { dataSourceId: 'ds-renamed', propertiesText: '' }),
+        listedPage('same', editedAt, { dataSourceId: 'ds-same', propertiesText: '' }),
+      ],
+      nextCursor: null,
+    })
+    getIndexedPages.mockResolvedValue(
+      new Map([
+        ['renamed', { editedAt: Date.parse(editedAt), unreadBlocks: 0, databaseTitle: '' }],
+        ['same', { editedAt: Date.parse(editedAt), unreadBlocks: 0, databaseTitle: 'Clients' }],
+      ])
+    )
+    getDataSourceTitle.mockImplementation(async id => (id === 'ds-renamed' ? 'Merchants' : 'Clients'))
+
+    await syncNotionIndex()
+
+    expect(getDataSourceTitle).toHaveBeenCalledTimes(2)
+    expect(upsertNotionPage).toHaveBeenCalledTimes(1)
+    expect(upsertNotionPage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'renamed', databaseTitle: 'Merchants', searchDatabase: 'merchants' })
+    )
+    expect(markNotionPagesSeen).toHaveBeenCalledWith(['same'], NOW)
+  })
+
   it.each([403, 404])('indexes a row whose database it cannot read (%i), without its name', async status => {
     const notFound = Object.assign(new Error(`Notion API GET /data_sources/ds failed (${status})`), { status })
     listPagesByLastEdit.mockResolvedValue({

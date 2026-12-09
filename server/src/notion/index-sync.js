@@ -100,17 +100,29 @@ async function indexReadablePage(page, options) {
   }
 }
 
-function isIndexedUpToDate(page, { indexed, rereadFrom }) {
+function hasCurrentDatabaseTitle(page, entry, databaseTitles) {
+  return !page.dataSourceId || entry.databaseTitle === databaseTitles.get(page.dataSourceId)
+}
+
+function isIndexedUpToDate(page, { indexed, rereadFrom, databaseTitles }) {
   const editedAt = Date.parse(page.lastEditedTime)
   const entry = indexed.get(page.id)
+  const isUnchanged = entry?.editedAt === editedAt && entry.unreadBlocks === 0 && editedAt < rereadFrom
 
-  return entry?.editedAt === editedAt && entry.unreadBlocks === 0 && editedAt < rereadFrom
+  return isUnchanged && hasCurrentDatabaseTitle(page, entry, databaseTitles)
+}
+
+async function loadDatabaseTitles(pages, databaseTitles) {
+  for (const page of pages) await findDatabaseTitle(page.dataSourceId, databaseTitles)
 }
 
 async function indexBatch(pages, { seenAt, rereadFrom, databaseTitles }) {
   const indexable = pages.filter(isIndexable)
   const indexed = await getIndexedPages(indexable.map(page => page.id))
-  const isUpToDate = page => isIndexedUpToDate(page, { indexed, rereadFrom })
+
+  await loadDatabaseTitles(indexable, databaseTitles)
+
+  const isUpToDate = page => isIndexedUpToDate(page, { indexed, rereadFrom, databaseTitles })
   const stale = indexable.filter(page => !isUpToDate(page))
   const upToDateIds = indexable.filter(isUpToDate).map(page => page.id)
 

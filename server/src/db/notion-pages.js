@@ -35,11 +35,21 @@ export async function getIndexedPages(ids) {
   if (ids.length === 0) return new Map()
 
   const rows = await getDb()
-    .select({ id: notionPages.id, lastEditedAt: notionPages.lastEditedAt, unreadBlocks: notionPages.unreadBlocks })
+    .select({
+      id: notionPages.id,
+      lastEditedAt: notionPages.lastEditedAt,
+      unreadBlocks: notionPages.unreadBlocks,
+      databaseTitle: notionPages.databaseTitle,
+    })
     .from(notionPages)
     .where(inArray(notionPages.id, ids))
 
-  return new Map(rows.map(row => [row.id, { editedAt: row.lastEditedAt.getTime(), unreadBlocks: row.unreadBlocks }]))
+  return new Map(
+    rows.map(row => [
+      row.id,
+      { editedAt: row.lastEditedAt.getTime(), unreadBlocks: row.unreadBlocks, databaseTitle: row.databaseTitle },
+    ])
+  )
 }
 
 export async function markNotionPagesSeen(ids, seenAt) {
