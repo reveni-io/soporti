@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
 describe('traceVoiceCall', () => {
-  it('records the call in its own trace, tagged with the user, with what came out and what it used', async () => {
+  it('records the call in its own trace, named and tagged with its channel and user, with its output and usage', async () => {
     const result = await traceVoiceCall(SPAN, async () => ({
       result: 'done',
       output: '1.2 s of speech',
@@ -28,7 +28,9 @@ describe('traceVoiceCall', () => {
 
     expect(result).toBe('done')
     expect(withTrace).toHaveBeenCalledTimes(1)
-    expect(withTrace).toHaveBeenCalledWith('Voice', expect.any(Function), { metadata: { userId: '7' } })
+    expect(withTrace).toHaveBeenCalledWith('Voice', expect.any(Function), {
+      metadata: { name: 'Voice', channel: 'voice', userId: '7' },
+    })
     expect(createGenerationSpan).toHaveBeenCalledWith({
       data: { name: 'Voice speech', model: 'gpt-realtime-2.1-mini', input: 'Hola.' },
     })
@@ -42,7 +44,9 @@ describe('traceVoiceCall', () => {
 
     await expect(traceVoiceCall({ ...SPAN, userId: null }, () => Promise.reject(failure))).rejects.toBe(failure)
 
-    expect(withTrace).toHaveBeenCalledWith('Voice', expect.any(Function), { metadata: {} })
+    expect(withTrace).toHaveBeenCalledWith('Voice', expect.any(Function), {
+      metadata: { name: 'Voice', channel: 'voice' },
+    })
     expect(spans[0].setError).toHaveBeenCalledWith({ message: failure.message })
     expect(spans[0].end).toHaveBeenCalledTimes(1)
   })

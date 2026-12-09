@@ -5,7 +5,13 @@ import { buildCreateRoutineTool } from '../agent/routine-tools.js'
 import { describeInstant, resolveUserZone } from '../agent/clock.js'
 import { listRoutines } from '../db/routines.js'
 import { describeRoutineSchedule } from './routines.js'
-import { LLM_CHANNEL_BOTS, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { traceAgentRun } from '../agent/run-tracking.js'
+import {
+  LLM_CHANNEL_BOTS,
+  AGENT_CHANNEL_BOT_GREETING,
+  AGENT_RUN_TRACING,
+  TOOL_NOT_FOUND_BEHAVIOR,
+} from '../constants.js'
 
 const GREETING_MAX_TURNS = 4
 
@@ -40,11 +46,13 @@ async function writeGreeting(bot, { userId, timezone }) {
     modelSettings,
     tools: [buildCreateRoutineTool({ botId: bot.id, userId, timezone: zone, profile: bot.profile })],
   })
-  const result = await run(agent, BOT_GREETING_TURN, {
-    maxTurns: GREETING_MAX_TURNS,
-    toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
-    tracing: AGENT_RUN_TRACING,
-  })
+  const result = await traceAgentRun({ name: bot.name, channel: AGENT_CHANNEL_BOT_GREETING, userId }, () =>
+    run(agent, BOT_GREETING_TURN, {
+      maxTurns: GREETING_MAX_TURNS,
+      toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+      tracing: AGENT_RUN_TRACING,
+    })
+  )
 
   return typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
 }
