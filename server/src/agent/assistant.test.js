@@ -250,6 +250,22 @@ describe('createAgent', () => {
     expect(agent.tools).toBe(searchable)
   })
 
+  it('tells the agent to load tools before calling them when the provider loads them on demand', async () => {
+    mockWithToolSearch.mockResolvedValue([{ name: 'list_repos' }, { name: 'tool_search' }])
+
+    const agent = await createAgent([], 'support')
+
+    expect(agent.instructions).toContain('## Tools loaded on demand')
+  })
+
+  it('leaves the on-demand loading rules out when the provider loads every tool up front', async () => {
+    const agent = await createAgent([], 'support')
+
+    expect(mockWithToolSearch).toHaveBeenCalledTimes(1)
+    expect(agent.tools).toBe(mockWithToolSearch.mock.calls[0][0])
+    expect(agent.instructions).not.toContain('## Tools loaded on demand')
+  })
+
   it('passes the settings resolved by the llm layer straight to the agent', async () => {
     mockResolveModel.mockResolvedValueOnce({
       provider: 'openai',
