@@ -36,6 +36,8 @@ import {
   DEFAULT_FILE_LINES,
   DEFAULT_FIND_RESULTS,
   DEFAULT_TIMEZONE,
+  GMAIL_DRAFT_TOOL_NAME,
+  GMAIL_LABEL_TOOL_NAME,
   MAX_ATTACHMENT_CHARS,
   MAX_ATTACHMENT_MB,
   MAX_FILE_LINES,
@@ -966,7 +968,7 @@ const GMAIL_RECIPIENTS_PARAM = z.array(z.string()).nullable().default(null)
 export function buildGmailDraftTools(userId) {
   return [
     defineTool({
-      name: 'create_gmail_draft',
+      name: GMAIL_DRAFT_TOOL_NAME,
       description: `Save an email as a draft in the user's own Gmail — a reply inside an existing thread, or a new email. It is NEVER sent: the draft waits in the user's Drafts folder until they review and send it from Gmail. Call it when the user asks you to reply to, answer or write an email.
 For a reply, pass the threadId (from search_gmail_messages or get_gmail_thread): the draft joins that conversation, the subject becomes "Re: …" of the thread and \`subject\` is ignored. Leave \`to\` and \`cc\` null to answer the last sender (or, when the user wrote last, the same recipients again); set \`replyAll\` to copy everyone else on the last message. For a new email, leave threadId null and pass \`to\` and \`subject\`.
 Returns the recipients and subject actually used and a url that opens the draft in Gmail — give the user that url.`,
@@ -1000,6 +1002,40 @@ Returns the recipients and subject actually used and a url that opens the draft 
       },
     }),
   ]
+}
+
+const GMAIL_LABEL_NAMES_PARAM = z.array(z.string())
+
+export function buildGmailLabelTools(userId) {
+  return [
+    defineTool({
+      name: GMAIL_LABEL_TOOL_NAME,
+      description: `Add or remove labels on conversations of the user's own Gmail, by their threadId (from search_gmail_messages or get_gmail_thread). Labeling a thread labels every message in it, as Gmail does from the inbox. Call it when the user asks you to label, tag or sort emails.
+Only labels that already exist in the user's Gmail can be used, by the name Gmail shows ("Customs", or "Legal/Contracts" for a nested one; case does not matter). It cannot create, rename or delete a label, and system labels (INBOX, UNREAD, STARRED, IMPORTANT, SPAM, TRASH, CATEGORY_…) cannot be changed, so it never archives, marks as read or deletes. When a name does not exist nothing is changed, and the error lists the labels the mailbox has.
+Returns the labels added and removed and one entry per thread: its url when it was changed, or the \`error\` that stopped it.`,
+      parameters: z.object({
+        threadIds: z
+          .array(z.string())
+          .min(1)
+          .max(gmail.MAX_LABEL_THREADS)
+          .describe(`The threadIds of the conversations to change, at most ${gmail.MAX_LABEL_THREADS} per call.`),
+        add: GMAIL_LABEL_NAMES_PARAM.describe('Names of existing labels to add. Empty to only remove.'),
+        remove: GMAIL_LABEL_NAMES_PARAM.describe('Names of existing labels to take off. Empty to only add.'),
+      }),
+      execute: async input => {
+        const result = await gmail.labelThreads(userId, input)
+        return JSON.stringify(result)
+      },
+    }),
+  ]
+}
+
+function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels }) {
+  const tools = buildGmailTools(userId, timezone)
+  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId))
+  if (gmailLabels) tools.push(...buildGmailLabelTools(userId))
+
+  return tools
 }
 
 function parseInstant(value, timezone) {
@@ -1713,10 +1749,7 @@ const INTEGRATION_TOOLS = {
   helpjuice: HELPJUICE_TOOLS,
   shopify: SHOPIFY_TOOLS,
   granola: ({ userId }) => buildGranolaTools(userId),
-  gmail: ({ userId, timezone, gmailDrafts }) => {
-    const readTools = buildGmailTools(userId, timezone)
-    return gmailDrafts ? [...readTools, ...buildGmailDraftTools(userId)] : readTools
-  },
+  gmail: buildGmailToolset,
   'google-calendar': ({ userId, timezone }) => buildGoogleCalendarTools(userId, timezone),
   figma: ({ figmaComments }) => (figmaComments ? [...FIGMA_TOOLS, ...FIGMA_WRITE_TOOLS] : FIGMA_TOOLS),
   zendesk: ({ userId, zendeskWrites }) => buildZendeskTools(userId, zendeskWrites),

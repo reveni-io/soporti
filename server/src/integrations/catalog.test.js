@@ -170,7 +170,7 @@ describe('listConfiguredIntegrations', () => {
       {
         id: 'gmail',
         name: 'Gmail',
-        description: 'Search and read your own Gmail, and save replies as drafts',
+        description: 'Search and read your own Gmail, save replies as drafts and label emails',
         selectable: true,
       },
       {

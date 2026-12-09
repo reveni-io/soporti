@@ -33,6 +33,7 @@ const { encryptSecret, decryptSecret } = await import('../auth/secret-cipher.js'
 const {
   isGmailConfigured,
   isGmailDraftsConfigured,
+  isGmailLabelsConfigured,
   isGoogleCalendarConfigured,
   getGoogleAccessToken,
   invalidateGoogleAccessToken,
@@ -50,8 +51,17 @@ const CLIENT_SECRET = 'GOCSPX-secret'
 const REFRESH_TOKEN = '1//0refresh-token'
 const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 const GMAIL_COMPOSE_SCOPE = 'https://www.googleapis.com/auth/gmail.compose'
+const GMAIL_MODIFY_SCOPE = 'https://www.googleapis.com/auth/gmail.modify'
 const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
-const WORKSPACE_SCOPES = ['openid', 'email', 'profile', GMAIL_SCOPE, GMAIL_COMPOSE_SCOPE, CALENDAR_SCOPE]
+const WORKSPACE_SCOPES = [
+  'openid',
+  'email',
+  'profile',
+  GMAIL_SCOPE,
+  GMAIL_COMPOSE_SCOPE,
+  GMAIL_MODIFY_SCOPE,
+  CALENDAR_SCOPE,
+]
 const NOT_CONNECTED = 'Google is not connected. Connect it from Settings → Connections.'
 const REVOKED = 'Google access was revoked. Reconnect it from Settings → Connections.'
 
@@ -139,6 +149,20 @@ describe('isGmailDraftsConfigured', () => {
     getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${CALENDAR_SCOPE}`))
 
     expect(await isGmailDraftsConfigured(7)).toBe(false)
+  })
+})
+
+describe('isGmailLabelsConfigured', () => {
+  it('is true when the user granted Gmail modify', async () => {
+    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${GMAIL_MODIFY_SCOPE}`))
+
+    expect(await isGmailLabelsConfigured(7)).toBe(true)
+  })
+
+  it('is false for a connection made before labels were requested', async () => {
+    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${GMAIL_COMPOSE_SCOPE}`))
+
+    expect(await isGmailLabelsConfigured(7)).toBe(false)
   })
 })
 
@@ -300,7 +324,7 @@ describe('saveGoogleConnection', () => {
 
 describe('describeGoogleConnection', () => {
   it('describes a connected user with the scopes the client should request', async () => {
-    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE}`))
+    getGoogleConnection.mockResolvedValue(storedRow(`openid ${GMAIL_SCOPE} ${GMAIL_MODIFY_SCOPE}`))
 
     expect(await describeGoogleConnection(7)).toEqual({
       available: true,
@@ -308,6 +332,7 @@ describe('describeGoogleConnection', () => {
       email: 'jane@example.com',
       gmail: true,
       gmailDrafts: false,
+      gmailLabels: true,
       calendar: false,
       scopes: WORKSPACE_SCOPES,
     })
@@ -322,6 +347,7 @@ describe('describeGoogleConnection', () => {
       email: null,
       gmail: false,
       gmailDrafts: false,
+      gmailLabels: false,
       calendar: false,
       scopes: WORKSPACE_SCOPES,
     })

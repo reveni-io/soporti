@@ -122,8 +122,10 @@ vi.mock('../gmail/client.js', () => ({
   getThread: vi.fn(),
   getAttachment: vi.fn(),
   createDraft: vi.fn(),
+  labelThreads: vi.fn(),
   DEFAULT_SEARCH_RESULTS: 10,
   MAX_SEARCH_RESULTS: 25,
+  MAX_LABEL_THREADS: 25,
   MAX_MESSAGE_CHARS: 5000,
   MAX_THREAD_CHARS: 25000,
 }))
@@ -262,6 +264,7 @@ const {
   buildGranolaTools,
   buildGmailTools,
   buildGmailDraftTools,
+  buildGmailLabelTools,
   buildGoogleCalendarTools,
   buildSlackReadTools,
   buildZendeskTools,
@@ -990,6 +993,7 @@ describe('buildAgentTools', () => {
       figmaComments: true,
       zendeskWrites: true,
       gmailDrafts: true,
+      gmailLabels: true,
       slackConfigured: true,
       hubspot: HUBSPOT_WEB_RUN,
       codeChanges: { pendingPath: () => null },
@@ -999,6 +1003,7 @@ describe('buildAgentTools', () => {
       figmaComments: false,
       zendeskWrites: false,
       gmailDrafts: false,
+      gmailLabels: false,
       slackConfigured: false,
       hubspot: { ...HUBSPOT_WEB_RUN, permissions: HUBSPOT_READ_ACCESS },
       codeChanges: null,
@@ -1620,6 +1625,40 @@ describe('buildGmailDraftTools', () => {
   })
 })
 
+describe('buildGmailLabelTools', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('labels the threads of one user and returns what changed', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const outcome = {
+      added: ['Customs'],
+      removed: [],
+      threads: [{ threadId: 't1', url: 'https://mail.google.com/x' }],
+    }
+    gmailMod.labelThreads.mockResolvedValue(outcome)
+    const input = { threadIds: ['t1'], add: ['Customs'], remove: [] }
+
+    const [label] = buildGmailLabelTools(7)
+    const result = await label.execute(input)
+
+    expect(JSON.parse(result)).toEqual(outcome)
+    expect(gmailMod.labelThreads).toHaveBeenCalledTimes(1)
+    expect(gmailMod.labelThreads).toHaveBeenCalledWith(7, input)
+  })
+
+  it('caps the threads of one call and tells the model only existing labels work', () => {
+    const [label] = buildGmailLabelTools(7)
+
+    expect(label.name).toBe('label_gmail_threads')
+    expect(label.description).toContain('Only labels that already exist')
+    expect(label.parameters.safeParse({ threadIds: [], add: ['Customs'], remove: [] }).success).toBe(false)
+    expect(
+      label.parameters.safeParse({ threadIds: Array.from({ length: 26 }, (_, i) => `t${i}`), add: [], remove: [] })
+        .success
+    ).toBe(false)
+  })
+})
+
 describe('buildGoogleCalendarTools', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -1737,6 +1776,30 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     ])
     expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: false }))).not.toContain(
       'create_gmail_draft'
+    )
+  })
+
+  it('adds the label tool only when the user granted Gmail modify', () => {
+    const selection = { unrestricted: false, repos: [], integrations: ['gmail'] }
+    const configured = { gmailConfigured: true }
+
+    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailLabels: true }))).toEqual([
+      'search_gmail_messages',
+      'get_gmail_thread',
+      'read_gmail_attachment',
+      'label_gmail_threads',
+      ...TIME_TOOL_NAMES,
+    ])
+    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: true, gmailLabels: true }))).toEqual([
+      'search_gmail_messages',
+      'get_gmail_thread',
+      'read_gmail_attachment',
+      'create_gmail_draft',
+      'label_gmail_threads',
+      ...TIME_TOOL_NAMES,
+    ])
+    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailLabels: false }))).not.toContain(
+      'label_gmail_threads'
     )
   })
 

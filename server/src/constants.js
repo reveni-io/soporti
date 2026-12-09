@@ -93,6 +93,8 @@ export const SUBAGENT_NAME_RE = /^[a-z][a-z0-9_]{1,39}$/
 export const SUBAGENT_TOOL_PREFIX = 'ask_'
 
 export const SLACK_POST_TOOL_NAME = 'post_slack_message'
+export const GMAIL_DRAFT_TOOL_NAME = 'create_gmail_draft'
+export const GMAIL_LABEL_TOOL_NAME = 'label_gmail_threads'
 
 export const MAX_API_KEY_NAME_LENGTH = 80
 export const MAX_API_KEYS_PER_USER = 20
@@ -240,6 +242,7 @@ export const HUBSPOT_MAX_SEARCH_LIMIT = 200
 
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 export const GMAIL_COMPOSE_SCOPE = 'https://www.googleapis.com/auth/gmail.compose'
+export const GMAIL_MODIFY_SCOPE = 'https://www.googleapis.com/auth/gmail.modify'
 export const CALENDAR_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
 export const GOOGLE_WORKSPACE_SCOPES = [
   'openid',
@@ -247,6 +250,7 @@ export const GOOGLE_WORKSPACE_SCOPES = [
   'profile',
   GMAIL_READONLY_SCOPE,
   GMAIL_COMPOSE_SCOPE,
+  GMAIL_MODIFY_SCOPE,
   CALENDAR_READONLY_SCOPE,
 ]
 export const MAX_GOOGLE_CODE_LENGTH = 2048
