@@ -36,8 +36,11 @@ import {
   DEFAULT_FILE_LINES,
   DEFAULT_FIND_RESULTS,
   DEFAULT_TIMEZONE,
+  MAX_ATTACHMENT_CHARS,
+  MAX_ATTACHMENT_MB,
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
+  MAX_IMAGE_MB,
   MAX_SEARCH_RESULTS,
   SLACK_POST_TOOL_NAME,
   MAX_SENTRY_ISSUE_LIMIT,
@@ -928,13 +931,31 @@ Plain words match anywhere in the message, so start with the distinctive term (a
     }),
     defineTool({
       name: 'get_gmail_thread',
-      description: `Read a whole Gmail conversation of the user by its threadId: the subject, a url to cite, and every message oldest first with from, to, cc, date (in the user's time zone), the plain-text body and the attachments' name, type and size — attachments themselves cannot be opened. After the first message, quoted lines (starting with ">") are removed because they repeat the messages above. Bodies are capped at ${gmail.MAX_MESSAGE_CHARS} characters per message and ${gmail.MAX_THREAD_CHARS} per thread, keeping the newest messages whole; a message with \`truncated: true\` was cut, so say so instead of presenting it as complete.`,
+      description: `Read a whole Gmail conversation of the user by its threadId: the subject, a url to cite, and every message oldest first with from, to, cc, date (in the user's time zone), the plain-text body and its attachments with their partId, name, type and size — open one with read_gmail_attachment, passing the message id and its partId. After the first message, quoted lines (starting with ">") are removed because they repeat the messages above. Bodies are capped at ${gmail.MAX_MESSAGE_CHARS} characters per message and ${gmail.MAX_THREAD_CHARS} per thread, keeping the newest messages whole; a message with \`truncated: true\` was cut, so say so instead of presenting it as complete.`,
       parameters: z.object({
         threadId: z.string().describe('The threadId of a search_gmail_messages hit, e.g. "18c2f4a9b0e1d3c7".'),
       }),
       execute: async input => {
         const thread = await gmail.getThread(userId, input.threadId, { timeZone: timezone })
         return JSON.stringify(thread)
+      },
+    }),
+    defineTool({
+      name: 'read_gmail_attachment',
+      description: `Open one attachment of a Gmail message of the user, by the message id and the attachment's partId from get_gmail_thread. A PDF, Word (.docx), Excel (.xlsx) or CSV file comes back as its text, capped at ${MAX_ATTACHMENT_CHARS} characters — \`truncated: true\` means it was cut, so say so instead of presenting it as complete. A PNG, JPEG, WEBP or GIF image comes back as the image itself, so you can look at it.
+Other types, files over ${MAX_ATTACHMENT_MB} MB (${MAX_IMAGE_MB} MB for an image) and scanned PDFs without text cannot be read: the answer then carries \`error\` and a \`notice\` with the email url — tell the user why and give them the url. Open only the attachments the question needs. \`inline: true\` marks a picture shown inside the body, usually a signature logo: open one only when the question is about it.`,
+      parameters: z.object({
+        messageId: z.string().describe('The id of the get_gmail_thread message that carries the attachment.'),
+        partId: z.string().describe('The partId of the attachment in that message, e.g. "1" or "0.2".'),
+      }),
+      execute: async input => {
+        const { image, ...attachment } = await gmail.getAttachment(userId, input.messageId, input.partId)
+        if (!image) return JSON.stringify(attachment)
+
+        return [
+          { type: 'text', text: JSON.stringify(attachment) },
+          { type: 'image', image },
+        ]
       },
     }),
   ]

@@ -209,6 +209,7 @@ describe('collectConsultedSources', () => {
     const calls = [
       { name: 'search_gmail_messages', arguments: '{"query":"from:acme.com"}' },
       { name: 'get_gmail_thread', arguments: '{"threadId":"t1"}' },
+      { name: 'read_gmail_attachment', arguments: '{"messageId":"m1","partId":"1"}' },
       { name: 'list_calendar_events', arguments: '{}' },
       { name: 'query_calendar_free_busy', arguments: '{"emails":["primary"]}' },
     ]

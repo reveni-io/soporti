@@ -4,16 +4,21 @@ vi.mock('../config.js', () => ({
   default: { documents: { parseConcurrency: 2, parseTimeoutMs: 20 } },
 }))
 
-vi.mock('./parsers.js', () => ({
-  parsePdf: vi.fn(),
-  parseDocx: vi.fn(),
-  parseXlsx: vi.fn(),
-  parseCsv: vi.fn(),
+vi.mock('./isolated-parse.js', async importOriginal => ({
+  ...(await importOriginal()),
+  parseIsolated: vi.fn(),
 }))
 
-const { parsePdf, parseDocx, parseXlsx, parseCsv } = await import('./parsers.js')
-const { extractAttachmentText, isImageAttachment, isSupportedAttachment, isValidAttachmentName, looksLikeImage } =
-  await import('./attachments.js')
+const { PARSE_TIMED_OUT, parseIsolated } = await import('./isolated-parse.js')
+const {
+  detectImageType,
+  extractAttachmentText,
+  isImageAttachment,
+  isSupportedAttachment,
+  isValidAttachmentName,
+  looksLikeImage,
+  resolveAttachmentType,
+} = await import('./attachments.js')
 const { MAX_ATTACHMENT_CHARS } = await import('../constants.js')
 
 const PDF = 'application/pdf'
@@ -73,6 +78,40 @@ describe('attachments', () => {
     })
   })
 
+  describe('resolveAttachmentType', () => {
+    it('trusts the extension over a generic or wrong mime type, whatever its case', () => {
+      expect(resolveAttachmentType('Invoice 1042.PDF', 'application/octet-stream')).toBe(PDF)
+      expect(resolveAttachmentType('orders.csv', 'application/vnd.ms-excel')).toBe(CSV)
+      expect(resolveAttachmentType('photo.jpg', 'image/jpg')).toBe(JPEG)
+      expect(resolveAttachmentType('dua.xlsx', XLSX)).toBe(XLSX)
+    })
+
+    it('falls back to a supported mime type when the name has no known extension', () => {
+      expect(resolveAttachmentType('scan', PDF)).toBe(PDF)
+      expect(resolveAttachmentType('screenshot', PNG)).toBe(PNG)
+    })
+
+    it('gives up when neither the extension nor the mime type is supported', () => {
+      expect(resolveAttachmentType('archive.zip', 'application/zip')).toBeNull()
+      expect(resolveAttachmentType('photo.heic', 'image/heic')).toBeNull()
+      expect(resolveAttachmentType('attachment', 'application/octet-stream')).toBeNull()
+    })
+  })
+
+  describe('detectImageType', () => {
+    it('names the image type its bytes carry, whatever the file claimed to be', () => {
+      expect(detectImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]))).toBe(PNG)
+      expect(detectImageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(JPEG)
+      expect(detectImageType(Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 '))).toBe(WEBP)
+      expect(detectImageType(Buffer.from('GIF89a and more'))).toBe(GIF)
+    })
+
+    it('finds no image type in bytes that are not an image', () => {
+      expect(detectImageType(Buffer.from('%PDF-1.4'))).toBeNull()
+      expect(detectImageType(Buffer.from(''))).toBeNull()
+    })
+  })
+
   describe('isImageAttachment', () => {
     it('separates the image types from the document types', () => {
       expect(isImageAttachment(PNG)).toBe(true)
@@ -103,28 +142,32 @@ describe('attachments', () => {
   })
 
   describe('extractAttachmentText', () => {
-    it('extracts a pdf with its parser and trims the result', async () => {
-      parsePdf.mockResolvedValue('  Quarterly report  ')
+    it('extracts a pdf in an isolated parse with a character budget and trims the result', async () => {
+      parseIsolated.mockResolvedValue('  Quarterly report  ')
 
       const result = await extractAttachmentText(Buffer.from('pdf'), PDF)
 
       expect(result).toEqual({ text: 'Quarterly report', truncated: false })
-      expect(parsePdf).toHaveBeenCalledWith(Buffer.from('pdf'), MAX_ATTACHMENT_CHARS * 2)
+      expect(parseIsolated).toHaveBeenCalledTimes(1)
+      expect(parseIsolated).toHaveBeenCalledWith(Buffer.from('pdf'), {
+        parser: 'pdf',
+        maxChars: MAX_ATTACHMENT_CHARS * 2,
+        timeoutMs: 20,
+      })
     })
 
-    it('routes each mime type to its own parser', async () => {
-      parseDocx.mockResolvedValue('Docx body')
-      parseXlsx.mockResolvedValue('Xlsx body')
-      parseCsv.mockResolvedValue('id,total')
+    it('names the parser of each mime type', async () => {
+      parseIsolated.mockResolvedValue('body')
 
-      expect((await extractAttachmentText(Buffer.from('d'), DOCX)).text).toBe('Docx body')
-      expect((await extractAttachmentText(Buffer.from('x'), XLSX)).text).toBe('Xlsx body')
-      expect((await extractAttachmentText(Buffer.from('c'), CSV)).text).toBe('id,total')
-      expect(parsePdf).not.toHaveBeenCalled()
+      await extractAttachmentText(Buffer.from('d'), DOCX)
+      await extractAttachmentText(Buffer.from('x'), XLSX)
+      await extractAttachmentText(Buffer.from('c'), CSV)
+
+      expect(parseIsolated.mock.calls.map(([, { parser }]) => parser)).toEqual(['docx', 'xlsx', 'csv'])
     })
 
     it('redacts secrets found in the document', async () => {
-      parseDocx.mockResolvedValue('token ghp_0123456789abcdefghijklmnopqrstuvwxyz end')
+      parseIsolated.mockResolvedValue('token ghp_0123456789abcdefghijklmnopqrstuvwxyz end')
 
       const { text } = await extractAttachmentText(Buffer.from('d'), DOCX)
 
@@ -133,7 +176,7 @@ describe('attachments', () => {
     })
 
     it('truncates at the character cap and flags it', async () => {
-      parseXlsx.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS + 500))
+      parseIsolated.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS + 500))
 
       const result = await extractAttachmentText(Buffer.from('x'), XLSX)
 
@@ -141,16 +184,8 @@ describe('attachments', () => {
       expect(result.text).toHaveLength(MAX_ATTACHMENT_CHARS)
     })
 
-    it('gives the parser a character budget so a huge document is bounded while extracting', async () => {
-      parseXlsx.mockResolvedValue('rows')
-
-      await extractAttachmentText(Buffer.from('x'), XLSX)
-
-      expect(parseXlsx).toHaveBeenCalledWith(Buffer.from('x'), MAX_ATTACHMENT_CHARS * 2)
-    })
-
     it('does not flag a document as truncated when only trailing whitespace exceeded the cap', async () => {
-      parsePdf.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS - 100) + ' '.repeat(300))
+      parseIsolated.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS - 100) + ' '.repeat(300))
 
       const result = await extractAttachmentText(Buffer.from('pdf'), PDF)
 
@@ -158,25 +193,24 @@ describe('attachments', () => {
       expect(result.text).toHaveLength(MAX_ATTACHMENT_CHARS - 100)
     })
 
-    it('reports a timeout when the parser hangs, without holding the slot', async () => {
-      parsePdf.mockImplementation(() => new Promise(() => {}))
+    it('reports a timeout when the parse runs out of time, without holding a slot', async () => {
+      parseIsolated.mockRejectedValue(new Error(PARSE_TIMED_OUT))
 
-      const result = await extractAttachmentText(Buffer.from('pdf'), PDF)
+      expect(await extractAttachmentText(Buffer.from('pdf'), PDF)).toEqual({ error: 'timeout' })
+      expect(await extractAttachmentText(Buffer.from('pdf'), PDF)).toEqual({ error: 'timeout' })
 
-      expect(result).toEqual({ error: 'timeout' })
-
-      parsePdf.mockResolvedValue('Later upload')
+      parseIsolated.mockResolvedValue('Later upload')
       expect((await extractAttachmentText(Buffer.from('pdf'), PDF)).text).toBe('Later upload')
     })
 
     it('reports an empty document when nothing could be extracted', async () => {
-      parsePdf.mockResolvedValue('   ')
+      parseIsolated.mockResolvedValue('   ')
 
       expect(await extractAttachmentText(Buffer.from('pdf'), PDF)).toEqual({ error: 'empty' })
     })
 
-    it('reports a parse failure when the parser throws', async () => {
-      parsePdf.mockRejectedValue(new Error('Invalid PDF structure.'))
+    it('reports a parse failure when the isolated parse fails', async () => {
+      parseIsolated.mockRejectedValue(new Error('parse failed'))
 
       expect(await extractAttachmentText(Buffer.from('pdf'), PDF)).toEqual({ error: 'parse_failed' })
     })

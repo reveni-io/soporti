@@ -120,6 +120,7 @@ vi.mock('../granola/client.js', () => ({
 vi.mock('../gmail/client.js', () => ({
   searchMessages: vi.fn(),
   getThread: vi.fn(),
+  getAttachment: vi.fn(),
   createDraft: vi.fn(),
   DEFAULT_SEARCH_RESULTS: 10,
   MAX_SEARCH_RESULTS: 25,
@@ -1555,11 +1556,36 @@ describe('buildGmailTools', () => {
     expect(gmailMod.getThread).toHaveBeenCalledWith(7, 't1', { timeZone: 'UTC' })
   })
 
-  it('teaches the model the Gmail search syntax and the way to the thread', () => {
-    const [search] = buildGmailTools(7)
+  it('reads an attachment of that same user as text, or hands an image back to the model to look at', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const pdf = { messageId: 'm1', partId: '1', name: 'invoice.pdf', text: 'Total 120 EUR', truncated: false }
+    const photo = { messageId: 'm1', partId: '2', name: 'damage.jpg' }
+    gmailMod.getAttachment
+      .mockResolvedValueOnce(pdf)
+      .mockResolvedValueOnce({ ...photo, image: 'data:image/jpeg;base64,/9j/' })
+
+    const [, , read] = buildGmailTools(7)
+    const text = await read.execute({ messageId: 'm1', partId: '1' })
+    const image = await read.execute({ messageId: 'm1', partId: '2' })
+
+    expect(JSON.parse(text)).toEqual(pdf)
+    expect(image).toEqual([
+      { type: 'text', text: JSON.stringify(photo) },
+      { type: 'image', image: 'data:image/jpeg;base64,/9j/' },
+    ])
+    expect(gmailMod.getAttachment).toHaveBeenCalledTimes(2)
+    expect(gmailMod.getAttachment).toHaveBeenNthCalledWith(1, 7, 'm1', '1')
+    expect(gmailMod.getAttachment).toHaveBeenNthCalledWith(2, 7, 'm1', '2')
+  })
+
+  it('teaches the model the Gmail search syntax and the way from the thread to its attachments', () => {
+    const [search, thread, read] = buildGmailTools(7)
 
     expect(search.description).toContain('from:acme.com newer_than:7d')
     expect(search.description).toContain('get_gmail_thread')
+    expect(thread.description).toContain('open one with read_gmail_attachment')
+    expect(read.name).toBe('read_gmail_attachment')
+    expect(read.description).toContain('scanned PDFs without text cannot be read')
   })
 })
 
@@ -1687,6 +1713,7 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     expect(names(buildAgentTools(selection, { gmailConfigured: true }, { userId: 7 }))).toEqual([
       'search_gmail_messages',
       'get_gmail_thread',
+      'read_gmail_attachment',
       ...TIME_TOOL_NAMES,
     ])
     expect(names(buildAgentTools(selection, { calendarConfigured: true }, { userId: 7 }))).toEqual([
@@ -1704,6 +1731,7 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: true }))).toEqual([
       'search_gmail_messages',
       'get_gmail_thread',
+      'read_gmail_attachment',
       'create_gmail_draft',
       ...TIME_TOOL_NAMES,
     ])
