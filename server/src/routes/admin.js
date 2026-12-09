@@ -22,7 +22,7 @@ import {
 } from '../auth/google-settings.js'
 import { getDriveCredentials, setDriveCredentials } from '../google-drive/settings.js'
 import { getNotionToken, setNotionToken } from '../notion/settings.js'
-import { getNotionIndexStatus, resetNotionIndex } from '../notion/index-sync.js'
+import { findUnreadableBlocks, getNotionIndexStatus, resetNotionIndex } from '../notion/index-sync.js'
 import { getPageMarkdown } from '../notion/client.js'
 import {
   getShortcutToken,
@@ -1057,7 +1057,7 @@ router.get('/config/notion/pages/:id/unread-blocks', async (req, res) => {
 
   try {
     const { unknownBlockIds } = await getPageMarkdown(req.params.id)
-    res.json({ blockIds: unknownBlockIds })
+    res.json({ blockIds: await findUnreadableBlocks(unknownBlockIds) })
   } catch (err) {
     if (err.status === NOT_FOUND_STATUS) return res.status(404).json({ error: 'Notion page not found.' })
     console.error('Admin read notion unread blocks error:', err.message)

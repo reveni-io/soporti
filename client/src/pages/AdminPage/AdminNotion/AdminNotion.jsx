@@ -94,8 +94,8 @@ function UnreadPages({ pages, token, onLogout }) {
   return (
     <>
       <p className="admin__muted">
-        These pages hold blocks the integration cannot read, mostly sub-pages not shared with it, and those sub-pages
-        are left out of the search. Open a page to list its blocks, open each one in Notion and share it with the
+        These pages hold blocks the integration has no access to, such as sub-pages or databases not shared with it, and
+        they are left out of the search. Open a page to list them, open each one in Notion and share it with the
         integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 

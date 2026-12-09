@@ -42,7 +42,7 @@ const {
   countNotionPages,
   deleteAllNotionPages,
   deleteNotionPagesNotSeenSince,
-  getIndexedEditTimes,
+  getIndexedPages,
   listNotionPagesWithUnreadBlocks,
   markNotionPagesSeen,
   searchIndexedNotionPages,
@@ -79,16 +79,16 @@ describe('notion pages', () => {
     expect(steps.onConflictDoUpdate.set.id).toBeUndefined()
   })
 
-  it('maps each indexed id to its last edit time', async () => {
-    queue.push([{ id: 'a', lastEditedAt: EDITED_AT }])
+  it('maps each indexed id to its last edit time and its unread blocks', async () => {
+    queue.push([{ id: 'a', lastEditedAt: EDITED_AT, unreadBlocks: 2 }])
 
-    const editTimes = await getIndexedEditTimes(['a', 'b'])
+    const indexed = await getIndexedPages(['a', 'b'])
 
-    expect(editTimes).toEqual(new Map([['a', EDITED_AT.getTime()]]))
+    expect(indexed).toEqual(new Map([['a', { editedAt: EDITED_AT.getTime(), unreadBlocks: 2 }]]))
   })
 
   it('returns no edit times without querying when there are no ids', async () => {
-    expect(await getIndexedEditTimes([])).toEqual(new Map())
+    expect(await getIndexedPages([])).toEqual(new Map())
     expect(calls).toEqual([])
   })
 

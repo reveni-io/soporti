@@ -66,6 +66,7 @@ const setNotionToken = vi.fn()
 const getNotionIndexStatus = vi.fn()
 const resetNotionIndex = vi.fn()
 const getPageMarkdown = vi.fn()
+const findUnreadableBlocks = vi.fn()
 const getShortcutToken = vi.fn()
 const setShortcutToken = vi.fn()
 const getShortcutWritesEnabled = vi.fn(async () => false)
@@ -168,7 +169,7 @@ vi.mock('../auth/google-settings.js', () => ({
 }))
 vi.mock('../google-drive/settings.js', () => ({ getDriveCredentials, setDriveCredentials, isDriveConfigured }))
 vi.mock('../notion/settings.js', () => ({ getNotionToken, setNotionToken, isNotionConfigured }))
-vi.mock('../notion/index-sync.js', () => ({ getNotionIndexStatus, resetNotionIndex }))
+vi.mock('../notion/index-sync.js', () => ({ findUnreadableBlocks, getNotionIndexStatus, resetNotionIndex }))
 vi.mock('../notion/client.js', () => ({ getPageMarkdown }))
 vi.mock('../figma/settings.js', () => ({
   getFigmaToken,
@@ -411,6 +412,7 @@ beforeEach(() => {
   setNotionToken.mockReset()
   resetNotionIndex.mockReset()
   getPageMarkdown.mockReset()
+  findUnreadableBlocks.mockReset()
   getShortcutToken.mockReset()
   setShortcutToken.mockReset()
   getShortcutWritesEnabled.mockReset().mockResolvedValue(false)
@@ -1077,15 +1079,17 @@ describe('GET /api/admin/config/notion', () => {
 describe('GET /api/admin/config/notion/pages/:id/unread-blocks', () => {
   const PAGE_ID = '1c0d0fd3-3443-494d-8db8-a9065405b9aa'
 
-  it('reads the page from Notion and returns the ids of the blocks the integration cannot read', async () => {
+  it('reads the page from Notion and returns only the blocks the integration cannot read', async () => {
     getPageMarkdown.mockResolvedValue({ markdown: '# Docs', truncated: false, unknownBlockIds: ['b1', 'b2'] })
+    findUnreadableBlocks.mockResolvedValue(['b2'])
 
     const res = await request(app).get(`/api/admin/config/notion/pages/${PAGE_ID}/unread-blocks`)
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ blockIds: ['b1', 'b2'] })
-    expect(getPageMarkdown).toHaveBeenCalledTimes(1)
+    expect(res.body).toEqual({ blockIds: ['b2'] })
     expect(getPageMarkdown).toHaveBeenCalledWith(PAGE_ID)
+    expect(findUnreadableBlocks).toHaveBeenCalledTimes(1)
+    expect(findUnreadableBlocks).toHaveBeenCalledWith(['b1', 'b2'])
   })
 
   it('rejects an id that is not a Notion page id', async () => {

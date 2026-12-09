@@ -25,15 +25,15 @@ export async function upsertNotionPage(page) {
     .onConflictDoUpdate({ target: notionPages.id, set: changes })
 }
 
-export async function getIndexedEditTimes(ids) {
+export async function getIndexedPages(ids) {
   if (ids.length === 0) return new Map()
 
   const rows = await getDb()
-    .select({ id: notionPages.id, lastEditedAt: notionPages.lastEditedAt })
+    .select({ id: notionPages.id, lastEditedAt: notionPages.lastEditedAt, unreadBlocks: notionPages.unreadBlocks })
     .from(notionPages)
     .where(inArray(notionPages.id, ids))
 
-  return new Map(rows.map(row => [row.id, row.lastEditedAt.getTime()]))
+  return new Map(rows.map(row => [row.id, { editedAt: row.lastEditedAt.getTime(), unreadBlocks: row.unreadBlocks }]))
 }
 
 export async function markNotionPagesSeen(ids, seenAt) {

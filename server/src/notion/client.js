@@ -15,6 +15,7 @@ const NOTION_ID_RE = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-
 const URL_QUERY_RE = /[?#].*$/
 const READERS = [readPage, readDataSource, readDatabase]
 const RATE_LIMITED_STATUS = 429
+const NOT_FOUND_STATUS = 404
 const MAX_RATE_LIMIT_RETRIES = 3
 const RETRY_AFTER_SECONDS_RE = /^\d+$/
 const DEFAULT_RETRY_AFTER_MS = 1_000
@@ -154,6 +155,16 @@ export async function getPageMarkdown(id) {
     markdown: rendered.markdown,
     truncated: Boolean(rendered.truncated),
     unknownBlockIds: rendered.unknown_block_ids || [],
+  }
+}
+
+export async function isBlockReadable(id) {
+  try {
+    await request('GET', `/blocks/${id}`)
+    return true
+  } catch (err) {
+    if (err.status === NOT_FOUND_STATUS) return false
+    throw err
   }
 }
 

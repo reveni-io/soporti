@@ -4,12 +4,12 @@ import {
   countNotionPages,
   deleteAllNotionPages,
   deleteNotionPagesNotSeenSince,
-  getIndexedEditTimes,
+  getIndexedPages,
   listNotionPagesWithUnreadBlocks,
   markNotionPagesSeen,
   upsertNotionPage,
 } from '../db/notion-pages.js'
-import { getPageMarkdown, listPagesByLastEdit } from './client.js'
+import { getPageMarkdown, isBlockReadable, listPagesByLastEdit } from './client.js'
 import { foldIndexText } from './search.js'
 import { isNotionConfigured } from './settings.js'
 
@@ -22,6 +22,7 @@ const REQUEST_SPACING_MS = 400
 const MAX_INDEXED_CHARS = 100_000
 const ERROR_MAX_LENGTH = 500
 const UNREAD_PAGES_LIMIT = 20
+const MAX_CHECKED_BLOCKS = 10
 const ROW_PARENT_TYPES = new Set(['database_id', 'data_source_id'])
 const NOT_FOUND_STATUS = 404
 
@@ -36,8 +37,20 @@ function isBeforeCutoff(page, cutoff) {
   return Date.parse(page.lastEditedTime) < cutoff
 }
 
+export async function findUnreadableBlocks(blockIds, { pauseMs = 0 } = {}) {
+  const unreadable = []
+
+  for (const id of blockIds.slice(0, MAX_CHECKED_BLOCKS)) {
+    if (!(await isBlockReadable(id))) unreadable.push(id)
+    await sleep(pauseMs)
+  }
+
+  return [...unreadable, ...blockIds.slice(MAX_CHECKED_BLOCKS)]
+}
+
 async function indexPage(page, seenAt) {
   const { markdown, unknownBlockIds } = await getPageMarkdown(page.id)
+  const unreadable = await findUnreadableBlocks(unknownBlockIds, { pauseMs: REQUEST_SPACING_MS })
   const content = markdown.slice(0, MAX_INDEXED_CHARS)
 
   await upsertNotionPage({
@@ -46,7 +59,7 @@ async function indexPage(page, seenAt) {
     url: page.url,
     content,
     lastEditedAt: new Date(page.lastEditedTime),
-    unreadBlocks: unknownBlockIds.length,
+    unreadBlocks: unreadable.length,
     seenAt,
     searchTitle: foldIndexText(page.title),
     searchContent: foldIndexText(content),
@@ -64,16 +77,17 @@ async function indexReadablePage(page, seenAt) {
   }
 }
 
-function isIndexedUpToDate(page, { editTimes, rereadFrom }) {
+function isIndexedUpToDate(page, { indexed, rereadFrom }) {
   const editedAt = Date.parse(page.lastEditedTime)
+  const entry = indexed.get(page.id)
 
-  return editTimes.get(page.id) === editedAt && editedAt < rereadFrom
+  return entry?.editedAt === editedAt && entry.unreadBlocks === 0 && editedAt < rereadFrom
 }
 
 async function indexBatch(pages, { seenAt, rereadFrom }) {
   const indexable = pages.filter(isIndexable)
-  const editTimes = await getIndexedEditTimes(indexable.map(page => page.id))
-  const isUpToDate = page => isIndexedUpToDate(page, { editTimes, rereadFrom })
+  const indexed = await getIndexedPages(indexable.map(page => page.id))
+  const isUpToDate = page => isIndexedUpToDate(page, { indexed, rereadFrom })
   const stale = indexable.filter(page => !isUpToDate(page))
   const upToDateIds = indexable.filter(isUpToDate).map(page => page.id)
 

@@ -10,7 +10,7 @@ const mockFetch = vi.fn()
 global.fetch = mockFetch
 
 const { setTimeout: sleep } = await import('node:timers/promises')
-const { searchPages, listPagesByLastEdit, getPage, isConfigured } = await import('./client.js')
+const { searchPages, listPagesByLastEdit, getPage, isBlockReadable, isConfigured } = await import('./client.js')
 
 const BASE_URL = 'https://api.notion.com/v1'
 const PAGE_ID = '27679c1d-253f-8047-b564-fc6204c8b5d7'
@@ -421,6 +421,29 @@ describe('listPagesByLastEdit', () => {
 
     expect(result).toEqual({ pages: [], nextCursor: null })
     expect(requestBody('POST /search').start_cursor).toBeUndefined()
+  })
+})
+
+describe('isBlockReadable', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('says a block Notion returns is readable', async () => {
+    routeFetch({ 'GET /blocks/b1': mockResponse({ object: 'block', id: 'b1', type: 'link_preview' }) })
+
+    expect(await isBlockReadable('b1')).toBe(true)
+    expect(requestedRoutes()).toEqual(['GET /blocks/b1'])
+  })
+
+  it('says a block Notion does not find is not readable', async () => {
+    routeFetch({})
+
+    expect(await isBlockReadable('b1')).toBe(false)
+  })
+
+  it('fails on any other error', async () => {
+    routeFetch({ 'GET /blocks/b1': mockResponse({ code: 'internal_server_error' }, false, 500) })
+
+    await expect(isBlockReadable('b1')).rejects.toThrow('failed (500)')
   })
 })
 
