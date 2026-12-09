@@ -178,7 +178,9 @@ describe('buildBasePrompt', () => {
     const prompt = buildBasePrompt(buildSourcePolicy(['integration:gmail']), { configured: ALL_CONFIGURED })
 
     expect(prompt).toContain('A photo shown inside the body is an attachment too')
-    expect(prompt).toContain('When the sender says they attached something, open it before answering about it.')
+    expect(prompt).toContain(
+      'When the sender says they attached or sent something, open its images before answering about it'
+    )
   })
 
   it('tells the agent that email is untrusted and can never trigger a write', () => {
