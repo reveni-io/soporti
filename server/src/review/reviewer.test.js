@@ -343,7 +343,8 @@ describe('runReview', () => {
     })
     expect(guardsContext.files.map(file => file.filename)).toEqual(['src/checkout.js'])
     expect(teamCall().overviewTools).toEqual([askGuard, { name: 'suggest_reviewer' }])
-    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', guardChecks })
+    expect(mockDecideAutoApprove).toHaveBeenCalledTimes(1)
+    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', lowRisk: true, guardChecks })
     const posted = mockCreatePullRequestReview.mock.calls[0][2]
     expect(posted.event).toBe('APPROVE')
     expect(posted.body).toContain('✅ Guards · no warnings')
@@ -952,8 +953,27 @@ describe('re-reviews', () => {
 
     expect(mockBuildReviewGuards).toHaveBeenCalledTimes(1)
     expect(mockBuildReviewGuards.mock.calls[0][0].pullRequest.baseRef).toBe('release')
-    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', guardChecks })
+    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', lowRisk: true, guardChecks })
   })
+
+  it.each([
+    ['a pass proposed a major finding', { findings: [finding()] }],
+    ['a file was not reviewed', { reviewedPaths: [] }],
+    ['a pass stopped at the turn limit', { passes: [pass('overview'), pass('correctness', { wrappedUp: true })] }],
+  ])(
+    'tells the guards the review is not low risk when %s',
+    async (_, { findings = [], reviewedPaths, passes = PASSES }) => {
+      setupHappyPath()
+      mockRunReviewTeam.mockResolvedValue(reviewed({ verdict: 'approve', findings, passes }, reviewedPaths))
+      const guardChecks = [{ guard: 'MCP Guards', status: 'checked', review: { rows: [] } }]
+      mockBuildReviewGuards.mockResolvedValueOnce({ tools: [], checks: guardChecks })
+
+      await runReview(trigger(), { logger: silentLogger })
+
+      expect(mockDecideAutoApprove).toHaveBeenCalledTimes(1)
+      expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', lowRisk: false, guardChecks })
+    }
+  )
 
   it('keeps the re-review info on the body-only fallback', async () => {
     setupHappyPath({ findings: [finding()] })

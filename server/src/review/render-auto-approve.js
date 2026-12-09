@@ -2,6 +2,9 @@ import { PERCENT } from '../constants.js'
 import { renderDetails, tableCell } from './markdown.js'
 
 const QUESTIONS_HEADER = ['| Question | Jev’s answer | Confidence | Check |', '| --- | --- | --- | --- |']
+const NOT_LOW_RISK =
+  'the review is not low risk: a pass proposed a critical or major finding, a file was not reviewed or a pass did not finish'
+const NOT_EVERY_GUARD_RAN = 'not every guard could run, and without them it approves only a trivial change'
 
 function formatConfidence(value) {
   return String(Math.round(Number(value) * PERCENT))
@@ -38,20 +41,27 @@ function listGuards(names) {
 }
 
 function describeSkipped(checks) {
-  return checks.map(check => `The **${check.guard}** guard could not run (${check.reason}), so it did not count.`)
+  return checks.map(check => `The **${check.guard}** guard could not run (${check.reason}).`)
 }
 
-function describeOutcome({ approve, checks }) {
+function describePassed(answered, { approve, lowRisk }) {
+  const passed = `Soporti passed this PR through ${listGuards(answered.map(check => check.guard))}, and none raised a warning`
+
+  if (approve) return `${passed}, so it approved it.`
+
+  return `${passed}, but it did not approve it because ${lowRisk ? NOT_EVERY_GUARD_RAN : NOT_LOW_RISK}. Review it as usual.`
+}
+
+function describeOutcome({ approve, lowRisk, checks }) {
   const answered = checks.filter(check => check.answered)
+  const warned = answered.filter(check => countWarnings(check) > 0).map(check => check.guard)
   const skipped = describeSkipped(checks.filter(check => !check.answered))
 
   if (answered.length === 0) return ['⚪ Guards · could not run', [...skipped, 'The usual rule decided.'].join(' ')]
-  if (approve) {
-    const passed = `Soporti passed this PR through ${listGuards(answered.map(check => check.guard))}, and none raised a warning.`
-    return ['✅ Guards · no warnings', [passed, ...skipped].join(' ')]
+  if (warned.length === 0) {
+    return ['✅ Guards · no warnings', [describePassed(answered, { approve, lowRisk }), ...skipped].join(' ')]
   }
 
-  const warned = answered.filter(check => countWarnings(check) > 0).map(check => check.guard)
   const why = `Soporti did not approve this PR because ${listGuards(warned)} raised a warning. Review it as usual.`
 
   return ['⛔ Guards · not approved', [why, ...skipped].join(' ')]

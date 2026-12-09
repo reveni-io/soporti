@@ -105,11 +105,18 @@ function hasWarning(check) {
   return check.rows.some(row => row.flagged || row.unsure)
 }
 
-export function decideAutoApprove({ todayEvent, guardChecks }) {
+function resolveGuardedEvent(todayEvent, lowRisk, checks) {
+  if (checks.some(hasWarning)) return COMMENT
+  if (lowRisk && checks.every(check => check.answered)) return APPROVE
+
+  return todayEvent
+}
+
+export function decideAutoApprove({ todayEvent, lowRisk, guardChecks }) {
   if (guardChecks.length === 0) return { event: todayEvent, autoApprove: null }
 
   const checks = guardChecks.map(toCheck)
-  const approve = !checks.some(hasWarning)
+  const event = resolveGuardedEvent(todayEvent, lowRisk, checks)
 
-  return { event: todayEvent === APPROVE && !approve ? COMMENT : todayEvent, autoApprove: { approve, checks } }
+  return { event, autoApprove: { approve: event === APPROVE, lowRisk, checks } }
 }

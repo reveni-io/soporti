@@ -145,8 +145,10 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const notReviewed = findUnreviewedFiles(changedFiles, team.reviewedPaths)
     const placed = placeFindings(findings, files)
     const fixedThreads = selectFixedThreads(team.overview, history)
+    const lowRisk = isLowRisk(team, notReviewed)
     const { event, autoApprove } = decideAutoApprove({
-      todayEvent: resolveEvent(team, notReviewed),
+      todayEvent: resolveEvent(team, lowRisk),
+      lowRisk,
       guardChecks: guards.checks,
     })
     const review = {
@@ -339,12 +341,15 @@ async function findEmptyFiles(files, rootPath) {
   return empty
 }
 
-function resolveEvent({ overview, candidates, passes }, notReviewed) {
+function isLowRisk({ candidates, passes }, notReviewed) {
   const hasProposedBlocking = candidates.some(finding => REVIEW_BLOCKING_SEVERITIES.has(finding.severity))
   const hasCutShortPass = passes.some(pass => pass.status === REVIEW_PASS_FAILED || pass.wrappedUp)
-  const isApproved = overview?.verdict === 'approve' && !hasProposedBlocking && !hasCutShortPass
 
-  return isApproved && notReviewed.length === 0 ? 'APPROVE' : 'COMMENT'
+  return !hasProposedBlocking && !hasCutShortPass && notReviewed.length === 0
+}
+
+function resolveEvent({ overview }, lowRisk) {
+  return overview?.verdict === 'approve' && lowRisk ? 'APPROVE' : 'COMMENT'
 }
 
 function orderFindings(findings) {
