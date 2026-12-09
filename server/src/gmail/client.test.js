@@ -126,6 +126,33 @@ describe('searchMessages', () => {
     expect(result.nextCursor).toBeNull()
   })
 
+  it('searches a label by the name Gmail search knows it by, nested and accented ones included', async () => {
+    routeFetch({ '/messages?': {} })
+
+    await searchMessages(7, {
+      query:
+        '-label:"Soporti/Legal - Disputas" (label:"Escalado humano" OR label:"Devolución tienda física") newer_than:1d',
+    })
+
+    const listUrl = new URL(global.fetch.mock.calls[0][0])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(listUrl.searchParams.get('q')).toBe(
+      '-label:soporti-legal---disputas (label:escalado-humano OR label:devolución-tienda-física) newer_than:1d'
+    )
+  })
+
+  it('leaves a label already in that form and the rest of the query as they are', async () => {
+    routeFetch({ '/messages?': {} })
+
+    await searchMessages(7, { query: 'label:soporti-legal---disputas from:"Ana Ruiz" "missing label" is:unread' })
+
+    const listUrl = new URL(global.fetch.mock.calls[0][0])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(listUrl.searchParams.get('q')).toBe(
+      'label:soporti-legal---disputas from:"Ana Ruiz" "missing label" is:unread'
+    )
+  })
+
   it('asks Gmail only for the headers it shows', async () => {
     routeFetch({ '/messages?': { messages: [{ id: 'm1' }] }, '/messages/m1?': metadata('m1') })
 

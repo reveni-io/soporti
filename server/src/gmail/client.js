@@ -28,6 +28,8 @@ const METADATA_HEADERS = ['From', 'To', 'Cc', 'Subject', 'Date']
 const METADATA_FIELDS = 'id,threadId,labelIds,snippet,internalDate,payload/headers'
 const USER_LABEL_PREFIX = 'Label_'
 const MAX_RECIPIENTS_CHARS = 300
+const LABEL_OPERATOR_RE = /\blabel:(?:"([^"]*)"|([^\s()"{}]+))/gi
+const LABEL_SEPARATOR_RE = /[\s/]/g
 export const MAX_MESSAGE_CHARS = 5_000
 export const MAX_THREAD_CHARS = 25_000
 const NON_TEXT_BLOCK_RE = /<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi
@@ -129,12 +131,20 @@ function toMessageSummary(message, { email, timeZone }) {
   }
 }
 
+function toSearchLabel(name) {
+  return name.trim().toLowerCase().replace(LABEL_SEPARATOR_RE, '-')
+}
+
+function withSearchLabels(query) {
+  return query.replace(LABEL_OPERATOR_RE, (operator, quoted, bare) => `label:${toSearchLabel(quoted ?? bare)}`)
+}
+
 export async function searchMessages(
   userId,
   { query = '', maxResults = DEFAULT_SEARCH_RESULTS, cursor = null, timeZone = DEFAULT_TIMEZONE } = {}
 ) {
   const params = new URLSearchParams({ maxResults: String(Math.min(maxResults, MAX_SEARCH_RESULTS)) })
-  if (query) params.set('q', query)
+  if (query) params.set('q', withSearchLabels(query))
   if (cursor) params.set('pageToken', cursor)
 
   const [list, email] = await Promise.all([gmailGet(userId, `/messages?${params}`), resolveAccountEmail(userId)])
