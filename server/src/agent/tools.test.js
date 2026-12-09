@@ -62,7 +62,7 @@ vi.mock('../postgres/client.js', () => ({
   listDatabases: vi.fn(),
   listSchemas: vi.fn(),
   listTables: vi.fn(),
-  describeTable: vi.fn(),
+  describeTables: vi.fn(),
   runQuery: vi.fn(),
   isConfigured: vi.fn(() => true),
 }))
@@ -1308,20 +1308,54 @@ describe('tool execute functions', () => {
     expect(postgres.listTables).toHaveBeenCalledWith(null, 'public')
   })
 
-  it('describeDatabaseTableTool.execute calls describeTable and returns JSON', async () => {
+  it('describeDatabaseTableTool.execute describes every table in one call and returns them', async () => {
     const postgres = await import('../postgres/client.js')
-    postgres.describeTable.mockResolvedValue({
-      columns: [{ name: 'id', type: 'integer' }],
-    })
-    const result = await describeDatabaseTableTool.execute({
-      database: 'billing',
-      schema: 'public',
-      table: 'users',
-    })
-    expect(JSON.parse(result)).toEqual({
-      columns: [{ name: 'id', type: 'integer' }],
-    })
-    expect(postgres.describeTable).toHaveBeenCalledWith('billing', 'public', 'users')
+    postgres.describeTables.mockClear()
+    const described = [
+      { schema: 'public', table: 'users', columns: [{ name: 'id', type: 'integer' }], foreignKeys: [] },
+      { schema: 'public', table: 'ghosts', error: 'There is no table "public.ghosts".' },
+    ]
+    postgres.describeTables.mockResolvedValue(described)
+    const tables = [
+      { schema: 'public', table: 'users' },
+      { schema: 'public', table: 'ghosts' },
+    ]
+
+    const result = await describeDatabaseTableTool.execute({ database: 'billing', tables })
+
+    expect(JSON.parse(result)).toEqual({ tables: described })
+    expect(postgres.describeTables).toHaveBeenCalledTimes(1)
+    expect(postgres.describeTables).toHaveBeenCalledWith('billing', tables)
+  })
+
+  it('describeDatabaseTableTool accepts one to ten tables and defaults the schema', () => {
+    const entry = { table: 'orders' }
+
+    const parsed = describeDatabaseTableTool.parameters.safeParse({ database: null, tables: [entry] })
+
+    expect(parsed.success).toBe(true)
+    expect(parsed.data.tables[0]).toEqual({ schema: 'public', table: 'orders' })
+    expect(
+      describeDatabaseTableTool.parameters.safeParse({ database: null, tables: Array(10).fill(entry) }).success
+    ).toBe(true)
+  })
+
+  it.each([
+    { label: 'no tables', input: { database: null, tables: [] } },
+    { label: 'eleven tables', input: { database: null, tables: Array(11).fill({ table: 'orders' }) } },
+    { label: 'the single-table shape', input: { database: null, schema: 'public', table: 'orders' } },
+    { label: 'names instead of objects', input: { database: null, tables: ['orders'] } },
+  ])('describeDatabaseTableTool rejects $label', ({ input }) => {
+    expect(describeDatabaseTableTool.parameters.safeParse(input).success).toBe(false)
+  })
+
+  it('tells the model to describe every table of a query in one call and never guess a column', () => {
+    expect(describeDatabaseTableTool.description).toContain('in one call')
+    expect(describeDatabaseTableTool.description).toContain('wait for the result')
+    expect(queryDatabaseTool.description).toContain(
+      'describe every table the query reads in one describe_database_table call'
+    )
+    expect(queryDatabaseTool.description).toContain('Never guess a column or write a placeholder one')
   })
 
   it('queryDatabaseTool.execute calls runQuery and returns JSON', async () => {

@@ -1,5 +1,14 @@
 const MAX_DETAILS_LENGTH = 80
 
+function describedTableNames({ tables }) {
+  if (!Array.isArray(tables)) return ''
+
+  return tables
+    .map(entry => entry?.table)
+    .filter(Boolean)
+    .join(', ')
+}
+
 const TOOL_LABELS = {
   get_current_time: { label: 'Checking the time' },
   resolve_time_range: { label: 'Resolving time range' },
@@ -30,7 +39,7 @@ const TOOL_LABELS = {
   list_databases: { label: 'Listing databases' },
   list_database_schemas: { label: 'Listing database schemas', arg: 'database' },
   list_database_tables: { label: 'Listing database tables', arg: 'schema' },
-  describe_database_table: { label: 'Describing table', arg: 'table' },
+  describe_database_table: { label: 'Describing table', details: describedTableNames },
   query_database: { label: 'Querying the database', arg: 'database' },
   list_log_sources: { label: 'Listing log sources' },
   describe_log_source: { label: 'Describing log source', arg: 'source' },
@@ -122,9 +131,10 @@ export function describeToolCall(name, rawArguments) {
   const entry = TOOL_LABELS[name]
 
   if (!entry) return { title: name }
-  if (!entry.arg) return { title: entry.label }
+  if (!entry.arg && !entry.details) return { title: entry.label }
 
-  const value = parseArguments(rawArguments)[entry.arg]
+  const args = parseArguments(rawArguments)
+  const value = entry.details ? entry.details(args) : args[entry.arg]
   if (value === undefined || value === null || value === '') return { title: entry.label }
 
   return { title: entry.label, details: truncate(String(value)) }

@@ -198,70 +198,84 @@ export async function listTables(database, schema = 'public') {
   }
 }
 
-export async function describeTable(database, schema, table) {
+async function describeTable(pool, schema, table) {
   console.log(`${LOG_PREFIX} describeTable(${schema}, ${table})`)
+
+  const columnsQuery = pool.query(
+    `SELECT column_name, data_type, is_nullable, column_default, ordinal_position
+   FROM information_schema.columns
+   WHERE table_schema = $1 AND table_name = $2
+   ORDER BY ordinal_position`,
+    [schema, table]
+  )
+
+  const pkQuery = pool.query(
+    `SELECT kcu.column_name
+   FROM information_schema.table_constraints tc
+   JOIN information_schema.key_column_usage kcu
+     ON tc.constraint_name = kcu.constraint_name
+     AND tc.table_schema = kcu.table_schema
+   WHERE tc.constraint_type = 'PRIMARY KEY'
+     AND tc.table_schema = $1
+     AND tc.table_name = $2
+   ORDER BY kcu.ordinal_position`,
+    [schema, table]
+  )
+
+  const fkQuery = pool.query(
+    `SELECT kcu.column_name,
+          ccu.table_schema AS foreign_schema,
+          ccu.table_name AS foreign_table,
+          ccu.column_name AS foreign_column
+   FROM information_schema.table_constraints tc
+   JOIN information_schema.key_column_usage kcu
+     ON tc.constraint_name = kcu.constraint_name
+     AND tc.table_schema = kcu.table_schema
+   JOIN information_schema.constraint_column_usage ccu
+     ON ccu.constraint_name = tc.constraint_name
+     AND ccu.table_schema = tc.table_schema
+   WHERE tc.constraint_type = 'FOREIGN KEY'
+     AND tc.table_schema = $1
+     AND tc.table_name = $2`,
+    [schema, table]
+  )
+
+  const [columns, pks, fks] = await Promise.all([columnsQuery, pkQuery, fkQuery])
+
+  const pkColumns = new Set(pks.rows.map(r => r.column_name))
+
+  const result = {
+    columns: columns.rows.map(c => ({
+      name: c.column_name,
+      type: c.data_type,
+      nullable: c.is_nullable === 'YES',
+      default: c.column_default,
+      primaryKey: pkColumns.has(c.column_name),
+    })),
+    foreignKeys: fks.rows.map(fk => ({
+      column: fk.column_name,
+      references: `${fk.foreign_schema}.${fk.foreign_table}.${fk.foreign_column}`,
+    })),
+  }
+  console.log(`${LOG_PREFIX} describeTable → ${columns.rows.length} columns, ${fks.rows.length} FKs`)
+
+  return result
+}
+
+async function describeEntry(pool, { schema, table }) {
+  const description = await describeTable(pool, schema, table)
+  if (description.columns.length > 0) return { schema, table, ...description }
+
+  return { schema, table, error: await missingTableMessage(pool, schema, table) }
+}
+
+export async function describeTables(database, tables) {
   try {
-    const db = await poolNamed(database)
-    const columnsQuery = db.query(
-      `SELECT column_name, data_type, is_nullable, column_default, ordinal_position
-     FROM information_schema.columns
-     WHERE table_schema = $1 AND table_name = $2
-     ORDER BY ordinal_position`,
-      [schema, table]
-    )
+    const pool = await poolNamed(database)
 
-    const pkQuery = db.query(
-      `SELECT kcu.column_name
-     FROM information_schema.table_constraints tc
-     JOIN information_schema.key_column_usage kcu
-       ON tc.constraint_name = kcu.constraint_name
-       AND tc.table_schema = kcu.table_schema
-     WHERE tc.constraint_type = 'PRIMARY KEY'
-       AND tc.table_schema = $1
-       AND tc.table_name = $2
-     ORDER BY kcu.ordinal_position`,
-      [schema, table]
-    )
-
-    const fkQuery = db.query(
-      `SELECT kcu.column_name,
-            ccu.table_schema AS foreign_schema,
-            ccu.table_name AS foreign_table,
-            ccu.column_name AS foreign_column
-     FROM information_schema.table_constraints tc
-     JOIN information_schema.key_column_usage kcu
-       ON tc.constraint_name = kcu.constraint_name
-       AND tc.table_schema = kcu.table_schema
-     JOIN information_schema.constraint_column_usage ccu
-       ON ccu.constraint_name = tc.constraint_name
-       AND ccu.table_schema = tc.table_schema
-     WHERE tc.constraint_type = 'FOREIGN KEY'
-       AND tc.table_schema = $1
-       AND tc.table_name = $2`,
-      [schema, table]
-    )
-
-    const [columns, pks, fks] = await Promise.all([columnsQuery, pkQuery, fkQuery])
-
-    const pkColumns = new Set(pks.rows.map(r => r.column_name))
-
-    const result = {
-      columns: columns.rows.map(c => ({
-        name: c.column_name,
-        type: c.data_type,
-        nullable: c.is_nullable === 'YES',
-        default: c.column_default,
-        primaryKey: pkColumns.has(c.column_name),
-      })),
-      foreignKeys: fks.rows.map(fk => ({
-        column: fk.column_name,
-        references: `${fk.foreign_schema}.${fk.foreign_table}.${fk.foreign_column}`,
-      })),
-    }
-    console.log(`${LOG_PREFIX} describeTable → ${columns.rows.length} columns, ${fks.rows.length} FKs`)
-    return result
+    return await Promise.all(tables.map(entry => describeEntry(pool, entry)))
   } catch (err) {
-    console.error(`${LOG_PREFIX} describeTable error:`, err.message)
+    console.error(`${LOG_PREFIX} describeTables error:`, err.message)
     throw err
   }
 }
@@ -341,14 +355,28 @@ function noSimilarTableHint(name, toolHints) {
   return `No table name contains "${name}"${toolHints ? LIST_TABLES_TOOL_HINT : ''}.`
 }
 
+function tableStem(name) {
+  return name?.split('.').at(-1)?.replace(TRAILING_PLURAL_S_RE, '')
+}
+
+async function similarTablesHint(pool, name, toolHints) {
+  const tables = await findTablesNamedLike(pool, name)
+  if (tables.length === 0) return noSimilarTableHint(name, toolHints)
+
+  return `Tables whose name contains "${name}": ${tables.join(', ')}.`
+}
+
+async function missingTableMessage(pool, schema, table) {
+  const hint = await similarTablesHint(pool, tableStem(table), true)
+
+  return `There is no table "${schema}.${table}". ${hint}`
+}
+
 async function undefinedTableError(err, { pool, toolHints }) {
-  const missing = err.message.match(MISSING_RELATION_RE)?.[1]?.split('.').at(-1)?.replace(TRAILING_PLURAL_S_RE, '')
+  const missing = tableStem(err.message.match(MISSING_RELATION_RE)?.[1])
   if (!missing) return err
 
-  const tables = await findTablesNamedLike(pool, missing)
-  if (tables.length === 0) return withHint(err, noSimilarTableHint(missing, toolHints))
-
-  return withHint(err, `Tables whose name contains "${missing}": ${tables.join(', ')}.`)
+  return withHint(err, await similarTablesHint(pool, missing, toolHints))
 }
 
 function canceledQueryError(err) {

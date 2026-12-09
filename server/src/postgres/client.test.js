@@ -49,7 +49,7 @@ const {
   resolveDatabase,
   listSchemas,
   listTables,
-  describeTable,
+  describeTables,
   runQuery,
   runTypedQuery,
   ReadOnlyQueryError,
@@ -108,37 +108,97 @@ describe('listTables', () => {
   })
 })
 
-describe('describeTable', () => {
+describe('describeTables', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns columns and foreign keys', async () => {
-    mockQuery
-      .mockResolvedValueOnce({
-        rows: [
+  function stubCatalog({ columns = {}, primaryKeys = {}, foreignKeys = {}, similar = [] }) {
+    mockQuery.mockImplementation(async (sql, params) => {
+      if (sql.includes('information_schema.columns')) return { rows: columns[params[1]] ?? [] }
+      if (sql.includes("'PRIMARY KEY'")) return { rows: primaryKeys[params[1]] ?? [] }
+      if (sql.includes("'FOREIGN KEY'")) return { rows: foreignKeys[params[1]] ?? [] }
+      if (sql.includes('information_schema.tables')) return { rows: similar }
+      return { rows: [] }
+    })
+  }
+
+  it('returns the columns and foreign keys of every table in the order asked', async () => {
+    stubCatalog({
+      columns: {
+        orders: [
           { column_name: 'id', data_type: 'integer', is_nullable: 'NO', column_default: null, ordinal_position: 1 },
           { column_name: 'name', data_type: 'text', is_nullable: 'YES', column_default: null, ordinal_position: 2 },
         ],
-      })
-      .mockResolvedValueOnce({
-        rows: [{ column_name: 'id' }],
-      })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            column_name: 'user_id',
-            foreign_schema: 'public',
-            foreign_table: 'users',
-            foreign_column: 'id',
-          },
+        users: [
+          { column_name: 'email', data_type: 'text', is_nullable: 'NO', column_default: null, ordinal_position: 1 },
         ],
-      })
+      },
+      primaryKeys: { orders: [{ column_name: 'id' }] },
+      foreignKeys: {
+        orders: [{ column_name: 'user_id', foreign_schema: 'public', foreign_table: 'users', foreign_column: 'id' }],
+      },
+    })
 
-    const result = await describeTable(null, 'public', 'orders')
-    expect(result.columns).toEqual([
-      { name: 'id', type: 'integer', nullable: false, default: null, primaryKey: true },
-      { name: 'name', type: 'text', nullable: true, default: null, primaryKey: false },
+    const result = await describeTables(null, [
+      { schema: 'public', table: 'orders' },
+      { schema: 'public', table: 'users' },
     ])
-    expect(result.foreignKeys).toEqual([{ column: 'user_id', references: 'public.users.id' }])
+
+    expect(result).toEqual([
+      {
+        schema: 'public',
+        table: 'orders',
+        columns: [
+          { name: 'id', type: 'integer', nullable: false, default: null, primaryKey: true },
+          { name: 'name', type: 'text', nullable: true, default: null, primaryKey: false },
+        ],
+        foreignKeys: [{ column: 'user_id', references: 'public.users.id' }],
+      },
+      {
+        schema: 'public',
+        table: 'users',
+        columns: [{ name: 'email', type: 'text', nullable: false, default: null, primaryKey: false }],
+        foreignKeys: [],
+      },
+    ])
+  })
+
+  it('reports a missing table with the similar names while still describing the others', async () => {
+    stubCatalog({
+      columns: {
+        orders: [{ column_name: 'id', data_type: 'integer', is_nullable: 'NO', column_default: null }],
+      },
+      similar: [{ table_schema: 'public', table_name: 'shop_customer' }],
+    })
+
+    const result = await describeTables(null, [
+      { schema: 'public', table: 'customers' },
+      { schema: 'public', table: 'orders' },
+    ])
+
+    expect(result[0]).toEqual({
+      schema: 'public',
+      table: 'customers',
+      error: 'There is no table "public.customers". Tables whose name contains "customer": public.shop_customer.',
+    })
+    expect(result[1].columns).toHaveLength(1)
+  })
+
+  it('tells the agent to list the tables when no name is similar', async () => {
+    stubCatalog({})
+
+    const result = await describeTables(null, [{ schema: 'public', table: 'x' }])
+
+    expect(result[0].error).toBe(
+      'There is no table "public.x". No table name contains "x": list them with list_database_tables.'
+    )
+  })
+
+  it('rejects with the original error and logs it when a catalog query fails', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockQuery.mockRejectedValue(new Error('table not found'))
+
+    await expect(describeTables(null, [{ schema: 'public', table: 'missing' }])).rejects.toThrow('table not found')
+    expect(errorLog).toHaveBeenCalledWith('[postgres] describeTables error:', 'table not found')
   })
 })
 
@@ -295,11 +355,6 @@ describe('error handling', () => {
   it('listTables throws on query error', async () => {
     mockQuery.mockRejectedValue(new Error('timeout'))
     await expect(listTables(null)).rejects.toThrow('timeout')
-  })
-
-  it('describeTable throws on query error', async () => {
-    mockQuery.mockRejectedValue(new Error('table not found'))
-    await expect(describeTable(null, 'public', 'missing')).rejects.toThrow('table not found')
   })
 
   it('runQuery throws on query error', async () => {
@@ -529,6 +584,19 @@ describe('several connections', () => {
       'postgresql://localhost:5432/billing',
     ])
     expect(createdPools.every(pool => pool.options.max === 3)).toBe(true)
+  })
+
+  it('describes the tables on the pool of the named database', async () => {
+    const billingQuery = vi.fn(async () => ({ rows: [] }))
+    await listSchemas('production')
+    await listSchemas('billing')
+    createdPools[1].query = billingQuery
+    mockQuery.mockClear()
+
+    await describeTables('billing', [{ schema: 'public', table: 'orders' }])
+
+    expect(billingQuery).toHaveBeenCalled()
+    expect(mockQuery).not.toHaveBeenCalled()
   })
 
   it('resolves a name without regard to case', async () => {
