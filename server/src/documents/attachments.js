@@ -45,16 +45,32 @@ export function isValidAttachmentName(name) {
   return typeof name === 'string' && FILE_NAME_RE.test(name.trim())
 }
 
+function hasExtensionOf(name, type) {
+  const lowercased = name.toLowerCase()
+
+  return type.extensions.some(extension => lowercased.endsWith(extension))
+}
+
 export function isSupportedAttachment(name, mimeType) {
   const type = ATTACHMENT_TYPES[mimeType]
   if (!type) return false
 
-  const lowercased = name.toLowerCase()
-  return type.extensions.some(extension => lowercased.endsWith(extension))
+  return hasExtensionOf(name, type)
+}
+
+export function resolveAttachmentType(name, mimeType) {
+  const byExtension = ATTACHMENT_MIME_TYPES.find(candidate => hasExtensionOf(name, ATTACHMENT_TYPES[candidate]))
+  if (byExtension) return byExtension
+
+  return mimeType in ATTACHMENT_TYPES ? mimeType : null
 }
 
 export function isImageAttachment(mimeType) {
   return mimeType in IMAGE_TYPES
+}
+
+export function detectImageType(buffer) {
+  return Object.keys(IMAGE_TYPES).find(mimeType => looksLikeImage(buffer, mimeType)) ?? null
 }
 
 export function carriesImage(attachment) {

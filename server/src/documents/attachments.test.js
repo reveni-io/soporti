@@ -12,8 +12,15 @@ vi.mock('./parsers.js', () => ({
 }))
 
 const { parsePdf, parseDocx, parseXlsx, parseCsv } = await import('./parsers.js')
-const { extractAttachmentText, isImageAttachment, isSupportedAttachment, isValidAttachmentName, looksLikeImage } =
-  await import('./attachments.js')
+const {
+  detectImageType,
+  extractAttachmentText,
+  isImageAttachment,
+  isSupportedAttachment,
+  isValidAttachmentName,
+  looksLikeImage,
+  resolveAttachmentType,
+} = await import('./attachments.js')
 const { MAX_ATTACHMENT_CHARS } = await import('../constants.js')
 
 const PDF = 'application/pdf'
@@ -70,6 +77,40 @@ describe('attachments', () => {
       expect(isSupportedAttachment('shot.webp', WEBP)).toBe(true)
       expect(isSupportedAttachment('loop.gif', GIF)).toBe(true)
       expect(isSupportedAttachment('error.png', JPEG)).toBe(false)
+    })
+  })
+
+  describe('resolveAttachmentType', () => {
+    it('trusts the extension over a generic or wrong mime type, whatever its case', () => {
+      expect(resolveAttachmentType('Invoice 1042.PDF', 'application/octet-stream')).toBe(PDF)
+      expect(resolveAttachmentType('orders.csv', 'application/vnd.ms-excel')).toBe(CSV)
+      expect(resolveAttachmentType('photo.jpg', 'image/jpg')).toBe(JPEG)
+      expect(resolveAttachmentType('dua.xlsx', XLSX)).toBe(XLSX)
+    })
+
+    it('falls back to a supported mime type when the name has no known extension', () => {
+      expect(resolveAttachmentType('scan', PDF)).toBe(PDF)
+      expect(resolveAttachmentType('screenshot', PNG)).toBe(PNG)
+    })
+
+    it('gives up when neither the extension nor the mime type is supported', () => {
+      expect(resolveAttachmentType('archive.zip', 'application/zip')).toBeNull()
+      expect(resolveAttachmentType('photo.heic', 'image/heic')).toBeNull()
+      expect(resolveAttachmentType('attachment', 'application/octet-stream')).toBeNull()
+    })
+  })
+
+  describe('detectImageType', () => {
+    it('names the image type its bytes carry, whatever the file claimed to be', () => {
+      expect(detectImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]))).toBe(PNG)
+      expect(detectImageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(JPEG)
+      expect(detectImageType(Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 '))).toBe(WEBP)
+      expect(detectImageType(Buffer.from('GIF89a and more'))).toBe(GIF)
+    })
+
+    it('finds no image type in bytes that are not an image', () => {
+      expect(detectImageType(Buffer.from('%PDF-1.4'))).toBeNull()
+      expect(detectImageType(Buffer.from(''))).toBeNull()
     })
   })
 

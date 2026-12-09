@@ -171,9 +171,11 @@ Two interchangeable options:
   Claude API accepts for a single image (10 MB once base64-encoded). The browser
   downscales anything larger before upload; the server rejects an oversized
   image with a `413` so a non-browser client cannot push one through to the
-  provider. On Amazon Bedrock or Google Vertex the vendor limit is 5 MB
-  base64 (≈3.75 MB raw) — lower `MAX_IMAGE_MB` in `server/src/constants.js` and
-  `client/src/constants.js` together if you point the app at either.
+  provider. The same 7 MB cap applies to an image attached to an email that the
+  assistant opens from Gmail; a larger one is not downloaded. On Amazon Bedrock
+  or Google Vertex the vendor limit is 5 MB base64 (≈3.75 MB raw) — lower
+  `MAX_IMAGE_MB` in `server/src/constants.js` and `client/src/constants.js`
+  together if you point the app at either.
 
 ## Installable app and notifications
 

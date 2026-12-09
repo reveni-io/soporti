@@ -35,6 +35,7 @@ const TOOL_LABELS = {
   get_granola_note: 'Reading meeting note',
   search_gmail_messages: 'Searching email',
   get_gmail_thread: 'Reading email thread',
+  read_gmail_attachment: 'Reading email attachment',
   create_gmail_draft: 'Saving Gmail draft',
   list_calendar_events: 'Reading calendar',
   query_calendar_free_busy: 'Checking availability',
