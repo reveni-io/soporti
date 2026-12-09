@@ -68,7 +68,7 @@ export async function searchIndexedNotionPages(prefixQuery, { offset, limit }) {
     })
     .from(notionPages)
     .where(sql`${notionPages.search} @@ ${query}`)
-    .orderBy(desc(sql`ts_rank(${notionPages.search}, ${query})`), desc(notionPages.lastEditedAt))
+    .orderBy(desc(sql`ts_rank(${notionPages.search}, ${query})`), desc(notionPages.lastEditedAt), notionPages.id)
     .limit(limit)
     .offset(offset)
 }

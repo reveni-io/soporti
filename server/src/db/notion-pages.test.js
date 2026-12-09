@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { notionPages } from './schema.js'
 
 let queue = []
 let calls = []
@@ -13,7 +14,10 @@ function makeChain(op) {
   const chain = {
     from: () => chain,
     where: () => chain,
-    orderBy: () => chain,
+    orderBy: (...columns) => {
+      call.orderBy = columns
+      return chain
+    },
     limit: record('limit'),
     offset: record('offset'),
     values: record('values'),
@@ -113,12 +117,14 @@ describe('notion pages', () => {
     expect(calls).toEqual([{ op: 'delete', steps: {} }])
   })
 
-  it('returns a page of matches', async () => {
+  it('returns a page of matches in a stable order, the page id breaking ties between equal matches', async () => {
     const rows = [{ id: 'a', title: 'Política', url: 'u', content: 'c', lastEditedAt: EDITED_AT }]
     queue.push(rows)
 
     expect(await searchIndexedNotionPages('politica:*', { offset: 20, limit: 21 })).toEqual(rows)
     expect(calls[0].steps).toEqual({ limit: 21, offset: 20 })
+    expect(calls[0].orderBy).toHaveLength(3)
+    expect(calls[0].orderBy.at(-1)).toBe(notionPages.id)
   })
 
   it('counts the indexed pages', async () => {
