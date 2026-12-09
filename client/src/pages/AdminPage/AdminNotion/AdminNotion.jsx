@@ -100,8 +100,8 @@ function UnreadPages({ pages }) {
     <>
       <p className="admin__muted">
         These pages hold blocks the integration has no access to, such as sub-pages or databases not shared with it, and
-        they are left out of the search. Open a page to list them, each named after the text right above it in the page,
-        open each one in Notion and share it with the integration (<strong>•••</strong> → <strong>Connections</strong>).
+        they are left out of the search. Open a page to list them by the section they come after, open each one in
+        Notion and share it with the integration (<strong>•••</strong> → <strong>Connections</strong>).
       </p>
 
       <ul className="admin-notion__unread">
@@ -147,13 +147,27 @@ function UnreadBlockLinks({ blocks }) {
 
   return (
     <ul className="admin-notion__block-links">
-      {blocks.map(block => (
+      {labelBlocks(blocks).map(({ block, label }) => (
         <li key={block.id}>
           <a className="admin__link" href={block.url} target="_blank" rel="noreferrer">
-            {block.context ?? UNTITLED_BLOCK}
+            {label}
           </a>
         </li>
       ))}
     </ul>
   )
+}
+
+function labelBlocks(blocks) {
+  const names = blocks.map(block => (block.section ? `After ${block.section}` : UNTITLED_BLOCK))
+
+  return blocks.map((block, index) => {
+    const name = names[index]
+    const total = names.filter(other => other === name).length
+
+    if (total === 1) return { block, label: name }
+
+    const position = names.slice(0, index + 1).filter(other => other === name).length
+    return { block, label: `${name} (${position})` }
+  })
 }

@@ -10,7 +10,7 @@ import {
   upsertNotionPage,
 } from '../db/notion-pages.js'
 import { getDataSourceTitle, getPageMarkdown, isBlockReadable, listPagesByLastEdit } from './client.js'
-import { findBlockContext } from './block-context.js'
+import { findBlockSection } from './block-section.js'
 import { foldIndexText } from './search.js'
 import { isNotionConfigured } from './settings.js'
 
@@ -52,7 +52,7 @@ async function findUnreadableBlocks(blockIds) {
 
 function describeUnreadBlocks(page, markdown, blockIds) {
   return blockIds.map(id => {
-    return { id, url: `${page.url}#${id.replaceAll('-', '')}`, context: findBlockContext(markdown, id) }
+    return { id, url: `${page.url}#${id.replaceAll('-', '')}`, section: findBlockSection(markdown, id) }
   })
 }
 

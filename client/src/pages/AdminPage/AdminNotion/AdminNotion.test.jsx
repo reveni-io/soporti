@@ -111,15 +111,17 @@ describe('AdminNotion', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('opens a page into a link to each unread block in Notion named after the text above it, without asking the server again', async () => {
+  it('opens a page into a link to each unread block in Notion named after its section, without asking the server again', async () => {
     const blocks = [
-      { id: 'aa-1', url: 'https://app.notion.com/p/root#aa1', context: 'Q4 plan' },
-      { id: 'bb-2', url: 'https://app.notion.com/p/root#bb2', context: null },
+      { id: 'aa-1', url: 'https://app.notion.com/p/root#aa1', section: 'Q4 plan' },
+      { id: 'bb-2', url: 'https://app.notion.com/p/root#bb2', section: 'Logistics' },
+      { id: 'cc-3', url: 'https://app.notion.com/p/root#cc3', section: 'Logistics' },
+      { id: 'dd-4', url: 'https://app.notion.com/p/root#dd4', section: null },
     ]
     const index = {
       ...EMPTY_INDEX,
       pages: 3,
-      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 2, blocks }],
+      unread: [{ id: 'root-id', title: 'Reveni', url: 'https://app.notion.com/p/root', unreadBlocks: 4, blocks }],
     }
     global.fetch = vi.fn().mockResolvedValue(mockGet({ tokenConfigured: true, index }))
     const user = userEvent.setup()
@@ -127,20 +129,21 @@ describe('AdminNotion', () => {
     render(<AdminNotion token="tok" onLogout={vi.fn()} />)
 
     const toggle = await screen.findByRole('button', { name: /reveni/i })
-    expect(screen.queryByRole('link', { name: 'Q4 plan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
 
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'Q4 plan' })).toHaveAttribute('href', 'https://app.notion.com/p/root#aa1')
-    expect(screen.getByRole('link', { name: 'Untitled block' })).toHaveAttribute(
-      'href',
-      'https://app.notion.com/p/root#bb2'
-    )
+    expect(screen.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['After Q4 plan', 'https://app.notion.com/p/root#aa1'],
+      ['After Logistics (1)', 'https://app.notion.com/p/root#bb2'],
+      ['After Logistics (2)', 'https://app.notion.com/p/root#cc3'],
+      ['Untitled block', 'https://app.notion.com/p/root#dd4'],
+    ])
     expect(global.fetch).toHaveBeenCalledTimes(1)
 
     await user.click(toggle)
-    expect(screen.queryByRole('link', { name: 'Q4 plan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'After Q4 plan' })).not.toBeInTheDocument()
   })
 
   it('says the blocks of a page come with the next refresh when they are not listed yet', async () => {

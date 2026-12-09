@@ -66,7 +66,7 @@ describe('notion pages', () => {
       content: '# Política',
       lastEditedAt: EDITED_AT,
       unreadBlocks: 1,
-      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', context: 'Intro' }],
+      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', section: 'Intro' }],
       seenAt: SEEN_AT,
       dataSourceId: 'ds',
       databaseTitle: 'Procesos',
@@ -81,7 +81,7 @@ describe('notion pages', () => {
       id: 'a',
       title: 'Política',
       unreadBlocks: 1,
-      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', context: 'Intro' }],
+      unreadBlockList: [{ id: 'b1', url: 'https://app.notion.com/p/a#b1', section: 'Intro' }],
       seenAt: SEEN_AT,
     })
     expect(steps.values.search).toBeDefined()
@@ -152,7 +152,7 @@ describe('notion pages', () => {
   })
 
   it('lists the pages with unread blocks and their blocks', async () => {
-    const rows = [{ title: 'Reveni', url: 'u', unreadBlocks: 1, blocks: [{ id: 'b1', url: 'u#b1', context: null }] }]
+    const rows = [{ title: 'Reveni', url: 'u', unreadBlocks: 1, blocks: [{ id: 'b1', url: 'u#b1', section: null }] }]
     queue.push(rows)
 
     expect(await listNotionPagesWithUnreadBlocks(20)).toEqual(rows)

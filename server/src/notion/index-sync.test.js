@@ -81,8 +81,8 @@ describe('syncNotionIndex', () => {
       lastEditedAt: new Date('2026-12-09T11:00:00.000Z'),
       unreadBlocks: 2,
       unreadBlockList: [
-        { id: 'x', url: 'https://app.notion.com/p/a#x', context: null },
-        { id: 'y', url: 'https://app.notion.com/p/a#y', context: null },
+        { id: 'x', url: 'https://app.notion.com/p/a#x', section: null },
+        { id: 'y', url: 'https://app.notion.com/p/a#y', section: null },
       ],
       seenAt: NOW,
       dataSourceId: null,
@@ -238,7 +238,7 @@ describe('syncNotionIndex', () => {
     expect(upsertNotionPage).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', unreadBlocks: 0 }))
   })
 
-  it('keeps only the unknown blocks Notion does not let the integration read, with a link and the text above each', async () => {
+  it('keeps only the unknown blocks Notion does not let the integration read, with a link and the section above each', async () => {
     const markdown = [
       '# Goals',
       '<unknown url="https://www.notion.so/a#preview" />',
@@ -260,7 +260,7 @@ describe('syncNotionIndex', () => {
       expect.objectContaining({
         id: 'a',
         unreadBlocks: 1,
-        unreadBlockList: [{ id: 'private', url: 'https://app.notion.com/p/a#private', context: 'Plans' }],
+        unreadBlockList: [{ id: 'private', url: 'https://app.notion.com/p/a#private', section: 'Plans' }],
       })
     )
   })
