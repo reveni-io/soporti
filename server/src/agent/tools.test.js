@@ -1556,6 +1556,25 @@ describe('buildGmailTools', () => {
     })
   })
 
+  it('reads on from a cursor and tells the model to fetch the next page while one remains', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const page = { untrustedContent: 'untrusted', messages: [{ id: 'm1' }], hasMore: true, nextCursor: 'page-3' }
+    gmailMod.searchMessages.mockResolvedValue(page)
+
+    const [search] = buildGmailTools(7, 'Europe/Madrid')
+    const result = JSON.parse(await search.execute({ query: 'newer_than:1h', maxResults: 25, cursor: 'page-2' }))
+
+    expect(result).toEqual({ ...page, nextPage: expect.stringContaining('cursor set to nextCursor') })
+    expect(result.nextPage).toContain('never report it as complete')
+    expect(gmailMod.searchMessages).toHaveBeenCalledTimes(1)
+    expect(gmailMod.searchMessages).toHaveBeenCalledWith(7, {
+      query: 'newer_than:1h',
+      maxResults: 25,
+      cursor: 'page-2',
+      timeZone: 'Europe/Madrid',
+    })
+  })
+
   it('reads a thread for that same user', async () => {
     const gmailMod = await import('../gmail/client.js')
     gmailMod.getThread.mockResolvedValue({ threadId: 't1', messages: [] })

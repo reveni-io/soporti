@@ -20,13 +20,22 @@ function routinePart(schedule) {
   return { type: 'routine', routineId: schedule.id, title: schedule.title }
 }
 
+function describePreviousRunTime(schedule) {
+  if (!schedule.lastRunAt) return { previousRunAt: null, previousRunSeconds: null }
+
+  return {
+    previousRunAt: describeRunTime(schedule.lastRunAt, schedule.timezone),
+    previousRunSeconds: Math.floor(new Date(schedule.lastRunAt).getTime() / 1000),
+  }
+}
+
 function buildRoutineInput(schedule) {
   return buildRoutineRunTurn({
     title: schedule.title,
     schedule: describeRoutineSchedule(schedule),
     instruction: schedule.question,
     previousReport: schedule.lastResult,
-    previousRunAt: schedule.lastRunAt ? describeRunTime(schedule.lastRunAt, schedule.timezone) : null,
+    ...describePreviousRunTime(schedule),
   })
 }
 

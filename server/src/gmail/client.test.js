@@ -109,7 +109,21 @@ describe('searchMessages', () => {
         },
       ],
       hasMore: true,
+      nextCursor: 'next',
     })
+  })
+
+  it('reads the page the cursor points to', async () => {
+    routeFetch({ '/messages?': { messages: [{ id: 'm2' }] }, '/messages/m2?': metadata('m2') })
+
+    const result = await searchMessages(7, { query: 'newer_than:1h', maxResults: 25, cursor: 'page-2' })
+
+    const listUrl = new URL(global.fetch.mock.calls[0][0])
+    expect(listUrl.searchParams.get('pageToken')).toBe('page-2')
+    expect(listUrl.searchParams.get('q')).toBe('newer_than:1h')
+    expect(result.messages.map(message => message.id)).toEqual(['m2'])
+    expect(result.hasMore).toBe(false)
+    expect(result.nextCursor).toBeNull()
   })
 
   it('asks Gmail only for the headers it shows', async () => {
@@ -129,6 +143,7 @@ describe('searchMessages', () => {
 
     const listUrl = new URL(global.fetch.mock.calls[0][0])
     expect(listUrl.searchParams.has('q')).toBe(false)
+    expect(listUrl.searchParams.has('pageToken')).toBe(false)
     expect(listUrl.searchParams.get('maxResults')).toBe('25')
     expect(result.messages).toEqual([])
     expect(result.hasMore).toBe(false)
