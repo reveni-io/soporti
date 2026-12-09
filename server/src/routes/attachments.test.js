@@ -6,11 +6,9 @@ vi.mock('../config.js', () => ({
   default: { documents: { parseConcurrency: 2, parseTimeoutMs: 20 } },
 }))
 
-vi.mock('../documents/parsers.js', () => ({
-  parsePdf: vi.fn(),
-  parseDocx: vi.fn(),
-  parseXlsx: vi.fn(),
-  parseCsv: vi.fn(),
+vi.mock('../documents/isolated-parse.js', async importOriginal => ({
+  ...(await importOriginal()),
+  parseIsolated: vi.fn(),
 }))
 
 vi.mock('../db/attachment-images.js', () => ({
@@ -19,7 +17,7 @@ vi.mock('../db/attachment-images.js', () => ({
   setAttachmentImageThumbnail: vi.fn(),
 }))
 
-const { parsePdf, parseDocx, parseCsv } = await import('../documents/parsers.js')
+const { PARSE_TIMED_OUT, parseIsolated } = await import('../documents/isolated-parse.js')
 const { createAttachmentImage, getAttachmentPreview, setAttachmentImageThumbnail } =
   await import('../db/attachment-images.js')
 const { default: attachmentsRouter } = await import('./attachments.js')
@@ -51,28 +49,32 @@ describe('attachments routes', () => {
   })
 
   it('extracts the text of an uploaded pdf', async () => {
-    parsePdf.mockResolvedValue('Quarterly report body')
+    parseIsolated.mockResolvedValue('Quarterly report body')
 
     const res = await request(app).post('/?name=report.pdf').set('Content-Type', PDF).send(Buffer.from('%PDF-1.4'))
 
     expect(res.status).toBe(200)
     expect(res.body.attachment).toEqual({ name: 'report.pdf', text: 'Quarterly report body', truncated: false })
-    expect(parsePdf).toHaveBeenCalledTimes(1)
+    expect(parseIsolated).toHaveBeenCalledTimes(1)
   })
 
   it('extracts the text of an uploaded csv', async () => {
-    parseCsv.mockResolvedValue('order_id,total\n1001,49.90')
+    parseIsolated.mockResolvedValue('order_id,total\n1001,49.90')
 
     const res = await request(app).post('/?name=orders.csv').set('Content-Type', 'text/csv').send('order_id,total')
 
     expect(res.status).toBe(200)
     expect(res.body.attachment).toEqual({ name: 'orders.csv', text: 'order_id,total\n1001,49.90', truncated: false })
-    expect(parseCsv).toHaveBeenCalledTimes(1)
-    expect(parseCsv).toHaveBeenCalledWith(Buffer.from('order_id,total'), MAX_ATTACHMENT_CHARS * 2)
+    expect(parseIsolated).toHaveBeenCalledTimes(1)
+    expect(parseIsolated).toHaveBeenCalledWith(Buffer.from('order_id,total'), {
+      parser: 'csv',
+      maxChars: MAX_ATTACHMENT_CHARS * 2,
+      timeoutMs: 20,
+    })
   })
 
   it('flags a document cut at the character cap', async () => {
-    parseDocx.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS + 1))
+    parseIsolated.mockResolvedValue('a'.repeat(MAX_ATTACHMENT_CHARS + 1))
 
     const res = await request(app).post('/?name=spec.docx').set('Content-Type', DOCX).send(Buffer.from('docx'))
 
@@ -86,7 +88,7 @@ describe('attachments routes', () => {
 
     expect(res.status).toBe(400)
     expect(res.body.error).toMatch(/file name/i)
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('rejects a file name with a path separator', async () => {
@@ -96,7 +98,7 @@ describe('attachments routes', () => {
       .send(Buffer.from('%PDF-1.4'))
 
     expect(res.status).toBe(400)
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('rejects an unsupported mime type', async () => {
@@ -117,7 +119,7 @@ describe('attachments routes', () => {
       mimeType: PNG,
       buffer: PNG_BYTES,
     })
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('accepts a .jpeg name for a jpeg upload', async () => {
@@ -261,7 +263,7 @@ describe('attachments routes', () => {
     const res = await request(app).post('/?name=report.docx').set('Content-Type', PDF).send(Buffer.from('%PDF-1.4'))
 
     expect(res.status).toBe(400)
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('rejects an empty file', async () => {
@@ -279,11 +281,11 @@ describe('attachments routes', () => {
 
     expect(res.status).toBe(413)
     expect(res.body.error).toMatch(/too large/i)
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('returns 422 when the document has no extractable text', async () => {
-    parsePdf.mockResolvedValue('  ')
+    parseIsolated.mockResolvedValue('  ')
 
     const res = await request(app).post('/?name=scan.pdf').set('Content-Type', PDF).send(Buffer.from('%PDF-1.4'))
 
@@ -292,7 +294,7 @@ describe('attachments routes', () => {
   })
 
   it('returns 422 when reading the document times out', async () => {
-    parsePdf.mockImplementation(() => new Promise(() => {}))
+    parseIsolated.mockRejectedValue(new Error(PARSE_TIMED_OUT))
 
     const res = await request(app).post('/?name=slow.pdf').set('Content-Type', PDF).send(Buffer.from('%PDF-1.4'))
 
@@ -307,7 +309,7 @@ describe('attachments routes', () => {
       .send(Buffer.from('%PDF-1.4'))
 
     expect(res.status).toBe(400)
-    expect(parsePdf).not.toHaveBeenCalled()
+    expect(parseIsolated).not.toHaveBeenCalled()
   })
 
   it('drains the request body before answering a rejected upload', async () => {
@@ -318,7 +320,7 @@ describe('attachments routes', () => {
   })
 
   it('returns 422 when the document cannot be parsed', async () => {
-    parsePdf.mockRejectedValue(new Error('Invalid PDF structure.'))
+    parseIsolated.mockRejectedValue(new Error('parse failed'))
 
     const res = await request(app).post('/?name=broken.pdf').set('Content-Type', PDF).send(Buffer.from('%PDF-1.4'))
 

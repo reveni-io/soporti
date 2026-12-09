@@ -15,6 +15,7 @@ export const QUESTION_ROWS = [
     { icon: 'slack', text: 'What did #support decide about partial refunds last week?' },
     { icon: 'hubspot', text: 'Which deals with Acme are still open, and who owns them?' },
     { icon: 'gmail', text: 'What did we tell this customer by email about the refund?' },
+    { icon: 'gmail', text: 'What total does the invoice attached to the carrier’s last email show?' },
     { icon: 'gmail', text: 'Draft a reply to Ana’s email about the late parcel.' },
     { icon: 'google-calendar', text: 'When is the whole team free on Thursday afternoon?' },
     { icon: 'zendesk', text: 'Which of my open tickets mention a double charge?' },

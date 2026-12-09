@@ -11,12 +11,21 @@ vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured,
 }))
 
+vi.mock('../documents/isolated-parse.js', async importOriginal => ({
+  ...(await importOriginal()),
+  parseIsolated: vi.fn(),
+}))
+
+const { parseIsolated } = await import('../documents/isolated-parse.js')
+const { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHARS, MAX_IMAGE_BYTES } = await import('../constants.js')
 const {
   searchMessages,
   getThread,
+  getAttachment,
   createDraft,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
+  UNTRUSTED_ATTACHMENT_NOTICE,
   MAX_MESSAGE_CHARS,
   MAX_THREAD_CHARS,
 } = await import('./client.js')
@@ -202,25 +211,44 @@ describe('getThread', () => {
     })
   })
 
-  it('prefers the plain-text part and lists attachments without downloading them', async () => {
+  it('prefers the plain-text part and lists attachments by part without downloading them', async () => {
     const parts = [
       {
+        partId: '0',
         mimeType: 'multipart/alternative',
         filename: '',
         body: { size: 0 },
         parts: [
-          { mimeType: 'text/plain', filename: '', body: { data: encode('Plain version') } },
-          { mimeType: 'text/html', filename: '', body: { data: encode('<p>HTML version</p>') } },
+          { partId: '0.0', mimeType: 'text/plain', filename: '', body: { data: encode('Plain version') } },
+          { partId: '0.1', mimeType: 'text/html', filename: '', body: { data: encode('<p>HTML version</p>') } },
         ],
       },
-      { mimeType: 'application/pdf', filename: 'quote.pdf', body: { attachmentId: 'att-1', size: 2048 } },
+      {
+        partId: '1',
+        mimeType: 'image/png',
+        filename: 'image001.png',
+        headers: headers({ 'Content-Disposition': 'inline; filename="image001.png"' }),
+        body: { attachmentId: 'att-logo', size: 4096 },
+      },
+      {
+        partId: '2',
+        mimeType: 'application/pdf',
+        filename: 'quote.pdf',
+        headers: headers({ 'Content-Disposition': 'inline; filename="quote.pdf"' }),
+        body: { attachmentId: 'att-1', size: 2048 },
+      },
+      { partId: '3', mimeType: 'image/jpeg', filename: 'damage.jpg', body: { attachmentId: 'att-2', size: 9000 } },
     ]
     routeFetch({ '/threads/thread-1?': { id: 'thread-1', messages: [threadMessage('m1', { parts })] } })
 
     const [message] = (await getThread(7, 'thread-1')).messages
 
     expect(message.body).toBe('Plain version')
-    expect(message.attachments).toEqual([{ name: 'quote.pdf', mimeType: 'application/pdf', size: 2048 }])
+    expect(message.attachments).toEqual([
+      { partId: '1', name: 'image001.png', mimeType: 'image/png', size: 4096, inline: true },
+      { partId: '2', name: 'quote.pdf', mimeType: 'application/pdf', size: 2048 },
+      { partId: '3', name: 'damage.jpg', mimeType: 'image/jpeg', size: 9000 },
+    ])
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
@@ -298,6 +326,147 @@ describe('getThread', () => {
     expect(global.fetch.mock.calls[0][0]).toContain('/threads/a%2Fb?')
     expect(thread.messages).toEqual([])
     expect(thread.subject).toBeUndefined()
+  })
+})
+
+function attachmentMessage(parts) {
+  return {
+    id: 'm1',
+    threadId: 'thread-1',
+    payload: {
+      partId: '',
+      mimeType: 'multipart/mixed',
+      filename: '',
+      body: { size: 0 },
+      parts: [
+        { partId: '0', mimeType: 'text/plain', filename: '', body: { size: 5, data: encode('Hello') } },
+        ...parts,
+      ],
+    },
+  }
+}
+
+const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
+const THREAD_URL = 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/thread-1'
+
+describe('getAttachment', () => {
+  it('downloads an attachment by its part and returns its text, whatever mime type the sender gave it', async () => {
+    const pdf = {
+      partId: '1',
+      mimeType: 'application/octet-stream',
+      filename: 'Invoice 1042.pdf',
+      body: { attachmentId: 'att-1', size: 2048 },
+    }
+    routeFetch({
+      '/messages/m1?': attachmentMessage([pdf]),
+      '/messages/m1/attachments/att-1': { size: 2048, data: encode('pdf-bytes') },
+    })
+    parseIsolated.mockResolvedValue('Invoice 1042 · total 120 EUR')
+
+    const attachment = await getAttachment(7, 'm1', '1')
+
+    const messageUrl = new URL(global.fetch.mock.calls[0][0])
+    expect(messageUrl.searchParams.get('format')).toBe('full')
+    expect(messageUrl.searchParams.get('fields')).toBe('id,threadId,payload')
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(parseIsolated).toHaveBeenCalledTimes(1)
+    expect(parseIsolated).toHaveBeenCalledWith(
+      Buffer.from('pdf-bytes'),
+      expect.objectContaining({ parser: 'pdf', maxChars: MAX_ATTACHMENT_CHARS * 2 })
+    )
+    expect(attachment).toEqual({
+      untrustedContent: UNTRUSTED_ATTACHMENT_NOTICE,
+      messageId: 'm1',
+      partId: '1',
+      name: 'Invoice 1042.pdf',
+      mimeType: 'application/octet-stream',
+      size: 2048,
+      url: THREAD_URL,
+      text: 'Invoice 1042 · total 120 EUR',
+      truncated: false,
+    })
+  })
+
+  it('returns an image as the image itself, typed by its bytes, reading a body Gmail sent inline', async () => {
+    const photo = {
+      partId: '1',
+      mimeType: 'image/png',
+      filename: 'damage.png',
+      body: { size: JPEG_BYTES.length, data: JPEG_BYTES.toString('base64url') },
+    }
+    routeFetch({ '/messages/m1?': attachmentMessage([photo]) })
+
+    const attachment = await getAttachment(7, 'm1', '1')
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(attachment.image).toBe(`data:image/jpeg;base64,${JPEG_BYTES.toString('base64')}`)
+    expect(attachment.error).toBeUndefined()
+  })
+
+  it('refuses an unsupported, oversized or empty attachment without downloading it, and links the email', async () => {
+    const parts = [
+      { partId: '1', mimeType: 'application/zip', filename: 'docs.zip', body: { attachmentId: 'a1', size: 10 } },
+      {
+        partId: '2',
+        mimeType: 'application/pdf',
+        filename: 'dua.pdf',
+        body: { attachmentId: 'a2', size: MAX_ATTACHMENT_BYTES + 1 },
+      },
+      {
+        partId: '3',
+        mimeType: 'image/jpeg',
+        filename: 'photo.jpg',
+        body: { attachmentId: 'a3', size: MAX_IMAGE_BYTES + 1 },
+      },
+      { partId: '4', mimeType: 'text/csv', filename: 'orders.csv', body: { size: 0 } },
+    ]
+    routeFetch({ '/messages/m1?': attachmentMessage(parts) })
+
+    const [zip, pdf, photo, csv] = await Promise.all(['1', '2', '3', '4'].map(partId => getAttachment(7, 'm1', partId)))
+
+    expect(zip.error).toBe('unsupported_type')
+    expect(zip.notice).toBe(
+      `This type of file cannot be read: only PDF, Word (.docx), Excel (.xlsx), CSV and PNG, JPEG, WEBP or GIF images. Open it in Gmail: ${THREAD_URL}`
+    )
+    expect(pdf.error).toBe('too_large')
+    expect(photo.error).toBe('too_large')
+    expect(photo.notice).toContain('10 MB for a document and 7 MB for an image')
+    expect(csv.error).toBe('empty')
+    expect(global.fetch.mock.calls.some(([url]) => url.includes('/attachments/'))).toBe(false)
+  })
+
+  it('tells a scanned pdf, a broken file and bytes that are not an image apart from a read', async () => {
+    const parts = [
+      { partId: '1', mimeType: 'application/pdf', filename: 'scan.pdf', body: { attachmentId: 'a1', size: 3 } },
+      { partId: '2', mimeType: 'application/pdf', filename: 'locked.pdf', body: { attachmentId: 'a2', size: 3 } },
+      { partId: '3', mimeType: 'image/png', filename: 'fake.png', body: { size: 3, data: encode('<a>') } },
+    ]
+    routeFetch({
+      '/messages/m1?': attachmentMessage(parts),
+      '/messages/m1/attachments/': { size: 3, data: encode('pdf') },
+    })
+    parseIsolated.mockResolvedValueOnce('   ').mockRejectedValueOnce(new Error('parse failed'))
+
+    const scan = await getAttachment(7, 'm1', '1')
+    const locked = await getAttachment(7, 'm1', '2')
+    const fake = await getAttachment(7, 'm1', '3')
+
+    expect(scan.error).toBe('empty')
+    expect(scan.notice).toContain('A PDF like this is usually a scan, and scans cannot be read yet.')
+    expect(locked.error).toBe('parse_failed')
+    expect(locked.notice).toContain('it may be damaged, encrypted or protected with a password')
+    expect(fake.error).toBe('parse_failed')
+    expect(fake.image).toBeUndefined()
+  })
+
+  it('fails clearly when the part is not an attachment of the message', async () => {
+    routeFetch({ '/messages/': attachmentMessage([]) })
+
+    await expect(getAttachment(7, 'm1', '0')).rejects.toThrow(
+      'Message m1 has no attachment with partId "0". Read the thread with get_gmail_thread to see its attachments.'
+    )
+    await expect(getAttachment(7, 'm/1', '9')).rejects.toThrow('has no attachment with partId "9"')
+    expect(global.fetch.mock.calls[1][0]).toContain('/messages/m%2F1?')
   })
 })
 

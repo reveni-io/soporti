@@ -23,6 +23,7 @@ describe('describeToolCall', () => {
   it('labels the Gmail and Calendar tools', () => {
     expect(describeToolCall({ tool: 'search_gmail_messages', input: {} }).label).toBe('Searching email')
     expect(describeToolCall({ tool: 'get_gmail_thread', input: {} }).label).toBe('Reading email thread')
+    expect(describeToolCall({ tool: 'read_gmail_attachment', input: {} }).label).toBe('Reading email attachment')
     expect(describeToolCall({ tool: 'create_gmail_draft', input: {} }).label).toBe('Saving Gmail draft')
     expect(describeToolCall({ tool: 'list_calendar_events', input: {} }).label).toBe('Reading calendar')
     expect(describeToolCall({ tool: 'query_calendar_free_busy', input: {} }).label).toBe('Checking availability')
