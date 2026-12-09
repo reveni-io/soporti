@@ -11,14 +11,12 @@ vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured,
 }))
 
-vi.mock('../documents/parsers.js', () => ({
-  parsePdf: vi.fn(),
-  parseDocx: vi.fn(),
-  parseXlsx: vi.fn(),
-  parseCsv: vi.fn(),
+vi.mock('../documents/isolated-parse.js', async importOriginal => ({
+  ...(await importOriginal()),
+  parseIsolated: vi.fn(),
 }))
 
-const { parsePdf } = await import('../documents/parsers.js')
+const { parseIsolated } = await import('../documents/isolated-parse.js')
 const { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHARS, MAX_IMAGE_BYTES } = await import('../constants.js')
 const {
   searchMessages,
@@ -363,7 +361,7 @@ describe('getAttachment', () => {
       '/messages/m1?': attachmentMessage([pdf]),
       '/messages/m1/attachments/att-1': { size: 2048, data: encode('pdf-bytes') },
     })
-    parsePdf.mockResolvedValue('Invoice 1042 · total 120 EUR')
+    parseIsolated.mockResolvedValue('Invoice 1042 · total 120 EUR')
 
     const attachment = await getAttachment(7, 'm1', '1')
 
@@ -371,8 +369,11 @@ describe('getAttachment', () => {
     expect(messageUrl.searchParams.get('format')).toBe('full')
     expect(messageUrl.searchParams.get('fields')).toBe('id,threadId,payload')
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(parsePdf).toHaveBeenCalledTimes(1)
-    expect(parsePdf).toHaveBeenCalledWith(Buffer.from('pdf-bytes'), MAX_ATTACHMENT_CHARS * 2)
+    expect(parseIsolated).toHaveBeenCalledTimes(1)
+    expect(parseIsolated).toHaveBeenCalledWith(
+      Buffer.from('pdf-bytes'),
+      expect.objectContaining({ parser: 'pdf', maxChars: MAX_ATTACHMENT_CHARS * 2 })
+    )
     expect(attachment).toEqual({
       untrustedContent: UNTRUSTED_ATTACHMENT_NOTICE,
       messageId: 'm1',
@@ -444,7 +445,7 @@ describe('getAttachment', () => {
       '/messages/m1?': attachmentMessage(parts),
       '/messages/m1/attachments/': { size: 3, data: encode('pdf') },
     })
-    parsePdf.mockResolvedValueOnce('   ').mockRejectedValueOnce(new Error('Encrypted PDF'))
+    parseIsolated.mockResolvedValueOnce('   ').mockRejectedValueOnce(new Error('parse failed'))
 
     const scan = await getAttachment(7, 'm1', '1')
     const locked = await getAttachment(7, 'm1', '2')

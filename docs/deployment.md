@@ -167,6 +167,12 @@ Two interchangeable options:
   budget database size accordingly if your team attaches large screenshots. Only
   the thumbnail is ever sent back to the browser; the full image leaves the
   server just once, to the model.
+- Documents (PDF, Word, Excel and CSV, whether attached in the chat or opened
+  from Gmail) are read in a child process with 512 MB of heap, killed after
+  `DOCUMENT_PARSE_TIMEOUT_MS`, so a hostile file that expands to gigabytes
+  fails on its own instead of taking the server down. Up to
+  `DOCUMENT_PARSE_CONCURRENCY` of them run at once: budget that many times
+  512 MB on top of the server.
 - Images are capped at 7 MB and 8000 px on the long edge, which is what the
   Claude API accepts for a single image (10 MB once base64-encoded). The browser
   downscales anything larger before upload; the server rejects an oversized

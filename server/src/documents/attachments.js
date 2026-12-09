@@ -1,7 +1,7 @@
 import config from '../config.js'
 import { MAX_ATTACHMENT_CHARS, MAX_ATTACHMENT_NAME_LENGTH } from '../constants.js'
 import { redactSecrets } from '../review/output-guard.js'
-import { parseCsv, parseDocx, parsePdf, parseXlsx } from './parsers.js'
+import { PARSE_TIMED_OUT, parseIsolated } from './isolated-parse.js'
 import { acquireParseSlot } from './semaphore.js'
 
 const PDF_MIME = 'application/pdf'
@@ -14,10 +14,10 @@ const WEBP_MIME = 'image/webp'
 const GIF_MIME = 'image/gif'
 
 const DOCUMENT_TYPES = {
-  [PDF_MIME]: { extensions: ['.pdf'], parse: parsePdf },
-  [DOCX_MIME]: { extensions: ['.docx'], parse: parseDocx },
-  [XLSX_MIME]: { extensions: ['.xlsx'], parse: parseXlsx },
-  [CSV_MIME]: { extensions: ['.csv'], parse: parseCsv },
+  [PDF_MIME]: { extensions: ['.pdf'], parser: 'pdf' },
+  [DOCX_MIME]: { extensions: ['.docx'], parser: 'docx' },
+  [XLSX_MIME]: { extensions: ['.xlsx'], parser: 'xlsx' },
+  [CSV_MIME]: { extensions: ['.csv'], parser: 'csv' },
 }
 
 const IMAGE_TYPES = {
@@ -86,24 +86,17 @@ export function looksLikeImage(buffer, mimeType) {
   )
 }
 
-function withTimeout(promise, ms) {
-  let timer
-  const timeout = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('parse timed out')), ms)
-  })
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
-}
-
 export async function extractAttachmentText(buffer, mimeType) {
   const release = await acquireParseSlot()
   let extracted
   try {
-    extracted = await withTimeout(
-      ATTACHMENT_TYPES[mimeType].parse(buffer, PARSE_BUDGET_CHARS),
-      config.documents.parseTimeoutMs
-    )
+    extracted = await parseIsolated(buffer, {
+      parser: ATTACHMENT_TYPES[mimeType].parser,
+      maxChars: PARSE_BUDGET_CHARS,
+      timeoutMs: config.documents.parseTimeoutMs,
+    })
   } catch (err) {
-    return { error: err?.message === 'parse timed out' ? 'timeout' : 'parse_failed' }
+    return { error: err?.message === PARSE_TIMED_OUT ? 'timeout' : 'parse_failed' }
   } finally {
     release()
   }
