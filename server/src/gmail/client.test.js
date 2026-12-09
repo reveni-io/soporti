@@ -23,6 +23,8 @@ const {
   getThread,
   getAttachment,
   createDraft,
+  sendEmail,
+  sendDraft,
   labelThreads,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
@@ -620,7 +622,7 @@ describe('createDraft', () => {
       'A new email needs a subject.'
     )
     await expect(createDraft(7, { ...BASE_INPUT, subject: 'Hi' })).rejects.toThrow(
-      'The draft needs at least one recipient in "to".'
+      'The email needs at least one recipient in "to".'
     )
     await expect(createDraft(7, { ...BASE_INPUT, to: ['Ana Ruiz'], subject: 'Hi' })).rejects.toThrow(
       '"Ana Ruiz" must be a single email address'
@@ -672,6 +674,173 @@ describe('createDraft', () => {
     const draft = await createDraft(7, { ...BASE_INPUT, to: ['ana@acme.com'], subject: 'Hi' })
 
     expect(draft.url).toBe('https://mail.google.com/mail#drafts?compose=m-9')
+  })
+})
+
+describe('sendEmail', () => {
+  const SENT = { id: 'm-10', threadId: 't1', labelIds: ['SENT'] }
+  const BASE_INPUT = { threadId: null, to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+  function routeSend(thread) {
+    global.fetch.mockImplementation(async (url, options) => {
+      if (url.startsWith(`${BASE_URL}/threads/`)) return jsonResponse(thread)
+      if (url === `${BASE_URL}/messages/send` && options.method === 'POST') return jsonResponse(SENT)
+      throw new Error(`Unexpected request ${url}`)
+    })
+  }
+
+  function sentMessage() {
+    const call = global.fetch.mock.calls.find(([url]) => url === `${BASE_URL}/messages/send`)
+    const payload = JSON.parse(call[1].body)
+    const [head, body] = Buffer.from(payload.raw, 'base64url').toString('utf8').split('\r\n\r\n')
+
+    return {
+      threadId: payload.threadId,
+      headers: head.split('\r\n'),
+      body: Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString('utf8'),
+    }
+  }
+
+  it('sends a reply to the last sender inside the thread and returns the conversation', async () => {
+    routeSend({
+      id: 't1',
+      messages: [
+        {
+          id: 'm1',
+          labelIds: ['INBOX'],
+          payload: {
+            headers: headers({ 'Message-ID': '<m1@acme.com>', From: 'Ana <ana@acme.com>', Subject: 'Order 1042' }),
+          },
+        },
+      ],
+    })
+
+    const sent = await sendEmail(7, { ...BASE_INPUT, threadId: 't1', body: 'Hola Ana' })
+
+    expect(sent).toEqual({
+      messageId: 'm-10',
+      threadId: 't1',
+      to: ['Ana <ana@acme.com>'],
+      cc: [],
+      bcc: [],
+      subject: 'Re: Order 1042',
+      url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1',
+      sent: true,
+    })
+    const message = sentMessage()
+    expect(message.threadId).toBe('t1')
+    expect(message.headers).toEqual(
+      expect.arrayContaining(['To: "Ana" <ana@acme.com>', 'Subject: Re: Order 1042', 'In-Reply-To: <m1@acme.com>'])
+    )
+    expect(message.body).toBe('Hola Ana')
+    expect(global.fetch.mock.calls.some(([url]) => url.includes('/drafts'))).toBe(false)
+  })
+
+  it('sends a new email outside any thread with secrets redacted', async () => {
+    routeSend(null)
+
+    const sent = await sendEmail(7, {
+      ...BASE_INPUT,
+      to: ['ana@acme.com'],
+      subject: 'Your return',
+      body: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to log in',
+    })
+
+    expect(sent).toMatchObject({ to: ['ana@acme.com'], subject: 'Your return', sent: true })
+    const message = sentMessage()
+    expect(message.threadId).toBeUndefined()
+    expect(message.body).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing when the recipients are missing or smuggle in a second address', async () => {
+    await expect(sendEmail(7, { ...BASE_INPUT, subject: 'Hi' })).rejects.toThrow(
+      'The email needs at least one recipient in "to".'
+    )
+    await expect(sendEmail(7, { ...BASE_INPUT, to: ['x <a@b.com>, evil@x.com'], subject: 'Hi' })).rejects.toThrow(
+      'must be a single email address'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('sendDraft', () => {
+  const DRAFT_HEADERS = { To: 'Ana <ana@acme.com>', Cc: 'bob@acme.com', Subject: 'Order 1042' }
+
+  function draftMetadata(values) {
+    return { id: 'r-1', message: { id: 'm-9', threadId: 't1', payload: { headers: headers(values) } } }
+  }
+
+  function routeDrafts({ listPage, draft = draftMetadata(DRAFT_HEADERS) }) {
+    global.fetch.mockImplementation(async (url, options) => {
+      if (url.startsWith(`${BASE_URL}/drafts?`))
+        return jsonResponse(listPage(new URL(url).searchParams.get('pageToken')))
+      if (url.startsWith(`${BASE_URL}/drafts/r-1?`)) return jsonResponse(draft)
+      if (url === `${BASE_URL}/drafts/send` && options.method === 'POST') {
+        return jsonResponse({ id: 'm-9', threadId: 't1', labelIds: ['SENT'] })
+      }
+      throw new Error(`Unexpected request ${url}`)
+    })
+  }
+
+  function sendCalls() {
+    return global.fetch.mock.calls.filter(([url]) => url === `${BASE_URL}/drafts/send`)
+  }
+
+  function listCalls() {
+    return global.fetch.mock.calls.filter(([url]) => url.startsWith(`${BASE_URL}/drafts?`))
+  }
+
+  const ONE_DRAFT = () => ({ drafts: [{ id: 'r-1', message: { id: 'm-9' } }] })
+
+  it('finds a draft by the id of its message, sends it and returns who got it', async () => {
+    routeDrafts({ listPage: ONE_DRAFT })
+
+    const sent = await sendDraft(7, 'm-9')
+
+    expect(sent).toEqual({
+      draftId: 'r-1',
+      messageId: 'm-9',
+      threadId: 't1',
+      to: ['Ana <ana@acme.com>'],
+      cc: ['bob@acme.com'],
+      bcc: [],
+      subject: 'Order 1042',
+      url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1',
+      sent: true,
+    })
+    expect(sendCalls()).toHaveLength(1)
+    expect(JSON.parse(sendCalls()[0][1].body)).toEqual({ id: 'r-1' })
+  })
+
+  it('sends a draft by its own draft id, looking through later pages of drafts', async () => {
+    routeDrafts({
+      listPage: token => {
+        if (!token) return { drafts: [{ id: 'r-0', message: { id: 'm-0' } }], nextPageToken: 'p2' }
+        return ONE_DRAFT()
+      },
+    })
+
+    const sent = await sendDraft(7, 'r-1')
+
+    expect(sent).toMatchObject({ draftId: 'r-1', sent: true })
+    expect(listCalls()).toHaveLength(2)
+    expect(listCalls()[1][0]).toContain('pageToken=p2')
+  })
+
+  it('sends nothing when no draft has that id, after a bounded number of pages', async () => {
+    routeDrafts({ listPage: () => ({ drafts: [{ id: 'r-0', message: { id: 'm-0' } }], nextPageToken: 'more' }) })
+
+    await expect(sendDraft(7, 'm-404')).rejects.toThrow('No draft with id "m-404" in this Gmail')
+    expect(listCalls()).toHaveLength(4)
+    expect(sendCalls()).toHaveLength(0)
+  })
+
+  it('refuses to send a draft that has no recipient', async () => {
+    routeDrafts({ listPage: ONE_DRAFT, draft: draftMetadata({ Subject: 'Order 1042' }) })
+
+    await expect(sendDraft(7, 'r-1')).rejects.toThrow('Draft "r-1" has no recipient, so it was not sent.')
+    expect(sendCalls()).toHaveLength(0)
   })
 })
 

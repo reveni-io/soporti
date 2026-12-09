@@ -126,6 +126,8 @@ vi.mock('../gmail/client.js', () => ({
   getThread: vi.fn(),
   getAttachment: vi.fn(),
   createDraft: vi.fn(),
+  sendEmail: vi.fn(),
+  sendDraft: vi.fn(),
   labelThreads: vi.fn(),
   DEFAULT_SEARCH_RESULTS: 10,
   MAX_SEARCH_RESULTS: 25,
@@ -268,6 +270,7 @@ const {
   buildGranolaTools,
   buildGmailTools,
   buildGmailDraftTools,
+  buildGmailSendTools,
   buildGmailLabelTools,
   buildGoogleCalendarTools,
   buildSlackReadTools,
@@ -1621,11 +1624,61 @@ describe('buildGmailDraftTools', () => {
     expect(gmailMod.createDraft).toHaveBeenCalledWith(7, input)
   })
 
-  it('tells the model the draft is never sent', () => {
+  it('tells the model the draft is not sent and is for replies the user did not ask to send', () => {
     const [create] = buildGmailDraftTools(7)
 
     expect(create.name).toBe('create_gmail_draft')
-    expect(create.description).toContain('NEVER sent')
+    expect(create.description).toContain('A draft is not sent')
+    expect(create.description).toContain('without asking you to send it')
+  })
+})
+
+describe('buildGmailSendTools', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('sends an email from the mailbox of one user and returns the conversation', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const sent = {
+      messageId: 'm-9',
+      threadId: 't1',
+      to: ['ana@acme.com'],
+      url: 'https://mail.google.com/x',
+      sent: true,
+    }
+    gmailMod.sendEmail.mockResolvedValue(sent)
+    const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
+
+    const [send] = buildGmailSendTools(7)
+    const result = await send.execute(input)
+
+    expect(send.name).toBe('send_gmail_message')
+    expect(JSON.parse(result)).toEqual(sent)
+    expect(gmailMod.sendEmail).toHaveBeenCalledTimes(1)
+    expect(gmailMod.sendEmail).toHaveBeenCalledWith(7, input)
+    expect(gmailMod.createDraft).not.toHaveBeenCalled()
+  })
+
+  it('sends an existing draft of one user by its id', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    const sent = { draftId: 'r-1', messageId: 'm-9', threadId: 't1', to: ['ana@acme.com'], sent: true }
+    gmailMod.sendDraft.mockResolvedValue(sent)
+
+    const [, sendDraft] = buildGmailSendTools(7)
+    const result = await sendDraft.execute({ draftId: 'r-1' })
+
+    expect(sendDraft.name).toBe('send_gmail_draft')
+    expect(JSON.parse(result)).toEqual(sent)
+    expect(gmailMod.sendDraft).toHaveBeenCalledTimes(1)
+    expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1')
+  })
+
+  it('tells the model that sending cannot be undone', () => {
+    const [send, sendDraft] = buildGmailSendTools(7)
+
+    expect(send.description).toContain('cannot be undone')
+    expect(send.description).toContain('only when the user asks you to send')
+    expect(sendDraft.description).toContain('cannot be undone')
+    expect(sendDraft.description).toContain('in:drafts')
   })
 })
 
@@ -1767,7 +1820,7 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     expect(names(buildAgentTools(selection, {}, { userId: 7 }))).toEqual(TIME_TOOL_NAMES)
   })
 
-  it('adds the draft tool only when the user granted Gmail compose', () => {
+  it('adds the draft and send tools only when the user granted Gmail compose', () => {
     const selection = { unrestricted: false, repos: [], integrations: ['gmail'] }
     const configured = { gmailConfigured: true }
 
@@ -1776,11 +1829,14 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
       'get_gmail_thread',
       'read_gmail_attachment',
       'create_gmail_draft',
+      'send_gmail_message',
+      'send_gmail_draft',
       ...TIME_TOOL_NAMES,
     ])
-    expect(names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: false }))).not.toContain(
-      'create_gmail_draft'
-    )
+    const withoutCompose = names(buildAgentTools(selection, configured, { userId: 7, gmailDrafts: false }))
+    expect(withoutCompose).not.toContain('create_gmail_draft')
+    expect(withoutCompose).not.toContain('send_gmail_message')
+    expect(withoutCompose).not.toContain('send_gmail_draft')
   })
 
   it('adds the label tool only when the user granted Gmail modify', () => {
@@ -1799,6 +1855,8 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
       'get_gmail_thread',
       'read_gmail_attachment',
       'create_gmail_draft',
+      'send_gmail_message',
+      'send_gmail_draft',
       'label_gmail_threads',
       ...TIME_TOOL_NAMES,
     ])

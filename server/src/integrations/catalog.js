@@ -45,7 +45,11 @@ const CATALOG = [
   catalogEntry('shortcut', 'Look up stories, epics, and iterations', shortcut.isConfigured),
   catalogEntry('sentry', 'Inspect production errors and issues', sentry.isConfigured),
   catalogEntry('granola', 'Search and read your own meeting notes', granola.isConfigured),
-  catalogEntry('gmail', 'Search and read your own Gmail, save replies as drafts and label emails', gmail.isConfigured),
+  catalogEntry(
+    'gmail',
+    'Search and read your own Gmail, save replies as drafts or send them, and label emails',
+    gmail.isConfigured
+  ),
   catalogEntry(
     'google-calendar',
     'Read your own calendar and check availability, read-only',

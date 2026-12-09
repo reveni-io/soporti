@@ -36,7 +36,7 @@ export const INTEGRATIONS = [
     id: 'gmail',
     name: 'Gmail',
     ring: 'outer',
-    desc: 'Searches your own inbox, reads its attachments, drafts replies and labels your email.',
+    desc: 'Searches your own inbox, reads its attachments, drafts or sends replies and labels your email.',
   },
   {
     id: 'google-calendar',

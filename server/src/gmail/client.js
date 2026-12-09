@@ -38,6 +38,13 @@ const REPLY_HEADERS = ['Message-ID', 'References', 'Subject', 'From', 'Reply-To'
 const REPLY_FIELDS = 'id,messages(id,labelIds,payload/headers)'
 const DRAFT_LABEL = 'DRAFT'
 const SENT_LABEL = 'SENT'
+const DRAFTS_PER_PAGE = 500
+const MAX_DRAFT_PAGES = 4
+const DRAFT_LIST_FIELDS = 'drafts(id,message/id),nextPageToken'
+const DRAFT_METADATA_QUERY = new URLSearchParams({
+  format: 'metadata',
+  fields: 'id,message(id,threadId,payload/headers)',
+}).toString()
 const ATTACHMENT_QUERY = new URLSearchParams({ format: 'full', fields: 'id,threadId,payload' }).toString()
 const INLINE_DISPOSITION_RE = /^\s*inline\b/i
 const IMAGE_MIME_PREFIX = 'image/'
@@ -389,16 +396,13 @@ function assertRequestedRecipients(addresses) {
 }
 
 function assertRecipients({ to, cc, bcc }) {
-  if (to.length === 0) throw new Error('The draft needs at least one recipient in "to".')
+  if (to.length === 0) throw new Error('The email needs at least one recipient in "to".')
 
   const invalid = [...to, ...cc, ...bcc].find(address => !isEmailAddress(address))
   if (invalid) throw new Error(`"${invalid}" is not an email address.`)
 }
 
-export async function createDraft(
-  userId,
-  { threadId = null, to = null, cc = null, bcc = null, subject, body, replyAll }
-) {
+async function composeEmail(userId, { threadId = null, to = null, cc = null, bcc = null, subject, body, replyAll }) {
   assertRequestedRecipients([...(to ?? []), ...(cc ?? []), ...(bcc ?? [])])
 
   const email = await resolveAccountEmail(userId)
@@ -415,21 +419,101 @@ export async function createDraft(
     inReplyTo: context.inReplyTo,
     references: context.references,
   }
+
+  return {
+    email,
+    recipients,
+    subject: message.subject,
+    payload: { raw: buildRawMessage(message), threadId: threadId ?? undefined },
+  }
+}
+
+export async function createDraft(userId, input) {
+  const { email, recipients, subject, payload } = await composeEmail(userId, input)
   const draft = await googleRequest(userId, `${BASE_URL}/drafts`, {
     method: 'POST',
-    body: { message: { raw: buildRawMessage(message), threadId: threadId ?? undefined } },
+    body: { message: payload },
     service: SERVICE,
   })
 
   return {
     draftId: draft.id,
     threadId: draft.message?.threadId,
-    to: recipients.to,
-    cc: recipients.cc,
-    bcc: recipients.bcc,
-    subject: message.subject,
+    ...recipients,
+    subject,
     url: draftUrl(draft.message?.id, email),
     sent: false,
+  }
+}
+
+export async function sendEmail(userId, input) {
+  const { email, recipients, subject, payload } = await composeEmail(userId, input)
+  const message = await googleRequest(userId, `${BASE_URL}/messages/send`, {
+    method: 'POST',
+    body: payload,
+    service: SERVICE,
+  })
+
+  return {
+    messageId: message.id,
+    threadId: message.threadId,
+    ...recipients,
+    subject,
+    url: threadUrl(message.threadId, email),
+    sent: true,
+  }
+}
+
+async function findDraftId(userId, id, { pageToken = null, page = 1 } = {}) {
+  const params = new URLSearchParams({ maxResults: String(DRAFTS_PER_PAGE), fields: DRAFT_LIST_FIELDS })
+  if (pageToken) params.set('pageToken', pageToken)
+
+  const { drafts = [], nextPageToken } = await gmailGet(userId, `/drafts?${params}`)
+  const match = drafts.find(draft => draft.id === id || draft.message?.id === id)
+  if (match) return match.id
+  if (!nextPageToken || page >= MAX_DRAFT_PAGES) return null
+
+  return findDraftId(userId, id, { pageToken: nextPageToken, page: page + 1 })
+}
+
+async function loadDraft(userId, id) {
+  const draftId = await findDraftId(userId, id)
+  if (!draftId) {
+    throw new Error(
+      `No draft with id "${id}" in this Gmail: it may have been sent or deleted already. Pass the draftId that create_gmail_draft returned, or the id of a message labeled DRAFT found with search_gmail_messages and in:drafts.`
+    )
+  }
+
+  const draft = await gmailGet(userId, `/drafts/${encodeURIComponent(draftId)}?${DRAFT_METADATA_QUERY}`)
+  const headers = readHeaders(draft.message?.payload?.headers)
+
+  return {
+    draftId,
+    to: parseAddressList(headers.to),
+    cc: parseAddressList(headers.cc),
+    bcc: parseAddressList(headers.bcc),
+    subject: redactSecrets(headers.subject),
+  }
+}
+
+export async function sendDraft(userId, id) {
+  const [draft, email] = await Promise.all([loadDraft(userId, id), resolveAccountEmail(userId)])
+  if (draft.to.length === 0 && draft.cc.length === 0 && draft.bcc.length === 0) {
+    throw new Error(`Draft "${id}" has no recipient, so it was not sent. Add one in Gmail, or write a new email.`)
+  }
+
+  const message = await googleRequest(userId, `${BASE_URL}/drafts/send`, {
+    method: 'POST',
+    body: { id: draft.draftId },
+    service: SERVICE,
+  })
+
+  return {
+    ...draft,
+    messageId: message.id,
+    threadId: message.threadId,
+    url: threadUrl(message.threadId, email),
+    sent: true,
   }
 }
 
