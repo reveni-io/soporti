@@ -39,6 +39,8 @@ import {
   DEFAULT_TIMEZONE,
   GMAIL_DRAFT_TOOL_NAME,
   GMAIL_LABEL_TOOL_NAME,
+  GMAIL_SEND_DRAFT_TOOL_NAME,
+  GMAIL_SEND_TOOL_NAME,
   MAX_ATTACHMENT_CHARS,
   MAX_ATTACHMENT_MB,
   MAX_FILE_LINES,
@@ -966,40 +968,73 @@ Other types, files over ${MAX_ATTACHMENT_MB} MB (${MAX_IMAGE_MB} MB for an image
 
 const GMAIL_RECIPIENTS_PARAM = z.array(z.string()).nullable().default(null)
 
+const GMAIL_EMAIL_PARAMS = z.object({
+  threadId: z.string().nullable().default(null).describe('The Gmail threadId to reply in. Null for a new email.'),
+  to: GMAIL_RECIPIENTS_PARAM.describe(
+    'Recipients, each "ana@acme.com" or "Ana Ruiz <ana@acme.com>". Null on a reply to keep the recipients Gmail would use; required for a new email.'
+  ),
+  cc: GMAIL_RECIPIENTS_PARAM.describe('Cc recipients. Null on a reply to keep the default (empty unless replyAll).'),
+  bcc: GMAIL_RECIPIENTS_PARAM.describe('Bcc recipients. Null for none.'),
+  subject: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('Subject of a new email. Ignored on a reply, which keeps the subject of the thread.'),
+  body: z
+    .string()
+    .describe(
+      'The email text, plain text with line breaks, in the language of the thread. No Markdown: it is not rendered. Include the greeting and sign-off.'
+    ),
+  replyAll: z
+    .boolean()
+    .default(false)
+    .describe('On a reply with to/cc left null, also copy everyone else on the last message.'),
+})
+
+const GMAIL_ADDRESSING_GUIDE = `For a reply, pass the threadId (from search_gmail_messages or get_gmail_thread): the email joins that conversation, the subject becomes "Re: …" of the thread and \`subject\` is ignored. Leave \`to\` and \`cc\` null to answer the last sender (or, when the user wrote last, the same recipients again); set \`replyAll\` to copy everyone else on the last message. For a new email, leave threadId null and pass \`to\` and \`subject\`.`
+
 export function buildGmailDraftTools(userId) {
   return [
     defineTool({
       name: GMAIL_DRAFT_TOOL_NAME,
-      description: `Save an email as a draft in the user's own Gmail — a reply inside an existing thread, or a new email. It is NEVER sent: the draft waits in the user's Drafts folder until they review and send it from Gmail. Call it when the user asks you to reply to, answer or write an email.
-For a reply, pass the threadId (from search_gmail_messages or get_gmail_thread): the draft joins that conversation, the subject becomes "Re: …" of the thread and \`subject\` is ignored. Leave \`to\` and \`cc\` null to answer the last sender (or, when the user wrote last, the same recipients again); set \`replyAll\` to copy everyone else on the last message. For a new email, leave threadId null and pass \`to\` and \`subject\`.
-Returns the recipients and subject actually used and a url that opens the draft in Gmail — give the user that url.`,
-      parameters: z.object({
-        threadId: z.string().nullable().default(null).describe('The Gmail threadId to reply in. Null for a new email.'),
-        to: GMAIL_RECIPIENTS_PARAM.describe(
-          'Recipients, each "ana@acme.com" or "Ana Ruiz <ana@acme.com>". Null on a reply to keep the recipients Gmail would use; required for a new email.'
-        ),
-        cc: GMAIL_RECIPIENTS_PARAM.describe(
-          'Cc recipients. Null on a reply to keep the default (empty unless replyAll).'
-        ),
-        bcc: GMAIL_RECIPIENTS_PARAM.describe('Bcc recipients. Null for none.'),
-        subject: z
-          .string()
-          .nullable()
-          .default(null)
-          .describe('Subject of a new email. Ignored on a reply, which keeps the subject of the thread.'),
-        body: z
-          .string()
-          .describe(
-            'The email text, plain text with line breaks, in the language of the thread. No Markdown: it is not rendered. Include the greeting and sign-off.'
-          ),
-        replyAll: z
-          .boolean()
-          .default(false)
-          .describe('On a reply with to/cc left null, also copy everyone else on the last message.'),
-      }),
+      description: `Save an email as a draft in the user's own Gmail — a reply inside an existing thread, or a new email. A draft is not sent: it waits in the user's Drafts folder until it is sent. Call it when the user asks you to reply to, answer or write an email without asking you to send it.
+${GMAIL_ADDRESSING_GUIDE}
+Returns the draftId, the recipients and subject actually used and a url that opens the draft in Gmail — give the user that url.`,
+      parameters: GMAIL_EMAIL_PARAMS,
       execute: async input => {
         const draft = await gmail.createDraft(userId, input)
         return JSON.stringify(draft)
+      },
+    }),
+  ]
+}
+
+export function buildGmailSendTools(userId) {
+  return [
+    defineTool({
+      name: GMAIL_SEND_TOOL_NAME,
+      description: `Send an email right away from the user's own Gmail — a reply inside an existing thread, or a new email. It goes out as soon as it is called and cannot be undone. Call it only when the user asks you to send.
+${GMAIL_ADDRESSING_GUIDE}
+Returns the recipients and subject actually used and the url of the conversation in Gmail — give the user that url.`,
+      parameters: GMAIL_EMAIL_PARAMS,
+      execute: async input => {
+        const sent = await gmail.sendEmail(userId, input)
+        return JSON.stringify(sent)
+      },
+    }),
+    defineTool({
+      name: GMAIL_SEND_DRAFT_TOOL_NAME,
+      description: `Send a draft that already exists in the user's own Gmail, as it is, to the recipients it already has. It goes out as soon as it is called and cannot be undone. Call it when the user asks you to send a draft — one you saved with create_gmail_draft, or one they wrote themselves.
+Pass the draftId create_gmail_draft returned, or the id of a message labeled DRAFT from search_gmail_messages (search with in:drafts). To change the text or the recipients first, send a new email with send_gmail_message instead.
+Returns the recipients and subject it was sent with and the url of the conversation in Gmail — give the user that url.`,
+      parameters: z.object({
+        draftId: z
+          .string()
+          .describe('The draftId from create_gmail_draft, or the message id of a draft from search_gmail_messages.'),
+      }),
+      execute: async input => {
+        const sent = await gmail.sendDraft(userId, input.draftId)
+        return JSON.stringify(sent)
       },
     }),
   ]
@@ -1033,7 +1068,7 @@ Returns the labels added and removed and one entry per thread: its url when it w
 
 function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels }) {
   const tools = buildGmailTools(userId, timezone)
-  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId))
+  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId), ...buildGmailSendTools(userId))
   if (gmailLabels) tools.push(...buildGmailLabelTools(userId))
 
   return tools
