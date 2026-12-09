@@ -1652,7 +1652,7 @@ describe('buildGmailTools', () => {
     expect(read.name).toBe('read_gmail_attachment')
     expect(read.description).toContain('scanned PDFs without text cannot be read')
     expect(read.description).toContain('including a photo a phone shows inside the body')
-    expect(read.description).toContain('open its images before you answer about it')
+    expect(read.description).toContain('open all its images and other attachments before you answer about it')
   })
 })
 

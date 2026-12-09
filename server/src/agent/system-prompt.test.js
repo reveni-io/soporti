@@ -179,7 +179,7 @@ describe('buildBasePrompt', () => {
 
     expect(prompt).toContain('A photo shown inside the body is an attachment too')
     expect(prompt).toContain(
-      'When the sender says they attached or sent something, open its images before answering about it'
+      'When the sender says they attached or sent something, open all its images and other attachments before answering about it.'
     )
   })
 
