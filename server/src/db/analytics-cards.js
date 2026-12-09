@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { inAccessibleDashboard } from './analytics-dashboards.js'
 import { analyticsCards } from './schema.js'
@@ -176,11 +176,11 @@ export async function deleteCard(id, userId) {
   return Boolean(deleted)
 }
 
-export async function failInterruptedCards(error) {
+export async function failInterruptedCards(error, activeIds) {
   const failed = await getDb()
     .update(analyticsCards)
     .set({ status: ANALYTICS_STATUS_FAILED, step: null, error, updatedAt: new Date() })
-    .where(eq(analyticsCards.status, ANALYTICS_STATUS_GENERATING))
+    .where(and(eq(analyticsCards.status, ANALYTICS_STATUS_GENERATING), notInArray(analyticsCards.id, activeIds)))
     .returning({ id: analyticsCards.id })
 
   return failed.length

@@ -208,7 +208,7 @@ export function cancelStoryboardDraft(videoId) {
 }
 
 export async function recoverInterruptedDrafts() {
-  const count = await failInterruptedStoryboards(INTERRUPTED_ERROR)
+  const count = await failInterruptedStoryboards(INTERRUPTED_ERROR, [...activeDrafts.keys()])
   if (count > 0) console.log(`[videos] Marked ${count} storyboard draft(s) interrupted by the restart as failed.`)
 
   return count
