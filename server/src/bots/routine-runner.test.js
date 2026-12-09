@@ -88,7 +88,10 @@ describe('runBotRoutine', () => {
     expect(input).toContain('## Routine: Ticket triage')
     expect(input).toContain('It runs every weekday at 17:00 (Europe/Madrid).')
     expect(input).toContain('Review the new Zendesk tickets and tag the urgent ones.')
-    expect(input).toContain('The previous run was on Monday 2026-11-16 at 17:00 (Europe/Madrid).')
+    expect(input).toContain(
+      'The previous run was on Monday 2026-11-16 at 17:00 (Europe/Madrid) (Unix seconds 1794844800).'
+    )
+    expect(input).toContain('after:1794844800')
     expect(input).toContain('> Two urgent tickets, both tagged.')
     expect(input).toContain('NOTHING_TO_REPORT')
   })

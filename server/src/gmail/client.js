@@ -133,10 +133,11 @@ function toMessageSummary(message, { email, timeZone }) {
 
 export async function searchMessages(
   userId,
-  { query = '', maxResults = DEFAULT_SEARCH_RESULTS, timeZone = DEFAULT_TIMEZONE } = {}
+  { query = '', maxResults = DEFAULT_SEARCH_RESULTS, cursor = null, timeZone = DEFAULT_TIMEZONE } = {}
 ) {
   const params = new URLSearchParams({ maxResults: String(Math.min(maxResults, MAX_SEARCH_RESULTS)) })
   if (query) params.set('q', query)
+  if (cursor) params.set('pageToken', cursor)
 
   const [list, email] = await Promise.all([gmailGet(userId, `/messages?${params}`), resolveAccountEmail(userId)])
   const messages = await mapWithConcurrency(list.messages || [], METADATA_CONCURRENCY, ref => {
@@ -147,6 +148,7 @@ export async function searchMessages(
     untrustedContent: UNTRUSTED_EMAIL_NOTICE,
     messages: messages.map(message => toMessageSummary(message, { email, timeZone })),
     hasMore: Boolean(list.nextPageToken),
+    nextCursor: list.nextPageToken || null,
   }
 }
 
