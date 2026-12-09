@@ -168,6 +168,7 @@ function labelBlocks(blocks) {
     if (total === 1) return { block, label: name }
 
     const position = names.slice(0, index + 1).filter(other => other === name).length
+
     return { block, label: `${name} (${position})` }
   })
 }

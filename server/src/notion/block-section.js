@@ -28,6 +28,7 @@ function headingAt(lines, index) {
   if (markdownHeading) return plainText(markdownHeading[1])
 
   const headingTag = line.match(HEADING_TAG_RE)
+
   if (!headingTag) return ''
 
   return plainText(headingTag[1]) || plainText(lines[index + 1] ?? '')
@@ -42,6 +43,7 @@ export function findBlockSection(markdown, blockId) {
 
   for (let index = at - 1; index >= 0; index -= 1) {
     const heading = headingAt(lines, index)
+
     if (heading) return shorten(heading)
   }
 
