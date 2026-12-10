@@ -298,6 +298,18 @@ describe('runQuery', () => {
     expect(dataQueries()[0].text).toBe('SELECT * FROM (SELECT id FROM orders LIMIT 11 offset 30) AS _q LIMIT 100')
   })
 
+  it('sends a LIMIT too large to widen to the database unchanged', async () => {
+    stubReadOnlyQuery({ rows: [{ id: 1 }], fields: [{ name: 'id' }] })
+
+    const result = await runQuery(null, 'SELECT id FROM orders LIMIT 9223372036854775807')
+
+    expect(dataQueries()[0].text).toBe(
+      'SELECT * FROM (SELECT id FROM orders LIMIT 9223372036854775807) AS _q LIMIT 100'
+    )
+    expect(result.rows).toEqual([{ id: 1 }])
+    expect(result.truncated).toBe(false)
+  })
+
   it('leaves a LIMIT inside a subquery untouched', async () => {
     stubReadOnlyQuery({ rows: [{ id: 1 }, { id: 2 }], fields: [{ name: 'id' }] })
 

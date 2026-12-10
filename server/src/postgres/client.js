@@ -471,9 +471,12 @@ async function runGuardedQuery(
 function widenOwnLimit(sql) {
   const trimmed = sql.trim()
   const match = trimmed.match(TRAILING_LIMIT_RE)
+
   if (!match) return { sql, ownLimit: null }
 
   const ownLimit = Number(match[1])
+
+  if (!Number.isSafeInteger(ownLimit + 1)) return { sql, ownLimit: null }
 
   return { sql: trimmed.replace(TRAILING_LIMIT_RE, `LIMIT ${ownLimit + 1}${match[2] ?? ''}`), ownLimit }
 }
