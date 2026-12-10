@@ -73,6 +73,14 @@ function describeRoutineChange(requester, change) {
   return [`${requester.name} asked me to change this routine.`, ...summary, ...instruction].join('\n\n')
 }
 
+async function attempt(failure, task) {
+  try {
+    await task()
+  } catch (err) {
+    console.error(failure, err)
+  }
+}
+
 async function announceRoutineChange(conversationStore, request, change) {
   const content = describeRoutineChange(request.requester, change)
   if (!content) return
@@ -80,13 +88,15 @@ async function announceRoutineChange(conversationStore, request, change) {
   const { bot, conversation, requester, userId } = request
   const { after } = change
 
-  await appendToBotChat(conversationStore, conversation, {
-    parts: [
-      { type: 'routine', routineId: after.id, title: after.title },
-      { type: 'text', content },
-    ],
+  await attempt(`[bots] Failed to announce a routine change in the chat of bot ${bot.id}:`, async () => {
+    await appendToBotChat(conversationStore, conversation, {
+      parts: [
+        { type: 'routine', routineId: after.id, title: after.title },
+        { type: 'text', content },
+      ],
+    })
+    await incrementBotUnread(bot.id)
   })
-  await incrementBotUnread(bot.id)
   await notifyUser(userId, {
     title: bot.name,
     body: `${requester.name} changed the routine "${after.title}".`,
@@ -95,8 +105,10 @@ async function announceRoutineChange(conversationStore, request, change) {
 }
 
 async function recordRequest(conversationStore, request, outcome) {
-  await appendToBotChat(conversationStore, request.conversation, answerEntry(request, outcome))
-  await incrementBotUnread(request.bot.id)
+  await attempt(`[bots] Failed to record a request in the chat of bot ${request.bot.id}:`, async () => {
+    await appendToBotChat(conversationStore, request.conversation, answerEntry(request, outcome))
+    await incrementBotUnread(request.bot.id)
+  })
 
   for (const change of request.changes) {
     await announceRoutineChange(conversationStore, request, change)

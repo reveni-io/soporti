@@ -96,7 +96,7 @@ describe('askBot', () => {
     expect(task.askBot).toBeUndefined()
     expect(task.input).toContain('## Request from Ticket triager')
     expect(task.input).toContain("Ticket triager, another of the user's bots, sends you this request.")
-    expect(task.input).toContain(`### Request\n\n${MESSAGE}`)
+    expect(task.input).toContain(`<request>\n${MESSAGE}\n</request>`)
     expect(options).toEqual({ conversationId: 'legal-conversation' })
   })
 
@@ -258,6 +258,44 @@ describe('askBot', () => {
 
     await vi.waitFor(() => expect(notifyUser).toHaveBeenCalledTimes(1))
     expect(savedMessages(store).map(parts => parts[0].type)).toEqual(['bot_request', 'routine'])
+  })
+
+  it('still announces a routine change and pushes it when the request could not be kept in the chat', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = makeStore()
+    store.saveTurn.mockRejectedValueOnce(new Error('db down'))
+    changeRoutineDuringRun([{ before: ROUTINE, after: { ...ROUTINE, paused: false } }])
+
+    await askBot(REQUEST, store)
+
+    await vi.waitFor(() => expect(notifyUser).toHaveBeenCalledTimes(1))
+    expect(store.saveTurn).toHaveBeenCalledTimes(2)
+    expect(savedMessages(store)[1][0]).toEqual({ type: 'routine', routineId: 9, title: 'Dispute digest' })
+    expect(incrementBotUnread).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[bots] Failed to record a request in the chat of bot 5:',
+      expect.any(Error)
+    )
+    consoleError.mockRestore()
+  })
+
+  it('still pushes a routine change when its notice could not be kept in the chat', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = makeStore()
+    store.saveTurn.mockRejectedValue(new Error('db down'))
+    changeRoutineDuringRun([{ before: ROUTINE, after: { ...ROUTINE, paused: false } }])
+
+    await askBot(REQUEST, store)
+
+    await vi.waitFor(() => expect(notifyUser).toHaveBeenCalledTimes(1))
+    expect(notifyUser).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Legal' }))
+    expect(incrementBotUnread).not.toHaveBeenCalled()
+    expect(consoleError).toHaveBeenCalledWith(
+      '[bots] Failed to announce a routine change in the chat of bot 5:',
+      expect.any(Error)
+    )
+    consoleError.mockRestore()
   })
 
   it('logs when the request cannot be kept in the chat of the bot', async () => {
