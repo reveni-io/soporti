@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockShortcutConfigured = vi.fn()
 const mockGetStory = vi.fn()
+const mockGetEpic = vi.fn()
 
 vi.mock('../shortcut/client.js', () => ({
   isConfigured: () => mockShortcutConfigured(),
   getStory: (...args) => mockGetStory(...args),
+  getEpic: (...args) => mockGetEpic(...args),
 }))
 
 const { loadSpec } = await import('./spec.js')
@@ -21,6 +23,7 @@ describe('loadSpec', () => {
     vi.clearAllMocks()
     mockShortcutConfigured.mockResolvedValue(true)
     mockGetStory.mockImplementation(async id => story(id))
+    mockGetEpic.mockRejectedValue(new Error('Shortcut API GET /epics failed (404)'))
   })
 
   it('fetches up to three stories referenced across the branch name, title and body, in order', async () => {
@@ -73,6 +76,37 @@ describe('loadSpec', () => {
     ])
     expect(logger.warn).toHaveBeenCalledTimes(1)
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('sc-2'))
+    expect(mockGetEpic).toHaveBeenCalledTimes(1)
+    expect(mockGetEpic).toHaveBeenCalledWith(2)
+  })
+
+  it('loads the reference as an epic when there is no story with that id', async () => {
+    const epic = { id: 28133, name: 'Refunds v2', status: 'in progress', description: 'Refund to the card.' }
+    mockGetStory.mockImplementation(async id => {
+      if (id === 28133) throw new Error('Shortcut API GET /stories/28133 failed (404)')
+      return story(id)
+    })
+    mockGetEpic.mockResolvedValue(epic)
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    const spec = await loadSpec({ headRef: 'feat/sc-28272-refunds', title: 'sc-28133', body: '' }, { logger })
+
+    expect(spec.stories).toEqual([
+      { id: 28272, story: story(28272) },
+      { id: 28133, story: null, epic },
+    ])
+    expect(mockGetEpic).toHaveBeenCalledTimes(1)
+    expect(mockGetEpic).toHaveBeenCalledWith(28133)
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('detects an epic URL in the description', async () => {
+    const pr = { headRef: 'fix/totals', title: 'Fix totals', body: 'Epic: https://app.shortcut.com/reveni/epic/28133' }
+
+    const spec = await loadSpec(pr, { logger: silentLogger })
+
+    expect(spec.stories.map(entry => entry.id)).toEqual([28133])
+    expect(mockGetStory).toHaveBeenCalledWith(28133)
   })
 
   it('keeps the references without fetching them when Shortcut is not configured', async () => {

@@ -184,6 +184,14 @@ describe('runReviewTeam', () => {
     expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'spec'])
   })
 
+  it('adds the spec pass when only an epic was loaded', async () => {
+    const epic = { name: 'Refunds v2', status: 'in progress', description: 'd' }
+
+    await runReviewTeam(teamOptions({ spec: { configured: true, stories: [{ id: 28133, story: null, epic }] } }))
+
+    expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'spec'])
+  })
+
   it('hands every pass the same shared context followed by its own role and task', async () => {
     await runReviewTeam(
       teamOptions({

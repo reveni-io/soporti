@@ -175,7 +175,7 @@ Trace the data from its source (a request, a webhook, a file) to the sink and ci
 - Skip what linters, formatters and type checkers enforce.
 
 A broken mandatory rule is at least \`minor\`; a style-only rule is a \`nit\`. Use the category \`standards\`. Your \`note\` is the Standards row of the walkthrough checks: name the documents you applied and whether the change follows them.`,
-  spec: `Check the change against the stories in "Spec". Report requirements that are missing or partly implemented (a missing core requirement is \`major\`, a secondary one \`minor\`), requirements implemented wrongly, and scope creep: behavior nobody asked for (\`nit\`, unless it is risky). Quote the requirement line in the body. Ignore what the story or the PR description says is out of scope or delivered elsewhere. A story that could not be loaded says so: fetch it with get_shortcut_story before judging it. Use the category \`spec\`. Your \`note\` is the Spec row of the walkthrough checks: name the stories you checked and whether the change implements them.`,
+  spec: `Check the change against the stories and epics in "Spec". Report requirements that are missing or partly implemented (a missing core requirement is \`major\`, a secondary one \`minor\`), requirements implemented wrongly, and scope creep: behavior nobody asked for (\`nit\`, unless it is risky). Quote the requirement line in the body. Ignore what the story or the PR description says is out of scope or delivered elsewhere. A story that could not be loaded says so: fetch it with get_shortcut_story before judging it. Use the category \`spec\`. Your \`note\` is the Spec row of the walkthrough checks: name the stories you checked and whether the change implements them.`,
 }
 
 const VERIFIER_TASK_INTRO =

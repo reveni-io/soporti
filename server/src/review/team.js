@@ -19,7 +19,7 @@ const FINDER_LENSES = [
   { lens: 'correctness', withDataTools: true, isSharded: true, applies: () => true },
   { lens: 'security', withDataTools: false, isSharded: false, applies: () => true },
   { lens: 'standards', withDataTools: false, isSharded: false, applies: hasStandards },
-  { lens: 'spec', withDataTools: true, isSharded: false, applies: hasLoadedStory },
+  { lens: 'spec', withDataTools: true, isSharded: false, applies: hasLoadedSpec },
 ]
 
 export async function runReviewTeam({
@@ -185,6 +185,6 @@ function hasStandards({ standards }) {
   return standards.documents.length > 0 || standards.notInlined.length > 0
 }
 
-function hasLoadedStory({ spec }) {
-  return spec.stories.some(entry => entry.story !== null)
+function hasLoadedSpec({ spec }) {
+  return spec.stories.some(entry => Boolean(entry.story || entry.epic))
 }
