@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const MENTION_QUERY_RE = /(?:^|\s)@([^\s@]*)$/
+const NAME_TAIL_RE = /^[^\s@]*/
 
 function findMentionQuery(text, caret) {
   const match = text.slice(0, caret).match(MENTION_QUERY_RE)
@@ -36,7 +37,7 @@ export function useBotMentions({ bots, ownBotId = null, value, onChange, textare
     textarea.focus()
     textarea.setSelectionRange(pendingCaret.current, pendingCaret.current)
     pendingCaret.current = null
-  }, [value, textareaRef])
+  }, [value, caret, textareaRef])
 
   function track(nextValue) {
     setCaret(textareaRef.current?.selectionStart ?? nextValue.length)
@@ -49,7 +50,7 @@ export function useBotMentions({ bots, ownBotId = null, value, onChange, textare
   }
 
   function select(bot) {
-    const rest = value.slice(caret)
+    const rest = value.slice(caret).replace(NAME_TAIL_RE, '')
     const inserted = rest.startsWith(' ') ? mentionText(bot) : `${mentionText(bot)} `
     const nextCaret = mention.start + mentionText(bot).length + 1
 

@@ -103,6 +103,34 @@ describe('useBotMentions', () => {
     expect(result.current.mentions.isOpen).toBe(false)
   })
 
+  it('replaces the whole typed name when the caret sits inside it', () => {
+    const { result, type } = setup()
+    type('Ask @Legxx please')
+
+    act(() => result.current.mentions.onSelectionChange({ target: { selectionStart: 7 } }))
+    act(() => result.current.mentions.select(LEGAL))
+
+    expect(result.current.value).toBe('Ask @Legal please')
+  })
+
+  it('puts the caret after the mention even when picking it leaves the text as it was', () => {
+    const textarea = document.createElement('textarea')
+    textarea.value = 'Ask @Legal please'
+    document.body.append(textarea)
+    const textareaRef = { current: textarea }
+    const { result } = renderHook(() => {
+      const [value, setValue] = useState('Ask @Legal please')
+      return { value, mentions: useBotMentions({ bots: BOTS, value, onChange: setValue, textareaRef }) }
+    })
+
+    act(() => result.current.mentions.onSelectionChange({ target: { selectionStart: 10 } }))
+    act(() => result.current.mentions.select(LEGAL))
+
+    expect(result.current.value).toBe('Ask @Legal please')
+    expect(textarea.selectionStart).toBe(11)
+    textarea.remove()
+  })
+
   it('walks the bots with the arrow keys, clamps at both ends and picks with Enter', () => {
     const { result, type, press } = setup()
     type('@')
