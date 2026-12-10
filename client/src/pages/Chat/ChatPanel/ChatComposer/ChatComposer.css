@@ -247,6 +247,14 @@
   box-shadow: var(--focus-ring), var(--shadow-card-hover);
 }
 
+.composer__mention-menu {
+  position: absolute;
+  bottom: calc(100% + var(--sp2));
+  left: 0;
+  right: 0;
+  z-index: 10;
+}
+
 .composer__drop-hint {
   position: absolute;
   inset: 0;

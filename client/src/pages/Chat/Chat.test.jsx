@@ -87,8 +87,13 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
     sourcesLabel,
     onOpenSources,
     onStartVoice,
+    bots,
   }) => (
     <div data-testid="chat" data-sidebar-collapsed={isSidebarCollapsed}>
+      <span data-testid="chat-bots">{bots.map(candidate => candidate.name).join(',')}</span>
+      <button onClick={() => onSend('ask @Release notes', { mentions: [{ botId: 4, name: 'Release notes' }] })}>
+        Send Mention
+      </button>
       {onStartVoice && <button onClick={onStartVoice}>Start Voice</button>}
       <span data-testid="sources-label">{sourcesLabel}</span>
       {onOpenSources && <button onClick={onOpenSources}>Open Sources</button>}
@@ -360,6 +365,7 @@ describe('Chat', () => {
       profile: 'support',
       skills: [],
       attachments: [],
+      mentions: [],
     })
   })
 
@@ -469,6 +475,7 @@ describe('Chat', () => {
       profile: 'tech',
       skills: [],
       attachments: [],
+      mentions: [],
     })
   })
 
@@ -1029,6 +1036,33 @@ describe('Chat', () => {
         profile: 'tech',
         skills: [],
         attachments: [],
+        mentions: [],
+      })
+    })
+
+    it('hands the bots to the chat and sends the ones the user mentioned', async () => {
+      serveBots([TRIAGER, RELEASES])
+      const state = chatState()
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(state)
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3']}>
+          <Chat />
+        </MemoryRouter>
+      )
+      expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
+      expect(screen.getByTestId('chat-bots')).toHaveTextContent('Ticket triager,Release notes')
+      await user.click(screen.getByText('Send Mention'))
+
+      expect(state.sendMessage).toHaveBeenCalledTimes(1)
+      expect(state.sendMessage).toHaveBeenCalledWith('ask @Release notes', {
+        selectedSources: ['yolo'],
+        profile: 'tech',
+        skills: [],
+        attachments: [],
+        mentions: [{ botId: 4, name: 'Release notes' }],
       })
     })
 

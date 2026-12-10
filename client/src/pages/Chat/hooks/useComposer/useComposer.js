@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { SKILL_COMMAND_RE } from '../../../../constants.js'
+import { useBotMentions } from '../useBotMentions/useBotMentions.js'
 
 const MAX_TEXTAREA_HEIGHT = 200
 
 export function useComposer({
   skills,
+  bots = [],
+  ownBotId = null,
   isLoading,
   hasSourcesSelected,
   isUploading,
@@ -19,13 +22,16 @@ export function useComposer({
   const highlightRef = useRef(null)
   const draftedFor = useRef(conversationKey)
   const wasLoading = useRef(isLoading)
+  const mentions = useBotMentions({ bots, ownBotId, value: input, onChange: setInput, textareaRef })
+  const resetMentions = mentions.reset
 
   useEffect(() => {
     if (draftedFor.current === conversationKey) return
 
     draftedFor.current = conversationKey
     setInput('')
-  }, [conversationKey])
+    resetMentions()
+  }, [conversationKey, resetMentions])
 
   useEffect(() => {
     const finishedLoading = wasLoading.current && !isLoading
@@ -71,6 +77,12 @@ export function useComposer({
     setInput(event.target.value)
     setMenuDismissed(false)
     setMenuIndex(0)
+    mentions.track(event.target.value)
+  }
+
+  function handleBlur() {
+    setMenuDismissed(true)
+    mentions.dismiss()
   }
 
   function selectSkill(skill) {
@@ -81,13 +93,18 @@ export function useComposer({
     event.preventDefault()
     if (!messageText || isLoading || !hasSourcesSelected || isUploading) return
 
-    onSend(messageText, invokedSkill ? [{ id: invokedSkill.id, name: invokedSkill.name }] : [])
+    onSend(messageText, {
+      skills: invokedSkill ? [{ id: invokedSkill.id, name: invokedSkill.name }] : [],
+      mentions: mentions.mentionsIn(messageText),
+    })
     setInput('')
+    mentions.reset()
   }
 
   function handleKeyDown(event) {
     const navigable = matchingSkills.length > 0
 
+    if (mentions.onKeyDown(event)) return
     if (menuOpen && event.key === 'Escape') {
       event.preventDefault()
       setMenuDismissed(true)
@@ -123,11 +140,18 @@ export function useComposer({
     menuOpen,
     matchingSkills,
     menuIndex,
+    mentionMenu: {
+      isOpen: mentions.isOpen,
+      bots: mentions.candidates,
+      activeIndex: mentions.activeIndex,
+      onSelect: mentions.select,
+    },
     onChange: handleChange,
     onKeyDown: handleKeyDown,
     onSubmit: handleSubmit,
     onSelectSkill: selectSkill,
-    onBlur: () => setMenuDismissed(true),
+    onSelectionChange: mentions.onSelectionChange,
+    onBlur: handleBlur,
     onScroll: syncHighlightScroll,
     fill,
   }

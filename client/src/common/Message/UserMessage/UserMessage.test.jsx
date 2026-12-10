@@ -31,6 +31,34 @@ describe('UserMessage', () => {
     expect(screen.queryByTestId('skill-badge')).not.toBeInTheDocument()
   })
 
+  it('highlights the bots the user mentioned inside the text', () => {
+    const { container } = render(
+      <UserMessage
+        message={{
+          role: 'user',
+          content: 'Send the summary to @Legal and @Payments',
+          mentions: [
+            { botId: 4, name: 'Legal' },
+            { botId: 5, name: 'Payments' },
+          ],
+        }}
+      />
+    )
+
+    const chips = [...container.querySelectorAll('.message__mention')].map(chip => chip.textContent)
+    expect(chips).toEqual(['@Legal', '@Payments'])
+    expect(container.querySelector('.message__bubble--user')).toHaveTextContent(
+      'Send the summary to @Legal and @Payments'
+    )
+  })
+
+  it('leaves an @ name the user did not pick from the menu as plain text', () => {
+    const { container } = render(<UserMessage message={{ role: 'user', content: 'Write to @Legal' }} />)
+
+    expect(container.querySelector('.message__mention')).not.toBeInTheDocument()
+    expect(screen.getByText('Write to @Legal')).toBeInTheDocument()
+  })
+
   it('loads the image of an attached screenshot with the user token', async () => {
     global.fetch = vi
       .fn()

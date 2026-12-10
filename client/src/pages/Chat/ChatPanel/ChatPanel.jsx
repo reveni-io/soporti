@@ -34,6 +34,7 @@ export default function ChatPanel({
   integrations = [],
   token,
   skills = [],
+  bots = [],
   initialQuestion = '',
   onOpenArtifact,
   bot = null,
@@ -67,6 +68,8 @@ export default function ChatPanel({
   const isEmpty = messages.length === 0
   const { fill, ...composer } = useComposer({
     skills,
+    bots,
+    ownBotId: bot?.id ?? null,
     isLoading,
     hasSourcesSelected,
     isUploading,
@@ -76,9 +79,9 @@ export default function ChatPanel({
   })
   useSharedContent({ isShared, onShare: handleSharedContent, onRead: onSharedContentRead })
 
-  function handleSend(text, invokedSkills) {
+  function handleSend(text, { skills: invokedSkills, mentions }) {
     pinToBottom()
-    onSend(text, invokedSkills, attachments)
+    onSend(text, { skills: invokedSkills, mentions, attachments })
     clearAttachments()
   }
 

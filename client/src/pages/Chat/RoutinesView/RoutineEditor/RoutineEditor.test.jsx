@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { useScheduleDrafts } from '../../hooks/useScheduleDrafts/useScheduleDrafts.js'
 import RoutineEditor from './RoutineEditor.jsx'
 
 const BOT = { id: 3, name: 'Ticket triager' }
+const LEGAL = { id: 4, name: 'Legal', description: 'Answers the disputes.', avatarSeed: 'legal' }
+const BOTS = [BOT, LEGAL]
 
 const ROUTINE = {
   id: 9,
@@ -34,7 +36,7 @@ function writes() {
   return global.fetch.mock.calls.map(([url, options]) => ({ url, method: options.method, body: options.body }))
 }
 
-function Harness({ routine = ROUTINE, onChanged = vi.fn(), onDeleted = vi.fn() }) {
+function Harness({ routine = ROUTINE, bots = [], onChanged = vi.fn(), onDeleted = vi.fn() }) {
   const drafts = useScheduleDrafts()
 
   return (
@@ -43,6 +45,7 @@ function Harness({ routine = ROUTINE, onChanged = vi.fn(), onDeleted = vi.fn() }
         token="tok"
         onLogout={vi.fn()}
         bot={BOT}
+        bots={bots}
         routine={routine}
         drafts={drafts}
         onChanged={onChanged}
@@ -103,6 +106,51 @@ describe('RoutineEditor', () => {
       timezone: 'Europe/Madrid',
       date: null,
     })
+  })
+
+  it('mentions another bot in the instruction as plain text, never the bot that owns the routine', async () => {
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<Harness bots={BOTS} onChanged={onChanged} />)
+
+    const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+    await user.type(instruction, ' Send the urgent ones to @')
+    const menu = screen.getByRole('listbox', { name: 'Bots to mention' })
+    expect(
+      within(menu)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['@LegalAnswers the disputes.'])
+
+    await user.keyboard('{Enter}')
+    expect(instruction).toHaveValue('Review the new tickets. Send the urgent ones to @Legal ')
+    expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Save changes/ }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(writes()[0].body)).toMatchObject({
+      instruction: 'Review the new tickets. Send the urgent ones to @Legal',
+    })
+  })
+
+  it('closes the mention menu with Escape without leaving full screen, and on blur', async () => {
+    const user = userEvent.setup()
+    render(<Harness bots={BOTS} />)
+
+    await user.click(screen.getByRole('button', { name: 'Open the instruction full screen' }))
+    const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+    await user.type(instruction, ' @')
+    expect(screen.getByRole('listbox', { name: 'Bots to mention' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument()
+
+    await user.type(instruction, 'l')
+    expect(screen.getByRole('listbox', { name: 'Bots to mention' })).toBeInTheDocument()
+    await user.click(screen.getByRole('textbox', { name: 'Title' }))
+    expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
   })
 
   it('maps the day of a one-off routine to its date', async () => {

@@ -177,8 +177,8 @@ export default function Chat({ initialQuestion = '' }) {
     return { selectedSources, profile: selectedProfile }
   }
 
-  function handleSend(text, skills = [], attachments = []) {
-    sendMessage(text, { ...sendContext(), skills, attachments })
+  function handleSend(text, { skills = [], attachments = [], mentions = [] } = {}) {
+    sendMessage(text, { ...sendContext(), skills, attachments, mentions })
   }
 
   function handleVoiceSend(text) {
@@ -301,6 +301,7 @@ export default function Chat({ initialQuestion = '' }) {
           onLogout={logout}
           view={view}
           bot={bot}
+          bots={bots.bots}
           isBotLoading={bots.loading}
           drafts={routineDrafts}
           isSidebarCollapsed={isSidebarCollapsed}
@@ -361,6 +362,7 @@ export default function Chat({ initialQuestion = '' }) {
             wrappedYear={wrappedYear}
             token={token}
             skills={skills.skills}
+            bots={bots.bots}
             initialQuestion={initialQuestion}
             onOpenArtifact={artifacts.openArtifact}
             bot={bot}

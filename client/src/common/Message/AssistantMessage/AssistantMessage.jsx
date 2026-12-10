@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import CopyButton from '../../CopyButton/CopyButton.jsx'
 import Icon from '../../Icon/Icon.jsx'
 import AgentSteps from '../../AgentSteps/AgentSteps.jsx'
@@ -11,10 +12,12 @@ import { groupParts } from './group-parts.js'
 
 const PART_SEPARATOR = '\n\n'
 const ROUTINE_ICON_SIZE = 12
+const REQUEST_PREVIEW_LENGTH = 280
 
 export default function AssistantMessage({ message, isStreaming, token, onOpenArtifact, onLogout }) {
   const groups = groupParts(message.parts)
   const routine = message.parts.find(part => part.type === 'routine')
+  const request = message.parts.find(part => part.type === 'bot_request')
   const answer = answerMarkdown(message.parts)
   const { citations, isOpen, selectedUrl, select, toggle } = useCitations(answer)
   const canCopy = !isStreaming && answer.length > 0
@@ -23,6 +26,7 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
     <div className="message message--assistant">
       <div className="message__bubble message__bubble--assistant">
         {routine && <RoutineLabel title={routine.title} />}
+        {request && <BotRequest fromName={request.fromName} text={request.message} />}
 
         {groups.map((part, index) => (
           <MessagePart
@@ -106,6 +110,29 @@ function RoutineLabel({ title }) {
       <Icon name="clock" size={ROUTINE_ICON_SIZE} />
       <span>Routine · {title}</span>
     </p>
+  )
+}
+
+function BotRequest({ fromName, text }) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  const isLong = text.length > REQUEST_PREVIEW_LENGTH
+  const isClamped = isLong && !isExpanded
+
+  return (
+    <div className="message__request">
+      <p className="message__request-label">
+        <Icon name="bot" size={ROUTINE_ICON_SIZE} />
+        <span>Request from {fromName}</span>
+      </p>
+      <blockquote className={`message__request-text${isClamped ? ' message__request-text--clamped' : ''}`}>
+        {text}
+      </blockquote>
+      {isLong && (
+        <button type="button" className="message__request-toggle" onClick={() => setIsExpanded(!isExpanded)}>
+          {isExpanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
   )
 }
 

@@ -1,7 +1,10 @@
 import AttachmentChip from '../../AttachmentChip/AttachmentChip.jsx'
 import SkillBadge from '../../SkillBadge/SkillBadge.jsx'
+import { mentionSegments } from './mention-segments.js'
 
 export default function UserMessage({ message, token }) {
+  const segments = mentionSegments(message.content, message.mentions)
+
   return (
     <div className="message message--user">
       <div className="message__bubble message__bubble--user">
@@ -10,7 +13,9 @@ export default function UserMessage({ message, token }) {
             <SkillBadge skill={skill} token={token} />{' '}
           </span>
         ))}
-        {message.content}
+        {segments.map((segment, index) => (
+          <TextSegment key={index} segment={segment} />
+        ))}
       </div>
 
       {message.attachments?.length > 0 && (
@@ -22,4 +27,10 @@ export default function UserMessage({ message, token }) {
       )}
     </div>
   )
+}
+
+function TextSegment({ segment }) {
+  if (!segment.isMention) return segment.text
+
+  return <span className="message__mention">{segment.text}</span>
 }

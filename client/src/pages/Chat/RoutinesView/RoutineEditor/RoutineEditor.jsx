@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, generatePath } from 'react-router-dom'
 import DeleteControl from '../../../../common/DeleteControl/DeleteControl.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
@@ -8,6 +9,8 @@ import {
   SCHEDULE_STATUS_ERROR,
 } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
+import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
+import { useBotMentions } from '../../hooks/useBotMentions/useBotMentions.js'
 import { useRoutineEditor } from '../../hooks/useRoutineEditor/useRoutineEditor.js'
 import { ACTION_DELETE } from '../../hooks/useScheduleActions/useScheduleActions.js'
 import CadencePicker from '../../SchedulesView/CadencePicker/CadencePicker.jsx'
@@ -28,12 +31,25 @@ function routineMoment(routine, instant) {
   return formatMoment(instant, { timezone: routine.timezone })
 }
 
-export default function RoutineEditor({ token, onLogout, bot, routine, drafts, onChanged, onDeleted }) {
+export default function RoutineEditor({ token, onLogout, bot, bots = [], routine, drafts, onChanged, onDeleted }) {
   const editor = useRoutineEditor({ token, botId: bot.id, routine, drafts, onLogout, onChanged, onDeleted })
   const { draft, update } = editor
+  const instructionRef = useRef(null)
+  const mentions = useBotMentions({
+    bots,
+    ownBotId: bot.id,
+    value: draft.instruction,
+    onChange: instruction => update({ instruction }),
+    textareaRef: instructionRef,
+  })
   const botPath = generatePath(ROUTES.BOT, { botId: String(bot.id) })
   const routinesPath = generatePath(ROUTES.BOT_ROUTINES, { botId: String(bot.id) })
   const hasFailed = routine.lastStatus === SCHEDULE_STATUS_ERROR && !routine.running
+
+  function handleInstructionChange(instruction) {
+    update({ instruction })
+    mentions.track(instruction)
+  }
 
   return (
     <section className="schedule-page routine-editor" aria-label={routine.title}>
@@ -87,8 +103,20 @@ export default function RoutineEditor({ token, onLogout, bot, routine, drafts, o
               maxLength={ROUTINE_INSTRUCTION_MAX_LENGTH}
               placeholder={INSTRUCTION_PLACEHOLDER}
               value={draft.instruction}
-              onChange={instruction => update({ instruction })}
-            />
+              onChange={handleInstructionChange}
+              textareaRef={instructionRef}
+              onKeyDown={mentions.onKeyDown}
+              onSelect={mentions.onSelectionChange}
+              onBlur={mentions.dismiss}
+            >
+              {mentions.isOpen && (
+                <BotMentionMenu
+                  bots={mentions.candidates}
+                  activeIndex={mentions.activeIndex}
+                  onSelect={mentions.select}
+                />
+              )}
+            </QuestionField>
           </section>
           <p className="routine-editor__hint">{INSTRUCTION_HINT}</p>
 

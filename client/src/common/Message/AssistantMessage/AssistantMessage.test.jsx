@@ -54,6 +54,75 @@ describe('AssistantMessage', () => {
     expect(screen.getByText('I could not run this routine.')).toBeInTheDocument()
   })
 
+  it('shows the request another bot sent above the answer, outside the copied text', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    useClipboard({ writeText })
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'bot_request', fromBotId: 3, fromName: 'Ticket triager', message: 'Check the refund of #4821.' },
+            { type: 'text', content: 'The refund went out today.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.getByText('Request from Ticket triager')).toBeInTheDocument()
+    expect(screen.getByText('Check the refund of #4821.').tagName).toBe('BLOCKQUOTE')
+    expect(screen.getByText('The refund went out today.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /show more/i })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy answer' }))
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith('The refund went out today.')
+  })
+
+  it('says a request came from Soporti and shows why the bot could not answer it', () => {
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'bot_request', fromBotId: null, fromName: 'Soporti', message: 'Summarize the disputes.' },
+            { type: 'error', content: 'Legal could not finish this request.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.getByText('Request from Soporti')).toBeInTheDocument()
+    expect(screen.getByText('Legal could not finish this request.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
+  })
+
+  it('clamps a long request and expands it on demand', async () => {
+    const user = userEvent.setup()
+    const request = `Review these tickets: ${'#4821 refund failed. '.repeat(20)}`
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'bot_request', fromBotId: 3, fromName: 'Ticket triager', message: request },
+            { type: 'text', content: 'Done.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    const quote = screen.getByText(request.trim(), { normalizer: text => text.trim() })
+    expect(quote).toHaveClass('message__request-text--clamped')
+
+    await user.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(quote).not.toHaveClass('message__request-text--clamped')
+
+    await user.click(screen.getByRole('button', { name: 'Show less' }))
+    expect(quote).toHaveClass('message__request-text--clamped')
+  })
+
   it('shows no routine label on a regular answer', () => {
     render(<AssistantMessage message={{ parts: [{ type: 'text', content: 'Hello' }] }} isStreaming={false} />)
 

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import AttachmentChip from '../../../../common/AttachmentChip/AttachmentChip.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
+import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
 import SkillMenu from '../SkillMenu/SkillMenu.jsx'
 import { useFileDrop } from '../../hooks/useFileDrop/useFileDrop.js'
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS } from '../../../../constants.js'
@@ -32,10 +33,12 @@ export default function ChatComposer({
   menuOpen,
   matchingSkills,
   menuIndex,
+  mentionMenu,
   onChange,
   onKeyDown,
   onSubmit,
   onSelectSkill,
+  onSelectionChange,
   onBlur,
   onScroll,
   isLoading,
@@ -75,6 +78,14 @@ export default function ChatComposer({
 
       <div className={`composer__card${isInputLocked ? ' composer__card--locked' : ''}`}>
         {menuOpen && <SkillMenu skills={matchingSkills} activeIndex={menuIndex} onSelect={onSelectSkill} />}
+        {mentionMenu.isOpen && (
+          <BotMentionMenu
+            className="composer__mention-menu"
+            bots={mentionMenu.bots}
+            activeIndex={mentionMenu.activeIndex}
+            onSelect={mentionMenu.onSelect}
+          />
+        )}
         {isDraggingFiles && <p className="composer__drop-hint">{DROP_HINT}</p>}
 
         {attachments.length > 0 && (
@@ -103,6 +114,7 @@ export default function ChatComposer({
             value={input}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            onSelect={onSelectionChange}
             onBlur={onBlur}
             onScroll={onScroll}
             onPaste={handlePaste}
