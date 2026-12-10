@@ -14,14 +14,17 @@ describe('BotsTile', () => {
     expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
     expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
     expect(screen.getByText('Skipped #4790, reported yesterday')).toBeInTheDocument()
+    expect(screen.getByText('@Payments')).toHaveClass('lp-bots-tile__mention')
+    expect(screen.getByText('@Payments').parentElement).toHaveTextContent('Sent #4821 to @Payments')
   })
 
-  it('lists the other bots beside the chat of the open one, with the news of one of them', () => {
+  it('lists the other bots beside the chat of the open one, with news for the bot it handed work to', () => {
     const { container } = render(<BotsTile />)
 
     expect(container.querySelectorAll('svg.bot-avatar')).toHaveLength(4)
     expect(screen.getByText('1')).toBeInTheDocument()
     expect(screen.getAllByText('Ticket Triage')).toHaveLength(1)
+    expect(container.querySelectorAll('.lp-bots-tile__item--active')).toHaveLength(1)
   })
 
   describe('animation (with IntersectionObserver)', () => {
@@ -66,7 +69,7 @@ describe('BotsTile', () => {
       vi.unstubAllGlobals()
     })
 
-    it('creates the routine, runs it and reports, then starts over', async () => {
+    it('creates the routine, runs it, reports, hands the work to another bot, then starts over', async () => {
       const { container } = render(<BotsTile />)
       const openBotFace = () => {
         const declarations = container.querySelector('svg.bot-avatar').getAttribute('style').split(';')
@@ -91,10 +94,21 @@ describe('BotsTile', () => {
       await advance(2400)
       expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
       expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
+      expect(screen.getByText('@Payments')).toBeInTheDocument()
       expect(openBotFace()).toEqual(restingFace)
 
-      await advance(4800)
+      await advance(3000)
+      expect(screen.getByText('Payments')).toBeInTheDocument()
+      expect(screen.getByText('Looks into failed payments')).toBeInTheDocument()
+      expect(screen.getByText('Request from Ticket Triage')).toBeInTheDocument()
+      expect(screen.getByText('Why do refunds fail since 15:10? See #4821')).toBeInTheDocument()
+      expect(screen.queryByText('2 urgent out of 14 new tickets')).not.toBeInTheDocument()
+      expect(screen.queryByText('1')).not.toBeInTheDocument()
+
+      await advance(4200)
+      expect(screen.getByText('Ticket Triage')).toBeInTheDocument()
       expect(screen.queryByText('Daily ticket sweep')).not.toBeInTheDocument()
+      expect(screen.queryByText('Request from Ticket Triage')).not.toBeInTheDocument()
     })
   })
 })

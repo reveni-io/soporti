@@ -36,6 +36,14 @@ describe('BentoSection', () => {
     expect(landscapeCards[1]).toHaveTextContent(/install it on desktop or phone/i)
   })
 
+  it('says a bot can hand work to another one', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(/mention another bot with @ to hand it the work/i)
+    expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
+  })
+
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {
     render(<BentoSection />)
 
