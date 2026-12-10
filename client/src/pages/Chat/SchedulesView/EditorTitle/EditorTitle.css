@@ -1,0 +1,32 @@
+.editor-title {
+  width: 100%;
+  margin-left: calc(-1 * var(--sp2));
+  padding: var(--sp1) var(--sp2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  outline: none;
+  background: transparent;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-3xl);
+  color: var(--text-primary);
+}
+
+.editor-title:hover {
+  border-color: var(--border-default);
+}
+
+.editor-title:focus {
+  border-color: var(--green-bright);
+  box-shadow: var(--focus-ring);
+}
+
+.editor-title::placeholder {
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .editor-title {
+    font-size: var(--fs-2xl);
+  }
+}

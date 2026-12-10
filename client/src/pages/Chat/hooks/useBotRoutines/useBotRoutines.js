@@ -1,22 +1,22 @@
-import { deleteBotRoutine, getBotRoutines, setBotRoutinePaused } from '../../../../services/services.js'
-import { useBotCollection } from '../useBotCollection/useBotCollection.js'
+import { useCallback } from 'react'
+import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
+import { getBotRoutines } from '../../../../services/services.js'
 
+const RUNNING_POLL_INTERVAL_MS = 4_000
 const NO_ROUTINES = []
 
+function hasRunningRoutine(data) {
+  return (data.routines ?? NO_ROUTINES).some(routine => routine.running)
+}
+
 export function useBotRoutines(token, botId, onLogout) {
-  const { data, loading, error, isBusy, actionError, perform } = useBotCollection(getBotRoutines, {
+  const fetchRoutines = useCallback(currentToken => getBotRoutines(currentToken, botId), [botId])
+  const { data, loading, error, reload } = usePolledResource(fetchRoutines, {
     token,
-    botId,
+    intervalMs: RUNNING_POLL_INTERVAL_MS,
+    shouldPoll: hasRunningRoutine,
     onLogout,
   })
 
-  function togglePaused(routine) {
-    return perform(() => setBotRoutinePaused(token, botId, routine.id, !routine.paused))
-  }
-
-  function remove(routineId) {
-    return perform(() => deleteBotRoutine(token, botId, routineId))
-  }
-
-  return { routines: data?.routines ?? NO_ROUTINES, loading, error, isBusy, actionError, togglePaused, remove }
+  return { routines: data?.routines ?? NO_ROUTINES, loading, error, reload }
 }

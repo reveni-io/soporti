@@ -52,6 +52,7 @@ const {
   listRoutines,
   countRoutines,
   getRoutine,
+  getRunnableRoutine,
   createRoutine,
   updateRoutine,
   setRoutinePaused,
@@ -116,6 +117,16 @@ describe('getRoutine', () => {
 
     expect(await getRoutine(9, SCOPE)).toEqual({ id: 9 })
     expect(await getRoutine(9, SCOPE)).toBeNull()
+    expect(calls[0].steps.where).toEqual(OWNED_ROUTINE)
+  })
+})
+
+describe('getRunnableRoutine', () => {
+  it('returns the routine with what a run needs when the bot and the user own it, or null', async () => {
+    queue = [[{ id: 9, question: 'Review.' }], []]
+
+    expect(await getRunnableRoutine(9, SCOPE)).toEqual({ id: 9, question: 'Review.' })
+    expect(await getRunnableRoutine(9, SCOPE)).toBeNull()
     expect(calls[0].steps.where).toEqual(OWNED_ROUTINE)
   })
 })

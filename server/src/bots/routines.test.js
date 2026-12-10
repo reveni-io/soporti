@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
-import { describeRoutineSchedule, describeRunTime, parseRoutineInput } from './routines.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+vi.mock('../db/routines.js', () => ({ getRoutine: vi.fn(), updateRoutine: vi.fn() }))
+
+const { getRoutine, updateRoutine } = await import('../db/routines.js')
+const { changeRoutine, describeRoutineSchedule, describeRunTime, parseRoutineInput } = await import('./routines.js')
 
 const MADRID = 'Europe/Madrid'
 const NOW = new Date('2026-11-17T10:00:00Z')
@@ -127,5 +131,85 @@ describe('describeRunTime', () => {
 
   it('accepts a timestamp string as stored in the database', () => {
     expect(describeRunTime('2026-07-20T15:30:00.000Z', MADRID)).toBe('Monday 2026-07-20 at 17:30 (Europe/Madrid)')
+  })
+})
+
+describe('changeRoutine', () => {
+  const SCOPE = { botId: 4, userId: 7 }
+  const STORED = {
+    id: 9,
+    title: 'Ticket triage',
+    instruction: 'Review the new tickets.',
+    frequency: 'daily',
+    minute: 0,
+    hour: 17,
+    weekday: null,
+    monthDay: null,
+    runDate: null,
+    timezone: MADRID,
+    paused: true,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    getRoutine.mockResolvedValue(STORED)
+    updateRoutine.mockImplementation(async (id, _scope, routine) => ({ id, ...routine }))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('merges only the given fields, recomputes the next run and keeps the paused state', async () => {
+    const result = await changeRoutine(9, SCOPE, { changes: { title: 'New title', hour: null }, timezone: MADRID })
+
+    expect(result.value).toMatchObject({ id: 9, title: 'New title', hour: 17, paused: true })
+    expect(updateRoutine).toHaveBeenCalledTimes(1)
+    expect(updateRoutine.mock.calls[0][2].nextRunAt).toEqual(new Date('2026-11-17T16:00:00Z'))
+  })
+
+  it('uses the time zone it is given', async () => {
+    await changeRoutine(9, SCOPE, { changes: {}, timezone: 'America/New_York' })
+
+    expect(updateRoutine.mock.calls[0][2]).toMatchObject({
+      timezone: 'America/New_York',
+      nextRunAt: new Date('2026-11-17T22:00:00Z'),
+    })
+  })
+
+  it('sets the paused state when it is given', async () => {
+    await changeRoutine(9, SCOPE, { changes: {}, timezone: MADRID, paused: false })
+
+    expect(updateRoutine.mock.calls[0][2].paused).toBe(false)
+  })
+
+  it('returns a null value without writing when the routine is missing', async () => {
+    getRoutine.mockResolvedValue(null)
+
+    expect(await changeRoutine(9, SCOPE, { changes: {}, timezone: MADRID })).toEqual({ value: null })
+    expect(updateRoutine).not.toHaveBeenCalled()
+  })
+
+  it('returns a null value when the routine vanished before the write', async () => {
+    updateRoutine.mockResolvedValue(null)
+
+    expect(await changeRoutine(9, SCOPE, { changes: {}, timezone: MADRID })).toEqual({ value: null })
+  })
+
+  it('returns the error without writing when the merged input is invalid', async () => {
+    const result = await changeRoutine(9, SCOPE, { changes: { title: '  ' }, timezone: MADRID })
+
+    expect(result).toEqual({ error: 'The title is required.' })
+    expect(updateRoutine).not.toHaveBeenCalled()
+  })
+
+  it('keeps the stored date of a one-off routine when no date is given', async () => {
+    getRoutine.mockResolvedValue({ ...STORED, frequency: 'once', runDate: '2026-12-02' })
+
+    await changeRoutine(9, SCOPE, { changes: { hour: 8 }, timezone: MADRID })
+
+    expect(updateRoutine.mock.calls[0][2]).toMatchObject({ frequency: 'once', runDate: '2026-12-02', hour: 8 })
   })
 })

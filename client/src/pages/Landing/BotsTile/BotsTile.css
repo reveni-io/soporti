@@ -67,9 +67,29 @@
 
 .lp-bots-tile__header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2);
   padding-bottom: var(--sp2);
   border-bottom: 1px solid rgba(var(--green-inverse-rgb), 0.1);
+}
+
+.lp-bots-tile__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lp-bots-tile__routines-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp1);
+  padding: var(--sp1) var(--sp2);
+  border: 1px solid rgba(var(--green-inverse-rgb), 0.2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  color: rgba(var(--green-inverse-rgb), 0.7);
 }
 
 .lp-bots-tile__name {
@@ -120,7 +140,7 @@
 
 .lp-bots-tile__routine {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   column-gap: var(--sp2);
   row-gap: 0;
 }
@@ -136,13 +156,28 @@
 
 .lp-bots-tile__routine-when {
   display: inline-flex;
-  grid-column: 2;
+  grid-column: 2 / span 2;
   align-items: center;
   gap: var(--sp1);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   white-space: nowrap;
   color: var(--text-muted);
+}
+
+.lp-bots-tile__routine-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  padding: 0 var(--sp2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.lp-bots-tile__routine .lp-bots-tile__routine-edit svg {
+  color: inherit;
 }
 
 .lp-bots-tile__report {

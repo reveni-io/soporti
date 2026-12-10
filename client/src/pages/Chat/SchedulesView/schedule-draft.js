@@ -8,18 +8,24 @@ const DRAFT_FIELDS = ['title', 'question', 'profile', 'frequency', 'hour', 'minu
 
 export const NEW_DRAFT_KEY = 'new'
 
-export function draftFromSchedule(schedule) {
+export function draftCadence(schedule) {
   return {
-    title: schedule.title ?? '',
-    question: schedule.question,
-    sources: schedule.sources ?? [],
-    profile: schedule.profile,
     frequency: schedule.frequency,
     hour: schedule.hour ?? DEFAULT_HOUR,
     minute: schedule.minute ?? DEFAULT_MINUTE,
     weekday: schedule.weekday ?? DEFAULT_WEEKDAY,
     monthDay: schedule.monthDay ?? DEFAULT_MONTH_DAY,
     timezone: schedule.timezone,
+  }
+}
+
+export function draftFromSchedule(schedule) {
+  return {
+    title: schedule.title ?? '',
+    question: schedule.question,
+    sources: schedule.sources ?? [],
+    profile: schedule.profile,
+    ...draftCadence(schedule),
   }
 }
 

@@ -46,7 +46,7 @@
 @media (max-width: 768px) {
   .segmented {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     width: 100%;
   }
 

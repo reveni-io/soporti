@@ -9,6 +9,7 @@ import './EditorTopbar.css'
 
 const BACK_ICON_SIZE = 20
 const ACTION_ICON_SIZE = 12
+const DEFAULT_BACK_LABEL = 'Back to the scheduled queries'
 
 function pillText(schedule, status) {
   if (status === STATUS_RUNNING) return 'Running now…'
@@ -24,14 +25,21 @@ function runLabel({ isRunning, isDirty }) {
   return isDirty ? 'Save and run' : 'Run now'
 }
 
-export default function EditorTopbar({ schedule, editor, onShare }) {
+export default function EditorTopbar({
+  schedule,
+  editor,
+  onShare,
+  backTo = ROUTES.SCHEDULES,
+  backLabel = DEFAULT_BACK_LABEL,
+  children,
+}) {
   const status = scheduleStatus(schedule)
   const isRunning = schedule.running || editor.pending === ACTION_RUN
   const isBusy = editor.pending !== null
 
   return (
     <header className="schedule-page__topbar editor-topbar">
-      <Link className="page-back schedule-page__back" to={ROUTES.SCHEDULES} aria-label="Back to the scheduled queries">
+      <Link className="page-back schedule-page__back" to={backTo} aria-label={backLabel}>
         <Icon name="arrow-left" size={BACK_ICON_SIZE} className="page-back__icon" />
       </Link>
       <span className={`editor-topbar__pill editor-topbar__pill--${status}`}>
@@ -66,6 +74,7 @@ export default function EditorTopbar({ schedule, editor, onShare }) {
           )}
           {runLabel({ isRunning, isDirty: editor.isDirty })}
         </button>
+        {children}
         {schedule.isOwner && (
           <>
             <button type="button" className="btn btn--secondary btn--sm" onClick={onShare}>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isScheduleRunning, trackScheduleRun } from './run-tracker.js'
+import { isScheduleRunning, trackScheduleRun, withRunning } from './run-tracker.js'
 
 describe('run-tracker', () => {
   it('reports a schedule as running only while its run is in progress', async () => {
@@ -19,5 +19,21 @@ describe('run-tracker', () => {
     await expect(trackScheduleRun(6, async () => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
 
     expect(isScheduleRunning(6)).toBe(false)
+  })
+})
+
+describe('withRunning', () => {
+  it('adds whether the schedule is running to a copy of it', async () => {
+    const schedule = { id: 12, title: 'Digest' }
+    let release
+    const finished = trackScheduleRun(12, () => new Promise(resolve => (release = resolve)))
+
+    expect(withRunning(schedule)).toEqual({ id: 12, title: 'Digest', running: true })
+
+    release()
+    await finished
+
+    expect(withRunning(schedule)).toEqual({ id: 12, title: 'Digest', running: false })
+    expect(schedule).toEqual({ id: 12, title: 'Digest' })
   })
 })

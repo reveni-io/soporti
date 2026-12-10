@@ -9,11 +9,13 @@ import {
   SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
+import { getRoutine, updateRoutine } from '../db/routines.js'
 import { describeInstant } from '../agent/clock.js'
 import { computeNextRun } from '../schedules/next-run.js'
 import { parseScheduleTiming } from '../schedules/timing.js'
 import { parseRequiredText } from './input.js'
 
+const MERGEABLE_FIELDS = ['title', 'instruction', 'frequency', 'minute', 'hour', 'weekday', 'monthDay', 'date']
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -97,4 +99,27 @@ export function parseRoutineInput(input, { timezone, now = new Date() }) {
   }
 
   return { value }
+}
+
+function mergeRoutineInput(routine, changes) {
+  const current = { ...routine, date: routine.runDate }
+  const given = MERGEABLE_FIELDS.filter(field => changes[field] !== null && changes[field] !== undefined)
+
+  return { ...current, ...Object.fromEntries(given.map(field => [field, changes[field]])) }
+}
+
+export async function changeRoutine(id, scope, { changes, timezone, paused }) {
+  const routine = await getRoutine(id, scope)
+  if (!routine) return { value: null }
+
+  const parsed = parseRoutineInput(mergeRoutineInput(routine, changes), { timezone })
+  if (parsed.error) return parsed
+
+  const updated = await updateRoutine(id, scope, {
+    ...parsed.value,
+    paused: paused ?? routine.paused,
+    nextRunAt: computeNextRun(parsed.value),
+  })
+
+  return { value: updated }
 }

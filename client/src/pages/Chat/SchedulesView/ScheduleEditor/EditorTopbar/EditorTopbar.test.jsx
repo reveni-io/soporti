@@ -159,4 +159,22 @@ describe('EditorTopbar', () => {
 
     expect(remove).toHaveBeenCalledTimes(1)
   })
+
+  it('goes back where it is told to and shows what it is given after its actions', () => {
+    render(
+      <MemoryRouter>
+        <EditorTopbar
+          schedule={SCHEDULE}
+          editor={IDLE_EDITOR}
+          backTo="/bots/3/routines"
+          backLabel="Back to the routines"
+        >
+          <button type="button">Extra action</button>
+        </EditorTopbar>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'Back to the routines' })).toHaveAttribute('href', '/bots/3/routines')
+    expect(screen.getByRole('button', { name: 'Extra action' })).toBeInTheDocument()
+  })
 })

@@ -1,20 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
 import { deleteSchedule, updateSchedule } from '../../../../services/services.js'
 import { draftFromSchedule, draftProblem, toScheduleInput } from '../../SchedulesView/schedule-draft.js'
+import { useSaveShortcut } from '../useSaveShortcut/useSaveShortcut.js'
+import { useSavedNotice } from '../useSavedNotice/useSavedNotice.js'
 import { ACTION_DELETE, ACTION_SAVE, useScheduleActions } from '../useScheduleActions/useScheduleActions.js'
 import { useScheduleDraft } from '../useScheduleDraft/useScheduleDraft.js'
-
-const SAVED_NOTICE_MS = 3_000
-const SAVE_SHORTCUT_KEY = 's'
-
-function isSaveShortcut(event) {
-  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === SAVE_SHORTCUT_KEY
-}
 
 export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged, onDeleted }) {
   const { draft, isDirty, update, discard } = useScheduleDraft(drafts, schedule.id, draftFromSchedule(schedule))
   const actions = useScheduleActions({ token, schedule, onLogout, onChanged })
-  const [isSavedNoticeVisible, setIsSavedNoticeVisible] = useState(false)
+  const savedNotice = useSavedNotice()
   const problem = draftProblem(draft)
 
   async function save() {
@@ -24,7 +18,7 @@ export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged
     if (!isDone) return false
 
     discard()
-    setIsSavedNoticeVisible(true)
+    savedNotice.show()
     return true
   }
 
@@ -42,27 +36,7 @@ export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged
     await onDeleted(schedule.id)
   }
 
-  const saveRef = useRef(save)
-  saveRef.current = save
-
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (!isSaveShortcut(event)) return
-
-      event.preventDefault()
-      saveRef.current()
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
-  useEffect(() => {
-    if (!isSavedNoticeVisible) return
-
-    const timer = setTimeout(() => setIsSavedNoticeVisible(false), SAVED_NOTICE_MS)
-    return () => clearTimeout(timer)
-  }, [isSavedNoticeVisible])
+  useSaveShortcut(save)
 
   return {
     draft,
@@ -77,6 +51,6 @@ export function useScheduleEditor({ token, schedule, drafts, onLogout, onChanged
     pending: actions.pending,
     error: actions.error,
     clearError: actions.clearError,
-    isSavedNoticeVisible,
+    isSavedNoticeVisible: savedNotice.isVisible,
   }
 }

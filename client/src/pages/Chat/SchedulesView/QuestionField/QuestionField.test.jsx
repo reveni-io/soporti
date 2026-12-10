@@ -51,4 +51,12 @@ describe('QuestionField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Exit full screen' }))
     expect(screen.getByRole('button', { name: 'Open the question full screen' })).toBeInTheDocument()
   })
+
+  it('takes its label and its limit from the props', () => {
+    render(<QuestionField value="Check" onChange={vi.fn()} label="Instruction" maxLength={4000} />)
+
+    expect(screen.getByRole('textbox', { name: 'Instruction' })).toHaveAttribute('maxlength', '4000')
+    expect(screen.getByText('5 / 4,000')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the instruction full screen' })).toBeInTheDocument()
+  })
 })

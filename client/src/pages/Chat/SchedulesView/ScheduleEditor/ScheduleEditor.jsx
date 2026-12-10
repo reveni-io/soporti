@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { SCHEDULE_STATUS_ERROR, SCHEDULE_TITLE_MAX_LENGTH } from '../../../../constants.js'
-import { ACTION_RUN, ACTION_SAVE } from '../../hooks/useScheduleActions/useScheduleActions.js'
+import { ACTION_RUN } from '../../hooks/useScheduleActions/useScheduleActions.js'
 import { useScheduleEditor } from '../../hooks/useScheduleEditor/useScheduleEditor.js'
 import { useScheduleRuns } from '../../hooks/useScheduleRuns/useScheduleRuns.js'
 import { toggleSourceSelection } from '../../source-selection.js'
 import CadencePicker from '../CadencePicker/CadencePicker.jsx'
+import EditorSaveBar from '../EditorSaveBar/EditorSaveBar.jsx'
+import EditorTitle from '../EditorTitle/EditorTitle.jsx'
 import ProfileField from '../ProfileField/ProfileField.jsx'
 import QuestionField from '../QuestionField/QuestionField.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
@@ -19,8 +21,6 @@ import './ScheduleEditor.css'
 
 const CARD_ICON_SIZE = 16
 const NOTICE_ICON_SIZE = 18
-const APPLE_PLATFORM_RE = /Mac|iPhone|iPad/
-const SAVE_SHORTCUT_LABEL = APPLE_PLATFORM_RE.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
 const RUNS_HINT = 'each one is a conversation in your sidebar'
 const RUNNING_NOTE = 'You can leave this page: the answer lands in your sidebar.'
 
@@ -61,14 +61,12 @@ export default function ScheduleEditor({
           )}
 
           <div className="schedule-editor__identity">
-            <input
-              className="schedule-editor__name"
-              type="text"
-              aria-label="Name"
+            <EditorTitle
+              label="Name"
               placeholder="Name this query"
-              value={draft.title}
               maxLength={SCHEDULE_TITLE_MAX_LENGTH}
-              onChange={event => update({ title: event.target.value })}
+              value={draft.title}
+              onChange={title => update({ title })}
             />
             <RunSummary schedule={schedule} runs={runs.runs} onOpenConversation={onOpenConversation} />
           </div>
@@ -130,8 +128,7 @@ export default function ScheduleEditor({
         </div>
       </div>
 
-      {editor.isDirty && <UnsavedBar editor={editor} />}
-      {!editor.isDirty && editor.isSavedNoticeVisible && <SavedNotice schedule={schedule} />}
+      <EditorSaveBar editor={editor} schedule={schedule} />
       {isShareOpen && (
         <ShareScheduleModal
           token={token}
@@ -217,46 +214,6 @@ function FailureNotice({ schedule, editor }) {
       >
         Run again
       </button>
-    </div>
-  )
-}
-
-function UnsavedBar({ editor }) {
-  const isSaving = editor.pending === ACTION_SAVE
-
-  return (
-    <div className="schedule-editor__unsaved" role="status">
-      <span className="schedule-editor__unsaved-dot" aria-hidden="true" />
-      <span className="schedule-editor__unsaved-title">Unsaved changes</span>
-      <span className="schedule-editor__unsaved-text">
-        {editor.problem ?? 'The next run still uses the saved version.'}
-      </span>
-      <button type="button" className="btn btn--secondary btn--sm" onClick={editor.discard} disabled={isSaving}>
-        Discard
-      </button>
-      <button
-        type="button"
-        className="btn btn--primary btn--sm"
-        onClick={editor.save}
-        disabled={Boolean(editor.problem) || isSaving}
-      >
-        {isSaving ? 'Saving…' : 'Save changes'}
-        <kbd className="schedule-editor__kbd">{SAVE_SHORTCUT_LABEL}</kbd>
-      </button>
-    </div>
-  )
-}
-
-function SavedNotice({ schedule }) {
-  const detail = schedule.paused
-    ? 'paused, it will not run'
-    : `next run ${scheduleMoment(schedule, schedule.nextRunAt)}`
-
-  return (
-    <div className="schedule-editor__unsaved schedule-editor__unsaved--saved" role="status">
-      <Icon name="check" size={CARD_ICON_SIZE} />
-      <span className="schedule-editor__unsaved-title">Saved</span>
-      <span className="schedule-editor__unsaved-text">· {detail}</span>
     </div>
   )
 }

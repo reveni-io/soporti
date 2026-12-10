@@ -132,4 +132,38 @@ describe('useChatView', () => {
 
     expect(result.current.location.search).toBe('?q=refunds')
   })
+
+  it('reads the routines of a bot, whose chat is not on screen', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/routines') })
+
+    expect(result.current.isRoutinesView).toBe(true)
+    expect(result.current.isChatView).toBe(false)
+    expect(result.current.isBotView).toBe(false)
+    expect(result.current.botId).toBe(42)
+    expect(result.current.chatBotId).toBeNull()
+    expect(result.current.routineId).toBeNull()
+  })
+
+  it('reads the routine that is open', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/routines/7') })
+
+    expect(result.current.isRoutinesView).toBe(true)
+    expect(result.current.botId).toBe(42)
+    expect(result.current.routineId).toBe(7)
+  })
+
+  it('names the bot whose chat is on screen only on the bot page', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42') })
+
+    expect(result.current.chatBotId).toBe(42)
+    expect(result.current.isRoutinesView).toBe(false)
+  })
+
+  it('goes to the routines of a bot, replacing the entry when asked', () => {
+    const { result } = renderHook(() => useViewWithLocation(), { wrapper: routerAt('/bots/42') })
+
+    act(() => result.current.view.showRoutines(42, { replace: true }))
+
+    expect(result.current.location.pathname).toBe('/bots/42/routines')
+  })
 })

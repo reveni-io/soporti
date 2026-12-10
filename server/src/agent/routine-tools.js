@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
 import { MAX_ROUTINES_PER_BOT, ROUTINE_FREQUENCIES } from '../constants.js'
-import { countRoutines, createRoutine, deleteRoutine, getRoutine, listRoutines, updateRoutine } from '../db/routines.js'
-import { describeRoutineSchedule, describeRunTime, parseRoutineInput } from '../bots/routines.js'
+import { countRoutines, createRoutine, deleteRoutine, listRoutines } from '../db/routines.js'
+import { changeRoutine, describeRoutineSchedule, describeRunTime, parseRoutineInput } from '../bots/routines.js'
 import { computeNextRun } from '../schedules/next-run.js'
 import { YOLO_SOURCE } from './sources.js'
 
@@ -39,8 +39,6 @@ const DATE_PARAM = z
   .describe("Day of a once routine as YYYY-MM-DD, in the user's time zone. Null for any other frequency.")
 const ROUTINE_ID_PARAM = z.number().int().describe('The routine id, from list_routines.')
 
-const MERGEABLE_FIELDS = ['title', 'instruction', 'frequency', 'minute', 'hour', 'weekday', 'monthDay', 'date']
-
 function errorResult(error) {
   return JSON.stringify({ error })
 }
@@ -68,13 +66,6 @@ function describeListedRoutine(routine) {
   }
 }
 
-function mergeRoutineInput(routine, input) {
-  const current = { ...routine, date: routine.runDate }
-  const changes = MERGEABLE_FIELDS.filter(field => input[field] !== null && input[field] !== undefined)
-
-  return { ...current, ...Object.fromEntries(changes.map(field => [field, input[field]])) }
-}
-
 async function createRoutineFromInput(input, { scope, timezone, profile }) {
   const parsed = parseRoutineInput(input, { timezone })
   if (parsed.error) return errorResult(parsed.error)
@@ -95,17 +86,12 @@ async function createRoutineFromInput(input, { scope, timezone, profile }) {
 }
 
 async function updateRoutineFromInput(input, { scope, timezone }) {
-  const routine = await getRoutine(input.id, scope)
-  if (!routine) return notFound(input.id)
-
-  const parsed = parseRoutineInput(mergeRoutineInput(routine, input), { timezone })
-  if (parsed.error) return errorResult(parsed.error)
-
-  const updated = await updateRoutine(input.id, scope, {
-    ...parsed.value,
-    paused: input.paused ?? routine.paused,
-    nextRunAt: computeNextRun(parsed.value),
+  const { error, value: updated } = await changeRoutine(input.id, scope, {
+    changes: input,
+    timezone,
+    paused: input.paused,
   })
+  if (error) return errorResult(error)
   if (!updated) return notFound(input.id)
 
   return JSON.stringify(describeRoutine(updated))

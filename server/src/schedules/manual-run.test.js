@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('./runner.js', () => ({ runSchedule: vi.fn() }))
+vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
 vi.mock('../db/schedules.js', () => ({ markManualScheduleRun: vi.fn() }))
 
 const { runSchedule } = await import('./runner.js')
+const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { markManualScheduleRun } = await import('../db/schedules.js')
 const { isScheduleRunning } = await import('./run-tracker.js')
 const { startManualRun } = await import('./manual-run.js')
@@ -48,5 +50,25 @@ describe('startManualRun', () => {
 
     await expect(startManualRun(SCHEDULE, CONVERSATION_STORE)).resolves.toBeUndefined()
     expect(isScheduleRunning(8)).toBe(false)
+  })
+
+  it('runs a routine of a bot with the routine runner and not the schedule runner', async () => {
+    const routine = { ...SCHEDULE, id: 9, botId: 4 }
+    runBotRoutine.mockResolvedValue({ posted: true })
+
+    await startManualRun(routine, CONVERSATION_STORE)
+
+    expect(runBotRoutine).toHaveBeenCalledTimes(1)
+    expect(runBotRoutine).toHaveBeenCalledWith(routine, CONVERSATION_STORE)
+    expect(runSchedule).not.toHaveBeenCalled()
+    expect(markManualScheduleRun).toHaveBeenCalledWith(9, { status: 'ok' })
+  })
+
+  it('records the failure of a routine run', async () => {
+    runBotRoutine.mockRejectedValue(new Error('model down'))
+
+    await startManualRun({ ...SCHEDULE, id: 9, botId: 4 }, CONVERSATION_STORE)
+
+    expect(markManualScheduleRun).toHaveBeenCalledWith(9, { status: 'error', error: 'model down' })
   })
 })

@@ -1,36 +1,14 @@
-import { NavLink, generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router-dom'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import SharedElement from '../../../../common/SharedElement/SharedElement.jsx'
 import { MAX_SCHEDULES } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import SidebarToggles from '../../SidebarToggles/SidebarToggles.jsx'
-import { formatNextRunShort } from '../run-times.js'
-import { scheduleName } from '../schedule-draft.js'
-import {
-  STATUS_ACTIVE,
-  STATUS_FAILING,
-  STATUS_PAUSED,
-  describeRow,
-  scheduleStatus,
-  sharedWithLabel,
-} from '../schedule-status.js'
+import ScheduleItems from '../ScheduleItems/ScheduleItems.jsx'
 import './SchedulesPanel.css'
 
 const NEW_ICON_SIZE = 14
-const TILE_ICON_SIZE = 16
-const SHARED_ICON_SIZE = 12
 const SELECTION_TRANSITION_NAME = 'schedules-panel-selection'
 const LIMIT_REACHED = `You can have up to ${MAX_SCHEDULES} scheduled queries. Delete one to make room.`
-const STATUS_ICONS = {
-  [STATUS_ACTIVE]: 'clock',
-  [STATUS_PAUSED]: 'pause',
-  [STATUS_FAILING]: 'alert',
-}
-
-function rowClassName({ isActive }) {
-  return isActive ? 'schedules-panel__row schedules-panel__row--active' : 'schedules-panel__row'
-}
-
 function schedulePath(schedule) {
   return generatePath(ROUTES.SCHEDULE, { scheduleId: String(schedule.id) })
 }
@@ -98,78 +76,26 @@ function ScheduleList({ schedules, loading, error, unsavedIds }) {
         </p>
       )}
       <nav className="schedules-panel__list" aria-label="Scheduled queries">
-        {ownSchedules.length > 0 && <ScheduleItems schedules={ownSchedules} unsavedIds={unsavedIds} />}
+        {ownSchedules.length > 0 && (
+          <ScheduleItems
+            schedules={ownSchedules}
+            unsavedIds={unsavedIds}
+            pathFor={schedulePath}
+            selectionName={SELECTION_TRANSITION_NAME}
+          />
+        )}
         {sharedSchedules.length > 0 && (
           <>
             <h3 className="schedules-panel__group">Shared with you</h3>
-            <ScheduleItems schedules={sharedSchedules} unsavedIds={unsavedIds} />
+            <ScheduleItems
+              schedules={sharedSchedules}
+              unsavedIds={unsavedIds}
+              pathFor={schedulePath}
+              selectionName={SELECTION_TRANSITION_NAME}
+            />
           </>
         )}
       </nav>
-    </>
-  )
-}
-
-function ScheduleItems({ schedules, unsavedIds }) {
-  return (
-    <ul className="schedules-panel__items">
-      {schedules.map(schedule => (
-        <li key={schedule.id}>
-          <NavLink className={rowClassName} to={schedulePath(schedule)}>
-            {({ isActive }) => (
-              <ScheduleRow
-                schedule={schedule}
-                isActive={isActive}
-                isUnsaved={unsavedIds.includes(String(schedule.id))}
-              />
-            )}
-          </NavLink>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function StatusTile({ status }) {
-  const icon = STATUS_ICONS[status]
-
-  return (
-    <span className={`schedules-panel__tile schedules-panel__tile--${status}`} aria-hidden="true">
-      {icon ? <Icon name={icon} size={TILE_ICON_SIZE} /> : <span className="schedules-panel__spinner" />}
-    </span>
-  )
-}
-
-function ScheduleRow({ schedule, isActive, isUnsaved }) {
-  const status = scheduleStatus(schedule)
-  const showsNextRun = status === STATUS_ACTIVE || status === STATUS_FAILING
-
-  return (
-    <>
-      {isActive && (
-        <SharedElement name={SELECTION_TRANSITION_NAME}>
-          <span className="schedules-panel__selection" aria-hidden="true" />
-        </SharedElement>
-      )}
-      <StatusTile status={status} />
-      <span className="schedules-panel__text">
-        <span className="schedules-panel__name">{scheduleName(schedule)}</span>
-        <span className={`schedules-panel__sub schedules-panel__sub--${status}`}>{describeRow(schedule)}</span>
-        {!schedule.isOwner && <span className="schedules-panel__owner">by {schedule.ownerName}</span>}
-      </span>
-      <span className="schedules-panel__meta">
-        {isUnsaved && <span className="schedules-panel__unsaved" role="img" aria-label="Unsaved changes" />}
-        {schedule.isOwner && schedule.sharedCount > 0 && (
-          <span className="schedules-panel__shared" role="img" aria-label={sharedWithLabel(schedule.sharedCount)}>
-            <Icon name="users" size={SHARED_ICON_SIZE} />
-          </span>
-        )}
-        {showsNextRun && (
-          <span className="schedules-panel__when">
-            {formatNextRunShort(schedule.nextRunAt, { timezone: schedule.timezone })}
-          </span>
-        )}
-      </span>
     </>
   )
 }

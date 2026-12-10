@@ -51,4 +51,18 @@ describe('useScheduleDraft', () => {
     expect(result.current.draft.isDirty).toBe(false)
     expect(result.current.draft.draft.question).toBe('Failed payments')
   })
+
+  it('uses the comparison it is given to decide what counts as a change', () => {
+    function useCustom() {
+      const drafts = useScheduleDrafts()
+      return { drafts, draft: useScheduleDraft(drafts, 3, SAVED, (next, saved) => next.minute !== saved.minute) }
+    }
+    const { result } = renderHook(() => useCustom())
+
+    act(() => result.current.draft.update({ question: 'Open PRs' }))
+    expect(result.current.draft.isDirty).toBe(false)
+
+    act(() => result.current.draft.update({ minute: 5 }))
+    expect(result.current.draft.isDirty).toBe(true)
+  })
 })

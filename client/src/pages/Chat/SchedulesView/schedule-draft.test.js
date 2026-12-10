@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   applyExample,
+  draftCadence,
   draftFromSchedule,
   draftProblem,
   isDraftChanged,
@@ -111,5 +112,18 @@ describe('scheduleName', () => {
   it('prefers the name and falls back to the first line of the question', () => {
     expect(scheduleName({ title: ' Digest ', question: 'Q' })).toBe('Digest')
     expect(scheduleName({ title: null, question: '  Failed payments?\nGroup them.' })).toBe('Failed payments?')
+  })
+})
+
+describe('draftCadence', () => {
+  it('fills the timing a frequency does not use with defaults', () => {
+    expect(draftCadence({ frequency: 'hourly', minute: 15, timezone: 'UTC' })).toEqual({
+      frequency: 'hourly',
+      hour: 9,
+      minute: 15,
+      weekday: 1,
+      monthDay: 1,
+      timezone: 'UTC',
+    })
   })
 })

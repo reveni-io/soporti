@@ -4,6 +4,10 @@ export function isScheduleRunning(scheduleId) {
   return runningScheduleIds.has(scheduleId)
 }
 
+export function withRunning(schedule) {
+  return { ...schedule, running: isScheduleRunning(schedule.id) }
+}
+
 export async function trackScheduleRun(scheduleId, run) {
   runningScheduleIds.add(scheduleId)
 
