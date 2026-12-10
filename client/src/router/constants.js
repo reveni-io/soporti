@@ -4,6 +4,7 @@ export const ROUTES = {
   CHAT: '/chat',
   BOTS: '/bots',
   BOT: '/bots/:botId',
+  BOT_MEMORY: '/bots/:botId/memory',
   SCHEDULES: '/schedules',
   SCHEDULE_NEW: '/schedules/new',
   SCHEDULE: '/schedules/:scheduleId',

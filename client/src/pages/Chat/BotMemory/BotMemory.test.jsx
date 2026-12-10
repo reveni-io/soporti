@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import MemoryModal from './MemoryModal.jsx'
+import { MemoryRouter } from 'react-router-dom'
+import BotMemory from './BotMemory.jsx'
 
 const BOT = { id: 3, name: 'Ticket triager', description: 'Reviews tickets.', avatarSeed: 'seed-3' }
 
@@ -28,20 +29,28 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('MemoryModal', () => {
+describe('BotMemory', () => {
   it('shows a loading line while the memories load', () => {
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {}))
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
-    expect(screen.getByRole('dialog', { name: 'Memory' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Memory' })).toBeInTheDocument()
     expect(screen.getByText('Loading…')).toBeInTheDocument()
   })
 
   it('explains when the bot has saved nothing yet', async () => {
     mockMemories(respond({ memories: [] }))
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByText(/Nothing saved yet\. Ticket triager saves a memory/)).toBeInTheDocument()
     expect(global.fetch.mock.calls[0][0]).toBe('/api/bots/3/memories')
@@ -51,7 +60,11 @@ describe('MemoryModal', () => {
   it('shows why the memory could not be loaded', async () => {
     mockMemories(respond({}, 500))
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the memory')
   })
@@ -59,7 +72,11 @@ describe('MemoryModal', () => {
   it('lists each memory with when it was saved, in the order the server sent', async () => {
     mockMemories(respond({ memories: [WARNED, HANDLED] }))
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
     const rows = await screen.findAllByRole('listitem')
     expect(rows).toHaveLength(2)
@@ -71,7 +88,11 @@ describe('MemoryModal', () => {
   it('shows a memory as plain text, never as Markdown', async () => {
     mockMemories(respond({ memories: [{ ...WARNED, content: '![x](https://evil.test/a.png) **bold**' }] }))
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByText('![x](https://evil.test/a.png) **bold**')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -81,7 +102,11 @@ describe('MemoryModal', () => {
     mockMemories(respond({ memories: [WARNED] }), respond({ memories: [] }))
     const user = userEvent.setup()
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
     await user.click(await screen.findByRole('button', { name: 'Forget' }))
 
     expect(screen.getByRole('group', { name: 'Forget this memory?' })).toBeInTheDocument()
@@ -99,7 +124,11 @@ describe('MemoryModal', () => {
     mockMemories(respond({ memories: [WARNED, HANDLED] }), respond({ memories: [] }))
     const user = userEvent.setup()
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
     await user.click(await screen.findByRole('button', { name: 'Forget everything' }))
 
     expect(screen.getByRole('group', { name: 'Forget everything Ticket triager remembers?' })).toBeInTheDocument()
@@ -119,7 +148,11 @@ describe('MemoryModal', () => {
     })
     const user = userEvent.setup()
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
     await user.click(await screen.findByRole('button', { name: 'Forget' }))
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
@@ -130,20 +163,39 @@ describe('MemoryModal', () => {
     mockMemories(respond({}, 401))
     const onLogout = vi.fn()
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={vi.fn()} onLogout={onLogout} />)
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" onLogout={onLogout} />
+      </MemoryRouter>
+    )
 
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('closes', async () => {
+  it('links back to the chat of the bot', async () => {
     mockMemories(respond({ memories: [] }))
-    const onClose = vi.fn()
-    const user = userEvent.setup()
 
-    render(<MemoryModal bot={BOT} token="tok" onClose={onClose} />)
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
 
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('link', { name: 'Back to Ticket triager' })).toHaveAttribute('href', '/bots/3')
+  })
+
+  it('shows the whole text of a long memory', async () => {
+    const longContent = `Warned about ${'ticket #4821 refunds fail after the deploy, '.repeat(11)}end`.slice(0, 500)
+    mockMemories(respond({ memories: [{ ...WARNED, content: longContent }] }))
+
+    render(
+      <MemoryRouter>
+        <BotMemory bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText(longContent)).toBeInTheDocument()
+    expect(longContent).toHaveLength(500)
   })
 })

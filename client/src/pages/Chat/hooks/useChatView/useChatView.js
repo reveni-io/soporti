@@ -13,16 +13,18 @@ export function useChatView() {
   const navigate = useNavigate()
   const location = useLocation()
   const botMatch = useMatch(ROUTES.BOT)
+  const memoryMatch = useMatch(ROUTES.BOT_MEMORY)
   const botsMatch = useMatch(ROUTES.BOTS)
   const schedulesMatch = useMatch(ROUTES.SCHEDULES)
   const newScheduleMatch = useMatch(ROUTES.SCHEDULE_NEW)
   const scheduleMatch = useMatch(ROUTES.SCHEDULE)
 
   const isBotView = Boolean(botMatch)
+  const isMemoryView = Boolean(memoryMatch)
   const isBotsView = Boolean(botsMatch)
   const isNewSchedule = Boolean(newScheduleMatch)
   const isSchedulesView = Boolean(schedulesMatch || scheduleMatch)
-  const isChatView = !isBotView && !isBotsView && !isSchedulesView
+  const isChatView = !isBotView && !isMemoryView && !isBotsView && !isSchedulesView
 
   function showChat() {
     if (!isChatView) navigate(ROUTES.CHAT)
@@ -34,6 +36,10 @@ export function useChatView() {
 
   function showBot(id) {
     navigate(generatePath(ROUTES.BOT, { botId: String(id) }))
+  }
+
+  function showBotMemory(id) {
+    navigate(generatePath(ROUTES.BOT_MEMORY, { botId: String(id) }))
   }
 
   function showSchedules() {
@@ -54,14 +60,16 @@ export function useChatView() {
     isChatView,
     isBotsView,
     isBotView,
+    isMemoryView,
     isSchedulesView,
     isNewSchedule,
-    botId: parseId(botMatch, 'botId'),
+    botId: parseId(botMatch ?? memoryMatch, 'botId'),
     scheduleId: isNewSchedule ? null : parseId(scheduleMatch, 'scheduleId'),
     isJustCreated: Boolean(location.state?.isJustCreated),
     showChat,
     showBots,
     showBot,
+    showBotMemory,
     showSchedules,
     showSchedule,
     showNewSchedule,

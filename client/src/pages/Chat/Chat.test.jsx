@@ -1199,7 +1199,7 @@ describe('Chat', () => {
       expect(screen.queryByRole('dialog', { name: 'Routines' })).not.toBeInTheDocument()
     })
 
-    it('opens the memory of the bot', async () => {
+    it('opens the memory page of the bot and goes back to its chat', async () => {
       serveBots([TRIAGER])
       useAuth.mockReturnValue(SIGNED_IN)
       useChat.mockReturnValue(chatState())
@@ -1208,17 +1208,50 @@ describe('Chat', () => {
       render(
         <MemoryRouter initialEntries={['/bots/3']}>
           <Chat />
+          <LocationProbe />
         </MemoryRouter>
       )
       expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
       await user.click(screen.getByText('Open Memory'))
 
-      expect(screen.getByRole('dialog', { name: 'Memory' })).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/memory')
+      expect(screen.getByRole('heading', { name: 'Memory' })).toBeInTheDocument()
       expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Close' }))
+      await user.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
 
-      expect(screen.queryByRole('dialog', { name: 'Memory' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3')
+      expect(screen.getByTestId('chat')).toBeInTheDocument()
+    })
+
+    it('opens the memory page straight from its address', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Memory' })).toBeInTheDocument()
+      expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument()
+    })
+
+    it('says the bot is not found on the memory page of a bot that does not exist', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/99/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
     })
 
     it('edits the bot from its chat', async () => {

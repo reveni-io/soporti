@@ -29,7 +29,7 @@ import BotsPanel from './BotsPanel/BotsPanel.jsx'
 import BotsIntro from './BotsIntro/BotsIntro.jsx'
 import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
-import MemoryModal from './MemoryModal/MemoryModal.jsx'
+import BotMemory from './BotMemory/BotMemory.jsx'
 import RoutinesModal from './RoutinesModal/RoutinesModal.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import VoiceMode from './VoiceMode/VoiceMode.jsx'
@@ -72,7 +72,6 @@ export default function Chat({ initialQuestion = '' }) {
   const [artifactsOpen, setArtifactsOpen] = useState(false)
   const [botForm, setBotForm] = useState(null)
   const [routinesOpen, setRoutinesOpen] = useState(false)
-  const [memoryOpen, setMemoryOpen] = useState(false)
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
   const {
@@ -232,7 +231,6 @@ export default function Chat({ initialQuestion = '' }) {
   async function handleBotDeleted() {
     setBotForm(null)
     setRoutinesOpen(false)
-    setMemoryOpen(false)
     view.showBots()
     await bots.reload()
   }
@@ -298,14 +296,14 @@ export default function Chat({ initialQuestion = '' }) {
           onOpenConversation={handleLoadConversation}
         />
       )}
-      {(view.isBotsView || view.isBotView) && (
+      {(view.isBotsView || view.isBotView || view.isMemoryView) && (
         <ScreenTransition>
           <BotsPanel
             bots={bots.bots}
             busyBotIds={busyBotIds}
             loading={bots.loading}
             error={bots.error}
-            isBotOpen={view.isBotView}
+            isBotOpen={view.isBotView || view.isMemoryView}
             onCreate={() => setBotForm(BOT_FORM_CREATE)}
             isSidebarCollapsed={isSidebarCollapsed}
             onOpenSidebar={() => setSidebarOpen(true)}
@@ -323,12 +321,17 @@ export default function Chat({ initialQuestion = '' }) {
           />
         </ScreenTransition>
       )}
-      {view.isBotView && !bot && (
+      {view.isMemoryView && bot && (
+        <ScreenTransition>
+          <BotMemory bot={bot} token={token} onLogout={logout} />
+        </ScreenTransition>
+      )}
+      {(view.isBotView || view.isMemoryView) && !bot && (
         <ScreenTransition>
           <BotNotFound loading={bots.loading} />
         </ScreenTransition>
       )}
-      {(view.isChatView || bot) && (
+      {(view.isChatView || (bot && !view.isMemoryView)) && (
         <ScreenTransition animatesUpdates>
           <ChatPanel
             messages={messages}
@@ -352,7 +355,7 @@ export default function Chat({ initialQuestion = '' }) {
             isFetching={isFetching}
             fetchError={fetchError}
             onOpenRoutines={() => setRoutinesOpen(true)}
-            onOpenMemory={() => setMemoryOpen(true)}
+            onOpenMemory={() => view.showBotMemory(bot.id)}
             onEditBot={() => setBotForm(BOT_FORM_EDIT)}
             onBackToBots={view.showBots}
             isShared={sharedLink.value !== null}
@@ -443,9 +446,6 @@ export default function Chat({ initialQuestion = '' }) {
           integrations={integrations}
           onClose={() => setSourcesOpen(false)}
         />
-      )}
-      {memoryOpen && bot && (
-        <MemoryModal bot={bot} token={token} onClose={() => setMemoryOpen(false)} onLogout={logout} />
       )}
       {routinesOpen && bot && (
         <RoutinesModal bot={bot} token={token} onClose={() => setRoutinesOpen(false)} onLogout={logout} />

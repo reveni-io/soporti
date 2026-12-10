@@ -103,6 +103,11 @@ describe('Router', () => {
     expect(screen.getByTestId('chat-page')).toBeInTheDocument()
   })
 
+  it('renders the chat page at /bots/:botId/memory', () => {
+    renderAt('/bots/7/memory')
+    expect(screen.getByTestId('chat-page')).toBeInTheDocument()
+  })
+
   it('keeps the same chat page mounted while moving between the chat, the bots and a bot', async () => {
     const user = userEvent.setup()
     renderAt('/chat')
