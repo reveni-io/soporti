@@ -59,6 +59,8 @@ vi.mock('../llm/model.js', () => ({
 }))
 
 const listEnabledSubagents = vi.fn(async () => [])
+const listBotMemories = vi.fn()
+vi.mock('../db/bot-memories.js', () => ({ listBotMemories: (...args) => listBotMemories(...args) }))
 vi.mock('../db/subagents.js', () => ({ listEnabledSubagents }))
 
 const buildRepoCatalogPrompt = vi.fn(async () => '')
@@ -731,6 +733,7 @@ describe('createAgent', () => {
         slackChannelId: null,
         hubspot: null,
         botId: null,
+        memoryBotId: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -762,6 +765,7 @@ describe('createAgent', () => {
         slackChannelId: null,
         hubspot: null,
         botId: null,
+        memoryBotId: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -793,6 +797,7 @@ describe('createAgent', () => {
         slackChannelId: null,
         hubspot: null,
         botId: null,
+        memoryBotId: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -1386,6 +1391,7 @@ describe('createAgent for a bot', () => {
     buildAgentTools.mockReturnValue(toolList())
     listEnabledSubagents.mockReset().mockResolvedValue([])
     getMainAgentTools.mockReset().mockResolvedValue(null)
+    listBotMemories.mockReset().mockResolvedValue([])
   })
 
   it('takes the role of the bot and can manage its routines in a chat', async () => {
@@ -1421,10 +1427,43 @@ describe('createAgent for a bot', () => {
     expect(buildAgentTools.mock.calls[0][2].botId).toBeNull()
   })
 
+  it('gives a bot chat its memory in the instructions and the memory tools', async () => {
+    listBotMemories.mockResolvedValue([
+      { id: 12, content: 'Warned about CHK-123', createdAt: new Date('2026-12-10T14:00:00Z') },
+    ])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, conversationId: 'c-1', timezone: 'UTC' })
+
+    expect(listBotMemories).toHaveBeenCalledWith({ botId: 4, userId: 7 })
+    expect(agent.instructions).toContain('## Your memory')
+    expect(agent.instructions).toContain('- [#12 · 2026-12-10 14:00] Warned about CHK-123')
+    expect(buildAgentTools.mock.calls[0][2].memoryBotId).toBe(4)
+  })
+
+  it('keeps the memory but not the routines in an unattended run', async () => {
+    const agent = await createAgent(['yolo'], 'support', { bot: BOT, userId: 7, unattended: true })
+
+    expect(agent.instructions).toContain('## Your memory')
+    expect(agent.instructions).toContain('You have no memories yet.')
+    expect(agent.instructions).not.toContain('## Routines')
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: 4 })
+  })
+
+  it('has no memory when the bot has no id', async () => {
+    const agent = await createAgent(['yolo'], 'support', { bot: { name: 'Ticket triager', description: 'Triage.' } })
+
+    expect(agent.instructions).not.toContain('## Your memory')
+    expect(listBotMemories).not.toHaveBeenCalled()
+    expect(buildAgentTools.mock.calls[0][2].memoryBotId).toBeNull()
+  })
+
   it('has no bot role and no routine tools outside a bot', async () => {
     const agent = await createAgent(['yolo'], 'support', { userId: 7 })
 
     expect(agent.instructions).not.toContain('## You are')
+    expect(agent.instructions).not.toContain('## Your memory')
+    expect(listBotMemories).not.toHaveBeenCalled()
     expect(buildAgentTools.mock.calls[0][2].botId).toBeNull()
+    expect(buildAgentTools.mock.calls[0][2].memoryBotId).toBeNull()
   })
 })

@@ -73,11 +73,10 @@ describe('runBotRoutine', () => {
       profile: 'tech',
       userId: 7,
       timezone: 'Europe/Madrid',
-      bot: { name: 'Ticket triager', description: 'Triage the new Zendesk tickets.' },
+      bot: { id: 4, name: 'Ticket triager', description: 'Triage the new Zendesk tickets.' },
       customInstructions: 'Be brief.',
       question: 'Review the new Zendesk tickets and tag the urgent ones.',
     })
-    expect(task.bot).not.toHaveProperty('id')
     expect(options).toEqual({ conversationId: 'bot-conversation' })
   })
 

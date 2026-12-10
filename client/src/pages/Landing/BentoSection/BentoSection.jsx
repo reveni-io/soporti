@@ -26,7 +26,7 @@ export default function BentoSection() {
             When the answer is a <em>deliverable</em>, Soporti builds it.
           </>
         }
-        lead="Reports that open beside the chat, dashboards that stay live, draft pull requests for the small fixes, product videos with their own soundtrack, and bots that keep doing the job on a schedule."
+        lead="Reports that open beside the chat, dashboards that stay live, draft pull requests for the small fixes, product videos with their own soundtrack, and bots that keep doing the job on a schedule and remember what they already told you."
       />
 
       <div className="lp-bento" {...spotlight}>

@@ -60,6 +60,7 @@ import { parseTimeInput } from './clock.js'
 import { buildHubspotTools } from './hubspot-tools.js'
 import { AWS_TOOLS } from './aws-tools.js'
 import { buildRoutineTools } from './routine-tools.js'
+import { buildMemoryTools } from './memory-tools.js'
 
 export const listReposTool = defineTool({
   name: 'list_repos',
@@ -1865,6 +1866,9 @@ export function buildAgentTools(policy, configured, context = {}) {
   const timeTools = buildTimeTools(context.timezone)
   const slackTools = context.slackConfigured ? [postSlackMessageTool] : []
   const routineTools = context.botId ? buildRoutineTools(context) : []
+  const memoryTools = context.memoryBotId
+    ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
+    : []
   const guardTools = context.guards?.length > 0 ? buildGuardTools(context) : []
   const sharedTools = [
     ...integrationTools,
@@ -1872,6 +1876,7 @@ export function buildAgentTools(policy, configured, context = {}) {
     ...timeTools,
     ...slackTools,
     ...routineTools,
+    ...memoryTools,
     ...guardTools,
   ]
 

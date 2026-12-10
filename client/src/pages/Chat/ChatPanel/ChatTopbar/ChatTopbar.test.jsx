@@ -135,6 +135,16 @@ describe('ChatTopbar', () => {
       expect(onOpenRoutines).toHaveBeenCalledTimes(1)
     })
 
+    it('opens the memory', async () => {
+      const onOpenMemory = vi.fn()
+      const user = userEvent.setup()
+      render(<ChatTopbar {...BASE_PROPS} bot={BOT} onOpenMemory={onOpenMemory} />)
+
+      await user.click(screen.getByRole('button', { name: 'Memory' }))
+
+      expect(onOpenMemory).toHaveBeenCalledTimes(1)
+    })
+
     it('edits the bot', async () => {
       const onEditBot = vi.fn()
       const user = userEvent.setup()

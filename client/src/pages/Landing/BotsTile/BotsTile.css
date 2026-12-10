@@ -153,8 +153,17 @@
   padding-left: var(--sp6);
 }
 
-.lp-bots-tile__report span:last-child {
+.lp-bots-tile__detail {
   color: var(--text-secondary);
+}
+
+.lp-bots-tile__memory {
+  display: flex;
+  align-items: center;
+  gap: var(--sp1);
+  margin-top: var(--sp1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 
 .lp-bots-tile__unread {
