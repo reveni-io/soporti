@@ -655,7 +655,7 @@ export const describeDatabaseTableTool = defineTool({
 export const queryDatabaseTool = defineTool({
   name: 'query_database',
   description:
-    'Execute a read-only SQL SELECT query against a connected PostgreSQL database. Only SELECT and WITH (CTE) queries are allowed. Results are capped at a configured row limit (100 by default). Always use LIMIT in your queries for efficiency. Write only tables and columns that describe_database_table returned: before the first query on a table, describe every table the query reads in one describe_database_table call and wait for its result. Never guess a column or write a placeholder one to discover the columns. When a column or table does not exist, the error lists the real ones: fix the query from that list.',
+    'Execute a read-only SQL SELECT query against a connected PostgreSQL database. Only SELECT and WITH (CTE) queries are allowed. Results are capped at a configured row limit (100 by default). Always use LIMIT in your queries for efficiency. `truncated` true means more rows match than were returned, cut by your own LIMIT or by the row cap: raise the LIMIT or narrow the query before saying a row is not in the database. Write only tables and columns that describe_database_table returned: before the first query on a table, describe every table the query reads in one describe_database_table call and wait for its result. Never guess a column or write a placeholder one to discover the columns. When a column or table does not exist, the error lists the real ones: fix the query from that list.',
   parameters: z.object({
     database: DATABASE_PARAM,
     sql: z.string().describe('SQL SELECT query to execute.'),

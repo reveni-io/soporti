@@ -266,6 +266,62 @@ describe('runQuery', () => {
     expect(result.truncated).toBe(true)
   })
 
+  it('marks results as truncated when the query own LIMIT cuts rows off', async () => {
+    stubReadOnlyQuery({ rows: Array.from({ length: 21 }, (_, i) => ({ id: i })), fields: [{ name: 'id' }] })
+
+    const result = await runQuery(null, 'SELECT id FROM orders ORDER BY created DESC LIMIT 20')
+
+    expect(dataQueries()[0].text).toBe(
+      'SELECT * FROM (SELECT id FROM orders ORDER BY created DESC LIMIT 21) AS _q LIMIT 100'
+    )
+    expect(result.rows).toHaveLength(20)
+    expect(result.rows.at(-1)).toEqual({ id: 19 })
+    expect(result.rowCount).toBe(20)
+    expect(result.truncated).toBe(true)
+  })
+
+  it('does not mark results as truncated when the query own LIMIT holds every row', async () => {
+    stubReadOnlyQuery({ rows: [{ id: 7 }], fields: [{ name: 'id' }] })
+
+    const result = await runQuery(null, 'SELECT id FROM stores WHERE id = 7 LIMIT 1;')
+
+    expect(dataQueries()[0].text).toBe('SELECT * FROM (SELECT id FROM stores WHERE id = 7 LIMIT 2) AS _q LIMIT 100')
+    expect(result.rows).toEqual([{ id: 7 }])
+    expect(result.truncated).toBe(false)
+  })
+
+  it('keeps the OFFSET of the query own LIMIT', async () => {
+    stubReadOnlyQuery({ rows: [], fields: [] })
+
+    await runQuery(null, 'SELECT id FROM orders limit 10 offset 30')
+
+    expect(dataQueries()[0].text).toBe('SELECT * FROM (SELECT id FROM orders LIMIT 11 offset 30) AS _q LIMIT 100')
+  })
+
+  it('sends a LIMIT too large to widen to the database unchanged', async () => {
+    stubReadOnlyQuery({ rows: [{ id: 1 }], fields: [{ name: 'id' }] })
+
+    const result = await runQuery(null, 'SELECT id FROM orders LIMIT 9223372036854775807')
+
+    expect(dataQueries()[0].text).toBe(
+      'SELECT * FROM (SELECT id FROM orders LIMIT 9223372036854775807) AS _q LIMIT 100'
+    )
+    expect(result.rows).toEqual([{ id: 1 }])
+    expect(result.truncated).toBe(false)
+  })
+
+  it('leaves a LIMIT inside a subquery untouched', async () => {
+    stubReadOnlyQuery({ rows: [{ id: 1 }, { id: 2 }], fields: [{ name: 'id' }] })
+
+    const result = await runQuery(null, 'SELECT id FROM orders WHERE store_id IN (SELECT id FROM stores LIMIT 1)')
+
+    expect(dataQueries()[0].text).toBe(
+      'SELECT * FROM (SELECT id FROM orders WHERE store_id IN (SELECT id FROM stores LIMIT 1)) AS _q LIMIT 100'
+    )
+    expect(result.rowCount).toBe(2)
+    expect(result.truncated).toBe(false)
+  })
+
   it('runs the query alone in a read-only transaction that is always rolled back', async () => {
     stubReadOnlyQuery({ rows: [], fields: [] })
 
