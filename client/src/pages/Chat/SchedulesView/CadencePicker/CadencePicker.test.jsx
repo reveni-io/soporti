@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ROUTINE_FREQUENCY_OPTIONS } from '../../../../constants.js'
 import CadencePicker from './CadencePicker.jsx'
 
 const DRAFT = { frequency: 'daily', hour: 9, minute: 0, weekday: 1, monthDay: 1, timezone: 'Europe/Madrid' }
@@ -78,5 +79,28 @@ describe('CadencePicker', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time zone' }), 'America/New_York')
 
     expect(onChange).toHaveBeenCalledWith({ timezone: 'America/New_York' })
+  })
+
+  it('offers no one-off option unless the frequencies say so', () => {
+    render(<CadencePicker draft={DRAFT} onChange={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: 'Once' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('On')).not.toBeInTheDocument()
+  })
+
+  it('shows the day of a one-off routine and reports its changes', () => {
+    const onChange = vi.fn()
+    const once = { ...DRAFT, frequency: 'once', runDate: '2026-12-02' }
+    render(<CadencePicker draft={once} frequencies={ROUTINE_FREQUENCY_OPTIONS} onChange={onChange} />)
+
+    expect(screen.getByRole('button', { name: 'Once' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('On')).toHaveValue('2026-12-02')
+    expect(screen.getByText('Once on 2026-12-02 at 09:00, Madrid time.')).toBeInTheDocument()
+    expect(screen.getByText('Wed 2 Dec 09:00')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('On'), { target: { value: '2026-12-05' } })
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ runDate: '2026-12-05' })
   })
 })

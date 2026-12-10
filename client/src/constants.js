@@ -76,6 +76,10 @@ export const SCHEDULE_FREQUENCY_OPTIONS = [
   { value: SCHEDULE_MONTHLY, label: 'Monthly' },
 ]
 
+export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value: SCHEDULE_ONCE, label: 'Once' }]
+export const ROUTINE_TITLE_MAX_LENGTH = 80
+export const ROUTINE_INSTRUCTION_MAX_LENGTH = 4000
+
 export const WEEKDAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export const SCHEDULE_MONTH_DAY_MAX = 28

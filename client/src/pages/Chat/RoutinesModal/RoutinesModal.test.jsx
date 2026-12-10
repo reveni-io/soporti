@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RoutinesModal from './RoutinesModal.jsx'
 
@@ -196,5 +196,84 @@ describe('RoutinesModal', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers to edit each routine and says so in the description', async () => {
+    mockRoutines(respond({ routines: [QUEUE_REVIEW, LAUNCH_REMINDER] }))
+
+    render(<RoutinesModal bot={BOT} token="tok" onClose={vi.fn()} />)
+
+    expect(await screen.findAllByRole('button', { name: 'Edit' })).toHaveLength(2)
+    expect(
+      screen.getByText(/Ask it in the chat for a new one, and edit, pause or delete them here\./)
+    ).toBeInTheDocument()
+  })
+
+  it('edits a routine, saves it and shows the new values in the list', async () => {
+    const edited = { ...QUEUE_REVIEW, title: 'Morning sweep', frequency: 'daily', hour: 8, minute: 30 }
+    mockRoutines(respond({ routines: [QUEUE_REVIEW] }), respond({ routines: [edited] }))
+    const user = userEvent.setup()
+
+    render(<RoutinesModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+
+    expect(screen.getByRole('dialog', { name: 'Edit routine' })).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Title'))
+    await user.type(screen.getByLabelText('Title'), 'Morning sweep')
+    await user.click(screen.getByRole('button', { name: 'Daily' }))
+    fireEvent.change(screen.getByLabelText('At'), { target: { value: '08:30' } })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Daily at 08:30 · Europe/Madrid')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Routines' })).toBeInTheDocument()
+    expect(screen.getByText('Morning sweep')).toBeInTheDocument()
+    expect(writeCalls()).toHaveLength(1)
+    const [url, options] = writeCalls()[0]
+    expect(url).toBe('/api/bots/3/routines/9')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({
+      title: 'Morning sweep',
+      instruction: QUEUE_REVIEW.instruction,
+      frequency: 'daily',
+      hour: 8,
+      minute: 30,
+      weekday: 1,
+      monthDay: 1,
+      timezone: 'Europe/Madrid',
+      date: null,
+    })
+  })
+
+  it('keeps the form open and shows the error when the server refuses the edit', async () => {
+    global.fetch = vi.fn().mockImplementation((url, options) => {
+      if (options.method === 'GET') return Promise.resolve(respond({ routines: [QUEUE_REVIEW] }))
+      return Promise.resolve(
+        respond({ error: 'A one-off routine must be set for a date and time in the future.' }, 400)
+      )
+    })
+    const user = userEvent.setup()
+
+    render(<RoutinesModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A one-off routine must be set for a date and time in the future.'
+    )
+    expect(screen.getByRole('dialog', { name: 'Edit routine' })).toBeInTheDocument()
+  })
+
+  it('goes back to the list without saving when the edit is cancelled', async () => {
+    mockRoutines(respond({ routines: [QUEUE_REVIEW] }))
+    const user = userEvent.setup()
+
+    render(<RoutinesModal bot={BOT} token="tok" onClose={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('dialog', { name: 'Routines' })).toBeInTheDocument()
+    expect(screen.getByText('Queue review')).toBeInTheDocument()
+    expect(writeCalls()).toHaveLength(0)
   })
 })

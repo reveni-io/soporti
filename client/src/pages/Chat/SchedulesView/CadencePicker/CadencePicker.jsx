@@ -4,6 +4,7 @@ import {
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_ONCE,
   SCHEDULE_WEEKLY,
   WEEKDAY_LABELS,
 } from '../../../../constants.js'
@@ -24,7 +25,7 @@ function timezoneOptions(current) {
   return ALL_TIMEZONES.includes(current) ? ALL_TIMEZONES : [current, ...ALL_TIMEZONES]
 }
 
-export default function CadencePicker({ draft, onChange }) {
+export default function CadencePicker({ draft, frequencies = SCHEDULE_FREQUENCY_OPTIONS, onChange }) {
   const runs = upcomingRuns(draft)
   const isHourly = draft.frequency === SCHEDULE_HOURLY
 
@@ -39,7 +40,7 @@ export default function CadencePicker({ draft, onChange }) {
     <div className="cadence">
       <SegmentedControl
         label="Repeat"
-        options={SCHEDULE_FREQUENCY_OPTIONS}
+        options={frequencies}
         value={draft.frequency}
         onChange={frequency => onChange({ frequency })}
       />
@@ -54,6 +55,18 @@ export default function CadencePicker({ draft, onChange }) {
       )}
 
       <div className="cadence__fields">
+        {draft.frequency === SCHEDULE_ONCE && (
+          <label className="cadence__field">
+            On
+            <input
+              type="date"
+              className="input cadence__time cadence__mono"
+              value={draft.runDate}
+              onChange={event => onChange({ runDate: event.target.value })}
+            />
+          </label>
+        )}
+
         {draft.frequency === SCHEDULE_MONTHLY && (
           <label className="cadence__field">
             On day

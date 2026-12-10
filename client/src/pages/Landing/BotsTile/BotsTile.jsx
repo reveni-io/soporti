@@ -74,6 +74,10 @@ export default function BotsTile() {
             <div className="lp-bots-tile__card lp-bots-tile__routine">
               <Icon name="clock" size={ICON_SIZE} />
               <span className="lp-bots-tile__routine-title">{ROUTINE.title}</span>
+              <span className="lp-bots-tile__routine-edit">
+                <Icon name="edit" size={ICON_SIZE} />
+                Edit
+              </span>
               <span className="lp-bots-tile__routine-when">
                 {isRunning && <span className="lp-spinner" />}
                 {isRunning ? 'Running now' : ROUTINE.schedule}

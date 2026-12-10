@@ -1,0 +1,41 @@
+.routine-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.routine-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+}
+
+.routine-form__label {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.routine-form__hint {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.routine-form__problem {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--warning-text);
+}
+
+.routine-form__when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  min-width: 0;
+  border: none;
+  padding: 0;
+}

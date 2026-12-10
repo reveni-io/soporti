@@ -16,6 +16,7 @@ vi.mock('../db/routines.js', () => ({
   getRoutine: vi.fn(),
   listRoutines: vi.fn(),
   setRoutinePaused: vi.fn(),
+  updateRoutine: vi.fn(),
 }))
 vi.mock('../db/bot-memories.js', () => ({
   clearBotMemories: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock('../db/bot-memories.js', () => ({
 vi.mock('../bots/greeting.js', () => ({ generateGreeting: vi.fn() }))
 
 const { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } = await import('../db/bots.js')
-const { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } = await import('../db/routines.js')
+const { deleteRoutine, getRoutine, listRoutines, setRoutinePaused, updateRoutine } = await import('../db/routines.js')
 const { clearBotMemories, deleteBotMemory, listBotMemories } = await import('../db/bot-memories.js')
 const { generateGreeting } = await import('../bots/greeting.js')
 const { default: botsRoute } = await import('./bots.js')
@@ -511,6 +512,132 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to list the routines.' })
+    })
+  })
+
+  describe('PUT /:id/routines/:routineId', () => {
+    const EDIT_BODY = {
+      title: 'Morning sweep',
+      instruction: 'Check the new tickets.',
+      frequency: 'weekly',
+      hour: 8,
+      minute: 30,
+      weekday: 1,
+      monthDay: null,
+      date: null,
+      timezone: 'Europe/Madrid',
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-11-17T10:00:00Z'))
+      getRoutine.mockResolvedValue(ROUTINE)
+      updateRoutine.mockImplementation(async (id, _scope, routine) => ({ id, ...routine }))
+    })
+
+    it('saves the edited routine and recomputes its next run', async () => {
+      const res = await request(app).put('/4/routines/9').send(EDIT_BODY)
+
+      expect(res.status).toBe(200)
+      expect(res.body.routine).toMatchObject({ id: 9, title: 'Morning sweep', frequency: 'weekly' })
+      expect(updateRoutine).toHaveBeenCalledTimes(1)
+      expect(updateRoutine).toHaveBeenCalledWith(
+        9,
+        { botId: 4, userId: 7 },
+        {
+          title: 'Morning sweep',
+          instruction: 'Check the new tickets.',
+          frequency: 'weekly',
+          minute: 30,
+          hour: 8,
+          weekday: 1,
+          monthDay: null,
+          runDate: null,
+          timezone: 'Europe/Madrid',
+          paused: true,
+          nextRunAt: new Date('2026-11-23T07:30:00Z'),
+        }
+      )
+    })
+
+    it('stores the time zone it was given', async () => {
+      await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, timezone: 'America/New_York' })
+
+      expect(updateRoutine.mock.calls[0][2]).toMatchObject({
+        timezone: 'America/New_York',
+        nextRunAt: new Date('2026-11-23T13:30:00Z'),
+      })
+    })
+
+    it('rejects a missing or invalid time zone before touching the database', async () => {
+      const missing = await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, timezone: undefined })
+      const invalid = await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, timezone: 'Mars/Base' })
+
+      expect(missing.status).toBe(400)
+      expect(invalid.status).toBe(400)
+      expect(invalid.body).toEqual({ error: 'Timezone must be a valid IANA time zone name.' })
+      expect(getRoutine).not.toHaveBeenCalled()
+      expect(updateRoutine).not.toHaveBeenCalled()
+    })
+
+    it('rejects an empty title', async () => {
+      const res = await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, title: '  ' })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'The title is required.' })
+      expect(updateRoutine).not.toHaveBeenCalled()
+    })
+
+    it('rejects a one-off routine without a date', async () => {
+      const res = await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, frequency: 'once' })
+
+      expect(res.status).toBe(400)
+      expect(updateRoutine).not.toHaveBeenCalled()
+    })
+
+    it('rejects a malformed routine id', async () => {
+      const res = await request(app).put('/4/routines/abc').send(EDIT_BODY)
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid routine ID.' })
+    })
+
+    it('answers 404 when the routine is missing or not the user', async () => {
+      getRoutine.mockResolvedValue(null)
+
+      const res = await request(app).put('/4/routines/9').send(EDIT_BODY)
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Routine not found.' })
+      expect(updateRoutine).not.toHaveBeenCalled()
+    })
+
+    it('answers 404 when the routine vanished before the write', async () => {
+      updateRoutine.mockResolvedValue(null)
+
+      const res = await request(app).put('/4/routines/9').send(EDIT_BODY)
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Routine not found.' })
+    })
+
+    it('answers 500 when the read fails', async () => {
+      getRoutine.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).put('/4/routines/9').send(EDIT_BODY)
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to save the routine.' })
     })
   })
 

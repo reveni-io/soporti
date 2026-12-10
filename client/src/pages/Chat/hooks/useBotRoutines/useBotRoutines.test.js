@@ -79,4 +79,51 @@ describe('useBotRoutines', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(result.current.actionError).toBeNull()
   })
+
+  it('saves the edits of a routine and reloads the list', async () => {
+    const edited = { ...ROUTINE, title: 'New title' }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ routines: [ROUTINE] }))
+      .mockResolvedValueOnce(respond({ routine: edited }))
+      .mockResolvedValue(respond({ routines: [edited] }))
+
+    const { result } = renderHook(() => useBotRoutines('tok', 3, vi.fn()))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    let isSaved
+    await act(async () => {
+      isSaved = await result.current.save(9, { title: 'New title' })
+    })
+
+    expect(isSaved).toBe(true)
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/bots/3/routines/9')
+    expect(global.fetch.mock.calls[1][1].method).toBe('PUT')
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({ title: 'New title' })
+    expect(result.current.routines).toEqual([edited])
+  })
+
+  it('returns false, exposes the error and does not reload when a save fails, until it is cleared', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ routines: [ROUTINE] }))
+      .mockResolvedValue(respond({ error: 'The title is required.' }, 400))
+
+    const { result } = renderHook(() => useBotRoutines('tok', 3, vi.fn()))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    let isSaved
+    await act(async () => {
+      isSaved = await result.current.save(9, { title: '' })
+    })
+
+    expect(isSaved).toBe(false)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(result.current.actionError).toBe('The title is required.')
+
+    act(() => result.current.clearActionError())
+
+    expect(result.current.actionError).toBeNull()
+  })
 })

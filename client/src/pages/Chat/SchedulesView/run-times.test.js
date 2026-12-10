@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatMoment, formatNextRunShort, timezoneCity, upcomingRuns } from './run-times.js'
+import { formatMoment, formatNextRunShort, timezoneCity, todayIn, upcomingRuns } from './run-times.js'
 
 const MONDAY_MORNING = new Date('2026-11-30T08:30:00Z')
 const UTC = { timezone: 'UTC' }
@@ -83,5 +83,30 @@ describe('timezoneCity', () => {
   it('names the city of a time zone', () => {
     expect(timezoneCity('America/New_York')).toBe('New York')
     expect(timezoneCity('UTC')).toBe('UTC')
+  })
+})
+
+describe('upcomingRuns for a one-off routine', () => {
+  it('lists the single run while it is ahead', () => {
+    const once = draft({ frequency: 'once', runDate: '2026-12-02', hour: 9 })
+
+    expect(upcomingRuns(once, { now: MONDAY_MORNING })).toEqual(['Wed 2 Dec 09:00'])
+  })
+
+  it('lists nothing once the moment has passed or no day is picked', () => {
+    const past = draft({ frequency: 'once', runDate: '2026-11-30', hour: 8 })
+    const unset = draft({ frequency: 'once', runDate: '' })
+
+    expect(upcomingRuns(past, { now: MONDAY_MORNING })).toEqual([])
+    expect(upcomingRuns(unset, { now: MONDAY_MORNING })).toEqual([])
+  })
+})
+
+describe('todayIn', () => {
+  it('gives the date of the time zone, not the one of UTC', () => {
+    const now = new Date('2026-11-30T23:30:00Z')
+
+    expect(todayIn('UTC', now)).toBe('2026-11-30')
+    expect(todayIn('Europe/Madrid', now)).toBe('2026-12-01')
   })
 })

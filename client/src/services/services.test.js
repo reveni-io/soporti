@@ -64,6 +64,7 @@ import {
   saveSlackCredential,
   saveUserInstructions,
   setBotRoutinePaused,
+  updateBotRoutine,
   getScheduleSharing,
   setScheduleSharing,
   getScheduleRun,
@@ -772,6 +773,15 @@ describe('endpoints', () => {
     expect(url).toBe('/api/bots/4/routines/9')
     expect(options.method).toBe('PATCH')
     expect(JSON.parse(options.body)).toEqual({ paused: true })
+  })
+
+  it('saves the edits of a routine of a bot', async () => {
+    await updateBotRoutine('tok', 4, 9, { title: 'New', frequency: 'daily' })
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/routines/9')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ title: 'New', frequency: 'daily' })
   })
 
   it('deletes a routine of a bot', async () => {

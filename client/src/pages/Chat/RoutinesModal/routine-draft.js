@@ -1,0 +1,29 @@
+import { SCHEDULE_ONCE } from '../../../constants.js'
+import { todayIn } from '../SchedulesView/run-times.js'
+import { draftCadence } from '../SchedulesView/schedule-draft.js'
+
+export function draftFromRoutine(routine) {
+  return {
+    title: routine.title,
+    instruction: routine.instruction,
+    ...draftCadence(routine),
+    runDate: routine.runDate ?? todayIn(routine.timezone),
+  }
+}
+
+export function routineDraftProblem(draft) {
+  if (draft.title.trim().length === 0) return 'Give the routine a title.'
+  if (draft.instruction.trim().length === 0) return 'Write what the routine should do.'
+  if (draft.frequency === SCHEDULE_ONCE && !draft.runDate) return 'Pick the day it runs.'
+
+  return null
+}
+
+export function toRoutineInput({ runDate, ...draft }) {
+  return {
+    ...draft,
+    title: draft.title.trim(),
+    instruction: draft.instruction.trim(),
+    date: draft.frequency === SCHEDULE_ONCE ? runDate : null,
+  }
+}

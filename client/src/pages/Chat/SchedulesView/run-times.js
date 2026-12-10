@@ -2,6 +2,7 @@ import {
   BROWSER_TIMEZONE,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
+  SCHEDULE_ONCE,
   SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
 } from '../../../constants.js'
@@ -16,6 +17,7 @@ const WEEK_DAYS = 7
 const FIRST_WORKING_DAY = 1
 const LAST_WORKING_DAY = 5
 const DEFAULT_RUN_COUNT = 3
+const ISO_DATE_LENGTH = 10
 const LABEL_LOCALE = 'en-GB'
 const WALL_CLOCK_FORMAT = {
   year: 'numeric',
@@ -94,10 +96,27 @@ function dailyRuns(draft, wallNow, count) {
   return runs
 }
 
+function onceRuns(draft, wallNow) {
+  const [year, month, day] = draft.runDate.split('-').map(Number)
+  const run = Date.UTC(year, month - 1, day, draft.hour, draft.minute)
+
+  return run > wallNow ? [run] : []
+}
+
+function runsFor(draft, wallNow, count) {
+  if (draft.frequency === SCHEDULE_HOURLY) return hourlyRuns(draft, wallNow, count)
+  if (draft.frequency === SCHEDULE_ONCE) return onceRuns(draft, wallNow)
+
+  return dailyRuns(draft, wallNow, count)
+}
+
+export function todayIn(timezone, now = new Date()) {
+  return new Date(toWallClock(now, timezone)).toISOString().slice(0, ISO_DATE_LENGTH)
+}
+
 export function upcomingRuns(draft, { count = DEFAULT_RUN_COUNT, now = new Date() } = {}) {
   const wallNow = toWallClock(now, draft.timezone)
-  const runs =
-    draft.frequency === SCHEDULE_HOURLY ? hourlyRuns(draft, wallNow, count) : dailyRuns(draft, wallNow, count)
+  const runs = runsFor(draft, wallNow, count)
 
   return runs.map(run => `${describeDay(run, wallNow)} ${wallTime(run)}`)
 }

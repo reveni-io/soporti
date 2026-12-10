@@ -9,8 +9,9 @@ import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
+import { changeRoutine } from '../bots/routines.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
-import { parseTimezone } from '../schedules/next-run.js'
+import { isValidTimezone, parseTimezone } from '../schedules/next-run.js'
 
 const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
@@ -191,6 +192,26 @@ export default function botsRoute(conversationStore) {
     } catch (err) {
       console.error('Failed to list the routines of a bot:', err)
       res.status(500).json({ error: 'Failed to list the routines.' })
+    }
+  })
+
+  router.put('/:id/routines/:routineId', async (req, res) => {
+    if (!isValidTimezone(req.body?.timezone)) {
+      return res.status(400).json({ error: 'Timezone must be a valid IANA time zone name.' })
+    }
+
+    try {
+      const { error, value: routine } = await changeRoutine(req.routineId, routineScope(req), {
+        changes: req.body,
+        timezone: req.body.timezone,
+      })
+      if (error) return res.status(400).json({ error })
+      if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
+
+      res.json({ routine })
+    } catch (err) {
+      console.error('Failed to edit a routine:', err)
+      res.status(500).json({ error: 'Failed to save the routine.' })
     }
   })
 

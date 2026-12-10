@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
 import ModalFrame from '../../../common/ModalFrame/ModalFrame.jsx'
 import { SCHEDULE_STATUS_ERROR } from '../../../constants.js'
 import { useBotRoutines } from '../hooks/useBotRoutines/useBotRoutines.js'
 import { describeSchedule, formatRunTime } from '../describe-schedule.js'
+import RoutineForm from './RoutineForm/RoutineForm.jsx'
 import './RoutinesModal.css'
 
 const EMPTY_TEXT =
@@ -18,17 +20,34 @@ function runSummary({ paused, nextRunAt, lastRunAt }) {
 }
 
 export default function RoutinesModal({ bot, token, onClose, onLogout }) {
-  const { routines, loading, error, isBusy, actionError, togglePaused, remove } = useBotRoutines(
-    token,
-    bot.id,
-    onLogout
-  )
+  const { routines, loading, error, isBusy, actionError, clearActionError, togglePaused, save, remove } =
+    useBotRoutines(token, bot.id, onLogout)
+  const [editingId, setEditingId] = useState(null)
+  const editing = routines.find(routine => routine.id === editingId)
+
+  function handleEdit(routine) {
+    clearActionError()
+    setEditingId(routine.id)
+  }
+
+  function handleCancelEdit() {
+    clearActionError()
+    setEditingId(null)
+  }
+
+  async function handleSave(input) {
+    const isSaved = await save(editingId, input)
+    if (isSaved) setEditingId(null)
+  }
 
   return (
-    <ModalFrame title="Routines" className="routines-modal" onClose={onClose}>
-      <p className="routines-modal__description">
-        {bot.name} runs these on its own and posts each result in its chat. Ask it in the chat to create or change one.
-      </p>
+    <ModalFrame title={editing ? 'Edit routine' : 'Routines'} className="routines-modal" onClose={onClose}>
+      {!editing && (
+        <p className="routines-modal__description">
+          {bot.name} runs these on its own and posts each result in its chat. Ask it in the chat for a new one, and
+          edit, pause or delete them here.
+        </p>
+      )}
 
       {actionError && (
         <p className="alert alert--error" role="alert">
@@ -36,19 +55,24 @@ export default function RoutinesModal({ bot, token, onClose, onLogout }) {
         </p>
       )}
 
-      <RoutineList
-        routines={routines}
-        loading={loading}
-        error={error}
-        isBusy={isBusy}
-        onTogglePaused={togglePaused}
-        onDelete={remove}
-      />
+      {editing && <RoutineForm routine={editing} isSaving={isBusy} onSave={handleSave} onCancel={handleCancelEdit} />}
+
+      {!editing && (
+        <RoutineList
+          routines={routines}
+          loading={loading}
+          error={error}
+          isBusy={isBusy}
+          onEdit={handleEdit}
+          onTogglePaused={togglePaused}
+          onDelete={remove}
+        />
+      )}
     </ModalFrame>
   )
 }
 
-function RoutineList({ routines, loading, error, isBusy, onTogglePaused, onDelete }) {
+function RoutineList({ routines, loading, error, isBusy, onEdit, onTogglePaused, onDelete }) {
   if (loading) return <p className="routines-modal__status">Loading…</p>
   if (error) {
     return (
@@ -66,6 +90,7 @@ function RoutineList({ routines, loading, error, isBusy, onTogglePaused, onDelet
           key={routine.id}
           routine={routine}
           isBusy={isBusy}
+          onEdit={onEdit}
           onTogglePaused={onTogglePaused}
           onDelete={onDelete}
         />
@@ -74,7 +99,7 @@ function RoutineList({ routines, loading, error, isBusy, onTogglePaused, onDelet
   )
 }
 
-function RoutineRow({ routine, isBusy, onTogglePaused, onDelete }) {
+function RoutineRow({ routine, isBusy, onEdit, onTogglePaused, onDelete }) {
   const summary = runSummary(routine)
 
   return (
@@ -97,6 +122,9 @@ function RoutineRow({ routine, isBusy, onTogglePaused, onDelete }) {
       </div>
 
       <div className="routines-modal__actions">
+        <button type="button" className="btn btn--secondary btn--sm" disabled={isBusy} onClick={() => onEdit(routine)}>
+          Edit
+        </button>
         <button
           type="button"
           className="btn btn--secondary btn--sm"
