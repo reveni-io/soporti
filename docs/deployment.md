@@ -445,6 +445,14 @@ To avoid diagnosing the whole historical backlog on first activation, archived t
 ## Operational notes
 
 - **Migrations** run automatically on server boot; no separate deploy step.
+- **Restarts and deploys** drain instead of cutting. On SIGTERM the server stops taking new work (the HTTP
+  listener, the Slack socket and the pollers), waits up to `SHUTDOWN_GRACE_MS` (default 20 s) for the answers
+  and routines in flight, flushes the traces and exits. Give the platform the grace plus 10 seconds before it
+  kills the container: Compose `stop_grace_period` (the prod compose file sets 30 s), an ECS stop timeout (at
+  most 120 s on Fargate) or Render's shutdown delay (30 s by default). A load-balancer deregistration delay as
+  long as the longest answers keeps their stream open while the old instance drains. A routine still running
+  at the deadline runs again, once and from the same starting point, when the next instance takes the leader
+  lock. MCP answers can be collected from any instance.
 - **Rotating credentials** (the LLM provider key, GitHub token, Slack tokens, query DB
   connection) takes effect without a restart — they are re-read from the DB.
 - **Rate limiting** is in-memory and per-instance; running several server

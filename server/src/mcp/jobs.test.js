@@ -1,6 +1,24 @@
-import { describe, it, expect, vi } from 'vitest'
-import { McpJobStore } from './jobs.js'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MCP_JOB_DONE, MCP_JOB_FAILED, MCP_JOB_RUNNING } from '../constants.js'
+
+vi.mock('../db/mcp-runs.js', () => ({
+  createMcpRun: vi.fn(),
+  settleMcpRun: vi.fn(),
+  getMcpRun: vi.fn(),
+  deleteMcpRunsCreatedBefore: vi.fn(),
+}))
+
+const { createMcpRun, settleMcpRun, getMcpRun, deleteMcpRunsCreatedBefore } = await import('../db/mcp-runs.js')
+const { McpJobStore } = await import('./jobs.js')
+const { countActiveRuns } = await import('../shutdown/active-runs.js')
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  createMcpRun.mockResolvedValue(undefined)
+  settleMcpRun.mockResolvedValue(undefined)
+  getMcpRun.mockResolvedValue(null)
+  deleteMcpRunsCreatedBefore.mockResolvedValue(undefined)
+})
 
 const OWNER = '7:'
 const OTHER_OWNER = '7:4'
@@ -217,5 +235,157 @@ describe('McpJobStore', () => {
     await jobs.wait(runId, OWNER)
 
     expect(await jobs.wait(runId, OWNER)).toBeNull()
+  })
+
+  it('stores the run at the start and its answer when it settles', async () => {
+    const jobs = new McpJobStore({ waitMs: 1000 })
+
+    const runId = jobs.start(OWNER, async () => 'The answer.')
+    await jobs.wait(runId, OWNER)
+
+    expect(createMcpRun).toHaveBeenCalledTimes(1)
+    expect(createMcpRun).toHaveBeenCalledWith({ id: runId, owner: OWNER })
+    expect(settleMcpRun).toHaveBeenCalledTimes(1)
+    expect(settleMcpRun).toHaveBeenCalledWith(runId, { status: MCP_JOB_DONE, answer: 'The answer.' })
+  })
+
+  it('stores a run that threw as failed, without an answer', async () => {
+    const jobs = new McpJobStore({ waitMs: 1000 })
+
+    const runId = jobs.start(OWNER, async () => {
+      throw new Error('boom')
+    })
+    await jobs.wait(runId, OWNER)
+
+    await vi.waitFor(() => expect(settleMcpRun).toHaveBeenCalledTimes(1))
+    expect(settleMcpRun).toHaveBeenCalledWith(runId, { status: MCP_JOB_FAILED, answer: null })
+  })
+
+  it('sweeps the runs older than the run timeout plus the retention', async () => {
+    const jobs = new McpJobStore({ waitMs: 5, runTimeoutMs: 1000, ttlMs: 2000 })
+    const before = Date.now()
+
+    jobs.start(OWNER, async () => 'The answer.')
+
+    const [cutoff] = deleteMcpRunsCreatedBefore.mock.calls[0]
+    expect(cutoff.getTime()).toBeGreaterThanOrEqual(before - 3000)
+    expect(cutoff.getTime()).toBeLessThanOrEqual(Date.now() - 3000)
+  })
+
+  it('sweeps at most once a minute', async () => {
+    const jobs = new McpJobStore({ waitMs: 5 })
+
+    jobs.start(OWNER, async () => 'First.')
+    jobs.start(OWNER, async () => 'Second.')
+
+    expect(deleteMcpRunsCreatedBefore).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a question counted as an active run until its outcome is stored', async () => {
+    const jobs = new McpJobStore({ waitMs: 5 })
+    const stored = pending()
+    settleMcpRun.mockReturnValue(stored.promise)
+
+    const runId = jobs.start(OWNER, async () => 'The answer.')
+    await vi.waitFor(() => expect(settleMcpRun).toHaveBeenCalledTimes(1))
+
+    expect(countActiveRuns()).toBe(1)
+
+    stored.resolve()
+    await vi.waitFor(() => expect(countActiveRuns()).toBe(0))
+    expect(await jobs.wait(runId, OWNER)).toMatchObject({ status: MCP_JOB_DONE })
+  })
+
+  it('still answers when the run cannot be stored', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    createMcpRun.mockRejectedValue(new Error('db down'))
+    const jobs = new McpJobStore({ waitMs: 1000 })
+
+    const runId = jobs.start(OWNER, async () => 'The answer.')
+
+    expect(await jobs.wait(runId, OWNER)).toMatchObject({ status: MCP_JOB_DONE, answer: 'The answer.' })
+    await vi.waitFor(() => expect(countActiveRuns()).toBe(0))
+    expect(settleMcpRun).not.toHaveBeenCalled()
+  })
+
+  describe('a run started by another process', () => {
+    const RUN_ID = '22222222-2222-4222-8222-222222222222'
+
+    it('collects the answer that process stored', async () => {
+      getMcpRun.mockResolvedValue({
+        status: MCP_JOB_DONE,
+        answer: 'Stored answer.',
+        createdAt: new Date(),
+        settledAt: new Date(),
+      })
+      const jobs = new McpJobStore({ waitMs: 1000 })
+
+      expect(await jobs.wait(RUN_ID, OWNER)).toEqual({
+        status: MCP_JOB_DONE,
+        answer: 'Stored answer.',
+        error: null,
+        progress: null,
+      })
+      expect(getMcpRun).toHaveBeenCalledWith(RUN_ID, OWNER)
+    })
+
+    it('reports a run that failed there as failed', async () => {
+      getMcpRun.mockResolvedValue({
+        status: MCP_JOB_FAILED,
+        answer: null,
+        createdAt: new Date(),
+        settledAt: new Date(),
+      })
+      const jobs = new McpJobStore({ waitMs: 1000 })
+
+      const snapshot = await jobs.wait(RUN_ID, OWNER)
+
+      expect(snapshot.status).toBe(MCP_JOB_FAILED)
+      expect(snapshot.error.message).toBe('The run failed in another server process.')
+    })
+
+    it('says the run is still going while that process works on it', async () => {
+      getMcpRun.mockResolvedValue({ status: MCP_JOB_RUNNING, answer: null, createdAt: new Date(), settledAt: null })
+      const jobs = new McpJobStore({ waitMs: 5 })
+
+      expect(await jobs.wait(RUN_ID, OWNER)).toEqual({
+        status: MCP_JOB_RUNNING,
+        answer: null,
+        error: null,
+        progress: null,
+      })
+    })
+
+    it('picks up the answer when it lands during the wait window', async () => {
+      getMcpRun
+        .mockResolvedValueOnce({ status: MCP_JOB_RUNNING, answer: null, createdAt: new Date(), settledAt: null })
+        .mockResolvedValue({ status: MCP_JOB_DONE, answer: 'Late.', createdAt: new Date(), settledAt: new Date() })
+      const jobs = new McpJobStore({ waitMs: 50 })
+
+      expect(await jobs.wait(RUN_ID, OWNER)).toMatchObject({ status: MCP_JOB_DONE, answer: 'Late.' })
+      expect(getMcpRun).toHaveBeenCalledTimes(2)
+    })
+
+    it('reports a run that outlived its timeout as failed, because its process died', async () => {
+      const longAgo = new Date(Date.now() - 10 * 60_000)
+      getMcpRun.mockResolvedValue({ status: MCP_JOB_RUNNING, answer: null, createdAt: longAgo, settledAt: null })
+      const jobs = new McpJobStore({ waitMs: 5, runTimeoutMs: 1000 })
+
+      expect((await jobs.wait(RUN_ID, OWNER)).status).toBe(MCP_JOB_FAILED)
+    })
+
+    it('returns nothing for an unknown or foreign run', async () => {
+      const jobs = new McpJobStore({ waitMs: 5 })
+
+      expect(await jobs.wait(RUN_ID, OTHER_OWNER)).toBeNull()
+    })
+
+    it('returns nothing for a run settled longer ago than the retention', async () => {
+      const longAgo = new Date(Date.now() - 60 * 60_000)
+      getMcpRun.mockResolvedValue({ status: MCP_JOB_DONE, answer: 'Old.', createdAt: longAgo, settledAt: longAgo })
+      const jobs = new McpJobStore({ waitMs: 5, ttlMs: 1000 })
+
+      expect(await jobs.wait(RUN_ID, OWNER)).toBeNull()
+    })
   })
 })

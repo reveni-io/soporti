@@ -33,7 +33,7 @@ import oauthRouter from './oauth/route.js'
 import { buildAuthorizationServerMetadata, buildProtectedResourceMetadata } from './oauth/metadata.js'
 import { AUTHORIZATION_SERVER_METADATA_PATH, OAUTH_BASE_PATH, PROTECTED_RESOURCE_METADATA_PATH } from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
-import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
+import { recoverInterruptedScheduleRuns, startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
 import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
 import { startImageRetention, stopImageRetention } from './documents/image-retention.js'
 import { setupReviewWebhook } from './review/index.js'
@@ -45,10 +45,12 @@ import { countAdmins } from './db/users.js'
 import { announceSetupCode } from './auth/setup-code.js'
 import { getGithubToken, getWebhookSecret } from './github/settings.js'
 import { describeProvider } from './llm/model.js'
-import { registerLangfuseTracing } from './langfuse/tracing.js'
+import { flushLangfuseTracing, registerLangfuseTracing } from './langfuse/tracing.js'
 import { recoverInterruptedDrafts } from './video/storyboard.js'
 import { startVideoRunner, stopVideoRunner } from './video/runner.js'
 import { recoverInterruptedGenerations } from './analytics/generator.js'
+import { beginShutdown, drainActiveRuns } from './shutdown/active-runs.js'
+import { rejectNewWork } from './shutdown/reject-new-work.js'
 
 registerLangfuseTracing()
 
@@ -76,6 +78,8 @@ app.use('/api/auth', authRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/repos', reposRouter)
 app.use('/api/attachments', attachmentsRouter)
+app.post('/api/chat', rejectNewWork)
+app.use('/api/mcp', rejectNewWork)
 app.use('/api/chat', chatRoute(conversationStore))
 app.use('/api/conversations', conversationsRoute(conversationStore))
 app.use('/api/mermaid', mermaidRouter)
@@ -110,7 +114,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' })
 })
 
-app.listen(config.port, async () => {
+const server = app.listen(config.port, async () => {
   console.log(`Server running on http://localhost:${config.port}`)
   console.log('Using OpenAI Agents SDK')
 
@@ -144,10 +148,12 @@ app.listen(config.port, async () => {
     console.error('Failed to check for an admin account:', err.message)
   }
 
-  runAsLeader({ onAcquired: startBackgroundWork, onLost: shutdown })
+  runAsLeader({ onAcquired: startBackgroundWork, onLost: () => shutdown({ graceMs: 0 }) })
 })
 
 async function startBackgroundWork() {
+  if (shutdownPromise) return
+
   try {
     await recoverInterruptedDrafts()
   } catch (err) {
@@ -172,17 +178,44 @@ async function startBackgroundWork() {
     console.error('Failed to start Slack bot:', err.message)
   }
 
+  try {
+    await recoverInterruptedScheduleRuns()
+  } catch (err) {
+    console.error('Failed to re-queue the routine runs a restart interrupted:', err.message)
+  }
+
   startSchedulePoller(conversationStore)
   startImageRetention()
   startNotionIndexSync()
 }
 
-async function shutdown() {
+let shutdownPromise = null
+
+function shutdown(options) {
+  shutdownPromise ??= drainAndExit(options)
+
+  return shutdownPromise
+}
+
+async function stopBackgroundWork() {
   stopVideoRunner()
   stopSchedulePoller()
   stopImageRetention()
   stopNotionIndexSync()
-  await stopSlackBot()
+
+  try {
+    await stopSlackBot()
+  } catch (err) {
+    console.error('Failed to stop the Slack bot:', err.message)
+  }
+}
+
+async function drainAndExit({ graceMs }) {
+  beginShutdown()
+  server.close()
+  await stopBackgroundWork()
+  await drainActiveRuns(graceMs)
+  await flushLangfuseTracing()
   await pool.shutdown()
   await shutdownPostgres()
   await shutdownDb()
@@ -192,10 +225,10 @@ async function shutdown() {
 
 process.on('SIGTERM', () => {
   console.log('SIGTERM received. Shutting down...')
-  shutdown()
+  shutdown({ graceMs: config.shutdown.graceMs })
 })
 
 process.on('SIGINT', () => {
   console.log('SIGINT received. Shutting down...')
-  shutdown()
+  shutdown({ graceMs: config.shutdown.graceMs })
 })

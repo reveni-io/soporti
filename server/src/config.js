@@ -86,6 +86,10 @@ const config = {
     maxIterations: parseInt(process.env.AGENT_MAX_ITERATIONS || '20', 10),
   },
 
+  shutdown: {
+    graceMs: parseInt(process.env.SHUTDOWN_GRACE_MS || '20000', 10) || 20000,
+  },
+
   repoPool: {
     maxSize: parseInt(process.env.REPO_POOL_MAX_SIZE || '20', 10),
     ttlMs: parseInt(process.env.REPO_POOL_TTL_MS || String(30 * 60_000), 10),

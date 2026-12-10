@@ -10,6 +10,7 @@ import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
 import { isConfigured as isLlmConfigured } from '../llm/model.js'
 import { upsertSlackUser, getCustomInstructions, updateCustomInstructions } from '../db/users.js'
 import { LLM_CHANNEL_CHAT } from '../constants.js'
+import { trackActiveRun } from '../shutdown/active-runs.js'
 
 const MAX_INSTRUCTIONS_LENGTH = 50_000
 const SLACK_SOURCES = [YOLO_SOURCE]
@@ -248,7 +249,11 @@ async function deliverError({ client, channelId, threadTs, progress }) {
   await client.chat.postMessage({ channel: channelId, thread_ts: threadTs, text: STREAM_ERROR_TEXT })
 }
 
-async function runAndReply({ client, channelId, threadTs, question, displayQuestion, slackUserId, teamId }) {
+function runAndReply(options) {
+  return trackActiveRun(() => answerAndReply(options))
+}
+
+async function answerAndReply({ client, channelId, threadTs, question, displayQuestion, slackUserId, teamId }) {
   if (!(await isLlmConfigured())) {
     await client.chat.postMessage({
       channel: channelId,

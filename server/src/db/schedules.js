@@ -1,8 +1,10 @@
-import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
-import { SCHEDULE_ONCE } from '../constants.js'
+import { and, asc, desc, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { SCHEDULE_ONCE, SCHEDULE_STATUS_ERROR } from '../constants.js'
 import { getDb } from './index.js'
 import { scheduleShares, schedules, users } from './schema.js'
 import { userDisplayName } from './users.js'
+
+const STALE_RUN_MS = 3 * 60 * 60_000
 
 const scheduleColumns = {
   id: schedules.id,
@@ -164,15 +166,22 @@ export async function deleteSchedule(id, userId) {
 }
 
 async function advanceClaimedSchedule(tx, schedule, nextRunFor) {
+  const now = new Date()
+  const claim = { runningSince: now, updatedAt: now }
+
   if (schedule.frequency === SCHEDULE_ONCE) {
-    await tx.delete(schedules).where(eq(schedules.id, schedule.id))
+    await tx.update(schedules).set(claim).where(eq(schedules.id, schedule.id))
     return
   }
 
   await tx
     .update(schedules)
-    .set({ nextRunAt: nextRunFor(schedule), lastRunAt: new Date(), updatedAt: new Date() })
+    .set({ ...claim, nextRunAt: nextRunFor(schedule) })
     .where(eq(schedules.id, schedule.id))
+}
+
+function isNotRunning() {
+  return or(isNull(schedules.runningSince), lt(schedules.runningSince, new Date(Date.now() - STALE_RUN_MS)))
 }
 
 export async function claimDueSchedules(limit, nextRunFor) {
@@ -180,7 +189,7 @@ export async function claimDueSchedules(limit, nextRunFor) {
     const due = await tx
       .select(runnableColumns)
       .from(schedules)
-      .where(and(lte(schedules.nextRunAt, new Date()), eq(schedules.paused, false)))
+      .where(and(lte(schedules.nextRunAt, new Date()), eq(schedules.paused, false), isNotRunning()))
       .orderBy(asc(schedules.nextRunAt))
       .limit(limit)
       .for('update', { skipLocked: true })
@@ -193,11 +202,56 @@ export async function claimDueSchedules(limit, nextRunFor) {
   })
 }
 
-export async function markScheduleRun(id, { status, error = null }) {
+export async function finishScheduleRun(schedule, { status, error = null }) {
+  if (schedule.frequency === SCHEDULE_ONCE) {
+    await getDb().delete(schedules).where(eq(schedules.id, schedule.id))
+    return
+  }
+
   await getDb()
     .update(schedules)
-    .set({ lastStatus: status, lastError: error, updatedAt: new Date() })
-    .where(eq(schedules.id, id))
+    .set({
+      lastStatus: status,
+      lastError: error,
+      lastRunAt: sql`coalesce(${schedules.runningSince}, now())`,
+      runningSince: null,
+      requeued: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(schedules.id, schedule.id))
+}
+
+export async function requeueInterruptedSchedules(abandonedError) {
+  return getDb().transaction(async tx => {
+    const isInterrupted = isNotNull(schedules.runningSince)
+    const now = new Date()
+
+    const requeued = await tx
+      .update(schedules)
+      .set({ nextRunAt: now, runningSince: null, requeued: true, updatedAt: now })
+      .where(and(isInterrupted, eq(schedules.requeued, false)))
+      .returning({ id: schedules.id })
+
+    const droppedOnce = await tx
+      .delete(schedules)
+      .where(and(isInterrupted, eq(schedules.frequency, SCHEDULE_ONCE)))
+      .returning({ id: schedules.id })
+
+    const abandoned = await tx
+      .update(schedules)
+      .set({
+        lastStatus: SCHEDULE_STATUS_ERROR,
+        lastError: abandonedError,
+        lastRunAt: sql`${schedules.runningSince}`,
+        runningSince: null,
+        requeued: false,
+        updatedAt: now,
+      })
+      .where(isInterrupted)
+      .returning({ id: schedules.id })
+
+    return { requeued: requeued.length, abandoned: droppedOnce.length + abandoned.length }
+  })
 }
 
 export async function markManualScheduleRun(id, { status, error = null }) {
