@@ -61,6 +61,8 @@ vi.mock('../llm/model.js', () => ({
 const listEnabledSubagents = vi.fn(async () => [])
 const listBotMemories = vi.fn()
 vi.mock('../db/bot-memories.js', () => ({ listBotMemories: (...args) => listBotMemories(...args) }))
+const listBots = vi.fn()
+vi.mock('../db/bots.js', () => ({ listBots: (...args) => listBots(...args) }))
 vi.mock('../db/subagents.js', () => ({ listEnabledSubagents }))
 
 const buildRepoCatalogPrompt = vi.fn(async () => '')
@@ -734,6 +736,9 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        onRoutineChanged: null,
+        otherBots: [],
+        askBot: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -766,6 +771,9 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        onRoutineChanged: null,
+        otherBots: [],
+        askBot: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -798,6 +806,9 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        onRoutineChanged: null,
+        otherBots: [],
+        askBot: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -1392,6 +1403,7 @@ describe('createAgent for a bot', () => {
     listEnabledSubagents.mockReset().mockResolvedValue([])
     getMainAgentTools.mockReset().mockResolvedValue(null)
     listBotMemories.mockReset().mockResolvedValue([])
+    listBots.mockReset().mockResolvedValue([])
   })
 
   it('takes the role of the bot and can manage its routines in a chat', async () => {
@@ -1455,6 +1467,64 @@ describe('createAgent for a bot', () => {
     expect(agent.instructions).not.toContain('## Your memory')
     expect(listBotMemories).not.toHaveBeenCalled()
     expect(buildAgentTools.mock.calls[0][2].memoryBotId).toBeNull()
+  })
+
+  it('lists the other bots of the user and hands the tools the way to ask them', async () => {
+    const askBot = vi.fn()
+    listBots.mockResolvedValue([
+      { ...BOT, profile: 'tech' },
+      { id: 5, name: 'Legal', description: 'Answer\nthe disputes.', profile: 'support' },
+    ])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, conversationId: 'c-1', askBot })
+
+    expect(listBots).toHaveBeenCalledWith(7)
+    expect(agent.instructions).toContain("## The user's bots")
+    expect(agent.instructions).toContain('- **Legal** (id 5): Answer the disputes.')
+    expect(agent.instructions).not.toContain('(id 4)')
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({
+      askBot,
+      otherBots: [expect.objectContaining({ id: 5, name: 'Legal' })],
+    })
+  })
+
+  it('lists every bot of the user in a chat that is not a bot', async () => {
+    listBots.mockResolvedValue([{ ...BOT, profile: 'tech' }])
+
+    const agent = await createAgent(['yolo'], 'support', { userId: 7, askBot: vi.fn() })
+
+    expect(agent.instructions).toContain('- **Ticket triager** (id 4): Triage the new Zendesk tickets.')
+    expect(buildAgentTools.mock.calls[0][2].otherBots).toEqual([expect.objectContaining({ id: 4 })])
+  })
+
+  it('leaves the bots out when the user has no other bot', async () => {
+    listBots.mockResolvedValue([{ ...BOT, profile: 'tech' }])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn() })
+
+    expect(agent.instructions).not.toContain("## The user's bots")
+    expect(buildAgentTools.mock.calls[0][2].otherBots).toEqual([])
+  })
+
+  it('does not look the bots up when it cannot send requests', async () => {
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, unattended: true })
+
+    expect(listBots).not.toHaveBeenCalled()
+    expect(agent.instructions).not.toContain("## The user's bots")
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ askBot: null, otherBots: [] })
+  })
+
+  it('hands the tools the routine change hook of the request it handles', async () => {
+    const onRoutineChanged = vi.fn()
+
+    await createAgent(['yolo'], 'tech', {
+      bot: BOT,
+      userId: 7,
+      unattended: true,
+      handlingRequest: { onRoutineChanged },
+    })
+
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: 4, onRoutineChanged })
   })
 
   it('has no bot role and no routine tools outside a bot', async () => {

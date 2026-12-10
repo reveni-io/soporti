@@ -32,6 +32,18 @@ describe('toRenderMessage', () => {
     expect(message).toEqual({ role: 'user', content: 'hi', skills: [{ id: 5, name: 'bug-triage' }] })
   })
 
+  it('exposes the bots the message mentions', () => {
+    const message = toRenderMessage({
+      role: 'user',
+      parts: [
+        { type: 'bot_mention', botId: 5, name: 'Legal' },
+        { type: 'text', content: 'send it to @Legal' },
+      ],
+    })
+
+    expect(message).toEqual({ role: 'user', content: 'send it to @Legal', mentions: [{ botId: 5, name: 'Legal' }] })
+  })
+
   it('exposes the attachments with their truncation flag', () => {
     const message = toRenderMessage({
       role: 'user',
@@ -92,10 +104,11 @@ describe('toRenderMessage', () => {
     expect(message).toEqual({ role: 'user', content: 'summarize it' })
   })
 
-  it('omits the skills and attachments keys when there are none', () => {
+  it('omits the skills, mentions and attachments keys when there are none', () => {
     const message = toRenderMessage({ role: 'user', parts: [{ type: 'text', content: 'hi' }] })
 
     expect(message).not.toHaveProperty('skills')
+    expect(message).not.toHaveProperty('mentions')
     expect(message).not.toHaveProperty('attachments')
   })
 

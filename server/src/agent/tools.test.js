@@ -773,6 +773,27 @@ describe('buildAgentTools', () => {
     expect(MEMORY_TOOL_NAMES.some(name => SELECTABLE_TOOL_NAMES.has(name))).toBe(false)
   })
 
+  const RESTRICTED = { unrestricted: false, repos: [], integrations: [] }
+  const OTHER_BOTS = [{ id: 5, name: 'Legal', description: 'Answer the disputes.' }]
+
+  it('registers ask_bot when the agent may send requests and the user has another bot', () => {
+    const tools = buildAgentTools(RESTRICTED, {}, { askBot: vi.fn(), otherBots: OTHER_BOTS })
+
+    expect(names(tools)).toEqual([...TIME_TOOL_NAMES, 'ask_bot'])
+    expect(SELECTABLE_TOOL_NAMES.has('ask_bot')).toBe(false)
+  })
+
+  it('leaves ask_bot out without the way to send requests or without another bot', () => {
+    expect(names(buildAgentTools(RESTRICTED, {}, { askBot: null, otherBots: OTHER_BOTS }))).not.toContain('ask_bot')
+    expect(names(buildAgentTools(RESTRICTED, {}, { askBot: vi.fn(), otherBots: [] }))).not.toContain('ask_bot')
+  })
+
+  it('lets a bot handling a request list and update its routines, but not create or delete them', () => {
+    const tools = buildAgentTools(RESTRICTED, {}, { memoryBotId: 4, userId: 7, onRoutineChanged: vi.fn() })
+
+    expect(names(tools)).toEqual([...TIME_TOOL_NAMES, 'list_routines', 'update_routine', ...MEMORY_TOOL_NAMES])
+  })
+
   it('restricted with repos only: guarded repo tools plus always-on Shortcut/Sentry, no list_repos', () => {
     const tools = buildAgentTools(
       { unrestricted: false, repos: ['org/app'], integrations: [] },

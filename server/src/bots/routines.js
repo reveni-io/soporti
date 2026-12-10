@@ -120,6 +120,7 @@ export async function changeRoutine(id, scope, { changes, timezone, paused }) {
     paused: paused ?? routine.paused,
     nextRunAt: computeNextRun(parsed.value),
   })
+  if (!updated) return { value: null }
 
-  return { value: updated }
+  return { value: updated, previous: routine }
 }

@@ -8,7 +8,8 @@ import { parseTimezone } from '../schedules/next-run.js'
 import { YOLO_SOURCE, buildSourcesFooter, isYoloMode } from '../agent/sources.js'
 import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
-import { getBot } from '../db/bots.js'
+import { getBot, listBots } from '../db/bots.js'
+import { bindBotRequests } from '../bots/bot-requests.js'
 import { withConversationLock } from '../sessions/conversation-lock.js'
 import { isTurnStopped, releaseTurn, stopTurn, trackTurn } from '../sessions/turn-stops.js'
 import { isConfigured } from '../llm/model.js'
@@ -26,6 +27,7 @@ import {
   LLM_CHANNEL_CHAT,
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_CHARS,
+  MAX_BOTS_PER_USER,
   MAX_CHAT_MESSAGE_LENGTH,
   MAX_SKILLS_PER_REQUEST,
   RUN_STATUS_ERROR,
@@ -127,11 +129,21 @@ function parseSources(selectedSources, selectedRepos) {
   return Array.isArray(rawSources) ? rawSources : []
 }
 
+function isBotId(value) {
+  return Number.isInteger(value) && value > 0 && value <= MAX_BOT_ID
+}
+
 function parseBotId(value) {
   if (value === undefined || value === null) return { value: null }
-  if (!Number.isInteger(value) || value <= 0 || value > MAX_BOT_ID) return { error: 'Invalid bot ID.' }
+  if (!isBotId(value)) return { error: 'Invalid bot ID.' }
 
   return { value }
+}
+
+function parseMentionedBotIds(value) {
+  const ids = Array.isArray(value) ? value.filter(isBotId) : []
+
+  return [...new Set(ids)].slice(0, MAX_BOTS_PER_USER)
 }
 
 function parseSkillIds(skillIds) {
@@ -177,6 +189,7 @@ function parseChatRequest(body) {
       attachments: parsedAttachments.value,
       timezone: parsedTimezone.value,
       botId: parsedBotId.value,
+      mentionedBotIds: parseMentionedBotIds(body.mentionedBotIds),
       voice: body.voice === true,
     },
   }
@@ -406,9 +419,10 @@ async function runAgentTurnWithRetry(agent, agentInput, { session, previousRespo
   }
 }
 
-function buildUserParts(request, newSkills) {
+function buildUserParts(request, { newSkills, mentions }) {
   return [
     ...newSkills.map(s => ({ type: 'skill', skillId: s.id, name: s.name })),
+    ...mentions.map(mention => ({ type: 'bot_mention', botId: mention.id, name: mention.name })),
     ...request.attachments.map(a => ({
       type: 'attachment',
       name: a.name,
@@ -467,8 +481,27 @@ function inConversation(conversationStore, { bot, userId, resolved, res }, task)
   })
 }
 
+function findMentionedBot(bots, id, request) {
+  if (id === request.botId) return null
+
+  return bots.find(bot => bot.id === id) ?? null
+}
+
+async function loadMentionedBots(request, userId) {
+  if (request.mentionedBotIds.length === 0) return []
+
+  try {
+    const bots = await listBots(userId)
+
+    return request.mentionedBotIds.map(id => findMentionedBot(bots, id, request)).filter(Boolean)
+  } catch (err) {
+    console.error('Failed to load the mentioned bots:', err)
+    return []
+  }
+}
+
 async function loadTurnContext(conversationStore, request, { conversationId, userId }) {
-  const [customInstructions, carriedSkillIds] = await Promise.all([
+  const [customInstructions, carriedSkillIds, mentions] = await Promise.all([
     getCustomInstructions(userId).catch(err => {
       console.error('Failed to load custom instructions:', err)
       return null
@@ -477,13 +510,14 @@ async function loadTurnContext(conversationStore, request, { conversationId, use
       console.error('Failed to load conversation skills:', err)
       return []
     }),
+    loadMentionedBots(request, userId),
   ])
 
   const activeSkillIds = [...new Set([...carriedSkillIds, ...request.skillIds])].slice(0, MAX_SKILLS_PER_REQUEST)
   const invokedSkills = await loadInvokedSkills(activeSkillIds, userId)
   const newSkills = invokedSkills.filter(s => request.skillIds.includes(s.id))
 
-  return { customInstructions, invokedSkills, newSkills }
+  return { customInstructions, invokedSkills, newSkills, mentions }
 }
 
 async function runChatTurn(turnContext, { session, previousResponseId }) {
@@ -513,6 +547,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       bot: describeBot(bot),
       channel,
       voice: request.voice,
+      askBot: bindBotRequests(conversationStore, { userId, timezone: request.timezone, from: bot }),
     })
     const agentStart = Date.now()
 
@@ -538,7 +573,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       unpersistedItems,
       channel,
       uiMessages: [
-        { role: 'user', parts: buildUserParts(request, context.newSkills) },
+        { role: 'user', parts: buildUserParts(request, context) },
         { role: 'assistant', parts: turn.parts },
       ],
     })
@@ -619,6 +654,7 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
     buildUserTurn(request.message, {
       commands: context.newSkills.map(s => s.name),
       attachments: request.attachments,
+      mentions: context.mentions,
     }),
     prerequisites.images
   )

@@ -18,6 +18,20 @@ describe('buildUserTurn', () => {
     expect(result.endsWith('why is the refund stuck?')).toBe(true)
   })
 
+  it('tells the agent the ids of the bots the message mentions, after the message and its commands', () => {
+    const result = buildUserTurn('send it to @Legal', {
+      commands: ['read-hu'],
+      mentions: [
+        { id: 5, name: 'Legal' },
+        { id: 6, name: 'Ops' },
+      ],
+    })
+
+    expect(result).toBe(
+      '/read-hu send it to @Legal\n\n(Bots mentioned in this message: @Legal is bot 5, @Ops is bot 6.)'
+    )
+  })
+
   it('prepends each invoked command to the question', () => {
     const result = buildUserTurn('the last commit of returns-frontend', { commands: ['code-review', 'read-hu'] })
 

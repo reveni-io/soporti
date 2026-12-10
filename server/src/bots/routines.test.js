@@ -170,6 +170,13 @@ describe('changeRoutine', () => {
     expect(updateRoutine.mock.calls[0][2].nextRunAt).toEqual(new Date('2026-11-17T16:00:00Z'))
   })
 
+  it('returns the routine as it was before the change next to the updated one', async () => {
+    const result = await changeRoutine(9, SCOPE, { changes: { paused: false }, timezone: MADRID, paused: false })
+
+    expect(result.previous).toEqual(STORED)
+    expect(result.value).toMatchObject({ id: 9, title: 'Ticket triage', paused: false })
+  })
+
   it('uses the time zone it is given', async () => {
     await changeRoutine(9, SCOPE, { changes: {}, timezone: 'America/New_York' })
 

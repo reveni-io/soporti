@@ -59,7 +59,8 @@ import { buildTimeTools } from './time-tools.js'
 import { parseTimeInput } from './clock.js'
 import { buildHubspotTools } from './hubspot-tools.js'
 import { AWS_TOOLS } from './aws-tools.js'
-import { buildRoutineTools } from './routine-tools.js'
+import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
+import { buildAskBotTool } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
 
 export const listReposTool = defineTool({
@@ -1854,6 +1855,18 @@ function buildRepoToolset(allowedRepos, { codeChanges = null, userId = null }) {
   ]
 }
 
+function buildBotRoutineTools(context) {
+  if (context.botId) return buildRoutineTools(context)
+  if (!context.memoryBotId || !context.onRoutineChanged) return []
+
+  return buildRequestRoutineTools({
+    botId: context.memoryBotId,
+    userId: context.userId,
+    timezone: context.timezone,
+    onRoutineChanged: context.onRoutineChanged,
+  })
+}
+
 export function buildAgentTools(policy, configured, context = {}) {
   const integrationTools = resolveAvailableIntegrations(policy, configured).flatMap(id => {
     const entry = INTEGRATION_TOOLS[id]
@@ -1865,7 +1878,11 @@ export function buildAgentTools(policy, configured, context = {}) {
   const artifactTools = buildArtifactTools(context.conversationId, context.onArtifactPublished)
   const timeTools = buildTimeTools(context.timezone)
   const slackTools = context.slackConfigured ? [postSlackMessageTool] : []
-  const routineTools = context.botId ? buildRoutineTools(context) : []
+  const routineTools = buildBotRoutineTools(context)
+  const askBotTools =
+    context.askBot && context.otherBots?.length > 0
+      ? [buildAskBotTool({ bots: context.otherBots, ask: context.askBot })]
+      : []
   const memoryTools = context.memoryBotId
     ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
     : []
@@ -1876,6 +1893,7 @@ export function buildAgentTools(policy, configured, context = {}) {
     ...timeTools,
     ...slackTools,
     ...routineTools,
+    ...askBotTools,
     ...memoryTools,
     ...guardTools,
   ]

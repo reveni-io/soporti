@@ -6,6 +6,7 @@ import { storeRoutineResult } from '../db/routines.js'
 import { botTarget, notifyUser } from '../push/notify.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
+import { bindBotRequests } from './bot-requests.js'
 import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
 const SILENT_ANSWER_NOISE_RE = /[`'"*.,!?:;\s]/g
@@ -45,8 +46,9 @@ function buildRoutineNote(schedule, startedAt) {
   return `[Routine "${schedule.title}" ran at ${ranAt}. Its instruction: ${schedule.question}]`
 }
 
-async function runRoutineAgent(schedule, bot, conversationId) {
+async function runRoutineAgent(schedule, bot, { conversationId, conversationStore }) {
   const customInstructions = await loadCustomInstructions(schedule.userId)
+  const askBot = bindBotRequests(conversationStore, { userId: schedule.userId, timezone: schedule.timezone, from: bot })
 
   return runUnattended(
     {
@@ -58,6 +60,7 @@ async function runRoutineAgent(schedule, bot, conversationId) {
       customInstructions,
       input: buildRoutineInput(schedule),
       question: schedule.question,
+      askBot,
     },
     { conversationId }
   )
@@ -88,7 +91,7 @@ function notifyOwner(schedule, bot, body) {
 
 async function runOrReportFailure(conversationStore, conversation, { schedule, bot }) {
   try {
-    return await runRoutineAgent(schedule, bot, conversation.conversationId)
+    return await runRoutineAgent(schedule, bot, { conversationId: conversation.conversationId, conversationStore })
   } catch (err) {
     await reportFailure(conversationStore, conversation, schedule).catch(reportErr => {
       console.error('[bots] Failed to report a failed routine run in the chat:', reportErr)

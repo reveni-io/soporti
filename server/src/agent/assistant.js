@@ -10,6 +10,7 @@ import {
 } from './tools.js'
 import {
   buildBasePrompt,
+  buildBotDirectoryPrompt,
   buildBotPrompt,
   buildCurrentDatePrompt,
   buildSourceInstructions,
@@ -20,6 +21,7 @@ import {
 } from './system-prompt.js'
 import { buildSubagentTools, claimedToolNames, parentConfiguredFlags, resolveActiveSubagents } from './subagents.js'
 import { listBotMemories } from '../db/bot-memories.js'
+import { listBots } from '../db/bots.js'
 import { getMainAgentTools } from './settings.js'
 import { describeInstant, resolveUserZone } from './clock.js'
 import { isYoloMode, buildSourcePolicy } from './sources.js'
@@ -63,6 +65,14 @@ async function loadBotMemories(memoryBotId, userId) {
   return listBotMemories({ botId: memoryBotId, userId })
 }
 
+async function loadOtherBots(askBot, { userId, bot }) {
+  if (!askBot || !userId) return []
+
+  const bots = await listBots(userId)
+
+  return bots.filter(candidate => candidate.id !== bot?.id)
+}
+
 function composeBotPrompt(bot, { canManageRoutines, memories, zone }) {
   if (!bot) return ''
 
@@ -96,6 +106,8 @@ export async function createAgent(
     guardCases = null,
     channel = null,
     voice = false,
+    askBot = null,
+    handlingRequest = null,
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
@@ -130,6 +142,7 @@ export async function createAgent(
     mainAgentTools,
     guards,
     memories,
+    otherBots,
   ] = await Promise.all([
     isShortcutConfigured(),
     isSentryConfigured(),
@@ -158,6 +171,7 @@ export async function createAgent(
     getMainAgentTools(),
     listUsableGuards(),
     loadBotMemories(memoryBotId, userId),
+    loadOtherBots(askBot, { userId, bot }),
   ])
   const botPrompt = composeBotPrompt(bot, { canManageRoutines, memories, zone })
   const configured = {
@@ -195,6 +209,9 @@ export async function createAgent(
     hubspot: hubspotAccess,
     botId,
     memoryBotId,
+    onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
+    otherBots,
+    askBot,
     profile,
     guards,
     guardCases,
@@ -240,6 +257,7 @@ export async function createAgent(
     }),
   ]
   if (botPrompt) parts.push(botPrompt)
+  if (askBot && otherBots.length > 0) parts.push(buildBotDirectoryPrompt(otherBots))
   const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
   parts.push(profileInstructions, `## Current context\n\n${datePrompt}\n\n${sourceInstructions}`)
   if (catalogPrompt && hasRepoTools) parts.push(catalogPrompt)

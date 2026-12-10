@@ -4,11 +4,13 @@ vi.mock('../db/bots.js', () => ({ getBot: vi.fn(), incrementBotUnread: vi.fn() }
 vi.mock('../db/routines.js', () => ({ storeRoutineResult: vi.fn() }))
 vi.mock('../schedules/unattended-run.js', () => ({ loadCustomInstructions: vi.fn(), runUnattended: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
+vi.mock('./bot-requests.js', () => ({ bindBotRequests: vi.fn() }))
 
 const { getBot, incrementBotUnread } = await import('../db/bots.js')
 const { storeRoutineResult } = await import('../db/routines.js')
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { notifyUser } = await import('../push/notify.js')
+const { bindBotRequests } = await import('./bot-requests.js')
 const { runBotRoutine } = await import('./routine-runner.js')
 
 const NOW = new Date('2026-11-17T16:00:30Z')
@@ -78,6 +80,18 @@ describe('runBotRoutine', () => {
       question: 'Review the new Zendesk tickets and tag the urgent ones.',
     })
     expect(options).toEqual({ conversationId: 'bot-conversation' })
+  })
+
+  it('lets the run send requests to the other bots as its bot', async () => {
+    const askBot = vi.fn()
+    bindBotRequests.mockReturnValue(askBot)
+    const store = makeStore()
+
+    await runBotRoutine(ROUTINE, store)
+
+    expect(bindBotRequests).toHaveBeenCalledTimes(1)
+    expect(bindBotRequests).toHaveBeenCalledWith(store, { userId: 7, timezone: 'Europe/Madrid', from: BOT })
+    expect(runUnattended.mock.calls[0][0].askBot).toBe(askBot)
   })
 
   it('hands the run its instruction, schedule and previous report', async () => {
