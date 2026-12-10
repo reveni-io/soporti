@@ -192,7 +192,7 @@ describe('ChatPanel', () => {
     await user.type(textarea, 'Hello world')
     await user.keyboard('{Enter}')
 
-    expect(onSend).toHaveBeenCalledWith('Hello world', [], [])
+    expect(onSend).toHaveBeenCalledWith('Hello world', { skills: [], mentions: [], attachments: [] })
   })
 
   it('uploads an attached file, sends it with the message and empties the composer', async () => {
@@ -211,7 +211,7 @@ describe('ChatPanel', () => {
     await user.type(screen.getByPlaceholderText(/ask/i), 'summarize it')
     await user.keyboard('{Enter}')
 
-    expect(onSend).toHaveBeenCalledWith('summarize it', [], [attachment])
+    expect(onSend).toHaveBeenCalledWith('summarize it', { skills: [], mentions: [], attachments: [attachment] })
     expect(screen.queryByText(/spec\.pdf/)).not.toBeInTheDocument()
   })
 
@@ -243,7 +243,11 @@ describe('ChatPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(onSend).toHaveBeenCalledWith('summarize it', [], [{ name: 'spec.pdf', text: 'API body', truncated: false }])
+    expect(onSend).toHaveBeenCalledWith('summarize it', {
+      skills: [],
+      mentions: [],
+      attachments: [{ name: 'spec.pdf', text: 'API body', truncated: false }],
+    })
   })
 
   it('drops a staged attachment when the conversation changes', async () => {
@@ -295,7 +299,11 @@ describe('ChatPanel', () => {
 
     await user.keyboard('{Enter}')
 
-    expect(onSend).toHaveBeenCalledWith('Why was this refund rejected?', [], [attachment])
+    expect(onSend).toHaveBeenCalledWith('Why was this refund rejected?', {
+      skills: [],
+      mentions: [],
+      attachments: [attachment],
+    })
   })
 
   it('keeps no trace of what the reader did to a message when another conversation is opened', async () => {
@@ -345,7 +353,7 @@ describe('ChatPanel', () => {
     expect(screen.getByPlaceholderText(/ask/i)).toHaveValue('why did that refund fail?')
 
     await user.click(screen.getByTitle('Send'))
-    expect(onSend).toHaveBeenCalledWith('why did that refund fail?', [], [])
+    expect(onSend).toHaveBeenCalledWith('why did that refund fail?', { skills: [], mentions: [], attachments: [] })
   })
 
   it('starts with an empty composer when no question was handed over', () => {
@@ -468,7 +476,7 @@ describe('ChatPanel', () => {
 
       await user.keyboard('{Enter}')
 
-      expect(onSend).toHaveBeenCalledWith('/zzz', [], [])
+      expect(onSend).toHaveBeenCalledWith('/zzz', { skills: [], mentions: [], attachments: [] })
     })
 
     it('closes the menu once the input no longer matches a bare slash command', async () => {
@@ -538,7 +546,11 @@ describe('ChatPanel', () => {
       await user.type(textarea, 'my question')
       await user.keyboard('{Enter}')
 
-      expect(onSend).toHaveBeenCalledWith('my question', [{ id: 1, name: 'bug-triage' }], [])
+      expect(onSend).toHaveBeenCalledWith('my question', {
+        skills: [{ id: 1, name: 'bug-triage' }],
+        mentions: [],
+        attachments: [],
+      })
       expect(textarea).toHaveValue('')
       expect(container.querySelector('.composer__command')).toBeNull()
     })
@@ -556,7 +568,11 @@ describe('ChatPanel', () => {
 
       await user.keyboard('{Enter}')
 
-      expect(onSend).toHaveBeenCalledWith('Alert component', [{ id: 1, name: 'bug-triage' }], [])
+      expect(onSend).toHaveBeenCalledWith('Alert component', {
+        skills: [{ id: 1, name: 'bug-triage' }],
+        mentions: [],
+        attachments: [],
+      })
     })
 
     it('does not highlight an unknown command', async () => {
@@ -592,7 +608,7 @@ describe('ChatPanel', () => {
       await user.type(textarea, '/zzz hello')
       await user.keyboard('{Enter}')
 
-      expect(onSend).toHaveBeenCalledWith('/zzz hello', [], [])
+      expect(onSend).toHaveBeenCalledWith('/zzz hello', { skills: [], mentions: [], attachments: [] })
     })
 
     it('picks up skills that arrive after mount', async () => {
@@ -618,7 +634,105 @@ describe('ChatPanel', () => {
       await user.type(textarea, 'just a question')
       await user.keyboard('{Enter}')
 
-      expect(onSend).toHaveBeenCalledWith('just a question', [], [])
+      expect(onSend).toHaveBeenCalledWith('just a question', { skills: [], mentions: [], attachments: [] })
+    })
+  })
+
+  describe('bot mentions', () => {
+    const LEGAL = { id: 4, name: 'Legal', description: 'Answers the disputes.', avatarSeed: 'legal' }
+    const PAYMENTS = { id: 5, name: 'Payments', description: 'Checks the payouts.', avatarSeed: 'payments' }
+    const TRIAGER = { id: 3, name: 'Ticket triager', description: 'Reviews the new tickets.', avatarSeed: 'seed-3' }
+    const BOTS = [TRIAGER, LEGAL, PAYMENTS]
+
+    it('never opens the menu when the user has no bots', async () => {
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bots={[]} />)
+
+      await user.type(screen.getByPlaceholderText(/ask/i), 'Send this to @')
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('lists the bots matching what follows the @, picks one with the keyboard and sends its id', async () => {
+      const onSend = vi.fn()
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} onSend={onSend} bots={BOTS} />)
+
+      const textarea = screen.getByPlaceholderText(/ask/i)
+      await user.type(textarea, 'Send the summary to @')
+      expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+        '@Ticket triagerReviews the new tickets.',
+        '@LegalAnswers the disputes.',
+        '@PaymentsChecks the payouts.',
+      ])
+
+      await user.type(textarea, 'g')
+      expect(screen.getAllByRole('option')).toHaveLength(2)
+      await user.keyboard('{ArrowDown}{Enter}')
+
+      expect(textarea).toHaveValue('Send the summary to @Legal ')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+      await user.type(textarea, 'today')
+      await user.keyboard('{Enter}')
+
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(onSend).toHaveBeenCalledWith('Send the summary to @Legal today', {
+        skills: [],
+        mentions: [{ botId: 4, name: 'Legal' }],
+        attachments: [],
+      })
+    })
+
+    it('picks a bot with the mouse', async () => {
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bots={BOTS} />)
+
+      const textarea = screen.getByPlaceholderText(/ask/i)
+      await user.type(textarea, 'Ask @pay')
+      await user.click(screen.getByRole('option', { name: /@Payments/ }))
+
+      expect(textarea).toHaveValue('Ask @Payments ')
+      expect(textarea).toHaveFocus()
+    })
+
+    it('replaces the name typed in the middle of the text and leaves the caret after the mention', async () => {
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bots={BOTS} initialQuestion="Ask  about the refund" />)
+
+      const textarea = screen.getByPlaceholderText(/ask/i)
+      await user.type(textarea, '@le', { initialSelectionStart: 4, initialSelectionEnd: 4 })
+      await user.keyboard('{Enter}')
+
+      expect(textarea).toHaveValue('Ask @Legal about the refund')
+      expect(textarea.selectionStart).toBe(11)
+    })
+
+    it('does not offer the bot whose chat is open', async () => {
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bots={BOTS} bot={TRIAGER} />)
+
+      await user.type(screen.getByPlaceholderText(/ask/i), '@')
+
+      expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+        '@LegalAnswers the disputes.',
+        '@PaymentsChecks the payouts.',
+      ])
+    })
+
+    it('closes the menu on Escape and sends nothing for a mention typed by hand', async () => {
+      const onSend = vi.fn()
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} onSend={onSend} bots={BOTS} />)
+
+      const textarea = screen.getByPlaceholderText(/ask/i)
+      await user.type(textarea, 'Ask @Legal')
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+      await user.keyboard('{Enter}')
+
+      expect(onSend).toHaveBeenCalledWith('Ask @Legal', { skills: [], mentions: [], attachments: [] })
     })
   })
 

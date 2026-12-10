@@ -132,6 +132,33 @@ describe('useChat', () => {
     expect(JSON.parse(options.body).timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
   })
 
+  it('sends the ids of the mentioned bots and tags the UI message with their mentions', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(createSSEResponse([{ type: 'session_id', sessionId: 'sess-1' }, { type: 'done' }]))
+
+    const { result } = renderHook(() => useChat('token', vi.fn()))
+
+    await act(async () => {
+      await result.current.sendMessage('Send the summary to @Legal', {
+        selectedSources: ['yolo'],
+        profile: 'support',
+        mentions: [{ botId: 4, name: 'Legal' }],
+      })
+    })
+
+    expect(result.current.messages[0]).toEqual({
+      role: 'user',
+      content: 'Send the summary to @Legal',
+      mentions: [{ botId: 4, name: 'Legal' }],
+    })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      message: 'Send the summary to @Legal',
+      mentionedBotIds: [4],
+    })
+  })
+
   it('defaults skillIds to an empty array when omitted', async () => {
     global.fetch = vi
       .fn()
@@ -145,6 +172,8 @@ describe('useChat', () => {
 
     const [, options] = global.fetch.mock.calls[0]
     expect(JSON.parse(options.body).skillIds).toEqual([])
+    expect(JSON.parse(options.body).mentionedBotIds).toEqual([])
+    expect(result.current.messages[0]).toEqual({ role: 'user', content: 'hi' })
   })
 
   it('sends the extracted attachment text and tags the UI message with the metadata only', async () => {

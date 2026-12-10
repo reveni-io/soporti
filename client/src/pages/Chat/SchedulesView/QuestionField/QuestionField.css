@@ -23,10 +23,19 @@
 }
 
 .question-field__footer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--sp2);
+}
+
+.question-field__popover {
+  position: absolute;
+  top: calc(100% + var(--sp1));
+  left: 0;
+  right: 0;
+  z-index: 10;
 }
 
 .question-field__count {
@@ -46,6 +55,11 @@
   box-shadow:
     var(--shadow-modal),
     0 0 0 100vmax var(--overlay-primary);
+}
+
+.question-field--expanded .question-field__popover {
+  top: auto;
+  bottom: calc(100% + var(--sp1));
 }
 
 .question-field--expanded .question-field__input {

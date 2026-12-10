@@ -22,13 +22,19 @@ export default function QuestionField({
   autoFocus = false,
   label = 'Question',
   maxLength = SCHEDULE_QUESTION_MAX_LENGTH,
+  textareaRef,
+  onKeyDown,
+  onSelect,
+  onBlur,
+  children,
 }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const className = isExpanded ? 'question-field question-field--expanded' : 'question-field'
   const expandLabel = isExpanded ? 'Exit full screen' : `Open the ${label.toLowerCase()} full screen`
 
   function handleKeyDown(event) {
-    if (event.key !== 'Escape' || !isExpanded) return
+    onKeyDown?.(event)
+    if (event.defaultPrevented || event.key !== 'Escape' || !isExpanded) return
 
     event.stopPropagation()
     setIsExpanded(false)
@@ -37,17 +43,21 @@ export default function QuestionField({
   return (
     <div className={className}>
       <textarea
+        ref={textareaRef}
         className="question-field__input"
         aria-label={label}
         value={value}
         onChange={event => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
+        onSelect={onSelect}
+        onBlur={onBlur}
         placeholder={placeholder}
         maxLength={maxLength}
         rows={rowsFor(value)}
         autoFocus={autoFocus}
       />
       <div className="question-field__footer">
+        {children && <div className="question-field__popover">{children}</div>}
         <span className="question-field__count">
           {COUNT_FORMAT.format(value.length)} / {COUNT_FORMAT.format(maxLength)}
         </span>

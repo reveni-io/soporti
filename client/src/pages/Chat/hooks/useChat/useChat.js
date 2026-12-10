@@ -145,7 +145,7 @@ function toBusyBotIds(chats) {
     .map(chat => chat.botId)
 }
 
-function chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId, voice }) {
+function chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, mentions, requestId, voice }) {
   const body = {
     requestId,
     sessionId: chat.sessionId,
@@ -153,6 +153,7 @@ function chatRequestBody(chat, text, { selectedSources, profile, skills, attachm
     selectedSources,
     profile,
     skillIds: skills.map(skill => skill.id),
+    mentionedBotIds: mentions.map(mention => mention.botId),
     attachments: attachments.map(({ previewUrl: _previewUrl, ...sent }) => sent),
     timezone: BROWSER_TIMEZONE,
   }
@@ -247,13 +248,14 @@ export function useChat(token, onAuthError, onArtifactPublished, botId = null) {
   )
 
   const sendMessage = useCallback(
-    async (text, { selectedSources, profile, skills = [], attachments = [], voice = false }) => {
+    async (text, { selectedSources, profile, skills = [], attachments = [], mentions = [], voice = false }) => {
       const key = currentKey()
       const chat = chatsRef.current[key]
       if (!chat || !text.trim() || chat.isLoading) return
 
       const userMessage = { role: 'user', content: text }
       if (skills.length > 0) userMessage.skills = skills
+      if (mentions.length > 0) userMessage.mentions = mentions
       if (attachments.length > 0) {
         userMessage.attachments = attachments.map(({ name, truncated, imageId }) => ({ name, truncated, imageId }))
       }
@@ -272,7 +274,7 @@ export function useChat(token, onAuthError, onArtifactPublished, botId = null) {
         requestIds.current.set(key, requestId)
         const response = await streamChat(
           token,
-          chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, requestId, voice }),
+          chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, mentions, requestId, voice }),
           abortController.signal
         )
 

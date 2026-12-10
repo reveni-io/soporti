@@ -15,7 +15,7 @@ vi.mock('../db/routines.js', () => ({
 
 const { countRoutines, createRoutine, deleteRoutine, getRoutine, listRoutines, updateRoutine } =
   await import('../db/routines.js')
-const { buildCreateRoutineTool, buildRoutineTools } = await import('./routine-tools.js')
+const { buildCreateRoutineTool, buildRequestRoutineTools, buildRoutineTools } = await import('./routine-tools.js')
 
 const NOW = new Date('2026-11-17T10:00:00Z')
 const SCOPE = { botId: 4, userId: 7 }
@@ -273,5 +273,48 @@ describe('buildCreateRoutineTool', () => {
       expect.objectContaining({ timezone: 'Europe/Madrid', sources: ['yolo'], profile: 'tech', paused: false })
     )
     expect(result).toMatchObject({ id: 9, schedule: 'every weekday at 17:00 (Europe/Madrid)' })
+  })
+})
+
+describe('buildRequestRoutineTools', () => {
+  it('lets the bot list and update its routines but not create or delete them', () => {
+    const tools = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged: vi.fn() })
+
+    expect(tools.map(candidate => candidate.name)).toEqual(['list_routines', 'update_routine'])
+  })
+
+  it('reports each change with the routine before and after it', async () => {
+    const onRoutineChanged = vi.fn()
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged })
+
+    const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, hour: 9 }))
+
+    expect(result).toMatchObject({ id: 9, schedule: 'every weekday at 09:00 (Europe/Madrid)' })
+    expect(onRoutineChanged).toHaveBeenCalledTimes(1)
+    expect(onRoutineChanged).toHaveBeenCalledWith({
+      before: STORED_ROUTINE,
+      after: expect.objectContaining({ id: 9, hour: 9 }),
+    })
+  })
+
+  it('keeps the time zone of the routine, whatever the zone of the bot that asked', async () => {
+    getRoutine.mockResolvedValue({ ...STORED_ROUTINE, timezone: 'America/Mexico_City' })
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged: vi.fn() })
+
+    const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, paused: true }))
+
+    expect(result).toMatchObject({ id: 9, schedule: 'every weekday at 17:00 (America/Mexico_City)' })
+    expect(updateRoutine).toHaveBeenCalledTimes(1)
+    expect(updateRoutine.mock.calls[0][2]).toMatchObject({ timezone: 'America/Mexico_City', hour: 17, paused: true })
+  })
+
+  it('reports nothing when the update is refused', async () => {
+    const onRoutineChanged = vi.fn()
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged })
+
+    const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, minute: 75 }))
+
+    expect(result.error).toBeTruthy()
+    expect(onRoutineChanged).not.toHaveBeenCalled()
   })
 })

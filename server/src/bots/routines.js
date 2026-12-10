@@ -112,7 +112,7 @@ export async function changeRoutine(id, scope, { changes, timezone, paused }) {
   const routine = await getRoutine(id, scope)
   if (!routine) return { value: null }
 
-  const parsed = parseRoutineInput(mergeRoutineInput(routine, changes), { timezone })
+  const parsed = parseRoutineInput(mergeRoutineInput(routine, changes), { timezone: timezone ?? routine.timezone })
   if (parsed.error) return parsed
 
   const updated = await updateRoutine(id, scope, {
@@ -120,6 +120,7 @@ export async function changeRoutine(id, scope, { changes, timezone, paused }) {
     paused: paused ?? routine.paused,
     nextRunAt: computeNextRun(parsed.value),
   })
+  if (!updated) return { value: null }
 
-  return { value: updated }
+  return { value: updated, previous: routine }
 }

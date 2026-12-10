@@ -38,6 +38,12 @@ describe('describeToolCall', () => {
     expect(step.detail).toBe('"from:acme.com newer_than:7d"')
   })
 
+  it('labels a request to another bot', () => {
+    expect(describeToolCall({ tool: 'ask_bot', input: { botId: 4, message: 'Check the refund' } }).label).toBe(
+      'Asking another bot'
+    )
+  })
+
   it('labels the AWS tools', () => {
     expect(describeToolCall({ tool: 'aws_list_alarms', input: {} }).label).toBe('Checking AWS alarms')
     expect(describeToolCall({ tool: 'aws_get_ecs_service', input: { service: 'api' } }).label).toBe(

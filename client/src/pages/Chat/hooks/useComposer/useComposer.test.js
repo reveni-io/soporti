@@ -8,14 +8,22 @@ const SKILLS = [
   { id: 3, name: 'review-pr' },
 ]
 
+const LEGAL = { id: 4, name: 'Legal', avatarSeed: 'legal' }
+const PAYMENTS = { id: 5, name: 'Payments', avatarSeed: 'payments' }
+const BOTS = [LEGAL, PAYMENTS]
+
 function setup({
   skills = SKILLS,
+  bots = [],
+  ownBotId = null,
   isLoading = false,
   hasSourcesSelected = true,
   onSend = vi.fn(),
   initialInput = '',
 } = {}) {
-  const view = renderHook(() => useComposer({ skills, isLoading, hasSourcesSelected, onSend, initialInput }))
+  const view = renderHook(() =>
+    useComposer({ skills, bots, ownBotId, isLoading, hasSourcesSelected, onSend, initialInput })
+  )
   const type = value => act(() => view.result.current.onChange({ target: { value } }))
   return { ...view, type, onSend }
 }
@@ -31,7 +39,7 @@ describe('useComposer', () => {
     type('  how do refunds work?  ')
     act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
 
-    expect(onSend).toHaveBeenCalledWith('how do refunds work?', [])
+    expect(onSend).toHaveBeenCalledWith('how do refunds work?', { skills: [], mentions: [] })
     expect(result.current.input).toBe('')
   })
 
@@ -78,7 +86,7 @@ describe('useComposer', () => {
 
     act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
 
-    expect(onSend).toHaveBeenCalledWith('why did that refund fail?', [])
+    expect(onSend).toHaveBeenCalledWith('why did that refund fail?', { skills: [], mentions: [] })
   })
 
   it('strips the command prefix and attaches the invoked skill', () => {
@@ -89,7 +97,7 @@ describe('useComposer', () => {
 
     act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
 
-    expect(onSend).toHaveBeenCalledWith('1024', [{ id: 2, name: 'trace-order' }])
+    expect(onSend).toHaveBeenCalledWith('1024', { skills: [{ id: 2, name: 'trace-order' }], mentions: [] })
   })
 
   it('refuses to send while loading, without sources, or with an empty message', () => {
@@ -179,7 +187,7 @@ describe('useComposer', () => {
 
     act(() => result.current.onKeyDown(keyEvent('Enter')))
 
-    expect(onSend).toHaveBeenCalledWith('plain question', [])
+    expect(onSend).toHaveBeenCalledWith('plain question', { skills: [], mentions: [] })
   })
 
   it('does not send on shift+Enter', () => {
@@ -262,6 +270,84 @@ describe('useComposer', () => {
     act(() => result.current.fill('Show a chart of signups'))
 
     expect(result.current.input).toBe('Show a chart of signups')
+  })
+
+  it('opens the mention menu with the other bots and sends the ones picked that are still in the message', () => {
+    const { result, type, onSend } = setup({ bots: BOTS })
+
+    type('Send this to @le')
+    expect(result.current.mentionMenu.isOpen).toBe(true)
+    expect(result.current.mentionMenu.bots).toEqual([LEGAL])
+
+    act(() => result.current.mentionMenu.onSelect(LEGAL))
+    expect(result.current.input).toBe('Send this to @Legal ')
+
+    type('Send this to @Legal now')
+    act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith('Send this to @Legal now', {
+      skills: [],
+      mentions: [{ botId: 4, name: 'Legal' }],
+    })
+    expect(result.current.input).toBe('')
+  })
+
+  it('lets the mention menu take Enter instead of sending', () => {
+    const { result, type, onSend } = setup({ bots: BOTS })
+    type('Ask @')
+
+    act(() => result.current.onKeyDown(keyEvent('ArrowDown')))
+    act(() => result.current.onKeyDown(keyEvent('Enter')))
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(result.current.input).toBe('Ask @Payments ')
+  })
+
+  it('does not offer the bot the chat belongs to', () => {
+    const { result, type } = setup({ bots: BOTS, ownBotId: 4 })
+
+    type('@')
+
+    expect(result.current.mentionMenu.bots).toEqual([PAYMENTS])
+  })
+
+  it('forgets the picked bots once the message is sent', () => {
+    const { result, type, onSend } = setup({ bots: BOTS })
+    type('@le')
+    act(() => result.current.mentionMenu.onSelect(LEGAL))
+    act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+    type('@Legal again')
+    act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+    expect(onSend).toHaveBeenLastCalledWith('@Legal again', { skills: [], mentions: [] })
+  })
+
+  it('forgets the picked bots when another conversation is displayed', () => {
+    const onSend = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ conversationKey }) =>
+        useComposer({ skills: [], bots: BOTS, hasSourcesSelected: true, onSend, conversationKey }),
+      { initialProps: { conversationKey: 'chat-1' } }
+    )
+    act(() => result.current.onChange({ target: { value: '@le' } }))
+    act(() => result.current.mentionMenu.onSelect(LEGAL))
+
+    rerender({ conversationKey: 'chat-2' })
+    act(() => result.current.onChange({ target: { value: '@Legal' } }))
+    act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+    expect(onSend).toHaveBeenCalledWith('@Legal', { skills: [], mentions: [] })
+  })
+
+  it('closes the mention menu on blur', () => {
+    const { result, type } = setup({ bots: BOTS })
+    type('@')
+
+    act(() => result.current.onBlur())
+
+    expect(result.current.mentionMenu.isOpen).toBe(false)
   })
 
   it('cannot send while an attachment is still uploading', () => {

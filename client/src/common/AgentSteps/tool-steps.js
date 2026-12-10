@@ -115,6 +115,7 @@ const TOOL_LABELS = {
   reply_hubspot_conversation: 'Replying on HubSpot conversation',
   post_slack_message: 'Posting to Slack',
   render_artifact: 'Writing artifact',
+  ask_bot: 'Asking another bot',
 }
 
 const FALLBACK_LABEL = 'Working'

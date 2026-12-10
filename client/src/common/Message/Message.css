@@ -68,7 +68,8 @@
   line-height: 1.25rem;
 }
 
-.message__routine {
+.message__routine,
+.message__request-label {
   display: flex;
   align-items: center;
   gap: var(--sp1);
@@ -78,6 +79,55 @@
   font-weight: 600;
   line-height: 1rem;
   color: var(--text-muted);
+}
+
+.message__request {
+  margin-bottom: var(--sp3);
+  padding-bottom: var(--sp3);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.message__bubble--assistant .message__request-label {
+  margin: 0 0 var(--sp1);
+}
+
+.message__bubble--assistant .message__request-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.message__request-text--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.message__request-toggle {
+  margin-top: var(--sp1);
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--link-color);
+  cursor: pointer;
+}
+
+.message__request-toggle:hover {
+  color: var(--link-hover);
+}
+
+.message__mention {
+  padding: 0 var(--sp1);
+  border-radius: var(--radius-sm);
+  background-color: rgba(var(--green-bright-rgb), 0.18);
+  font-weight: 600;
+  color: var(--green-bright);
 }
 
 .message__bubble--assistant:has(.chart-block, .mermaid-diagram, .csv-block) {

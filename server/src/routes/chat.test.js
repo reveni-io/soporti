@@ -49,6 +49,11 @@ vi.mock('../db/attachment-images.js', () => ({
 
 vi.mock('../db/bots.js', () => ({
   getBot: vi.fn(),
+  listBots: vi.fn(),
+}))
+
+vi.mock('../bots/bot-requests.js', () => ({
+  bindBotRequests: vi.fn(() => async () => ({ answer: 'done' })),
 }))
 
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
@@ -59,7 +64,8 @@ import { isConfigured } from '../llm/model.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
-import { getBot } from '../db/bots.js'
+import { getBot, listBots } from '../db/bots.js'
+import { bindBotRequests } from '../bots/bot-requests.js'
 import { withConversationLock } from '../sessions/conversation-lock.js'
 import { notifyUser } from '../push/notify.js'
 import { _countTrackedTurnsForTests } from '../sessions/turn-stops.js'
@@ -193,6 +199,26 @@ describe('POST /api/chat', () => {
       .map(line => JSON.parse(line.replace('data: ', '')))
   }
 
+  it('keeps the stream alive with a heartbeat while the agent works and stops it when the turn ends', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    run.mockImplementation(async () => {
+      vi.advanceTimersByTime(30_000)
+      return createStreamMock([{ type: 'raw_model_stream_event', data: { type: 'output_text_delta', delta: 'Done' } }])
+    })
+
+    try {
+      const res = await request(app)
+        .post('/')
+        .send({ message: 'ask @Legal', selectedSources: ['org/repo'] })
+
+      expect(res.text.match(/^: heartbeat$/gm)).toHaveLength(2)
+      expect(streamEvents(res).at(-1)).toEqual({ type: 'done' })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('resolves a web conversation for the request user', async () => {
     run.mockResolvedValue(createStreamMock([]))
 
@@ -248,6 +274,7 @@ describe('POST /api/chat', () => {
       bot: null,
       channel: 'chat',
       voice: false,
+      askBot: expect.any(Function),
     })
   })
 
@@ -390,6 +417,7 @@ describe('POST /api/chat', () => {
       bot: null,
       channel: 'chat',
       voice: false,
+      askBot: expect.any(Function),
     })
   })
 
@@ -423,6 +451,7 @@ describe('POST /api/chat', () => {
       bot: null,
       channel: 'chat',
       voice: false,
+      askBot: expect.any(Function),
     })
   })
 
@@ -693,6 +722,7 @@ describe('POST /api/chat', () => {
       bot: null,
       channel: 'chat',
       voice: false,
+      askBot: expect.any(Function),
     })
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
@@ -788,6 +818,7 @@ describe('POST /api/chat', () => {
       bot: null,
       channel: 'chat',
       voice: false,
+      askBot: expect.any(Function),
     })
   })
 
@@ -1357,6 +1388,103 @@ describe('POST /api/chat', () => {
       expect(run).not.toHaveBeenCalled()
       expect(conversationStore.saveTurn).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledWith('Failed to resume the bot conversation:', expect.any(Error))
+      consoleError.mockRestore()
+    })
+
+    it('lets the bot send requests to the other bots as itself', async () => {
+      await request(app).post('/').send({ message: 'send it to Legal', botId: 4, timezone: 'Europe/Madrid' })
+
+      expect(bindBotRequests).toHaveBeenCalledTimes(1)
+      expect(bindBotRequests).toHaveBeenCalledWith(conversationStore, {
+        userId: 1,
+        timezone: 'Europe/Madrid',
+        from: BOT,
+      })
+      expect(await createAgent.mock.calls[0][2].askBot({ botId: 5, message: 'Draft a reply.' })).toEqual({
+        answer: 'done',
+      })
+    })
+
+    it('never treats the bot of the chat as mentioned', async () => {
+      listBots.mockResolvedValue([BOT, { id: 5, name: 'Legal', description: 'Disputes.', profile: 'support' }])
+
+      await request(app)
+        .post('/')
+        .send({ message: '@Ticket triager and @Legal', botId: 4, mentionedBotIds: [4, 5] })
+
+      expect(run.mock.calls[0][1]).toBe(
+        '@Ticket triager and @Legal\n\n(Bots mentioned in this message: @Legal is bot 5.)'
+      )
+    })
+  })
+
+  describe('mentioning bots', () => {
+    const LEGAL = { id: 5, name: 'Legal', description: 'Answer the disputes.', profile: 'support' }
+    const OPS = { id: 6, name: 'Ops', description: 'Watch the alerts.', profile: 'tech' }
+
+    beforeEach(() => {
+      listBots.mockResolvedValue([LEGAL, OPS])
+      run.mockResolvedValue(createStreamMock([]))
+    })
+
+    it('lets the normal chat send requests to the bots as Soporti', async () => {
+      await request(app).post('/').send({ message: 'hello' })
+
+      expect(bindBotRequests).toHaveBeenCalledTimes(1)
+      expect(bindBotRequests).toHaveBeenCalledWith(conversationStore, { userId: 1, timezone: null, from: null })
+    })
+
+    it('tells the agent which bots the message mentions and keeps them in the user message', async () => {
+      await request(app)
+        .post('/')
+        .send({ message: 'send the summary to @Ops and @Legal', mentionedBotIds: [6, 5, 6, 99] })
+
+      expect(listBots).toHaveBeenCalledWith(1)
+      expect(run.mock.calls[0][1]).toBe(
+        'send the summary to @Ops and @Legal\n\n(Bots mentioned in this message: @Ops is bot 6, @Legal is bot 5.)'
+      )
+      expect(conversationStore.saveTurn.mock.calls[0][1].uiMessages[0]).toEqual({
+        role: 'user',
+        parts: [
+          { type: 'bot_mention', botId: 6, name: 'Ops' },
+          { type: 'bot_mention', botId: 5, name: 'Legal' },
+          { type: 'text', content: 'send the summary to @Ops and @Legal' },
+        ],
+      })
+    })
+
+    it.each([['5'], [[5, 0]], [[-1]], [[1.5]], [['6']]])(
+      'returns 400 when the mentions are not a list of bot ids (%j)',
+      async mentionedBotIds => {
+        const res = await request(app).post('/').send({ message: 'hello', mentionedBotIds })
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Invalid mentioned bot IDs.')
+        expect(listBots).not.toHaveBeenCalled()
+        expect(createAgent).not.toHaveBeenCalled()
+      }
+    )
+
+    it('answers without mentions when the request names none', async () => {
+      await request(app).post('/').send({ message: 'hello', mentionedBotIds: null })
+
+      expect(listBots).not.toHaveBeenCalled()
+      expect(run.mock.calls[0][1]).toBe('hello')
+    })
+
+    it('answers without the mentions when the bots cannot be loaded', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      listBots.mockRejectedValue(new Error('db down'))
+
+      await request(app)
+        .post('/')
+        .send({ message: 'ask @Legal', mentionedBotIds: [5] })
+
+      expect(run.mock.calls[0][1]).toBe('ask @Legal')
+      expect(conversationStore.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+        { type: 'text', content: 'ask @Legal' },
+      ])
+      expect(consoleError).toHaveBeenCalledWith('Failed to load the mentioned bots:', expect.any(Error))
       consoleError.mockRestore()
     })
   })

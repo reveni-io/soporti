@@ -123,6 +123,8 @@ describe('runSchedule', () => {
       unattended: true,
       timezone: 'Europe/Madrid',
       channel: 'bots',
+      askBot: null,
+      handlingRequest: null,
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Failed payments in the last 24h', {
       maxTurns: 42,
@@ -198,6 +200,8 @@ describe('runSchedule', () => {
       unattended: true,
       timezone: 'Europe/Madrid',
       channel: 'bots',
+      askBot: null,
+      handlingRequest: null,
     })
   })
 

@@ -49,6 +49,8 @@ describe('runUnattended', () => {
       timezone: 'Europe/Madrid',
       bot: { name: 'Ticket triager', description: 'Triage tickets.' },
       channel: 'bots',
+      askBot: null,
+      handlingRequest: null,
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -60,6 +62,16 @@ describe('runUnattended', () => {
     expect(withTrace).toHaveBeenCalledWith('Agent workflow', expect.any(Function), {
       metadata: { sessionId: 'bot-conversation', userId: '7', question: 'Review the new tickets.' },
     })
+  })
+
+  it('hands the agent the way to ask other bots and the request it handles', async () => {
+    const askBot = vi.fn()
+    const handlingRequest = { onRoutineChanged: vi.fn() }
+
+    await runUnattended({ ...TASK, askBot, handlingRequest }, { conversationId: 'bot-conversation' })
+
+    expect(createAgent).toHaveBeenCalledTimes(1)
+    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'tech', expect.objectContaining({ askBot, handlingRequest }))
   })
 
   it('runs a copy of the agent without write tools or subagents when a structured output is asked for', async () => {

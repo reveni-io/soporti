@@ -12,6 +12,7 @@ export default function RoutinesView({
   onLogout,
   view,
   bot,
+  bots,
   isBotLoading,
   drafts,
   isSidebarCollapsed,
@@ -44,6 +45,7 @@ export default function RoutinesView({
           token={token}
           onLogout={onLogout}
           bot={bot}
+          bots={bots}
           routine={selected}
           drafts={drafts}
           onChanged={reload}

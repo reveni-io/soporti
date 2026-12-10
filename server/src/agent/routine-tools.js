@@ -85,14 +85,20 @@ async function createRoutineFromInput(input, { scope, timezone, profile }) {
   return JSON.stringify(describeRoutine(routine))
 }
 
-async function updateRoutineFromInput(input, { scope, timezone }) {
-  const { error, value: updated } = await changeRoutine(input.id, scope, {
+async function updateRoutineFromInput(input, { scope, timezone, onRoutineChanged }) {
+  const {
+    error,
+    value: updated,
+    previous,
+  } = await changeRoutine(input.id, scope, {
     changes: input,
     timezone,
     paused: input.paused,
   })
   if (error) return errorResult(error)
   if (!updated) return notFound(input.id)
+
+  onRoutineChanged?.({ before: previous, after: updated })
 
   return JSON.stringify(describeRoutine(updated))
 }
@@ -118,51 +124,55 @@ export function buildCreateRoutineTool({ botId, userId, timezone, profile }) {
   })
 }
 
+function buildListRoutinesTool(scope) {
+  return defineTool({
+    name: 'list_routines',
+    description:
+      'List the routines of this bot with their id, title, instruction, schedule in words, whether they are paused, their next run, and when and how the last run went.',
+    parameters: z.object({}),
+    execute: async () => {
+      const routines = await listRoutines(scope)
+      return JSON.stringify(routines.map(describeListedRoutine))
+    },
+  })
+}
+
+function buildUpdateRoutineTool(scope, { timezone, onRoutineChanged = null }) {
+  return defineTool({
+    name: 'update_routine',
+    description:
+      "Change a routine, pause it or resume it. Every field left null keeps its current value, so pass only what changes. Times are in the user's time zone. Returns the routine with its schedule in words and its next run.",
+    parameters: z.object({
+      id: ROUTINE_ID_PARAM,
+      title: z.string().nullable().describe('New title, or null to keep it.'),
+      instruction: z
+        .string()
+        .nullable()
+        .describe('New instruction, self-contained like when creating it, or null to keep it.'),
+      frequency: z.enum(ROUTINE_FREQUENCIES).nullable().describe('New frequency, or null to keep it.'),
+      minute: z.number().int().nullable().describe('New minute of the hour, 0 to 59, or null to keep it.'),
+      hour: z.number().int().nullable().describe('New hour of the day, 0 to 23, or null to keep it.'),
+      weekday: z
+        .number()
+        .int()
+        .nullable()
+        .describe('New day of the week for weekly, 0 (Sunday) to 6 (Saturday), or null to keep it.'),
+      monthDay: z.number().int().nullable().describe('New day of the month for monthly, 1 to 28, or null to keep it.'),
+      date: z.string().nullable().describe('New day of a once routine as YYYY-MM-DD, or null to keep it.'),
+      paused: z.boolean().nullable().describe('True pauses the routine, false resumes it, null leaves it as it is.'),
+    }),
+    execute: async input => updateRoutineFromInput(input, { scope, timezone, onRoutineChanged }),
+  })
+}
+
 export function buildRoutineTools(context) {
   const { botId, userId, timezone } = context
   const scope = { botId, userId }
 
   return [
     buildCreateRoutineTool(context),
-    defineTool({
-      name: 'list_routines',
-      description:
-        'List the routines of this bot with their id, title, instruction, schedule in words, whether they are paused, their next run, and when and how the last run went.',
-      parameters: z.object({}),
-      execute: async () => {
-        const routines = await listRoutines(scope)
-        return JSON.stringify(routines.map(describeListedRoutine))
-      },
-    }),
-    defineTool({
-      name: 'update_routine',
-      description:
-        "Change a routine, pause it or resume it. Every field left null keeps its current value, so pass only what changes. Times are in the user's time zone. Returns the routine with its schedule in words and its next run.",
-      parameters: z.object({
-        id: ROUTINE_ID_PARAM,
-        title: z.string().nullable().describe('New title, or null to keep it.'),
-        instruction: z
-          .string()
-          .nullable()
-          .describe('New instruction, self-contained like when creating it, or null to keep it.'),
-        frequency: z.enum(ROUTINE_FREQUENCIES).nullable().describe('New frequency, or null to keep it.'),
-        minute: z.number().int().nullable().describe('New minute of the hour, 0 to 59, or null to keep it.'),
-        hour: z.number().int().nullable().describe('New hour of the day, 0 to 23, or null to keep it.'),
-        weekday: z
-          .number()
-          .int()
-          .nullable()
-          .describe('New day of the week for weekly, 0 (Sunday) to 6 (Saturday), or null to keep it.'),
-        monthDay: z
-          .number()
-          .int()
-          .nullable()
-          .describe('New day of the month for monthly, 1 to 28, or null to keep it.'),
-        date: z.string().nullable().describe('New day of a once routine as YYYY-MM-DD, or null to keep it.'),
-        paused: z.boolean().nullable().describe('True pauses the routine, false resumes it, null leaves it as it is.'),
-      }),
-      execute: async input => updateRoutineFromInput(input, { scope, timezone }),
-    }),
+    buildListRoutinesTool(scope),
+    buildUpdateRoutineTool(scope, { timezone }),
     defineTool({
       name: 'delete_routine',
       description: 'Delete a routine for good. Call list_routines first for its id.',
@@ -175,4 +185,10 @@ export function buildRoutineTools(context) {
       },
     }),
   ]
+}
+
+export function buildRequestRoutineTools({ botId, userId, onRoutineChanged }) {
+  const scope = { botId, userId }
+
+  return [buildListRoutinesTool(scope), buildUpdateRoutineTool(scope, { timezone: null, onRoutineChanged })]
 }

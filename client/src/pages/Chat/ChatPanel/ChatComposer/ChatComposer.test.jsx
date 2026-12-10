@@ -15,10 +15,12 @@ const BASE_PROPS = {
   menuOpen: false,
   matchingSkills: [],
   menuIndex: 0,
+  mentionMenu: { isOpen: false, bots: [], activeIndex: 0, onSelect: vi.fn() },
   onChange: vi.fn(),
   onKeyDown: vi.fn(),
   onSubmit: vi.fn(),
   onSelectSkill: vi.fn(),
+  onSelectionChange: vi.fn(),
   onBlur: vi.fn(),
   onScroll: vi.fn(),
   isLoading: false,
@@ -315,6 +317,22 @@ describe('ChatComposer', () => {
 
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     expect(screen.getByText('/trace-order')).toBeInTheDocument()
+  })
+
+  it('shows the bot mention menu only while it is open and hands over the picked bot', async () => {
+    const onSelect = vi.fn()
+    const legal = { id: 4, name: 'Legal', description: 'Answers the disputes', avatarSeed: 'legal' }
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <ChatComposer {...BASE_PROPS} mentionMenu={{ isOpen: false, bots: [legal], activeIndex: 0, onSelect }} />
+    )
+    expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
+
+    rerender(<ChatComposer {...BASE_PROPS} mentionMenu={{ isOpen: true, bots: [legal], activeIndex: 0, onSelect }} />)
+    await user.click(screen.getByRole('option', { name: /@Legal/ }))
+
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenCalledWith(legal)
   })
 
   it('shows the sources and profile in use and opens them', async () => {

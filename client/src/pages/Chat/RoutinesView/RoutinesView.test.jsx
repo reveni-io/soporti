@@ -7,6 +7,7 @@ import { useChatView } from '../hooks/useChatView/useChatView.js'
 import RoutinesView from './RoutinesView.jsx'
 
 const BOT = { id: 3, name: 'Ticket triager', avatarSeed: 'seed-3', avatarStyle: null, unreadCount: 0 }
+const LEGAL = { id: 4, name: 'Legal', avatarSeed: 'legal', avatarStyle: null, unreadCount: 0 }
 
 const SWEEP = {
   id: 9,
@@ -42,7 +43,7 @@ function Location() {
   return <span data-testid="location">{useLocation().pathname}</span>
 }
 
-function Harness({ bot = BOT, isBotLoading = false }) {
+function Harness({ bot = BOT, bots = [BOT], isBotLoading = false }) {
   const view = useChatView()
   const drafts = useScheduleDrafts()
 
@@ -52,6 +53,7 @@ function Harness({ bot = BOT, isBotLoading = false }) {
       onLogout={vi.fn()}
       view={view}
       bot={bot}
+      bots={bots}
       isBotLoading={isBotLoading}
       drafts={drafts}
       isSidebarCollapsed={false}
@@ -100,6 +102,21 @@ describe('RoutinesView', () => {
 
     expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Daily ticket sweep')
     expect(screen.queryByRole('heading', { name: 'Pick a routine' })).not.toBeInTheDocument()
+  })
+
+  it('offers the other bots of the user to mention in the instruction', async () => {
+    serveRoutines([SWEEP])
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines/9']}>
+        <Harness bots={[BOT, LEGAL]} />
+      </MemoryRouter>
+    )
+    await user.type(await screen.findByRole('textbox', { name: 'Instruction' }), ' @')
+
+    expect(screen.getByRole('listbox', { name: 'Bots to mention' })).toHaveTextContent('@Legal')
+    expect(screen.getByRole('listbox', { name: 'Bots to mention' })).not.toHaveTextContent('Ticket triager')
   })
 
   it('opens a routine from the list', async () => {

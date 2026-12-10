@@ -52,6 +52,37 @@ describe('QuestionField', () => {
     expect(screen.getByRole('button', { name: 'Open the question full screen' })).toBeInTheDocument()
   })
 
+  it('shows what it is given beside the field and lets the caller take a key before it', async () => {
+    const onKeyDown = vi.fn(event => {
+      if (event.key === 'Escape') event.preventDefault()
+    })
+    const onBlur = vi.fn()
+    render(
+      <QuestionField value="Ask @" onChange={vi.fn()} onKeyDown={onKeyDown} onBlur={onBlur}>
+        <p>Pick a bot</p>
+      </QuestionField>
+    )
+
+    expect(screen.getByText('Pick a bot')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open the question full screen' }))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Question' }))
+    await userEvent.keyboard('{Escape}')
+
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    expect(onKeyDown).toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }))
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exit full screen' }))
+    expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows nothing beside the field when it is given nothing', () => {
+    const { container } = render(<QuestionField value="" onChange={vi.fn()} />)
+
+    expect(container.querySelector('.question-field__popover')).not.toBeInTheDocument()
+  })
+
   it('takes its label and its limit from the props', () => {
     render(<QuestionField value="Check" onChange={vi.fn()} label="Instruction" maxLength={4000} />)
 
