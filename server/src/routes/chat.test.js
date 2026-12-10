@@ -1453,8 +1453,20 @@ describe('POST /api/chat', () => {
       })
     })
 
-    it.each([['5'], [[0, -1, 1.5, '6']]])('ignores mentions that are not bot ids (%j)', async mentionedBotIds => {
-      await request(app).post('/').send({ message: 'hello', mentionedBotIds })
+    it.each([['5'], [[5, 0]], [[-1]], [[1.5]], [['6']]])(
+      'returns 400 when the mentions are not a list of bot ids (%j)',
+      async mentionedBotIds => {
+        const res = await request(app).post('/').send({ message: 'hello', mentionedBotIds })
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Invalid mentioned bot IDs.')
+        expect(listBots).not.toHaveBeenCalled()
+        expect(createAgent).not.toHaveBeenCalled()
+      }
+    )
+
+    it('answers without mentions when the request names none', async () => {
+      await request(app).post('/').send({ message: 'hello', mentionedBotIds: null })
 
       expect(listBots).not.toHaveBeenCalled()
       expect(run.mock.calls[0][1]).toBe('hello')

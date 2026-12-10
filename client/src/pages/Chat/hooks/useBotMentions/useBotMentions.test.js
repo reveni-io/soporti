@@ -8,33 +8,30 @@ const PAYMENTS = { id: 2, name: 'Payments', avatarSeed: 'payments' }
 const RELEASES = { id: 3, name: 'Release notes', avatarSeed: 'releases' }
 const BOTS = [LEGAL, PAYMENTS, RELEASES]
 
-function setup({ bots = BOTS, ownBotId = null, initialValue = '' } = {}) {
-  const textareaRef = { current: null }
-  const view = renderHook(() => {
-    const [value, setValue] = useState(initialValue)
-    const mentions = useBotMentions({ bots, ownBotId, value, onChange: setValue, textareaRef })
+const DETACHED_TEXTAREA = { current: null }
 
-    return { value, setValue, mentions }
+function useMentionField({ bots, ownBotId = null, initialValue = '', textareaRef = DETACHED_TEXTAREA }) {
+  const [value, setValue] = useState(initialValue)
+  const mentions = useBotMentions({ bots, ownBotId, value, onChange: setValue, textareaRef })
+
+  return { value, setValue, mentions }
+}
+
+function type(result, text) {
+  act(() => {
+    result.current.setValue(text)
+    result.current.mentions.track(text)
+  })
+}
+
+function press(result, key) {
+  const event = { key, preventDefault: vi.fn() }
+  let handled
+  act(() => {
+    handled = result.current.mentions.onKeyDown(event)
   })
 
-  function type(text) {
-    act(() => {
-      view.result.current.setValue(text)
-      view.result.current.mentions.track(text)
-    })
-  }
-
-  function press(key) {
-    const event = { key, preventDefault: vi.fn() }
-    let handled
-    act(() => {
-      handled = view.result.current.mentions.onKeyDown(event)
-    })
-
-    return { handled, event }
-  }
-
-  return { ...view, type, press }
+  return { handled, event }
 }
 
 function candidateNames(result) {
@@ -43,60 +40,60 @@ function candidateNames(result) {
 
 describe('useBotMentions', () => {
   it('stays closed until the user types', () => {
-    const { result } = setup({ initialValue: '@' })
+    const { result } = renderHook(() => useMentionField({ bots: BOTS, initialValue: '@' }))
 
     expect(result.current.mentions.isOpen).toBe(false)
   })
 
   it('lists every bot on a bare @ at the start of the text or after a space', () => {
-    const { result, type } = setup()
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
 
-    type('@')
+    type(result, '@')
     expect(result.current.mentions.isOpen).toBe(true)
     expect(candidateNames(result)).toEqual(['Legal', 'Payments', 'Release notes'])
 
-    type('Send this to @')
+    type(result, 'Send this to @')
     expect(candidateNames(result)).toEqual(['Legal', 'Payments', 'Release notes'])
   })
 
   it('filters the bots by the name typed after the @, ignoring case', () => {
-    const { result, type } = setup()
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
 
-    type('Send this to @LE')
+    type(result, 'Send this to @LE')
 
     expect(candidateNames(result)).toEqual(['Legal', 'Release notes'])
   })
 
   it('does not open for an @ inside a word, like an email address', () => {
-    const { result, type } = setup()
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
 
-    type('Write to support@acme')
+    type(result, 'Write to support@acme')
 
     expect(result.current.mentions.isOpen).toBe(false)
   })
 
   it('stays closed when no bot matches or there are no other bots', () => {
-    const { result, type } = setup()
-    type('@zzz')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@zzz')
     expect(result.current.mentions.isOpen).toBe(false)
 
-    const lonely = setup({ bots: [LEGAL], ownBotId: 1 })
-    lonely.type('@')
+    const lonely = renderHook(() => useMentionField({ bots: [LEGAL], ownBotId: 1 }))
+    type(lonely.result, '@')
     expect(lonely.result.current.mentions.isOpen).toBe(false)
   })
 
   it('never lists the bot the text belongs to', () => {
-    const { result, type } = setup({ ownBotId: 1 })
+    const { result } = renderHook(() => useMentionField({ bots: BOTS, ownBotId: 1 }))
 
-    type('@')
+    type(result, '@')
 
     expect(candidateNames(result)).toEqual(['Payments', 'Release notes'])
   })
 
   it('replaces the typed name with the full mention and a space', () => {
-    const { result, type } = setup()
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
 
-    type('Send this to @leg')
+    type(result, 'Send this to @leg')
     act(() => result.current.mentions.select(LEGAL))
 
     expect(result.current.value).toBe('Send this to @Legal ')
@@ -104,8 +101,8 @@ describe('useBotMentions', () => {
   })
 
   it('replaces the whole typed name when the caret sits inside it', () => {
-    const { result, type } = setup()
-    type('Ask @Legxx please')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, 'Ask @Legxx please')
 
     act(() => result.current.mentions.onSelectionChange({ target: { selectionStart: 7 } }))
     act(() => result.current.mentions.select(LEGAL))
@@ -118,10 +115,7 @@ describe('useBotMentions', () => {
     textarea.value = 'Ask @Legal please'
     document.body.append(textarea)
     const textareaRef = { current: textarea }
-    const { result } = renderHook(() => {
-      const [value, setValue] = useState('Ask @Legal please')
-      return { value, mentions: useBotMentions({ bots: BOTS, value, onChange: setValue, textareaRef }) }
-    })
+    const { result } = renderHook(() => useMentionField({ bots: BOTS, initialValue: 'Ask @Legal please', textareaRef }))
 
     act(() => result.current.mentions.onSelectionChange({ target: { selectionStart: 10 } }))
     act(() => result.current.mentions.select(LEGAL))
@@ -132,17 +126,17 @@ describe('useBotMentions', () => {
   })
 
   it('walks the bots with the arrow keys, clamps at both ends and picks with Enter', () => {
-    const { result, type, press } = setup()
-    type('@')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@')
 
-    press('ArrowUp')
+    press(result, 'ArrowUp')
     expect(result.current.mentions.activeIndex).toBe(0)
-    press('ArrowDown')
-    press('ArrowDown')
-    press('ArrowDown')
+    press(result, 'ArrowDown')
+    press(result, 'ArrowDown')
+    press(result, 'ArrowDown')
     expect(result.current.mentions.activeIndex).toBe(2)
 
-    const { handled, event } = press('Enter')
+    const { handled, event } = press(result, 'Enter')
 
     expect(handled).toBe(true)
     expect(event.preventDefault).toHaveBeenCalledTimes(1)
@@ -150,28 +144,28 @@ describe('useBotMentions', () => {
   })
 
   it('picks the highlighted bot with Tab', () => {
-    const { result, type, press } = setup()
-    type('Ask @pay')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, 'Ask @pay')
 
-    press('Tab')
+    press(result, 'Tab')
 
     expect(result.current.value).toBe('Ask @Payments ')
   })
 
   it('closes with Escape and opens again on the next keystroke', () => {
-    const { result, type, press } = setup()
-    type('@')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@')
 
-    press('Escape')
+    press(result, 'Escape')
     expect(result.current.mentions.isOpen).toBe(false)
 
-    type('@l')
+    type(result, '@l')
     expect(result.current.mentions.isOpen).toBe(true)
   })
 
   it('closes when dismissed, for example on blur', () => {
-    const { result, type } = setup()
-    type('@')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@')
 
     act(() => result.current.mentions.dismiss())
 
@@ -179,10 +173,10 @@ describe('useBotMentions', () => {
   })
 
   it('leaves the keys alone while it is closed', () => {
-    const { result, type, press } = setup()
-    type('hello')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, 'hello')
 
-    const { handled, event } = press('Enter')
+    const { handled, event } = press(result, 'Enter')
 
     expect(handled).toBe(false)
     expect(event.preventDefault).not.toHaveBeenCalled()
@@ -190,18 +184,18 @@ describe('useBotMentions', () => {
   })
 
   it('leaves the keys it does not use to the field', () => {
-    const { type, press } = setup()
-    type('@')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@')
 
-    const { handled, event } = press('a')
+    const { handled, event } = press(result, 'a')
 
     expect(handled).toBe(false)
     expect(event.preventDefault).not.toHaveBeenCalled()
   })
 
   it('follows the caret when it moves away from the mention', () => {
-    const { result, type } = setup()
-    type('Ask @l')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, 'Ask @l')
     expect(result.current.mentions.isOpen).toBe(true)
 
     act(() => result.current.mentions.onSelectionChange({ target: { selectionStart: 2 } }))
@@ -210,10 +204,10 @@ describe('useBotMentions', () => {
   })
 
   it('reports only the picked bots whose mention is still in the text', () => {
-    const { result, type } = setup()
-    type('@leg')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@leg')
     act(() => result.current.mentions.select(LEGAL))
-    type('@Legal and @pay')
+    type(result, '@Legal and @pay')
     act(() => result.current.mentions.select(PAYMENTS))
 
     expect(result.current.mentions.mentionsIn('@Legal and @Payments please')).toEqual([
@@ -225,8 +219,8 @@ describe('useBotMentions', () => {
   })
 
   it('forgets the picked bots on reset', () => {
-    const { result, type } = setup()
-    type('@leg')
+    const { result } = renderHook(() => useMentionField({ bots: BOTS }))
+    type(result, '@leg')
     act(() => result.current.mentions.select(LEGAL))
 
     act(() => result.current.mentions.reset())

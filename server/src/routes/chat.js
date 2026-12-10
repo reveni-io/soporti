@@ -143,9 +143,10 @@ function parseBotId(value) {
 }
 
 function parseMentionedBotIds(value) {
-  const ids = Array.isArray(value) ? value.filter(isBotId) : []
+  if (value === undefined || value === null) return { value: [] }
+  if (!Array.isArray(value) || !value.every(isBotId)) return { error: 'Invalid mentioned bot IDs.' }
 
-  return [...new Set(ids)].slice(0, MAX_BOTS_PER_USER)
+  return { value: [...new Set(value)].slice(0, MAX_BOTS_PER_USER) }
 }
 
 function parseSkillIds(skillIds) {
@@ -180,6 +181,9 @@ function parseChatRequest(body) {
   const parsedRequestId = parseRequestId(body.requestId)
   if (parsedRequestId.error) return parsedRequestId
 
+  const parsedMentions = parseMentionedBotIds(body.mentionedBotIds)
+  if (parsedMentions.error) return parsedMentions
+
   return {
     value: {
       requestId: parsedRequestId.value,
@@ -191,7 +195,7 @@ function parseChatRequest(body) {
       attachments: parsedAttachments.value,
       timezone: parsedTimezone.value,
       botId: parsedBotId.value,
-      mentionedBotIds: parseMentionedBotIds(body.mentionedBotIds),
+      mentionedBotIds: parsedMentions.value,
       voice: body.voice === true,
     },
   }
