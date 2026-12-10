@@ -39,6 +39,7 @@ vi.mock('../shortcut/client.js', () => ({
   listIterations: vi.fn(),
   getIterationStories: vi.fn(),
   listEpics: vi.fn(),
+  getEpic: vi.fn(),
   listMembers: vi.fn(),
   listTeams: vi.fn(),
   getMyMember: vi.fn(),
@@ -228,6 +229,7 @@ const {
   listShortcutIterationsTool,
   getShortcutIterationStoriesTool,
   listShortcutEpicsTool,
+  getShortcutEpicTool,
   listShortcutMembersTool,
   searchNotionPagesTool,
   getNotionPageTool,
@@ -303,6 +305,7 @@ describe('tool definitions', () => {
     expect(listShortcutIterationsTool).toBeDefined()
     expect(getShortcutIterationStoriesTool).toBeDefined()
     expect(listShortcutEpicsTool).toBeDefined()
+    expect(getShortcutEpicTool).toBeDefined()
     expect(listShortcutMembersTool).toBeDefined()
   })
 
@@ -791,6 +794,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_iterations',
       'get_shortcut_iteration_stories',
       'list_shortcut_epics',
+      'get_shortcut_epic',
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
@@ -820,6 +824,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_iterations',
       'get_shortcut_iteration_stories',
       'list_shortcut_epics',
+      'get_shortcut_epic',
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
@@ -1005,6 +1010,7 @@ describe('buildAgentTools', () => {
       'list_shortcut_iterations',
       'get_shortcut_iteration_stories',
       'list_shortcut_epics',
+      'get_shortcut_epic',
       'list_shortcut_members',
       'get_sentry_issue',
       'search_sentry_issues',
@@ -1193,6 +1199,17 @@ describe('tool execute functions', () => {
 
     await listShortcutEpicsTool.execute({ status: 'in progress' })
     expect(shortcut.listEpics).toHaveBeenCalledWith({ status: 'in progress' })
+  })
+
+  it('getShortcutEpicTool.execute calls getEpic and returns JSON', async () => {
+    const shortcut = await import('../shortcut/client.js')
+    shortcut.getEpic.mockResolvedValue({ id: 28133, name: 'Refunds v2', description: 'Refund to the card.' })
+
+    const result = await getShortcutEpicTool.execute({ id: 28133 })
+
+    expect(JSON.parse(result)).toEqual({ id: 28133, name: 'Refunds v2', description: 'Refund to the card.' })
+    expect(shortcut.getEpic).toHaveBeenCalledTimes(1)
+    expect(shortcut.getEpic).toHaveBeenCalledWith(28133)
   })
 
   it('listShortcutMembersTool.execute calls listMembers and returns JSON', async () => {

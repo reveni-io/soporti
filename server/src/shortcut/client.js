@@ -360,6 +360,12 @@ export async function listEpics({ status } = {}) {
   }
 }
 
+export async function getEpic(id) {
+  const epic = await request('GET', `/epics/${id}`)
+
+  return { ...toEpic(epic), description: epic.description || '' }
+}
+
 export async function listMembers() {
   const members = await getMembers()
   const active = [...members.values()].filter(m => !m.disabled)

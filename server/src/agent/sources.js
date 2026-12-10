@@ -97,6 +97,7 @@ export const INTEGRATION_TOOL_NAMES = {
     'list_shortcut_iterations',
     'get_shortcut_iteration_stories',
     'list_shortcut_epics',
+    'get_shortcut_epic',
     'list_shortcut_members',
     ...INTEGRATION_WRITE_TOOL_NAMES.shortcut,
   ],
