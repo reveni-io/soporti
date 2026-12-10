@@ -278,14 +278,14 @@ describe('buildCreateRoutineTool', () => {
 
 describe('buildRequestRoutineTools', () => {
   it('lets the bot list and update its routines but not create or delete them', () => {
-    const tools = buildRequestRoutineTools({ ...SCOPE, timezone: 'Europe/Madrid', onRoutineChanged: vi.fn() })
+    const tools = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged: vi.fn() })
 
     expect(tools.map(candidate => candidate.name)).toEqual(['list_routines', 'update_routine'])
   })
 
   it('reports each change with the routine before and after it', async () => {
     const onRoutineChanged = vi.fn()
-    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, timezone: 'Europe/Madrid', onRoutineChanged })
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged })
 
     const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, hour: 9 }))
 
@@ -297,9 +297,20 @@ describe('buildRequestRoutineTools', () => {
     })
   })
 
+  it('keeps the time zone of the routine, whatever the zone of the bot that asked', async () => {
+    getRoutine.mockResolvedValue({ ...STORED_ROUTINE, timezone: 'America/Mexico_City' })
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged: vi.fn() })
+
+    const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, paused: true }))
+
+    expect(result).toMatchObject({ id: 9, schedule: 'every weekday at 17:00 (America/Mexico_City)' })
+    expect(updateRoutine).toHaveBeenCalledTimes(1)
+    expect(updateRoutine.mock.calls[0][2]).toMatchObject({ timezone: 'America/Mexico_City', hour: 17, paused: true })
+  })
+
   it('reports nothing when the update is refused', async () => {
     const onRoutineChanged = vi.fn()
-    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, timezone: 'Europe/Madrid', onRoutineChanged })
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged })
 
     const result = JSON.parse(await updateTool.execute({ ...UPDATE_NOTHING, id: 9, minute: 75 }))
 

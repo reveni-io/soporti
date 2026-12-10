@@ -52,6 +52,8 @@ const SAFE_INPUT_FIELDS = ['repo', 'path', 'query']
 const MAX_BOT_ID = 999_999_999
 const INTERNAL_ERROR_EVENT = { type: 'error', message: 'An internal error occurred.' }
 const ANSWER_READY_TITLE = 'Your answer is ready'
+const STREAM_HEARTBEAT_MS = 15_000
+const HEARTBEAT_COMMENT = ': heartbeat\n\n'
 
 const TOOL_START = '  →'
 const TOOL_DONE = '  ✓'
@@ -626,6 +628,16 @@ function openEventStream(res, conversationId) {
   sendEvent(res, { type: 'session_id', sessionId: conversationId })
 }
 
+async function withHeartbeat(res, task) {
+  const heartbeat = setInterval(() => res.write(HEARTBEAT_COMMENT), STREAM_HEARTBEAT_MS)
+
+  try {
+    return await task()
+  } finally {
+    clearInterval(heartbeat)
+  }
+}
+
 async function answerChat(conversationStore, { req, res, parsedRequest, turnKey }) {
   const sender = { apiKey: Boolean(req.apiKey), turnStartedAt: new Date() }
   const hasClientLeft = watchClientDisconnect(res)
@@ -673,8 +685,10 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
     turnKey,
     sender,
   }
-  await inConversation(conversationStore, { bot, userId, resolved, res }, conversation => {
-    return runChatTurn(turnContext, conversation)
+  await withHeartbeat(res, () => {
+    return inConversation(conversationStore, { bot, userId, resolved, res }, conversation => {
+      return runChatTurn(turnContext, conversation)
+    })
   })
 
   sendEvent(res, { type: 'done' })

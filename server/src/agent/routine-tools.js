@@ -187,8 +187,8 @@ export function buildRoutineTools(context) {
   ]
 }
 
-export function buildRequestRoutineTools({ botId, userId, timezone, onRoutineChanged }) {
+export function buildRequestRoutineTools({ botId, userId, onRoutineChanged }) {
   const scope = { botId, userId }
 
-  return [buildListRoutinesTool(scope), buildUpdateRoutineTool(scope, { timezone, onRoutineChanged })]
+  return [buildListRoutinesTool(scope), buildUpdateRoutineTool(scope, { timezone: null, onRoutineChanged })]
 }

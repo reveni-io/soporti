@@ -1506,6 +1506,21 @@ describe('createAgent for a bot', () => {
     expect(buildAgentTools.mock.calls[0][2].otherBots).toEqual([])
   })
 
+  it('still answers, without the other bots, when they cannot be listed', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    listBots.mockRejectedValue(new Error('db down'))
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn() })
+
+    expect(agent.instructions).not.toContain("## The user's bots")
+    expect(buildAgentTools.mock.calls[0][2].otherBots).toEqual([])
+    expect(consoleError).toHaveBeenCalledWith(
+      '[bots] Failed to list the bots that can take a request:',
+      expect.any(Error)
+    )
+    consoleError.mockRestore()
+  })
+
   it('does not look the bots up when it cannot send requests', async () => {
     const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, unattended: true })
 

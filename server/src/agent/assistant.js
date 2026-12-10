@@ -68,9 +68,14 @@ async function loadBotMemories(memoryBotId, userId) {
 async function loadOtherBots(askBot, { userId, bot }) {
   if (!askBot || !userId) return []
 
-  const bots = await listBots(userId)
+  try {
+    const bots = await listBots(userId)
 
-  return bots.filter(candidate => candidate.id !== bot?.id)
+    return bots.filter(candidate => candidate.id !== bot?.id)
+  } catch (err) {
+    console.error('[bots] Failed to list the bots that can take a request:', err)
+    return []
+  }
 }
 
 function composeBotPrompt(bot, { canManageRoutines, memories, zone }) {

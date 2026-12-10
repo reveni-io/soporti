@@ -199,6 +199,26 @@ describe('POST /api/chat', () => {
       .map(line => JSON.parse(line.replace('data: ', '')))
   }
 
+  it('keeps the stream alive with a heartbeat while the agent works and stops it when the turn ends', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    run.mockImplementation(async () => {
+      vi.advanceTimersByTime(30_000)
+      return createStreamMock([{ type: 'raw_model_stream_event', data: { type: 'output_text_delta', delta: 'Done' } }])
+    })
+
+    try {
+      const res = await request(app)
+        .post('/')
+        .send({ message: 'ask @Legal', selectedSources: ['org/repo'] })
+
+      expect(res.text.match(/^: heartbeat$/gm)).toHaveLength(2)
+      expect(streamEvents(res).at(-1)).toEqual({ type: 'done' })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('resolves a web conversation for the request user', async () => {
     run.mockResolvedValue(createStreamMock([]))
 

@@ -1862,7 +1862,6 @@ function buildBotRoutineTools(context) {
   return buildRequestRoutineTools({
     botId: context.memoryBotId,
     userId: context.userId,
-    timezone: context.timezone,
     onRoutineChanged: context.onRoutineChanged,
   })
 }
