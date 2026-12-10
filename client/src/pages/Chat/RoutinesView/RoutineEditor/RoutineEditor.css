@@ -63,3 +63,9 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 768px) {
+  .routine-editor .editor-topbar__actions {
+    justify-content: space-between;
+  }
+}
