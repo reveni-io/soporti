@@ -33,6 +33,7 @@ import {
   gitDiffAt,
   pageLines,
 } from './operations.js'
+import { MAX_PAGE_CHARS } from '../constants.js'
 
 afterEach(() => {
   realpath.mockImplementation(async path => path)
@@ -190,6 +191,19 @@ describe('getFileContents', () => {
     expect(result.truncated).toBe(true)
     expect(result.nextOffset).toBe(300)
     expect(result.hint).toMatch(/2500 lines/)
+  })
+
+  it('reads a minified file a capped page at a time instead of whole', async () => {
+    readFile.mockResolvedValue(`{"data":${'x'.repeat(3_000_000)}}\n`)
+
+    const result = await getFileContents('owner/repo', 'schema.json', { limit: 50 })
+
+    expect(result.content.length).toBeLessThanOrEqual(MAX_PAGE_CHARS)
+    expect(result.content.startsWith('{"data":xxx')).toBe(true)
+    expect(result.content.endsWith(' … [line cut: 3,000,009 characters]')).toBe(true)
+    expect(result.lineCount).toBe(1)
+    expect(result.totalLines).toBe(2)
+    expect(result.nextOffset).toBe(1)
   })
 
   it('centers the window on centerLine using contextLines on each side', async () => {
@@ -789,6 +803,44 @@ describe('pageLines', () => {
     const page = pageLines(['a', 'b'], { offset: 0, limit: 10 }, 'Diff')
 
     expect(page).toEqual({ content: 'a\nb', offset: 0, lineCount: 2, totalLines: 2, truncated: false })
+  })
+
+  it('stops a page before the line that would take it past the character cap, and says so', () => {
+    const line = 'x'.repeat(MAX_PAGE_CHARS / 4)
+    const lines = Array.from({ length: 10 }, () => line)
+
+    const page = pageLines(lines, { offset: 0, limit: 10 }, 'Diff')
+
+    expect(page.lineCount).toBe(3)
+    expect(page.content).toBe([line, line, line].join('\n'))
+    expect(page.truncated).toBe(true)
+    expect(page.nextOffset).toBe(3)
+    expect(page.hint).toBe(
+      'Diff has 10 lines; 3 returned starting at line 1, the most that fit in 100,000 characters. Call again with offset=3 to read more.'
+    )
+  })
+
+  it('returns a line longer than the cap cut and marked, counted as read, so the next page moves past it', () => {
+    const lines = ['{', `"schema":${'x'.repeat(4_500_000)}`, '}']
+
+    const page = pageLines(lines, { offset: 1, limit: 50 }, 'File')
+
+    expect(page.content.length).toBeLessThanOrEqual(MAX_PAGE_CHARS)
+    expect(page.content.startsWith('"schema":xxx')).toBe(true)
+    expect(page.content.endsWith(' … [line cut: 4,500,009 characters]')).toBe(true)
+    expect(page.lineCount).toBe(1)
+    expect(page.nextOffset).toBe(2)
+    expect(page.hint).toBe(
+      'Line 2 is 4,500,009 characters long, more than the 100,000 a page holds: only its beginning is returned, up to the "[line cut]" marker, and the rest of that line cannot be read. Call again with offset=2 to read more.'
+    )
+  })
+
+  it('explains a cut line on the last page too', () => {
+    const page = pageLines(['x'.repeat(MAX_PAGE_CHARS * 2)], { offset: 0, limit: 5 }, 'Diff')
+
+    expect(page.truncated).toBe(false)
+    expect(page.nextOffset).toBeUndefined()
+    expect(page.hint).toMatch(/^Line 1 is 200,000 characters long.*cannot be read\.$/)
   })
 })
 

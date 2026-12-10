@@ -28,6 +28,7 @@ const WHITESPACE = /\s+/
 const LEADING_SLASH = /^\//
 const LINGUIST_GENERATED = /^linguist-generated(=true)?$/
 const DEFAULT_GENERATED_MATCHERS = GENERATED_PATTERNS.map(pattern => globToRegExp(pattern, { isAnchored: false }))
+const MAX_SOURCE_LINE_CHARS = 10_000
 
 export function commentableRanges(files) {
   const result = new Map()
@@ -98,10 +99,20 @@ export function classifyFiles(files, { emptyFilenames, isGenerated }) {
     .map(file => ({ ...file, generated: isGenerated(file.filename), empty: emptyFilenames.has(file.filename) }))
 }
 
+export function flagMinifiedFiles(files) {
+  return files.map(file => (isMinifiedPatch(file.patch) ? { ...file, generated: true } : file))
+}
+
 export function findUnreviewedFiles(files, reviewedPaths) {
   return files
     .filter(file => !file.generated && !file.empty && !reviewedPaths.has(file.filename))
     .map(file => file.filename)
+}
+
+function isMinifiedPatch(patch) {
+  if (typeof patch !== 'string') return false
+
+  return patch.split('\n').some(line => line.length > MAX_SOURCE_LINE_CHARS)
 }
 
 function hunkRanges(patch) {

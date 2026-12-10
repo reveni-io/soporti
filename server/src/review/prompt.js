@@ -15,7 +15,7 @@ The server has already loaded the pull request, and the user message starts with
 
 Your role, its rules and your task come last, after all of this.
 
-Diffs that are not in the message are listed under "Not inlined": read them with get_file_diff, several files in the same turn whenever you can. A file counts as reviewed once its diff was inlined or get_file_diff returned all of it (follow nextOffset when it is paged); a file no agent read is reported as not reviewed and keeps the PR from being approved. Files marked \`generated\` (lockfiles, minified bundles, snapshots, generated metadata) are not inlined and not required; open one only when it matters, for example to check that a lockfile change matches its manifest. Standards documents that are missing or truncated, and stories that could not be loaded, say so: read them with get_file_contents, or with get_shortcut_story when you have it.`
+Diffs that are not in the message are listed under "Not inlined": read them with get_file_diff, several files in the same turn whenever you can. A file counts as reviewed once its diff was inlined or get_file_diff returned all of it (follow nextOffset when it is paged); a file no agent read is reported as not reviewed and keeps the PR from being approved. Files marked \`generated\` (lockfiles, minified bundles and data files, snapshots, generated metadata) are not inlined and not required; open one only when it matters, for example to check that a lockfile change matches its manifest. Standards documents that are missing or truncated, and stories that could not be loaded, say so: read them with get_file_contents, or with get_shortcut_story when you have it.`
 
 const TOOLS_SECTION = `## Tools
 

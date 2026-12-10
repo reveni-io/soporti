@@ -11,7 +11,13 @@ import {
   createIssueReaction,
   deleteIssueReaction,
 } from '../github/client.js'
-import { partitionFindings, buildGeneratedMatcher, classifyFiles, findUnreviewedFiles } from './diff.js'
+import {
+  partitionFindings,
+  buildGeneratedMatcher,
+  classifyFiles,
+  findUnreviewedFiles,
+  flagMinifiedFiles,
+} from './diff.js'
 import { buildSharedContext } from './context.js'
 import { buildReviewToolkit } from './agent.js'
 import { runReviewTeam } from './team.js'
@@ -94,7 +100,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       },
       logger
     )
-    const changedFiles = await loadLocalPatches(classifiedFiles, { rootPath, diffBaseSha }, logger)
+    const changedFiles = flagMinifiedFiles(await loadLocalPatches(classifiedFiles, { rootPath, diffBaseSha }, logger))
 
     const reviewedTrigger = { ...current, headSha: reviewedSha }
     const scope = {

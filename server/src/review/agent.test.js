@@ -112,6 +112,7 @@ function resolvedModel(modelSettings, finalAnswerModelSettings = { ...modelSetti
 
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { buildReviewInstructions } = await import('./prompt.js')
+const { MAX_PAGE_CHARS } = await import('../constants.js')
 const { buildRepoTools, buildDataTools, buildDiffTools, buildReviewToolkit, runReviewAgent } =
   await import('./agent.js')
 
@@ -750,6 +751,28 @@ describe('buildDiffTools', () => {
     const middle = await readDiff(diffTools, { path: 'src/big.js', offset: first.nextOffset })
     expect(middle.content.split('\n')[0]).toBe('1000 +line 999')
     expect(diffTools.reviewedPaths).toEqual(new Set(['src/big.js']))
+  })
+
+  it('serves a diff of multi-megabyte minified lines a capped page at a time, whatever the limit', async () => {
+    const minified = `{"data":{"__schema":${'x'.repeat(2_000_000)}}}`
+    mockGitDiffAt.mockResolvedValue(`@@ -0,0 +1,2 @@\n+${minified}\n+${minified}`)
+    const diffTools = buildDiffTools({
+      files: [{ filename: 'tests/shopify_schema.json', additions: 2, deletions: 0 }],
+      rootPath: '/tmp/wt-pr-7',
+      diffBaseSha: 'base1234',
+    })
+
+    const pages = []
+    for (let offset = 0; offset !== undefined; offset = pages.at(-1).nextOffset) {
+      pages.push(await readDiff(diffTools, { path: 'tests/shopify_schema.json', offset, limit: 50 }))
+    }
+
+    expect(pages.map(page => page.lineCount)).toEqual([1, 1, 1])
+    expect(pages.every(page => page.content.length <= MAX_PAGE_CHARS)).toBe(true)
+    expect(pages[1].content.startsWith('1 +{"data":{"__schema":xxx')).toBe(true)
+    expect(pages[1].content.endsWith(' … [line cut: 2,000,025 characters]')).toBe(true)
+    expect(pages[1].hint).toMatch(/^Line 2 is 2,000,025 characters long/)
+    expect(diffTools.reviewedPaths).toEqual(new Set(['tests/shopify_schema.json']))
   })
 
   it('bounds the page size to the file read limit', () => {
