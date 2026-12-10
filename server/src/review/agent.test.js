@@ -404,6 +404,7 @@ describe('buildDataTools', () => {
 
     expect(toolNames(await buildDataTools())).toEqual([
       'get_shortcut_story',
+      'get_shortcut_epic',
       'search_shortcut_stories',
       'get_sentry_issue',
       'search_sentry_issues',

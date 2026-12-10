@@ -351,6 +351,19 @@ export const listShortcutEpicsTool = defineTool({
   },
 })
 
+export const getShortcutEpicTool = defineTool({
+  name: 'get_shortcut_epic',
+  description:
+    'Get a Shortcut epic by its numeric ID: name, description, status, deadline, story counts per state and link. Stories and epics share one ID sequence, so an "sc-1234" that get_shortcut_story cannot find may be an epic. To list the stories in it, call search_shortcut_stories with epic:"<its name>".',
+  parameters: z.object({
+    id: z.number().describe('Numeric epic ID (e.g. 1234). If the user says "sc-1234", use 1234.'),
+  }),
+  execute: async input => {
+    const epic = await shortcut.getEpic(input.id)
+    return JSON.stringify(epic)
+  },
+})
+
 export const listShortcutMembersTool = defineTool({
   name: 'list_shortcut_members',
   description:
@@ -1762,6 +1775,7 @@ const SHORTCUT_TOOLS = [
   listShortcutIterationsTool,
   getShortcutIterationStoriesTool,
   listShortcutEpicsTool,
+  getShortcutEpicTool,
   listShortcutMembersTool,
 ]
 const SENTRY_TOOLS = [getSentryIssueTool, searchSentryIssuesTool, listSentryAlertsTool]

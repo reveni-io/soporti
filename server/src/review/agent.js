@@ -23,6 +23,7 @@ import * as postgres from '../postgres/client.js'
 import * as betterstack from '../betterstack/client.js'
 import {
   getShortcutStoryTool,
+  getShortcutEpicTool,
   searchShortcutStoriesTool,
   getSentryIssueTool,
   searchSentryIssuesTool,
@@ -283,7 +284,7 @@ export async function buildDataTools() {
     betterstack.isConfigured(),
   ])
   return [
-    ...(shortcutConfigured ? [getShortcutStoryTool, searchShortcutStoriesTool] : []),
+    ...(shortcutConfigured ? [getShortcutStoryTool, getShortcutEpicTool, searchShortcutStoriesTool] : []),
     ...(sentryConfigured ? [getSentryIssueTool, searchSentryIssuesTool] : []),
     ...(postgresConfigured ? POSTGRES_TOOLS : []),
     ...(betterstackConfigured ? BETTERSTACK_TOOLS : []),

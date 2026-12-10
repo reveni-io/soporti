@@ -20,6 +20,7 @@ const TOOL_LABELS = {
   list_shortcut_iterations: 'Listing iterations',
   get_shortcut_iteration_stories: 'Reading iteration stories',
   list_shortcut_epics: 'Listing epics',
+  get_shortcut_epic: 'Reading Shortcut epic',
   list_shortcut_members: 'Listing Shortcut members',
   list_shortcut_teams: 'Listing Shortcut teams',
   get_my_shortcut_member: 'Checking your Shortcut member',

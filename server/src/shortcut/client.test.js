@@ -22,6 +22,7 @@ const {
   listIterations,
   getIterationStories,
   listEpics,
+  getEpic,
   listMembers,
   listTeams,
   getMyMember,
@@ -571,6 +572,53 @@ describe('listEpics', () => {
     const result = await listEpics()
 
     expect(result).toMatchObject({ total: 51, returned: 50, truncated: true })
+  })
+})
+
+describe('getEpic', () => {
+  it('returns the epic with its description, status and story counts', async () => {
+    mockApi([
+      [
+        '/epics/28133',
+        {
+          id: 28133,
+          name: 'Refunds v2',
+          description: 'Refund to the original payment method.',
+          started: true,
+          deadline: '2026-12-31',
+          stats: { num_stories_unstarted: 2, num_stories_started: 1, num_stories_done: 4 },
+          app_url: 'https://app.shortcut.com/reveni/epic/28133',
+        },
+      ],
+    ])
+
+    const epic = await getEpic(28133)
+
+    expect(epic).toEqual({
+      id: 28133,
+      name: 'Refunds v2',
+      status: 'in progress',
+      deadline: '2026-12-31',
+      stories: { unstarted: 2, started: 1, done: 4 },
+      app_url: 'https://app.shortcut.com/reveni/epic/28133',
+      description: 'Refund to the original payment method.',
+    })
+    expect(requestedPaths()).toEqual(['/epics/28133'])
+  })
+
+  it('returns an empty description when the epic has none', async () => {
+    mockApi([['/epics/12', { id: 12, name: 'Alerts', stats: {} }]])
+
+    const epic = await getEpic(12)
+
+    expect(epic.description).toBe('')
+    expect(epic.status).toBe('to do')
+  })
+
+  it('throws on API error', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({}), text: async () => 'Not found' })
+
+    await expect(getEpic(9999)).rejects.toThrow('Shortcut API GET /epics/9999 failed (404): Not found')
   })
 })
 

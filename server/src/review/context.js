@@ -34,7 +34,10 @@ const MODIFIED_STANDARD_MARKER = ' (modified by this PR)'
 const LINKED_STANDARD_TRUNCATED_NOTE = 'This document is truncated.'
 const NO_SPEC =
   '## Spec\n\nNo story reference was detected in the branch name, title or description, so there is no spec to check this PR against.'
-const SPEC_INTRO = 'The Shortcut stories this PR references. They are the spec the spec pass checks this PR against.'
+const SPEC_INTRO =
+  'The Shortcut stories and epics this PR references. They are the spec the spec pass checks this PR against.'
+const EPIC_NOTE =
+  'This is an epic: it spans several stories, so a PR usually delivers only part of it. Check what this PR delivers against it, and do not report the rest of the epic as missing.'
 const FULL_DIFF_FALLBACKS = {
   diverged: 'That commit is no longer in this branch (force-push or rebase).',
   unavailable: 'The changes since that commit could not be loaded.',
@@ -181,23 +184,39 @@ function renderSpec({ configured, stories }) {
     return `## Spec\n\nThis PR references ${references}, but Shortcut is not configured, so the stories cannot be read and there is no spec to check this PR against.`
   }
 
-  return ['## Spec', SPEC_INTRO, ...stories.map(renderStory)].join('\n\n')
+  return ['## Spec', SPEC_INTRO, ...stories.map(renderSpecEntry)].join('\n\n')
 }
 
-function renderStory({ id, story }) {
-  if (!story) {
-    return `### sc-${id}\n\nThis story could not be loaded: fetch it with get_shortcut_story (id: ${id}) and use it as the spec.`
-  }
+function renderSpecEntry({ id, story, epic }) {
+  if (epic) return renderEpic(id, epic)
+  if (story) return renderStory(id, story)
 
-  const text = storyText(story)
-  const parts = [
-    `### sc-${id} — ${inline(story.name)}`,
-    `Type: ${inline(story.story_type)} · State: ${inline(story.state ?? 'unknown')}`,
-    fenced(text.slice(0, MAX_STORY_CHARS)),
-  ]
-  if (text.length > MAX_STORY_CHARS) {
-    parts.push(`This story is truncated: fetch all of it with get_shortcut_story (id: ${id}).`)
-  }
+  return `### sc-${id}\n\nThis story or epic could not be loaded: fetch it with get_shortcut_story or get_shortcut_epic (id: ${id}) and use it as the spec.`
+}
+
+function renderStory(id, story) {
+  return renderSpecText({
+    id,
+    name: story.name,
+    meta: `Type: ${inline(story.story_type)} · State: ${inline(story.state ?? 'unknown')}`,
+    text: storyText(story),
+    truncatedNote: `This story is truncated: fetch all of it with get_shortcut_story (id: ${id}).`,
+  })
+}
+
+function renderEpic(id, epic) {
+  return renderSpecText({
+    id,
+    name: epic.name,
+    meta: `Epic · Status: ${inline(epic.status)}\n\n${EPIC_NOTE}`,
+    text: epic.description || NO_DESCRIPTION,
+    truncatedNote: `This epic is truncated: fetch all of it with get_shortcut_epic (id: ${id}).`,
+  })
+}
+
+function renderSpecText({ id, name, meta, text, truncatedNote }) {
+  const parts = [`### sc-${id} — ${inline(name)}`, meta, fenced(text.slice(0, MAX_STORY_CHARS))]
+  if (text.length > MAX_STORY_CHARS) parts.push(truncatedNote)
 
   return parts.join('\n\n')
 }
