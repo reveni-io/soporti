@@ -1240,6 +1240,26 @@ describe('Chat', () => {
       expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument()
     })
 
+    it('keeps the unread reports of a bot unread when its memory page is opened straight from its address', async () => {
+      serveBots([{ ...TRIAGER, unreadCount: 2 }])
+      const state = chatState()
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(state)
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Memory' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByTestId('has-unread-bots')).toHaveTextContent('true'))
+      expect(state.openBot).not.toHaveBeenCalled()
+      expect(
+        global.fetch.mock.calls.some(([url, options]) => url === '/api/bots/3/read' && options.method === 'POST')
+      ).toBe(false)
+    })
+
     it('says the bot is not found on the memory page of a bot that does not exist', async () => {
       serveBots([TRIAGER])
       useAuth.mockReturnValue(SIGNED_IN)
