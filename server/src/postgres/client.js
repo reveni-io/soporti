@@ -17,6 +17,7 @@ const STATEMENT_TIMEOUT_HINT =
 const SYSTEM_SCHEMAS = ['information_schema', 'pg_catalog', 'pg_toast']
 const MAX_SUGGESTED_TABLES = 5
 const IDENTIFIER_RE = /[a-z_][a-z0-9_$]*/g
+const TRAILING_LIMIT_RE = /\bLIMIT\s+(\d+)(\s+OFFSET\s+\d+)?\s*;*\s*$/i
 const BEGIN_READ_ONLY = 'BEGIN READ ONLY'
 const ROLLBACK = 'ROLLBACK'
 const EXTENDED_QUERY_MODE = 'extended'
@@ -467,10 +468,28 @@ async function runGuardedQuery(
   }
 }
 
-export async function runQuery(database, sql) {
-  const { rows, fields, truncated } = await runGuardedQuery(sql, { connect: () => poolNamed(database) })
+function widenOwnLimit(sql) {
+  const trimmed = sql.trim()
+  const match = trimmed.match(TRAILING_LIMIT_RE)
+  if (!match) return { sql, ownLimit: null }
 
-  return { columns: fields.map(f => f.name), rows, rowCount: rows.length, truncated }
+  const ownLimit = Number(match[1])
+
+  return { sql: trimmed.replace(TRAILING_LIMIT_RE, `LIMIT ${ownLimit + 1}${match[2] ?? ''}`), ownLimit }
+}
+
+export async function runQuery(database, sql) {
+  const { sql: widened, ownLimit } = widenOwnLimit(sql)
+  const result = await runGuardedQuery(widened, { connect: () => poolNamed(database) })
+  const isCutByOwnLimit = ownLimit !== null && result.rows.length > ownLimit
+  const rows = isCutByOwnLimit ? result.rows.slice(0, ownLimit) : result.rows
+
+  return {
+    columns: result.fields.map(f => f.name),
+    rows,
+    rowCount: rows.length,
+    truncated: result.truncated || isCutByOwnLimit,
+  }
 }
 
 export async function runTypedQuery(connectionId, sql, { maxRows, timeoutMs }) {
