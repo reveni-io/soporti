@@ -398,7 +398,7 @@ export async function readChannelHistory(
   const data = await readSlack('conversations.history', {
     channel: target.id,
     oldest: toSlackTs(timeMin),
-    latest: toSlackTs(timeMax),
+    latest: toSlackTs(timeMax ?? new Date().toISOString()),
     limit: String(limit),
     cursor,
   })

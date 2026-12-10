@@ -313,6 +313,40 @@ describe('readChannelHistory', () => {
     expect(callsTo('users.info')).toEqual([{ user: 'U0000000001' }])
   })
 
+  it('reads up to now when only timeMin is given, so the newest messages come first and pages go back in time', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-10T09:00:00Z'))
+    routeSlack({
+      'conversations.info': { channel: publicChannel('C0000000001', 'support') },
+      'conversations.history': params => ({
+        messages: [],
+        has_more: !params.cursor,
+        response_metadata: { next_cursor: params.cursor ? '' : 'older' },
+      }),
+      'auth.test': { url: 'https://acme.slack.com/' },
+    })
+
+    const firstPage = await readChannelHistory('C0000000001', { timeMin: '2026-12-03T00:00:00.000Z', limit: 200 })
+    const nextPage = await readChannelHistory('C0000000001', {
+      timeMin: '2026-12-03T00:00:00.000Z',
+      limit: 200,
+      cursor: firstPage.nextCursor,
+    })
+
+    expect(firstPage).toMatchObject({ hasMore: true, nextCursor: 'older' })
+    expect(nextPage).toMatchObject({ hasMore: false, nextCursor: null })
+    expect(callsTo('conversations.history')).toEqual([
+      { channel: 'C0000000001', oldest: '1796256000.000000', latest: '1796893200.000000', limit: '200', cursor: null },
+      {
+        channel: 'C0000000001',
+        oldest: '1796256000.000000',
+        latest: '1796893200.000000',
+        limit: '200',
+        cursor: 'older',
+      },
+    ])
+  })
+
   it('reads a channel given by id or by mention without listing the channels', async () => {
     routeSlack({
       'conversations.info': params => ({ channel: publicChannel(params.channel, 'support') }),
