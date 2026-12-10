@@ -14,7 +14,11 @@ function describeToolError(definition, error) {
 }
 
 export function defineTool(options) {
-  const definition = tool({ errorFunction: (_context, error) => describeToolError(definition, error), ...options })
+  const definition = tool({
+    errorFunction: (_context, error) => describeToolError(definition, error),
+    ...options,
+    parameters: options.parameters.strict(),
+  })
 
   return definition
 }

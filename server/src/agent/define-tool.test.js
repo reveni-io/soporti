@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
 
@@ -31,6 +31,58 @@ describe('defineTool', () => {
       `The arguments do not match the parameters of query_database, so it did not run. Call it again with exactly the parameter names, types and limits of this schema: ${JSON.stringify(query.parameters)}`
     )
     expect(output).toContain('"required":["database","sql"]')
+  })
+
+  it('refuses an unknown argument instead of running with the defaults', async () => {
+    const execute = vi.fn().mockResolvedValue('page 1')
+    const search = defineTool({
+      name: 'search_gmail_messages',
+      description: 'Searches mail.',
+      parameters: z.object({
+        query: z.string(),
+        maxResults: z.number().int().min(1).max(25).default(10),
+        cursor: z.string().nullable().default(null),
+      }),
+      execute,
+    })
+
+    const output = await search.invoke(
+      {},
+      JSON.stringify({ query: 'after:1765370000', nextCursor: '06483886837830513336' })
+    )
+
+    expect(output).toBe(
+      `The arguments do not match the parameters of search_gmail_messages, so it did not run. Call it again with exactly the parameter names, types and limits of this schema: ${JSON.stringify(search.parameters)}`
+    )
+    expect(output).toContain('"cursor"')
+    expect(execute).toHaveBeenCalledTimes(0)
+  })
+
+  it('runs with the cursor once the argument is named as the schema says', async () => {
+    const execute = vi.fn().mockResolvedValue('page 2')
+    const search = defineTool({
+      name: 'search_gmail_messages',
+      description: 'Searches mail.',
+      parameters: z.object({
+        query: z.string(),
+        maxResults: z.number().int().min(1).max(25).default(10),
+        cursor: z.string().nullable().default(null),
+      }),
+      execute,
+    })
+
+    const output = await search.invoke(
+      {},
+      JSON.stringify({ query: 'after:1765370000', cursor: '06483886837830513336' })
+    )
+
+    expect(output).toBe('page 2')
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(execute.mock.calls[0][0]).toEqual({
+      query: 'after:1765370000',
+      maxResults: 10,
+      cursor: '06483886837830513336',
+    })
   })
 
   it('shows the model the limits it broke when a value is out of range', async () => {
