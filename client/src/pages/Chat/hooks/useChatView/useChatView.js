@@ -64,6 +64,7 @@ export function useChatView() {
     isSchedulesView,
     isNewSchedule,
     botId: parseId(botMatch ?? memoryMatch, 'botId'),
+    openBotId: parseId(botMatch, 'botId'),
     scheduleId: isNewSchedule ? null : parseId(scheduleMatch, 'scheduleId'),
     isJustCreated: Boolean(location.state?.isJustCreated),
     showChat,

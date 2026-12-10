@@ -121,7 +121,7 @@ export default function Chat({ initialQuestion = '' }) {
   } = useChat(token, logout, artifacts.openPublished, view.botId)
   useOpenBot({
     token,
-    botId: view.isBotView ? view.botId : null,
+    botId: view.openBotId,
     unreadCount: bot?.unreadCount ?? 0,
     isLoading,
     openBot,

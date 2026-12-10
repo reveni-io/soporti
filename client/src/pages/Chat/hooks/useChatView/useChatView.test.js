@@ -37,6 +37,7 @@ describe('useChatView', () => {
 
     expect(result.current.isBotView).toBe(true)
     expect(result.current.botId).toBe(42)
+    expect(result.current.openBotId).toBe(42)
   })
 
   it('reads the memory page of a bot, which is not the chat view', () => {
@@ -46,6 +47,7 @@ describe('useChatView', () => {
     expect(result.current.isBotView).toBe(false)
     expect(result.current.isChatView).toBe(false)
     expect(result.current.botId).toBe(42)
+    expect(result.current.openBotId).toBeNull()
   })
 
   it('navigates to the memory page of a bot', () => {
