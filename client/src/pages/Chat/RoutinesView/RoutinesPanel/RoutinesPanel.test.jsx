@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import RoutinesPanel from './RoutinesPanel.jsx'
+
+function LocationProbe() {
+  return <span data-testid="location">{useLocation().pathname}</span>
+}
 
 const BOT = { id: 3, name: 'Ticket triager', avatarSeed: 'seed-3', avatarStyle: null, unreadCount: 0 }
 
@@ -91,12 +95,14 @@ describe('RoutinesPanel', () => {
     render(
       <MemoryRouter initialEntries={['/bots/3/routines']}>
         <RoutinesPanel {...PROPS} />
+        <LocationProbe />
       </MemoryRouter>
     )
+    expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/routines')
 
     await userEvent.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
 
-    expect(screen.getByRole('link', { name: 'Back to Ticket triager' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/bots\/3$/)
   })
 
   it('says it is loading', () => {

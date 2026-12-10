@@ -61,15 +61,6 @@ function Harness({ bot = BOT, isBotLoading = false }) {
   )
 }
 
-function renderAt(path, props) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Harness {...props} />
-      <Location />
-    </MemoryRouter>
-  )
-}
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') })
 })
@@ -82,7 +73,12 @@ describe('RoutinesView', () => {
   it('lists the routines of the bot and asks to pick one', async () => {
     serveRoutines([SWEEP])
 
-    renderAt('/bots/3/routines')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('link', { name: /Daily ticket sweep/ })).toHaveAttribute(
       'href',
@@ -95,7 +91,12 @@ describe('RoutinesView', () => {
   it('opens the editor of the routine in the URL', async () => {
     serveRoutines([SWEEP])
 
-    renderAt('/bots/3/routines/9')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines/9']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Daily ticket sweep')
     expect(screen.queryByRole('heading', { name: 'Pick a routine' })).not.toBeInTheDocument()
@@ -105,7 +106,12 @@ describe('RoutinesView', () => {
     serveRoutines([SWEEP])
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    renderAt('/bots/3/routines')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
     await user.click(await screen.findByRole('link', { name: /Daily ticket sweep/ }))
 
     expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/routines/9')
@@ -116,7 +122,12 @@ describe('RoutinesView', () => {
     serveRoutines([SWEEP])
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    renderAt('/bots/3/routines/77')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines/77']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('heading', { name: 'This routine is gone' })).toBeInTheDocument()
     expect(screen.getByText(/it was a one-time routine that already ran/)).toBeInTheDocument()
@@ -130,7 +141,12 @@ describe('RoutinesView', () => {
   it('goes back to the list after deleting the routine and reloads it', async () => {
     serveRoutines([SWEEP])
 
-    renderAt('/bots/3/routines/9')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines/9']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
     await screen.findByRole('textbox', { name: 'Title' })
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
@@ -145,7 +161,12 @@ describe('RoutinesView', () => {
     serveRoutines([SWEEP, reminder])
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    renderAt('/bots/3/routines/9')
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines/9']}>
+        <Harness />
+        <Location />
+      </MemoryRouter>
+    )
     fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'Edited' } })
     await act(async () => {
       await user.click(screen.getByRole('link', { name: /Launch reminder/ }))
@@ -162,7 +183,12 @@ describe('RoutinesView', () => {
   it('shows the not found page when the bot is unknown', () => {
     serveRoutines([])
 
-    renderAt('/bots/3/routines', { bot: null })
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines']}>
+        <Harness bot={null} />
+        <Location />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Bot not found.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to bots' })).toBeInTheDocument()
@@ -171,7 +197,12 @@ describe('RoutinesView', () => {
   it('shows loading while the bots load', () => {
     serveRoutines([])
 
-    renderAt('/bots/3/routines', { bot: null, isBotLoading: true })
+    render(
+      <MemoryRouter initialEntries={['/bots/3/routines']}>
+        <Harness bot={null} isBotLoading />
+        <Location />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
   })

@@ -25,22 +25,6 @@ function writes() {
   return global.fetch.mock.calls.map(([url, options]) => ({ url, method: options.method, body: options.body }))
 }
 
-function renderEditor(overrides = {}) {
-  const callbacks = { onLogout: vi.fn(), onChanged: vi.fn(), onDeleted: vi.fn() }
-  const hook = renderHook(() => {
-    const drafts = useScheduleDrafts()
-    const editor = useRoutineEditor({
-      token: 'tok',
-      botId: 3,
-      routine: { ...ROUTINE, ...overrides },
-      drafts,
-      ...callbacks,
-    })
-    return { drafts, editor }
-  })
-  return { ...hook, ...callbacks }
-}
-
 beforeEach(() => {
   vi.restoreAllMocks()
   global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
@@ -48,7 +32,19 @@ beforeEach(() => {
 
 describe('useRoutineEditor', () => {
   it('starts clean, from the routine', () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     expect(result.current.editor.isDirty).toBe(false)
     expect(result.current.editor.draft).toMatchObject({ title: 'Queue review', hour: 17 })
@@ -56,7 +52,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('does not count the default day of a recurring routine as a change', () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ runDate: '2031-01-01' }))
 
@@ -64,7 +72,20 @@ describe('useRoutineEditor', () => {
   })
 
   it('saves the edits with the time zone and no date for a recurring routine, then reloads', async () => {
-    const { result, onChanged } = renderEditor()
+    const onChanged = vi.fn()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: onChanged,
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: ' Morning sweep ', hour: 8, timezone: 'UTC' }))
     await act(async () => {
@@ -92,7 +113,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('sends the day of a one-off routine as its date', async () => {
-    const { result } = renderEditor({ frequency: 'once', runDate: '2026-12-02' })
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: { ...ROUTINE, frequency: 'once', runDate: '2026-12-02' },
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ runDate: '2026-12-05' }))
     await act(async () => {
@@ -103,7 +136,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('does not save while there is a problem', async () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: '' }))
     let isSaved
@@ -118,7 +163,20 @@ describe('useRoutineEditor', () => {
 
   it('keeps the draft and exposes the error when the save fails', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Nope.' }, 400))
-    const { result, onChanged } = renderEditor()
+    const onChanged = vi.fn()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: onChanged,
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: 'Other' }))
     await act(async () => {
@@ -131,7 +189,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('runs now without saving when nothing changed', async () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     await act(async () => {
       await result.current.editor.runNow()
@@ -141,7 +211,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('saves first and then runs when there are unsaved changes', async () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: 'Other' }))
     await act(async () => {
@@ -156,7 +238,19 @@ describe('useRoutineEditor', () => {
 
   it('does not run when the save before it fails', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Nope.' }, 400))
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: 'Other' }))
     await act(async () => {
@@ -167,7 +261,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('pauses and resumes', async () => {
-    const { result, rerender } = renderEditor()
+    const { result, rerender } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     await act(async () => {
       await result.current.editor.togglePaused()
@@ -179,7 +285,21 @@ describe('useRoutineEditor', () => {
   })
 
   it('deletes, forgets its draft and tells it was deleted without reloading', async () => {
-    const { result, onChanged, onDeleted } = renderEditor()
+    const onChanged = vi.fn()
+    const onDeleted = vi.fn()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: onChanged,
+        onDeleted: onDeleted,
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: 'Other' }))
     await act(async () => {
@@ -196,7 +316,20 @@ describe('useRoutineEditor', () => {
 
   it('does not tell it was deleted when the delete fails', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({}, 500))
-    const { result, onDeleted } = renderEditor()
+    const onDeleted = vi.fn()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: onDeleted,
+      })
+      return { drafts, editor }
+    })
 
     await act(async () => {
       await result.current.editor.remove()
@@ -206,7 +339,19 @@ describe('useRoutineEditor', () => {
   })
 
   it('saves on Ctrl+S', async () => {
-    const { result } = renderEditor()
+    const { result } = renderHook(() => {
+      const drafts = useScheduleDrafts()
+      const editor = useRoutineEditor({
+        token: 'tok',
+        botId: 3,
+        routine: ROUTINE,
+        drafts,
+        onLogout: vi.fn(),
+        onChanged: vi.fn(),
+        onDeleted: vi.fn(),
+      })
+      return { drafts, editor }
+    })
 
     act(() => result.current.editor.update({ title: 'Other' }))
     await act(async () => {
