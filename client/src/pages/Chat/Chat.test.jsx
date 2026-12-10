@@ -1177,7 +1177,7 @@ describe('Chat', () => {
       expect(screen.queryByRole('dialog', { name: 'New bot' })).not.toBeInTheDocument()
     })
 
-    it('opens the routines of the bot', async () => {
+    it('opens the routines of the bot on a page with a way back to its chat', async () => {
       serveBots([TRIAGER])
       useAuth.mockReturnValue(SIGNED_IN)
       useChat.mockReturnValue(chatState())
@@ -1186,17 +1186,38 @@ describe('Chat', () => {
       render(
         <MemoryRouter initialEntries={['/bots/3']}>
           <Chat />
+          <LocationProbe />
         </MemoryRouter>
       )
       expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
       await user.click(screen.getByText('Open Routines'))
 
-      expect(screen.getByRole('dialog', { name: 'Routines' })).toBeInTheDocument()
-      expect(await screen.findByText(/No routines yet/)).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/routines')
+      expect(await screen.findByRole('heading', { name: 'Routines' })).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('chat-bot')).not.toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Close' }))
+      await user.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
 
-      expect(screen.queryByRole('dialog', { name: 'Routines' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/bots\/3$/)
+      expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
+    })
+
+    it('does not mark the bot as read while its routines are on screen', async () => {
+      serveBots([{ ...TRIAGER, unreadCount: 2 }])
+      const state = chatState()
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(state)
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/routines']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Routines' })).toBeInTheDocument()
+      expect(global.fetch.mock.calls.some(([url]) => String(url) === '/api/bots/3/read')).toBe(false)
+      expect(state.openBot).not.toHaveBeenCalled()
     })
 
     it('opens the memory page of the bot and goes back to its chat', async () => {

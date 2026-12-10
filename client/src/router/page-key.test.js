@@ -15,6 +15,11 @@ describe('pageKey', () => {
     expect(pageKey('/schedules/3')).toBe('chat')
   })
 
+  it('keeps the routines of a bot on the chat page, so moving between them keeps the sidebar', () => {
+    expect(pageKey('/bots/7/routines')).toBe('chat')
+    expect(pageKey('/bots/7/routines/3')).toBe('chat')
+  })
+
   it('keeps every analytics dashboard on the same page', () => {
     expect(pageKey('/analytics')).toBe('analytics')
     expect(pageKey('/analytics/0b9c7f5e-6a1d-4c2b-9e8f-3a4b5c6d7e8f')).toBe('analytics')

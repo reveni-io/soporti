@@ -67,9 +67,29 @@
 
 .lp-bots-tile__header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2);
   padding-bottom: var(--sp2);
   border-bottom: 1px solid rgba(var(--green-inverse-rgb), 0.1);
+}
+
+.lp-bots-tile__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lp-bots-tile__routines-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp1);
+  padding: var(--sp1) var(--sp2);
+  border: 1px solid rgba(var(--green-inverse-rgb), 0.2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  color: rgba(var(--green-inverse-rgb), 0.7);
 }
 
 .lp-bots-tile__name {

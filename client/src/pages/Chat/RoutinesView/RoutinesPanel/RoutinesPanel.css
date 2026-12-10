@@ -1,0 +1,111 @@
+.routines-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--schedules-panel-width);
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+}
+
+.routines-panel__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp2);
+  height: var(--topbar-height);
+  padding: 0 var(--sp3) 0 var(--sp4);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.routines-panel__heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.routines-panel__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  line-height: 1rem;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.routines-panel__crumb:hover {
+  color: var(--text-primary);
+}
+
+.routines-panel__crumb:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.routines-panel__crumb-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.routines-panel__unread {
+  flex: none;
+}
+
+.routines-panel__title {
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  line-height: 1.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+
+.routines-panel__status {
+  padding: var(--sp6) var(--sp4);
+  font-size: var(--fs-md);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.routines-panel__error {
+  margin: var(--sp3);
+}
+
+.routines-panel__count {
+  padding: var(--sp3) var(--sp4) 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.routines-panel__list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--sp2);
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .routines-panel {
+    flex: 1;
+    width: auto;
+    border-right: none;
+    background-color: var(--bg-app);
+  }
+
+  .routines-panel--editor-open {
+    display: none;
+  }
+
+  .routines-panel__header {
+    height: calc(var(--topbar-height) + var(--safe-top));
+    padding: var(--safe-top) var(--sp3) 0 var(--sp2);
+  }
+}

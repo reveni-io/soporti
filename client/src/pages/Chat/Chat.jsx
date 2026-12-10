@@ -30,7 +30,7 @@ import BotsIntro from './BotsIntro/BotsIntro.jsx'
 import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
 import BotMemory from './BotMemory/BotMemory.jsx'
-import RoutinesModal from './RoutinesModal/RoutinesModal.jsx'
+import RoutinesView from './RoutinesView/RoutinesView.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import VoiceMode from './VoiceMode/VoiceMode.jsx'
 import { summarizeSources } from './source-summary.js'
@@ -71,7 +71,6 @@ export default function Chat({ initialQuestion = '' }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [artifactsOpen, setArtifactsOpen] = useState(false)
   const [botForm, setBotForm] = useState(null)
-  const [routinesOpen, setRoutinesOpen] = useState(false)
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
   const {
@@ -87,6 +86,7 @@ export default function Chat({ initialQuestion = '' }) {
   const authMethods = useAuthMethods()
   const view = useChatView()
   const scheduleDrafts = useScheduleDrafts()
+  const routineDrafts = useScheduleDrafts()
   const bots = useBots(token, logout)
   const bot = bots.bots.find(candidate => candidate.id === view.botId) ?? null
   const skills = useSkills(token, logout)
@@ -118,7 +118,7 @@ export default function Chat({ initialQuestion = '' }) {
     openBot,
     refreshBot,
     sessionId,
-  } = useChat(token, logout, artifacts.openPublished, view.botId)
+  } = useChat(token, logout, artifacts.openPublished, view.chatBotId)
   useOpenBot({
     token,
     botId: view.openBotId,
@@ -230,7 +230,6 @@ export default function Chat({ initialQuestion = '' }) {
 
   async function handleBotDeleted() {
     setBotForm(null)
-    setRoutinesOpen(false)
     view.showBots()
     await bots.reload()
   }
@@ -296,6 +295,19 @@ export default function Chat({ initialQuestion = '' }) {
           onOpenConversation={handleLoadConversation}
         />
       )}
+      {view.isRoutinesView && (
+        <RoutinesView
+          token={token}
+          onLogout={logout}
+          view={view}
+          bot={bot}
+          isBotLoading={bots.loading}
+          drafts={routineDrafts}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          onExpandSidebar={() => handleSidebarCollapsed(false)}
+        />
+      )}
       {(view.isBotsView || view.isBotView || view.isMemoryView) && (
         <ScreenTransition>
           <BotsPanel
@@ -331,7 +343,7 @@ export default function Chat({ initialQuestion = '' }) {
           <BotNotFound loading={bots.loading} />
         </ScreenTransition>
       )}
-      {(view.isChatView || (bot && !view.isMemoryView)) && (
+      {(view.isChatView || (view.isBotView && bot)) && (
         <ScreenTransition animatesUpdates>
           <ChatPanel
             messages={messages}
@@ -354,8 +366,8 @@ export default function Chat({ initialQuestion = '' }) {
             bot={bot}
             isFetching={isFetching}
             fetchError={fetchError}
-            onOpenRoutines={() => setRoutinesOpen(true)}
             onOpenMemory={() => view.showBotMemory(bot.id)}
+            onOpenRoutines={() => view.showRoutines(bot.id)}
             onEditBot={() => setBotForm(BOT_FORM_EDIT)}
             onBackToBots={view.showBots}
             isShared={sharedLink.value !== null}
@@ -446,9 +458,6 @@ export default function Chat({ initialQuestion = '' }) {
           integrations={integrations}
           onClose={() => setSourcesOpen(false)}
         />
-      )}
-      {routinesOpen && bot && (
-        <RoutinesModal bot={bot} token={token} onClose={() => setRoutinesOpen(false)} onLogout={logout} />
       )}
     </div>
   )

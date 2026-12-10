@@ -1,17 +1,26 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { BOT_GREETING_TURN, VALID_PROFILES } from '../agent/system-prompt.js'
-import { BOT_DESCRIPTION_MAX_LENGTH, BOT_NAME_MAX_LENGTH, MAX_BOTS_PER_USER } from '../constants.js'
+import {
+  BOT_DESCRIPTION_MAX_LENGTH,
+  BOT_NAME_MAX_LENGTH,
+  LLM_CHANNEL_BOTS,
+  LLM_NOT_CONFIGURED_ERROR,
+  MAX_BOTS_PER_USER,
+} from '../constants.js'
 import { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } from '../db/bots.js'
 import { clearBotMemories, deleteBotMemory, listBotMemories } from '../db/bot-memories.js'
-import { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
+import { deleteRoutine, getRoutine, getRunnableRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
 import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
 import { changeRoutine } from '../bots/routines.js'
+import { isChannelConfigured } from '../llm/model.js'
+import { startManualRun } from '../schedules/manual-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isValidTimezone, parseTimezone } from '../schedules/next-run.js'
+import { isScheduleRunning, withRunning } from '../schedules/run-tracker.js'
 
 const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
@@ -188,7 +197,8 @@ export default function botsRoute(conversationStore) {
 
   router.get('/:id/routines', loadBot, async (req, res) => {
     try {
-      res.json({ routines: await listRoutines(botScope(req)) })
+      const routines = await listRoutines(botScope(req))
+      res.json({ routines: routines.map(withRunning) })
     } catch (err) {
       console.error('Failed to list the routines of a bot:', err)
       res.status(500).json({ error: 'Failed to list the routines.' })
@@ -201,7 +211,7 @@ export default function botsRoute(conversationStore) {
     }
 
     try {
-      const { error, value: routine } = await changeRoutine(req.routineId, routineScope(req), {
+      const { error, value: routine } = await changeRoutine(req.routineId, botScope(req), {
         changes: req.body,
         timezone: req.body.timezone,
       })
@@ -233,6 +243,23 @@ export default function botsRoute(conversationStore) {
     } catch (err) {
       console.error('Failed to pause or resume a routine:', err)
       res.status(500).json({ error: 'Failed to update the routine.' })
+    }
+  })
+
+  router.post('/:id/routines/:routineId/run', async (req, res) => {
+    try {
+      const routine = await getRunnableRoutine(req.routineId, botScope(req))
+      if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
+      if (isScheduleRunning(routine.id)) return res.status(409).json({ error: 'This routine is already running.' })
+      if (!(await isChannelConfigured(LLM_CHANNEL_BOTS))) {
+        return res.status(422).json({ error: LLM_NOT_CONFIGURED_ERROR })
+      }
+
+      startManualRun(routine, conversationStore)
+      res.status(202).json({ running: true })
+    } catch (err) {
+      console.error('Failed to start a routine run:', err)
+      res.status(500).json({ error: 'Failed to run the routine.' })
     }
   })
 

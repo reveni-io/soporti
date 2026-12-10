@@ -14,6 +14,7 @@ vi.mock('../db/bots.js', () => ({
 vi.mock('../db/routines.js', () => ({
   deleteRoutine: vi.fn(),
   getRoutine: vi.fn(),
+  getRunnableRoutine: vi.fn(),
   listRoutines: vi.fn(),
   setRoutinePaused: vi.fn(),
   updateRoutine: vi.fn(),
@@ -23,12 +24,18 @@ vi.mock('../db/bot-memories.js', () => ({
   deleteBotMemory: vi.fn(),
   listBotMemories: vi.fn(),
 }))
+vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
+vi.mock('../schedules/manual-run.js', () => ({ startManualRun: vi.fn() }))
 vi.mock('../bots/greeting.js', () => ({ generateGreeting: vi.fn() }))
 
 const { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } = await import('../db/bots.js')
-const { deleteRoutine, getRoutine, listRoutines, setRoutinePaused, updateRoutine } = await import('../db/routines.js')
+const { deleteRoutine, getRoutine, getRunnableRoutine, listRoutines, setRoutinePaused, updateRoutine } =
+  await import('../db/routines.js')
+const { isChannelConfigured } = await import('../llm/model.js')
+const { startManualRun } = await import('../schedules/manual-run.js')
 const { clearBotMemories, deleteBotMemory, listBotMemories } = await import('../db/bot-memories.js')
 const { generateGreeting } = await import('../bots/greeting.js')
+const { trackScheduleRun } = await import('../schedules/run-tracker.js')
 const { default: botsRoute } = await import('./bots.js')
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -494,7 +501,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.routines).toHaveLength(1)
-      expect(res.body.routines[0]).toMatchObject({ id: 9, title: 'Ticket triage', paused: true })
+      expect(res.body.routines[0]).toMatchObject({ id: 9, title: 'Ticket triage', paused: true, running: false })
       expect(listRoutines).toHaveBeenCalledWith({ botId: 4, userId: 7 })
     })
 
@@ -512,6 +519,74 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to list the routines.' })
+    })
+  })
+
+  describe('POST /:id/routines/:routineId/run', () => {
+    const RUNNABLE = { ...ROUTINE, question: 'Review the new tickets.', userId: 7, botId: 4 }
+
+    beforeEach(() => {
+      getRunnableRoutine.mockResolvedValue(RUNNABLE)
+      isChannelConfigured.mockResolvedValue(true)
+    })
+
+    it('starts the run and answers 202', async () => {
+      const res = await request(app).post('/4/routines/9/run')
+
+      expect(res.status).toBe(202)
+      expect(res.body).toEqual({ running: true })
+      expect(getRunnableRoutine).toHaveBeenCalledWith(9, { botId: 4, userId: 7 })
+      expect(startManualRun).toHaveBeenCalledTimes(1)
+      expect(startManualRun).toHaveBeenCalledWith(RUNNABLE, store)
+    })
+
+    it('answers 404 for a routine that is missing or not the user own', async () => {
+      getRunnableRoutine.mockResolvedValue(null)
+
+      const res = await request(app).post('/4/routines/9/run')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Routine not found.' })
+      expect(startManualRun).not.toHaveBeenCalled()
+    })
+
+    it('answers 409 while the routine is already running', async () => {
+      let release
+      const running = trackScheduleRun(9, () => new Promise(resolve => (release = resolve)))
+
+      const res = await request(app).post('/4/routines/9/run')
+      release()
+      await running
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'This routine is already running.' })
+      expect(startManualRun).not.toHaveBeenCalled()
+    })
+
+    it('answers 422 when the model of the bots is not configured', async () => {
+      isChannelConfigured.mockResolvedValue(false)
+
+      const res = await request(app).post('/4/routines/9/run')
+
+      expect(res.status).toBe(422)
+      expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+      expect(startManualRun).not.toHaveBeenCalled()
+    })
+
+    it('answers 400 for a malformed routine id', async () => {
+      const res = await request(app).post('/4/routines/abc/run')
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid routine ID.' })
+    })
+
+    it('answers 500 when the routine cannot be read', async () => {
+      getRunnableRoutine.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).post('/4/routines/9/run')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to run the routine.' })
     })
   })
 

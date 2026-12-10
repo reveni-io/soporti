@@ -26,7 +26,7 @@ import { isConfigured } from '../llm/model.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
-import { isScheduleRunning } from '../schedules/run-tracker.js'
+import { isScheduleRunning, withRunning } from '../schedules/run-tracker.js'
 import { parseShareUserIds } from '../schedules/sharing.js'
 import { parseScheduleTiming } from '../schedules/timing.js'
 
@@ -104,10 +104,6 @@ async function findOwnerRefusal(req) {
   if (!schedule.isOwner) return { status: 403, error: OWNER_ONLY_ERROR }
 
   return null
-}
-
-function withRunning(schedule) {
-  return { ...schedule, running: isScheduleRunning(schedule.id) }
 }
 
 function parseIdParam(req, res, next, raw) {

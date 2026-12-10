@@ -514,6 +514,14 @@ export function updateBotRoutine(token, botId, routineId, routine) {
   })
 }
 
+export function runBotRoutine(token, botId, routineId) {
+  return request(`/api/bots/${botId}/routines/${routineId}/run`, {
+    method: 'POST',
+    token,
+    errorMessage: 'Failed to run the routine',
+  })
+}
+
 export function deleteBotRoutine(token, botId, routineId) {
   return request(`/api/bots/${botId}/routines/${routineId}`, {
     method: 'DELETE',

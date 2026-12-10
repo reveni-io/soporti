@@ -64,8 +64,14 @@ export default function BotsTile() {
 
       <div className="lp-bots-tile__chat">
         <div className="lp-bots-tile__header">
-          <span className="lp-bots-tile__name">{BOT.name}</span>
-          <span className="lp-bots-tile__description">{BOT.description}</span>
+          <div className="lp-bots-tile__titles">
+            <span className="lp-bots-tile__name">{BOT.name}</span>
+            <span className="lp-bots-tile__description">{BOT.description}</span>
+          </div>
+          <span className="lp-bots-tile__routines-pill">
+            <Icon name="clock" size={ICON_SIZE} />
+            Routines
+          </span>
         </div>
 
         <div className="lp-bots-tile__feed">

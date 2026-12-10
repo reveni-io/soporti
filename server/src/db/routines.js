@@ -17,6 +17,7 @@ const routineColumns = {
   nextRunAt: schedules.nextRunAt,
   lastRunAt: schedules.lastRunAt,
   lastStatus: schedules.lastStatus,
+  lastError: schedules.lastError,
 }
 
 function ownedRoutines({ botId, userId }) {
@@ -49,6 +50,21 @@ export async function countRoutines(scope) {
 
 export async function getRoutine(id, scope) {
   const [row] = await getDb().select(routineColumns).from(schedules).where(ownedRoutine(id, scope)).limit(1)
+  return row ?? null
+}
+
+export async function getRunnableRoutine(id, scope) {
+  const [row] = await getDb()
+    .select({
+      ...routineColumns,
+      question: schedules.question,
+      userId: schedules.userId,
+      botId: schedules.botId,
+      lastResult: schedules.lastResult,
+    })
+    .from(schedules)
+    .where(ownedRoutine(id, scope))
+    .limit(1)
   return row ?? null
 }
 

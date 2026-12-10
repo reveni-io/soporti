@@ -7,7 +7,6 @@ import SchedulesIntro from './SchedulesIntro/SchedulesIntro.jsx'
 import SchedulesPanel from './SchedulesPanel/SchedulesPanel.jsx'
 import SharedSchedule from './SharedSchedule/SharedSchedule.jsx'
 import { NEW_DRAFT_KEY, applyExample, newDraft } from './schedule-draft.js'
-import './SchedulesView.css'
 
 const NEW_SCHEDULE_SOURCES = [YOLO_SOURCE]
 

@@ -1,0 +1,154 @@
+.schedule-items__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+  list-style: none;
+}
+
+.schedule-items__row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  padding: var(--sp2) var(--sp3) var(--sp2) var(--sp2);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.schedule-items__row:hover:not(.schedule-items__row--active) {
+  background-color: var(--bg-subtle);
+}
+
+.schedule-items__row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.schedule-items__selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-md);
+  background-color: var(--sidebar-selected);
+}
+
+.schedule-items__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sp8);
+  height: var(--sp8);
+  border-radius: var(--radius-md);
+}
+
+.schedule-items__tile--active,
+.schedule-items__tile--running {
+  background-color: var(--bg-accent-subtle);
+  color: var(--accent-strong);
+}
+
+.schedule-items__tile--paused {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.schedule-items__tile--failing {
+  background-color: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.schedule-items__spinner {
+  width: var(--sp4);
+  height: var(--sp4);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: schedule-items-spin 0.9s linear infinite;
+}
+
+.schedule-items__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.schedule-items__name,
+.schedule-items__sub,
+.schedule-items__owner {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.schedule-items__name {
+  font-weight: 600;
+  font-size: var(--fs-base);
+  line-height: 1.25rem;
+  color: var(--text-primary);
+}
+
+.schedule-items__sub {
+  font-size: var(--fs-sm);
+  line-height: 1rem;
+  color: var(--text-muted);
+}
+
+.schedule-items__owner {
+  font-size: var(--fs-sm);
+  line-height: 1rem;
+  color: var(--text-secondary);
+}
+
+.schedule-items__sub--failing {
+  color: var(--warning-text);
+}
+
+.schedule-items__sub--running {
+  color: var(--accent-strong);
+}
+
+.schedule-items__meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.schedule-items__unsaved {
+  width: var(--sp2);
+  height: var(--sp2);
+  border-radius: var(--radius-pill);
+  background-color: var(--orange-500);
+}
+
+.schedule-items__shared {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.schedule-items__when {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+@keyframes schedule-items-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-items__row {
+    transition: none;
+  }
+
+  .schedule-items__spinner {
+    animation: none;
+  }
+}

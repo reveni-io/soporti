@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { draftFromRoutine, routineDraftProblem, toRoutineInput } from './routine-draft.js'
+import { draftFromRoutine, isRoutineDraftChanged, routineDraftProblem, toRoutineInput } from './routine-draft.js'
 
 const ROUTINE = {
   title: 'Queue review',
@@ -67,5 +67,28 @@ describe('toRoutineInput', () => {
 
   it('sends the day of a one-off routine as its date', () => {
     expect(toRoutineInput({ ...draft, frequency: 'once' }).date).toBe('2026-12-02')
+  })
+})
+
+describe('isRoutineDraftChanged', () => {
+  const saved = draftFromRoutine(ROUTINE)
+
+  it('is false for an untouched draft', () => {
+    expect(isRoutineDraftChanged({ ...saved }, saved)).toBe(false)
+  })
+
+  it('is true when any saved field differs', () => {
+    expect(isRoutineDraftChanged({ ...saved, title: 'Other' }, saved)).toBe(true)
+    expect(isRoutineDraftChanged({ ...saved, instruction: 'Other.' }, saved)).toBe(true)
+    expect(isRoutineDraftChanged({ ...saved, hour: 8 }, saved)).toBe(true)
+    expect(isRoutineDraftChanged({ ...saved, timezone: 'UTC' }, saved)).toBe(true)
+  })
+
+  it('ignores the day of a recurring routine but not the one of a one-off routine', () => {
+    expect(isRoutineDraftChanged({ ...saved, runDate: '2030-01-01' }, saved)).toBe(false)
+
+    const once = draftFromRoutine({ ...ROUTINE, frequency: 'once', runDate: '2026-12-02' })
+
+    expect(isRoutineDraftChanged({ ...once, runDate: '2026-12-05' }, once)).toBe(true)
   })
 })

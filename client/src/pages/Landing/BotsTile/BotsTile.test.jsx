@@ -9,6 +9,7 @@ describe('BotsTile', () => {
     expect(screen.getByText('Ticket Triage')).toBeInTheDocument()
     expect(screen.getByText(/every weekday at 17:00, tell me which new tickets are urgent/i)).toBeInTheDocument()
     expect(screen.getByText('Daily ticket sweep')).toBeInTheDocument()
+    expect(screen.getByText('Routines')).toBeInTheDocument()
     expect(screen.getByText('Edit')).toBeInTheDocument()
     expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
     expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
