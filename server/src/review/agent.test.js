@@ -360,6 +360,12 @@ describe('buildRepoTools', () => {
     expect(tools.find(t => t.name === 'find_files').parameters.parse({ pattern: '*.js' }).maxResults).toBe(50)
   })
 
+  it('tells the model how long a search_code query can be', () => {
+    const search = buildRepoTools('acme-io/app').find(t => t.name === 'search_code')
+
+    expect(search.description).toContain('The query is at most 1024 characters')
+  })
+
   it('reads through the PR-head checkout when given one', async () => {
     const tools = buildRepoTools('acme-io/app', '/tmp/wt-pr-7')
 
