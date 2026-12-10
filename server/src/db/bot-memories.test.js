@@ -4,7 +4,6 @@ vi.mock('drizzle-orm', async importOriginal => ({
   ...(await importOriginal()),
   and: (...preds) => ({ op: 'and', preds }),
   eq: (col, val) => ({ op: 'eq', col, val }),
-  inArray: (col, val) => ({ op: 'inArray', col, val }),
 }))
 
 let queue = []
@@ -67,15 +66,24 @@ describe('listBotMemories', () => {
 })
 
 describe('saveBotMemory', () => {
-  it('inserts the memory for the bot and its owner and drops nothing within the cap', async () => {
+  it('inserts the memory for the bot and its owner when there is room', async () => {
     const memory = { id: 5, content: 'Warned about CHK-123' }
-    queue = [[memory], [memory]]
+    queue = [[{ id: 1 }], [memory]]
 
     const saved = await saveBotMemory(SCOPE, { content: memory.content, keep: 50 })
 
-    expect(saved).toEqual({ memory, dropped: [] })
-    expect(calls[0].steps.values).toEqual({ botId: 4, userId: 7, content: memory.content })
+    expect(saved).toEqual({ memory })
+    expect(calls[1].steps.values).toEqual({ botId: 4, userId: 7, content: memory.content })
     expect(calls.filter(call => call.op === 'delete')).toHaveLength(0)
+  })
+
+  it('refuses a new memory when the bot is full, without inserting or deleting anything', async () => {
+    queue = [[{ id: 3 }, { id: 2 }]]
+
+    const saved = await saveBotMemory(SCOPE, { content: 'new', keep: 2 })
+
+    expect(saved).toEqual({ full: true })
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 
   it('returns null and inserts nothing when the memory to replace does not exist', async () => {
@@ -86,29 +94,14 @@ describe('saveBotMemory', () => {
     expect(calls[0].steps.where).toEqual({ op: 'and', preds: [{ op: 'eq', col: botMemories.id, val: 9 }, OWNED] })
   })
 
-  it('deletes the replaced memory before inserting the new one', async () => {
+  it('replaces a memory even when the bot is full', async () => {
     const memory = { id: 6, content: 'new' }
-    queue = [[{ id: 9 }], [memory], [memory]]
+    queue = [[{ id: 9 }], [memory]]
 
-    const saved = await saveBotMemory(SCOPE, { content: 'new', replaces: 9, keep: 50 })
+    const saved = await saveBotMemory(SCOPE, { content: 'new', replaces: 9, keep: 1 })
 
-    expect(saved.memory).toEqual(memory)
-    expect(calls.map(call => call.op)).toEqual(['delete', 'insert', 'select'])
-  })
-
-  it('drops the memories past the cap, oldest last, and returns them', async () => {
-    const newest = { id: 8, content: 'c' }
-    const older = { id: 7, content: 'b' }
-    const oldest = { id: 6, content: 'a' }
-    queue = [[newest], [newest, older, oldest], [oldest]]
-
-    const saved = await saveBotMemory(SCOPE, { content: 'c', keep: 2 })
-
-    expect(saved.dropped).toEqual([oldest])
-    expect(calls[2].steps.where).toEqual({
-      op: 'and',
-      preds: [OWNED, { op: 'inArray', col: botMemories.id, val: [6] }],
-    })
+    expect(saved).toEqual({ memory })
+    expect(calls.map(call => call.op)).toEqual(['delete', 'insert'])
   })
 })
 

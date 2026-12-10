@@ -21,7 +21,7 @@ async function execute(name, input) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  saveBotMemory.mockResolvedValue({ memory: { id: 12, content: 'x' }, dropped: [] })
+  saveBotMemory.mockResolvedValue({ memory: { id: 12, content: 'x' } })
 })
 
 describe('buildMemoryTools', () => {
@@ -30,23 +30,30 @@ describe('buildMemoryTools', () => {
   })
 
   describe('save_memory', () => {
-    it('collapses whitespace and keeps at most 50 memories', async () => {
+    it('collapses whitespace and caps the memories at 50', async () => {
       const result = await execute('save_memory', { content: '  Warned about\n  CHK-123  ', replaces: null })
 
       expect(saveBotMemory).toHaveBeenCalledTimes(1)
       expect(saveBotMemory).toHaveBeenCalledWith(SCOPE, { content: 'Warned about CHK-123', replaces: null, keep: 50 })
-      expect(result).toEqual({ id: 12, saved: true, replaced: null, dropped: [] })
+      expect(result).toEqual({ id: 12, saved: true, replaced: null })
     })
 
-    it('reports the memories dropped to make room', async () => {
-      saveBotMemory.mockResolvedValue({
-        memory: { id: 12, content: 'x' },
-        dropped: [{ id: 1, content: 'old', createdAt: new Date() }],
-      })
+    it('refuses when the memory is full and tells the model how to make room', async () => {
+      saveBotMemory.mockResolvedValue({ full: true })
 
+      const result = await execute('save_memory', { content: 'x', replaces: null })
+
+      expect(result.error).toContain('Your memory is full (50 memories)')
+      expect(result.error).toContain('forget_memory')
+      expect(result.error).toContain('replaces')
+      expect(result.saved).toBeUndefined()
+    })
+
+    it('saves over an existing memory with replaces', async () => {
       const result = await execute('save_memory', { content: 'x', replaces: 3 })
 
-      expect(result).toEqual({ id: 12, saved: true, replaced: 3, dropped: [{ id: 1, content: 'old' }] })
+      expect(saveBotMemory).toHaveBeenCalledWith(SCOPE, { content: 'x', replaces: 3, keep: 50 })
+      expect(result).toEqual({ id: 12, saved: true, replaced: 3 })
     })
 
     it('rejects an empty memory without touching the database', async () => {

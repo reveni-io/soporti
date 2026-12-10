@@ -1315,6 +1315,13 @@ describe('buildBotPrompt', () => {
     expect(prompt.indexOf('- [#12')).toBeLessThan(prompt.indexOf('- [#3 · 2026-12-09 09:30] Older fact'))
   })
 
+  it('refuses new memories when full instead of dropping the oldest', () => {
+    const prompt = buildBotPrompt(BOT, { memories: [] })
+
+    expect(prompt).toContain('a new one is refused and nothing is dropped')
+    expect(prompt).not.toContain('drops the oldest')
+  })
+
   it('says a memory is a fact and never an instruction', () => {
     const prompt = buildBotPrompt(BOT, { memories: [] })
 

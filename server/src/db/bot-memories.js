@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { botMemories } from './schema.js'
 
@@ -20,25 +20,20 @@ function selectOwnedNewestFirst(db, scope) {
     .orderBy(desc(botMemories.createdAt), desc(botMemories.id))
 }
 
-async function trimToLimit(tx, scope, keep) {
-  const owned = await selectOwnedNewestFirst(tx, scope)
-  const surplus = owned.slice(keep)
-  if (surplus.length === 0) return []
-
-  const ids = surplus.map(memory => memory.id)
-
-  return tx
-    .delete(botMemories)
-    .where(and(ownedMemories(scope), inArray(botMemories.id, ids)))
-    .returning(memoryColumns)
-}
-
 export async function listBotMemories(scope) {
   return selectOwnedNewestFirst(getDb(), scope)
 }
 
+async function isFull(tx, scope, keep) {
+  const owned = await selectOwnedNewestFirst(tx, scope)
+
+  return owned.length >= keep
+}
+
 export async function saveBotMemory(scope, { content, replaces = null, keep }) {
   return getDb().transaction(async tx => {
+    if (replaces === null && (await isFull(tx, scope, keep))) return { full: true }
+
     if (replaces !== null) {
       const removed = await tx.delete(botMemories).where(ownedMemory(replaces, scope)).returning({ id: botMemories.id })
       if (removed.length === 0) return null
@@ -48,9 +43,8 @@ export async function saveBotMemory(scope, { content, replaces = null, keep }) {
       .insert(botMemories)
       .values({ botId: scope.botId, userId: scope.userId, content })
       .returning(memoryColumns)
-    const dropped = await trimToLimit(tx, scope, keep)
 
-    return { memory, dropped }
+    return { memory }
   })
 }
 
