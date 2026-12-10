@@ -46,6 +46,7 @@ import {
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
   MAX_IMAGE_MB,
+  MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
   SLACK_POST_TOOL_NAME,
   MAX_SENTRY_ISSUE_LIMIT,
@@ -159,7 +160,11 @@ export function buildRepoTools(allowedRepos = null, { workspaceFor = null } = {}
         'Search for code across a repository. Returns matching {path, line, snippet} entries (not just file paths). Supports literal or regex search, case-insensitive matching, and a path glob filter (e.g. "*.js"). Default is case-sensitive literal match.',
       parameters: z.object({
         repo: z.string().describe('Full repository name "owner/repo".'),
-        query: z.string().describe('Search keyword, function name, or regex pattern.'),
+        query: z
+          .string()
+          .describe(
+            `Search keyword, function name, or regex pattern, up to ${MAX_SEARCH_QUERY_CHARS} characters. Split a longer one, such as a long alternation, into several searches.`
+          ),
         pathGlob: z
           .string()
           .default('')

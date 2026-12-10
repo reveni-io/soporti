@@ -40,6 +40,7 @@ import {
   DEFAULT_FIND_RESULTS,
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
+  MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
   REVIEW_SEVERITIES,
   REVIEW_TURN_LIMIT_ERROR,
@@ -139,8 +140,7 @@ export function buildRepoTools(repoFullName, rootPath = null) {
     }),
     defineTool({
       name: 'search_code',
-      description:
-        'Search the repository code. Returns matching {path, line, snippet} entries. Supports literal or regex search, case-insensitive matching, and a path glob filter: a file-name glob ("*.js") matches at any depth, and a leading directory ("src/api/**/*.js", "src/api/") limits the search to it.',
+      description: `Search the repository code. Returns matching {path, line, snippet} entries. Supports literal or regex search, case-insensitive matching, and a path glob filter: a file-name glob ("*.js") matches at any depth, and a leading directory ("src/api/**/*.js", "src/api/") limits the search to it. The query is at most ${MAX_SEARCH_QUERY_CHARS} characters; split a longer one, such as a long alternation, into several searches.`,
       parameters: z.object({
         query: z.string(),
         pathGlob: z.string().default(''),

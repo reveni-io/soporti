@@ -10,6 +10,7 @@ import {
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
   MAX_PAGE_CHARS,
+  MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
 } from '../constants.js'
 import { pool } from './pool.js'
@@ -340,16 +341,25 @@ function parseGrepLine(line, prefix) {
   return { path, line: lineNumber, snippet }
 }
 
+function parseSearchQuery(query) {
+  const trimmed = String(query ?? '').trim()
+
+  if (!trimmed) throw new Error('A search query is required.')
+  if (trimmed.length > MAX_SEARCH_QUERY_CHARS) {
+    throw new Error(
+      `The search query is ${trimmed.length} characters long; the limit is ${MAX_SEARCH_QUERY_CHARS}. Search for a shorter distinctive part, or split it into several searches.`
+    )
+  }
+
+  return trimmed
+}
+
 export async function searchCodeAt(
   localPath,
   query,
   { pathGlob = '', caseInsensitive = false, regex = false, maxResults = MAX_SEARCH_RESULTS } = {}
 ) {
-  if (!query || query.trim().length === 0) {
-    throw new Error('A search query is required.')
-  }
-
-  const safeQuery = query.trim().slice(0, 256)
+  const safeQuery = parseSearchQuery(query)
   const cap = clampInt(maxResults, 1, MAX_SEARCH_RESULTS, MAX_SEARCH_RESULTS)
   const { root, include } = splitPathGlob(pathGlob)
   const searchRoot = await resolveSearchRoot(localPath, root)

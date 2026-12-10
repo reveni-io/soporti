@@ -463,6 +463,12 @@ describe('buildRepoTools repo guard', () => {
     expect(search.parameters.shape.maxResults.description).toMatch(/cannot page/i)
   })
 
+  it('tells the model how long a search_code query can be', () => {
+    const search = buildRepoTools().find(t => t.name === 'search_code')
+
+    expect(search.parameters.shape.query.description).toContain('up to 1024 characters')
+  })
+
   it('every repo tool enforces the guard', async () => {
     const tools = buildRepoTools(['org/allowed'])
     expect(tools).toHaveLength(6)

@@ -33,7 +33,7 @@ import {
   gitDiffAt,
   pageLines,
 } from './operations.js'
-import { MAX_PAGE_CHARS } from '../constants.js'
+import { MAX_PAGE_CHARS, MAX_SEARCH_QUERY_CHARS } from '../constants.js'
 
 afterEach(() => {
   realpath.mockImplementation(async path => path)
@@ -448,6 +448,30 @@ describe('searchCode', () => {
   it('throws on empty query', async () => {
     await expect(searchCode('owner/repo', '')).rejects.toThrow('search query is required')
     await expect(searchCode('owner/repo', '   ')).rejects.toThrow('search query is required')
+  })
+
+  it('passes a query of exactly the limit to grep whole', async () => {
+    const query = `(a|${'b'.repeat(MAX_SEARCH_QUERY_CHARS - 4)})`
+    let capturedArgs
+    execFile.mockImplementation((cmd, args, opts, cb) => {
+      capturedArgs = args
+      cb(null, { stdout: '', stderr: '' })
+    })
+
+    await searchCode('owner/repo', query, { regex: true })
+
+    expect(query).toHaveLength(MAX_SEARCH_QUERY_CHARS)
+    expect(capturedArgs[capturedArgs.indexOf('-e') + 1]).toBe(query)
+  })
+
+  it('refuses a query over the limit instead of cutting it, without running grep', async () => {
+    const query = `(a|${'b'.repeat(MAX_SEARCH_QUERY_CHARS - 3)})`
+
+    await expect(searchCode('owner/repo', `  ${query}  `, { regex: true })).rejects.toThrow(
+      `The search query is ${query.length} characters long; the limit is ${MAX_SEARCH_QUERY_CHARS}. Search for a shorter distinctive part, or split it into several searches.`
+    )
+    expect(execFile).not.toHaveBeenCalled()
+    expect(release).toHaveBeenCalledTimes(1)
   })
 
   it('releases handle on error', async () => {
