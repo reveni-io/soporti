@@ -6,7 +6,9 @@ vi.mock('drizzle-orm', async importOriginal => ({
   or: (...preds) => ({ op: 'or', preds }),
   eq: (col, val) => ({ op: 'eq', col, val }),
   lte: (col, val) => ({ op: 'lte', col, val }),
+  lt: (col, val) => ({ op: 'lt', col, val }),
   isNull: col => ({ op: 'isNull', col }),
+  isNotNull: col => ({ op: 'isNotNull', col }),
 }))
 
 let queue = []
@@ -76,7 +78,8 @@ const {
   setScheduleShares,
   deleteSchedule,
   claimDueSchedules,
-  markScheduleRun,
+  finishScheduleRun,
+  requeueInterruptedSchedules,
   markManualScheduleRun,
 } = await import('./schedules.js')
 
@@ -370,7 +373,7 @@ describe('claimDueSchedules', () => {
     expect(select.steps.for).toEqual({ strength: 'update', config: { skipLocked: true } })
   })
 
-  it('advances the next run of every claimed row and returns them', async () => {
+  it('advances the next run of every claimed row, marks it running and returns them', async () => {
     const due = [
       { id: 1, frequency: 'daily' },
       { id: 2, frequency: 'hourly' },
@@ -388,20 +391,35 @@ describe('claimDueSchedules', () => {
     expect(updates).toHaveLength(2)
     expect(updates[0].steps.set.nextRunAt).toEqual(nextRuns[1])
     expect(updates[1].steps.set.nextRunAt).toEqual(nextRuns[2])
-    expect(updates[0].steps.set.lastRunAt).toBeInstanceOf(Date)
+    expect(updates[0].steps.set.runningSince).toBeInstanceOf(Date)
+    expect(updates[0].steps.set).not.toHaveProperty('lastRunAt')
   })
 
-  it('leaves paused routines out of the claim', async () => {
+  it('leaves paused routines and the ones already running out of the claim', async () => {
     queue = [[]]
 
     await claimDueSchedules(5, () => new Date())
 
     const select = calls.find(call => call.op === 'select')
     expect(select.steps.where.preds).toContainEqual({ op: 'eq', col: schedules.paused, val: false })
+    const notRunning = select.steps.where.preds[2]
+    expect(notRunning.op).toBe('or')
+    expect(notRunning.preds[0]).toEqual({ op: 'isNull', col: schedules.runningSince })
     expect(select.steps.where.preds[0]).toMatchObject({ op: 'lte', col: schedules.nextRunAt })
   })
 
-  it('deletes a one-off routine instead of rescheduling it, and still returns it to run', async () => {
+  it('claims again a routine whose running marker is older than three hours', async () => {
+    queue = [[]]
+
+    await claimDueSchedules(5, () => new Date())
+
+    const select = calls.find(call => call.op === 'select')
+    const staleness = select.steps.where.preds[2].preds[1]
+    expect(staleness).toMatchObject({ op: 'lt', col: schedules.runningSince })
+    expect(Date.now() - staleness.val.getTime()).toBeGreaterThanOrEqual(3 * 60 * 60_000)
+  })
+
+  it('keeps a one-off routine, marks it running without moving its next run, and returns it to run', async () => {
     const due = [
       { id: 1, frequency: 'once', botId: 4, title: 'Remind me', lastRunAt: null },
       { id: 2, frequency: 'weekdays', botId: 4, title: 'Daily triage', lastRunAt: new Date('2026-07-27T15:00:00Z') },
@@ -412,12 +430,13 @@ describe('claimDueSchedules', () => {
     const claimed = await claimDueSchedules(5, nextRunFor)
 
     expect(claimed).toEqual(due)
-    const removals = calls.filter(call => call.op === 'delete')
-    expect(removals).toHaveLength(1)
-    expect(removals[0].steps.where).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+    expect(calls.filter(call => call.op === 'delete')).toHaveLength(0)
     const updates = calls.filter(call => call.op === 'update')
-    expect(updates).toHaveLength(1)
-    expect(updates[0].steps.where).toEqual({ op: 'eq', col: schedules.id, val: 2 })
+    expect(updates).toHaveLength(2)
+    expect(updates[0].steps.where).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+    expect(updates[0].steps.set.runningSince).toBeInstanceOf(Date)
+    expect(updates[0].steps.set).not.toHaveProperty('nextRunAt')
+    expect(updates[1].steps.set.nextRunAt).toEqual(new Date('2026-07-28T15:00:00Z'))
     expect(nextRunFor).toHaveBeenCalledTimes(1)
     expect(nextRunFor).toHaveBeenCalledWith(due[1])
   })
@@ -430,24 +449,77 @@ describe('claimDueSchedules', () => {
   })
 })
 
-describe('markScheduleRun', () => {
-  it('stores the status and clears the previous error by default', async () => {
+describe('finishScheduleRun', () => {
+  it('stores the status, clears the error and the running marker, and stamps the claim time as the last run', async () => {
     queue = [[]]
 
-    await markScheduleRun(1, { status: 'ok' })
+    await finishScheduleRun({ id: 1, frequency: 'daily' }, { status: 'ok' })
 
     const update = calls.find(call => call.op === 'update')
-    expect(update.steps.set).toMatchObject({ lastStatus: 'ok', lastError: null })
+    expect(update.steps.where).toEqual({ op: 'eq', col: schedules.id, val: 1 })
+    expect(update.steps.set).toMatchObject({ lastStatus: 'ok', lastError: null, runningSince: null, requeued: false })
+    expect(render(update.steps.set.lastRunAt).sql).toBe('coalesce("schedules"."running_since", now())')
     expect(update.steps.set.updatedAt).toBeInstanceOf(Date)
   })
 
   it('stores the error message when the run failed', async () => {
     queue = [[]]
 
-    await markScheduleRun(1, { status: 'error', error: 'boom' })
+    await finishScheduleRun({ id: 1, frequency: 'daily' }, { status: 'error', error: 'boom' })
 
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject({ lastStatus: 'error', lastError: 'boom' })
+  })
+
+  it('deletes a one-off routine whatever the outcome', async () => {
+    queue = [[]]
+
+    await finishScheduleRun({ id: 3, frequency: 'once' }, { status: 'error', error: 'boom' })
+
+    expect(calls.filter(call => call.op === 'update')).toHaveLength(0)
+    const removal = calls.find(call => call.op === 'delete')
+    expect(removal.steps.where).toEqual({ op: 'eq', col: schedules.id, val: 3 })
+  })
+})
+
+describe('requeueInterruptedSchedules', () => {
+  it('re-queues the first interruption, drops one-off rows cut twice and gives up on the rest', async () => {
+    queue = [[{ id: 1 }, { id: 2 }], [{ id: 3 }], [{ id: 4 }]]
+
+    const result = await requeueInterruptedSchedules('Interrupted twice.')
+
+    expect(result).toEqual({ requeued: 2, abandoned: 2 })
+    expect(calls.map(call => call.op)).toEqual(['update', 'delete', 'update'])
+    const [requeue, drop, giveUp] = calls
+    expect(requeue.steps.where).toEqual({
+      op: 'and',
+      preds: [
+        { op: 'isNotNull', col: schedules.runningSince },
+        { op: 'eq', col: schedules.requeued, val: false },
+      ],
+    })
+    expect(requeue.steps.set).toMatchObject({ runningSince: null, requeued: true })
+    expect(requeue.steps.set.nextRunAt).toBeInstanceOf(Date)
+    expect(drop.steps.where.preds).toContainEqual({ op: 'eq', col: schedules.frequency, val: 'once' })
+    expect(giveUp.steps.where).toEqual({ op: 'isNotNull', col: schedules.runningSince })
+    expect(giveUp.steps.set).toMatchObject({
+      lastStatus: 'error',
+      lastError: 'Interrupted twice.',
+      runningSince: null,
+      requeued: false,
+    })
+  })
+
+  it('re-queues a one-off routine cut for the first time instead of deleting it', async () => {
+    queue = [[{ id: 5 }], [], []]
+
+    expect(await requeueInterruptedSchedules('Interrupted twice.')).toEqual({ requeued: 1, abandoned: 0 })
+  })
+
+  it('reports nothing to do when no run was interrupted', async () => {
+    queue = [[], [], []]
+
+    expect(await requeueInterruptedSchedules('Interrupted twice.')).toEqual({ requeued: 0, abandoned: 0 })
   })
 })
 

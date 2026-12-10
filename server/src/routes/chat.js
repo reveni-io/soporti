@@ -19,6 +19,7 @@ import { carriesImage, isValidAttachmentName } from '../documents/attachments.js
 import { buildAgentInput } from '../agent/agent-input.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { toGuardPart } from '../guards/check.js'
+import { trackActiveRun } from '../shutdown/active-runs.js'
 import { botTarget, conversationTarget, notifyUser } from '../push/notify.js'
 import {
   AGENT_CHANNEL_WEB,
@@ -228,7 +229,7 @@ function describeAnswerNotification({ bot, conversationId }) {
 function notifyIfClientLeft(turnContext, answer) {
   if (!turnContext.hasClientLeft() || isTurnStopped(turnContext.turnKey)) return
 
-  notifyUser(turnContext.userId, { ...describeAnswerNotification(turnContext), body: answer })
+  return notifyUser(turnContext.userId, { ...describeAnswerNotification(turnContext), body: answer })
 }
 
 function appendText(parts, text) {
@@ -542,7 +543,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
         { role: 'assistant', parts: turn.parts },
       ],
     })
-    notifyIfClientLeft(turnContext, answer)
+    await notifyIfClientLeft(turnContext, answer)
 
     await recordAgentRun({
       channel: AGENT_CHANNEL_WEB,
@@ -652,7 +653,7 @@ export default function chatRoute(conversationStore) {
 
     const turnKey = trackTurn(parsedRequest.requestId, req.user.id)
     try {
-      await answerChat(conversationStore, { req, res, parsedRequest, turnKey })
+      await trackActiveRun(() => answerChat(conversationStore, { req, res, parsedRequest, turnKey }))
     } finally {
       releaseTurn(turnKey)
     }

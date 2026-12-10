@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
+vi.mock('../db/mcp-runs.js', () => ({
+  createMcpRun: vi.fn().mockResolvedValue(undefined),
+  settleMcpRun: vi.fn().mockResolvedValue(undefined),
+  getMcpRun: vi.fn().mockResolvedValue(null),
+  deleteMcpRunsCreatedBefore: vi.fn().mockResolvedValue(undefined),
+}))
 vi.mock('@modelcontextprotocol/server', () => ({ createMcpHandler: vi.fn() }))
 vi.mock('./server.js', () => ({ createSoportiMcpServer: vi.fn(() => 'mcp-server-instance') }))
 

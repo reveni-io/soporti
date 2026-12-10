@@ -33,6 +33,13 @@ vi.mock('./middleware/auth.js', () => ({
 
 vi.mock('./langfuse/tracing.js', () => ({
   registerLangfuseTracing: vi.fn(),
+  flushLangfuseTracing: vi.fn(),
+}))
+
+vi.mock('./schedules/poller.js', () => ({
+  recoverInterruptedScheduleRuns: vi.fn().mockResolvedValue(undefined),
+  startSchedulePoller: vi.fn(),
+  stopSchedulePoller: vi.fn(),
 }))
 
 vi.mock('./db/index.js', () => ({
@@ -237,6 +244,17 @@ describe('index.js app setup', () => {
 
       await vi.waitFor(() => expect(recoverInterruptedGenerations).toHaveBeenCalledTimes(1))
       expect(recoverInterruptedGenerations).toHaveBeenCalledWith()
+    })
+
+    it('re-queues the routine runs a restart interrupted before it starts the poller', async () => {
+      const { recoverInterruptedScheduleRuns, startSchedulePoller } = await import('./schedules/poller.js')
+
+      await vi.waitFor(() => expect(startSchedulePoller).toHaveBeenCalledTimes(1))
+
+      expect(recoverInterruptedScheduleRuns).toHaveBeenCalledTimes(1)
+      expect(recoverInterruptedScheduleRuns.mock.invocationCallOrder[0]).toBeLessThan(
+        startSchedulePoller.mock.invocationCallOrder[0]
+      )
     })
   })
 

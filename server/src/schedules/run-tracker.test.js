@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { countActiveRuns } from '../shutdown/active-runs.js'
 import { isScheduleRunning, trackScheduleRun } from './run-tracker.js'
 
 describe('run-tracker', () => {
@@ -19,5 +20,17 @@ describe('run-tracker', () => {
     await expect(trackScheduleRun(6, async () => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
 
     expect(isScheduleRunning(6)).toBe(false)
+  })
+
+  it('counts a schedule run as an active run until it finishes', async () => {
+    let release
+    const finished = trackScheduleRun(7, () => new Promise(resolve => (release = resolve)))
+
+    expect(countActiveRuns()).toBe(1)
+
+    release()
+    await finished
+
+    expect(countActiveRuns()).toBe(0)
   })
 })

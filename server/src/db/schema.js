@@ -89,10 +89,25 @@ export const schedules = pgTable(
     lastStatus: text('last_status'),
     lastError: text('last_error'),
     lastResult: text('last_result'),
+    runningSince: timestamp('running_since', { withTimezone: true }),
+    requeued: boolean('requeued').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [index('schedules_next_run_idx').on(table.nextRunAt), index('schedules_bot_idx').on(table.botId)]
+)
+
+export const mcpRuns = pgTable(
+  'mcp_runs',
+  {
+    id: uuid('id').primaryKey(),
+    owner: text('owner').notNull(),
+    status: text('status').notNull(),
+    answer: text('answer'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+  },
+  table => [index('mcp_runs_created_idx').on(table.createdAt)]
 )
 
 export const scheduleShares = pgTable(
