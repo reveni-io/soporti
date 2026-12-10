@@ -526,6 +526,30 @@ describe('runReview', () => {
     expect(review.body).toContain('<summary>db/seed.sql (1)</summary><blockquote>\n\n`1`: **🐛 Bug** | **🟠 Major**')
   })
 
+  it('skips a minified data file as generated once its local diff shows multi-megabyte lines', async () => {
+    setupHappyPath({ verdict: 'approve', findings: [] })
+    mockListPullRequestFiles.mockResolvedValue([
+      { filename: 'src/checkout.js', status: 'modified', additions: 2, deletions: 1, patch: PATCH },
+      { filename: 'apps/integrations/shopify/tests/shopify_schema.json', status: 'added', additions: 7, deletions: 0 },
+    ])
+    mockGitDiffAt.mockResolvedValue(`@@ -0,0 +1 @@\n+{"data":{"__schema":${'x'.repeat(4_000_000)}}}\n`)
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    const schema = teamCall().files[1]
+    expect(schema).toEqual(
+      expect.objectContaining({ filename: 'apps/integrations/shopify/tests/shopify_schema.json', generated: true })
+    )
+    expect(teamCall().sharedContext.text).toContain(
+      '- apps/integrations/shopify/tests/shopify_schema.json (added, +7/-0, generated)'
+    )
+    expect(teamCall().sharedContext.inlinedPaths).toEqual(['src/checkout.js'])
+    const review = postedReview()
+    expect(review.event).toBe('APPROVE')
+    expect(review.body).not.toMatch(/Partial review|Files not reviewed/)
+    expect(review.body).toContain('<summary>⏭️ Files skipped (1)</summary>')
+  })
+
   it('leaves a file for get_file_diff when its local diff fails', async () => {
     setupHappyPath()
     mockListPullRequestFiles.mockResolvedValue([

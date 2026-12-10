@@ -5,6 +5,7 @@ import {
   buildGeneratedMatcher,
   classifyFiles,
   findUnreviewedFiles,
+  flagMinifiedFiles,
   renderNumberedPatch,
 } from './diff.js'
 
@@ -299,6 +300,31 @@ describe('classifyFiles', () => {
 
   it('returns an empty list when there are no files', () => {
     expect(classifyFiles(undefined, { emptyFilenames: new Set(), isGenerated: () => false })).toEqual([])
+  })
+})
+
+describe('flagMinifiedFiles', () => {
+  it('flags as generated a file whose diff has a line over 10,000 characters, from GitHub or a local diff', () => {
+    const minifiedPatch = `@@ -0,0 +1 @@\n+{"data":${'x'.repeat(10_000)}}`
+    const files = [
+      { filename: 'tests/shopify_schema.json', patch: minifiedPatch, generated: false, empty: false },
+      { filename: 'src/checkout.js', patch: PATCH, generated: false, empty: false },
+      { filename: 'assets/logo.png', generated: false, empty: false },
+      { filename: 'yarn.lock', patch: '@@ -1 +1 @@', generated: true, empty: false },
+    ]
+
+    expect(flagMinifiedFiles(files)).toEqual([
+      { filename: 'tests/shopify_schema.json', patch: minifiedPatch, generated: true, empty: false },
+      files[1],
+      files[2],
+      files[3],
+    ])
+  })
+
+  it('keeps a file whose longest line is exactly 10,000 characters as source', () => {
+    const files = [{ filename: 'src/data.js', patch: `+${'x'.repeat(9_999)}`, generated: false, empty: false }]
+
+    expect(flagMinifiedFiles(files)).toEqual(files)
   })
 })
 

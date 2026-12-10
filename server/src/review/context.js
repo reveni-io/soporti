@@ -13,7 +13,7 @@ const NO_DESCRIPTION = '(no description)'
 const FILE_LIST_INTRO =
   'Every file this PR changes. Their diffs follow in the "Diff" section, except for the ones listed under "Not inlined".'
 const GENERATED_FILES_NOTE =
-  'Files marked `generated` (lockfiles, minified bundles, snapshots, generated metadata) are not inlined and not required: read one with get_file_diff only when you need to check it, for example that a lockfile change matches its manifest.'
+  'Files marked `generated` (lockfiles, minified bundles and data files, snapshots, generated metadata) are not inlined and not required: read one with get_file_diff only when you need to check it, for example that a lockfile change matches its manifest.'
 const EMPTY_FILES_NOTE =
   'Files marked `empty` are verified empty (0 bytes) — there is nothing inside to review, so they count as reviewed: do NOT report them as unreviewed. Only judge whether an empty file makes sense at that location (an empty `__init__.py` usually does; an empty module that should have content does not).'
 const DIFF_INTRO =

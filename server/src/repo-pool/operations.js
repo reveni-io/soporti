@@ -9,6 +9,7 @@ import {
   DEFAULT_FIND_RESULTS,
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
+  MAX_PAGE_CHARS,
   MAX_SEARCH_RESULTS,
 } from '../constants.js'
 import { pool } from './pool.js'
@@ -151,20 +152,70 @@ async function readBinaryFileAt(localPath, path, { maxBytes }) {
 
 export function pageLines(allLines, range, label) {
   const totalLines = allLines.length
-  const slice = allLines.slice(range.offset, range.offset + range.limit)
-  const truncated = range.offset + slice.length < totalLines
+  const requested = allLines.slice(range.offset, range.offset + range.limit)
+  const page = fitPage(requested)
+  const nextOffset = range.offset + page.lines.length
+  const truncated = nextOffset < totalLines
+  const hint = describePage({
+    label,
+    totalLines,
+    start: range.offset + 1,
+    page,
+    nextOffset: truncated ? nextOffset : null,
+  })
 
   return {
-    content: slice.join('\n'),
+    content: page.lines.join('\n'),
     offset: range.offset,
-    lineCount: slice.length,
+    lineCount: page.lines.length,
     totalLines,
     truncated,
-    ...(truncated && {
-      nextOffset: range.offset + slice.length,
-      hint: `${label} has ${totalLines} lines; ${slice.length} returned starting at line ${range.offset + 1}. Call again with offset=${range.offset + slice.length} to read more.`,
-    }),
+    ...(truncated && { nextOffset }),
+    ...(hint && { hint }),
   }
+}
+
+function fitPage(requested) {
+  const count = countFittingLines(requested)
+  if (count > 0 || requested.length === 0) {
+    return { lines: requested.slice(0, count), isSizeCut: count < requested.length, cutLineChars: null }
+  }
+
+  return { lines: [cutLine(requested[0])], isSizeCut: false, cutLineChars: requested[0].length }
+}
+
+function countFittingLines(requested) {
+  let chars = 0
+
+  for (const [index, line] of requested.entries()) {
+    chars += line.length + 1
+    if (chars > MAX_PAGE_CHARS) return index
+  }
+
+  return requested.length
+}
+
+function cutLine(line) {
+  const marker = ` … [line cut: ${formatCount(line.length)} characters]`
+
+  return line.slice(0, MAX_PAGE_CHARS - marker.length) + marker
+}
+
+function formatCount(count) {
+  return count.toLocaleString('en-US')
+}
+
+function describePage({ label, totalLines, start, page, nextOffset }) {
+  const readMore = nextOffset === null ? '' : ` Call again with offset=${nextOffset} to read more.`
+
+  if (page.cutLineChars !== null) {
+    return `Line ${start} is ${formatCount(page.cutLineChars)} characters long, more than the ${formatCount(MAX_PAGE_CHARS)} a page holds: only its beginning is returned, up to the "[line cut]" marker, and the rest of that line cannot be read.${readMore}`
+  }
+  if (!readMore) return null
+
+  const sizeCut = page.isSizeCut ? `, the most that fit in ${formatCount(MAX_PAGE_CHARS)} characters` : ''
+
+  return `${label} has ${totalLines} lines; ${page.lines.length} returned starting at line ${start}${sizeCut}.${readMore}`
 }
 
 export async function gitDiffAt(localPath, path, { baseSha }) {

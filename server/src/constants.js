@@ -136,6 +136,7 @@ export const MAX_OAUTH_REDIRECT_URI_LENGTH = 2000
 
 export const DEFAULT_FILE_LINES = 300
 export const MAX_FILE_LINES = 5000
+export const MAX_PAGE_CHARS = 100_000
 export const DEFAULT_CONTEXT_LINES = 100
 export const MAX_SEARCH_RESULTS = 100
 export const DEFAULT_FIND_RESULTS = 50
