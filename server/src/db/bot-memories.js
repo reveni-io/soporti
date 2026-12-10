@@ -1,6 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { botMemories } from './schema.js'
+
+const BOT_MEMORY_LOCK_NAMESPACE = 28647
 
 const memoryColumns = { id: botMemories.id, content: botMemories.content, createdAt: botMemories.createdAt }
 
@@ -24,6 +26,10 @@ export async function listBotMemories(scope) {
   return selectOwnedNewestFirst(getDb(), scope)
 }
 
+async function lockBotMemories(tx, { botId }) {
+  await tx.execute(sql`select pg_advisory_xact_lock(${BOT_MEMORY_LOCK_NAMESPACE}, ${botId})`)
+}
+
 async function isFull(tx, scope, keep) {
   const owned = await selectOwnedNewestFirst(tx, scope)
 
@@ -32,6 +38,8 @@ async function isFull(tx, scope, keep) {
 
 export async function saveBotMemory(scope, { content, replaces = null, keep }) {
   return getDb().transaction(async tx => {
+    await lockBotMemories(tx, scope)
+
     if (replaces === null && (await isFull(tx, scope, keep))) return { full: true }
 
     if (replaces !== null) {

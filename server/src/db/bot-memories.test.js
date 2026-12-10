@@ -33,6 +33,10 @@ const db = {
   select: () => makeChain('select'),
   insert: () => makeChain('insert'),
   delete: () => makeChain('delete'),
+  execute: statement => {
+    calls.push({ op: 'execute', steps: { statement } })
+    return Promise.resolve([])
+  },
   transaction: fn => fn(db),
 }
 
@@ -73,7 +77,7 @@ describe('saveBotMemory', () => {
     const saved = await saveBotMemory(SCOPE, { content: memory.content, keep: 50 })
 
     expect(saved).toEqual({ memory })
-    expect(calls[1].steps.values).toEqual({ botId: 4, userId: 7, content: memory.content })
+    expect(calls[2].steps.values).toEqual({ botId: 4, userId: 7, content: memory.content })
     expect(calls.filter(call => call.op === 'delete')).toHaveLength(0)
   })
 
@@ -83,15 +87,15 @@ describe('saveBotMemory', () => {
     const saved = await saveBotMemory(SCOPE, { content: 'new', keep: 2 })
 
     expect(saved).toEqual({ full: true })
-    expect(calls.map(call => call.op)).toEqual(['select'])
+    expect(calls.map(call => call.op)).toEqual(['execute', 'select'])
   })
 
   it('returns null and inserts nothing when the memory to replace does not exist', async () => {
     queue = [[]]
 
     expect(await saveBotMemory(SCOPE, { content: 'new', replaces: 9, keep: 50 })).toBeNull()
-    expect(calls.map(call => call.op)).toEqual(['delete'])
-    expect(calls[0].steps.where).toEqual({ op: 'and', preds: [{ op: 'eq', col: botMemories.id, val: 9 }, OWNED] })
+    expect(calls.map(call => call.op)).toEqual(['execute', 'delete'])
+    expect(calls[1].steps.where).toEqual({ op: 'and', preds: [{ op: 'eq', col: botMemories.id, val: 9 }, OWNED] })
   })
 
   it('replaces a memory even when the bot is full', async () => {
@@ -101,7 +105,29 @@ describe('saveBotMemory', () => {
     const saved = await saveBotMemory(SCOPE, { content: 'new', replaces: 9, keep: 1 })
 
     expect(saved).toEqual({ memory })
-    expect(calls.map(call => call.op)).toEqual(['delete', 'insert'])
+    expect(calls.map(call => call.op)).toEqual(['execute', 'delete', 'insert'])
+  })
+})
+
+describe('saveBotMemory locking', () => {
+  it('takes the per-bot advisory lock before it counts the memories', async () => {
+    queue = [[], [{ id: 5, content: 'x' }]]
+
+    await saveBotMemory(SCOPE, { content: 'x', keep: 50 })
+
+    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'insert'])
+    const { queryChunks } = calls[0].steps.statement
+    const text = queryChunks.map(chunk => chunk.value?.join('') ?? '').join('')
+    expect(text).toContain('pg_advisory_xact_lock')
+    expect(queryChunks).toContain(4)
+  })
+
+  it('takes the lock before deleting the memory to replace', async () => {
+    queue = [[{ id: 9 }], [{ id: 6, content: 'x' }]]
+
+    await saveBotMemory(SCOPE, { content: 'x', replaces: 9, keep: 50 })
+
+    expect(calls.map(call => call.op)).toEqual(['execute', 'delete', 'insert'])
   })
 })
 
