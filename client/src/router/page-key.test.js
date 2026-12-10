@@ -6,6 +6,7 @@ describe('pageKey', () => {
     expect(pageKey('/chat')).toBe('chat')
     expect(pageKey('/bots')).toBe('chat')
     expect(pageKey('/bots/7')).toBe('chat')
+    expect(pageKey('/bots/7/memory')).toBe('chat')
   })
 
   it('keeps the scheduled queries on the chat page, so switching between them keeps the sidebar', () => {

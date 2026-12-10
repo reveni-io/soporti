@@ -54,7 +54,7 @@ async function runRoutineAgent(schedule, bot, conversationId) {
       profile: bot.profile,
       userId: schedule.userId,
       timezone: schedule.timezone,
-      bot: { name: bot.name, description: bot.description },
+      bot: { id: bot.id, name: bot.name, description: bot.description },
       customInstructions,
       input: buildRoutineInput(schedule),
       question: schedule.question,

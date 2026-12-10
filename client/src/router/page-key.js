@@ -2,7 +2,10 @@ import { matchPath } from 'react-router-dom'
 import { ROUTES } from './constants.js'
 
 const PAGE_GROUPS = [
-  { key: 'chat', patterns: [ROUTES.CHAT, ROUTES.BOTS, ROUTES.BOT, ROUTES.SCHEDULES, ROUTES.SCHEDULE] },
+  {
+    key: 'chat',
+    patterns: [ROUTES.CHAT, ROUTES.BOTS, ROUTES.BOT, ROUTES.BOT_MEMORY, ROUTES.SCHEDULES, ROUTES.SCHEDULE],
+  },
   { key: 'analytics', patterns: [ROUTES.ANALYTICS, ROUTES.ANALYTICS_DASHBOARD] },
   { key: 'admin', patterns: [`${ROUTES.ADMIN}/*`] },
 ]

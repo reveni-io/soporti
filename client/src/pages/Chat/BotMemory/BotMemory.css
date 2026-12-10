@@ -1,0 +1,113 @@
+.bot-memory {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background-color: var(--bg-app);
+}
+
+.bot-memory__topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp3);
+  min-height: var(--topbar-height);
+  padding: var(--sp2) var(--sp4) var(--sp2) var(--sp6);
+  border-bottom: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+}
+
+.bot-memory__back {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.bot-memory__heading {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  color: var(--text-primary);
+}
+
+.bot-memory__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bot-memory__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  max-width: var(--schedule-editor-width);
+  margin: 0 auto;
+  padding: var(--sp8) var(--sp6) var(--sp16);
+}
+
+.bot-memory__text {
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  line-height: 1.25rem;
+  color: var(--text-secondary);
+}
+
+.bot-memory__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  list-style: none;
+}
+
+.bot-memory__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp4);
+  padding: var(--sp4) var(--sp5);
+}
+
+.bot-memory__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  min-width: 0;
+}
+
+.bot-memory__content {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.bot-memory__saved {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.bot-memory__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .bot-memory__topbar {
+    min-height: calc(var(--topbar-height) + var(--safe-top));
+    padding: calc(var(--sp2) + var(--safe-top)) var(--sp3) var(--sp2) var(--sp2);
+  }
+
+  .bot-memory__body {
+    padding: var(--sp5) var(--sp4) var(--sp16);
+  }
+
+  .bot-memory__item {
+    flex-direction: column;
+    gap: var(--sp3);
+  }
+}

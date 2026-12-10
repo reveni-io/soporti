@@ -78,6 +78,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
     initialQuestion,
     bot,
     onOpenRoutines,
+    onOpenMemory,
     onEditBot,
     onBackToBots,
     isShared,
@@ -96,6 +97,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
       <button onClick={onSharedContentRead}>Shared Content Read</button>
       <span data-testid="chat-bot">{bot?.name}</span>
       <button onClick={onOpenRoutines}>Open Routines</button>
+      <button onClick={onOpenMemory}>Open Memory</button>
       <button onClick={onEditBot}>Edit Bot</button>
       <button onClick={onBackToBots}>Back To Bots</button>
       <span data-testid="msg-count">{messages.length}</span>
@@ -941,6 +943,7 @@ describe('Chat', () => {
         }
         if (path === '/api/bots') return Promise.resolve(respond({ bots }))
         if (path.endsWith('/routines')) return Promise.resolve(respond({ routines: [] }))
+        if (path.endsWith('/memories')) return Promise.resolve(respond({ memories: [] }))
         return Promise.resolve(respond({ ok: true }))
       })
     }
@@ -1194,6 +1197,81 @@ describe('Chat', () => {
       await user.click(screen.getByRole('button', { name: 'Close' }))
 
       expect(screen.queryByRole('dialog', { name: 'Routines' })).not.toBeInTheDocument()
+    })
+
+    it('opens the memory page of the bot and goes back to its chat', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3']}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+      expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
+      await user.click(screen.getByText('Open Memory'))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/memory')
+      expect(screen.getByRole('heading', { name: 'Memory' })).toBeInTheDocument()
+      expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3')
+      expect(screen.getByTestId('chat')).toBeInTheDocument()
+    })
+
+    it('opens the memory page straight from its address', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Memory' })).toBeInTheDocument()
+      expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument()
+    })
+
+    it('keeps the unread reports of a bot unread when its memory page is opened straight from its address', async () => {
+      serveBots([{ ...TRIAGER, unreadCount: 2 }])
+      const state = chatState()
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(state)
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Memory' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByTestId('has-unread-bots')).toHaveTextContent('true'))
+      expect(state.openBot).not.toHaveBeenCalled()
+      expect(
+        global.fetch.mock.calls.some(([url, options]) => url === '/api/bots/3/read' && options.method === 'POST')
+      ).toBe(false)
+    })
+
+    it('says the bot is not found on the memory page of a bot that does not exist', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/99/memory']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
     })
 
     it('edits the bot from its chat', async () => {

@@ -11,6 +11,7 @@ describe('BotsTile', () => {
     expect(screen.getByText('Daily ticket sweep')).toBeInTheDocument()
     expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
     expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
+    expect(screen.getByText('Skipped #4790, reported yesterday')).toBeInTheDocument()
   })
 
   it('lists the other bots beside the chat of the open one, with the news of one of them', () => {

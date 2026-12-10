@@ -29,6 +29,7 @@ import BotsPanel from './BotsPanel/BotsPanel.jsx'
 import BotsIntro from './BotsIntro/BotsIntro.jsx'
 import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
+import BotMemory from './BotMemory/BotMemory.jsx'
 import RoutinesModal from './RoutinesModal/RoutinesModal.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import VoiceMode from './VoiceMode/VoiceMode.jsx'
@@ -120,7 +121,7 @@ export default function Chat({ initialQuestion = '' }) {
   } = useChat(token, logout, artifacts.openPublished, view.botId)
   useOpenBot({
     token,
-    botId: view.botId,
+    botId: view.openBotId,
     unreadCount: bot?.unreadCount ?? 0,
     isLoading,
     openBot,
@@ -295,14 +296,14 @@ export default function Chat({ initialQuestion = '' }) {
           onOpenConversation={handleLoadConversation}
         />
       )}
-      {(view.isBotsView || view.isBotView) && (
+      {(view.isBotsView || view.isBotView || view.isMemoryView) && (
         <ScreenTransition>
           <BotsPanel
             bots={bots.bots}
             busyBotIds={busyBotIds}
             loading={bots.loading}
             error={bots.error}
-            isBotOpen={view.isBotView}
+            isBotOpen={view.isBotView || view.isMemoryView}
             onCreate={() => setBotForm(BOT_FORM_CREATE)}
             isSidebarCollapsed={isSidebarCollapsed}
             onOpenSidebar={() => setSidebarOpen(true)}
@@ -320,12 +321,17 @@ export default function Chat({ initialQuestion = '' }) {
           />
         </ScreenTransition>
       )}
-      {view.isBotView && !bot && (
+      {view.isMemoryView && bot && (
+        <ScreenTransition>
+          <BotMemory bot={bot} token={token} onLogout={logout} />
+        </ScreenTransition>
+      )}
+      {(view.isBotView || view.isMemoryView) && !bot && (
         <ScreenTransition>
           <BotNotFound loading={bots.loading} />
         </ScreenTransition>
       )}
-      {(view.isChatView || bot) && (
+      {(view.isChatView || (bot && !view.isMemoryView)) && (
         <ScreenTransition animatesUpdates>
           <ChatPanel
             messages={messages}
@@ -349,6 +355,7 @@ export default function Chat({ initialQuestion = '' }) {
             isFetching={isFetching}
             fetchError={fetchError}
             onOpenRoutines={() => setRoutinesOpen(true)}
+            onOpenMemory={() => view.showBotMemory(bot.id)}
             onEditBot={() => setBotForm(BOT_FORM_EDIT)}
             onBackToBots={view.showBots}
             isShared={sharedLink.value !== null}

@@ -17,10 +17,16 @@ vi.mock('../db/routines.js', () => ({
   listRoutines: vi.fn(),
   setRoutinePaused: vi.fn(),
 }))
+vi.mock('../db/bot-memories.js', () => ({
+  clearBotMemories: vi.fn(),
+  deleteBotMemory: vi.fn(),
+  listBotMemories: vi.fn(),
+}))
 vi.mock('../bots/greeting.js', () => ({ generateGreeting: vi.fn() }))
 
 const { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } = await import('../db/bots.js')
 const { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } = await import('../db/routines.js')
+const { clearBotMemories, deleteBotMemory, listBotMemories } = await import('../db/bot-memories.js')
 const { generateGreeting } = await import('../bots/greeting.js')
 const { default: botsRoute } = await import('./bots.js')
 
@@ -384,6 +390,98 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to mark the bot as read.' })
+    })
+  })
+
+  describe('memories', () => {
+    it('lists the memories of the bot', async () => {
+      listBotMemories.mockResolvedValue([
+        { id: 12, content: 'Warned about CHK-123', createdAt: '2026-12-10T14:00:00.000Z' },
+      ])
+
+      const res = await request(app).get('/4/memories')
+
+      expect(res.status).toBe(200)
+      expect(res.body.memories).toEqual([
+        { id: 12, content: 'Warned about CHK-123', createdAt: '2026-12-10T14:00:00.000Z' },
+      ])
+      expect(listBotMemories).toHaveBeenCalledWith({ botId: 4, userId: 7 })
+    })
+
+    it('returns 404 when listing the memories of a bot that is not found', async () => {
+      getBot.mockResolvedValue(null)
+
+      expect((await request(app).get('/4/memories')).status).toBe(404)
+      expect(listBotMemories).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 when the memories cannot be listed', async () => {
+      listBotMemories.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).get('/4/memories')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to load the memory of the bot.' })
+    })
+
+    it('forgets one memory scoped to the owner', async () => {
+      deleteBotMemory.mockResolvedValue(true)
+
+      const res = await request(app).delete('/4/memories/12')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ ok: true })
+      expect(deleteBotMemory).toHaveBeenCalledWith(12, { botId: 4, userId: 7 })
+    })
+
+    it('returns 404 for a memory that is not one of the bot', async () => {
+      deleteBotMemory.mockResolvedValue(false)
+
+      const res = await request(app).delete('/4/memories/12')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Memory not found.' })
+    })
+
+    it('rejects a malformed memory id', async () => {
+      const res = await request(app).delete('/4/memories/x')
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid memory ID.' })
+      expect(deleteBotMemory).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 when a memory cannot be forgotten', async () => {
+      deleteBotMemory.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).delete('/4/memories/12')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to forget the memory.' })
+    })
+
+    it('forgets everything the bot remembers', async () => {
+      const res = await request(app).delete('/4/memories')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ ok: true })
+      expect(clearBotMemories).toHaveBeenCalledWith({ botId: 4, userId: 7 })
+    })
+
+    it('returns 404 when clearing the memory of a bot that is not found', async () => {
+      getBot.mockResolvedValue(null)
+
+      expect((await request(app).delete('/4/memories')).status).toBe(404)
+      expect(clearBotMemories).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 when the memory cannot be cleared', async () => {
+      clearBotMemories.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).delete('/4/memories')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to clear the memory.' })
     })
   })
 

@@ -10,7 +10,7 @@ const TITLE_PARAM = z.string().describe('A short title of a few words that says 
 const INSTRUCTION_PARAM = z
   .string()
   .describe(
-    'What to do on every run, written to be read on its own: a run never sees this chat, only this instruction and its previous report. Say what to check, where, with which filters, what to do and how to report it.'
+    'What to do on every run, written to be read on its own: a run never sees this chat, only this instruction, its previous report and the memory of the bot. Say what to check, where, with which filters, what to do and how to report it.'
   )
 const FREQUENCY_PARAM = z
   .enum(ROUTINE_FREQUENCIES)

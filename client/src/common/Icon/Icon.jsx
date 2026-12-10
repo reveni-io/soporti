@@ -96,6 +96,7 @@ const ICON_SHAPES = {
       <polyline points="12 7 12 12 16 14" />
     </>
   ),
+  bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
   download: (
     <>
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

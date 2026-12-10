@@ -23,7 +23,11 @@ const OTHER_BOTS = [
 ]
 const REQUEST = 'Every weekday at 17:00, tell me which new tickets are urgent'
 const ROUTINE = { title: 'Daily ticket sweep', schedule: 'Weekdays · 17:00' }
-const REPORT = { summary: '2 urgent out of 14 new tickets', detail: '#4821 · refunds fail since the 15:10 deploy' }
+const REPORT = {
+  summary: '2 urgent out of 14 new tickets',
+  detail: '#4821 · refunds fail since the 15:10 deploy',
+  remembered: 'Skipped #4790, reported yesterday',
+}
 
 const LIST_AVATAR_SIZE = 30
 const ICON_SIZE = 12
@@ -80,7 +84,11 @@ export default function BotsTile() {
             <div className="lp-bots-tile__card lp-bots-tile__report">
               <span className="lp-bots-tile__unread" />
               <strong>{REPORT.summary}</strong>
-              <span>{REPORT.detail}</span>
+              <span className="lp-bots-tile__detail">{REPORT.detail}</span>
+              <span className="lp-bots-tile__memory">
+                <Icon name="bookmark" size={ICON_SIZE} />
+                {REPORT.remembered}
+              </span>
             </div>
           )}
         </div>

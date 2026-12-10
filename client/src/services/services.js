@@ -513,6 +513,26 @@ export function deleteBotRoutine(token, botId, routineId) {
   })
 }
 
+export function getBotMemories(token, id) {
+  return request(`/api/bots/${id}/memories`, { token, errorMessage: 'Failed to load the memory' })
+}
+
+export function deleteBotMemory(token, botId, memoryId) {
+  return request(`/api/bots/${botId}/memories/${memoryId}`, {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to forget the memory',
+  })
+}
+
+export function clearBotMemories(token, botId) {
+  return request(`/api/bots/${botId}/memories`, {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to clear the memory',
+  })
+}
+
 export function getAdminUsers(token) {
   return request('/api/admin/users', { token, errorMessage: 'Failed to load users' })
 }

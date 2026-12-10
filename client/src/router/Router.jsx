@@ -86,6 +86,7 @@ export default function Router() {
             <Route path={ROUTES.CHAT} />
             <Route path={ROUTES.BOTS} />
             <Route path={ROUTES.BOT} />
+            <Route path={ROUTES.BOT_MEMORY} />
             <Route path={ROUTES.SCHEDULES} />
             <Route path={ROUTES.SCHEDULE_NEW} />
             <Route path={ROUTES.SCHEDULE} />

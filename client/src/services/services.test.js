@@ -15,7 +15,10 @@ import {
   createVideo,
   createVideoVariant,
   deleteBot,
+  clearBotMemories,
+  deleteBotMemory,
   deleteBotRoutine,
+  getBotMemories,
   deleteConversation,
   deleteSchedule,
   deleteSkill,
@@ -776,6 +779,30 @@ describe('endpoints', () => {
 
     const [url, options] = lastCall()
     expect(url).toBe('/api/bots/4/routines/9')
+    expect(options.method).toBe('DELETE')
+  })
+
+  it('reads the memories of a bot', async () => {
+    await getBotMemories('tok', 4)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/memories')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('forgets one memory of a bot', async () => {
+    await deleteBotMemory('tok', 4, 12)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/memories/12')
+    expect(options.method).toBe('DELETE')
+  })
+
+  it('forgets every memory of a bot', async () => {
+    await clearBotMemories('tok', 4)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/memories')
     expect(options.method).toBe('DELETE')
   })
 

@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { BOT_GREETING_TURN, VALID_PROFILES } from '../agent/system-prompt.js'
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_NAME_MAX_LENGTH, MAX_BOTS_PER_USER } from '../constants.js'
 import { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } from '../db/bots.js'
+import { clearBotMemories, deleteBotMemory, listBotMemories } from '../db/bot-memories.js'
 import { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
 import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
@@ -15,6 +16,7 @@ const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
 const BOT_NOT_FOUND = 'Bot not found.'
 const ROUTINE_NOT_FOUND = 'Routine not found.'
+const MEMORY_NOT_FOUND = 'Memory not found.'
 
 function parseAvatarSeed(avatarSeed) {
   if (avatarSeed === undefined || avatarSeed === null) return { value: null }
@@ -93,7 +95,7 @@ async function storeGreeting(conversationStore, bot, { userId, timezone }) {
   }
 }
 
-function routineScope(req) {
+function botScope(req) {
   return { botId: req.botId, userId: req.user.id }
 }
 
@@ -102,6 +104,7 @@ export default function botsRoute(conversationStore) {
 
   router.param('id', parseIdParam('Invalid bot ID.', 'botId'))
   router.param('routineId', parseIdParam('Invalid routine ID.', 'routineId'))
+  router.param('memoryId', parseIdParam('Invalid memory ID.', 'memoryId'))
 
   router.get('/', async (req, res) => {
     try {
@@ -184,7 +187,7 @@ export default function botsRoute(conversationStore) {
 
   router.get('/:id/routines', loadBot, async (req, res) => {
     try {
-      res.json({ routines: await listRoutines(routineScope(req)) })
+      res.json({ routines: await listRoutines(botScope(req)) })
     } catch (err) {
       console.error('Failed to list the routines of a bot:', err)
       res.status(500).json({ error: 'Failed to list the routines.' })
@@ -196,10 +199,10 @@ export default function botsRoute(conversationStore) {
     if (error) return res.status(400).json({ error })
 
     try {
-      const routine = await getRoutine(req.routineId, routineScope(req))
+      const routine = await getRoutine(req.routineId, botScope(req))
       if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
 
-      const updated = await setRoutinePaused(req.routineId, routineScope(req), {
+      const updated = await setRoutinePaused(req.routineId, botScope(req), {
         paused,
         nextRunAt: resumedRunAt(routine, paused),
       })
@@ -214,13 +217,45 @@ export default function botsRoute(conversationStore) {
 
   router.delete('/:id/routines/:routineId', async (req, res) => {
     try {
-      const removed = await deleteRoutine(req.routineId, routineScope(req))
+      const removed = await deleteRoutine(req.routineId, botScope(req))
       if (!removed) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
 
       res.json({ ok: true })
     } catch (err) {
       console.error('Failed to delete a routine:', err)
       res.status(500).json({ error: 'Failed to delete the routine.' })
+    }
+  })
+
+  router.get('/:id/memories', loadBot, async (req, res) => {
+    try {
+      res.json({ memories: await listBotMemories(botScope(req)) })
+    } catch (err) {
+      console.error('Failed to list the memories of a bot:', err)
+      res.status(500).json({ error: 'Failed to load the memory of the bot.' })
+    }
+  })
+
+  router.delete('/:id/memories/:memoryId', async (req, res) => {
+    try {
+      const removed = await deleteBotMemory(req.memoryId, botScope(req))
+      if (!removed) return res.status(404).json({ error: MEMORY_NOT_FOUND })
+
+      res.json({ ok: true })
+    } catch (err) {
+      console.error('Failed to forget a memory of a bot:', err)
+      res.status(500).json({ error: 'Failed to forget the memory.' })
+    }
+  })
+
+  router.delete('/:id/memories', loadBot, async (req, res) => {
+    try {
+      await clearBotMemories(botScope(req))
+
+      res.json({ ok: true })
+    } catch (err) {
+      console.error('Failed to clear the memory of a bot:', err)
+      res.status(500).json({ error: 'Failed to clear the memory.' })
     }
   })
 
