@@ -16,8 +16,10 @@ const {
   isGranolaConfigured,
   _resetGranolaSettingsCacheForTests,
 } = await import('./settings.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const VALID_KEY = 'grn_dGVzdGtleTEyMzQ1Njc4OTA'
+const ADMIN = { id: 1, email: 'ada@example.com' }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -59,6 +61,15 @@ describe('getGranolaApiKey', () => {
   it('returns null when the user has not connected Granola', async () => {
     getGranolaCredential.mockResolvedValue(null)
     expect(await getGranolaApiKey(7)).toBeNull()
+  })
+
+  it('hides the key from an admin viewing Soporti as the user, even once it is cached', async () => {
+    getGranolaCredential.mockResolvedValue(VALID_KEY)
+    await getGranolaApiKey(7)
+
+    expect(await runAsImpersonation(ADMIN, () => getGranolaApiKey(7))).toBeNull()
+    expect(await runAsImpersonation(ADMIN, () => isGranolaConfigured(7))).toBe(false)
+    expect(getGranolaCredential).toHaveBeenCalledTimes(1)
   })
 
   it('caches per user without leaking one user key to another', async () => {

@@ -6,6 +6,7 @@ import {
   HUBSPOT_MAX_SEARCH_LIMIT,
 } from '../constants.js'
 import { findUserById } from '../db/users.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { stripHtml } from '../integrations/html.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { isAllowedGetPath, isListPath, isReadableObjectType, objectTypeIdOf, objectTypeOf } from './permissions.js'
@@ -776,7 +777,7 @@ function activityBodyProperty(type) {
 }
 
 async function loadUser(userId) {
-  return userId ? findUserById(userId) : null
+  return userId && !isImpersonating() ? findUserById(userId) : null
 }
 
 function attributionLabel(user) {

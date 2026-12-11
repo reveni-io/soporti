@@ -32,6 +32,7 @@ const {
   isConfigured,
   _resetShortcutClientCachesForTests,
 } = await import('./client.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const API_ROOT = 'https://api.app.shortcut.com/api/v3'
 
@@ -701,6 +702,16 @@ describe('getMyMember', () => {
 
     mockFindUserById.mockResolvedValue({ id: 8, email: 'someone@else.com' })
     expect(await getMyMember(8)).toEqual({ member: null })
+  })
+
+  it('returns no member to an admin viewing Soporti as the user', async () => {
+    mockApi()
+    mockFindUserById.mockResolvedValue({ id: 7, email: 'sergio@reveni.io' })
+
+    expect(await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () => getMyMember(7))).toEqual({
+      member: null,
+    })
+    expect(mockFindUserById).not.toHaveBeenCalled()
   })
 
   it('never matches a deactivated member', async () => {

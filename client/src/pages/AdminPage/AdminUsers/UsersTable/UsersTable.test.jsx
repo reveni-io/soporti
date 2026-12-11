@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import UsersTable from './UsersTable.jsx'
 
 describe('UsersTable', () => {
@@ -55,5 +56,25 @@ describe('UsersTable', () => {
     render(<UsersTable loading={false} users={[{ id: 3, email: 'a@x.io', role: 'user', lastLoginAt: 'nonsense' }]} />)
 
     expect(screen.getAllByText('—')).toHaveLength(2)
+  })
+
+  it('hands the chosen user to the impersonation, and offers it only for non-admins', async () => {
+    const onImpersonate = vi.fn()
+    const grace = { id: 3, email: 'grace@x.io', name: 'Grace', role: 'user', lastLoginAt: null }
+    const user = userEvent.setup()
+    render(
+      <UsersTable
+        loading={false}
+        onImpersonate={onImpersonate}
+        users={[{ id: 1, email: 'boss@x.io', name: 'Boss', role: 'admin', lastLoginAt: null }, grace]}
+      />
+    )
+
+    const buttons = screen.getAllByRole('button', { name: 'Impersonate' })
+    await user.click(buttons[0])
+
+    expect(buttons).toHaveLength(1)
+    expect(onImpersonate).toHaveBeenCalledTimes(1)
+    expect(onImpersonate).toHaveBeenCalledWith(grace)
   })
 })

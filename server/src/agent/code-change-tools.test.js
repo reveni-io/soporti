@@ -10,6 +10,7 @@ vi.mock('../db/users.js', () => ({
 
 const { findUserById } = await import('../db/users.js')
 const { buildCodeChangeTools } = await import('./code-change-tools.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 const { REPO_WRITE_TOOL_NAMES } = await import('./sources.js')
 
 function buildSession() {
@@ -169,6 +170,19 @@ describe('buildCodeChangeTools', () => {
     const open = findTool(buildCodeChangeTools({ session }), 'open_pull_request')
 
     await open.execute({ repo: 'org/app', title: 'fix: x', body: 'y' })
+
+    expect(findUserById).not.toHaveBeenCalled()
+    expect(session.openPullRequest).toHaveBeenCalledWith('org/app', { title: 'fix: x', body: 'y', requestedBy: null })
+  })
+
+  it('opens the pull request without naming the user when an admin views Soporti as them', async () => {
+    session.openPullRequest.mockResolvedValue({ number: 46 })
+    findUserById.mockResolvedValue({ id: 7, name: 'Ana Ruiz' })
+    const open = findTool(buildCodeChangeTools({ session, userId: 7 }), 'open_pull_request')
+
+    await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      open.execute({ repo: 'org/app', title: 'fix: x', body: 'y' })
+    )
 
     expect(findUserById).not.toHaveBeenCalled()
     expect(session.openPullRequest).toHaveBeenCalledWith('org/app', { title: 'fix: x', body: 'y', requestedBy: null })

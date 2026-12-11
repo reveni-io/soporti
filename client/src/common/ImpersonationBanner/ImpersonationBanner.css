@@ -1,0 +1,35 @@
+.impersonation-banner {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--sp3) + var(--safe-top));
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  max-width: calc(100% - var(--sp6));
+  padding: var(--sp1) var(--sp1) var(--sp1) var(--sp3);
+  color: var(--warning-text);
+  background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-surface-raised);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+}
+
+.impersonation-banner__icon {
+  flex: none;
+}
+
+.impersonation-banner__text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .impersonation-banner {
+    top: calc(var(--safe-top) + var(--topbar-height) + var(--sp2));
+  }
+}

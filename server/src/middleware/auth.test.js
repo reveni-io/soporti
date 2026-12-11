@@ -16,7 +16,15 @@ vi.mock('../oauth/metadata.js', () => ({
   protectedResourceMetadataUrl: () => RESOURCE_METADATA_URL,
 }))
 
-const { createSession, getSessionUser, requireAuth, requireAdmin } = await import('./auth.js')
+const {
+  createImpersonationSession,
+  createSession,
+  getSessionUser,
+  refuseWhileImpersonating,
+  requireAuth,
+  requireAdmin,
+} = await import('./auth.js')
+const { isImpersonating } = await import('../auth/impersonation.js')
 const { hashApiKey } = await import('../auth/api-key.js')
 const { issueAccessToken } = await import('../oauth/tokens.js')
 const { default: config } = await import('../config.js')
@@ -94,6 +102,112 @@ describe('createSession / getSessionUser', () => {
   it('rejects tokens signed with a non-HS256 algorithm, even with the right secret', () => {
     const hs512 = jwt.sign({ id: 1, email: 'x@example.com' }, process.env.JWT_SECRET, { algorithm: 'HS512' })
     expect(getSessionUser(hs512)).toBeNull()
+  })
+})
+
+describe('impersonation sessions', () => {
+  const admin = { id: 7, email: 'ada@example.com', name: 'Ada', role: 'admin' }
+
+  function sessionReq(token) {
+    return mockReq({ headers: { authorization: `Bearer ${token}` } })
+  }
+
+  it('signs the impersonated user with the admin as the actor and a one hour expiry', () => {
+    const token = createImpersonationSession(sampleUser, admin)
+    const claims = jwt.decode(token)
+
+    expect(claims).toMatchObject({ ...sampleUser, act: { id: 7, email: 'ada@example.com' } })
+    expect(claims.exp - claims.iat).toBe(3600)
+    expect(getSessionUser(token)).toEqual(sampleUser)
+  })
+
+  it('authenticates as the user and runs the rest of the request as an impersonation', async () => {
+    findUserById.mockResolvedValue(admin)
+    const req = sessionReq(createImpersonationSession(sampleUser, admin))
+    let impersonatingInNext = null
+    const next = vi.fn(() => {
+      impersonatingInNext = isImpersonating()
+    })
+
+    await requireAuth(req, mockRes(), next)
+
+    expect(next).toHaveBeenCalledWith()
+    expect(req.user).toEqual(sampleUser)
+    expect(req.impersonator).toEqual({ id: 7, email: 'ada@example.com' })
+    expect(impersonatingInNext).toBe(true)
+    expect(isImpersonating()).toBe(false)
+    expect(findUserById).toHaveBeenCalledTimes(1)
+    expect(findUserById).toHaveBeenCalledWith(7)
+  })
+
+  it('ends the impersonation when the actor is no longer an admin', async () => {
+    findUserById.mockResolvedValue({ ...admin, role: 'user' })
+    const req = sessionReq(createImpersonationSession(sampleUser, admin))
+    const res = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+
+    expect(res.statusCode).toBe(401)
+    expect(res._json.error).toMatch(/impersonation session has ended/)
+    expect(next).not.toHaveBeenCalled()
+    expect(req.user).toBeUndefined()
+  })
+
+  it('ends the impersonation when the actor no longer exists', async () => {
+    findUserById.mockResolvedValue(null)
+    const res = mockRes()
+
+    await requireAuth(sessionReq(createImpersonationSession(sampleUser, admin)), res, vi.fn())
+
+    expect(res.statusCode).toBe(401)
+  })
+
+  it('forwards a database error while checking the actor', async () => {
+    const dbErr = new Error('db down')
+    findUserById.mockRejectedValue(dbErr)
+    const next = vi.fn()
+
+    await requireAuth(sessionReq(createImpersonationSession(sampleUser, admin)), mockRes(), next)
+
+    expect(next).toHaveBeenCalledWith(dbErr)
+  })
+
+  it('does not mark a normal session as an impersonation', async () => {
+    const req = sessionReq(createSession(sampleUser))
+    let impersonatingInNext = null
+    const next = vi.fn(() => {
+      impersonatingInNext = isImpersonating()
+    })
+
+    await requireAuth(req, mockRes(), next)
+
+    expect(req.user).toEqual(sampleUser)
+    expect(req.impersonator).toBeUndefined()
+    expect(impersonatingInNext).toBe(false)
+    expect(findUserById).not.toHaveBeenCalled()
+  })
+})
+
+describe('refuseWhileImpersonating', () => {
+  it('refuses an impersonated request with 403', () => {
+    const res = mockRes()
+    const next = vi.fn()
+
+    refuseWhileImpersonating(mockReq({ impersonator: { id: 7, email: 'ada@example.com' } }), res, next)
+
+    expect(res.statusCode).toBe(403)
+    expect(res._json.error).toMatch(/viewing Soporti as another user/)
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('lets a request by the user themselves through', () => {
+    const next = vi.fn()
+
+    refuseWhileImpersonating(mockReq({ user: sampleUser }), mockRes(), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(next).toHaveBeenCalledWith()
   })
 })
 

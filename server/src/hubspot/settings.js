@@ -1,3 +1,4 @@
+import { isImpersonating } from '../auth/impersonation.js'
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
 import { findUserById } from '../db/users.js'
 import { hasAreaAccess, normalizeHubspotPermissions } from './permissions.js'
@@ -71,7 +72,8 @@ export async function resolveHubspotAccess({ userId, unattended, delegated = fal
   if (!token) return null
 
   const attended = Boolean(userId) && !unattended && !delegated
-  const canReply = attended && hasAreaAccess(permissions, 'conversations', 'reply') && (await hasEmail(userId))
+  const canReply =
+    attended && !isImpersonating() && hasAreaAccess(permissions, 'conversations', 'reply') && (await hasEmail(userId))
 
   return { permissions, attended, delegated, canReply }
 }

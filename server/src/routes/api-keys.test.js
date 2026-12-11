@@ -76,6 +76,15 @@ describe('api keys routes', () => {
       expect(JSON.stringify(listed.body)).not.toContain(res.body.key)
     })
 
+    it('refuses to create a key while an admin views Soporti as the user', async () => {
+      const res = await request(buildApp({ user: { id: 1 }, impersonator: { id: 1, email: 'ada@example.com' } }))
+        .post('/')
+        .send({ name: 'mcp' })
+
+      expect(res.status).toBe(403)
+      expect(createApiKey).not.toHaveBeenCalled()
+    })
+
     it('defaults the source scope to an empty list', async () => {
       countApiKeys.mockResolvedValue(0)
       createApiKey.mockResolvedValue({ id: 1, name: 'mcp' })

@@ -8,6 +8,7 @@ vi.mock('../db/users.js', () => ({ findUserById }))
 
 const { listChannels, readChannelHistory, readThread, MAX_MESSAGE_CHARS, _resetSlackChannelCacheForTests } =
   await import('./channels.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const DIRECT_OR_GROUP = 'This conversation is a direct message or a group message. Soporti never reads them.'
 const NOT_A_MEMBER = /the person asking is not a member of it/
@@ -412,6 +413,18 @@ describe('readChannelHistory', () => {
     await expect(readChannelHistory('C0000000002')).rejects.toThrow(NO_IDENTITY)
     await expect(readChannelHistory('C0000000002', { viewer: MEMBER })).rejects.toThrow(NO_IDENTITY)
     expect(callsTo('conversations.members')).toHaveLength(0)
+    expect(callsTo('conversations.history')).toHaveLength(0)
+  })
+
+  it('refuses a private channel to an admin viewing Soporti as a member of it', async () => {
+    routeSlack({ 'conversations.info': { channel: privateChannel('C0000000002', 'squad-returns') } })
+
+    const reading = runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      readChannelHistory('C0000000002', { viewer: MEMBER })
+    )
+
+    await expect(reading).rejects.toThrow(NO_IDENTITY)
+    expect(findUserById).not.toHaveBeenCalled()
     expect(callsTo('conversations.history')).toHaveLength(0)
   })
 

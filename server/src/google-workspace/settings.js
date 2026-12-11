@@ -13,6 +13,7 @@ import {
   GOOGLE_WORKSPACE_SCOPES,
 } from '../constants.js'
 import { decryptSecret, encryptSecret } from '../auth/secret-cipher.js'
+import { isImpersonating } from '../auth/impersonation.js'
 
 const CACHE_TTL_MS = 60_000
 const ACCESS_TOKEN_EXPIRY_MARGIN_MS = 60_000
@@ -54,7 +55,7 @@ async function readConnection(userId) {
 }
 
 async function getConnection(userId) {
-  if (!userId) return null
+  if (!userId || isImpersonating()) return null
 
   const entry = connectionCache.get(userId)
   if (entry && entry.expiresAt > Date.now()) return entry.value
@@ -137,7 +138,7 @@ async function refreshAccessToken(userId) {
 }
 
 export async function getGoogleAccessToken(userId) {
-  if (!userId) throw new Error(NOT_CONNECTED_MESSAGE)
+  if (!userId || isImpersonating()) throw new Error(NOT_CONNECTED_MESSAGE)
 
   const cached = getCachedAccessToken(userId)
   if (cached) return cached

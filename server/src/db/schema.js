@@ -753,3 +753,10 @@ export const notionPages = pgTable(
   },
   table => [index('notion_pages_search_idx').using('gin', table.search)]
 )
+
+export const impersonations = pgTable('impersonations', {
+  id: serial('id').primaryKey(),
+  adminId: integer('admin_id').references(() => users.id, { onDelete: 'set null' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})

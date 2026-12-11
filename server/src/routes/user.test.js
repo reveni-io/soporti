@@ -537,3 +537,48 @@ describe('user Google routes', () => {
     expect(res.body).toEqual({ error: 'Failed to disconnect Google.' })
   })
 })
+
+describe('user connection routes while an admin views Soporti as the user', () => {
+  let app
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    app = express()
+    app.use(express.json())
+    app.use((req, _res, next) => {
+      req.user = { id: 7 }
+      req.impersonator = { id: 1, email: 'ada@example.com' }
+      next()
+    })
+    app.use('/', userRouter)
+  })
+
+  it.each([
+    ['put', '/google', { code: 'auth-code' }],
+    ['delete', '/google', undefined],
+    ['put', '/zendesk', { subdomain: 'acme', email: 'grace@example.com', apiToken: 'a'.repeat(40) }],
+    ['delete', '/zendesk', undefined],
+    ['put', '/zendesk/writes', { enabled: true }],
+    ['put', '/granola', { apiKey: API_KEY }],
+  ])('refuses %s %s and changes nothing', async (method, path, body) => {
+    const res = await request(app)[method](path).send(body)
+
+    expect(res.status).toBe(403)
+    expect(res.body.error).toMatch(/viewing Soporti as another user/)
+    expect(exchangeGoogleCode).not.toHaveBeenCalled()
+    expect(disconnectGoogle).not.toHaveBeenCalled()
+    expect(connectZendesk).not.toHaveBeenCalled()
+    expect(disconnectZendesk).not.toHaveBeenCalled()
+    expect(setZendeskWrites).not.toHaveBeenCalled()
+    expect(setGranolaApiKey).not.toHaveBeenCalled()
+  })
+
+  it('still saves the user instructions', async () => {
+    updateCustomInstructions.mockResolvedValue('Be brief.')
+
+    const res = await request(app).put('/instructions').send({ instructions: 'Be brief.' })
+
+    expect(res.status).toBe(200)
+    expect(updateCustomInstructions).toHaveBeenCalledWith(7, 'Be brief.')
+  })
+})

@@ -317,4 +317,68 @@ describe('AuthContext', () => {
     expect(result.current.user).toBeNull()
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
+
+  it('keeps the admin session aside while impersonating and restores it on exit', () => {
+    const admin = { email: 'ada@example.com', name: 'Ada', role: 'admin' }
+    const grace = { email: 'grace@example.com', name: 'Grace', role: 'user' }
+    localStorage.setItem('auth_token', 'admin-token')
+    localStorage.setItem('auth_user', JSON.stringify(admin))
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    act(() => result.current.startImpersonation({ token: 'impersonation-token', user: grace }))
+
+    expect(result.current.token).toBe('impersonation-token')
+    expect(result.current.user).toEqual(grace)
+    expect(result.current.impersonator).toEqual(admin)
+    expect(localStorage.getItem('auth_impersonator_token')).toBe('admin-token')
+
+    act(() => result.current.stopImpersonation())
+
+    expect(result.current.token).toBe('admin-token')
+    expect(result.current.user).toEqual(admin)
+    expect(result.current.impersonator).toBeNull()
+    expect(localStorage.getItem('auth_token')).toBe('admin-token')
+    expect(localStorage.getItem('auth_impersonator_token')).toBeNull()
+    expect(localStorage.getItem('auth_impersonator_user')).toBeNull()
+  })
+
+  it('returns to the admin session instead of signing out when an impersonation ends', () => {
+    const admin = { email: 'ada@example.com', name: 'Ada', role: 'admin' }
+    localStorage.setItem('auth_token', 'impersonation-token')
+    localStorage.setItem('auth_user', JSON.stringify({ email: 'grace@example.com', role: 'user' }))
+    localStorage.setItem('auth_impersonator_token', 'admin-token')
+    localStorage.setItem('auth_impersonator_user', JSON.stringify(admin))
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    expect(result.current.impersonator).toEqual(admin)
+
+    act(() => result.current.logout())
+
+    expect(result.current.isAuthenticated).toBe(true)
+    expect(result.current.token).toBe('admin-token')
+    expect(result.current.user).toEqual(admin)
+    expect(result.current.impersonator).toBeNull()
+  })
+
+  it('never renews an impersonation session', async () => {
+    localStorage.setItem('auth_token', buildAgedToken())
+    localStorage.setItem('auth_user', JSON.stringify({ email: 'grace@example.com', role: 'user' }))
+    localStorage.setItem('auth_impersonator_token', 'admin-token')
+    localStorage.setItem('auth_impersonator_user', JSON.stringify({ email: 'ada@example.com', role: 'admin' }))
+    global.fetch = vi.fn()
+
+    renderHook(() => useAuth(), { wrapper })
+    await act(async () => {})
+
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('ignores a half-stored impersonation', () => {
+    localStorage.setItem('auth_token', 'token')
+    localStorage.setItem('auth_impersonator_token', 'admin-token')
+    localStorage.setItem('auth_impersonator_user', 'not json')
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    expect(result.current.impersonator).toBeNull()
+  })
 })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { findUserById } from '../db/users.js'
 import { guardRepoSelection, OPEN_PULL_REQUEST_TOOL_NAME } from './sources.js'
 
@@ -13,7 +14,7 @@ const BLOCKED_PATHS_NOTE =
   'Files under .github/ (workflows and CI) cannot be written, and neither can .env files, .git or node_modules.'
 
 async function resolveRequester(userId) {
-  if (!userId) return null
+  if (!userId || isImpersonating()) return null
 
   const user = await findUserById(userId)
 

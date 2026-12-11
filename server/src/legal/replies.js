@@ -2,6 +2,7 @@ import { HUBSPOT_REQUEST_FAILED, getConversation, getRecord, replyToConversation
 import { hasAreaAccess } from '../hubspot/permissions.js'
 import { resolveHubspotAccess } from '../hubspot/settings.js'
 import { getTicket, isConfigured as isZendeskConnected, postPublicReply } from '../zendesk/client.js'
+import { isImpersonating } from '../auth/impersonation.js'
 
 const THREAD_PROPERTY = 'hs_conversations_originating_thread_id'
 const END_USER_ROLE = 'end-user'
@@ -10,6 +11,8 @@ const READ_LEVEL = 'read'
 const PUBLIC_MESSAGE_TYPE = 'MESSAGE'
 const MAX_CONVERSATION_PAGES = 10
 
+const IMPERSONATION_CANNOT_SEND =
+  'Replies are sent as the person who signs them, so they cannot be sent while an admin is viewing Soporti as another user.'
 const ZENDESK_NOT_CONNECTED = 'Connect your Zendesk account in Settings to send replies and read tickets from Soporti.'
 const HUBSPOT_CANNOT_REPLY =
   'Your HubSpot user cannot reply from Soporti: replies in HubSpot conversations must be allowed in the HubSpot section of the admin.'
@@ -58,7 +61,9 @@ const SEND_BLOCKERS = new Map([
   ['hubspot', findHubspotBlocker],
 ])
 
-export function findSendBlocker(source, userId) {
+export async function findSendBlocker(source, userId) {
+  if (isImpersonating()) return IMPERSONATION_CANNOT_SEND
+
   return SEND_BLOCKERS.get(source)(userId)
 }
 
