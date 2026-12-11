@@ -206,6 +206,15 @@ describe('POST /api/oauth/authorize', () => {
     })
   })
 
+  it('refuses to authorize a client while an admin views Soporti as the user', async () => {
+    const res = await request(buildApp({ user: { id: 7 }, impersonator: { id: 1, email: 'ada@example.com' } }))
+      .post('/api/oauth/authorize')
+      .send(body)
+
+    expect(res.status).toBe(403)
+    expect(issueAuthorizationCode).not.toHaveBeenCalled()
+  })
+
   it('returns an access_denied redirect when the user refuses', async () => {
     const res = await request(app)
       .post('/api/oauth/authorize')

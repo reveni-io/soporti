@@ -1,4 +1,5 @@
 import { shortenText } from '../analytics/text.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { deletePushSubscription, listPushSubscriptions } from '../db/push-subscriptions.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { sendPushMessage } from './client.js'
@@ -76,6 +77,8 @@ export async function notifySubscriptions(subscriptions, message) {
 }
 
 export async function notifyUser(userId, message) {
+  if (isImpersonating()) return 0
+
   try {
     const subscriptions = await listPushSubscriptions(userId)
     if (subscriptions.length === 0) return 0

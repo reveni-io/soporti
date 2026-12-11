@@ -1,7 +1,8 @@
 import { EMPTY_CELL } from '../../../../constants.js'
 import { formatDate } from '../../dates.js'
+import './UsersTable.css'
 
-export default function UsersTable({ users, loading }) {
+export default function UsersTable({ users, loading, onImpersonate }) {
   if (loading) return <p className="admin__muted">Loading...</p>
 
   return (
@@ -14,6 +15,7 @@ export default function UsersTable({ users, loading }) {
             <th>Role</th>
             <th>Sign-in methods</th>
             <th>Last login</th>
+            <th aria-label="Actions" />
           </tr>
         </thead>
         <tbody>
@@ -32,6 +34,13 @@ export default function UsersTable({ users, loading }) {
                 </span>
               </td>
               <td>{formatDate(user.lastLoginAt)}</td>
+              <td className="users-table__actions">
+                {user.role !== 'admin' && (
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => onImpersonate(user)}>
+                    Impersonate
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

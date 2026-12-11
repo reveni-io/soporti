@@ -44,8 +44,10 @@ const {
   grantsWorkspaceAccess,
   _resetGoogleWorkspaceCacheForTests,
 } = await import('./settings.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const NOW = 1_800_000_000_000
+const ADMIN = { id: 1, email: 'ada@example.com' }
 const CLIENT_ID = 'abc.apps.googleusercontent.com'
 const CLIENT_SECRET = 'GOCSPX-secret'
 const REFRESH_TOKEN = '1//0refresh-token'
@@ -120,6 +122,14 @@ describe('isGmailConfigured', () => {
     getGoogleConnection.mockResolvedValue(null)
 
     expect(await isGmailConfigured(7)).toBe(false)
+  })
+
+  it('is false for an admin viewing Soporti as the user', async () => {
+    expect(await isGmailConfigured(7)).toBe(true)
+
+    expect(await runAsImpersonation(ADMIN, () => isGmailConfigured(7))).toBe(false)
+    expect(await runAsImpersonation(ADMIN, () => isGoogleCalendarConfigured(7))).toBe(false)
+    expect(getGoogleConnection).toHaveBeenCalledTimes(1)
   })
 
   it('is false without a user, without touching the database', async () => {
@@ -246,6 +256,13 @@ describe('getGoogleAccessToken', () => {
     getGoogleClientSecret.mockResolvedValue(null)
 
     await expect(getGoogleAccessToken(7)).rejects.toThrow(NOT_CONNECTED)
+  })
+
+  it('refuses an admin viewing Soporti as the user, even with an access token cached', async () => {
+    await getGoogleAccessToken(7)
+
+    await expect(runAsImpersonation(ADMIN, () => getGoogleAccessToken(7))).rejects.toThrow(NOT_CONNECTED)
+    expect(requestAccessToken).toHaveBeenCalledTimes(1)
   })
 
   it('throws a not-connected error without a user', async () => {

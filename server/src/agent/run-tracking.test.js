@@ -5,6 +5,7 @@ vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { traceAgentRun, trackAgentRun } = await import('./run-tracking.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -157,6 +158,14 @@ describe('traceAgentRun', () => {
     expect(result).toBe('answer')
     expect(endedSpans).toHaveLength(1)
     expect(endedSpans[0].traceMetadata).toEqual(metadata)
+  })
+
+  it('names the admin behind a run made while viewing Soporti as the user', async () => {
+    await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      traceAgentRun({ sessionId: 'conv-1', userId: 7 }, async () => runWithOneSpan())
+    )
+
+    expect(endedSpans[0].traceMetadata).toEqual({ sessionId: 'conv-1', userId: '7', impersonatedBy: 'ada@example.com' })
   })
 
   it('lets the run error through unchanged', async () => {

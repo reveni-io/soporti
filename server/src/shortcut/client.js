@@ -1,4 +1,5 @@
 import { getShortcutToken, isShortcutConfigured } from './settings.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { findUserById } from '../db/users.js'
 import { redactSecrets } from '../review/output-guard.js'
 
@@ -387,7 +388,7 @@ export async function listTeams() {
 }
 
 export async function getMyMember(userId) {
-  const user = userId ? await findUserById(userId) : null
+  const user = userId && !isImpersonating() ? await findUserById(userId) : null
   const email = typeof user?.email === 'string' ? user.email.toLowerCase() : null
   if (!email) return { member: null }
 

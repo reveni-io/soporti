@@ -4,7 +4,7 @@ import { verifyPassword, DUMMY_HASH } from '../auth/password.js'
 import { getAuthMethods } from '../auth/auth-methods.js'
 import { getGoogleClientId, getGoogleClientSecret } from '../auth/google-settings.js'
 import { upsertGoogleUser, findUserByEmail, findUserById, touchLastLogin } from '../db/users.js'
-import { createSession } from '../middleware/auth.js'
+import { createSession, refuseWhileImpersonating } from '../middleware/auth.js'
 import { grantsWorkspaceAccess, removeGoogleConnection, saveGoogleConnection } from '../google-workspace/settings.js'
 import { GOOGLE_WORKSPACE_SCOPES, MAX_GOOGLE_CODE_LENGTH } from '../constants.js'
 
@@ -118,7 +118,7 @@ router.post('/login', async (req, res) => {
   }
 })
 
-router.post('/refresh', async (req, res) => {
+router.post('/refresh', refuseWhileImpersonating, async (req, res) => {
   if (req.apiKey) return res.status(403).json({ error: 'API keys cannot refresh a session.' })
 
   try {

@@ -12,6 +12,7 @@ import { getClient, isRegisteredRedirectUri, parseClientRegistration, registerCl
 import { isValidCodeChallenge, issueAuthorizationCode, redeemAuthorizationCode } from './codes.js'
 import { mcpResourceUri } from './metadata.js'
 import { issueAccessToken, issueRefreshToken, rotateRefreshToken } from './tokens.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const DENY_DECISION = 'deny'
 
@@ -126,7 +127,7 @@ router.get('/authorize', async (req, res) => {
   }
 })
 
-router.post('/authorize', async (req, res) => {
+router.post('/authorize', refuseWhileImpersonating, async (req, res) => {
   if (req.apiKey) return res.status(403).json({ error: 'API keys cannot authorize OAuth clients.' })
 
   try {

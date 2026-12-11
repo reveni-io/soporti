@@ -12,6 +12,7 @@ vi.mock('../db/zendesk-connections.js', () => ({
 }))
 
 const settings = await import('./settings.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 const {
   INVALID_ZENDESK_CONNECTION,
   describeZendeskConnection,
@@ -25,6 +26,7 @@ const {
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CREDENTIALS = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN }
 const CONNECTION = { ...CREDENTIALS, writesEnabled: false }
+const ADMIN = { id: 1, email: 'ada@example.com' }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -55,6 +57,15 @@ describe('getZendeskConnection', () => {
   it('returns null without a user id, without touching the database', async () => {
     expect(await settings.getZendeskConnection(null)).toBeNull()
     expect(getZendeskConnection).not.toHaveBeenCalled()
+  })
+
+  it('hides the connection from an admin viewing Soporti as the user, even once it is cached', async () => {
+    getZendeskConnection.mockResolvedValue(CONNECTION)
+    await settings.getZendeskConnection(7)
+
+    expect(await runAsImpersonation(ADMIN, () => settings.getZendeskConnection(7))).toBeNull()
+    expect(await runAsImpersonation(ADMIN, () => isZendeskConfigured(7))).toBe(false)
+    expect(getZendeskConnection).toHaveBeenCalledTimes(1)
   })
 
   it('caches per user without leaking one connection to another user', async () => {

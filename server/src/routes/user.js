@@ -17,6 +17,7 @@ import {
   removeGoogleConnection,
   saveGoogleConnection,
 } from '../google-workspace/settings.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
 const router = Router()
@@ -90,7 +91,7 @@ router.get('/granola', async (req, res) => {
   }
 })
 
-router.put('/granola', async (req, res) => {
+router.put('/granola', refuseWhileImpersonating, async (req, res) => {
   const { apiKey } = req.body ?? {}
 
   if (apiKey != null && typeof apiKey !== 'string') {
@@ -118,7 +119,7 @@ router.get('/google', async (req, res) => {
   }
 })
 
-router.put('/google', async (req, res) => {
+router.put('/google', refuseWhileImpersonating, async (req, res) => {
   const { error, value: code } = parseGoogleConnectionCode(req.body)
   if (error) return res.status(400).json({ error })
 
@@ -139,7 +140,7 @@ router.put('/google', async (req, res) => {
   }
 })
 
-router.delete('/google', async (req, res) => {
+router.delete('/google', refuseWhileImpersonating, async (req, res) => {
   try {
     await disconnectGoogle(req.user.id)
     res.json(await describeGoogleConnection(req.user.id))
@@ -159,7 +160,7 @@ router.get('/zendesk', async (req, res) => {
   }
 })
 
-router.put('/zendesk', async (req, res) => {
+router.put('/zendesk', refuseWhileImpersonating, async (req, res) => {
   try {
     const connection = await connectZendesk(req.user.id, req.body ?? {})
     res.json(describeZendeskConnection(connection))
@@ -171,7 +172,7 @@ router.put('/zendesk', async (req, res) => {
   }
 })
 
-router.delete('/zendesk', async (req, res) => {
+router.delete('/zendesk', refuseWhileImpersonating, async (req, res) => {
   try {
     await disconnectZendesk(req.user.id)
     res.json(describeZendeskConnection(null))
@@ -181,7 +182,7 @@ router.delete('/zendesk', async (req, res) => {
   }
 })
 
-router.put('/zendesk/writes', async (req, res) => {
+router.put('/zendesk/writes', refuseWhileImpersonating, async (req, res) => {
   const { enabled } = req.body ?? {}
 
   if (typeof enabled !== 'boolean') return res.status(400).json({ error: '"enabled" must be a boolean.' })

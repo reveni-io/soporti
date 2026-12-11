@@ -1,4 +1,5 @@
 import { withTrace } from '@openai/agents'
+import { currentImpersonator } from '../auth/impersonation.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { extractUsage, sumUsage } from '../llm/usage.js'
 import { RUN_STATUS_ERROR, RUN_STATUS_OK } from '../constants.js'
@@ -15,7 +16,11 @@ function traceMetadata(fields) {
 }
 
 export function traceAgentRun({ sessionId = null, userId = null, question = null, effort = null }, runAgent) {
-  return withTrace(TRACE_NAME, runAgent, { metadata: traceMetadata({ sessionId, userId, question, effort }) })
+  const impersonatedBy = currentImpersonator()?.email
+
+  return withTrace(TRACE_NAME, runAgent, {
+    metadata: traceMetadata({ sessionId, userId, question, effort, impersonatedBy }),
+  })
 }
 
 export async function trackAgentRun(

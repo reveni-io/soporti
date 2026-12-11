@@ -17,6 +17,7 @@ import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
 import { changeRoutine } from '../bots/routines.js'
 import { isChannelConfigured } from '../llm/model.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isValidTimezone, parseTimezone } from '../schedules/next-run.js'
@@ -205,7 +206,7 @@ export default function botsRoute(conversationStore) {
     }
   })
 
-  router.put('/:id/routines/:routineId', async (req, res) => {
+  router.put('/:id/routines/:routineId', refuseWhileImpersonating, async (req, res) => {
     if (!isValidTimezone(req.body?.timezone)) {
       return res.status(400).json({ error: 'Timezone must be a valid IANA time zone name.' })
     }
@@ -225,7 +226,7 @@ export default function botsRoute(conversationStore) {
     }
   })
 
-  router.patch('/:id/routines/:routineId', async (req, res) => {
+  router.patch('/:id/routines/:routineId', refuseWhileImpersonating, async (req, res) => {
     const { error, value: paused } = parsePaused(req.body)
     if (error) return res.status(400).json({ error })
 

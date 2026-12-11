@@ -30,7 +30,7 @@ vi.mock('../google-workspace/settings.js', async () => {
   return { grantsWorkspaceAccess: actual.grantsWorkspaceAccess, saveGoogleConnection, removeGoogleConnection }
 })
 vi.mock('../db/users.js', () => ({ upsertGoogleUser, findUserByEmail, findUserById, touchLastLogin }))
-vi.mock('../middleware/auth.js', () => ({ createSession }))
+vi.mock('../middleware/auth.js', async importOriginal => ({ ...(await importOriginal()), createSession }))
 
 const authRouter = (await import('./auth.js')).default
 
@@ -372,6 +372,16 @@ describe('POST /api/auth/refresh', () => {
     expect(findUserById).toHaveBeenCalledWith(7)
     expect(createSession).toHaveBeenCalledTimes(1)
     expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ id: 7, role: 'admin' }))
+  })
+
+  it('refuses to extend an impersonation session', async () => {
+    authenticated = { user: { id: 7 }, impersonator: { id: 1, email: 'ada@example.com' } }
+
+    const res = await request(app).post('/api/auth/refresh')
+
+    expect(res.status).toBe(403)
+    expect(findUserById).not.toHaveBeenCalled()
+    expect(createSession).not.toHaveBeenCalled()
   })
 
   it('refuses to turn an API key into a session', async () => {

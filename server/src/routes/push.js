@@ -3,6 +3,7 @@ import { deleteUserPushSubscription, listPushSubscriptions, upsertPushSubscripti
 import { notifySubscriptions } from '../push/notify.js'
 import { parseEndpoint, parsePushSubscription } from '../push/subscription.js'
 import { getVapidPublicKey } from '../push/vapid.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { CHAT_PATH } from '../constants.js'
 
 const router = Router()
@@ -38,7 +39,7 @@ router.get('/key', async (_req, res) => {
   }
 })
 
-router.post('/subscriptions', async (req, res) => {
+router.post('/subscriptions', refuseWhileImpersonating, async (req, res) => {
   const { error, value } = parseSubscriptionBody(req.body)
   if (error) return res.status(400).json({ error })
 
@@ -64,7 +65,7 @@ router.delete('/subscriptions', async (req, res) => {
   }
 })
 
-router.post('/test', async (req, res) => {
+router.post('/test', refuseWhileImpersonating, async (req, res) => {
   try {
     const subscriptions = await listPushSubscriptions(req.user.id)
     if (subscriptions.length === 0) {

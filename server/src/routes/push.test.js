@@ -197,3 +197,28 @@ describe('push routes', () => {
     })
   })
 })
+
+describe('push routes while an admin views Soporti as the user', () => {
+  const impersonated = express()
+  impersonated.use(express.json())
+  impersonated.use((req, _res, next) => {
+    req.user = { id: 7 }
+    req.impersonator = { id: 1, email: 'ada@example.com' }
+    next()
+  })
+  impersonated.use('/', pushRouter)
+
+  it('refuses to subscribe the admin device to the user notifications', async () => {
+    const res = await request(impersonated).post('/subscriptions').send({ endpoint: ENDPOINT, keys: KEYS })
+
+    expect(res.status).toBe(403)
+    expect(upsertPushSubscription).not.toHaveBeenCalled()
+  })
+
+  it('refuses to send a test notification to the user devices', async () => {
+    const res = await request(impersonated).post('/test')
+
+    expect(res.status).toBe(403)
+    expect(notifySubscriptions).not.toHaveBeenCalled()
+  })
+})

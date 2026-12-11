@@ -4,6 +4,7 @@ import {
   saveZendeskCredentials,
   updateZendeskOptions,
 } from '../db/zendesk-connections.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { EMAIL_RE, MAX_EMAIL_LENGTH } from '../constants.js'
 
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
@@ -46,7 +47,7 @@ function parseZendeskCredentials({ subdomain, email, apiToken } = {}) {
 }
 
 export async function getZendeskConnection(userId) {
-  if (!userId) return null
+  if (!userId || isImpersonating()) return null
 
   const entry = cache.get(userId)
   if (entry && entry.expiresAt > Date.now()) return entry.value

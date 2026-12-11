@@ -37,6 +37,7 @@ const {
   _resetHubspotClientCachesForTests,
 } = await import('./client.js')
 const { normalizeHubspotPermissions } = await import('./permissions.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const TOKEN = 'test-hubspot-service-key'
 const API = 'https://api.hubapi.com'
@@ -2365,6 +2366,18 @@ describe('createRecord', () => {
     expect(findUserById).toHaveBeenCalledWith(7)
   })
 
+  it('signs with Via Soporti alone when an admin views Soporti as the user', async () => {
+    findUserById.mockResolvedValue(ANA)
+    serve({ [NOTES_PATH]: CREATED_NOTE })
+
+    await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      createRecord('notes', { properties: { hs_note_body: 'Ticket triaged' } }, { userId: 7 })
+    )
+
+    expect(sentBodyOf('POST', NOTES_PATH).properties.hs_note_body).toBe('Via Soporti<br>\nTicket triaged')
+    expect(findUserById).not.toHaveBeenCalled()
+  })
+
   it('signs with Via Soporti alone when no user is behind the run', async () => {
     serve({ [NOTES_PATH]: CREATED_NOTE })
 
@@ -3152,6 +3165,17 @@ describe('replyToConversation', () => {
       'Replies to HubSpot conversations are sent as the HubSpot user of whoever asks for them, and there is no Soporti user with an email behind this request: nothing was sent.'
     )
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses to reply as the user to an admin viewing Soporti as them', async () => {
+    findUserById.mockResolvedValue(ANA)
+
+    await expectRefusal(
+      runAsImpersonation({ id: 1, email: 'ada@example.com' }, () => replyToConversation('9001', REPLY, { userId: 7 })),
+      'Replies to HubSpot conversations are sent as the HubSpot user of whoever asks for them, and there is no Soporti user with an email behind this request: nothing was sent.'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(findUserById).not.toHaveBeenCalled()
   })
 
   it('does not look the user up when there is no user', async () => {

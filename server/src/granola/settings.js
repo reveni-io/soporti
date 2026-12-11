@@ -1,3 +1,4 @@
+import { isImpersonating } from '../auth/impersonation.js'
 import { deleteGranolaCredential, getGranolaCredential, setGranolaCredential } from '../db/granola-credentials.js'
 
 const API_KEY_RE = /^grn_[A-Za-z0-9_-]{16,200}$/
@@ -18,7 +19,7 @@ export function parseGranolaApiKey(input) {
 }
 
 export async function getGranolaApiKey(userId) {
-  if (!userId) return null
+  if (!userId || isImpersonating()) return null
 
   const entry = cache.get(userId)
   if (entry && entry.expiresAt > Date.now()) {

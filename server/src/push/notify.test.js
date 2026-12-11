@@ -6,6 +6,7 @@ vi.mock('./client.js', () => ({ sendPushMessage: vi.fn() }))
 const { listPushSubscriptions, deletePushSubscription } = await import('../db/push-subscriptions.js')
 const { sendPushMessage } = await import('./client.js')
 const { notifyUser, notifySubscriptions, botTarget, conversationTarget, videoTarget } = await import('./notify.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const PHONE = { endpoint: 'https://fcm.googleapis.com/fcm/send/phone-token', p256dh: 'BPhone', auth: 'phone-auth' }
 const LAPTOP = {
@@ -55,6 +56,13 @@ describe('notifyUser', () => {
     expect(sendPushMessage).toHaveBeenCalledTimes(2)
     expect(sendPushMessage).toHaveBeenCalledWith(PHONE, MESSAGE)
     expect(sendPushMessage).toHaveBeenCalledWith(LAPTOP, MESSAGE)
+  })
+
+  it('does not notify the user of what an admin did while viewing Soporti as them', async () => {
+    expect(await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () => notifyUser(7, MESSAGE))).toBe(0)
+
+    expect(listPushSubscriptions).not.toHaveBeenCalled()
+    expect(sendPushMessage).not.toHaveBeenCalled()
   })
 
   it('does nothing when the user has no device subscribed', async () => {

@@ -60,6 +60,7 @@ vi.mock('../pages/Analytics/Analytics.jsx', () => ({
 vi.mock('../pages/Wrapped/Wrapped.jsx', () => ({
   default: () => <div data-testid="wrapped-page" />,
 }))
+vi.mock('../common/ImpersonationBanner/ImpersonationBanner.jsx', () => ({ default: () => null }))
 vi.mock('../common/AuthGate/AuthGate.jsx', () => ({
   default: ({ children }) => <div data-testid="auth-gate">{children}</div>,
 }))

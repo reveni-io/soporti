@@ -1,4 +1,5 @@
 import { describeInstant } from '../agent/clock.js'
+import { isImpersonating } from '../auth/impersonation.js'
 import { DEFAULT_TIMEZONE } from '../constants.js'
 import { findUserById } from '../db/users.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
@@ -157,7 +158,7 @@ async function lookUpSlackIdByEmail(email) {
 }
 
 async function findViewerSlackId(userId) {
-  if (!userId) return null
+  if (!userId || isImpersonating()) return null
 
   const user = await findUserById(userId)
   if (user?.slackId) return user.slackId

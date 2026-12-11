@@ -3,6 +3,7 @@ import { isSourceList } from '../agent/sources.js'
 import { generateApiKey } from '../auth/api-key.js'
 import { MAX_API_KEY_NAME_LENGTH, MAX_API_KEYS_PER_USER, MAX_SOURCES } from '../constants.js'
 import { countApiKeys, createApiKey, listApiKeys, revokeApiKey } from '../db/api-keys.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const router = Router()
 
@@ -37,7 +38,7 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
+router.post('/', refuseWhileImpersonating, async (req, res) => {
   const { error, value } = parseApiKeyInput(req.body)
   if (error) return res.status(400).json({ error })
 

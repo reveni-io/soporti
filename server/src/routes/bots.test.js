@@ -791,6 +791,34 @@ describe('bots routes', () => {
     })
   })
 
+  describe('routines while an admin is viewing Soporti as the user', () => {
+    const impersonatedApp = express()
+    impersonatedApp.use(express.json())
+    impersonatedApp.use((req, _res, next) => {
+      req.user = { id: 7 }
+      req.impersonator = { id: 9, email: 'admin@x.io' }
+      next()
+    })
+    impersonatedApp.use('/', botsRoute(store))
+
+    it.each([
+      [
+        'edits',
+        'put',
+        { title: 'Morning sweep', instruction: 'Read my inbox.', frequency: 'daily', hour: 8, minute: 0 },
+      ],
+      ['resumes', 'patch', { paused: false }],
+    ])('refuses a request that %s a routine, since it runs later as the user', async (_action, method, body) => {
+      const res = await request(impersonatedApp)[method]('/4/routines/9').send(body)
+
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'This is not available while you are viewing Soporti as another user.' })
+      expect(getRoutine).not.toHaveBeenCalled()
+      expect(updateRoutine).not.toHaveBeenCalled()
+      expect(setRoutinePaused).not.toHaveBeenCalled()
+    })
+  })
+
   describe('DELETE /:id/routines/:routineId', () => {
     it('deletes a routine of the bot', async () => {
       deleteRoutine.mockResolvedValue(true)

@@ -19,6 +19,7 @@ const postPublicReply = vi.fn()
 vi.mock('../zendesk/client.js', () => ({ getTicket, isConfigured, postPublicReply }))
 
 const { LegalReplyError, findSendBlocker, readLegalConversation, sendLegalReply } = await import('./replies.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const ZENDESK_CASE = { id: 41, source: 'zendesk', ticketId: '48213' }
 const HUBSPOT_CASE = { id: 42, source: 'hubspot', ticketId: '9312' }
@@ -42,6 +43,21 @@ describe('findSendBlocker', () => {
     expect(await findSendBlocker('zendesk', 3)).toBeNull()
     expect(await findSendBlocker('zendesk', 3)).toMatch(/Connect your Zendesk account/)
     expect(isConfigured).toHaveBeenCalledWith(3)
+  })
+
+  it('refuses to send as the user while an admin views Soporti as them', async () => {
+    isConfigured.mockResolvedValue(true)
+
+    const blockers = await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      Promise.all([findSendBlocker('zendesk', 3), findSendBlocker('hubspot', 3)])
+    )
+
+    expect(blockers).toEqual([
+      expect.stringMatching(/cannot be sent while an admin is viewing Soporti as another user/),
+      expect.stringMatching(/cannot be sent while an admin is viewing Soporti as another user/),
+    ])
+    expect(isConfigured).not.toHaveBeenCalled()
+    expect(resolveHubspotAccess).not.toHaveBeenCalled()
   })
 
   it('needs a HubSpot user that can reply, attended by the person sending', async () => {

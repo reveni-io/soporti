@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from '../../../context/AuthContext.jsx'
 import AdminUsers from './AdminUsers.jsx'
 
 const sampleUsers = [
@@ -29,6 +31,7 @@ const sampleUsers = [
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe('AdminUsers', () => {
@@ -39,7 +42,13 @@ describe('AdminUsers', () => {
       json: async () => ({ users: sampleUsers }),
     })
 
-    render(<AdminUsers token="tok" onLogout={vi.fn()} />)
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="tok" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
 
     expect(await screen.findByText('boss@x.io')).toBeInTheDocument()
     expect(screen.getByText('google')).toBeInTheDocument()
@@ -64,7 +73,13 @@ describe('AdminUsers', () => {
       .mockResolvedValueOnce(listResponse)
     const user = userEvent.setup()
 
-    render(<AdminUsers token="tok" onLogout={vi.fn()} />)
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="tok" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
     await screen.findByText('boss@x.io')
 
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.io')
@@ -95,7 +110,13 @@ describe('AdminUsers', () => {
       })
     const user = userEvent.setup()
 
-    render(<AdminUsers token="tok" onLogout={vi.fn()} />)
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="tok" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
     await waitFor(() => expect(global.fetch).toHaveBeenCalled())
 
     await user.type(screen.getByPlaceholderText('Email'), 'dup@x.io')
@@ -109,10 +130,113 @@ describe('AdminUsers', () => {
     const onLogout = vi.fn()
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
 
-    render(<AdminUsers token="expired" onLogout={onLogout} />)
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="expired" onLogout={onLogout} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
 
     await waitFor(() => {
       expect(onLogout).toHaveBeenCalled()
     })
+  })
+
+  it('offers to impersonate users, never admins', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ users: sampleUsers }) })
+
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="tok" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
+
+    await screen.findByText('boss@x.io')
+    expect(screen.getAllByRole('button', { name: 'Impersonate' })).toHaveLength(1)
+  })
+
+  it('opens the chat as the user once the admin confirms, keeping the admin session aside', async () => {
+    localStorage.setItem('auth_token', 'admin-token')
+    localStorage.setItem('auth_user', JSON.stringify({ email: 'boss@x.io', name: 'Boss', role: 'admin' }))
+    const session = { token: 'impersonation-token', user: { email: null, name: null, role: 'user' } }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ users: sampleUsers }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => session })
+    const user = userEvent.setup()
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/admin/users']}>
+          <Routes>
+            <Route path="/admin/users" element={<AdminUsers token="admin-token" onLogout={vi.fn()} />} />
+            <Route path="/chat" element={<p>Chat page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Impersonate' }))
+
+    expect(screen.getByRole('dialog', { name: 'Impersonate U0SLACK1' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Impersonate U0SLACK1' }))
+
+    expect(await screen.findByText('Chat page')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    const [url, options] = global.fetch.mock.calls[1]
+    expect(url).toContain('/api/admin/impersonations')
+    expect(options.method).toBe('POST')
+    expect(options.headers.Authorization).toBe('Bearer admin-token')
+    expect(JSON.parse(options.body)).toEqual({ userId: 2 })
+    expect(localStorage.getItem('auth_token')).toBe('impersonation-token')
+    expect(localStorage.getItem('auth_impersonator_token')).toBe('admin-token')
+  })
+
+  it('stays on the list and shows why when the server refuses', async () => {
+    localStorage.setItem('auth_token', 'admin-token')
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ users: sampleUsers }) })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({ error: 'Admins cannot be impersonated.' }),
+      })
+    const user = userEvent.setup()
+
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="admin-token" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Impersonate' }))
+    await user.click(screen.getByRole('button', { name: 'Impersonate U0SLACK1' }))
+
+    expect(await screen.findByText('Admins cannot be impersonated.')).toBeInTheDocument()
+    expect(localStorage.getItem('auth_token')).toBe('admin-token')
+    expect(localStorage.getItem('auth_impersonator_token')).toBeNull()
+  })
+
+  it('closes the confirmation without asking the server when the admin cancels', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ users: sampleUsers }) })
+    const user = userEvent.setup()
+
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <AdminUsers token="tok" onLogout={vi.fn()} />
+        </MemoryRouter>
+      </AuthProvider>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Impersonate' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })

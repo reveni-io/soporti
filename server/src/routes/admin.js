@@ -10,6 +10,7 @@ import adminHubspotRouter from './admin-hubspot.js'
 import adminVideoRouter from './admin-video.js'
 import adminVoiceRouter from './admin-voice.js'
 import adminJevRouter from './admin-jev.js'
+import adminImpersonationsRouter from './admin-impersonations.js'
 import { hashPassword, validatePassword } from '../auth/password.js'
 import { verifySetupCode, announceSetupCode } from '../auth/setup-code.js'
 import { getAllowedDomains, setAllowedDomains } from '../auth/allowed-domains.js'
@@ -383,6 +384,7 @@ router.use('/config/video', adminVideoRouter)
 router.use('/config/voice', adminVoiceRouter)
 router.use('/config/wrapped', adminWrappedRouter)
 router.use('/config/jev', adminJevRouter)
+router.use('/impersonations', adminImpersonationsRouter)
 
 router.get('/users', async (_req, res) => {
   try {

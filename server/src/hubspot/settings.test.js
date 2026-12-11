@@ -17,6 +17,7 @@ const {
   resolveHubspotAccess,
   _resetHubspotSettingsCacheForTests,
 } = await import('./settings.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const TOKEN = 'test-hubspot-service-key'
 const ALL_READ = {
@@ -224,6 +225,19 @@ describe('resolveHubspotAccess', () => {
     })
     expect(findUserById).toHaveBeenCalledTimes(1)
     expect(findUserById).toHaveBeenCalledWith(options.userId)
+  })
+
+  it('lets an admin viewing Soporti as a web user act, but never reply as that user', async () => {
+    stored.hubspot_token = TOKEN
+    stored.hubspot_permissions = REPLY_PERMISSIONS
+    findUserById.mockResolvedValue(WEB_USER)
+
+    const access = await runAsImpersonation({ id: 1, email: 'ada@example.com' }, () =>
+      resolveHubspotAccess({ userId: WEB_USER.id, unattended: false })
+    )
+
+    expect(access).toEqual({ permissions: REPLY_PERMISSIONS, attended: true, delegated: false, canReply: false })
+    expect(findUserById).not.toHaveBeenCalled()
   })
 
   it.each([

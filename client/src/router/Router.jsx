@@ -15,6 +15,7 @@ import Wrapped from '../pages/Wrapped/Wrapped.jsx'
 import AuthGate from '../common/AuthGate/AuthGate.jsx'
 import ScreenTransition from '../common/ScreenTransition/ScreenTransition.jsx'
 import UpdateToast from '../common/UpdateToast/UpdateToast.jsx'
+import ImpersonationBanner from '../common/ImpersonationBanner/ImpersonationBanner.jsx'
 import { useServiceWorkerNavigation } from '../hooks/useServiceWorkerNavigation/useServiceWorkerNavigation.js'
 import { QUESTION_PARAM, SHARE_ID_RE, UUID_RE } from '../constants.js'
 import { ROUTES } from './constants.js'
@@ -122,6 +123,7 @@ export default function Router() {
         </Routes>
       </ScreenTransition>
       <UpdateToast />
+      <ImpersonationBanner />
     </>
   )
 }

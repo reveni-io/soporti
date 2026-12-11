@@ -563,6 +563,15 @@ export function createAdminUser(token, user) {
   })
 }
 
+export function impersonateUser(token, userId) {
+  return request('/api/admin/impersonations', {
+    method: 'POST',
+    token,
+    body: { userId },
+    errorMessage: 'Failed to open Soporti as this user',
+  })
+}
+
 export function getAuthConfig(token) {
   return request('/api/admin/config/auth', { token, errorMessage: 'Failed to load the authentication settings' })
 }

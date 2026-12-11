@@ -5,6 +5,8 @@ import { createFirstAdmin, signInWithGoogle, signInWithGoogleCode, signInWithPas
 
 const TOKEN_KEY = 'auth_token'
 const USER_KEY = 'auth_user'
+const IMPERSONATOR_TOKEN_KEY = 'auth_impersonator_token'
+const IMPERSONATOR_USER_KEY = 'auth_impersonator_user'
 const GOOGLE_SIGN_IN_FAILED = 'Google sign-in failed. Please try again.'
 
 const AuthContext = createContext(null)
@@ -25,9 +27,26 @@ function loadUser() {
   }
 }
 
+function loadImpersonator() {
+  try {
+    const token = localStorage.getItem(IMPERSONATOR_TOKEN_KEY)
+    const user = JSON.parse(localStorage.getItem(IMPERSONATOR_USER_KEY))
+
+    return token && user ? { token, user } : null
+  } catch {
+    return null
+  }
+}
+
+function forgetImpersonator() {
+  localStorage.removeItem(IMPERSONATOR_TOKEN_KEY)
+  localStorage.removeItem(IMPERSONATOR_USER_KEY)
+}
+
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(readStoredToken)
   const [user, setUser] = useState(loadUser)
+  const [impersonator, setImpersonator] = useState(loadImpersonator)
   const [error, setError] = useState(null)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
@@ -85,14 +104,35 @@ export function AuthProvider({ children }) {
     [performLogin]
   )
 
+  const startImpersonation = useCallback(
+    session => {
+      localStorage.setItem(IMPERSONATOR_TOKEN_KEY, token)
+      localStorage.setItem(IMPERSONATOR_USER_KEY, JSON.stringify(user))
+      setImpersonator({ token, user })
+      storeSession(session)
+    },
+    [token, user, storeSession]
+  )
+
+  const stopImpersonation = useCallback(() => {
+    forgetImpersonator()
+    setImpersonator(null)
+    storeSession(impersonator)
+  }, [impersonator, storeSession])
+
   const logout = useCallback(() => {
+    if (impersonator) {
+      stopImpersonation()
+      return
+    }
+
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
     setToken(null)
     setUser(null)
-  }, [])
+  }, [impersonator, stopImpersonation])
 
-  useSessionRefresh(token, { onRefresh: storeSession, onExpire: logout })
+  useSessionRefresh(impersonator ? null : token, { onRefresh: storeSession, onExpire: logout })
 
   const value = {
     token,
@@ -103,6 +143,9 @@ export function AuthProvider({ children }) {
     loginWithPassword,
     bootstrapAdmin,
     logout,
+    impersonator: impersonator?.user ?? null,
+    startImpersonation,
+    stopImpersonation,
     error,
     isLoggingIn,
   }
