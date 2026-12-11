@@ -9,7 +9,9 @@ describe('ImpersonateDialog', () => {
 
     expect(screen.getByRole('dialog', { name: 'Impersonate Grace' })).toBeInTheDocument()
     expect(screen.getByText(/see and use Soporti as Grace/)).toBeInTheDocument()
-    expect(screen.getByText(/Gmail, Calendar, Zendesk, Granola/)).toBeInTheDocument()
+    expect(screen.getByText(/Gmail, Calendar, Zendesk, Granola/)).toHaveTextContent(
+      /scheduled questions and routines cannot be created or changed/
+    )
   })
 
   it('confirms or cancels on request', async () => {

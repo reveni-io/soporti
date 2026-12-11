@@ -10,7 +10,8 @@ export default function ImpersonateDialog({ name, isStarting, error, onConfirm, 
       </p>
       <p className="note">
         Their own connections stay off: Gmail, Calendar, Zendesk, Granola, the private Slack channels they are in and
-        HubSpot replies. Nothing is sent in their name.
+        HubSpot replies. Nothing is sent in their name, and their scheduled questions and routines cannot be created or
+        changed, since those run later with their connections.
       </p>
 
       {error && <p className="alert alert--error">{error}</p>}

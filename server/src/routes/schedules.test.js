@@ -662,6 +662,48 @@ describe('schedules routes', () => {
     })
   })
 
+  describe('while an admin is viewing Soporti as the user', () => {
+    let impersonatedApp
+
+    beforeEach(() => {
+      impersonatedApp = express()
+      impersonatedApp.use(express.json())
+      impersonatedApp.use((req, _res, next) => {
+        req.user = { id: 1 }
+        req.impersonator = { id: 9, email: 'admin@x.io' }
+        next()
+      })
+      impersonatedApp.use('/', schedulesRoute(conversationStore))
+    })
+
+    it.each([
+      ['creates', 'post', '/', DAILY_BODY],
+      ['edits', 'put', '/3', DAILY_BODY],
+      ['shares', 'put', '/3/sharing', { userIds: [4] }],
+      ['resumes', 'patch', '/3', { paused: false }],
+    ])('refuses a request that %s a schedule, since it runs later as the user', async (_action, method, path, body) => {
+      const res = await request(impersonatedApp)[method](path).send(body)
+
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'This is not available while you are viewing Soporti as another user.' })
+      expect(createSchedule).not.toHaveBeenCalled()
+      expect(updateSchedule).not.toHaveBeenCalled()
+      expect(setScheduleShares).not.toHaveBeenCalled()
+      expect(setSchedulePaused).not.toHaveBeenCalled()
+    })
+
+    it('still runs a schedule now, inside the request', async () => {
+      getSchedule.mockResolvedValue(STORED_SCHEDULE)
+      isConfigured.mockResolvedValue(true)
+
+      const res = await request(impersonatedApp).post('/3/run')
+
+      expect(res.status).toBe(202)
+      expect(startManualRun).toHaveBeenCalledTimes(1)
+      expect(startManualRun).toHaveBeenCalledWith(STORED_SCHEDULE, conversationStore)
+    })
+  })
+
   describe('POST /:id/run', () => {
     beforeEach(() => {
       isConfigured.mockResolvedValue(true)

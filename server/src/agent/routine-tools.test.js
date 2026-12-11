@@ -15,7 +15,12 @@ vi.mock('../db/routines.js', () => ({
 
 const { countRoutines, createRoutine, deleteRoutine, getRoutine, listRoutines, updateRoutine } =
   await import('../db/routines.js')
+const { runAsImpersonation } = await import('../auth/impersonation.js')
 const { buildCreateRoutineTool, buildRequestRoutineTools, buildRoutineTools } = await import('./routine-tools.js')
+
+const ADMIN = { id: 1, email: 'admin@x.io' }
+const IMPERSONATION_REFUSAL =
+  "Routines run later with the user's own connections, so they cannot be created or changed while an admin is viewing Soporti as this user."
 
 const NOW = new Date('2026-11-17T10:00:00Z')
 const SCOPE = { botId: 4, userId: 7 }
@@ -316,5 +321,44 @@ describe('buildRequestRoutineTools', () => {
 
     expect(result.error).toBeTruthy()
     expect(onRoutineChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('routine tools while an admin is viewing Soporti as the user', () => {
+  it('refuses to create a routine', async () => {
+    const result = JSON.parse(await runAsImpersonation(ADMIN, () => findTool('create_routine').execute(CREATE_INPUT)))
+
+    expect(result).toEqual({ error: IMPERSONATION_REFUSAL })
+    expect(countRoutines).not.toHaveBeenCalled()
+    expect(createRoutine).not.toHaveBeenCalled()
+  })
+
+  it('refuses to change a routine and reports no change', async () => {
+    const onRoutineChanged = vi.fn()
+    const [, updateTool] = buildRequestRoutineTools({ ...SCOPE, onRoutineChanged })
+
+    const result = JSON.parse(
+      await runAsImpersonation(ADMIN, () =>
+        updateTool.execute({ ...UPDATE_NOTHING, id: 9, instruction: 'Read my inbox.' })
+      )
+    )
+
+    expect(result).toEqual({ error: IMPERSONATION_REFUSAL })
+    expect(getRoutine).not.toHaveBeenCalled()
+    expect(updateRoutine).not.toHaveBeenCalled()
+    expect(onRoutineChanged).not.toHaveBeenCalled()
+  })
+
+  it('still lists and deletes routines', async () => {
+    listRoutines.mockResolvedValue([STORED_ROUTINE])
+    deleteRoutine.mockResolvedValue(true)
+
+    const listed = JSON.parse(await runAsImpersonation(ADMIN, () => findTool('list_routines').execute({})))
+    const deleted = JSON.parse(await runAsImpersonation(ADMIN, () => findTool('delete_routine').execute({ id: 9 })))
+
+    expect(listed).toHaveLength(1)
+    expect(deleted).toEqual({ id: 9, deleted: true })
+    expect(deleteRoutine).toHaveBeenCalledTimes(1)
+    expect(deleteRoutine).toHaveBeenCalledWith(9, SCOPE)
   })
 })

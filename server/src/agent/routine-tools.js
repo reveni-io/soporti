@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isImpersonating } from '../auth/impersonation.js'
 import { defineTool } from './define-tool.js'
 import { MAX_ROUTINES_PER_BOT, ROUTINE_FREQUENCIES } from '../constants.js'
 import { countRoutines, createRoutine, deleteRoutine, listRoutines } from '../db/routines.js'
@@ -38,6 +39,8 @@ const DATE_PARAM = z
   .nullable()
   .describe("Day of a once routine as YYYY-MM-DD, in the user's time zone. Null for any other frequency.")
 const ROUTINE_ID_PARAM = z.number().int().describe('The routine id, from list_routines.')
+const IMPERSONATION_REFUSAL =
+  "Routines run later with the user's own connections, so they cannot be created or changed while an admin is viewing Soporti as this user."
 
 function errorResult(error) {
   return JSON.stringify({ error })
@@ -67,6 +70,8 @@ function describeListedRoutine(routine) {
 }
 
 async function createRoutineFromInput(input, { scope, timezone, profile }) {
+  if (isImpersonating()) return errorResult(IMPERSONATION_REFUSAL)
+
   const parsed = parseRoutineInput(input, { timezone })
   if (parsed.error) return errorResult(parsed.error)
 
@@ -86,6 +91,8 @@ async function createRoutineFromInput(input, { scope, timezone, profile }) {
 }
 
 async function updateRoutineFromInput(input, { scope, timezone, onRoutineChanged }) {
+  if (isImpersonating()) return errorResult(IMPERSONATION_REFUSAL)
+
   const {
     error,
     value: updated,

@@ -22,6 +22,7 @@ import {
   updateSchedule,
 } from '../db/schedules.js'
 import { listOtherPeople } from '../db/users.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { isConfigured } from '../llm/model.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
@@ -128,7 +129,7 @@ export default function schedulesRoute(conversationStore) {
     }
   })
 
-  router.post('/', async (req, res) => {
+  router.post('/', refuseWhileImpersonating, async (req, res) => {
     const { error, value } = parseScheduleInput(req.body)
     if (error) return res.status(400).json({ error })
 
@@ -145,7 +146,7 @@ export default function schedulesRoute(conversationStore) {
     }
   })
 
-  router.put('/:id', async (req, res) => {
+  router.put('/:id', refuseWhileImpersonating, async (req, res) => {
     const { error, value } = parseScheduleInput(req.body)
     if (error) return res.status(400).json({ error })
 
@@ -178,7 +179,7 @@ export default function schedulesRoute(conversationStore) {
     }
   })
 
-  router.put('/:id/sharing', async (req, res) => {
+  router.put('/:id/sharing', refuseWhileImpersonating, async (req, res) => {
     const { error, value: userIds } = parseShareUserIds(req.body)
     if (error) return res.status(400).json({ error })
 
@@ -199,7 +200,7 @@ export default function schedulesRoute(conversationStore) {
     }
   })
 
-  router.patch('/:id', async (req, res) => {
+  router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
     const { error, value: paused } = parsePaused(req.body)
     if (error) return res.status(400).json({ error })
 
