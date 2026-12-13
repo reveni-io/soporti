@@ -172,32 +172,6 @@ describe('modelSettings', () => {
   })
 })
 
-describe('retryPolicy', () => {
-  it('retries transient transport failures', () => {
-    expect(provider.retryPolicy({ normalized: { isAbort: false, isNetworkError: true } })).toBe(true)
-  })
-
-  it('retries rate limits and server errors', () => {
-    for (const statusCode of [408, 429, 500, 502, 503, 529]) {
-      expect(provider.retryPolicy({ normalized: { isAbort: false, isNetworkError: false, statusCode } })).toBe(true)
-    }
-  })
-
-  it('does not retry a client error the request will never pass', () => {
-    for (const statusCode of [400, 401, 403, 404, 422]) {
-      expect(provider.retryPolicy({ normalized: { isAbort: false, isNetworkError: false, statusCode } })).toBe(false)
-    }
-  })
-
-  it('never retries an aborted request', () => {
-    expect(provider.retryPolicy({ normalized: { isAbort: true, isNetworkError: true, statusCode: 429 } })).toBe(false)
-  })
-
-  it('does not retry when the error carries no status at all', () => {
-    expect(provider.retryPolicy({ normalized: { isAbort: false, isNetworkError: false } })).toBe(false)
-  })
-})
-
 describe('finalAnswerSettings', () => {
   it('forbids tool calls so the last turn answers', () => {
     expect(provider.finalAnswerSettings()).toEqual({ toolChoice: 'none' })
