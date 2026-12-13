@@ -36,8 +36,8 @@ Platform and Render — see [One-click deploys](#one-click-deploys) below.
    the first admin user (email + password). This self-disables once an admin
    exists, so grab the code before exposing the URL publicly — or right after.
 4. Sign in to `/admin` and configure, at minimum, the **LLM** section: pick a
-   provider (OpenAI or Anthropic) and set its API key and model — there is no
-   default model, the chat refuses to run until both are set.
+   provider (OpenAI, Anthropic or OpenRouter) and set its API key and model —
+   there is no default model, the chat refuses to run until both are set.
 5. Optionally configure the rest from the panel: GitHub (token, repo catalog,
    PR-review webhook secret), Slack, Notion, Google Drive, Helpjuice, the
    read-only query Database, Shopify, AWS, sign-in methods and Google domains.
@@ -47,26 +47,26 @@ Platform and Render — see [One-click deploys](#one-click-deploys) below.
 ## Choosing the LLM provider
 
 `/admin` → **LLM** selects which provider the assistant and the PR-review agents
-run on. Both providers' credentials are stored side by side, so switching back is
-just re-selecting the other one — nothing is cleared. Under **Model per channel**,
+run on. Every provider's credentials are stored side by side, so switching back is
+just re-selecting another one — nothing is cleared. Under **Model per channel**,
 the chat, bots and routines, MCP and PR review can each run on a provider and
 model of their own; a channel left empty follows the active provider.
 
-|                          | OpenAI                                       | Anthropic                                        |
-| ------------------------ | -------------------------------------------- | ------------------------------------------------ |
-| Example models           | `gpt-4o`, `gpt-5.2-codex`                     | `claude-opus-5`, `claude-sonnet-5`                |
-| Conversation state       | Kept by OpenAI (Responses API)                | None — the Messages API is stateless              |
-| Where history lives      | OpenAI, keyed by a stored response id         | This app's `conversation_items` table             |
-| Context compaction       | Yes, via the Responses compaction session     | Old tool results cleared server-side past 600K input tokens (history kept intact) |
-| Transient-error retries  | The `openai` client retries                   | The agent runner retries (429/5xx and network)    |
+|                          | OpenAI                                       | Anthropic                                        | OpenRouter                                                          |
+| ------------------------ | -------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| Example models           | `gpt-4o`, `gpt-5.2-codex`                     | `claude-opus-5`, `claude-sonnet-5`                | `deepseek/deepseek-chat`, `moonshotai/kimi-k2`, `google/gemini-3-pro` |
+| Conversation state       | Kept by OpenAI (Responses API)                | None — the Messages API is stateless              | None — the gateway is stateless                                      |
+| Where history lives      | OpenAI, keyed by a stored response id         | This app's `conversation_items` table             | This app's `conversation_items` table                                |
+| Context compaction       | Yes, via the Responses compaction session     | Old tool results cleared server-side past 600K input tokens (history kept intact) | None — a long enough thread ends in the model's context limit        |
+| Transient-error retries  | The `openai` client retries                   | The agent runner retries (429/5xx and network)    | The agent runner retries (429/5xx and network)                       |
 
 One consequence worth knowing before switching:
 
 - **Conversations created before this version resume with a one-turn model
-  transcript under Anthropic.** While OpenAI held the conversation server-side
-  the app only persisted the first turn locally, so there is nothing else to
-  replay. The transcript users see in the web UI is stored separately and is
-  unaffected, and conversations started from this version on are complete.
+  transcript under Anthropic or OpenRouter.** While OpenAI held the conversation
+  server-side the app only persisted the first turn locally, so there is nothing
+  else to replay. The transcript users see in the web UI is stored separately and
+  is unaffected, and conversations started from this version on are complete.
   Switching back to OpenAI restores the server-side history.
 
 ## Option 1 — Docker Compose (single origin)

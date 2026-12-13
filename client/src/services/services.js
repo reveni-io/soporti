@@ -688,6 +688,24 @@ export function saveAnthropicModel(token, model) {
   })
 }
 
+export function saveOpenRouterApiKey(token, apiKey) {
+  return request('/api/admin/config/openrouter/api-key', {
+    method: 'PUT',
+    token,
+    body: { apiKey },
+    errorMessage: 'Failed to save the API key',
+  })
+}
+
+export function saveOpenRouterModel(token, model) {
+  return request('/api/admin/config/openrouter/model', {
+    method: 'PUT',
+    token,
+    body: { model },
+    errorMessage: 'Failed to save the model',
+  })
+}
+
 export function getWrappedSettings(token) {
   return request('/api/admin/config/wrapped', { token, errorMessage: 'Failed to load the Wrapped settings' })
 }

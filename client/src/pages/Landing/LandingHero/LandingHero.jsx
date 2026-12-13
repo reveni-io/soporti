@@ -11,7 +11,7 @@ const ARROW_STROKE = 2.2
 const SMALL_ICON_SIZE = 12
 const TOPICS = SCENARIOS.map(scenario => scenario.topic)
 const ACCESSIBLE_TITLE = `Ask anything about your ${TOPICS.slice(0, -1).join(', ')} and ${TOPICS.at(-1)}`
-const PROOF = ['Open source, runs on your servers', 'OpenAI or Anthropic', 'Read-only unless you say so']
+const PROOF = ['Open source, runs on your servers', 'OpenAI, Anthropic or OpenRouter', 'Read-only unless you say so']
 
 export default function LandingHero({ cta, isIntroPlaying = false }) {
   const { messages, index } = useScenarioPlayer(SCENARIOS, { isEnabled: !isIntroPlaying })

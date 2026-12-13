@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('@openai/agents', () => ({ setDefaultOpenAIClient: vi.fn(), OpenAIResponsesCompactionSession: class {} }))
 vi.mock('openai', () => ({ default: class {} }))
 vi.mock('@ai-sdk/anthropic', () => ({ createAnthropic: vi.fn() }))
+vi.mock('@ai-sdk/openai-compatible', () => ({ createOpenAICompatible: vi.fn() }))
 vi.mock('@openai/agents-extensions/ai-sdk', () => ({ aisdk: vi.fn() }))
 
 const { DEFAULT_PROVIDER, getProvider, isKnownProvider, listProviders } = await import('./registry.js')
@@ -12,6 +13,7 @@ describe('listProviders', () => {
     expect(listProviders()).toEqual([
       { id: 'openai', label: 'OpenAI' },
       { id: 'anthropic', label: 'Anthropic' },
+      { id: 'openrouter', label: 'OpenRouter' },
     ])
   })
 })
@@ -20,6 +22,7 @@ describe('isKnownProvider', () => {
   it('accepts the registered ids and rejects anything else', () => {
     expect(isKnownProvider('openai')).toBe(true)
     expect(isKnownProvider('anthropic')).toBe(true)
+    expect(isKnownProvider('openrouter')).toBe(true)
     expect(isKnownProvider('gemini')).toBe(false)
     expect(isKnownProvider(null)).toBe(false)
     expect(isKnownProvider(undefined)).toBe(false)
@@ -30,6 +33,7 @@ describe('getProvider', () => {
   it('returns the module matching the id', () => {
     expect(getProvider('openai').id).toBe('openai')
     expect(getProvider('anthropic').id).toBe('anthropic')
+    expect(getProvider('openrouter').id).toBe('openrouter')
   })
 
   it('falls back to the default provider for an unknown id', () => {

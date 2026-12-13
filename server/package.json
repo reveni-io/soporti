@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Express + OpenAI Agents SDK backend for Soporti, running against OpenAI or Anthropic.",
+  "description": "Express + OpenAI Agents SDK backend for Soporti, running against OpenAI, Anthropic or OpenRouter.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/reveni-io/soporti.git",
@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "~3.0.103",
+    "@ai-sdk/openai-compatible": "~2.0.96",
     "@aws-sdk/client-cloudwatch": "^3.1173.0",
     "@aws-sdk/client-ecs": "^3.1173.0",
     "@aws-sdk/client-sts": "^3.1173.0",

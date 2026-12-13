@@ -24,7 +24,7 @@ const HIGHLIGHTS = [
   {
     icon: 'spark',
     title: 'Your model, your keys',
-    text: 'OpenAI or Anthropic, switched from /admin with no redeploy.',
+    text: 'OpenAI, Anthropic or OpenRouter — any model they serve, switched from /admin with no redeploy.',
   },
   {
     icon: 'zap',

@@ -6,6 +6,7 @@ import AdminLlm from './AdminLlm.jsx'
 const PROVIDERS = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Anthropic' },
+  { id: 'openrouter', label: 'OpenRouter' },
 ]
 const EFFORT_LEVELS = ['low', 'medium', 'high']
 const CHANNELS = [
@@ -25,6 +26,8 @@ function mockGet({
   openaiModel = '',
   anthropicApiKeyConfigured = false,
   anthropicModel = '',
+  openrouterApiKeyConfigured = false,
+  openrouterModel = '',
   reasoningEffort = 'medium',
   channels = CHANNELS,
 } = {}) {
@@ -38,6 +41,8 @@ function mockGet({
       openaiModel,
       anthropicApiKeyConfigured,
       anthropicModel,
+      openrouterApiKeyConfigured,
+      openrouterModel,
       reasoningEffort,
       reasoningEffortLevels: EFFORT_LEVELS,
       channels,
@@ -73,7 +78,7 @@ describe('AdminLlm', () => {
       within(select)
         .getAllByRole('option')
         .map(option => option.textContent)
-    ).toEqual(['OpenAI', 'Anthropic'])
+    ).toEqual(['OpenAI', 'Anthropic', 'OpenRouter'])
   })
 
   it('does not switch the provider until save is pressed', async () => {
@@ -306,6 +311,55 @@ describe('AdminLlm', () => {
     expect(JSON.parse(options.body)).toEqual({ model: 'claude-opus-5' })
   })
 
+  it('saves a new openrouter key against the openrouter endpoint', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet())
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ apiKeyConfigured: true }) })
+    const user = userEvent.setup()
+
+    render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+    const input = await screen.findByPlaceholderText('sk-or-v1-...')
+
+    await user.type(input, 'sk-or-v1-newkey')
+    await user.click(screen.getByRole('button', { name: /save openrouter key/i }))
+
+    await waitFor(() => expect(input).toHaveValue(''))
+    const [url, options] = global.fetch.mock.calls[1]
+    expect(url).toContain('/api/admin/config/openrouter/api-key')
+    expect(JSON.parse(options.body)).toEqual({ apiKey: 'sk-or-v1-newkey' })
+  })
+
+  it('saves the openrouter model against the openrouter endpoint', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ openrouterModel: 'deepseek/deepseek-chat' }))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ model: 'moonshotai/kimi-k2' }) })
+    const user = userEvent.setup()
+
+    render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+    const input = await screen.findByDisplayValue('deepseek/deepseek-chat')
+
+    await user.clear(input)
+    await user.type(input, 'moonshotai/kimi-k2')
+    await user.click(screen.getByRole('button', { name: /save openrouter model/i }))
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    const [url, options] = global.fetch.mock.calls[1]
+    expect(url).toContain('/api/admin/config/openrouter/model')
+    expect(JSON.parse(options.body)).toEqual({ model: 'moonshotai/kimi-k2' })
+  })
+
+  it('reports the openrouter key status without rendering the key', async () => {
+    global.fetch = vi.fn().mockResolvedValue(mockGet({ openrouterApiKeyConfigured: true }))
+
+    render(<AdminLlm token="tok" onLogout={vi.fn()} />)
+
+    const section = (await screen.findByRole('heading', { name: 'OpenRouter API key' })).closest('section')
+    expect(within(section).getByText('configured')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Paste a new key to replace it')).toBeInTheDocument()
+  })
+
   it('logs out on a 401', async () => {
     const onLogout = vi.fn()
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
@@ -367,7 +421,12 @@ describe('AdminLlm', () => {
         expect(screen.getByRole('textbox', { name: `${title} model` })).toHaveValue('')
       }
       const options = within(screen.getByRole('combobox', { name: 'Chat provider' })).getAllByRole('option')
-      expect(options.map(option => option.textContent)).toEqual(['Same as the active provider', 'OpenAI', 'Anthropic'])
+      expect(options.map(option => option.textContent)).toEqual([
+        'Same as the active provider',
+        'OpenAI',
+        'Anthropic',
+        'OpenRouter',
+      ])
     })
 
     it('shows the stored override of a channel and whether it can run', async () => {

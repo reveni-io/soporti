@@ -5,9 +5,15 @@ export const OPENAI_API_KEY_KEY = 'openai_api_key'
 export const OPENAI_MODEL_KEY = 'openai_model'
 export const ANTHROPIC_API_KEY_KEY = 'anthropic_api_key'
 export const ANTHROPIC_MODEL_KEY = 'anthropic_model'
+export const OPENROUTER_API_KEY_KEY = 'openrouter_api_key'
+export const OPENROUTER_MODEL_KEY = 'openrouter_model'
 export const REASONING_EFFORT_KEY = 'reasoning_effort'
 
-const MODEL_KEYS = { openai: OPENAI_MODEL_KEY, anthropic: ANTHROPIC_MODEL_KEY }
+const MODEL_KEYS = {
+  openai: OPENAI_MODEL_KEY,
+  anthropic: ANTHROPIC_MODEL_KEY,
+  openrouter: OPENROUTER_MODEL_KEY,
+}
 const CHANNEL_PROVIDER_FIELD = 'provider'
 const CHANNEL_MODEL_FIELD = 'model'
 
@@ -73,6 +79,22 @@ export async function setAnthropicModel(model) {
 
 export async function getProviderModel(providerId) {
   return getCachedValue(MODEL_KEYS[providerId])
+}
+
+export async function getOpenRouterApiKey() {
+  return getCachedValue(OPENROUTER_API_KEY_KEY)
+}
+
+export async function setOpenRouterApiKey(apiKey) {
+  await setValue(OPENROUTER_API_KEY_KEY, apiKey)
+}
+
+export async function getOpenRouterModel() {
+  return getCachedValue(OPENROUTER_MODEL_KEY)
+}
+
+export async function setOpenRouterModel(model) {
+  await setValue(OPENROUTER_MODEL_KEY, model)
 }
 
 function channelKey(channel, field) {
