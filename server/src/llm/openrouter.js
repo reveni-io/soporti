@@ -1,7 +1,6 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { aisdk } from '@openai/agents-extensions/ai-sdk'
 import { getOpenRouterApiKey, getOpenRouterModel } from './settings.js'
-import { retrySettings } from './retry.js'
 
 export const id = 'openrouter'
 export const label = 'OpenRouter'
@@ -9,6 +8,8 @@ export const continuationToken = false
 export const replaysReasoning = false
 
 const BASE_URL = 'https://openrouter.ai/api/v1'
+const MAX_RETRIES = 2
+const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 529])
 const EFFORT_LEVELS = new Set(['low', 'medium', 'high', 'xhigh'])
 const EFFORT_FALLBACKS = new Map([['max', 'xhigh']])
 
@@ -51,12 +52,20 @@ export async function buildModel({ modelId: override = null } = {}) {
   return { modelId, model: aisdk(provider(modelId)) }
 }
 
+export function retryPolicy({ normalized }) {
+  if (normalized.isAbort) return false
+  if (normalized.isNetworkError) return true
+
+  return normalized.statusCode !== undefined && RETRYABLE_STATUS.has(normalized.statusCode)
+}
+
 export function modelSettings(_modelId, { effort } = {}) {
   const reasoningEffort = EFFORT_FALLBACKS.get(effort) ?? effort
-  if (!EFFORT_LEVELS.has(reasoningEffort)) return retrySettings()
+  const retry = { maxRetries: MAX_RETRIES, policy: retryPolicy }
+  if (!EFFORT_LEVELS.has(reasoningEffort)) return { retry }
 
   return {
-    ...retrySettings(),
+    retry,
     providerData: { providerOptions: { [id]: { reasoningEffort } } },
   }
 }

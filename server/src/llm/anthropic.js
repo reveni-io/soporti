@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { anthropic as anthropicTools, createAnthropic } from '@ai-sdk/anthropic'
 import { aiSdkToolSearchTool, aisdk } from '@openai/agents-extensions/ai-sdk'
 import { getAnthropicApiKey, getAnthropicModel } from './settings.js'
-import { retrySettings } from './retry.js'
 import { WRITE_TOOL_NAMES } from '../agent/sources.js'
 
 export const id = 'anthropic'
@@ -10,6 +9,8 @@ export const label = 'Anthropic'
 export const continuationToken = false
 export const replaysReasoning = true
 
+const MAX_RETRIES = 2
+const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 529])
 const EFFORT_LEVELS = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
 const CLEAR_TOOL_RESULTS_TRIGGER_TOKENS = 600_000
 const KEPT_TOOL_USES = 10
@@ -122,6 +123,13 @@ function forAnthropic(model) {
   }
 }
 
+export function retryPolicy({ normalized }) {
+  if (normalized.isAbort) return false
+  if (normalized.isNetworkError) return true
+
+  return normalized.statusCode !== undefined && RETRYABLE_STATUS.has(normalized.statusCode)
+}
+
 export function modelSettings(_modelId, { effort } = {}) {
   const anthropicOptions = {
     thinking: THINKING,
@@ -132,7 +140,7 @@ export function modelSettings(_modelId, { effort } = {}) {
   if (EFFORT_LEVELS.has(effort)) anthropicOptions.effort = effort
 
   return {
-    ...retrySettings(),
+    retry: { maxRetries: MAX_RETRIES, policy: retryPolicy },
     providerData: { providerOptions: { anthropic: anthropicOptions } },
   }
 }
