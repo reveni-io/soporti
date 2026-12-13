@@ -22,6 +22,7 @@ import AdminSubagents from './AdminSubagents/AdminSubagents.jsx'
 import AdminUsers from './AdminUsers/AdminUsers.jsx'
 import AdminVideo from './AdminVideo/AdminVideo.jsx'
 import AdminVoice from './AdminVoice/AdminVoice.jsx'
+import AdminWebSearch from './AdminWebSearch/AdminWebSearch.jsx'
 import AdminWrapped from './AdminWrapped/AdminWrapped.jsx'
 import { INTEGRATION_CATALOG } from './integration-catalog.js'
 
@@ -40,6 +41,7 @@ const INTEGRATION_COMPONENTS = {
   betterstack: AdminBetterstack,
   aws: AdminAws,
   slack: AdminSlack,
+  'web-search': AdminWebSearch,
 }
 
 export const DASHBOARD_SECTION = {

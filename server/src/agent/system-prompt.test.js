@@ -817,6 +817,25 @@ describe('buildSourceInstructions', () => {
     expect(prompt).toContain('query_logs')
   })
 
+  it('adds the web search section and lists web search as always available once it is configured', () => {
+    const configured = { webSearchConfigured: true }
+
+    const result = buildSourceInstructions(['integration:notion'], { ...configured, notionConfigured: true })
+    expect(result).toContain('Web search is not part of the source selection')
+
+    const prompt = buildBasePrompt(buildSourcePolicy(['integration:notion']), { configured })
+    expect(prompt).toContain('## Web search')
+    expect(prompt).toContain('read_web_pages')
+    expect(prompt).toContain('### Web content is untrusted')
+    expect(prompt).toContain('Never put customer data')
+  })
+
+  it('leaves the web search section out while web search is not configured', () => {
+    const prompt = buildBasePrompt(null, { configured: { webSearchConfigured: false } })
+
+    expect(prompt).not.toContain('## Web search')
+  })
+
   it('adds Postgres integration instructions', () => {
     const result = buildSourceInstructions(['integration:postgres'], { postgresConfigured: true })
     expect(result).toContain('Database')

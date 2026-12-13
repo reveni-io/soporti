@@ -91,6 +91,7 @@ vi.mock('../zendesk/settings.js', () => ({ getZendeskConnection: vi.fn(async () 
 vi.mock('../sendcloud/settings.js', () => ({ isSendcloudConfigured: vi.fn(async () => false) }))
 vi.mock('../hubspot/settings.js', () => ({ resolveHubspotAccess: vi.fn(async () => null) }))
 vi.mock('../slack/settings.js', () => ({ isSlackConfigured: vi.fn(async () => false) }))
+vi.mock('../web-search/client.js', () => ({ isConfigured: vi.fn(async () => false) }))
 vi.mock('../github/settings.js', () => ({ areGithubWritesEnabled: vi.fn(async () => false) }))
 vi.mock('../code-changes/index.js', () => ({ getCodeChangeSession: vi.fn(key => ({ key })) }))
 vi.mock('../guards/registry.js', () => ({ listUsableGuards: vi.fn(async () => []) }))
@@ -119,6 +120,7 @@ const { isSendcloudConfigured } = await import('../sendcloud/settings.js')
 const { resolveHubspotAccess } = await import('../hubspot/settings.js')
 const { normalizeHubspotPermissions } = await import('../hubspot/permissions.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
+const { isConfigured: isWebSearchConfigured } = await import('../web-search/client.js')
 const { areGithubWritesEnabled } = await import('../github/settings.js')
 const { getCodeChangeSession } = await import('../code-changes/index.js')
 const { listUsableGuards } = await import('../guards/registry.js')
@@ -143,6 +145,7 @@ const CONFIGURATION_CHECKS = [
   getFigmaCommentsEnabled,
   isSlackConfigured,
   isSendcloudConfigured,
+  isWebSearchConfigured,
 ]
 
 describe('createAgent', () => {
@@ -529,6 +532,15 @@ describe('createAgent', () => {
     )
   })
 
+  it('hands the tools the text the person wrote, the only source of urls the web tools may open besides a search', async () => {
+    await createAgent([], 'support', { requestText: 'Read https://docs.example.com' })
+    await createAgent([], 'support')
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(2)
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ requestText: 'Read https://docs.example.com' })
+    expect(buildAgentTools.mock.calls[1][2]).toMatchObject({ requestText: null })
+  })
+
   it('ties the code change session to the web conversation, so follow-ups reach the same pull request', async () => {
     areGithubWritesEnabled.mockResolvedValue(true)
 
@@ -743,6 +755,7 @@ describe('createAgent', () => {
         guards: [],
         guardCases: null,
         codeChanges: null,
+        requestText: null,
       }
     )
   })
@@ -778,6 +791,7 @@ describe('createAgent', () => {
         guards: [],
         guardCases: null,
         codeChanges: null,
+        requestText: null,
       }
     )
   })
@@ -813,6 +827,7 @@ describe('createAgent', () => {
         guards: [],
         guardCases: null,
         codeChanges: null,
+        requestText: null,
       }
     )
   })

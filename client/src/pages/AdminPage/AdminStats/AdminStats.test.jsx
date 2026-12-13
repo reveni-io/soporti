@@ -323,7 +323,7 @@ describe('AdminStats', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByText('2 of 14 integrations')).toBeInTheDocument()
+    expect(await screen.findByText('2 of 15 integrations')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See all integrations' })).toHaveAttribute('href', '/admin/integrations')
   })
 })

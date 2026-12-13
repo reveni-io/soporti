@@ -57,7 +57,7 @@ describe('AdminLayout', () => {
 
     expect(await screen.findByText('status loaded')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Integrations 2/14' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Integrations 2/15' })).toBeInTheDocument()
     expect(setupStatusCalls()).toHaveLength(1)
     expect(setupStatusCalls()[0][1].headers.Authorization).toBe('Bearer tok')
   })

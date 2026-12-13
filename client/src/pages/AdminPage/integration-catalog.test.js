@@ -11,8 +11,8 @@ describe('summarizeIntegrations', () => {
 
     const summary = summarizeIntegrations({ ...configured, llm: false, notion: false, aws: false })
 
-    expect(summary.configured).toBe(12)
-    expect(summary.total).toBe(14)
+    expect(summary.configured).toBe(13)
+    expect(summary.total).toBe(15)
     expect(summary.missing.map(integration => integration.label)).toEqual(['Notion', 'AWS'])
   })
 })

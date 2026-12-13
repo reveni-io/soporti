@@ -175,6 +175,32 @@ describe('describeToolCall', () => {
     })
   })
 
+  it('labels the web search tools with what they search or read', () => {
+    expect(describeToolCall('web_search', JSON.stringify({ query: 'sendcloud outage' }))).toEqual({
+      title: 'Searching the web',
+      details: 'sendcloud outage',
+    })
+    expect(
+      describeToolCall('read_web_pages', JSON.stringify({ urls: ['https://a.example.com', 'https://b.example.com'] }))
+    ).toEqual({ title: 'Reading web pages', details: 'https://a.example.com, https://b.example.com' })
+    expect(describeToolCall('read_web_pages', JSON.stringify({ urls: 'https://a.example.com' }))).toEqual({
+      title: 'Reading web pages',
+    })
+    expect(describeToolCall('crawl_website', JSON.stringify({ url: 'https://docs.example.com' }))).toEqual({
+      title: 'Crawling website',
+      details: 'https://docs.example.com',
+    })
+  })
+
+  it('redacts credentials and tokens from the details posted to Slack', () => {
+    expect(
+      describeToolCall('read_web_pages', JSON.stringify({ urls: ['https://admin:hunter2@status.example.com/'] }))
+    ).toEqual({ title: 'Reading web pages', details: 'https://[redacted]@status.example.com/' })
+    expect(
+      describeToolCall('web_search', JSON.stringify({ query: 'why ghp_abcdefghijklmnopqrstuvwxyz0123 fails' }))
+    ).toEqual({ title: 'Searching the web', details: 'why [redacted] fails' })
+  })
+
   it('falls back to the raw tool name when the tool is unknown', () => {
     expect(describeToolCall('some_new_tool', '{}')).toEqual({ title: 'some_new_tool' })
   })

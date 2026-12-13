@@ -186,6 +186,7 @@ export const INTEGRATION_TOOL_NAMES = {
     'shopify_graphql_query',
   ],
   slack: ['list_slack_channels', 'read_slack_channel', 'read_slack_thread'],
+  'web-search': ['web_search', 'read_web_pages', 'crawl_website'],
 }
 
 const TOOL_TO_INTEGRATION = Object.fromEntries(

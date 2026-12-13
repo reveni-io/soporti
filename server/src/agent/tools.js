@@ -69,6 +69,7 @@ import { buildTimeTools } from './time-tools.js'
 import { parseTimeInput } from './clock.js'
 import { buildHubspotTools } from './hubspot-tools.js'
 import { AWS_TOOLS } from './aws-tools.js'
+import { buildWebTools } from './web-tools.js'
 import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
 import { buildAskBotTool } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
@@ -1950,6 +1951,7 @@ const INTEGRATION_TOOLS = {
   sendcloud: SENDCLOUD_TOOLS,
   hubspot: ({ hubspot, userId }) => buildHubspotTools({ ...hubspot, userId }),
   slack: ({ userId, slackChannelId, timezone }) => buildSlackReadTools({ userId, slackChannelId, timezone }),
+  'web-search': buildWebTools,
 }
 
 export const DEFERRED_TOOL_NAMES = new Set(Object.values(INTEGRATION_TOOL_NAMES).flat())

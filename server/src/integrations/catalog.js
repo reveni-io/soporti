@@ -14,6 +14,7 @@ import * as figma from '../figma/client.js'
 import * as zendesk from '../zendesk/client.js'
 import * as sendcloud from '../sendcloud/client.js'
 import * as hubspot from '../hubspot/client.js'
+import * as webSearch from '../web-search/client.js'
 import { isSlackConfigured } from '../slack/settings.js'
 import { ALWAYS_AVAILABLE_INTEGRATIONS, INTEGRATIONS } from '../agent/integrations.js'
 
@@ -70,6 +71,7 @@ const CATALOG = [
   ),
   catalogEntry('hubspot', 'Search and read HubSpot CRM records, and write what /admin allows', hubspot.isConfigured),
   catalogEntry('slack', 'Read the public Slack channels the bot is in, threads included', isSlackConfigured),
+  catalogEntry('web-search', 'Search the web and read public pages', webSearch.isConfigured),
 ]
 
 export async function listConfiguredIntegrations(userId) {

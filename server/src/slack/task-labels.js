@@ -1,3 +1,5 @@
+import { redactSecrets } from '../review/output-guard.js'
+
 const MAX_DETAILS_LENGTH = 80
 
 function describedTableNames({ tables }) {
@@ -7,6 +9,16 @@ function describedTableNames({ tables }) {
     .map(entry => entry?.table)
     .filter(Boolean)
     .join(', ')
+}
+
+function redactedArgument(name) {
+  return args => redactSecrets(String(args[name] ?? ''))
+}
+
+function readPageUrls({ urls }) {
+  if (!Array.isArray(urls)) return ''
+
+  return redactSecrets(urls.join(', '))
 }
 
 const TOOL_LABELS = {
@@ -61,6 +73,9 @@ const TOOL_LABELS = {
   search_sentry_issues: { label: 'Searching Sentry', arg: 'query' },
   list_sentry_alerts: { label: 'Checking Sentry alerts', arg: 'query' },
   search_helpjuice_articles: { label: 'Searching Helpjuice', arg: 'query' },
+  web_search: { label: 'Searching the web', details: redactedArgument('query') },
+  read_web_pages: { label: 'Reading web pages', details: readPageUrls },
+  crawl_website: { label: 'Crawling website', details: redactedArgument('url') },
   get_helpjuice_article: { label: 'Reading Helpjuice article', arg: 'articleId' },
   get_shopify_order: { label: 'Reading Shopify order', arg: 'orderId' },
   search_shopify_orders: { label: 'Searching Shopify orders', arg: 'query' },

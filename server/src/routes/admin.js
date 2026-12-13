@@ -11,6 +11,7 @@ import adminVideoRouter from './admin-video.js'
 import adminVoiceRouter from './admin-voice.js'
 import adminJevRouter from './admin-jev.js'
 import adminImpersonationsRouter from './admin-impersonations.js'
+import adminWebSearchRouter from './admin-web-search.js'
 import { hashPassword, validatePassword } from '../auth/password.js'
 import { verifySetupCode, announceSetupCode } from '../auth/setup-code.js'
 import { getAllowedDomains, setAllowedDomains } from '../auth/allowed-domains.js'
@@ -151,6 +152,7 @@ import { isGmailConfigured, isGoogleCalendarConfigured } from '../google-workspa
 import { isZendeskConfigured } from '../zendesk/settings.js'
 import { isSendcloudConfigured } from '../sendcloud/settings.js'
 import { isHubspotConfigured } from '../hubspot/settings.js'
+import { isConfigured as isWebSearchConfigured } from '../web-search/client.js'
 import { isConfigured as isShopifyConfigured } from '../shopify/client.js'
 import { countAdmins, setAdminCredentials, createUserWithPassword, listUsers, findUserByEmail } from '../db/users.js'
 
@@ -193,6 +195,7 @@ const INTEGRATION_CHECKS = {
   sendcloud: isSendcloudConfigured,
   hubspot: isHubspotConfigured,
   slack: isSlackConfigured,
+  'web-search': isWebSearchConfigured,
 }
 
 function validEmail(email) {
@@ -388,6 +391,7 @@ router.use('/config/sendcloud', adminSendcloudRouter)
 router.use('/config/postgres', adminPostgresRouter)
 router.use('/config/hubspot', adminHubspotRouter)
 router.use('/config/aws', adminAwsRouter)
+router.use('/config/web-search', adminWebSearchRouter)
 router.use('/config/video', adminVideoRouter)
 router.use('/config/voice', adminVoiceRouter)
 router.use('/config/wrapped', adminWrappedRouter)

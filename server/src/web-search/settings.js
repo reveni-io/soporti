@@ -1,0 +1,48 @@
+import { getConfigValue, setConfigValue } from '../db/app-config.js'
+
+export const WEB_SEARCH_PROVIDER_KEY = 'web_search_provider'
+
+const API_KEY_SUFFIX = '_api_key'
+const CACHE_TTL_MS = 60_000
+
+const cache = new Map()
+
+function apiKeyConfigKey(providerId) {
+  return `${providerId}${API_KEY_SUFFIX}`
+}
+
+async function getCachedValue(key) {
+  const hit = cache.get(key)
+  if (hit && hit.expiresAt > Date.now()) return hit.value
+
+  const stored = await getConfigValue(key)
+  const value = typeof stored === 'string' && stored.length > 0 ? stored : null
+  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
+
+  return value
+}
+
+async function setValue(key, value) {
+  await setConfigValue(key, value)
+  cache.delete(key)
+}
+
+export async function getWebSearchProvider() {
+  return getCachedValue(WEB_SEARCH_PROVIDER_KEY)
+}
+
+export async function setWebSearchProvider(providerId) {
+  await setValue(WEB_SEARCH_PROVIDER_KEY, providerId)
+}
+
+export async function getWebSearchApiKey(providerId) {
+  return getCachedValue(apiKeyConfigKey(providerId))
+}
+
+export async function setWebSearchApiKey(providerId, apiKey) {
+  await setValue(apiKeyConfigKey(providerId), apiKey)
+}
+
+export function _resetWebSearchSettingsCacheForTests() {
+  cache.clear()
+}

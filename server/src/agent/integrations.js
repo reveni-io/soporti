@@ -16,9 +16,10 @@ export const INTEGRATIONS = {
   sendcloud: { label: 'Sendcloud', flag: 'sendcloudConfigured' },
   hubspot: { label: 'HubSpot', flag: 'hubspotConfigured' },
   slack: { label: 'Slack', flag: 'slackConfigured' },
+  'web-search': { label: 'Web search', flag: 'webSearchConfigured' },
 }
 
-export const ALWAYS_AVAILABLE_INTEGRATIONS = new Set(['shortcut', 'sentry'])
+export const ALWAYS_AVAILABLE_INTEGRATIONS = new Set(['shortcut', 'sentry', 'web-search'])
 
 export function resolveAvailableIntegrations(policy, configured) {
   const flags = configured || {}

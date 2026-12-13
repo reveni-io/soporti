@@ -13,6 +13,7 @@ import { isSentryConfigured } from '../sentry/settings.js'
 import { isBetterstackConfigured } from '../betterstack/settings.js'
 import { isAwsConfigured } from '../aws/settings.js'
 import { isSlackConfigured } from '../slack/settings.js'
+import { isConfigured as isWebSearchConfigured } from '../web-search/client.js'
 import { getLangfuseConfig, isLangfuseConfigured } from '../langfuse/settings.js'
 
 const SETUP_CHECKS = {
@@ -31,6 +32,7 @@ const SETUP_CHECKS = {
   betterstack: isBetterstackConfigured,
   aws: isAwsConfigured,
   slack: isSlackConfigured,
+  'web-search': isWebSearchConfigured,
   langfuse: async () => isLangfuseConfigured(await getLangfuseConfig()),
 }
 
