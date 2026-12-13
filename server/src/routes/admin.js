@@ -107,6 +107,10 @@ import {
   setAnthropicApiKey,
   getAnthropicModel,
   setAnthropicModel,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getOpenRouterModel,
+  setOpenRouterModel,
   getReasoningEffort,
   setReasoningEffort,
   getChannelSelection,
@@ -166,7 +170,11 @@ const TRAILING_SLASHES_RE = /\/+$/
 const LINE_BREAK_RE = /[\r\n]/
 const INVALID_HOST_ERROR = 'That does not look like a valid connect host (e.g. "eu-nbg-2-connect.betterstackdata.com").'
 const REPO_TOOL_GROUP = { id: 'repo', label: 'Repositories', tools: [...REPO_TOOL_NAMES, ...REPO_WRITE_TOOL_NAMES] }
-const GLOBAL_MODEL_GETTERS = { openai: getOpenAIModel, anthropic: getAnthropicModel }
+const GLOBAL_MODEL_GETTERS = {
+  openai: getOpenAIModel,
+  anthropic: getAnthropicModel,
+  openrouter: getOpenRouterModel,
+}
 const INTEGRATION_CHECKS = {
   shortcut: isShortcutConfigured,
   notion: isNotionConfigured,
@@ -633,16 +641,27 @@ router.put('/config/github/writes', async (req, res) => {
 
 router.get('/config/llm', async (_req, res) => {
   try {
-    const [provider, openaiApiKey, openaiModel, anthropicApiKey, anthropicModel, reasoningEffort, channels] =
-      await Promise.all([
-        getLlmProvider(),
-        getOpenAIApiKey(),
-        getOpenAIModel(),
-        getAnthropicApiKey(),
-        getAnthropicModel(),
-        getReasoningEffort(),
-        Promise.all(LLM_CHANNELS.map(describeChannel)),
-      ])
+    const [
+      provider,
+      openaiApiKey,
+      openaiModel,
+      anthropicApiKey,
+      anthropicModel,
+      openrouterApiKey,
+      openrouterModel,
+      reasoningEffort,
+      channels,
+    ] = await Promise.all([
+      getLlmProvider(),
+      getOpenAIApiKey(),
+      getOpenAIModel(),
+      getAnthropicApiKey(),
+      getAnthropicModel(),
+      getOpenRouterApiKey(),
+      getOpenRouterModel(),
+      getReasoningEffort(),
+      Promise.all(LLM_CHANNELS.map(describeChannel)),
+    ])
 
     res.json({
       provider: isKnownProvider(provider) ? provider : DEFAULT_PROVIDER,
@@ -651,6 +670,8 @@ router.get('/config/llm', async (_req, res) => {
       openaiModel: openaiModel ?? '',
       anthropicApiKeyConfigured: Boolean(anthropicApiKey),
       anthropicModel: anthropicModel ?? '',
+      openrouterApiKeyConfigured: Boolean(openrouterApiKey),
+      openrouterModel: openrouterModel ?? '',
       reasoningEffort: REASONING_EFFORT_LEVELS.includes(reasoningEffort) ? reasoningEffort : DEFAULT_REASONING_EFFORT,
       reasoningEffortLevels: REASONING_EFFORT_LEVELS,
       channels,
@@ -751,6 +772,32 @@ router.put('/config/anthropic/model', async (req, res) => {
     res.json({ model: value })
   } catch (err) {
     console.error('Admin set anthropic model error:', err)
+    res.status(500).json({ error: 'Failed to save the model.' })
+  }
+})
+
+router.put('/config/openrouter/api-key', async (req, res) => {
+  const { error, value } = parseApiKey(req.body?.apiKey)
+  if (error) return res.status(400).json({ error })
+
+  try {
+    await setOpenRouterApiKey(value)
+    res.json({ apiKeyConfigured: value.length > 0 })
+  } catch (err) {
+    console.error('Admin set openrouter api key error:', err)
+    res.status(500).json({ error: 'Failed to save the OpenRouter API key.' })
+  }
+})
+
+router.put('/config/openrouter/model', async (req, res) => {
+  const { error, value } = parseModelId(req.body?.model)
+  if (error) return res.status(400).json({ error })
+
+  try {
+    await setOpenRouterModel(value)
+    res.json({ model: value })
+  } catch (err) {
+    console.error('Admin set openrouter model error:', err)
     res.status(500).json({ error: 'Failed to save the model.' })
   }
 })

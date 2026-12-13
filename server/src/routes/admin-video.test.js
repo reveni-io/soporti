@@ -20,6 +20,7 @@ app.use('/api/admin/config/video', adminVideoRouter)
 const PROVIDERS = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Anthropic' },
+  { id: 'openrouter', label: 'OpenRouter' },
 ]
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
 

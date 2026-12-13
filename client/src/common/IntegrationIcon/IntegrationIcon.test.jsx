@@ -21,6 +21,7 @@ describe('IntegrationIcon', () => {
     'hubspot',
     'openai',
     'anthropic',
+    'openrouter',
   ])('renders the %s brand mark', id => {
     const { container } = render(<IntegrationIcon id={id} />)
     const svg = container.querySelector(`svg[data-icon="${id}"]`)

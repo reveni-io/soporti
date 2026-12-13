@@ -7,6 +7,8 @@ import {
   saveLlmProvider,
   saveOpenAIApiKey,
   saveOpenAIModel,
+  saveOpenRouterApiKey,
+  saveOpenRouterModel,
   saveReasoningEffort,
 } from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
@@ -162,6 +164,48 @@ export default function AdminLlm({ token, onLogout }) {
           onLogout={onLogout}
           placeholder="claude-opus-5"
           saveLabel="Save Anthropic model"
+        />
+      </AdminSection>
+
+      <AdminSection title="OpenRouter API key">
+        <p className="admin__muted">
+          Stored in the database and never shown again after saving. One key reaches every model OpenRouter serves —
+          DeepSeek, Qwen, Llama, Gemini and the rest — and the model below picks which one. Create it at{' '}
+          <a className="admin__link" href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">
+            openrouter.ai
+          </a>
+          .
+        </p>
+
+        <StatusRow configured={config.openrouterApiKeyConfigured} />
+
+        <SecretField
+          placeholder="sk-or-v1-..."
+          configuredPlaceholder="Paste a new key to replace it"
+          configured={config.openrouterApiKeyConfigured}
+          onSave={saveField(saveOpenRouterApiKey, {
+            configKey: 'openrouterApiKeyConfigured',
+            responseKey: 'apiKeyConfigured',
+          })}
+          onLogout={onLogout}
+          saveLabel="Save OpenRouter key"
+        />
+      </AdminSection>
+
+      <AdminSection title="OpenRouter model">
+        <p className="admin__muted">
+          Required while OpenRouter is the active provider. Use the id exactly as OpenRouter lists it, vendor included
+          (e.g. <code>deepseek/deepseek-chat</code>, <code>moonshotai/kimi-k2</code>). PR reviews and video ask for a
+          JSON schema on every turn, so they need a model that supports structured outputs and keeps calling tools.
+          OpenRouter keeps no conversation state, so history is replayed from this app on every turn.
+        </p>
+
+        <ValueField
+          savedValue={config.openrouterModel}
+          onSave={saveField(saveOpenRouterModel, { configKey: 'openrouterModel', responseKey: 'model' })}
+          onLogout={onLogout}
+          placeholder="deepseek/deepseek-chat"
+          saveLabel="Save OpenRouter model"
         />
       </AdminSection>
     </>

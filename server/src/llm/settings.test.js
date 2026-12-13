@@ -15,6 +15,10 @@ const {
   setAnthropicApiKey,
   getAnthropicModel,
   setAnthropicModel,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getOpenRouterModel,
+  setOpenRouterModel,
   getProviderModel,
   getReasoningEffort,
   setReasoningEffort,
@@ -27,6 +31,8 @@ const {
   OPENAI_MODEL_KEY,
   ANTHROPIC_API_KEY_KEY,
   ANTHROPIC_MODEL_KEY,
+  OPENROUTER_API_KEY_KEY,
+  OPENROUTER_MODEL_KEY,
   _resetLlmSettingsCacheForTests,
 } = await import('./settings.js')
 
@@ -177,6 +183,59 @@ describe('getProviderModel', () => {
     expect(await getProviderModel('openai')).toBe('gpt-5.2')
     expect(getConfigValue).toHaveBeenCalledTimes(2)
     expect(getConfigValue).toHaveBeenCalledWith(OPENAI_MODEL_KEY)
+  })
+
+  it('reads the OpenRouter model for its own provider id', async () => {
+    getConfigValue.mockImplementation(async key => (key === OPENROUTER_MODEL_KEY ? 'deepseek/deepseek-chat' : null))
+
+    expect(await getProviderModel('openrouter')).toBe('deepseek/deepseek-chat')
+    expect(getConfigValue).toHaveBeenCalledWith(OPENROUTER_MODEL_KEY)
+  })
+})
+
+describe('getOpenRouterApiKey', () => {
+  it('returns the stored key or null when unset', async () => {
+    getConfigValue.mockResolvedValue('sk-or-v1-stored')
+    expect(await getOpenRouterApiKey()).toBe('sk-or-v1-stored')
+    expect(getConfigValue).toHaveBeenCalledWith(OPENROUTER_API_KEY_KEY)
+
+    _resetLlmSettingsCacheForTests()
+    getConfigValue.mockResolvedValue('')
+    expect(await getOpenRouterApiKey()).toBeNull()
+  })
+
+  it('saves the key and invalidates the cache', async () => {
+    getConfigValue.mockResolvedValue('sk-or-v1-old')
+    expect(await getOpenRouterApiKey()).toBe('sk-or-v1-old')
+
+    getConfigValue.mockResolvedValue('sk-or-v1-new')
+    await setOpenRouterApiKey('sk-or-v1-new')
+
+    expect(await getOpenRouterApiKey()).toBe('sk-or-v1-new')
+    expect(setConfigValue).toHaveBeenCalledWith(OPENROUTER_API_KEY_KEY, 'sk-or-v1-new')
+  })
+})
+
+describe('getOpenRouterModel', () => {
+  it('returns the stored model (trimmed) or null when unset', async () => {
+    getConfigValue.mockResolvedValue('  deepseek/deepseek-chat  ')
+    expect(await getOpenRouterModel()).toBe('deepseek/deepseek-chat')
+    expect(getConfigValue).toHaveBeenCalledWith(OPENROUTER_MODEL_KEY)
+
+    _resetLlmSettingsCacheForTests()
+    getConfigValue.mockResolvedValue('   ')
+    expect(await getOpenRouterModel()).toBeNull()
+  })
+
+  it('saves the model and invalidates the cache', async () => {
+    getConfigValue.mockResolvedValue('deepseek/deepseek-chat')
+    expect(await getOpenRouterModel()).toBe('deepseek/deepseek-chat')
+
+    getConfigValue.mockResolvedValue('moonshotai/kimi-k2')
+    await setOpenRouterModel('moonshotai/kimi-k2')
+
+    expect(await getOpenRouterModel()).toBe('moonshotai/kimi-k2')
+    expect(setConfigValue).toHaveBeenCalledWith(OPENROUTER_MODEL_KEY, 'moonshotai/kimi-k2')
   })
 })
 

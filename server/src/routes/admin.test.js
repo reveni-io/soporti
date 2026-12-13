@@ -43,6 +43,10 @@ const getAnthropicApiKey = vi.fn()
 const setAnthropicApiKey = vi.fn()
 const getAnthropicModel = vi.fn()
 const setAnthropicModel = vi.fn()
+const getOpenRouterApiKey = vi.fn()
+const setOpenRouterApiKey = vi.fn()
+const getOpenRouterModel = vi.fn()
+const setOpenRouterModel = vi.fn()
 const getReasoningEffort = vi.fn()
 const setReasoningEffort = vi.fn()
 const getChannelSelection = vi.fn()
@@ -267,6 +271,10 @@ vi.mock('../llm/settings.js', () => ({
   setAnthropicApiKey,
   getAnthropicModel,
   setAnthropicModel,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getOpenRouterModel,
+  setOpenRouterModel,
   getReasoningEffort,
   setReasoningEffort,
   getChannelSelection,
@@ -276,10 +284,11 @@ vi.mock('../llm/settings.js', () => ({
 vi.mock('../llm/model.js', () => ({ isChannelConfigured }))
 vi.mock('../llm/registry.js', () => ({
   DEFAULT_PROVIDER: 'openai',
-  isKnownProvider: id => id === 'openai' || id === 'anthropic',
+  isKnownProvider: id => id === 'openai' || id === 'anthropic' || id === 'openrouter',
   listProviders: () => [
     { id: 'openai', label: 'OpenAI' },
     { id: 'anthropic', label: 'Anthropic' },
+    { id: 'openrouter', label: 'OpenRouter' },
   ],
 }))
 vi.mock('../db/users.js', () => ({
@@ -472,6 +481,10 @@ beforeEach(() => {
   setAnthropicApiKey.mockReset()
   getAnthropicModel.mockReset()
   setAnthropicModel.mockReset()
+  getOpenRouterApiKey.mockReset()
+  setOpenRouterApiKey.mockReset()
+  getOpenRouterModel.mockReset()
+  setOpenRouterModel.mockReset()
   getReasoningEffort.mockReset()
   setReasoningEffort.mockReset()
   getChannelSelection.mockReset()
@@ -2312,12 +2325,14 @@ describe('PUT /api/admin/config/github/catalog', () => {
 })
 
 describe('GET /api/admin/config/llm', () => {
-  it('reports both providers and their models, never either API key', async () => {
+  it('reports every provider and its model, never an API key', async () => {
     getLlmProvider.mockResolvedValue('anthropic')
     getOpenAIApiKey.mockResolvedValue('sk-secret')
     getOpenAIModel.mockResolvedValue('gpt-5.2-codex')
     getAnthropicApiKey.mockResolvedValue('sk-ant-secret')
     getAnthropicModel.mockResolvedValue('claude-opus-5')
+    getOpenRouterApiKey.mockResolvedValue('sk-or-secret')
+    getOpenRouterModel.mockResolvedValue('deepseek/deepseek-chat')
     getReasoningEffort.mockResolvedValue('low')
 
     const res = await request(app).get('/api/admin/config/llm')
@@ -2328,11 +2343,14 @@ describe('GET /api/admin/config/llm', () => {
       providers: [
         { id: 'openai', label: 'OpenAI' },
         { id: 'anthropic', label: 'Anthropic' },
+        { id: 'openrouter', label: 'OpenRouter' },
       ],
       openaiApiKeyConfigured: true,
       openaiModel: 'gpt-5.2-codex',
       anthropicApiKeyConfigured: true,
       anthropicModel: 'claude-opus-5',
+      openrouterApiKeyConfigured: true,
+      openrouterModel: 'deepseek/deepseek-chat',
       reasoningEffort: 'low',
       reasoningEffortLevels: ['low', 'medium', 'high'],
       channels: [
@@ -2351,6 +2369,8 @@ describe('GET /api/admin/config/llm', () => {
     getOpenAIModel.mockResolvedValue(null)
     getAnthropicApiKey.mockResolvedValue(null)
     getAnthropicModel.mockResolvedValue(null)
+    getOpenRouterApiKey.mockResolvedValue(null)
+    getOpenRouterModel.mockResolvedValue(null)
 
     const res = await request(app).get('/api/admin/config/llm')
 
@@ -2360,6 +2380,8 @@ describe('GET /api/admin/config/llm', () => {
       openaiModel: '',
       anthropicApiKeyConfigured: false,
       anthropicModel: '',
+      openrouterApiKeyConfigured: false,
+      openrouterModel: '',
       reasoningEffort: 'medium',
     })
   })
@@ -2379,6 +2401,8 @@ describe('GET /api/admin/config/llm', () => {
     getOpenAIModel.mockResolvedValue(null)
     getAnthropicApiKey.mockResolvedValue(null)
     getAnthropicModel.mockResolvedValue(null)
+    getOpenRouterApiKey.mockResolvedValue(null)
+    getOpenRouterModel.mockResolvedValue(null)
 
     const res = await request(app).get('/api/admin/config/llm')
 
@@ -2393,6 +2417,14 @@ describe('PUT /api/admin/config/llm/provider', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ provider: 'anthropic' })
     expect(setLlmProvider).toHaveBeenCalledWith('anthropic')
+  })
+
+  it('saves OpenRouter as the active provider', async () => {
+    const res = await request(app).put('/api/admin/config/llm/provider').send({ provider: 'openrouter' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ provider: 'openrouter' })
+    expect(setLlmProvider).toHaveBeenCalledWith('openrouter')
   })
 
   it('rejects an unsupported provider', async () => {
@@ -2629,6 +2661,51 @@ describe('PUT /api/admin/config/anthropic/model', () => {
   })
 })
 
+describe('PUT /api/admin/config/openrouter/api-key', () => {
+  it('saves a trimmed key', async () => {
+    const res = await request(app).put('/api/admin/config/openrouter/api-key').send({ apiKey: '  sk-or-v1-new  ' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ apiKeyConfigured: true })
+    expect(setOpenRouterApiKey).toHaveBeenCalledWith('sk-or-v1-new')
+  })
+
+  it('clears the key with an empty string', async () => {
+    const res = await request(app).put('/api/admin/config/openrouter/api-key').send({ apiKey: '' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ apiKeyConfigured: false })
+    expect(setOpenRouterApiKey).toHaveBeenCalledWith('')
+  })
+
+  it('rejects non-strings and key-shaped garbage', async () => {
+    expect((await request(app).put('/api/admin/config/openrouter/api-key').send({})).status).toBe(400)
+    expect(
+      (await request(app).put('/api/admin/config/openrouter/api-key').send({ apiKey: 'has spaces inside' })).status
+    ).toBe(400)
+    expect(setOpenRouterApiKey).not.toHaveBeenCalled()
+  })
+})
+
+describe('PUT /api/admin/config/openrouter/model', () => {
+  it('saves a trimmed slash-separated model id and echoes it back', async () => {
+    const res = await request(app)
+      .put('/api/admin/config/openrouter/model')
+      .send({ model: '  deepseek/deepseek-chat  ' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ model: 'deepseek/deepseek-chat' })
+    expect(setOpenRouterModel).toHaveBeenCalledWith('deepseek/deepseek-chat')
+  })
+
+  it('rejects a model-shaped garbage value', async () => {
+    expect(
+      (await request(app).put('/api/admin/config/openrouter/model').send({ model: 'deepseek chat with spaces' })).status
+    ).toBe(400)
+    expect(setOpenRouterModel).not.toHaveBeenCalled()
+  })
+})
+
 const VALID_SUBAGENT = {
   name: 'code_investigator',
   description: 'Owns the codebase and Sentry. Send it a stacktrace to follow or a regression to date.',
@@ -2663,6 +2740,7 @@ describe('GET /api/admin/subagents', () => {
     expect(res.body.providers).toEqual([
       { id: 'openai', label: 'OpenAI' },
       { id: 'anthropic', label: 'Anthropic' },
+      { id: 'openrouter', label: 'OpenRouter' },
     ])
     expect(res.body.globalProvider).toBe('anthropic')
     expect(res.body.globalModel).toBe('claude-opus-5')
