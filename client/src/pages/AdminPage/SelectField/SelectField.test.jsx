@@ -24,6 +24,7 @@ describe('SelectField', () => {
     )
 
     const select = screen.getByRole('combobox', { name: 'Effort' })
+    expect(select).toHaveClass('input', 'input--select')
     expect(select).toHaveValue('max')
     expect(screen.getByRole('option', { name: 'High' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save effort' })).toBeDisabled()

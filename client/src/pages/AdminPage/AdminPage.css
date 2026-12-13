@@ -91,7 +91,7 @@
   min-width: 160px;
 }
 
-.admin__form--row .admin__input--select {
+.admin__form--row .input--select {
   flex: 0 0 auto;
   min-width: 90px;
 }

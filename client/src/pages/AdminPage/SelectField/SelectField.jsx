@@ -22,7 +22,7 @@ export default function SelectField({ savedValue, options, ariaLabel, saveLabel,
 
       <form className="admin__form admin__form--row" onSubmit={handleSubmit}>
         <select
-          className="input admin__input--select"
+          className="input input--select"
           aria-label={ariaLabel}
           value={value}
           onChange={event => setEdited(event.target.value)}

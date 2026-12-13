@@ -126,7 +126,7 @@ export default function SubagentForm({
       <label className="subagent-form__label">
         Provider
         <select
-          className="input admin__input--select"
+          className="input input--select"
           value={provider}
           onChange={event => setProvider(event.target.value)}
           disabled={saving}
