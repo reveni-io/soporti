@@ -97,6 +97,13 @@ export const INTEGRATION_CATALOG = [
     category: 'Messaging',
     description: 'Answer in Slack and read the public channels the bot is in.',
   },
+  {
+    path: 'web-search',
+    label: 'Web search',
+    icon: 'globe',
+    category: 'Web',
+    description: 'Search the web and read public pages, through Tavily or Firecrawl.',
+  },
 ]
 
 export function summarizeIntegrations(setupStatus) {

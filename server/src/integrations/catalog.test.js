@@ -17,6 +17,7 @@ const zendeskIsConfigured = vi.fn()
 const sendcloudIsConfigured = vi.fn()
 const hubspotIsConfigured = vi.fn()
 const isSlackConfigured = vi.fn()
+const webSearchIsConfigured = vi.fn()
 
 vi.mock('../notion/client.js', () => ({ isConfigured: (...args) => notionIsConfigured(...args) }))
 vi.mock('../postgres/client.js', () => ({ isConfigured: (...args) => postgresIsConfigured(...args) }))
@@ -35,6 +36,7 @@ vi.mock('../zendesk/client.js', () => ({ isConfigured: (...args) => zendeskIsCon
 vi.mock('../sendcloud/client.js', () => ({ isConfigured: (...args) => sendcloudIsConfigured(...args) }))
 vi.mock('../hubspot/client.js', () => ({ isConfigured: (...args) => hubspotIsConfigured(...args) }))
 vi.mock('../slack/settings.js', () => ({ isSlackConfigured: (...args) => isSlackConfigured(...args) }))
+vi.mock('../web-search/client.js', () => ({ isConfigured: (...args) => webSearchIsConfigured(...args) }))
 
 const { listConfiguredIntegrations, GITHUB_INTEGRATION_ID } = await import('./catalog.js')
 
@@ -56,6 +58,7 @@ function configureAll(value) {
   sendcloudIsConfigured.mockResolvedValue(value)
   hubspotIsConfigured.mockResolvedValue(value)
   isSlackConfigured.mockResolvedValue(value)
+  webSearchIsConfigured.mockResolvedValue(value)
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -85,6 +88,7 @@ describe('listConfiguredIntegrations', () => {
       'sendcloud',
       'hubspot',
       'slack',
+      'web-search',
     ])
     expect(integrations.find(integration => integration.id === 'betterstack')).toEqual({
       id: 'betterstack',
@@ -126,6 +130,7 @@ describe('listConfiguredIntegrations', () => {
       sendcloud: true,
       hubspot: true,
       slack: true,
+      'web-search': false,
     })
   })
 
@@ -235,6 +240,23 @@ describe('listConfiguredIntegrations', () => {
         name: 'Slack',
         description: 'Read the public Slack channels the bot is in, threads included',
         selectable: true,
+      },
+    ])
+  })
+
+  it('lists web search, always on, once its provider has a key', async () => {
+    configureAll(false)
+    webSearchIsConfigured.mockResolvedValue(true)
+
+    const integrations = await listConfiguredIntegrations(7)
+
+    expect(webSearchIsConfigured).toHaveBeenCalledTimes(1)
+    expect(integrations.slice(1)).toEqual([
+      {
+        id: 'web-search',
+        name: 'Web search',
+        description: 'Search the web and read public pages',
+        selectable: false,
       },
     ])
   })

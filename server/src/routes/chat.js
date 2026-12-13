@@ -536,6 +536,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       customInstructions: context.customInstructions ?? '',
       skills: context.invokedSkills,
       skillArguments: request.message,
+      requestText: request.message,
       userId,
       conversationId,
       onArtifactPublished: turn.queueArtifact,

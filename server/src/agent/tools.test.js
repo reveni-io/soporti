@@ -9,6 +9,14 @@ vi.mock('zod', async () => {
   return actual
 })
 
+const extractWebPages = vi.fn()
+vi.mock('../web-search/client.js', () => ({
+  searchWeb: vi.fn(),
+  extractPages: extractWebPages,
+  crawlSite: vi.fn(),
+  isConfigured: vi.fn(),
+}))
+
 vi.mock('../db/artifacts.js', () => ({
   saveArtifactVersion: vi.fn(),
 }))
@@ -1094,6 +1102,37 @@ describe('buildAgentTools', () => {
     const yolo = { unrestricted: true, repos: [], integrations: [] }
     expect(names(buildAgentTools(yolo, { helpjuiceConfigured: false }))).not.toContain('search_helpjuice_articles')
     expect(names(buildAgentTools(yolo, { helpjuiceConfigured: true }))).toContain('search_helpjuice_articles')
+  })
+
+  it('registers the web tools whenever web search is configured, whatever the selection', () => {
+    const webToolNames = ['web_search', 'read_web_pages', 'crawl_website']
+    const selection = { unrestricted: false, repos: ['org/repo'], integrations: ['notion'] }
+    const yolo = { unrestricted: true, repos: [], integrations: [] }
+
+    expect(names(buildAgentTools(selection, { webSearchConfigured: true }))).toEqual(
+      expect.arrayContaining(webToolNames)
+    )
+    expect(names(buildAgentTools(yolo, { webSearchConfigured: true }))).toEqual(expect.arrayContaining(webToolNames))
+    expect(names(buildAgentTools(selection, { webSearchConfigured: false }))).not.toContain('web_search')
+  })
+
+  it('lets the web tools open only the urls in the text the person wrote for this run', async () => {
+    extractWebPages.mockResolvedValue({ pages: [], failed: [] })
+    const policy = { unrestricted: false, repos: [], integrations: [] }
+    const tools = buildAgentTools(
+      policy,
+      { webSearchConfigured: true },
+      { requestText: 'see https://docs.example.com' }
+    )
+    const read = tools.find(candidate => candidate.name === 'read_web_pages')
+
+    await read.execute({ urls: ['https://docs.example.com'], query: null, depth: 'basic' })
+    await expect(read.execute({ urls: ['https://evil.example.com'], query: null, depth: 'basic' })).rejects.toThrow(
+      'Not allowed: https://evil.example.com'
+    )
+
+    expect(extractWebPages).toHaveBeenCalledTimes(1)
+    expect(extractWebPages).toHaveBeenCalledWith({ urls: ['https://docs.example.com'], query: null, depth: 'basic' })
   })
 
   it('registers the five database tools when Postgres is configured', () => {

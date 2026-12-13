@@ -19,6 +19,7 @@ const ALL_CONFIGURED = {
   betterstack: true,
   aws: true,
   slack: true,
+  'web-search': true,
 }
 
 describe('SetupHealth', () => {
@@ -39,8 +40,8 @@ describe('SetupHealth', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('11 of 14 integrations')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Integrations configured' })).toHaveAttribute('aria-valuenow', '79')
+    expect(screen.getByText('12 of 15 integrations')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Integrations configured' })).toHaveAttribute('aria-valuenow', '80')
     expect(screen.getByRole('link', { name: 'Set up Helpjuice' })).toHaveAttribute('href', '/admin/helpjuice')
     expect(screen.getByRole('link', { name: 'Set up Sendcloud' })).toHaveAttribute('href', '/admin/sendcloud')
     expect(screen.getByRole('link', { name: 'Set up Figma' })).toHaveAttribute('href', '/admin/figma')
@@ -55,9 +56,9 @@ describe('SetupHealth', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('0 of 14 integrations')).toBeInTheDocument()
+    expect(screen.getByText('0 of 15 integrations')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /^Set up / })).toHaveLength(4)
-    expect(screen.getByText('and 10 more not configured')).toBeInTheDocument()
+    expect(screen.getByText('and 11 more not configured')).toBeInTheDocument()
   })
 
   it('warns that the assistant cannot answer without a model', () => {

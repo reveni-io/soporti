@@ -46,6 +46,7 @@ import { getZendeskConnection } from '../zendesk/settings.js'
 import { isSendcloudConfigured } from '../sendcloud/settings.js'
 import { resolveHubspotAccess } from '../hubspot/settings.js'
 import { isSlackConfigured } from '../slack/settings.js'
+import { isConfigured as isWebSearchConfigured } from '../web-search/client.js'
 import { areGithubWritesEnabled } from '../github/settings.js'
 import { getCodeChangeSession } from '../code-changes/index.js'
 import { listUsableGuards } from '../guards/registry.js'
@@ -113,6 +114,7 @@ export async function createAgent(
     voice = false,
     askBot = null,
     handlingRequest = null,
+    requestText = null,
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
@@ -141,6 +143,7 @@ export async function createAgent(
     shortcutWrites,
     figmaCommentsEnabled,
     slackConfigured,
+    webSearchConfigured,
     githubWrites,
     catalogPrompt,
     subagents,
@@ -170,6 +173,7 @@ export async function createAgent(
     areShortcutWritesEnabled(),
     getFigmaCommentsEnabled(),
     isSlackConfigured(),
+    isWebSearchConfigured(),
     areGithubWritesEnabled(),
     isYoloMode(selectedSources) ? buildRepoCatalogPrompt() : '',
     resolveActiveSubagents(),
@@ -197,6 +201,7 @@ export async function createAgent(
     sendcloudConfigured,
     hubspotConfigured: Boolean(hubspotAccess),
     slackConfigured,
+    webSearchConfigured,
   }
 
   const registered = buildAgentTools(policy, configured, {
@@ -221,6 +226,7 @@ export async function createAgent(
     guards,
     guardCases,
     codeChanges: resolveCodeChanges(githubWrites, conversationId),
+    requestText,
   })
   const allowed = mainAgentTools ? restrictToolsByName(registered, mainAgentTools) : registered
   const subagentTools = await buildSubagentTools(subagents, registered, {

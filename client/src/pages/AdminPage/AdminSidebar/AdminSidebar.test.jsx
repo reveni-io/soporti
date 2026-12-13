@@ -23,7 +23,7 @@ describe('AdminSidebar', () => {
     )
 
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Integrations 3/14' })).toHaveAttribute('href', '/admin/integrations')
+    expect(screen.getByRole('link', { name: 'Integrations 3/15' })).toHaveAttribute('href', '/admin/integrations')
     expect(screen.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Assistant' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Observability' })).toBeInTheDocument()

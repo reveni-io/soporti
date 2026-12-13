@@ -1324,6 +1324,28 @@ export function saveBetterstackConnectionPassword(token, password) {
   })
 }
 
+export function getWebSearchConfig(token) {
+  return request('/api/admin/config/web-search', { token, errorMessage: 'Failed to load the web search settings' })
+}
+
+export function saveWebSearchProvider(token, provider) {
+  return request('/api/admin/config/web-search/provider', {
+    method: 'PUT',
+    token,
+    body: { provider },
+    errorMessage: 'Failed to save the provider',
+  })
+}
+
+export function saveWebSearchApiKey(token, { provider, apiKey }) {
+  return request(`/api/admin/config/web-search/providers/${encodeURIComponent(provider)}/api-key`, {
+    method: 'PUT',
+    token,
+    body: { apiKey },
+    errorMessage: 'Failed to save the API key',
+  })
+}
+
 export function getSlackConfig(token) {
   return request('/api/admin/config/slack', { token, errorMessage: 'Failed to load the Slack settings' })
 }

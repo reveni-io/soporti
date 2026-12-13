@@ -32,6 +32,13 @@ export const INTEGRATIONS = [
   },
   { id: 'shopify', name: 'Shopify', ring: 'inner', desc: 'Looks up orders, products and webhooks, store by store.' },
   {
+    id: 'web-search',
+    name: 'Web search',
+    icon: 'globe',
+    ring: 'inner',
+    desc: 'Searches the web and reads public pages through Tavily or Firecrawl: a provider’s docs, a changelog, a carrier’s status page.',
+  },
+  {
     id: 'google-drive',
     name: 'Google Drive',
     ring: 'outer',

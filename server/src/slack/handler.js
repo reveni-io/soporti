@@ -114,6 +114,7 @@ export async function processMessage({
     customInstructions,
     userId,
     slackChannelId,
+    requestText: displayQuestion ?? message,
     onNestedToolCall: call => turn.toolCalls.push(call),
     onNestedUsage: usage => turn.nestedUsage.push(usage),
     channel: LLM_CHANNEL_CHAT,

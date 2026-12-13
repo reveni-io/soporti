@@ -14,7 +14,7 @@ describe('AdminIntegrations', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(14)
+    expect(screen.getAllByRole('listitem')).toHaveLength(15)
     expect(screen.getByRole('heading', { name: 'Sentry' })).toBeInTheDocument()
     expect(screen.getByText('Inspect production errors, issues and alerts.')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Filter integrations' })).not.toBeInTheDocument()
@@ -48,7 +48,7 @@ describe('AdminIntegrations', () => {
     )
 
     const filters = within(screen.getByRole('group', { name: 'Filter integrations' })).getAllByRole('button')
-    expect(filters.map(filter => filter.textContent)).toEqual(['All14', 'Configured2', 'Not configured12'])
+    expect(filters.map(filter => filter.textContent)).toEqual(['All15', 'Configured2', 'Not configured13'])
     expect(filters[0]).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(filters[1])
@@ -62,7 +62,7 @@ describe('AdminIntegrations', () => {
 
     await user.click(filters[2])
 
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(12)
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(13)
     expect(screen.queryByRole('heading', { name: 'GitHub' })).not.toBeInTheDocument()
   })
 

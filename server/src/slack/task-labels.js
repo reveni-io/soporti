@@ -1,3 +1,5 @@
+import { redactSecrets } from '../review/output-guard.js'
+
 const MAX_DETAILS_LENGTH = 80
 
 function describedTableNames({ tables }) {
@@ -7,6 +9,12 @@ function describedTableNames({ tables }) {
     .map(entry => entry?.table)
     .filter(Boolean)
     .join(', ')
+}
+
+function readPageUrls({ urls }) {
+  if (!Array.isArray(urls)) return ''
+
+  return urls.join(', ')
 }
 
 const TOOL_LABELS = {
@@ -61,6 +69,9 @@ const TOOL_LABELS = {
   search_sentry_issues: { label: 'Searching Sentry', arg: 'query' },
   list_sentry_alerts: { label: 'Checking Sentry alerts', arg: 'query' },
   search_helpjuice_articles: { label: 'Searching Helpjuice', arg: 'query' },
+  web_search: { label: 'Searching the web', arg: 'query' },
+  read_web_pages: { label: 'Reading web pages', details: readPageUrls },
+  crawl_website: { label: 'Crawling website', arg: 'url' },
   get_helpjuice_article: { label: 'Reading Helpjuice article', arg: 'articleId' },
   get_shopify_order: { label: 'Reading Shopify order', arg: 'orderId' },
   search_shopify_orders: { label: 'Searching Shopify orders', arg: 'query' },
@@ -142,5 +153,5 @@ export function describeToolCall(name, rawArguments) {
   const value = entry.details ? entry.details(args) : args[entry.arg]
   if (value === undefined || value === null || value === '') return { title: entry.label }
 
-  return { title: entry.label, details: truncate(String(value)) }
+  return { title: entry.label, details: truncate(redactSecrets(String(value))) }
 }

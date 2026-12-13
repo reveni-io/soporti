@@ -15,6 +15,7 @@ const isSentryConfigured = vi.fn()
 const isBetterstackConfigured = vi.fn()
 const isAwsConfigured = vi.fn()
 const isSlackConfigured = vi.fn()
+const isWebSearchConfigured = vi.fn()
 const getLangfuseConfig = vi.fn()
 
 vi.mock('../llm/model.js', () => ({ isConfigured: isLlmConfigured }))
@@ -32,6 +33,7 @@ vi.mock('../sentry/settings.js', () => ({ isSentryConfigured }))
 vi.mock('../betterstack/settings.js', () => ({ isBetterstackConfigured }))
 vi.mock('../aws/settings.js', () => ({ isAwsConfigured }))
 vi.mock('../slack/settings.js', () => ({ isSlackConfigured }))
+vi.mock('../web-search/client.js', () => ({ isConfigured: isWebSearchConfigured }))
 vi.mock('../langfuse/settings.js', async () => {
   const actual = await vi.importActual('../langfuse/settings.js')
   return { getLangfuseConfig, isLangfuseConfigured: actual.isLangfuseConfigured }
@@ -54,6 +56,7 @@ const CHECKS = [
   isBetterstackConfigured,
   isAwsConfigured,
   isSlackConfigured,
+  isWebSearchConfigured,
 ]
 
 beforeEach(() => {
@@ -67,6 +70,7 @@ describe('getSetupStatus', () => {
   it('reports every admin section that can be configured, keyed by its path', async () => {
     isLlmConfigured.mockResolvedValue(true)
     isSentryConfigured.mockResolvedValue(true)
+    isWebSearchConfigured.mockResolvedValue(true)
     getGithubToken.mockResolvedValue('ghp_token')
 
     const status = await getSetupStatus()
@@ -87,6 +91,7 @@ describe('getSetupStatus', () => {
       betterstack: false,
       aws: false,
       slack: false,
+      'web-search': true,
       langfuse: false,
     })
   })

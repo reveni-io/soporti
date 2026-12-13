@@ -140,6 +140,7 @@ const isZendeskConfigured = vi.fn()
 const isSendcloudConfigured = vi.fn()
 const isHubspotConfigured = vi.fn()
 const isSlackConfigured = vi.fn()
+const isWebSearchConfigured = vi.fn()
 const INTEGRATION_CHECK_MOCKS = [
   isShortcutConfigured,
   isSentryConfigured,
@@ -158,6 +159,7 @@ const INTEGRATION_CHECK_MOCKS = [
   isSendcloudConfigured,
   isHubspotConfigured,
   isSlackConfigured,
+  isWebSearchConfigured,
 ]
 
 vi.mock('../auth/setup-code.js', () => ({ verifySetupCode, announceSetupCode }))
@@ -332,6 +334,16 @@ vi.mock('./admin-sendcloud.js', async () => {
   return { default: sendcloudRouter }
 })
 vi.mock('../hubspot/settings.js', () => ({ isHubspotConfigured }))
+vi.mock('../web-search/client.js', () => ({ isConfigured: isWebSearchConfigured }))
+const webSearchRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
+vi.mock('./admin-web-search.js', async () => {
+  const { Router } = await import('express')
+  const webSearchRouter = Router()
+  webSearchRouter.get('/', webSearchRouteReached)
+  webSearchRouter.put('/provider', webSearchRouteReached)
+  webSearchRouter.put('/providers/:provider/api-key', webSearchRouteReached)
+  return { default: webSearchRouter }
+})
 const hubspotRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
 vi.mock('./admin-hubspot.js', async () => {
   const { Router } = await import('express')
@@ -501,6 +513,7 @@ beforeEach(() => {
   currentDbRole = 'admin'
   sendcloudRouteReached.mockClear()
   hubspotRouteReached.mockClear()
+  webSearchRouteReached.mockClear()
   awsRouteReached.mockClear()
   videoRouteReached.mockClear()
   setupStatusRouteReached.mockClear()
@@ -742,6 +755,35 @@ describe('/api/admin/config/hubspot', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ reached: true })
     expect(hubspotRouteReached).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('/api/admin/config/web-search', () => {
+  const WEB_SEARCH_REQUESTS = [
+    ['get', '/api/admin/config/web-search'],
+    ['put', '/api/admin/config/web-search/provider'],
+    ['put', '/api/admin/config/web-search/providers/firecrawl/api-key'],
+  ]
+
+  it.each(WEB_SEARCH_REQUESTS)(
+    'rejects a non-admin %s %s with 403 before the web search routes',
+    async (method, path) => {
+      currentDbRole = 'user'
+
+      const res = await request(app)[method](path)
+
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'Admin access required.' })
+      expect(webSearchRouteReached).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(WEB_SEARCH_REQUESTS)('lets an admin %s %s reach the web search routes', async (method, path) => {
+    const res = await request(app)[method](path)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ reached: true })
+    expect(webSearchRouteReached).toHaveBeenCalledTimes(1)
   })
 })
 
