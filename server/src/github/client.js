@@ -36,6 +36,15 @@ const PATH_HISTORY_LIMIT = 20
 const PULL_REQUEST_REVIEWS_LIMIT = 30
 const COLLABORATION_LIMIT = 50
 const PUSH_PERMISSIONS = new Set(['admin', 'write'])
+const FULL_PULL_REQUEST_LIST_PAGE_SIZE = 100
+const MAX_PULL_REQUEST_PAGES = 10
+const DEFAULT_COMMITS_PER_PAGE = 50
+const MAX_COMMITS_PER_PAGE = 100
+const DEFAULT_COMMIT_FILES_PER_PAGE = 100
+const MAX_COMMIT_FILES_PER_PAGE = 100
+const MAX_PULL_REQUEST_FILES = 3_000
+const MAX_PATCH_CHARS = 6_000
+const NEXT_LINK_RE = /rel="next"/
 
 let octokitInstance = null
 let octokitInstanceToken = null
@@ -50,6 +59,114 @@ async function getOctokit() {
     octokitInstanceToken = token
   }
   return octokitInstance
+}
+
+function parseTimestamp(value, label) {
+  const time = Date.parse(value)
+  if (!Number.isFinite(time)) throw new Error(`Invalid ${label}: "${value}".`)
+
+  return time
+}
+
+function parseWindow({ since, until }) {
+  const sinceTime = parseTimestamp(since, 'since timestamp')
+  const untilTime = until === null ? null : parseTimestamp(until, 'until timestamp')
+
+  if (untilTime !== null && untilTime < sinceTime) {
+    throw new Error('The until timestamp must be after the since timestamp.')
+  }
+
+  return { sinceTime, untilTime }
+}
+
+function isWithinWindow(timestamp, sinceTime, untilTime) {
+  const time = Date.parse(timestamp)
+  if (!Number.isFinite(time)) return false
+
+  return time >= sinceTime && (untilTime === null || time <= untilTime)
+}
+
+function isOlderThan(timestamp, sinceTime) {
+  const time = Date.parse(timestamp)
+
+  return Number.isFinite(time) && time < sinceTime
+}
+
+function clampCommitsPerPage(perPage) {
+  if (!Number.isFinite(perPage)) return DEFAULT_COMMITS_PER_PAGE
+
+  return Math.min(MAX_COMMITS_PER_PAGE, Math.max(1, Math.floor(perPage)))
+}
+
+function clampCommitFilesPerPage(perPage) {
+  if (!Number.isFinite(perPage)) return DEFAULT_COMMIT_FILES_PER_PAGE
+
+  return Math.min(MAX_COMMIT_FILES_PER_PAGE, Math.max(1, Math.floor(perPage)))
+}
+
+function summarizeFile(file) {
+  const patch = typeof file.patch === 'string' ? file.patch : ''
+
+  return {
+    filename: file.filename,
+    status: file.status,
+    additions: file.additions ?? 0,
+    deletions: file.deletions ?? 0,
+    changes: file.changes ?? 0,
+    previousFilename: file.previous_filename ?? null,
+    patch: patch.slice(0, MAX_PATCH_CHARS),
+    patchTruncated: patch.length > MAX_PATCH_CHARS,
+  }
+}
+
+function summarizeCommit(commit) {
+  const message = commit.commit?.message ?? ''
+  const author = commit.commit?.author ?? {}
+  const authoredAt = author.date ?? ''
+  const committedAt = commit.commit?.committer?.date ?? authoredAt
+
+  return {
+    sha: commit.sha,
+    shortSha: commit.sha.slice(0, 7),
+    author: author.name ?? '',
+    email: author.email ?? '',
+    authoredAt,
+    committedAt,
+    date: committedAt,
+    subject: message.split('\n')[0],
+    message,
+    url: commit.html_url,
+  }
+}
+
+function summarizePullRequest(pullRequest) {
+  return {
+    number: pullRequest.number,
+    title: pullRequest.title,
+    body: pullRequest.body ?? '',
+    author: pullRequest.user?.login ?? '',
+    state: pullRequest.state,
+    mergedAt: pullRequest.merged_at ?? null,
+    url: pullRequest.html_url,
+    baseRef: pullRequest.base?.ref ?? '',
+    headRef: pullRequest.head?.ref ?? '',
+    mergeCommitSha: pullRequest.merge_commit_sha ?? null,
+  }
+}
+
+function collectMergedPullRequests(pullRequests, sinceTime, untilTime) {
+  return pullRequests
+    .filter(pullRequest => pullRequest.merged_at)
+    .filter(pullRequest => isWithinWindow(pullRequest.merged_at, sinceTime, untilTime))
+    .map(summarizePullRequest)
+}
+
+function filterFiles(files, pathPrefix) {
+  if (!pathPrefix) return files
+
+  const prefix = pathPrefix.replace(/\/+$/, '')
+
+  return files.filter(file => file.filename === prefix || file.filename.startsWith(`${prefix}/`))
 }
 
 export async function getAuthenticatedUser() {
@@ -116,6 +233,101 @@ export async function listPullRequestFiles(repoFullName, prNumber) {
   }
 
   return results
+}
+
+export async function listMergedPullRequests(repoFullName, { since, until = null } = {}) {
+  const { sinceTime, untilTime } = parseWindow({ since, until })
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const pullRequests = []
+  let truncated = false
+
+  for (let page = 1; page <= MAX_PULL_REQUEST_PAGES; page++) {
+    const { data, headers } = await octokit.pulls.list({
+      owner,
+      repo,
+      state: 'closed',
+      sort: 'updated',
+      direction: 'desc',
+      per_page: FULL_PULL_REQUEST_LIST_PAGE_SIZE,
+      page,
+    })
+
+    pullRequests.push(...collectMergedPullRequests(data, sinceTime, untilTime))
+
+    if (data.length < FULL_PULL_REQUEST_LIST_PAGE_SIZE) break
+    if (isOlderThan(data.at(-1)?.updated_at, sinceTime)) break
+    if (page === MAX_PULL_REQUEST_PAGES) {
+      truncated = NEXT_LINK_RE.test(String(headers?.link ?? ''))
+    }
+  }
+
+  return { pullRequests, truncated }
+}
+
+export async function getPullRequestDetails(repoFullName, prNumber, { pathPrefix = '' } = {}) {
+  const [pullRequest, apiFiles] = await Promise.all([
+    getPullRequest(repoFullName, prNumber),
+    listPullRequestFiles(repoFullName, prNumber),
+  ])
+
+  return {
+    ...summarizePullRequest(pullRequest),
+    files: filterFiles(apiFiles, pathPrefix).map(summarizeFile),
+    filesTruncated: apiFiles.length >= MAX_PULL_REQUEST_FILES,
+  }
+}
+
+export async function listCommits(
+  repoFullName,
+  { since, until = null, path = '', branch = '', perPage = DEFAULT_COMMITS_PER_PAGE, page = 1 } = {}
+) {
+  parseWindow({ since, until })
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const { data } = await octokit.repos.listCommits({
+    owner,
+    repo,
+    sha: branch || undefined,
+    path: path || undefined,
+    since,
+    until: until ?? undefined,
+    per_page: clampCommitsPerPage(perPage),
+    page,
+  })
+
+  return data.map(summarizeCommit)
+}
+
+export async function getCommit(
+  repoFullName,
+  sha,
+  { pathPrefix = '', page = 1, perPage = DEFAULT_COMMIT_FILES_PER_PAGE } = {}
+) {
+  const pageSize = clampCommitFilesPerPage(perPage)
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const { data, headers } = await octokit.repos.getCommit({
+    owner,
+    repo,
+    ref: sha,
+    per_page: pageSize,
+    page,
+  })
+  const apiFiles = data.files ?? []
+  const files = filterFiles(apiFiles, pathPrefix).map(summarizeFile)
+
+  return {
+    ...summarizeCommit(data),
+    stats: {
+      additions: data.stats?.additions ?? 0,
+      deletions: data.stats?.deletions ?? 0,
+      total: data.stats?.total ?? 0,
+    },
+    files,
+    page,
+    hasMoreFiles: NEXT_LINK_RE.test(String(headers?.link ?? '')),
+  }
 }
 
 export async function createPullRequestReview(repoFullName, prNumber, { commitId, body, event, comments }) {

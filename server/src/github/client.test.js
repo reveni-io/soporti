@@ -3,8 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const mockListForAuthenticatedUser = vi.fn()
 const mockGetAuthenticated = vi.fn()
 const mockPullsGet = vi.fn()
+const mockPullsList = vi.fn()
 const mockPullsCreate = vi.fn()
 const mockListFiles = vi.fn()
+const mockListCommits = vi.fn()
+const mockGetCommit = vi.fn()
 const mockCreateReview = vi.fn()
 const mockCreateComment = vi.fn()
 const mockUpdateComment = vi.fn()
@@ -33,14 +36,17 @@ vi.mock('@octokit/rest', () => ({
         compareCommitsWithBasehead: mockCompareCommitsWithBasehead,
         getCombinedStatusForRef: mockGetCombinedStatusForRef,
         get: mockReposGet,
+        getCommit: mockGetCommit,
         getCollaboratorPermissionLevel: mockGetCollaboratorPermissionLevel,
         getContent: mockGetContent,
+        listCommits: mockListCommits,
       }
       this.checks = { listForRef: mockListForRef }
       this.graphql = mockGraphql
       this.users = { getAuthenticated: mockGetAuthenticated }
       this.pulls = {
         get: mockPullsGet,
+        list: mockPullsList,
         create: mockPullsCreate,
         listFiles: mockListFiles,
         createReview: mockCreateReview,
@@ -74,6 +80,10 @@ const {
   getPullRequest,
   createPullRequest,
   listPullRequestFiles,
+  listMergedPullRequests,
+  getPullRequestDetails,
+  listCommits,
+  getCommit,
   createPullRequestReview,
   createIssueComment,
   updateIssueComment,
@@ -236,6 +246,394 @@ describe('listPullRequestFiles', () => {
 
     expect(files.length).toBe(101)
     expect(mockListFiles).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('listMergedPullRequests', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lists the PRs merged in the window and maps their fields', async () => {
+    mockPullsList.mockResolvedValue({
+      data: [
+        {
+          number: 7,
+          title: 'Add MCP tokens',
+          body: 'Adds tokens.',
+          user: { login: 'ana' },
+          state: 'closed',
+          merged_at: '2026-12-11T10:00:00Z',
+          html_url: 'https://github.com/acme-io/app/pull/7',
+          base: { ref: 'main' },
+          head: { ref: 'mcp-tokens' },
+          merge_commit_sha: 'abc123',
+        },
+        { number: 8, merged_at: '2026-12-10T10:00:00Z', updated_at: '2026-12-11T10:00:00Z' },
+        { number: 9, merged_at: null, updated_at: '2026-12-11T11:00:00Z' },
+        { number: 10, merged_at: '2026-12-12T09:00:00Z', updated_at: '2026-12-12T09:00:00Z' },
+      ],
+    })
+
+    const result = await listMergedPullRequests('acme-io/app', {
+      since: '2026-12-11T08:13:00Z',
+      until: '2026-12-12T08:13:00Z',
+    })
+
+    expect(mockPullsList).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      state: 'closed',
+      sort: 'updated',
+      direction: 'desc',
+      per_page: 100,
+      page: 1,
+    })
+    expect(result).toEqual({
+      pullRequests: [
+        {
+          number: 7,
+          title: 'Add MCP tokens',
+          body: 'Adds tokens.',
+          author: 'ana',
+          state: 'closed',
+          mergedAt: '2026-12-11T10:00:00Z',
+          url: 'https://github.com/acme-io/app/pull/7',
+          baseRef: 'main',
+          headRef: 'mcp-tokens',
+          mergeCommitSha: 'abc123',
+        },
+      ],
+      truncated: false,
+    })
+  })
+
+  it('paginates through closed PRs until it passes the start of the window', async () => {
+    const page1 = Array.from({ length: 100 }, (_, index) => ({
+      number: index + 1,
+      merged_at: '2026-12-11T10:00:00Z',
+      updated_at: '2026-12-11T10:00:00Z',
+    }))
+    const page2 = [{ number: 101, merged_at: '2026-12-11T10:00:00Z', updated_at: '2026-12-10T10:00:00Z' }]
+    mockPullsList.mockResolvedValueOnce({ data: page1 }).mockResolvedValueOnce({ data: page2 })
+
+    const result = await listMergedPullRequests('acme-io/app', { since: '2026-12-11T08:13:00Z' })
+
+    expect(mockPullsList).toHaveBeenCalledTimes(2)
+    expect(result.pullRequests).toHaveLength(101)
+  })
+
+  it('flags the list as truncated after the last page it reads', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({
+      number: index + 1,
+      merged_at: '2026-12-11T10:00:00Z',
+      updated_at: '2026-12-11T10:00:00Z',
+    }))
+    mockPullsList.mockResolvedValue({
+      headers: { link: '<https://api.github.com/repositories/1/pulls?page=11>; rel="next"' },
+      data: page,
+    })
+
+    const result = await listMergedPullRequests('acme-io/app', { since: '2026-12-11T08:13:00Z' })
+
+    expect(mockPullsList).toHaveBeenCalledTimes(10)
+    expect(result.pullRequests).toHaveLength(1_000)
+    expect(result.truncated).toBe(true)
+  })
+
+  it('stops paging once the page is older than the window', async () => {
+    const page1 = Array.from({ length: 100 }, (_, index) => ({
+      number: index + 1,
+      merged_at: '2026-12-11T10:00:00Z',
+      updated_at: '2026-12-11T10:00:00Z',
+    }))
+    const page2 = Array.from({ length: 100 }, (_, index) => ({
+      number: index + 101,
+      merged_at: '2026-12-10T10:00:00Z',
+      updated_at: '2026-12-10T10:00:00Z',
+    }))
+    mockPullsList.mockResolvedValueOnce({ data: page1 }).mockResolvedValueOnce({ data: page2 })
+
+    const result = await listMergedPullRequests('acme-io/app', { since: '2026-12-11T08:13:00Z' })
+
+    expect(mockPullsList).toHaveBeenCalledTimes(2)
+    expect(result.pullRequests).toHaveLength(100)
+    expect(result.truncated).toBe(false)
+  })
+
+  it('rejects a window whose end is before its start', async () => {
+    await expect(
+      listMergedPullRequests('acme-io/app', {
+        since: '2026-12-12T08:13:00Z',
+        until: '2026-12-11T08:13:00Z',
+      })
+    ).rejects.toThrow('The until timestamp must be after the since timestamp.')
+    expect(mockPullsList).not.toHaveBeenCalled()
+  })
+
+  it('rejects an invalid since timestamp', async () => {
+    await expect(listMergedPullRequests('acme-io/app', { since: 'yesterday' })).rejects.toThrow(
+      'Invalid since timestamp'
+    )
+    expect(mockPullsList).not.toHaveBeenCalled()
+  })
+})
+
+describe('getPullRequestDetails', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns the PR with its files and caps a long patch', async () => {
+    mockPullsGet.mockResolvedValue({
+      data: {
+        number: 7,
+        title: 'Add MCP tokens',
+        body: null,
+        user: { login: 'ana' },
+        state: 'closed',
+        merged_at: '2026-12-11T10:00:00Z',
+        html_url: 'https://github.com/acme-io/app/pull/7',
+        base: { ref: 'main' },
+        head: { ref: 'mcp-tokens' },
+        merge_commit_sha: 'abc123',
+      },
+    })
+    mockListFiles.mockResolvedValue({
+      data: [
+        {
+          filename: 'apps/api/merchants/serializers/eligibility.py',
+          status: 'modified',
+          additions: 3,
+          deletions: 1,
+          changes: 4,
+          patch: 'x'.repeat(6_001),
+        },
+        { filename: 'README.md', status: 'modified', additions: 1, deletions: 1, changes: 2, patch: '@@' },
+      ],
+    })
+
+    const result = await getPullRequestDetails('acme-io/app', 7, { pathPrefix: 'apps/api' })
+
+    expect(mockPullsGet).toHaveBeenCalledWith({ owner: 'acme-io', repo: 'app', pull_number: 7 })
+    expect(mockListFiles).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'acme-io', repo: 'app', pull_number: 7 })
+    )
+    expect(result).toMatchObject({
+      number: 7,
+      title: 'Add MCP tokens',
+      body: '',
+      author: 'ana',
+      baseRef: 'main',
+      headRef: 'mcp-tokens',
+      mergeCommitSha: 'abc123',
+    })
+    expect(result.filesTruncated).toBe(false)
+    expect(result.files).toHaveLength(1)
+    expect(result.files[0]).toMatchObject({
+      filename: 'apps/api/merchants/serializers/eligibility.py',
+      patchTruncated: true,
+    })
+    expect(result.files[0].patch).toHaveLength(6_000)
+  })
+})
+
+describe('listCommits', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lists commits for the window with the path and branch filters', async () => {
+    mockListCommits.mockResolvedValue({
+      data: [
+        {
+          sha: '82bc5c4d00000000000000000000000000000000',
+          html_url: 'https://github.com/acme-io/app/commit/82bc5c4d',
+          commit: {
+            message: 'Sendcloud: ignore the false status\n\nDetails',
+            author: { name: 'Hugo', email: 'hugo@example.com', date: '2026-12-11T15:16:51Z' },
+          },
+        },
+      ],
+    })
+
+    const commits = await listCommits('acme-io/app', {
+      since: '2026-12-11T08:13:00Z',
+      until: '2026-12-12T08:13:00Z',
+      path: 'apps/api',
+      branch: 'main',
+      perPage: 50,
+      page: 2,
+    })
+
+    expect(mockListCommits).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      sha: 'main',
+      path: 'apps/api',
+      since: '2026-12-11T08:13:00Z',
+      until: '2026-12-12T08:13:00Z',
+      per_page: 50,
+      page: 2,
+    })
+    expect(commits).toEqual([
+      {
+        sha: '82bc5c4d00000000000000000000000000000000',
+        shortSha: '82bc5c4',
+        author: 'Hugo',
+        email: 'hugo@example.com',
+        authoredAt: '2026-12-11T15:16:51Z',
+        committedAt: '2026-12-11T15:16:51Z',
+        date: '2026-12-11T15:16:51Z',
+        subject: 'Sendcloud: ignore the false status',
+        message: 'Sendcloud: ignore the false status\n\nDetails',
+        url: 'https://github.com/acme-io/app/commit/82bc5c4d',
+      },
+    ])
+  })
+
+  it('reports the committer date as date and keeps the author date', async () => {
+    mockListCommits.mockResolvedValue({
+      data: [
+        {
+          sha: 'abc123',
+          html_url: 'https://github.com/acme-io/app/commit/abc123',
+          commit: {
+            message: 'Rebased change',
+            author: { name: 'Ana', email: 'ana@example.com', date: '2026-12-01T09:00:00Z' },
+            committer: { name: 'Ana', email: 'ana@example.com', date: '2026-12-11T09:00:00Z' },
+          },
+        },
+      ],
+    })
+
+    const [commit] = await listCommits('acme-io/app', { since: '2026-12-11T08:13:00Z' })
+
+    expect(commit).toMatchObject({
+      authoredAt: '2026-12-01T09:00:00Z',
+      committedAt: '2026-12-11T09:00:00Z',
+      date: '2026-12-11T09:00:00Z',
+    })
+  })
+
+  it('omits the ref and path filters when they are empty', async () => {
+    mockListCommits.mockResolvedValue({ data: [] })
+
+    await listCommits('acme-io/app', { since: '2026-12-11T08:13:00Z' })
+
+    expect(mockListCommits).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      sha: undefined,
+      path: undefined,
+      since: '2026-12-11T08:13:00Z',
+      until: undefined,
+      per_page: 50,
+      page: 1,
+    })
+  })
+})
+
+describe('getCommit', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns the commit with its stats and changed files', async () => {
+    mockGetCommit.mockResolvedValue({
+      data: {
+        sha: 'abc123',
+        html_url: 'https://github.com/acme-io/app/commit/abc123',
+        commit: {
+          message: 'Fix migration',
+          author: { name: 'Ana', email: 'ana@example.com', date: '2026-12-11T13:44:23Z' },
+        },
+        stats: { additions: 2, deletions: 1, total: 3 },
+        files: [
+          {
+            filename: 'apps/accounts/migrations/0146_example.py',
+            status: 'modified',
+            additions: 2,
+            deletions: 1,
+            changes: 3,
+            patch: '@@',
+          },
+        ],
+      },
+    })
+
+    const commit = await getCommit('acme-io/app', 'abc123')
+
+    expect(mockGetCommit).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      ref: 'abc123',
+      per_page: 100,
+      page: 1,
+    })
+    expect(commit).toMatchObject({
+      sha: 'abc123',
+      shortSha: 'abc123',
+      author: 'Ana',
+      email: 'ana@example.com',
+      authoredAt: '2026-12-11T13:44:23Z',
+      committedAt: '2026-12-11T13:44:23Z',
+      date: '2026-12-11T13:44:23Z',
+      subject: 'Fix migration',
+      stats: { additions: 2, deletions: 1, total: 3 },
+      hasMoreFiles: false,
+    })
+    expect(commit.files[0]).toMatchObject({
+      filename: 'apps/accounts/migrations/0146_example.py',
+      patch: '@@',
+      patchTruncated: false,
+    })
+  })
+
+  it('reports another page when GitHub sends a next link', async () => {
+    mockGetCommit.mockResolvedValue({
+      headers: { link: '<https://api.github.com/repositories/1/commits/abc123?page=3>; rel="next"' },
+      data: {
+        sha: 'abc123',
+        commit: { message: 'Big commit' },
+        files: Array.from({ length: 100 }, (_, index) => ({ filename: `f${index}.js` })),
+      },
+    })
+
+    const commit = await getCommit('acme-io/app', 'abc123', { page: 2 })
+
+    expect(mockGetCommit).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      ref: 'abc123',
+      per_page: 100,
+      page: 2,
+    })
+    expect(commit.hasMoreFiles).toBe(true)
+  })
+
+  it('stops when GitHub does not send a next link', async () => {
+    mockGetCommit.mockResolvedValue({
+      data: {
+        sha: 'abc123',
+        commit: { message: 'Huge commit' },
+        files: Array.from({ length: 100 }, (_, index) => ({ filename: `f${index}.js` })),
+      },
+    })
+
+    const commit = await getCommit('acme-io/app', 'abc123', { page: 30 })
+
+    expect(commit.hasMoreFiles).toBe(false)
+  })
+
+  it('filters the files to a path prefix', async () => {
+    mockGetCommit.mockResolvedValue({
+      data: {
+        sha: 'abc123',
+        commit: { message: 'Mixed commit' },
+        files: [
+          { filename: 'apps/api/merchants/views.py' },
+          { filename: 'apps/apix/other.py' },
+          { filename: 'README.md' },
+        ],
+      },
+    })
+
+    const commit = await getCommit('acme-io/app', 'abc123', { pathPrefix: 'apps/api' })
+
+    expect(commit.files.map(file => file.filename)).toEqual(['apps/api/merchants/views.py'])
   })
 })
 

@@ -30,7 +30,15 @@ export function buildSourcePolicy(selectedSources) {
   return { unrestricted, repos, integrations }
 }
 
-const REPO_TOOLS = new Set(['get_directory_contents', 'get_file_contents', 'search_code'])
+const REPO_TOOLS = new Set([
+  'get_directory_contents',
+  'get_file_contents',
+  'search_code',
+  'list_merged_pull_requests',
+  'get_pull_request',
+  'list_commits',
+  'get_commit',
+])
 
 export const INTEGRATION_WRITE_TOOL_NAMES = {
   shortcut: [

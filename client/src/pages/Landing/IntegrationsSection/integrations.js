@@ -1,5 +1,10 @@
 export const INTEGRATIONS = [
-  { id: 'github', name: 'GitHub', ring: 'inner', desc: 'Reads files, searches code and runs git log and blame.' },
+  {
+    id: 'github',
+    name: 'GitHub',
+    ring: 'inner',
+    desc: 'Reads files, searches code, and lists commits and merged pull requests.',
+  },
   {
     id: 'postgres',
     name: 'PostgreSQL',

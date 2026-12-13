@@ -78,6 +78,15 @@ describe('describeToolCall', () => {
     expect(step.detail).toBe('/crm/pipelines/2026-03/deals')
   })
 
+  it('labels the GitHub change feed tools', () => {
+    expect(describeToolCall({ tool: 'list_merged_pull_requests', input: {} }).label).toBe(
+      'Listing merged pull requests'
+    )
+    expect(describeToolCall({ tool: 'get_pull_request', input: {} }).label).toBe('Reading pull request')
+    expect(describeToolCall({ tool: 'list_commits', input: {} }).label).toBe('Listing commits')
+    expect(describeToolCall({ tool: 'get_commit', input: {} }).label).toBe('Reading commit')
+  })
+
   it('labels the code change tools', () => {
     expect(describeToolCall({ tool: 'edit_file', input: {} }).label).toBe('Editing file')
     expect(describeToolCall({ tool: 'write_file', input: {} }).label).toBe('Writing file')

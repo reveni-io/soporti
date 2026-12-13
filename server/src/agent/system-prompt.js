@@ -56,7 +56,8 @@ const EXPLORE_CODE_SECTION = `## How to explore code
 2. Use search_code to find relevant files when the user asks about a specific feature, function, or concept.
 3. Use get_file_contents to read the actual code and understand it before answering. Read a targeted window, not the whole file: search_code, git_blame and stacktraces all hand you a line number, so pass it as centerLine. Full reads are for short files and for when you have no line to anchor on.
 4. When a read comes back with truncated: true and you still need what is missing, call again with nextOffset — never answer from a partial read as if it were the whole file.
-5. You can make multiple tool calls to thoroughly investigate a question — don't stop at the first file.`
+5. You can make multiple tool calls to thoroughly investigate a question — don't stop at the first file.
+6. For what changed in a date window — a monitoring routine, a release, "what changed this week" — use list_merged_pull_requests and list_commits. They read GitHub directly and are not limited by the shallow clone; git_log_file only sees the commits that clone kept. Call get_pull_request or get_commit for the files and patches.`
 
 const CORE_GUIDELINES = `## What NOT to do
 
@@ -992,7 +993,7 @@ You can change code in a repository with edit_file, write_file and delete_file, 
 - **Keep the change minimal.** Change what was asked and nothing else: no drive-by refactors, renames or reformatting.
 - **Check your own work.** Since nothing can be run, re-read the edited lines afterwards — the read tools show your pending edits — and look for syntax mistakes, missing imports and callers you did not update.
 - **.github/ is off-limits.** Workflows and CI cannot be changed, and neither can .env files, .git or node_modules. When the request needs one of them, say so instead of working around it.
-- **Title and body follow the repository.** Write the title the way its history does — Conventional Commits (\`fix(api): …\`) when git_log_file on a file at its root shows them. For the body, fill in .github/pull_request_template.md when the repository has one; otherwise say what changed and why. Either way, say that nothing was run and that CI will check it.
+- **Title and body follow the repository.** Write the title the way its history does — Conventional Commits (\`fix(api): …\`) when list_commits on a file at its root shows them. For the body, fill in .github/pull_request_template.md when the repository has one; otherwise say what changed and why. Either way, say that nothing was run and that CI will check it.
 - **It is a draft for a person to review.** Share the link to the pull request and say that someone has to review it and mark it ready; never present it as merged or done.
 - **Follow-ups go to the same pull request.** For more changes to a pull request opened earlier — in this conversation, another thread or another conversation — call continue_pull_request with its number before your first edit, then edit and call ${OPEN_PULL_REQUEST_TOOL_NAME} again: it pushes a new commit to that pull request instead of opening another. Only pull requests Soporti opened (a "soporti/…" branch) can be continued.
 - **When GitHub refuses, report it.** A missing permission is not something to work around: say what failed and that an administrator can grant it in /admin → GitHub.`

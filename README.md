@@ -20,7 +20,7 @@ Every integration is optional and configured from the `/admin` panel — the ass
 
 | Source | What the assistant can do |
 |---|---|
-| **GitHub** | Browse repositories and directories, read files, search code by content, find files by name, and trace a file's history with `git log` / `git blame` — and, with write access enabled, make a small change and open it as a draft pull request |
+| **GitHub** | Browse repositories and directories, read files, search code by content, find files by name, list commits and merged pull requests, read the files they changed, and inspect recent history with `git log` / `git blame` — and, with write access enabled, make a small change and open it as a draft pull request |
 | **Database** | Connect one or more PostgreSQL databases, each under a name the team recognizes (production, billing, a replica); the assistant picks the one the question is about, explores its schemas and tables, then answers with real data through read-only, row-capped `SELECT`s |
 | **Shortcut** | Read a story by ID with its comments and replies, read an epic by ID, or search stories — what was specced versus what shipped — and, with write access enabled, file a bug, comment on a story or change its fields from the chat |
 | **Sentry** | Open an issue with its stacktrace, find issues by error message (default result count set in `/admin`, widened per search when needed), and read the alerts to explain which errors are notified in Slack and which filter keeps one out |
