@@ -48,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('firecrawl provider', () => {
@@ -247,6 +248,52 @@ describe('crawlSite', () => {
 
     expect(result.partial).toBe(true)
     expect(result.pages).toEqual([{ url: 'https://docs.example.com/a', content: 'page a' }])
+    const [cancelUrl, cancelInit] = mockFetch.mock.calls.at(-1)
+    expect(cancelUrl).toBe('https://api.firecrawl.dev/v2/crawl/crawl-2')
+    expect(cancelInit.method).toBe('DELETE')
+  })
+
+  it('keeps the pages read so far, flagged partial, when a later status read fails', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch
+      .mockResolvedValueOnce(okResponse({ success: true, id: 'crawl-4' }))
+      .mockResolvedValueOnce(
+        crawlStatus('scraping', [{ markdown: 'page a', metadata: { url: 'https://docs.example.com/a' } }])
+      )
+      .mockResolvedValueOnce(errorResponse(429, '{"success":false,"error":"Rate limit exceeded"}'))
+      .mockResolvedValueOnce(okResponse({ status: 'cancelled' }))
+
+    const pending = crawlSite('fc-secret', CRAWL_INPUT)
+    await vi.advanceTimersByTimeAsync(2_000)
+    const result = await pending
+
+    expect(result).toEqual({
+      baseUrl: 'https://docs.example.com',
+      pages: [{ url: 'https://docs.example.com/a', content: 'page a' }],
+      partial: true,
+    })
+    expect(mockFetch).toHaveBeenCalledTimes(4)
+    expect(mockFetch.mock.calls[3][0]).toBe('https://api.firecrawl.dev/v2/crawl/crawl-4')
+    expect(mockFetch.mock.calls[3][1].method).toBe('DELETE')
+  })
+
+  it('still answers when the unfinished crawl cannot be cancelled', async () => {
+    vi.useFakeTimers()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch
+      .mockResolvedValueOnce(okResponse({ success: true, id: 'crawl-5' }))
+      .mockResolvedValueOnce(crawlStatus('scraping'))
+      .mockRejectedValueOnce(new Error('socket hang up'))
+      .mockRejectedValueOnce(new Error('socket hang up'))
+
+    const pending = crawlSite('fc-secret', CRAWL_INPUT)
+    await vi.advanceTimersByTimeAsync(2_000)
+    const result = await pending
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(result).toEqual({ baseUrl: 'https://docs.example.com', pages: [], partial: true })
+    expect(consoleError).toHaveBeenCalledWith('Failed to cancel the Firecrawl crawl crawl-5:', 'socket hang up')
   })
 
   it('fails when Firecrawl could not finish the crawl', async () => {

@@ -16,6 +16,22 @@ describe('createUrlAllowlist', () => {
     ).toEqual([])
   })
 
+  it('keeps the parentheses that belong to the url', () => {
+    const allowlist = createUrlAllowlist(
+      'See https://en.wikipedia.org/wiki/Shopify_(company). And (https://en.wikipedia.org/wiki/Klarna_(company)).'
+    )
+
+    expect(
+      allowlist.refused([
+        'https://en.wikipedia.org/wiki/Shopify_(company)',
+        'https://en.wikipedia.org/wiki/Klarna_(company)',
+      ])
+    ).toEqual([])
+    expect(allowlist.refused(['https://en.wikipedia.org/wiki/Shopify_(company'])).toEqual([
+      'https://en.wikipedia.org/wiki/Shopify_(company',
+    ])
+  })
+
   it('refuses any url the request text does not contain', () => {
     const allowlist = createUrlAllowlist('Read https://docs.example.com/api please')
 

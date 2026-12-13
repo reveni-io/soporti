@@ -69,7 +69,6 @@ export async function executeAskSoporti({
     customInstructions: customInstructions ?? '',
     skills,
     skillArguments: question,
-    requestText: question,
     userId,
     delegated: true,
     onNestedToolCall: call => nestedToolCalls.push(call),

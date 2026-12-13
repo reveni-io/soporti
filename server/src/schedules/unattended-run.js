@@ -80,7 +80,6 @@ export async function runUnattended(task, { session = undefined, conversationId 
     channel: LLM_CHANNEL_BOTS,
     askBot,
     handlingRequest,
-    requestText: handlingRequest ? null : question,
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
 

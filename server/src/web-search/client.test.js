@@ -69,6 +69,29 @@ describe('searchWeb', () => {
     })
   })
 
+  it.each([
+    ['an email address', 'order of jane.doe@example.com not delivered'],
+    ['a long order or tracking number', 'parcel 3SABCD1234567 stuck'],
+    ['a long number', 'shopify order 5401234567890 refund'],
+    ['an international phone number', 'who calls from +34 612 345 678'],
+  ])('refuses a query with %s, so customer data never reaches the provider', async (_kind, query) => {
+    await expect(searchWeb({ ...SEARCH_INPUT, query })).rejects.toThrow(
+      /looks like it carries customer data.*nothing was sent/
+    )
+    expect(provider.searchWeb).not.toHaveBeenCalled()
+  })
+
+  it.each([['shopify api 2024-10 webhooks'], ['http 429 retry-after header'], ['iso 3166 country codes 2025 2026']])(
+    'lets a general query through: %s',
+    async query => {
+      provider.searchWeb.mockResolvedValue({ results: [] })
+
+      await searchWeb({ ...SEARCH_INPUT, query })
+
+      expect(provider.searchWeb).toHaveBeenCalledTimes(1)
+    }
+  )
+
   it('refuses to search when the active provider has no key', async () => {
     getWebSearchApiKey.mockResolvedValue(null)
 
@@ -78,7 +101,7 @@ describe('searchWeb', () => {
 })
 
 describe('extractPages', () => {
-  it('redacts the urls and the query, and cuts a very long page with a flag', async () => {
+  it('reads the urls as given and cuts a very long page with a flag', async () => {
     provider.extractPages.mockResolvedValue({
       pages: [
         { url: 'https://example.com/a', content: 'short' },
@@ -88,13 +111,14 @@ describe('extractPages', () => {
     })
 
     const result = await extractPages({
-      urls: ['https://user:pass@example.com/a', 'https://example.com/b'],
+      urls: ['https://example.com/a', 'https://example.com/b'],
       query: null,
       depth: 'basic',
     })
 
+    expect(provider.extractPages).toHaveBeenCalledTimes(1)
     expect(provider.extractPages).toHaveBeenCalledWith('fc-secret', {
-      urls: ['https://[redacted]@example.com/a', 'https://example.com/b'],
+      urls: ['https://example.com/a', 'https://example.com/b'],
       query: null,
       depth: 'basic',
     })
@@ -105,6 +129,30 @@ describe('extractPages', () => {
       ],
       failed: [{ url: 'https://example.com/c', error: 'Page not found' }],
     })
+  })
+
+  it('refuses urls that carry a credential or a token instead of rewriting them, without echoing the secret', async () => {
+    const magicLink = 'https://app.example.com/login?token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl'
+
+    const error = await extractPages({
+      urls: ['https://admin:hunter2@status.example.com/', magicLink, 'https://example.com/ok'],
+      query: null,
+      depth: 'basic',
+    }).catch(err => err)
+
+    expect(error.message).toMatch(/carry a credential or a token/)
+    expect(error.message).toContain('https://[redacted]@status.example.com/')
+    expect(error.message).not.toContain('hunter2')
+    expect(error.message).not.toContain('eyJhbGciOiJIUzI1NiJ9')
+    expect(error.message).not.toContain('https://example.com/ok')
+    expect(provider.extractPages).not.toHaveBeenCalled()
+  })
+
+  it('refuses a query that carries customer data', async () => {
+    await expect(
+      extractPages({ urls: ['https://example.com'], query: 'refund of jane@example.com', depth: 'basic' })
+    ).rejects.toThrow(/looks like it carries customer data/)
+    expect(provider.extractPages).not.toHaveBeenCalled()
   })
 })
 
@@ -135,5 +183,33 @@ describe('crawlSite', () => {
       pages: [{ url: 'https://docs.example.com/a', content: 'c'.repeat(5_000), truncated: true }],
       partial: true,
     })
+  })
+
+  it('refuses to start from a url that carries a credential', async () => {
+    await expect(
+      crawlSite({
+        url: 'https://admin:hunter2@docs.example.com',
+        instructions: null,
+        selectPaths: null,
+        maxDepth: 1,
+        limit: 10,
+        depth: 'basic',
+      })
+    ).rejects.toThrow('https://[redacted]@docs.example.com')
+    expect(provider.crawlSite).not.toHaveBeenCalled()
+  })
+
+  it('refuses instructions that carry customer data', async () => {
+    await expect(
+      crawlSite({
+        url: 'https://docs.example.com',
+        instructions: 'pages that mention +34 612 345 678',
+        selectPaths: null,
+        maxDepth: 1,
+        limit: 10,
+        depth: 'basic',
+      })
+    ).rejects.toThrow(/instructions looks like it carries customer data/)
+    expect(provider.crawlSite).not.toHaveBeenCalled()
   })
 })

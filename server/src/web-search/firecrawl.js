@@ -27,10 +27,11 @@ function readErrorDetail(body) {
   return typeof body?.error === 'string' ? body.error : ''
 }
 
-function request(path, { apiKey, body, timeoutMs }) {
+function request(path, { apiKey, method, body, timeoutMs }) {
   return requestJson(`${API_URL}${path}`, {
     vendor: label,
     apiKey,
+    method,
     body,
     timeoutMs,
     statusErrors: STATUS_ERRORS,
@@ -118,8 +119,29 @@ export async function extractPages(apiKey, { urls, depth }) {
   }
 }
 
+function crawlPath(crawlId) {
+  return `/crawl/${encodeURIComponent(crawlId)}`
+}
+
 function readCrawl(apiKey, crawlId) {
-  return request(`/crawl/${encodeURIComponent(crawlId)}`, { apiKey, timeoutMs: CRAWL_REQUEST_TIMEOUT_MS })
+  return request(crawlPath(crawlId), { apiKey, timeoutMs: CRAWL_REQUEST_TIMEOUT_MS })
+}
+
+async function readCrawlOrNull(apiKey, crawlId) {
+  try {
+    return await readCrawl(apiKey, crawlId)
+  } catch (err) {
+    console.error(`Failed to read the status of the Firecrawl crawl ${crawlId}:`, err.message)
+    return null
+  }
+}
+
+async function cancelCrawl(apiKey, crawlId) {
+  try {
+    await request(crawlPath(crawlId), { apiKey, method: 'DELETE', timeoutMs: CRAWL_REQUEST_TIMEOUT_MS })
+  } catch (err) {
+    console.error(`Failed to cancel the Firecrawl crawl ${crawlId}:`, err.message)
+  }
 }
 
 async function waitForCrawl(apiKey, crawlId) {
@@ -128,7 +150,10 @@ async function waitForCrawl(apiKey, crawlId) {
 
   while (crawl.status === CRAWL_IN_PROGRESS && Date.now() < deadline) {
     await wait(CRAWL_POLL_INTERVAL_MS)
-    crawl = await readCrawl(apiKey, crawlId)
+    const next = await readCrawlOrNull(apiKey, crawlId)
+    if (!next) return crawl
+
+    crawl = next
   }
 
   return crawl
@@ -154,6 +179,7 @@ export async function crawlSite(apiKey, input) {
   })
 
   const crawl = await waitForCrawl(apiKey, started.id)
+  if (crawl.status === CRAWL_IN_PROGRESS) cancelCrawl(apiKey, started.id)
   if (crawl.status !== CRAWL_IN_PROGRESS && crawl.status !== CRAWL_COMPLETED) {
     throw new Error(`Firecrawl could not finish the crawl (status: ${crawl.status}).`)
   }

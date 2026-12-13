@@ -1,5 +1,5 @@
 const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"'|`]+/g
-const TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}*_]+$/
+const TRAILING_PUNCTUATION_RE = /[.,;:!?\]}*_]+$/
 const WEB_PROTOCOLS = new Set(['http:', 'https:'])
 
 function normalizeUrl(value) {
@@ -16,10 +16,28 @@ function normalizeUrl(value) {
   }
 }
 
+function countOf(text, character) {
+  return text.split(character).length - 1
+}
+
+function hasUnbalancedClosingParenthesis(url) {
+  return url.endsWith(')') && countOf(url, ')') > countOf(url, '(')
+}
+
+function trimTrailingPunctuation(match) {
+  let url = match.replace(TRAILING_PUNCTUATION_RE, '')
+
+  while (hasUnbalancedClosingParenthesis(url)) {
+    url = url.slice(0, -1).replace(TRAILING_PUNCTUATION_RE, '')
+  }
+
+  return url
+}
+
 function urlsInText(text) {
   if (typeof text !== 'string') return []
 
-  return (text.match(URL_IN_TEXT_RE) ?? []).map(match => match.replace(TRAILING_PUNCTUATION_RE, ''))
+  return (text.match(URL_IN_TEXT_RE) ?? []).map(trimTrailingPunctuation)
 }
 
 export function createUrlAllowlist(requestText) {

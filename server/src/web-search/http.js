@@ -16,10 +16,10 @@ function parseJson(text) {
   }
 }
 
-async function send(url, { vendor, apiKey, body, timeoutMs }) {
+async function send(url, { vendor, apiKey, method, body, timeoutMs }) {
   try {
     return await fetch(url, {
-      method: body ? 'POST' : 'GET',
+      method: method ?? (body ? 'POST' : 'GET'),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(withoutEmptyValues(body)) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
