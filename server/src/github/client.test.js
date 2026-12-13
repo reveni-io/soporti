@@ -635,6 +635,20 @@ describe('getCommit', () => {
 
     expect(commit.files.map(file => file.filename)).toEqual(['apps/api/merchants/views.py'])
   })
+
+  it('handles a very long run of slashes in the path prefix', async () => {
+    mockGetCommit.mockResolvedValue({
+      data: {
+        sha: 'abc123',
+        commit: { message: 'Mixed commit' },
+        files: [{ filename: 'apps/api/merchants/views.py' }],
+      },
+    })
+
+    const commit = await getCommit('acme-io/app', 'abc123', { pathPrefix: `${'/'.repeat(10_000)}x` })
+
+    expect(commit.files).toEqual([])
+  })
 })
 
 describe('createPullRequestReview', () => {

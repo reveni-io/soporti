@@ -516,6 +516,18 @@ describe('GitHub change feed tools', () => {
     })
   })
 
+  it('rejects an oversized path before it reaches GitHub', () => {
+    const tools = buildRepoTools()
+    const commits = tools.find(t => t.name === 'list_commits')
+    const pullRequest = tools.find(t => t.name === 'get_pull_request')
+    const commit = tools.find(t => t.name === 'get_commit')
+    const tooLong = 'x'.repeat(501)
+
+    expect(() => pullRequest.parameters.parse({ repo: 'org/app', number: 7, pathPrefix: tooLong })).toThrow()
+    expect(() => commits.parameters.parse({ repo: 'org/app', since: '2026-12-11T08:13:00Z', path: tooLong })).toThrow()
+    expect(() => commit.parameters.parse({ repo: 'org/app', sha: 'abc123', pathPrefix: tooLong })).toThrow()
+  })
+
   it('lists merged pull requests for the window', async () => {
     const github = await import('../github/client.js')
     const payload = { pullRequests: [{ number: 7, title: 'MCP tokens' }], truncated: false }

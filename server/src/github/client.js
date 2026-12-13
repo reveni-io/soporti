@@ -1,4 +1,13 @@
 import { Octokit } from '@octokit/rest'
+import {
+  COMMIT_FILES_PER_PAGE,
+  DEFAULT_COMMIT_RESULTS,
+  MAX_COMMIT_RESULTS,
+  MAX_MERGED_PULL_REQUEST_PAGES,
+  MAX_PATCH_CHARS,
+  MAX_PULL_REQUEST_FILES,
+  MERGED_PULL_REQUESTS_PAGE_SIZE,
+} from '../constants.js'
 import { getGithubToken } from './settings.js'
 import { parseRepo } from './sanitize.js'
 
@@ -36,14 +45,6 @@ const PATH_HISTORY_LIMIT = 20
 const PULL_REQUEST_REVIEWS_LIMIT = 30
 const COLLABORATION_LIMIT = 50
 const PUSH_PERMISSIONS = new Set(['admin', 'write'])
-const FULL_PULL_REQUEST_LIST_PAGE_SIZE = 100
-const MAX_PULL_REQUEST_PAGES = 10
-const DEFAULT_COMMITS_PER_PAGE = 50
-const MAX_COMMITS_PER_PAGE = 100
-const DEFAULT_COMMIT_FILES_PER_PAGE = 100
-const MAX_COMMIT_FILES_PER_PAGE = 100
-const MAX_PULL_REQUEST_FILES = 3_000
-const MAX_PATCH_CHARS = 6_000
 const NEXT_LINK_RE = /rel="next"/
 
 let octokitInstance = null
@@ -93,15 +94,9 @@ function isOlderThan(timestamp, sinceTime) {
 }
 
 function clampCommitsPerPage(perPage) {
-  if (!Number.isFinite(perPage)) return DEFAULT_COMMITS_PER_PAGE
+  if (!Number.isFinite(perPage)) return DEFAULT_COMMIT_RESULTS
 
-  return Math.min(MAX_COMMITS_PER_PAGE, Math.max(1, Math.floor(perPage)))
-}
-
-function clampCommitFilesPerPage(perPage) {
-  if (!Number.isFinite(perPage)) return DEFAULT_COMMIT_FILES_PER_PAGE
-
-  return Math.min(MAX_COMMIT_FILES_PER_PAGE, Math.max(1, Math.floor(perPage)))
+  return Math.min(MAX_COMMIT_RESULTS, Math.max(1, Math.floor(perPage)))
 }
 
 function summarizeFile(file) {
@@ -161,10 +156,17 @@ function collectMergedPullRequests(pullRequests, sinceTime, untilTime) {
     .map(summarizePullRequest)
 }
 
+function trimTrailingSlashes(value) {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end -= 1
+
+  return value.slice(0, end)
+}
+
 function filterFiles(files, pathPrefix) {
   if (!pathPrefix) return files
 
-  const prefix = pathPrefix.replace(/\/+$/, '')
+  const prefix = trimTrailingSlashes(pathPrefix)
 
   return files.filter(file => file.filename === prefix || file.filename.startsWith(`${prefix}/`))
 }
@@ -242,22 +244,22 @@ export async function listMergedPullRequests(repoFullName, { since, until = null
   const pullRequests = []
   let truncated = false
 
-  for (let page = 1; page <= MAX_PULL_REQUEST_PAGES; page++) {
+  for (let page = 1; page <= MAX_MERGED_PULL_REQUEST_PAGES; page++) {
     const { data, headers } = await octokit.pulls.list({
       owner,
       repo,
       state: 'closed',
       sort: 'updated',
       direction: 'desc',
-      per_page: FULL_PULL_REQUEST_LIST_PAGE_SIZE,
+      per_page: MERGED_PULL_REQUESTS_PAGE_SIZE,
       page,
     })
 
     pullRequests.push(...collectMergedPullRequests(data, sinceTime, untilTime))
 
-    if (data.length < FULL_PULL_REQUEST_LIST_PAGE_SIZE) break
+    if (data.length < MERGED_PULL_REQUESTS_PAGE_SIZE) break
     if (isOlderThan(data.at(-1)?.updated_at, sinceTime)) break
-    if (page === MAX_PULL_REQUEST_PAGES) {
+    if (page === MAX_MERGED_PULL_REQUEST_PAGES) {
       truncated = NEXT_LINK_RE.test(String(headers?.link ?? ''))
     }
   }
@@ -280,7 +282,7 @@ export async function getPullRequestDetails(repoFullName, prNumber, { pathPrefix
 
 export async function listCommits(
   repoFullName,
-  { since, until = null, path = '', branch = '', perPage = DEFAULT_COMMITS_PER_PAGE, page = 1 } = {}
+  { since, until = null, path = '', branch = '', perPage = DEFAULT_COMMIT_RESULTS, page = 1 } = {}
 ) {
   parseWindow({ since, until })
   const octokit = await getOctokit()
@@ -299,19 +301,14 @@ export async function listCommits(
   return data.map(summarizeCommit)
 }
 
-export async function getCommit(
-  repoFullName,
-  sha,
-  { pathPrefix = '', page = 1, perPage = DEFAULT_COMMIT_FILES_PER_PAGE } = {}
-) {
-  const pageSize = clampCommitFilesPerPage(perPage)
+export async function getCommit(repoFullName, sha, { pathPrefix = '', page = 1 } = {}) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)
   const { data, headers } = await octokit.repos.getCommit({
     owner,
     repo,
     ref: sha,
-    per_page: pageSize,
+    per_page: COMMIT_FILES_PER_PAGE,
     page,
   })
   const apiFiles = data.files ?? []
