@@ -61,7 +61,7 @@ export default function CreateUserForm({ token, onLogout, onCreated }) {
           required
         />
         <select
-          className="input admin__input--select"
+          className="input input--select"
           value={role}
           onChange={event => setRole(event.target.value)}
           disabled={creating}
