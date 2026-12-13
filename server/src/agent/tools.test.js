@@ -15,6 +15,10 @@ vi.mock('../db/artifacts.js', () => ({
 
 vi.mock('../github/client.js', () => ({
   listRepos: vi.fn(),
+  listMergedPullRequests: vi.fn(),
+  getPullRequestDetails: vi.fn(),
+  listCommits: vi.fn(),
+  getCommit: vi.fn(),
 }))
 
 vi.mock('../repo-pool/index.js', () => ({
@@ -223,6 +227,10 @@ const {
   findFilesTool,
   gitLogFileTool,
   gitBlameTool,
+  listMergedPullRequestsTool,
+  getPullRequestTool,
+  listCommitsTool,
+  getCommitTool,
   getShortcutStoryTool,
   getShortcutStoryCommentsTool,
   searchShortcutStoriesTool,
@@ -296,6 +304,10 @@ describe('tool definitions', () => {
     expect(findFilesTool).toBeDefined()
     expect(gitLogFileTool).toBeDefined()
     expect(gitBlameTool).toBeDefined()
+    expect(listMergedPullRequestsTool).toBeDefined()
+    expect(getPullRequestTool).toBeDefined()
+    expect(listCommitsTool).toBeDefined()
+    expect(getCommitTool).toBeDefined()
   })
 
   it('exports shortcut tools', () => {
@@ -355,7 +367,7 @@ describe('tool definitions', () => {
   })
 
   it('allTools excludes every runtime-gated integration tool', () => {
-    expect(allTools.length).toBe(7)
+    expect(allTools.length).toBe(11)
     expect(allTools.map(t => t.name)).not.toContain('search_logs')
     expect(allTools.map(t => t.name)).not.toContain('get_shortcut_story')
     expect(allTools.map(t => t.name)).not.toContain('get_sentry_issue')
@@ -471,11 +483,139 @@ describe('buildRepoTools repo guard', () => {
 
   it('every repo tool enforces the guard', async () => {
     const tools = buildRepoTools(['org/allowed'])
-    expect(tools).toHaveLength(6)
+    expect(tools).toHaveLength(10)
     for (const t of tools) {
       const result = await t.execute({ repo: 'org/forbidden', path: 'a.js', pattern: 'a', startLine: 1, endLine: 2 })
       expect(JSON.parse(result).error).toContain('org/forbidden')
     }
+  })
+})
+
+describe('GitHub change feed tools', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('defaults the window end and the path filters to null', () => {
+    const tools = buildRepoTools()
+    const merged = tools.find(t => t.name === 'list_merged_pull_requests')
+    const commits = tools.find(t => t.name === 'list_commits')
+    const pullRequest = tools.find(t => t.name === 'get_pull_request')
+    const commit = tools.find(t => t.name === 'get_commit')
+
+    expect(merged.parameters.parse({ repo: 'org/app', since: '2026-12-11T08:13:00Z' }).until).toBeNull()
+    expect(commits.parameters.parse({ repo: 'org/app', since: '2026-12-11T08:13:00Z' })).toMatchObject({
+      until: null,
+      path: null,
+      branch: null,
+      limit: 50,
+      page: 1,
+    })
+    expect(pullRequest.parameters.parse({ repo: 'org/app', number: 7 }).pathPrefix).toBeNull()
+    expect(commit.parameters.parse({ repo: 'org/app', sha: 'abc123' })).toMatchObject({
+      pathPrefix: null,
+      page: 1,
+    })
+  })
+
+  it('rejects an oversized path before it reaches GitHub', () => {
+    const tools = buildRepoTools()
+    const commits = tools.find(t => t.name === 'list_commits')
+    const pullRequest = tools.find(t => t.name === 'get_pull_request')
+    const commit = tools.find(t => t.name === 'get_commit')
+    const tooLong = 'x'.repeat(501)
+
+    expect(() => pullRequest.parameters.parse({ repo: 'org/app', number: 7, pathPrefix: tooLong })).toThrow()
+    expect(() => commits.parameters.parse({ repo: 'org/app', since: '2026-12-11T08:13:00Z', path: tooLong })).toThrow()
+    expect(() => commit.parameters.parse({ repo: 'org/app', sha: 'abc123', pathPrefix: tooLong })).toThrow()
+  })
+
+  it('lists merged pull requests for the window', async () => {
+    const github = await import('../github/client.js')
+    const payload = { pullRequests: [{ number: 7, title: 'MCP tokens' }], truncated: false }
+    github.listMergedPullRequests.mockResolvedValue(payload)
+    const tool = buildRepoTools().find(t => t.name === 'list_merged_pull_requests')
+
+    const result = await tool.execute({
+      repo: 'org/app',
+      since: '2026-12-11T08:13:00Z',
+      until: '2026-12-12T08:13:00Z',
+    })
+
+    expect(github.listMergedPullRequests).toHaveBeenCalledWith('org/app', {
+      since: '2026-12-11T08:13:00Z',
+      until: '2026-12-12T08:13:00Z',
+    })
+    expect(JSON.parse(result)).toEqual(payload)
+  })
+
+  it('reads one pull request with its files', async () => {
+    const github = await import('../github/client.js')
+    const payload = { number: 7, title: 'MCP tokens', files: [{ filename: 'apps/api/merchants/views.py' }] }
+    github.getPullRequestDetails.mockResolvedValue(payload)
+    const tool = buildRepoTools().find(t => t.name === 'get_pull_request')
+
+    const result = await tool.execute({ repo: 'org/app', number: 7, pathPrefix: 'apps/api' })
+
+    expect(github.getPullRequestDetails).toHaveBeenCalledWith('org/app', 7, { pathPrefix: 'apps/api' })
+    expect(JSON.parse(result)).toEqual(payload)
+  })
+
+  it('lists commits and reports when another page is available', async () => {
+    const github = await import('../github/client.js')
+    const commits = [{ sha: 'a' }, { sha: 'b' }]
+    github.listCommits.mockResolvedValue(commits)
+    const tool = buildRepoTools().find(t => t.name === 'list_commits')
+
+    const result = await tool.execute({
+      repo: 'org/app',
+      since: '2026-12-11T08:13:00Z',
+      until: null,
+      path: null,
+      branch: null,
+      limit: 2,
+      page: 1,
+    })
+
+    expect(github.listCommits).toHaveBeenCalledWith('org/app', {
+      since: '2026-12-11T08:13:00Z',
+      until: null,
+      path: '',
+      branch: '',
+      perPage: 2,
+      page: 1,
+    })
+    expect(JSON.parse(result)).toEqual({ commits, count: 2, hasMore: true, page: 1 })
+  })
+
+  it('reads one commit with its files', async () => {
+    const github = await import('../github/client.js')
+    const payload = { sha: 'abc123', files: [{ filename: 'apps/accounts/migrations/0146_example.py' }] }
+    github.getCommit.mockResolvedValue(payload)
+    const tool = buildRepoTools().find(t => t.name === 'get_commit')
+
+    const result = await tool.execute({ repo: 'org/app', sha: 'abc123', pathPrefix: 'apps/api', page: 1 })
+
+    expect(github.getCommit).toHaveBeenCalledWith('org/app', 'abc123', { pathPrefix: 'apps/api', page: 1 })
+    expect(JSON.parse(result)).toEqual(payload)
+  })
+
+  it('reads GitHub even when the repo has a pending working copy', async () => {
+    const github = await import('../github/client.js')
+    github.listCommits.mockResolvedValue([])
+    const workspaceFor = vi.fn(() => '/tmp/worktrees/app')
+    const tool = buildRepoTools(null, { workspaceFor }).find(t => t.name === 'list_commits')
+
+    await tool.execute({
+      repo: 'org/app',
+      since: '2026-12-11T08:13:00Z',
+      until: null,
+      path: null,
+      branch: null,
+      limit: 50,
+      page: 1,
+    })
+
+    expect(workspaceFor).not.toHaveBeenCalled()
+    expect(github.listCommits).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -606,6 +746,10 @@ describe('buildAgentTools with a code change session', () => {
       'find_files',
       'git_log_file',
       'git_blame',
+      'list_merged_pull_requests',
+      'get_pull_request',
+      'list_commits',
+      'get_commit',
       ...REPO_WRITE_TOOLS,
       ...TIME_TOOL_NAMES,
     ])
@@ -815,6 +959,10 @@ describe('buildAgentTools', () => {
       'find_files',
       'git_log_file',
       'git_blame',
+      'list_merged_pull_requests',
+      'get_pull_request',
+      'list_commits',
+      'get_commit',
       'get_shortcut_story',
       'get_shortcut_story_comments',
       'search_shortcut_stories',
@@ -2071,6 +2219,10 @@ describe('REPO_TOOL_NAMES', () => {
       'find_files',
       'git_log_file',
       'git_blame',
+      'list_merged_pull_requests',
+      'get_pull_request',
+      'list_commits',
+      'get_commit',
     ])
   })
 })

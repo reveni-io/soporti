@@ -386,6 +386,10 @@ const STEP_DESCRIPTIONS = {
   find_files: input => `Looking for ${input.pattern} in ${input.repo}`,
   git_log_file: input => `Reading the history of ${input.path}`,
   git_blame: input => `Reading the history of ${input.path}`,
+  list_merged_pull_requests: input => `Listing merged pull requests in ${input.repo}`,
+  get_pull_request: input => `Reading pull request #${input.number} in ${input.repo}`,
+  list_commits: input => `Listing commits in ${input.repo}`,
+  get_commit: input => `Reading commit ${input.sha} in ${input.repo}`,
 }
 
 export function describeToolStep(name, rawArguments) {

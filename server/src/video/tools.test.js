@@ -484,6 +484,10 @@ describe('describeToolStep', () => {
     ['find_files', { repo: 'acme/web', pattern: '*.woff2' }, 'Looking for *.woff2 in acme/web'],
     ['git_log_file', { path: 'a.js' }, 'Reading the history of a.js'],
     ['git_blame', { path: 'a.js' }, 'Reading the history of a.js'],
+    ['list_merged_pull_requests', { repo: 'acme/web' }, 'Listing merged pull requests in acme/web'],
+    ['get_pull_request', { repo: 'acme/web', number: 7 }, 'Reading pull request #7 in acme/web'],
+    ['list_commits', { repo: 'acme/web' }, 'Listing commits in acme/web'],
+    ['get_commit', { repo: 'acme/web', sha: '82bc5c4' }, 'Reading commit 82bc5c4 in acme/web'],
   ])('describes %s', (name, input, expected) => {
     expect(describeToolStep(name, JSON.stringify(input))).toBe(expected)
   })

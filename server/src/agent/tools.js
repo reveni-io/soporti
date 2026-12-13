@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
-import { listRepos } from '../github/client.js'
+import { listRepos, listMergedPullRequests, getPullRequestDetails, listCommits, getCommit } from '../github/client.js'
 import {
   getDirectoryContents,
   getFileContents,
@@ -33,6 +33,8 @@ import * as sendcloud from '../sendcloud/client.js'
 import * as slack from '../slack/client.js'
 import * as slackChannels from '../slack/channels.js'
 import {
+  COMMIT_FILES_PER_PAGE,
+  DEFAULT_COMMIT_RESULTS,
   DEFAULT_CONTEXT_LINES,
   DEFAULT_FILE_LINES,
   DEFAULT_FIND_RESULTS,
@@ -43,13 +45,20 @@ import {
   GMAIL_SEND_TOOL_NAME,
   MAX_ATTACHMENT_CHARS,
   MAX_ATTACHMENT_MB,
+  MAX_COMMIT_FILES,
+  MAX_COMMIT_RESULTS,
   MAX_FILE_LINES,
   MAX_FIND_RESULTS,
   MAX_IMAGE_MB,
+  MAX_MERGED_PULL_REQUEST_PAGES,
+  MAX_PATCH_CHARS,
+  MAX_PATH_PREFIX_LENGTH,
+  MAX_PULL_REQUEST_FILES,
   MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
-  SLACK_POST_TOOL_NAME,
   MAX_SENTRY_ISSUE_LIMIT,
+  MERGED_PULL_REQUESTS_PAGE_SIZE,
+  SLACK_POST_TOOL_NAME,
 } from '../constants.js'
 import { resolveAvailableIntegrations } from './integrations.js'
 import { guardRepoSelection, INTEGRATION_TOOL_NAMES, REPO_WRITE_TOOL_NAMES } from './sources.js'
@@ -63,6 +72,18 @@ import { AWS_TOOLS } from './aws-tools.js'
 import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
 import { buildAskBotTool } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
+
+const PATH_PREFIX_PARAMETER = z
+  .string()
+  .max(MAX_PATH_PREFIX_LENGTH)
+  .nullable()
+  .default(null)
+  .describe('Only return files under this path prefix, e.g. "apps/api". Null returns every file.')
+const WINDOW_PARAMETERS = {
+  repo: z.string().describe('Full repository name "owner/repo".'),
+  since: z.string().describe('Start of the window, ISO 8601 with time zone, e.g. "2026-12-11T08:13:00Z".'),
+  until: z.string().nullable().default(null).describe('End of the window, ISO 8601 with time zone. Null means now.'),
+}
 
 export const listReposTool = defineTool({
   name: 'list_repos',
@@ -252,6 +273,90 @@ export function buildRepoTools(allowedRepos = null, { workspaceFor = null } = {}
         return JSON.stringify(result)
       }),
     }),
+    defineTool({
+      name: 'list_merged_pull_requests',
+      description: `List pull requests merged in a repository between two ISO 8601 timestamps. Reads GitHub directly, so it is the reliable change feed for a date window; git_log_file only sees the commits kept in the shallow clone. Returns pullRequests with number, title, body, author, mergedAt, url, baseRef, headRef and mergeCommitSha, plus truncated: true when it stopped after ${MAX_MERGED_PULL_REQUEST_PAGES * MERGED_PULL_REQUESTS_PAGE_SIZE} closed PRs updated since the start of the window and the list may be incomplete. Call get_pull_request for its files and patches, and list_commits for commits that did not come through a pull request.`,
+      parameters: z.object({ ...WINDOW_PARAMETERS }),
+      execute: guard(async input => {
+        const result = await listMergedPullRequests(input.repo, { since: input.since, until: input.until })
+        return JSON.stringify(result)
+      }),
+    }),
+    defineTool({
+      name: 'get_pull_request',
+      description: `Read one pull request with the files it changed. Returns the PR metadata and each file with status, additions, deletions, previousFilename and patch (capped at ${MAX_PATCH_CHARS} characters), plus filesTruncated: true when GitHub capped the list at ${MAX_PULL_REQUEST_FILES} files. Use it after list_merged_pull_requests to see whether a PR touches API serializers, views or urls and what changed. Pass pathPrefix "apps/api" to return only the API files. The patch is the diff against the PR base: it is the net change when the base is the default branch, and only the stacked part when the PR targets another branch.`,
+      parameters: z.object({
+        repo: z.string().describe('Full repository name "owner/repo".'),
+        number: z.number().int().min(1).describe('Pull request number.'),
+        pathPrefix: PATH_PREFIX_PARAMETER,
+      }),
+      execute: guard(async input => {
+        const result = await getPullRequestDetails(input.repo, input.number, {
+          pathPrefix: input.pathPrefix ?? '',
+        })
+        return JSON.stringify(result)
+      }),
+    }),
+    defineTool({
+      name: 'list_commits',
+      description:
+        'List commits on a branch between two ISO 8601 timestamps, optionally only those touching a path. Reads GitHub directly, so it catches direct pushes and merge commits that list_merged_pull_requests does not return; do not use git_log_file for a date window, because it only sees the shallow clone. Returns sha, shortSha, author, email, date (the committer date), authoredAt, committedAt, subject, message and url. Call get_commit for the files and patches. When hasMore is true, call again with page + 1.',
+      parameters: z.object({
+        ...WINDOW_PARAMETERS,
+        path: z
+          .string()
+          .max(MAX_PATH_PREFIX_LENGTH)
+          .nullable()
+          .default(null)
+          .describe('Only commits that changed this file or directory. Null means any path.'),
+        branch: z
+          .string()
+          .nullable()
+          .default(null)
+          .describe('Branch, tag or SHA to list. Null means the default branch.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_COMMIT_RESULTS)
+          .default(DEFAULT_COMMIT_RESULTS)
+          .describe(`Max commits to return. Default and max ${MAX_COMMIT_RESULTS}.`),
+        page: z.number().int().min(1).default(1).describe('Page to return, starting at 1.'),
+      }),
+      execute: guard(async input => {
+        const commits = await listCommits(input.repo, {
+          since: input.since,
+          until: input.until,
+          path: input.path ?? '',
+          branch: input.branch ?? '',
+          perPage: input.limit,
+          page: input.page,
+        })
+        return JSON.stringify({
+          commits,
+          count: commits.length,
+          hasMore: commits.length === input.limit,
+          page: input.page,
+        })
+      }),
+    }),
+    defineTool({
+      name: 'get_commit',
+      description: `Read one commit with the files it changed. Returns the author, date (the committer date), authoredAt, committedAt, message, stats for the whole commit and up to ${COMMIT_FILES_PER_PAGE} files per page with status, additions, deletions, previousFilename and patch (capped at ${MAX_PATCH_CHARS} characters). When hasMoreFiles is true, call again with page + 1; GitHub returns at most ${MAX_COMMIT_FILES} files. Use it for a direct push or a single commit; for a pull request, get_pull_request shows the full set of files. Pass pathPrefix "apps/api" to filter the files on the returned page, and page through every page before concluding the commit does not touch that path.`,
+      parameters: z.object({
+        repo: z.string().describe('Full repository name "owner/repo".'),
+        sha: z.string().describe('Commit SHA, branch or tag.'),
+        pathPrefix: PATH_PREFIX_PARAMETER,
+        page: z.number().int().min(1).default(1).describe('Page of files to return, starting at 1.'),
+      }),
+      execute: guard(async input => {
+        const result = await getCommit(input.repo, input.sha, {
+          pathPrefix: input.pathPrefix ?? '',
+          page: input.page ?? 1,
+        })
+        return JSON.stringify(result)
+      }),
+    }),
   ]
 }
 
@@ -262,6 +367,10 @@ export const [
   findFilesTool,
   gitLogFileTool,
   gitBlameTool,
+  listMergedPullRequestsTool,
+  getPullRequestTool,
+  listCommitsTool,
+  getCommitTool,
 ] = buildRepoTools()
 
 export const getShortcutStoryTool = defineTool({
@@ -1814,6 +1923,10 @@ export const allTools = [
   findFilesTool,
   gitLogFileTool,
   gitBlameTool,
+  listMergedPullRequestsTool,
+  getPullRequestTool,
+  listCommitsTool,
+  getCommitTool,
 ]
 
 export const REPO_TOOL_NAMES = new Set(allTools.map(candidate => candidate.name))

@@ -67,6 +67,24 @@ describe('describeToolCall', () => {
     })
   })
 
+  it('labels the GitHub change feed tools with the PR, commit or path they read', () => {
+    expect(describeToolCall('list_merged_pull_requests', JSON.stringify({ repo: 'org/app' }))).toEqual({
+      title: 'Listing merged pull requests',
+    })
+    expect(describeToolCall('get_pull_request', JSON.stringify({ repo: 'org/app', number: 7 }))).toEqual({
+      title: 'Reading pull request',
+      details: '7',
+    })
+    expect(describeToolCall('list_commits', JSON.stringify({ repo: 'org/app', path: 'apps/api' }))).toEqual({
+      title: 'Listing commits',
+      details: 'apps/api',
+    })
+    expect(describeToolCall('get_commit', JSON.stringify({ repo: 'org/app', sha: '82bc5c4' }))).toEqual({
+      title: 'Reading commit',
+      details: '82bc5c4',
+    })
+  })
+
   it('labels the code change tools with the file, the pull request number or its title', () => {
     expect(
       describeToolCall('edit_file', JSON.stringify({ repo: 'org/app', path: 'src/cart.js', oldText: 'a' }))

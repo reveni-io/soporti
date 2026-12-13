@@ -183,6 +183,17 @@ describe('collectConsultedSources', () => {
     expect(integrations).toEqual([])
   })
 
+  it('credits a repo for the GitHub change feed tools', () => {
+    const calls = [
+      { name: 'list_merged_pull_requests', arguments: '{"repo":"org/app","since":"2026-12-11T08:13:00Z"}' },
+      { name: 'get_pull_request', arguments: '{"repo":"org/app","number":7}' },
+      { name: 'list_commits', arguments: '{"repo":"org/app","since":"2026-12-11T08:13:00Z"}' },
+      { name: 'get_commit', arguments: '{"repo":"org/app","sha":"abc123"}' },
+    ]
+
+    expect(collectConsultedSources(calls).repos).toEqual(['org/app'])
+  })
+
   it('maps integration tools to their integration name', () => {
     const calls = [
       { name: 'search_notion_pages', arguments: '{}' },

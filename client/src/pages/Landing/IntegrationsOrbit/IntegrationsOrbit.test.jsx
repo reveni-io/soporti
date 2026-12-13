@@ -26,7 +26,9 @@ describe('IntegrationsOrbit', () => {
 
     await user.hover(screen.getByRole('button', { name: 'GitHub' }))
 
-    expect(screen.getByText('Reads files, searches code and runs git log and blame.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Reads files, searches code, and lists commits and merged pull requests.')
+    ).toBeInTheDocument()
     expect(container.querySelector('.lp-orbit__name')).toHaveTextContent('GitHub')
     expect(screen.getByRole('button', { name: 'GitHub' })).toHaveClass('lp-orbit__logo--active')
 
@@ -41,7 +43,9 @@ describe('IntegrationsOrbit', () => {
 
     await user.tab()
     expect(screen.getByRole('button', { name: 'GitHub' })).toHaveFocus()
-    expect(screen.getByText('Reads files, searches code and runs git log and blame.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Reads files, searches code, and lists commits and merged pull requests.')
+    ).toBeInTheDocument()
 
     await user.tab()
     expect(screen.getByText('Writes and runs read-only SQL on every database you connect.')).toBeInTheDocument()
