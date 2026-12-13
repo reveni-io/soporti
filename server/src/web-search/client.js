@@ -43,6 +43,10 @@ function requireNoCustomerData(field, text) {
   )
 }
 
+function requireNoCustomerDataInList(field, values) {
+  for (const value of values ?? []) requireNoCustomerData(field, value)
+}
+
 function requireNoSecretsInUrls(urls) {
   const carrying = urls.filter(url => redactSecrets(url) !== url)
   if (carrying.length === 0) return
@@ -64,6 +68,8 @@ function toPage(page, maxChars) {
 
 export async function searchWeb(input) {
   requireNoCustomerData('query', input.query)
+  requireNoCustomerDataInList('domain list', input.includeDomains)
+  requireNoCustomerDataInList('domain list', input.excludeDomains)
 
   const { provider, apiKey } = await requireActiveProvider()
   const { results } = await provider.searchWeb(apiKey, { ...input, query: redactSecrets(input.query) })
@@ -84,6 +90,7 @@ export async function extractPages(input) {
 export async function crawlSite(input) {
   requireNoSecretsInUrls([input.url])
   requireNoCustomerData('instructions', input.instructions)
+  requireNoCustomerDataInList('path list', input.selectPaths)
 
   const { provider, apiKey } = await requireActiveProvider()
   const { baseUrl, pages, partial } = await provider.crawlSite(apiKey, {

@@ -296,6 +296,20 @@ describe('crawlSite', () => {
     expect(consoleError).toHaveBeenCalledWith('Failed to cancel the Firecrawl crawl crawl-5:', 'socket hang up')
   })
 
+  it('cancels the crawl it started when the first status read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch
+      .mockResolvedValueOnce(okResponse({ success: true, id: 'crawl-6' }))
+      .mockResolvedValueOnce(errorResponse(429, '{"success":false,"error":"Rate limit exceeded"}'))
+      .mockResolvedValueOnce(okResponse({ status: 'cancelled' }))
+
+    await expect(crawlSite('fc-secret', CRAWL_INPUT)).rejects.toThrow(/rate limiting/)
+
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    expect(mockFetch.mock.calls[2][0]).toBe('https://api.firecrawl.dev/v2/crawl/crawl-6')
+    expect(mockFetch.mock.calls[2][1].method).toBe('DELETE')
+  })
+
   it('fails when Firecrawl could not finish the crawl', async () => {
     mockFetch
       .mockResolvedValueOnce(okResponse({ success: true, id: 'crawl-3' }))

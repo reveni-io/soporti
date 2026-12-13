@@ -81,6 +81,26 @@ describe('searchWeb', () => {
     expect(provider.searchWeb).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['includeDomains', ['shopify.dev', 'jane@example.com']],
+    ['excludeDomains', ['+34 612 345 678']],
+  ])('refuses %s that carry customer data', async (field, domains) => {
+    await expect(searchWeb({ ...SEARCH_INPUT, [field]: domains })).rejects.toThrow(
+      /domain list looks like it carries customer data/
+    )
+    expect(provider.searchWeb).not.toHaveBeenCalled()
+  })
+
+  it('lets plain domain lists through', async () => {
+    provider.searchWeb.mockResolvedValue({ results: [] })
+    const input = { ...SEARCH_INPUT, includeDomains: ['shopify.dev'], excludeDomains: ['reddit.com'] }
+
+    await searchWeb(input)
+
+    expect(provider.searchWeb).toHaveBeenCalledTimes(1)
+    expect(provider.searchWeb).toHaveBeenCalledWith('fc-secret', input)
+  })
+
   it.each([['shopify api 2024-10 webhooks'], ['http 429 retry-after header'], ['iso 3166 country codes 2025 2026']])(
     'lets a general query through: %s',
     async query => {
@@ -196,6 +216,20 @@ describe('crawlSite', () => {
         depth: 'basic',
       })
     ).rejects.toThrow('https://[redacted]@docs.example.com')
+    expect(provider.crawlSite).not.toHaveBeenCalled()
+  })
+
+  it('refuses path patterns that carry customer data', async () => {
+    await expect(
+      crawlSite({
+        url: 'https://docs.example.com',
+        instructions: null,
+        selectPaths: ['/docs/.*', '/orders/5401234567890'],
+        maxDepth: 1,
+        limit: 10,
+        depth: 'basic',
+      })
+    ).rejects.toThrow(/path list looks like it carries customer data/)
     expect(provider.crawlSite).not.toHaveBeenCalled()
   })
 

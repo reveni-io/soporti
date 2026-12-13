@@ -20,11 +20,15 @@ export default function AdminWebSearch({ token, onLogout }) {
   function saveApiKey(providerId) {
     return async function save(value) {
       const data = await saveWebSearchApiKey(token, { provider: providerId, apiKey: value })
-      patchConfig(prev => ({
-        providers: prev.providers.map(provider =>
-          provider.id === providerId ? { ...provider, apiKeyConfigured: data.apiKeyConfigured } : provider
-        ),
-      }))
+      patchConfig(prev => {
+        const providers = prev.providers.map(provider => {
+          if (provider.id !== providerId) return provider
+
+          return { ...provider, apiKeyConfigured: data.apiKeyConfigured }
+        })
+
+        return { providers }
+      })
     }
   }
 

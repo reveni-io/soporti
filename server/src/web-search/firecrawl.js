@@ -144,6 +144,15 @@ async function cancelCrawl(apiKey, crawlId) {
   }
 }
 
+async function waitForCrawlOrCancel(apiKey, crawlId) {
+  try {
+    return await waitForCrawl(apiKey, crawlId)
+  } catch (err) {
+    cancelCrawl(apiKey, crawlId)
+    throw err
+  }
+}
+
 async function waitForCrawl(apiKey, crawlId) {
   const deadline = Date.now() + CRAWL_DEADLINE_MS
   let crawl = await readCrawl(apiKey, crawlId)
@@ -178,7 +187,7 @@ export async function crawlSite(apiKey, input) {
     },
   })
 
-  const crawl = await waitForCrawl(apiKey, started.id)
+  const crawl = await waitForCrawlOrCancel(apiKey, started.id)
   if (crawl.status === CRAWL_IN_PROGRESS) cancelCrawl(apiKey, started.id)
   if (crawl.status !== CRAWL_IN_PROGRESS && crawl.status !== CRAWL_COMPLETED) {
     throw new Error(`Firecrawl could not finish the crawl (status: ${crawl.status}).`)
