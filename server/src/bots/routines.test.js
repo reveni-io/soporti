@@ -66,10 +66,10 @@ describe('parseRoutineInput', () => {
     expect(parse({ instruction: null })).toEqual({ error: 'The instruction is required.' })
   })
 
-  it('limits the title to 80 characters and the instruction to 4000', () => {
+  it('limits the title to 80 characters and the instruction to 150000', () => {
     expect(parse({ title: 'x'.repeat(81) })).toEqual({ error: 'The title is too long (max 80 characters).' })
-    expect(parse({ instruction: 'x'.repeat(4001) })).toEqual({
-      error: 'The instruction is too long (max 4000 characters).',
+    expect(parse({ instruction: 'x'.repeat(150_001) })).toEqual({
+      error: 'The instruction is too long (max 150000 characters).',
     })
   })
 
