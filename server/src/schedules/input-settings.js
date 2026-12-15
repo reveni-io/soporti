@@ -74,7 +74,8 @@ export function parseInputSettings(input) {
   if (typeof input !== 'object' || Array.isArray(input)) return { error: 'The input must be an object.' }
 
   const parse = SETTINGS_PARSERS.get(input.source)
-  if (!parse) return { error: `The input source must be one of: ${[...SETTINGS_PARSERS.keys()].join(', ')}.` }
+  if (typeof parse !== 'function')
+    return { error: `The input source must be one of: ${[...SETTINGS_PARSERS.keys()].join(', ')}.` }
   if (!INPUT_MODES.includes(input.mode)) return { error: `The input mode must be one of: ${INPUT_MODES.join(', ')}.` }
 
   const parsed = parse(input)
