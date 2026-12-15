@@ -9,8 +9,18 @@ vi.mock('../db/schedule-input-items.js', () => ({
   startItems: vi.fn(),
 }))
 vi.mock('../db/schedules.js', () => ({ markInputChecked: vi.fn() }))
-vi.mock('./zendesk-input.js', () => ({ findItems: vi.fn(), recheckItem: vi.fn(), describeItem: vi.fn() }))
-vi.mock('./gmail-input.js', () => ({ findItems: vi.fn(), recheckItem: vi.fn(), describeItem: vi.fn() }))
+vi.mock('./zendesk-input.js', () => ({
+  findCandidates: vi.fn(),
+  recheckCandidate: vi.fn(),
+  readItem: vi.fn(),
+  describeItem: vi.fn(),
+}))
+vi.mock('./gmail-input.js', () => ({
+  findCandidates: vi.fn(),
+  recheckCandidate: vi.fn(),
+  readItem: vi.fn(),
+  describeItem: vi.fn(),
+}))
 
 const ledger = await import('../db/schedule-input-items.js')
 const { markInputChecked } = await import('../db/schedules.js')
@@ -29,8 +39,16 @@ const SCHEDULE = {
   input: ZENDESK_SETTINGS,
 }
 
+function candidate(ref, messageId) {
+  return { key: `zendesk:${ref}:${messageId}`, ref: String(ref) }
+}
+
 function item(ref, messageId) {
-  return { key: `zendesk:${ref}:${messageId}`, ref: String(ref), label: `#${ref}`, url: `https://t/${ref}` }
+  return { ...candidate(ref, messageId), label: `#${ref}`, url: `https://t/${ref}`, data: { id: String(ref) } }
+}
+
+function found(candidates, extra = {}) {
+  return { candidates, notices: [], uncheckedSince: null, ...extra }
 }
 
 beforeEach(() => {
@@ -38,7 +56,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   ledger.listRetryItems.mockResolvedValue([])
   ledger.findSettledKeys.mockResolvedValue(new Set())
-  zendeskInput.findItems.mockResolvedValue({ items: [], notices: [] })
+  zendeskInput.findCandidates.mockResolvedValue(found([]))
+  zendeskInput.readItem.mockImplementation(async (_, picked) => item(picked.ref, picked.key.split(':').at(-1)))
 })
 
 describe('inputWindowStart', () => {
@@ -61,85 +80,136 @@ describe('inputWindowStart', () => {
 })
 
 describe('collectInputItems', () => {
-  it('reads the source over the window and starts the new items', async () => {
-    zendeskInput.findItems.mockResolvedValue({ items: [item(101, 1), item(102, 2)], notices: ['A notice.'] })
+  it('lists the candidates over the window, starts them and reads only those', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(
+      found([candidate(101, 1), candidate(102, 2)], { notices: ['A notice.'] })
+    )
 
     const collected = await collectInputItems(SCHEDULE, NOW)
 
-    expect(zendeskInput.findItems).toHaveBeenCalledWith(7, ZENDESK_SETTINGS, {
+    expect(zendeskInput.findCandidates).toHaveBeenCalledWith(7, ZENDESK_SETTINGS, {
       since: new Date('2026-12-15T09:00:00Z'),
       timezone: 'Europe/Madrid',
     })
     expect(collected).toEqual({ items: [item(101, 1), item(102, 2)], notices: ['A notice.'] })
-    expect(ledger.startItems).toHaveBeenCalledWith(4, 'zendesk', [item(101, 1), item(102, 2)])
-    expect(ledger.deferItems).toHaveBeenCalledWith(4, 'zendesk', [])
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'zendesk', [candidate(101, 1), candidate(102, 2)])
+    expect(zendeskInput.readItem).toHaveBeenCalledTimes(2)
+    expect(zendeskInput.readItem).toHaveBeenCalledWith(7, candidate(101, 1), { timezone: 'Europe/Madrid' })
     expect(markInputChecked).toHaveBeenCalledWith(4, NOW)
     expect(ledger.pruneItems).toHaveBeenCalledWith(4, new Date('2026-11-15T10:00:00Z'))
   })
 
-  it('leaves out the items already done or out of attempts', async () => {
-    zendeskInput.findItems.mockResolvedValue({ items: [item(101, 1), item(102, 2)], notices: [] })
+  it('leaves out the candidates already done or out of attempts before reading them', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1), candidate(102, 2)]))
     ledger.findSettledKeys.mockResolvedValue(new Set(['zendesk:101:1']))
 
-    const { items } = await collectInputItems(SCHEDULE, NOW)
+    const collected = await collectInputItems(SCHEDULE, NOW)
 
     expect(ledger.findSettledKeys).toHaveBeenCalledWith(4, ['zendesk:101:1', 'zendesk:102:2'])
-    expect(items).toEqual([item(102, 2)])
+    expect(collected.items).toEqual([item(102, 2)])
+    expect(zendeskInput.readItem).toHaveBeenCalledTimes(1)
   })
 
-  it('retries the pending items that did not change, once, and retires the ones that did', async () => {
+  it('retries the pending items that did not change, once, and retires the ones that changed', async () => {
     ledger.listRetryItems.mockResolvedValue([
       { itemKey: 'zendesk:101:1', ref: '101' },
       { itemKey: 'zendesk:102:2', ref: '102' },
       { itemKey: 'zendesk:103:3', ref: '103' },
-      { itemKey: 'zendesk:104:4', ref: '104' },
     ])
-    zendeskInput.recheckItem.mockImplementation(async (_, row) => {
-      if (row.ref === '101') return item(101, 1)
-      if (row.ref === '102') return item(102, 5)
-      if (row.ref === '103') throw new Error('Zendesk refused the request')
+    zendeskInput.recheckCandidate.mockImplementation(async (_, row) => {
+      if (row.ref === '101') return candidate(101, 1)
+      if (row.ref === '102') return candidate(102, 9)
       return null
     })
-    zendeskInput.findItems.mockResolvedValue({ items: [item(101, 1), item(102, 5)], notices: [] })
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1)]))
 
-    const { items } = await collectInputItems(SCHEDULE, NOW)
+    const collected = await collectInputItems(SCHEDULE, NOW)
 
     expect(ledger.listRetryItems).toHaveBeenCalledWith(4, 'zendesk')
-    expect(zendeskInput.recheckItem).toHaveBeenCalledWith(
-      7,
-      { itemKey: 'zendesk:101:1', ref: '101' },
-      {
-        timezone: 'Europe/Madrid',
-      }
-    )
-    expect(ledger.retireItems).toHaveBeenCalledWith(4, ['zendesk:102:2', 'zendesk:103:3', 'zendesk:104:4'])
-    expect(items).toEqual([item(101, 1), item(102, 5)])
+    expect(collected.items).toEqual([item(101, 1)])
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, ['zendesk:102:2', 'zendesk:103:3'])
   })
 
-  it('keeps up to 200 items for the run and defers the rest with a notice', async () => {
-    const found = Array.from({ length: 203 }, (_, index) => item(index, index))
-    zendeskInput.findItems.mockResolvedValue({ items: found, notices: [] })
+  it('keeps a pending item as it is when it cannot be rechecked', async () => {
+    ledger.listRetryItems.mockResolvedValue([{ itemKey: 'zendesk:101:1', ref: '101' }])
+    zendeskInput.recheckCandidate.mockRejectedValue(new Error('Zendesk answered 429.'))
 
-    const { items, notices } = await collectInputItems(SCHEDULE, NOW)
+    const collected = await collectInputItems(SCHEDULE, NOW)
 
-    expect(items).toHaveLength(200)
-    expect(ledger.deferItems).toHaveBeenCalledWith(4, 'zendesk', found.slice(200))
-    expect(notices).toEqual(['3 more tickets wait for the next run: a run handles up to 200.'])
+    expect(collected.items).toEqual([])
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, [])
   })
 
-  it('reads gmail threads for a gmail input', async () => {
-    gmailInput.findItems.mockResolvedValue({ items: [], notices: [] })
+  it('keeps up to 200 candidates for the run and defers the rest by key, without reading them', async () => {
+    const candidates = Array.from({ length: 203 }, (_, index) => candidate(index + 1, index + 1))
+    zendeskInput.findCandidates.mockResolvedValue(found(candidates))
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected.items).toHaveLength(200)
+    expect(zendeskInput.readItem).toHaveBeenCalledTimes(200)
+    expect(ledger.deferItems).toHaveBeenCalledWith(4, 'zendesk', candidates.slice(200))
+    expect(collected.notices).toEqual(['3 more tickets wait for the next run: a run handles up to 200.'])
+  })
+
+  it('leaves a candidate it cannot read pending for the next run and retires one that no longer applies', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1), candidate(102, 2), candidate(103, 3)]))
+    zendeskInput.readItem.mockImplementation(async (_, picked) => {
+      if (picked.ref === '102') throw new Error('Zendesk answered 429.')
+      if (picked.ref === '103') return null
+      return item(101, 1)
+    })
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected).toEqual({
+      items: [item(101, 1)],
+      notices: ['1 ticket could not be read: the next run tries again.'],
+    })
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'zendesk', [
+      candidate(101, 1),
+      candidate(102, 2),
+      candidate(103, 3),
+    ])
+    expect(ledger.retireItems).toHaveBeenLastCalledWith(4, ['zendesk:103:3'])
+  })
+
+  it('moves the window only up to the earliest ticket it could not check', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([], { uncheckedSince: new Date('2026-12-15T09:20:00Z') }))
+
+    await collectInputItems(SCHEDULE, NOW)
+
+    expect(markInputChecked).toHaveBeenCalledWith(4, new Date('2026-12-15T09:20:00Z'))
+  })
+
+  it('keeps no ledger for a one-off routine, whose row is gone once it is claimed', async () => {
+    const candidates = Array.from({ length: 201 }, (_, index) => candidate(index + 1, index + 1))
+    zendeskInput.findCandidates.mockResolvedValue(found(candidates))
+
+    const collected = await collectInputItems({ ...SCHEDULE, frequency: 'once' }, NOW)
+
+    expect(collected.items).toHaveLength(200)
+    expect(collected.notices).toEqual(['1 more tickets were left out: a run handles up to 200.'])
+    expect(ledger.startItems).not.toHaveBeenCalled()
+    expect(ledger.deferItems).not.toHaveBeenCalled()
+    expect(markInputChecked).not.toHaveBeenCalled()
+    expect(ledger.pruneItems).not.toHaveBeenCalled()
+  })
+
+  it('lists gmail threads for a gmail input', async () => {
     const schedule = { ...SCHEDULE, input: { source: 'gmail', mode: 'all', query: 'label:legal' } }
+    gmailInput.findCandidates.mockResolvedValue(found([{ key: 'gmail:t1:m1', ref: 't1' }]))
+    gmailInput.readItem.mockResolvedValue({ key: 'gmail:t1:m1', ref: 't1', label: 'Hi', url: 'u', data: {} })
 
-    await collectInputItems(schedule, NOW)
+    const collected = await collectInputItems(schedule, NOW)
 
-    expect(gmailInput.findItems).toHaveBeenCalledWith(7, schedule.input, expect.any(Object))
-    expect(ledger.listRetryItems).toHaveBeenCalledWith(4, 'gmail')
-    expect(zendeskInput.findItems).not.toHaveBeenCalled()
+    expect(collected.items.map(entry => entry.key)).toEqual(['gmail:t1:m1'])
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [{ key: 'gmail:t1:m1', ref: 't1' }])
+    expect(zendeskInput.findCandidates).not.toHaveBeenCalled()
   })
 
-  it('does not mark the input as read when the source cannot be read', async () => {
-    zendeskInput.findItems.mockRejectedValue(new Error('Could not read the Zendesk view "Legal"'))
+  it('does not mark the input as read when the source cannot be listed', async () => {
+    zendeskInput.findCandidates.mockRejectedValue(new Error('Could not read the Zendesk view "Legal"'))
 
     await expect(collectInputItems(SCHEDULE, NOW)).rejects.toThrow('Could not read the Zendesk view "Legal"')
     expect(markInputChecked).not.toHaveBeenCalled()
@@ -148,10 +218,14 @@ describe('collectInputItems', () => {
 })
 
 describe('describeInputItem', () => {
-  it('hands the item to its source with the owner and the settings', async () => {
+  it('hands the item to its source with the owner, the settings and the room it has', async () => {
     zendeskInput.describeItem.mockResolvedValue('{"ticket":{}}')
 
-    expect(await describeInputItem(SCHEDULE, item(101, 1))).toBe('{"ticket":{}}')
-    expect(zendeskInput.describeItem).toHaveBeenCalledWith(item(101, 1), { userId: 7, settings: ZENDESK_SETTINGS })
+    expect(await describeInputItem(SCHEDULE, item(101, 1), 30_000)).toBe('{"ticket":{}}')
+    expect(zendeskInput.describeItem).toHaveBeenCalledWith(item(101, 1), {
+      userId: 7,
+      settings: ZENDESK_SETTINGS,
+      budget: 30_000,
+    })
   })
 })

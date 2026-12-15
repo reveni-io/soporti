@@ -1,34 +1,27 @@
 import { SCHEDULE_INPUT_ZENDESK } from '../constants.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
-import { getTicket, listViewTickets, searchTickets } from '../zendesk/client.js'
+import { getLatestComment, getTicket, listViewTickets, searchTickets } from '../zendesk/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
 const MAX_VIEW_PAGES = 10
 const VIEW_PAGE_SIZE = 100
-const READ_CONCURRENCY = 5
+const CHECK_CONCURRENCY = 5
+const READ_CONCURRENCY = 3
 const CUSTOMER_ROLE = 'end-user'
 const OTHER_TICKETS_COUNT = 5
 const OTHER_TICKET_MAX_CHARS = 3_000
+const OTHER_TICKETS_MIN_BUDGET = 15_000
 const OTHER_TICKETS_UNAVAILABLE = 'The other tickets of this customer could not be loaded.'
 
-function toItem(ticket, comment) {
-  return {
-    key: buildItemKey(SCHEDULE_INPUT_ZENDESK, ticket.id, comment.id),
-    ref: String(ticket.id),
-    label: `#${ticket.id} · ${ticket.subject || 'No subject'}`,
-    url: ticket.url,
-    data: ticket,
-  }
+function toCandidate(ticketId, comment) {
+  return { key: buildItemKey(SCHEDULE_INPUT_ZENDESK, ticketId, comment.id), ref: String(ticketId) }
 }
 
-function lastCustomerComment(ticket) {
-  const last = ticket.comments.at(-1)
-  if (!last?.public || last.authorRole !== CUSTOMER_ROLE) return null
-
-  return last
+function isCustomerComment(comment) {
+  return Boolean(comment?.public) && comment.authorRole === CUSTOMER_ROLE
 }
 
-async function listViewCandidates(userId, view, { statuses, since }) {
+async function listViewTicketsSince(userId, view, { statuses, since }) {
   const tickets = []
   let cursor = null
 
@@ -46,22 +39,21 @@ async function listViewCandidates(userId, view, { statuses, since }) {
 
 async function readView(userId, view, filters) {
   try {
-    return await listViewCandidates(userId, view, filters)
+    return await listViewTicketsSince(userId, view, filters)
   } catch (err) {
     throw new Error(`Could not read the Zendesk view "${view.title || view.id}": ${err.message}`, { cause: err })
   }
 }
 
-async function readNewCustomerMessage(userId, ticketId, since) {
+async function checkTicket(userId, ticket, since) {
   try {
-    const ticket = await getTicket(userId, String(ticketId))
-    const comment = lastCustomerComment(ticket)
-    if (!comment || new Date(comment.createdAt) < since) return null
+    const comment = await getLatestComment(userId, ticket.id)
+    if (!isCustomerComment(comment) || new Date(comment.createdAt) < since) return {}
 
-    return toItem(ticket, comment)
+    return { candidate: toCandidate(ticket.id, comment) }
   } catch (err) {
-    console.error(`[schedules] Failed to read Zendesk ticket ${ticketId} for an input:`, err.message)
-    return null
+    console.error(`[schedules] Failed to check Zendesk ticket ${ticket.id} for an input:`, err.message)
+    return { uncheckedSince: new Date(ticket.updatedAt) }
   }
 }
 
@@ -69,24 +61,54 @@ function truncationNotice(view) {
   return `The view "${view.title || view.id}" holds more than ${MAX_VIEW_PAGES * VIEW_PAGE_SIZE} tickets: only the first ${MAX_VIEW_PAGES * VIEW_PAGE_SIZE} were checked.`
 }
 
-export async function findItems(userId, settings, { since }) {
+function uncheckedNotice(count) {
+  return `${count} ${count === 1 ? 'ticket' : 'tickets'} could not be checked: the next run checks them again.`
+}
+
+function uniqueTickets(views) {
+  return [...new Map(views.flatMap(view => view.tickets.map(ticket => [ticket.id, ticket]))).values()]
+}
+
+function earliest(dates) {
+  if (dates.length === 0) return null
+
+  return new Date(Math.min(...dates.map(date => date.getTime())))
+}
+
+export async function findCandidates(userId, settings, { since }) {
   const filters = { statuses: settings.statuses, since }
   const views = []
   for (const view of settings.views) views.push(await readView(userId, view, filters))
 
-  const ticketIds = [...new Set(views.flatMap(view => view.tickets.map(ticket => ticket.id)))]
-  const items = await mapWithConcurrency(ticketIds, READ_CONCURRENCY, id => readNewCustomerMessage(userId, id, since))
+  const checks = await mapWithConcurrency(uniqueTickets(views), CHECK_CONCURRENCY, ticket => {
+    return checkTicket(userId, ticket, since)
+  })
+  const unchecked = checks.filter(check => check.uncheckedSince).map(check => check.uncheckedSince)
   const notices = settings.views.filter((_, index) => views[index].truncated).map(truncationNotice)
 
-  return { items: items.filter(Boolean), notices }
+  return {
+    candidates: checks.filter(check => check.candidate).map(check => check.candidate),
+    notices: unchecked.length > 0 ? [...notices, uncheckedNotice(unchecked.length)] : notices,
+    uncheckedSince: earliest(unchecked),
+  }
 }
 
-export async function recheckItem(userId, row) {
-  const ticket = await getTicket(userId, row.ref)
-  const comment = lastCustomerComment(ticket)
-  if (!comment || String(comment.id) !== messageIdOf(row.itemKey)) return null
+export async function recheckCandidate(userId, row) {
+  const comment = await getLatestComment(userId, row.ref)
+  if (!isCustomerComment(comment) || String(comment.id) !== messageIdOf(row.itemKey)) return null
 
-  return toItem(ticket, comment)
+  return toCandidate(row.ref, comment)
+}
+
+export async function readItem(userId, candidate) {
+  const ticket = await getTicket(userId, candidate.ref)
+
+  return {
+    ...candidate,
+    label: `#${ticket.id} · ${ticket.subject || 'No subject'}`,
+    url: ticket.url,
+    data: ticket,
+  }
 }
 
 function fitPublicComments(comments) {
@@ -136,9 +158,9 @@ function newestFirst({ comments, ...ticket }) {
   return { ...ticket, commentsNewestFirst: [...comments].reverse() }
 }
 
-export async function describeItem(item, { userId, settings }) {
+export async function describeItem(item, { userId, settings, budget }) {
   const ticket = newestFirst(item.data)
-  if (!settings.includeOtherTickets) return JSON.stringify({ ticket })
+  if (!settings.includeOtherTickets || budget < OTHER_TICKETS_MIN_BUDGET) return JSON.stringify({ ticket })
 
   return JSON.stringify({ ticket, otherTicketsOfThisCustomer: await loadOtherTickets(userId, item.data) })
 }

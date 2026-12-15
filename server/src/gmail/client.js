@@ -23,6 +23,7 @@ const MAIL_WEB_URL = 'https://mail.google.com/mail'
 const SERVICE = 'Gmail'
 export const DEFAULT_SEARCH_RESULTS = 10
 export const MAX_SEARCH_RESULTS = 25
+export const MAX_LIST_RESULTS = 500
 const METADATA_CONCURRENCY = 5
 const METADATA_HEADERS = ['From', 'To', 'Cc', 'Subject', 'Date']
 const METADATA_FIELDS = 'id,threadId,labelIds,snippet,internalDate,payload/headers'
@@ -137,6 +138,16 @@ function toSearchLabel(name) {
 
 function withSearchLabels(query) {
   return query.replace(LABEL_OPERATOR_RE, (operator, quoted, bare) => `label:${toSearchLabel(quoted ?? bare)}`)
+}
+
+export async function listMessageRefs(userId, { query, cursor = null }) {
+  const params = new URLSearchParams({ maxResults: String(MAX_LIST_RESULTS), q: withSearchLabels(query) })
+  if (cursor) params.set('pageToken', cursor)
+
+  const list = await gmailGet(userId, `/messages?${params}`)
+  const refs = (list.messages || []).map(ref => ({ id: ref.id, threadId: ref.threadId }))
+
+  return { refs, nextCursor: list.nextPageToken || null }
 }
 
 export async function searchMessages(

@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
-import { scheduleInputItems } from './schema.js'
+import { scheduleInputItems, schedules } from './schema.js'
 
 const STATUS_PENDING = 'pending'
 const STATUS_DONE = 'done'
@@ -98,4 +98,13 @@ export async function pruneItems(scheduleId, before) {
   await getDb()
     .delete(scheduleInputItems)
     .where(and(ofSchedule(scheduleId), lt(scheduleInputItems.updatedAt, before)))
+}
+
+export async function resetInputProgress(scheduleId) {
+  await getDb().transaction(async tx => {
+    await tx.update(schedules).set({ inputCheckedAt: null }).where(eq(schedules.id, scheduleId))
+    await tx
+      .delete(scheduleInputItems)
+      .where(and(ofSchedule(scheduleId), eq(scheduleInputItems.status, STATUS_PENDING)))
+  })
 }

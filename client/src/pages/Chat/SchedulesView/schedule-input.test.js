@@ -100,7 +100,8 @@ describe('schedule input', () => {
     expect(missingSourceNote(ZENDESK_INPUT, ['integration:notion'])).toBe(
       'Pick Zendesk under Sources too, so Soporti can act on the tickets and not only read them.'
     )
-    expect(missingSourceNote(ZENDESK_INPUT, ['zendesk'])).toBeNull()
+    expect(missingSourceNote(ZENDESK_INPUT, ['integration:zendesk'])).toBeNull()
+    expect(missingSourceNote(ZENDESK_INPUT, ['zendesk'])).not.toBeNull()
     expect(missingSourceNote(GMAIL_INPUT, ['yolo'])).toBeNull()
     expect(missingSourceNote(null, [])).toBeNull()
   })

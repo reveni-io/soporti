@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../db/routines.js', () => ({ getRoutine: vi.fn(), updateRoutine: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({ resetInputProgress: vi.fn() }))
 
 const { getRoutine, updateRoutine } = await import('../db/routines.js')
+const { resetInputProgress } = await import('../db/schedule-input-items.js')
 const { changeRoutine, describeRoutineSchedule, describeRunTime, parseRoutineInput } = await import('./routines.js')
 
 const MADRID = 'Europe/Madrid'
@@ -160,6 +162,19 @@ describe('changeRoutine', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('restarts the input window when a new input picks other items, and not when the input is left out', async () => {
+    const input = { source: 'gmail', mode: 'each', query: 'label:legal' }
+    getRoutine.mockResolvedValue({ ...STORED, input })
+
+    await changeRoutine(9, SCOPE, { changes: { title: 'Legal' }, timezone: MADRID })
+    await changeRoutine(9, SCOPE, { changes: {}, timezone: MADRID, input: { ...input, mode: 'all' } })
+    expect(resetInputProgress).not.toHaveBeenCalled()
+
+    await changeRoutine(9, SCOPE, { changes: {}, timezone: MADRID, input: null })
+    expect(resetInputProgress).toHaveBeenCalledTimes(1)
+    expect(resetInputProgress).toHaveBeenCalledWith(9)
   })
 
   it('merges only the given fields, recomputes the next run and keeps the paused state', async () => {

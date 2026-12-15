@@ -4,8 +4,16 @@ const getZendeskConnection = vi.fn()
 const isZendeskConfigured = vi.fn()
 vi.mock('./settings.js', () => ({ getZendeskConnection, isZendeskConfigured }))
 
-const { getTicket, listViews, listViewTickets, searchTickets, postInternalNote, postPublicReply, isConfigured } =
-  await import('./client.js')
+const {
+  getLatestComment,
+  getTicket,
+  listViews,
+  listViewTickets,
+  searchTickets,
+  postInternalNote,
+  postPublicReply,
+  isConfigured,
+} = await import('./client.js')
 
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CONNECTION = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN, writesEnabled: true }
@@ -83,6 +91,28 @@ describe('ticket references', () => {
   it('refuses anything that is not a ticket reference', async () => {
     await expect(getTicket(7, 'refund')).rejects.toThrow(/neither a Zendesk ticket id nor a ticket url/)
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('getLatestComment', () => {
+  it('asks for one comment, newest first, with its author role', async () => {
+    routeFetch({
+      '/tickets/123/comments.json': jsonResponse({ comments: [comment(9, 11, 'Still waiting')], users: [REQUESTER] }),
+    })
+
+    const latest = await getLatestComment(7, 123)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=1`
+    )
+    expect(latest).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', public: true })
+  })
+
+  it('returns nothing for a ticket without comments', async () => {
+    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
+
+    expect(await getLatestComment(7, 123)).toBeNull()
   })
 })
 

@@ -9,7 +9,7 @@ const { claimDueSchedules, markScheduleRun } = await import('../db/schedules.js'
 const { runSchedule } = await import('./runner.js')
 const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { isConfigured } = await import('../llm/model.js')
-const { isScheduleRunning } = await import('./run-tracker.js')
+const { isScheduleRunning, trackScheduleRun } = await import('./run-tracker.js')
 const { runPollOnce, startSchedulePoller, stopSchedulePoller } = await import('./poller.js')
 
 const STORE = { createScheduled: vi.fn() }
@@ -74,6 +74,33 @@ describe('runPollOnce', () => {
 
     expect(runningDuringTheRun).toEqual([true])
     expect(isScheduleRunning(DAILY.id)).toBe(false)
+  })
+
+  it('skips a claimed schedule that is still running from an earlier run', async () => {
+    let releaseEarlierRun
+    const earlierRun = trackScheduleRun(DAILY.id, () => new Promise(resolve => (releaseEarlierRun = resolve)))
+    claimDueSchedules.mockResolvedValue([DAILY, HOURLY])
+
+    expect(await runPollOnce(STORE)).toEqual({ ran: 1 })
+    expect(runSchedule).toHaveBeenCalledTimes(1)
+    expect(runSchedule).toHaveBeenCalledWith(HOURLY, STORE)
+    expect(markScheduleRun).toHaveBeenCalledTimes(1)
+    expect(markScheduleRun).toHaveBeenCalledWith(HOURLY.id, { status: 'ok' })
+
+    releaseEarlierRun()
+    await earlierRun
+  })
+
+  it('runs the claimed schedules side by side instead of one after another', async () => {
+    let releaseFirst
+    runSchedule.mockImplementationOnce(() => new Promise(resolve => (releaseFirst = resolve)))
+    claimDueSchedules.mockResolvedValue([DAILY, HOURLY])
+
+    const poll = runPollOnce(STORE)
+    await vi.waitFor(() => expect(runSchedule).toHaveBeenCalledTimes(2))
+    releaseFirst({ conversationId: 'conv_1' })
+
+    expect(await poll).toEqual({ ran: 2 })
   })
 
   it('hands the routine of a bot to the bot runner and the rest to the schedule runner', async () => {

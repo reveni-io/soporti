@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseInputSettings } from './input-settings.js'
+import { isInputSelectionChanged, parseInputSettings } from './input-settings.js'
 
 const ZENDESK_INPUT = {
   source: 'zendesk',
@@ -83,5 +83,45 @@ describe('parseInputSettings', () => {
     ['an unknown mode', { ...ZENDESK_INPUT, mode: 'some' }, 'The input mode must be one of: each, all.'],
   ])('refuses %s', (_, input, error) => {
     expect(parseInputSettings(input)).toEqual({ error })
+  })
+})
+
+describe('isInputSelectionChanged', () => {
+  const zendesk = {
+    source: 'zendesk',
+    mode: 'each',
+    views: [
+      { id: '1', title: 'Legal' },
+      { id: '2', title: 'Win-back' },
+    ],
+    statuses: ['new', 'open'],
+    includeOtherTickets: false,
+  }
+
+  it('ignores the run mode, the view titles and order, the other tickets box and the stored key order', () => {
+    const stored = {
+      mode: 'all',
+      views: [
+        { title: 'Win-back (renamed)', id: '2' },
+        { title: 'Legal', id: '1' },
+      ],
+      source: 'zendesk',
+      statuses: ['new', 'open'],
+      includeOtherTickets: true,
+    }
+
+    expect(isInputSelectionChanged(stored, zendesk)).toBe(false)
+    expect(isInputSelectionChanged(null, undefined)).toBe(false)
+  })
+
+  it('notices a new or removed input, another source, view, status or gmail search', () => {
+    const gmail = { source: 'gmail', mode: 'each', query: 'label:legal' }
+
+    expect(isInputSelectionChanged(null, zendesk)).toBe(true)
+    expect(isInputSelectionChanged(zendesk, null)).toBe(true)
+    expect(isInputSelectionChanged(zendesk, gmail)).toBe(true)
+    expect(isInputSelectionChanged(zendesk, { ...zendesk, views: [{ id: '1', title: 'Legal' }] })).toBe(true)
+    expect(isInputSelectionChanged(zendesk, { ...zendesk, statuses: ['open'] })).toBe(true)
+    expect(isInputSelectionChanged(gmail, { ...gmail, query: 'label:billing' })).toBe(true)
   })
 })

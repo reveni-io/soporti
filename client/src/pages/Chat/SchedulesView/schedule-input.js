@@ -16,6 +16,7 @@ import {
 export const INPUT_NONE = 'none'
 
 const DEFAULT_ZENDESK_STATUSES = ['new', 'open']
+const INTEGRATION_PREFIX = 'integration:'
 const INPUT_NOUNS = {
   [SCHEDULE_INPUT_ZENDESK]: { one: 'ticket', many: 'tickets', label: 'Zendesk' },
   [SCHEDULE_INPUT_GMAIL]: { one: 'thread', many: 'threads', label: 'Gmail' },
@@ -101,7 +102,7 @@ export function describeInputTask(input, actor) {
 }
 
 export function missingSourceNote(input, sources) {
-  if (!input || sources.includes(YOLO_SOURCE) || sources.includes(input.source)) return null
+  if (!input || sources.includes(YOLO_SOURCE) || sources.includes(`${INTEGRATION_PREFIX}${input.source}`)) return null
 
   const { label, many } = inputNouns(input)
   return `Pick ${label} under Sources too, so Soporti can act on the ${many} and not only read them.`

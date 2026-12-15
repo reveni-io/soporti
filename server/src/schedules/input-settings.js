@@ -83,3 +83,14 @@ export function parseInputSettings(input) {
 
   return { value: { ...parsed.value, mode: input.mode } }
 }
+
+function selectionOf(input) {
+  if (!input) return ''
+
+  const viewIds = (input.views ?? []).map(view => String(view.id)).sort()
+  return JSON.stringify([input.source, viewIds, input.statuses ?? [], input.query ?? ''])
+}
+
+export function isInputSelectionChanged(previous, next) {
+  return selectionOf(previous) !== selectionOf(next)
+}

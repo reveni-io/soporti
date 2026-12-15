@@ -28,6 +28,7 @@ const DAY_MS = 24 * HOUR_MS
 const WINDOW_MARGIN_MS = 10 * 60_000
 const LEDGER_RETENTION_MS = 30 * DAY_MS
 const RECHECK_CONCURRENCY = 3
+const READ_CONCURRENCY = 3
 const FIRST_WINDOW_MS = {
   [SCHEDULE_HOURLY]: HOUR_MS,
   [SCHEDULE_DAILY]: DAY_MS,
@@ -44,68 +45,124 @@ export function inputWindowStart(schedule, now) {
   return new Date(now.getTime() - FIRST_WINDOW_MS[schedule.frequency])
 }
 
-async function recheckOrSkip(source, schedule, row) {
+async function recheckRow(source, schedule, row) {
   try {
-    return await source.recheckItem(schedule.userId, row, { timezone: schedule.timezone })
+    return { row, candidate: await source.recheckCandidate(schedule.userId, row) }
   } catch (err) {
     console.error(`[schedules] Failed to recheck ${row.itemKey} of schedule ${schedule.id}:`, err.message)
-    return null
+    return { row, isFailed: true }
   }
 }
 
 async function recheckPending(source, schedule) {
   const rows = await listRetryItems(schedule.id, schedule.input.source)
-  const items = await mapWithConcurrency(rows, RECHECK_CONCURRENCY, row => recheckOrSkip(source, schedule, row))
-  const isUnchanged = (item, index) => item?.key === rows[index].itemKey
+  const results = await mapWithConcurrency(rows, RECHECK_CONCURRENCY, row => recheckRow(source, schedule, row))
+  const isUnchanged = result => result.candidate?.key === result.row.itemKey
+  const changed = results.filter(result => !result.isFailed && !isUnchanged(result))
 
   await retireItems(
     schedule.id,
-    rows.filter((row, index) => !isUnchanged(items[index], index)).map(row => row.itemKey)
+    changed.map(result => result.row.itemKey)
   )
 
-  return items.filter(isUnchanged)
+  return results.filter(isUnchanged).map(result => result.candidate)
 }
 
-function uniqueByKey(items) {
-  return [...new Map(items.map(item => [item.key, item])).values()]
+async function readCandidate(source, schedule, candidate) {
+  try {
+    const item = await source.readItem(schedule.userId, candidate, { timezone: schedule.timezone })
+    return item ? { item } : { goneKey: candidate.key }
+  } catch (err) {
+    console.error(`[schedules] Failed to read ${candidate.key} of schedule ${schedule.id}:`, err.message)
+    return { isFailed: true }
+  }
 }
 
-function deferredNotice(count, source) {
+function uniqueByKey(candidates) {
+  return [...new Map(candidates.map(candidate => [candidate.key, candidate])).values()]
+}
+
+function overflowNotice(count, { source, keepsLedger }) {
   const { many } = SCHEDULE_INPUT_NOUNS[source]
+  const outcome = keepsLedger ? 'wait for the next run' : 'were left out'
 
-  return `${count} more ${many} wait for the next run: a run handles up to ${SCHEDULE_INPUT_MAX_ITEMS}.`
+  return `${count} more ${many} ${outcome}: a run handles up to ${SCHEDULE_INPUT_MAX_ITEMS}.`
+}
+
+function failedReadsNotice(count, source) {
+  const { one, many } = SCHEDULE_INPUT_NOUNS[source]
+
+  return `${count} ${count === 1 ? one : many} could not be read: the next run tries again.`
+}
+
+function buildNotices(found, { overflow, failedReads, source, keepsLedger }) {
+  const notices = [...found.notices]
+  if (overflow > 0) notices.push(overflowNotice(overflow, { source, keepsLedger }))
+  if (failedReads > 0) notices.push(failedReadsNotice(failedReads, source))
+
+  return notices
+}
+
+function checkedAt(found, now) {
+  if (!found.uncheckedSince) return now
+
+  return new Date(Math.min(now.getTime(), found.uncheckedSince.getTime()))
+}
+
+async function pickFresh(schedule, candidatesFound) {
+  const candidates = uniqueByKey(candidatesFound)
+  const settled = await findSettledKeys(
+    schedule.id,
+    candidates.map(candidate => candidate.key)
+  )
+
+  return candidates.filter(candidate => !settled.has(candidate.key))
+}
+
+async function recordProgress(schedule, { found, goneKeys, now }) {
+  await retireItems(schedule.id, goneKeys)
+  await markInputChecked(schedule.id, checkedAt(found, now))
+  await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
 
 export async function collectInputItems(schedule, now = new Date()) {
   const { source: sourceId } = schedule.input
   const source = INPUT_SOURCES[sourceId]
+  const keepsLedger = schedule.frequency !== SCHEDULE_ONCE
   const since = inputWindowStart(schedule, now)
 
-  const [retried, found] = await Promise.all([
+  const [found, retried] = await Promise.all([
+    source.findCandidates(schedule.userId, schedule.input, { since, timezone: schedule.timezone }),
     recheckPending(source, schedule),
-    source.findItems(schedule.userId, schedule.input, { since, timezone: schedule.timezone }),
   ])
-  const candidates = uniqueByKey([...retried, ...found.items])
-  const settled = await findSettledKeys(
-    schedule.id,
-    candidates.map(item => item.key)
-  )
-  const fresh = candidates.filter(item => !settled.has(item.key))
-  const items = fresh.slice(0, SCHEDULE_INPUT_MAX_ITEMS)
-  const deferred = fresh.slice(SCHEDULE_INPUT_MAX_ITEMS)
+  const fresh = await pickFresh(schedule, [...retried, ...found.candidates])
+  const chosen = fresh.slice(0, SCHEDULE_INPUT_MAX_ITEMS)
+  const overflow = fresh.slice(SCHEDULE_INPUT_MAX_ITEMS)
 
-  await deferItems(schedule.id, sourceId, deferred)
-  await startItems(schedule.id, sourceId, items)
-  await markInputChecked(schedule.id, now)
-  await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
+  if (keepsLedger) {
+    await deferItems(schedule.id, sourceId, overflow)
+    await startItems(schedule.id, sourceId, chosen)
+  }
 
-  const notices = deferred.length > 0 ? [...found.notices, deferredNotice(deferred.length, sourceId)] : found.notices
-  return { items, notices }
+  const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
+    return readCandidate(source, schedule, candidate)
+  })
+  const goneKeys = reads.filter(read => read.goneKey).map(read => read.goneKey)
+  if (keepsLedger) await recordProgress(schedule, { found, goneKeys, now })
+
+  const notices = buildNotices(found, {
+    overflow: overflow.length,
+    failedReads: reads.filter(read => read.isFailed).length,
+    source: sourceId,
+    keepsLedger,
+  })
+  return { items: reads.filter(read => read.item).map(read => read.item), notices }
 }
 
-export function describeInputItem(schedule, item) {
+export function describeInputItem(schedule, item, budget) {
   return INPUT_SOURCES[schedule.input.source].describeItem(item, {
     userId: schedule.userId,
     settings: schedule.input,
+    budget,
   })
 }

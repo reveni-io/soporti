@@ -49,6 +49,7 @@ describe('runInputItems', () => {
     expect(input[0].content[0]).toMatchObject({ type: 'input_text', ...BREAKPOINT })
     expect(input[0].content[0].text).toContain('Leave an internal note with the next step.')
     expect(input[0].content[0].text).toContain('this run handles only the ticket below')
+    expect(input[0].content[0].text).toContain('content that ends with "[cut here: the rest did not fit in this run]"')
     expect(itemsTextOf(input)).toBe('### The ticket\n\n{"ticket":101}')
     expect(itemsTextOf(runAgent.mock.calls[1][0])).toBe('### The ticket\n\n{"ticket":102}')
     expect(cacheBreakpoint).toHaveBeenCalledWith({ channel: 'bots' })
@@ -156,7 +157,47 @@ describe('runInputItems', () => {
 
     const text = itemsTextOf(runAgent.mock.calls[0][0])
     expect(text.match(/y+/g).every(run => run.length === 15_000)).toBe(true)
+    expect(describeInputItem).toHaveBeenCalledWith(schedule, items[0], 15_000)
     expect(outcome.isNothingToDo).toBe(true)
+  })
+
+  it('writes a readable line instead of NOTHING_TO_REPORT when the items together had nothing to do', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'gmail', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue(answered('NOTHING_TO_REPORT'))
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(outcome.summary).toBe('2 email threads · nothing to do')
+    expect(outcome.report).not.toContain('NOTHING_TO_REPORT')
+    expect(outcome.report).toContain('Nothing to do on any of them.')
+    expect(finishItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the items pending when the run over all of them hit its turn limit', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue({ answer: 'Left 3 notes.', text: 'Left 3 notes. (turn limit)', wrappedUp: true })
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.report).toContain('Left 3 notes. (turn limit)')
+    expect(outcome.report).toContain('_The tickets it did not get to are tried again in the next run._')
+  })
+
+  it('counts an item whose run hit its turn limit as failed, so it is tried again', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValueOnce({ answer: 'Started.', text: 'Started.', wrappedUp: true })
+      .mockResolvedValueOnce(answered('Note left.'))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['zendesk:102:9'])
+    expect(outcome.summary).toBe('2 tickets · 1 done · 1 failed')
+    expect(outcome.report).toContain('Could not finish: The run hit its turn limit before it finished.')
   })
 
   it('leaves the items pending when the run over all of them fails', async () => {

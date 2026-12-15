@@ -159,6 +159,18 @@ async function fetchComments(connection, ticketId) {
   return { comments, users, capped }
 }
 
+export async function getLatestComment(userId, ticketId) {
+  const connection = await requireConnection(userId)
+  const data = await request(
+    connection,
+    `/tickets/${ticketId}/comments.json?include=users&sort=-created_at&page[size]=1`
+  )
+  const [comment] = data.comments || []
+  if (!comment) return null
+
+  return toComment(comment, indexUsers(data.users))
+}
+
 export async function getTicket(userId, reference) {
   const connection = await requireConnection(userId)
   const ticketId = parseTicketId(reference, connection.subdomain)

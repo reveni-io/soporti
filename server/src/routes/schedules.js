@@ -24,7 +24,8 @@ import {
 import { listOtherPeople } from '../db/users.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { isConfigured } from '../llm/model.js'
-import { parseInputSettings } from '../schedules/input-settings.js'
+import { isInputSelectionChanged, parseInputSettings } from '../schedules/input-settings.js'
+import { resetInputProgress } from '../db/schedule-input-items.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
@@ -111,12 +112,17 @@ function areAllPeople(userIds, people) {
   return userIds.every(userId => peopleIds.has(userId))
 }
 
-async function findOwnerRefusal(req) {
+async function findOwnedSchedule(req) {
   const schedule = await getSchedule(req.scheduleId, req.user.id)
-  if (!schedule) return { status: 404, error: SCHEDULE_NOT_FOUND }
-  if (!schedule.isOwner) return { status: 403, error: OWNER_ONLY_ERROR }
+  if (!schedule) return { refusal: { status: 404, error: SCHEDULE_NOT_FOUND } }
+  if (!schedule.isOwner) return { refusal: { status: 403, error: OWNER_ONLY_ERROR } }
 
-  return null
+  return { schedule }
+}
+
+async function findOwnerRefusal(req) {
+  const { refusal } = await findOwnedSchedule(req)
+  return refusal ?? null
 }
 
 function parseIdParam(req, res, next, raw) {
@@ -163,11 +169,12 @@ export default function schedulesRoute(conversationStore) {
     if (error) return res.status(400).json({ error })
 
     try {
-      const refusal = await findOwnerRefusal(req)
-      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+      const owned = await findOwnedSchedule(req)
+      if (owned.refusal) return res.status(owned.refusal.status).json({ error: owned.refusal.error })
 
       const schedule = await updateSchedule(req.scheduleId, req.user.id, { ...value, nextRunAt: computeNextRun(value) })
       if (!schedule) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+      if (isInputSelectionChanged(owned.schedule.input, value.input)) await resetInputProgress(req.scheduleId)
 
       res.json({ schedule: withRunning(schedule) })
     } catch (err) {

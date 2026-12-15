@@ -38,18 +38,27 @@ function makeChain(op) {
   return chain
 }
 
-vi.mock('./index.js', () => ({
-  getDb: () => ({
-    select: () => makeChain('select'),
-    insert: () => makeChain('insert'),
-    update: () => makeChain('update'),
-    delete: () => makeChain('delete'),
-  }),
-}))
+const db = {
+  select: () => makeChain('select'),
+  insert: () => makeChain('insert'),
+  update: () => makeChain('update'),
+  delete: () => makeChain('delete'),
+  transaction: run => run(db),
+}
 
-const { scheduleInputItems: table } = await import('./schema.js')
-const { deferItems, findSettledKeys, finishItems, listRetryItems, pruneItems, retireItems, startItems } =
-  await import('./schedule-input-items.js')
+vi.mock('./index.js', () => ({ getDb: () => db }))
+
+const { scheduleInputItems: table, schedules } = await import('./schema.js')
+const {
+  deferItems,
+  findSettledKeys,
+  finishItems,
+  listRetryItems,
+  pruneItems,
+  resetInputProgress,
+  retireItems,
+  startItems,
+} = await import('./schedule-input-items.js')
 
 const ITEMS = [
   { key: 'zendesk:101:9001', ref: '101' },
@@ -153,6 +162,20 @@ describe('schedule input items', () => {
       preds: [
         { op: 'eq', col: table.scheduleId, val: 4 },
         { op: 'lt', col: table.updatedAt, val: before },
+      ],
+    })
+  })
+  it('restarts the input window and drops the pending items when the input changes', async () => {
+    await resetInputProgress(4)
+
+    expect(calls.map(call => call.op)).toEqual(['update', 'delete'])
+    expect(calls[0].steps.set).toEqual({ inputCheckedAt: null })
+    expect(calls[0].steps.where).toEqual({ op: 'eq', col: schedules.id, val: 4 })
+    expect(calls[1].steps.where).toEqual({
+      op: 'and',
+      preds: [
+        { op: 'eq', col: table.scheduleId, val: 4 },
+        { op: 'eq', col: table.status, val: 'pending' },
       ],
     })
   })

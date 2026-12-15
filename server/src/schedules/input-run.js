@@ -1,5 +1,5 @@
 import { buildInputItemsPrompt, buildInputTaskPrompt } from '../agent/system-prompt.js'
-import { LLM_CHANNEL_BOTS, SCHEDULE_INPUT_ALL, SCHEDULE_INPUT_NOUNS } from '../constants.js'
+import { LLM_CHANNEL_BOTS, SCHEDULE_INPUT_ALL, SCHEDULE_INPUT_CUT_MARKER, SCHEDULE_INPUT_NOUNS } from '../constants.js'
 import { finishItems } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
@@ -11,7 +11,8 @@ const DESCRIBE_CONCURRENCY = 3
 const ITEM_MAX_CHARS = 30_000
 const BATCH_MAX_CHARS = 300_000
 const ERROR_MAX_CHARS = 300
-const CUT_NOTICE = '\n…[cut here: the rest did not fit in this run]'
+const CUT_NOTICE = `\n…${SCHEDULE_INPUT_CUT_MARKER}`
+const TURN_LIMIT_ERROR = 'The run hit its turn limit before it finished.'
 const LINK_LABEL_RE = /[[\]]/g
 
 function fitContent(content, budget) {
@@ -21,7 +22,7 @@ function fitContent(content, budget) {
 }
 
 async function withContent(schedule, item, budget) {
-  return { ...item, content: fitContent(await describeInputItem(schedule, item), budget) }
+  return { ...item, content: fitContent(await describeInputItem(schedule, item, budget), budget) }
 }
 
 function buildAgentInput(schedule, items, breakpoint) {
@@ -54,7 +55,9 @@ function noticeLines(notices) {
 async function runItem(schedule, item, { runAgent, breakpoint }) {
   try {
     const described = await withContent(schedule, item, ITEM_MAX_CHARS)
-    const { answer, text } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
+    const { answer, text, wrappedUp } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
+    if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
+
     await finishItems(schedule.id, [item.key])
 
     return { item, text, isNothingToDo: isNothingToReport(answer) }
@@ -116,20 +119,34 @@ async function reportEach(schedule, { items, notices }, options) {
   }
 }
 
+function batchOutcome({ answer, text, wrappedUp }, { items, nouns }) {
+  const isNothingToDo = isNothingToReport(answer)
+  const count = countLabel(items.length, nouns)
+  const retryLine = wrappedUp ? [`_The ${nouns.many} it did not get to are tried again in the next run._`] : []
+
+  if (isNothingToDo)
+    return { body: ['Nothing to do on any of them.'], summary: `${count} · nothing to do`, isNothingToDo }
+
+  return { body: [text, ...retryLine], summary: answer, isNothingToDo }
+}
+
 async function reportBatch(schedule, { items, notices }, { runAgent, breakpoint, nouns }) {
   const budget = Math.min(ITEM_MAX_CHARS, Math.floor(BATCH_MAX_CHARS / items.length))
   const described = await mapWithConcurrency(items, DESCRIBE_CONCURRENCY, item => withContent(schedule, item, budget))
-  const { answer, text } = await runAgent(buildAgentInput(schedule, described, breakpoint))
-  await finishItems(
-    schedule.id,
-    items.map(item => item.key)
-  )
+  const result = await runAgent(buildAgentInput(schedule, described, breakpoint))
+  if (!result.wrappedUp) {
+    await finishItems(
+      schedule.id,
+      items.map(item => item.key)
+    )
+  }
 
+  const { body, summary, isNothingToDo } = batchOutcome(result, { items, nouns })
   const handled = `Handled together: ${items.map(linkTo).join(', ')}.`
   return {
-    report: [`**${countLabel(items.length, nouns)}**`, text, handled, ...noticeLines(notices)].join('\n\n'),
-    summary: answer,
-    isNothingToDo: isNothingToReport(answer),
+    report: [`**${countLabel(items.length, nouns)}**`, ...body, handled, ...noticeLines(notices)].join('\n\n'),
+    summary,
+    isNothingToDo,
   }
 }
 

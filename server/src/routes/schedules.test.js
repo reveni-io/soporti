@@ -14,6 +14,7 @@ vi.mock('../db/schedules.js', () => ({
   deleteSchedule: vi.fn(),
 }))
 vi.mock('../db/users.js', () => ({ listOtherPeople: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({ resetInputProgress: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
 vi.mock('../schedules/manual-run.js', () => ({ startManualRun: vi.fn() }))
 
@@ -29,6 +30,7 @@ const {
   deleteSchedule,
 } = await import('../db/schedules.js')
 const { listOtherPeople } = await import('../db/users.js')
+const { resetInputProgress } = await import('../db/schedule-input-items.js')
 const { isConfigured } = await import('../llm/model.js')
 const { startManualRun } = await import('../schedules/manual-run.js')
 const { trackScheduleRun } = await import('../schedules/run-tracker.js')
@@ -371,6 +373,23 @@ describe('schedules routes', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('Invalid schedule ID.')
       expect(updateSchedule).not.toHaveBeenCalled()
+    })
+
+    it('restarts the input window only when what the input picks changes', async () => {
+      const input = { source: 'gmail', mode: 'each', query: 'label:legal' }
+      updateSchedule.mockImplementation(async (id, userId, schedule) => ({ id, ...schedule }))
+      getSchedule.mockResolvedValue({ ...STORED_SCHEDULE, input })
+
+      await request(app)
+        .put('/3')
+        .send({ ...DAILY_BODY, input: { ...input, mode: 'all' } })
+      expect(resetInputProgress).not.toHaveBeenCalled()
+
+      await request(app)
+        .put('/3')
+        .send({ ...DAILY_BODY, input: { ...input, query: 'label:billing' } })
+      expect(resetInputProgress).toHaveBeenCalledTimes(1)
+      expect(resetInputProgress).toHaveBeenCalledWith(3)
     })
 
     it('updates the schedule of the user and recomputes its next run', async () => {
