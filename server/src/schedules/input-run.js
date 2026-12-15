@@ -127,7 +127,9 @@ function batchOutcome({ answer, text, wrappedUp }, { items, nouns }) {
   if (isNothingToDo)
     return { body: ['Nothing to do on any of them.'], summary: `${count} · nothing to do`, isNothingToDo }
 
-  return { body: [text, ...retryLine], summary: answer, isNothingToDo }
+  const state = wrappedUp ? 'stopped at the turn limit' : 'done'
+
+  return { body: [text, ...retryLine], summary: `${count} · ${state}`, isNothingToDo }
 }
 
 async function reportBatch(schedule, { items, notices }, { runAgent, breakpoint, nouns }) {

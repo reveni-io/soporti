@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
+import { SCHEDULE_INPUT_MAX_ITEMS } from '../constants.js'
 import { getDb } from './index.js'
 import { scheduleInputItems, schedules } from './schema.js'
 
@@ -37,6 +38,8 @@ export async function listRetryItems(scheduleId, source) {
         lt(scheduleInputItems.attempts, MAX_ATTEMPTS)
       )
     )
+    .orderBy(asc(scheduleInputItems.id))
+    .limit(SCHEDULE_INPUT_MAX_ITEMS)
 }
 
 export async function findSettledKeys(scheduleId, keys) {
@@ -82,6 +85,15 @@ export async function finishItems(scheduleId, keys) {
   await getDb()
     .update(scheduleInputItems)
     .set({ status: STATUS_DONE, updatedAt: new Date() })
+    .where(withKeys(scheduleId, keys))
+}
+
+export async function spendAttempt(scheduleId, keys) {
+  if (keys.length === 0) return
+
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() })
     .where(withKeys(scheduleId, keys))
 }
 

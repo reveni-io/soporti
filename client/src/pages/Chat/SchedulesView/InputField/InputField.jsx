@@ -6,7 +6,7 @@ import {
   ZENDESK_TICKET_STATUS_OPTIONS,
 } from '../../../../constants.js'
 import SegmentedControl from '../SegmentedControl/SegmentedControl.jsx'
-import { INPUT_NONE, inputNouns, inputSourceOf, limitNote, switchInputSource } from '../schedule-input.js'
+import { INPUT_NONE, inputNouns, inputSourceOf, limitNote, switchInputSource, toggleStatus } from '../schedule-input.js'
 import ZendeskViewPicker from './ZendeskViewPicker/ZendeskViewPicker.jsx'
 import './InputField.css'
 
@@ -16,7 +16,6 @@ const SOURCE_OPTIONS = [
   { value: SCHEDULE_INPUT_ZENDESK, label: 'Zendesk tickets' },
   { value: SCHEDULE_INPUT_GMAIL, label: 'Gmail threads' },
 ]
-const STATUS_ORDER = ZENDESK_TICKET_STATUS_OPTIONS.map(option => option.value)
 
 export default function InputField({ token, onLogout, input, frequency, sourcesNote, onChange }) {
   function handleSourceChange(source) {
@@ -56,10 +55,7 @@ export default function InputField({ token, onLogout, input, frequency, sourcesN
 
 function ZendeskSettings({ token, onLogout, input, onPatch }) {
   function handleStatusToggle(status) {
-    const isOn = input.statuses.includes(status)
-    const statuses = isOn ? input.statuses.filter(entry => entry !== status) : [...input.statuses, status]
-
-    onPatch({ statuses: STATUS_ORDER.filter(entry => statuses.includes(entry)) })
+    onPatch({ statuses: toggleStatus(input.statuses, status) })
   }
 
   return (
@@ -116,7 +112,7 @@ function GmailSettings({ input, onPatch }) {
         <input
           type="text"
           className="input"
-          placeholder="e.g. label:legal-disputas"
+          placeholder="e.g. label:legal-disputes"
           maxLength={GMAIL_QUERY_MAX_LENGTH}
           value={input.query}
           onChange={event => onPatch({ query: event.target.value })}

@@ -100,7 +100,7 @@ describe('zendesk input', () => {
 
     expect(listViewTickets).toHaveBeenCalledTimes(10)
     expect(found.notices).toEqual([
-      'The view "[Legal] Tickets sin resolver" holds more than 1000 tickets: only the first 1000 were checked.',
+      'The view "[Legal] Tickets sin resolver" holds more than 1000 tickets: only the first 1000 Zendesk lists were checked, and this input skips the rest. Narrow the view so it holds fewer tickets.',
     ])
   })
 
@@ -218,14 +218,17 @@ describe('zendesk input', () => {
     expect(described.otherTicketsOfThisCustomer).toEqual([])
     expect(searchTickets).not.toHaveBeenCalled()
   })
-  it('leaves out the other tickets when a run with many items has too little room for them', async () => {
+
+  it('says the other tickets were left out when a run with many items has too little room for them', async () => {
     const settings = { ...SETTINGS, includeOtherTickets: true }
 
     const described = JSON.parse(
       await describeItem({ data: ticket(101, [comment(1)]) }, { userId: 7, settings, budget: 1_500 })
     )
 
-    expect(described).not.toHaveProperty('otherTicketsOfThisCustomer')
+    expect(described.otherTicketsOfThisCustomer).toBe(
+      'Left out: this run handles many tickets at once, so there was no room for the other tickets of this customer.'
+    )
     expect(searchTickets).not.toHaveBeenCalled()
   })
 })

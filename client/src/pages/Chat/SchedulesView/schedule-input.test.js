@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeInputTask,
+  filterViews,
   inputProblem,
   inputSourceOf,
   isSameInput,
   limitNote,
   missingSourceNote,
   switchInputSource,
+  toggleStatus,
+  toggleView,
   toInputPayload,
 } from './schedule-input.js'
 
@@ -104,5 +107,27 @@ describe('schedule input', () => {
     expect(missingSourceNote(ZENDESK_INPUT, ['zendesk'])).not.toBeNull()
     expect(missingSourceNote(GMAIL_INPUT, ['yolo'])).toBeNull()
     expect(missingSourceNote(null, [])).toBeNull()
+  })
+
+  it('toggles a status and keeps the statuses in the zendesk order', () => {
+    expect(toggleStatus(['open'], 'new')).toEqual(['new', 'open'])
+    expect(toggleStatus(['new', 'open', 'hold'], 'open')).toEqual(['new', 'hold'])
+  })
+
+  it('toggles a view by its id as text, keeping its title', () => {
+    const picked = [{ id: '360001', title: 'Legal' }]
+
+    expect(toggleView(picked, { id: 360002, title: 'Win-back' })).toEqual([
+      ...picked,
+      { id: '360002', title: 'Win-back' },
+    ])
+    expect(toggleView(picked, { id: 360001, title: 'Legal' })).toEqual([])
+  })
+
+  it('filters views by title, ignoring case and surrounding spaces', () => {
+    const views = [{ title: '[Legal] Repesca 2026' }, { title: 'My open tickets' }]
+
+    expect(filterViews(views, '  REPESCA ')).toEqual([{ title: '[Legal] Repesca 2026' }])
+    expect(filterViews(views, '')).toEqual(views)
   })
 })

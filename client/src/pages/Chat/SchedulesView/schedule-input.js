@@ -11,6 +11,7 @@ import {
   SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
   YOLO_SOURCE,
+  ZENDESK_TICKET_STATUS_OPTIONS,
 } from '../../../constants.js'
 
 export const INPUT_NONE = 'none'
@@ -30,14 +31,42 @@ const FIRST_LOOK_BACK = {
   [SCHEDULE_ONCE]: 'one day',
 }
 const NEW_INPUTS = {
-  [SCHEDULE_INPUT_ZENDESK]: mode => ({
+  [SCHEDULE_INPUT_ZENDESK]: newZendeskInput,
+  [SCHEDULE_INPUT_GMAIL]: newGmailInput,
+}
+const STATUS_ORDER = ZENDESK_TICKET_STATUS_OPTIONS.map(option => option.value)
+
+function newZendeskInput(mode) {
+  return {
     source: SCHEDULE_INPUT_ZENDESK,
     mode,
     views: [],
     statuses: DEFAULT_ZENDESK_STATUSES,
     includeOtherTickets: false,
-  }),
-  [SCHEDULE_INPUT_GMAIL]: mode => ({ source: SCHEDULE_INPUT_GMAIL, mode, query: '' }),
+  }
+}
+
+function newGmailInput(mode) {
+  return { source: SCHEDULE_INPUT_GMAIL, mode, query: '' }
+}
+
+export function toggleStatus(statuses, status) {
+  const next = statuses.includes(status) ? statuses.filter(entry => entry !== status) : [...statuses, status]
+
+  return STATUS_ORDER.filter(entry => next.includes(entry))
+}
+
+export function toggleView(selected, view) {
+  const id = String(view.id)
+  if (selected.some(entry => entry.id === id)) return selected.filter(entry => entry.id !== id)
+
+  return [...selected, { id, title: view.title }]
+}
+
+export function filterViews(views, query) {
+  const needle = query.trim().toLowerCase()
+
+  return views.filter(view => view.title.toLowerCase().includes(needle))
 }
 
 export function inputSourceOf(input) {

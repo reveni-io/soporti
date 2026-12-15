@@ -12,6 +12,8 @@ const OTHER_TICKETS_COUNT = 5
 const OTHER_TICKET_MAX_CHARS = 3_000
 const OTHER_TICKETS_MIN_BUDGET = 15_000
 const OTHER_TICKETS_UNAVAILABLE = 'The other tickets of this customer could not be loaded.'
+const OTHER_TICKETS_NO_ROOM =
+  'Left out: this run handles many tickets at once, so there was no room for the other tickets of this customer.'
 
 function toCandidate(ticketId, comment) {
   return { key: buildItemKey(SCHEDULE_INPUT_ZENDESK, ticketId, comment.id), ref: String(ticketId) }
@@ -58,7 +60,9 @@ async function checkTicket(userId, ticket, since) {
 }
 
 function truncationNotice(view) {
-  return `The view "${view.title || view.id}" holds more than ${MAX_VIEW_PAGES * VIEW_PAGE_SIZE} tickets: only the first ${MAX_VIEW_PAGES * VIEW_PAGE_SIZE} were checked.`
+  const limit = MAX_VIEW_PAGES * VIEW_PAGE_SIZE
+
+  return `The view "${view.title || view.id}" holds more than ${limit} tickets: only the first ${limit} Zendesk lists were checked, and this input skips the rest. Narrow the view so it holds fewer tickets.`
 }
 
 function uncheckedNotice(count) {
@@ -160,7 +164,9 @@ function newestFirst({ comments, ...ticket }) {
 
 export async function describeItem(item, { userId, settings, budget }) {
   const ticket = newestFirst(item.data)
-  if (!settings.includeOtherTickets || budget < OTHER_TICKETS_MIN_BUDGET) return JSON.stringify({ ticket })
+  if (!settings.includeOtherTickets) return JSON.stringify({ ticket })
+  if (budget < OTHER_TICKETS_MIN_BUDGET)
+    return JSON.stringify({ ticket, otherTicketsOfThisCustomer: OTHER_TICKETS_NO_ROOM })
 
   return JSON.stringify({ ticket, otherTicketsOfThisCustomer: await loadOtherTickets(userId, item.data) })
 }

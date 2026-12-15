@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { asc } from 'drizzle-orm'
 
 vi.mock('drizzle-orm', async importOriginal => ({
   ...(await importOriginal()),
@@ -26,6 +27,8 @@ function makeChain(op) {
     set: record('set'),
     values: record('values'),
     onConflictDoUpdate: record('onConflictDoUpdate'),
+    orderBy: record('orderBy'),
+    limit: record('limit'),
     onConflictDoNothing: () => {
       call.steps.onConflictDoNothing = true
       return chain
@@ -57,6 +60,7 @@ const {
   pruneItems,
   resetInputProgress,
   retireItems,
+  spendAttempt,
   startItems,
 } = await import('./schedule-input-items.js')
 
@@ -71,7 +75,7 @@ beforeEach(() => {
 })
 
 describe('schedule input items', () => {
-  it('lists the pending items of a source that have attempts left', async () => {
+  it('lists the oldest 200 pending items of a source that have attempts left', async () => {
     queue.push([{ itemKey: 'zendesk:101:9001', ref: '101' }])
 
     expect(await listRetryItems(4, 'zendesk')).toEqual([{ itemKey: 'zendesk:101:9001', ref: '101' }])
@@ -84,6 +88,8 @@ describe('schedule input items', () => {
         { op: 'lt', col: table.attempts, val: 3 },
       ],
     })
+    expect(calls[0].steps.orderBy).toEqual(asc(table.id))
+    expect(calls[0].steps.limit).toBe(200)
   })
 
   it('finds the keys that are done or out of attempts', async () => {
@@ -145,6 +151,23 @@ describe('schedule input items', () => {
     })
   })
 
+  it('spends one attempt on items whose check failed, and nothing when there are none', async () => {
+    await spendAttempt(4, [])
+    expect(calls).toEqual([])
+
+    await spendAttempt(4, ['zendesk:101:9001'])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].op).toBe('update')
+    expect(calls[0].steps.where).toEqual({
+      op: 'and',
+      preds: [
+        { op: 'eq', col: table.scheduleId, val: 4 },
+        { op: 'inArray', col: table.itemKey, val: ['zendesk:101:9001'] },
+      ],
+    })
+  })
+
   it('retires items by spending all their attempts', async () => {
     await retireItems(4, ['zendesk:101:9001'])
 
@@ -165,6 +188,7 @@ describe('schedule input items', () => {
       ],
     })
   })
+
   it('restarts the input window and drops the pending items when the input changes', async () => {
     await resetInputProgress(4)
 

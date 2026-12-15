@@ -16,6 +16,7 @@ import {
   listRetryItems,
   pruneItems,
   retireItems,
+  spendAttempt,
   startItems,
 } from '../db/schedule-input-items.js'
 import { markInputChecked } from '../db/schedules.js'
@@ -58,12 +59,12 @@ async function recheckPending(source, schedule) {
   const rows = await listRetryItems(schedule.id, schedule.input.source)
   const results = await mapWithConcurrency(rows, RECHECK_CONCURRENCY, row => recheckRow(source, schedule, row))
   const isUnchanged = result => result.candidate?.key === result.row.itemKey
+  const keysOf = entries => entries.map(result => result.row.itemKey)
+  const failed = results.filter(result => result.isFailed)
   const changed = results.filter(result => !result.isFailed && !isUnchanged(result))
 
-  await retireItems(
-    schedule.id,
-    changed.map(result => result.row.itemKey)
-  )
+  await spendAttempt(schedule.id, keysOf(failed))
+  await retireItems(schedule.id, keysOf(changed))
 
   return results.filter(isUnchanged).map(result => result.candidate)
 }

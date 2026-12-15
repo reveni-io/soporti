@@ -2,20 +2,10 @@ import { useState } from 'react'
 import Icon from '../../../../../common/Icon/Icon.jsx'
 import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import { getZendeskViews } from '../../../../../services/services.js'
+import { filterViews, toggleView } from '../../schedule-input.js'
 import './ZendeskViewPicker.css'
 
 const ICON_SIZE = 14
-
-function matchesQuery(view, query) {
-  return view.title.toLowerCase().includes(query.trim().toLowerCase())
-}
-
-function toggleView(selected, view) {
-  const id = String(view.id)
-  if (selected.some(entry => entry.id === id)) return selected.filter(entry => entry.id !== id)
-
-  return [...selected, { id, title: view.title }]
-}
 
 export default function ZendeskViewPicker({ token, onLogout, selected, onChange }) {
   const { config, error } = useAuthedConfig(getZendeskViews, token, onLogout)
@@ -68,6 +58,9 @@ export default function ZendeskViewPicker({ token, onLogout, selected, onChange 
           />
           <ViewOptions views={config?.views} error={error} query={query} selected={selected} onToggle={handleToggle} />
           <p className="view-picker__note">The active views your Zendesk connection can see, straight from Zendesk.</p>
+          {config?.truncated && (
+            <p className="note">Your Zendesk has more active views than Soporti can list, so some are missing here.</p>
+          )}
         </div>
       )}
     </div>
@@ -78,7 +71,7 @@ function ViewOptions({ views, error, query, selected, onToggle }) {
   if (error) return <p className="alert alert--error">{error}</p>
   if (!views) return <p className="view-picker__empty">Loading your views…</p>
 
-  const matches = views.filter(view => matchesQuery(view, query))
+  const matches = filterViews(views, query)
   if (matches.length === 0) return <p className="view-picker__empty">No view matches.</p>
 
   return (

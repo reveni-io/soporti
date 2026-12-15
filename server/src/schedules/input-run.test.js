@@ -142,7 +142,7 @@ describe('runInputItems', () => {
         'Two emails: one refund, one invoice.',
         'Handled together: [Refund · Ana](https://acme.zendesk.com/agent/tickets/101), [Invoice · Luis](https://acme.zendesk.com/agent/tickets/102).',
       ].join('\n\n'),
-      summary: 'Two emails: one refund, one invoice.',
+      summary: '2 email threads · done',
       isNothingToDo: false,
     })
   })
@@ -184,6 +184,7 @@ describe('runInputItems', () => {
     expect(finishItems).not.toHaveBeenCalled()
     expect(outcome.report).toContain('Left 3 notes. (turn limit)')
     expect(outcome.report).toContain('_The tickets it did not get to are tried again in the next run._')
+    expect(outcome.summary).toBe('2 tickets · stopped at the turn limit')
   })
 
   it('counts an item whose run hit its turn limit as failed, so it is tried again', async () => {

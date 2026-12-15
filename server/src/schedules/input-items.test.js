@@ -6,6 +6,7 @@ vi.mock('../db/schedule-input-items.js', () => ({
   listRetryItems: vi.fn(),
   pruneItems: vi.fn(),
   retireItems: vi.fn(),
+  spendAttempt: vi.fn(),
   startItems: vi.fn(),
 }))
 vi.mock('../db/schedules.js', () => ({ markInputChecked: vi.fn() }))
@@ -130,13 +131,15 @@ describe('collectInputItems', () => {
     expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, ['zendesk:102:2', 'zendesk:103:3'])
   })
 
-  it('keeps a pending item as it is when it cannot be rechecked', async () => {
+  it('keeps a pending item it cannot recheck, spending one of its attempts so it stops after three', async () => {
     ledger.listRetryItems.mockResolvedValue([{ itemKey: 'zendesk:101:1', ref: '101' }])
     zendeskInput.recheckCandidate.mockRejectedValue(new Error('Zendesk answered 429.'))
 
     const collected = await collectInputItems(SCHEDULE, NOW)
 
     expect(collected.items).toEqual([])
+    expect(ledger.spendAttempt).toHaveBeenCalledTimes(1)
+    expect(ledger.spendAttempt).toHaveBeenCalledWith(4, ['zendesk:101:1'])
     expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, [])
   })
 

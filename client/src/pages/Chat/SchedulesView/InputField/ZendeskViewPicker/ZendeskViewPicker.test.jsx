@@ -30,6 +30,20 @@ describe('ZendeskViewPicker', () => {
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
+  it('says some views are missing only when zendesk has more than the list holds', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ views: VIEWS, truncated: true }))
+    const { unmount } = render(<ZendeskViewPicker token="tok" onLogout={vi.fn()} selected={[]} onChange={vi.fn()} />)
+
+    expect(await screen.findByText(/more active views than Soporti can list/)).toBeInTheDocument()
+
+    unmount()
+    global.fetch = vi.fn().mockResolvedValue(respond({ views: VIEWS, truncated: false }))
+    render(<ZendeskViewPicker token="tok" onLogout={vi.fn()} selected={[]} onChange={vi.fn()} />)
+
+    expect(await screen.findByRole('button', { name: /My open tickets/ })).toBeInTheDocument()
+    expect(screen.queryByText(/more active views than Soporti can list/)).not.toBeInTheDocument()
+  })
+
   it('adds a view with its id as text and its title', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()
