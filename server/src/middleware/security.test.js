@@ -52,7 +52,7 @@ describe('setupSecurity', () => {
     setupSecurity(app)
     expect(mockCors).toHaveBeenCalledWith({
       origin: '*',
-      methods: ['GET', 'POST', 'PUT', 'DELETE'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'],
       maxAge: 3600,
     })
