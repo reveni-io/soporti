@@ -93,7 +93,7 @@ export const ZENDESK_TICKET_STATUS_OPTIONS = [
 ]
 export const MAX_ROUTINES_PER_BOT = 10
 export const ROUTINE_TITLE_MAX_LENGTH = 80
-export const ROUTINE_INSTRUCTION_MAX_LENGTH = 4000
+export const ROUTINE_INSTRUCTION_MAX_LENGTH = 150_000
 
 export const WEEKDAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
