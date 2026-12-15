@@ -27,6 +27,15 @@ export const SCHEDULE_RUNS_LIMIT = 20
 export const LLM_NOT_CONFIGURED_ERROR =
   'The assistant is not configured yet. Ask an admin to set it up in /admin (LLM section).'
 export const ROUTINE_FREQUENCIES = [...SCHEDULE_FREQUENCIES, SCHEDULE_ONCE]
+export const SCHEDULE_INPUT_ZENDESK = 'zendesk'
+export const SCHEDULE_INPUT_GMAIL = 'gmail'
+export const SCHEDULE_INPUT_EACH = 'each'
+export const SCHEDULE_INPUT_ALL = 'all'
+export const SCHEDULE_INPUT_MAX_ITEMS = 200
+export const SCHEDULE_INPUT_NOUNS = {
+  [SCHEDULE_INPUT_ZENDESK]: { one: 'ticket', many: 'tickets', origin: 'Zendesk' },
+  [SCHEDULE_INPUT_GMAIL]: { one: 'email thread', many: 'email threads', origin: 'Gmail' },
+}
 
 export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10

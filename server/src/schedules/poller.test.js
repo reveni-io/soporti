@@ -97,6 +97,16 @@ describe('runPollOnce', () => {
     expect(markScheduleRun).toHaveBeenCalledWith(3, { status: 'ok' })
   })
 
+  it('counts a scheduled query whose input had nothing new as a successful run', async () => {
+    claimDueSchedules.mockResolvedValue([DAILY])
+    runSchedule.mockResolvedValue({ conversationId: null })
+
+    expect(await runPollOnce(STORE)).toEqual({ ran: 1 })
+
+    expect(markScheduleRun).toHaveBeenCalledWith(1, { status: 'ok' })
+    expect(console.log).toHaveBeenCalledWith(expect.any(String), 'Schedule 1 found nothing new in its input')
+  })
+
   it('records the failure of a routine run', async () => {
     claimDueSchedules.mockResolvedValue([ROUTINE])
     runBotRoutine.mockRejectedValue(new Error('model unavailable'))

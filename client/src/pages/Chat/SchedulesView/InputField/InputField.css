@@ -1,0 +1,115 @@
+.input-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp3);
+}
+
+.input-field__lead,
+.input-field__hint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.input-field__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.input-field__label {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.input-field__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp2);
+}
+
+.input-field__toggle {
+  padding: var(--sp1) var(--sp3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.input-field__toggle:hover {
+  color: var(--text-primary);
+}
+
+.input-field__toggle[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  background-color: var(--bg-accent-subtle);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.input-field__toggle:focus-visible,
+.input-field__mode:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.input-field__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.input-field__check input {
+  margin-top: var(--sp1);
+  accent-color: var(--accent-strong);
+}
+
+.input-field__muted {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.input-field__modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp3);
+}
+
+.input-field__mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+  padding: var(--sp3) var(--sp4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.input-field__mode:hover {
+  border-color: var(--border-strong);
+}
+
+.input-field__mode[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  background-color: var(--bg-accent-subtle);
+}
+
+.input-field__mode-label {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+}
+
+.input-field__mode-description {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}

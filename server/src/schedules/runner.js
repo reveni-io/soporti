@@ -1,57 +1,102 @@
 import { buildUserTurn } from '../agent/user-turn.js'
+import { buildBotTurnItems } from '../bots/bot-chat.js'
 import { deleteLegalCases } from '../db/legal-cases.js'
 import { toGuardPart } from '../guards/check.js'
 import { conversationTarget, notifyUser } from '../push/notify.js'
+import { collectInputItems } from './input-items.js'
+import { runInputItems } from './input-run.js'
 import { loadCustomInstructions, runUnattended } from './unattended-run.js'
-import { LLM_CHANNEL_BOTS } from '../constants.js'
+import { LLM_CHANNEL_BOTS, SCHEDULE_INPUT_NOUNS } from '../constants.js'
 
 const DEFAULT_NOTIFICATION_TITLE = 'Scheduled question'
 
-async function answerSchedule(schedule, conversationStore, { conversationId, session }) {
-  const sources = Array.isArray(schedule.sources) ? schedule.sources : []
+function scheduleTask(schedule, customInstructions) {
+  return {
+    sources: Array.isArray(schedule.sources) ? schedule.sources : [],
+    profile: schedule.profile,
+    userId: schedule.userId,
+    timezone: schedule.timezone,
+    customInstructions,
+    question: schedule.question,
+  }
+}
+
+async function askQuestion(schedule, task, options) {
+  const { result, answer, text, wrappedUp } = await runUnattended(
+    { ...task, input: buildUserTurn(schedule.question) },
+    options
+  )
+
+  return { lastResponseId: wrappedUp ? null : result?.lastResponseId, text, notification: answer }
+}
+
+function buildInputNote(schedule, collected) {
+  const { many, origin } = SCHEDULE_INPUT_NOUNS[schedule.input.source]
+
+  return `${schedule.question}\n\n[This run worked on ${collected.items.length} new ${many} from ${origin}.]`
+}
+
+function workThroughInput(schedule, collected) {
+  return async function answerOnInput(task, { conversationId, guardCases }) {
+    const outcome = await runInputItems(schedule, collected, input => {
+      return runUnattended({ ...task, input }, { conversationId, guardCases })
+    })
+
+    return {
+      lastResponseId: null,
+      text: outcome.report,
+      notification: outcome.summary,
+      items: buildBotTurnItems(buildInputNote(schedule, collected), outcome.report),
+    }
+  }
+}
+
+async function answerSchedule(schedule, conversationStore, { conversation, answer }) {
+  const { conversationId, session } = conversation
   const guardParts = []
   const guardCases = { conversationId, onChecked: result => guardParts.push(toGuardPart(result)) }
 
   try {
-    const customInstructions = await loadCustomInstructions(schedule.userId)
-
-    const { result, answer, text, wrappedUp } = await runUnattended(
-      {
-        sources,
-        profile: schedule.profile,
-        userId: schedule.userId,
-        timezone: schedule.timezone,
-        customInstructions,
-        input: buildUserTurn(schedule.question),
-        question: schedule.question,
-      },
-      { session, conversationId, guardCases }
-    )
+    const task = scheduleTask(schedule, await loadCustomInstructions(schedule.userId))
+    const reply = await answer(task, { session, conversationId, guardCases })
 
     await conversationStore.saveTurn(conversationId, {
-      lastResponseId: wrappedUp ? null : result?.lastResponseId,
+      lastResponseId: reply.lastResponseId,
       session,
       channel: LLM_CHANNEL_BOTS,
+      unpersistedItems: reply.items,
       uiMessages: [
         { role: 'user', parts: [{ type: 'text', content: schedule.question }] },
-        { role: 'assistant', parts: [{ type: 'text', content: text }, ...guardParts] },
+        { role: 'assistant', parts: [{ type: 'text', content: reply.text }, ...guardParts] },
       ],
     })
 
-    return answer
+    return reply.notification
   } catch (err) {
     await discardRun(conversationStore, { conversationId, userId: schedule.userId })
     throw err
   }
 }
 
+async function chooseAnswer(schedule) {
+  if (!schedule.input) return (task, options) => askQuestion(schedule, task, options)
+
+  const collected = await collectInputItems(schedule)
+  if (collected.items.length === 0) return null
+
+  return workThroughInput(schedule, collected)
+}
+
 export async function runSchedule(schedule, conversationStore) {
+  const answer = await chooseAnswer(schedule)
+  if (!answer) return { conversationId: null }
+
   const conversation = await conversationStore.createScheduled(schedule.userId, schedule.id)
-  const answer = await answerSchedule(schedule, conversationStore, conversation)
+  const notification = await answerSchedule(schedule, conversationStore, { conversation, answer })
 
   await notifyUser(schedule.userId, {
     title: schedule.title || DEFAULT_NOTIFICATION_TITLE,
-    body: answer,
+    body: notification,
     ...conversationTarget(conversation.conversationId),
   })
 

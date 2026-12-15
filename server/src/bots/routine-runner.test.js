@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../db/bots.js', () => ({ getBot: vi.fn(), incrementBotUnread: vi.fn() }))
 vi.mock('../db/routines.js', () => ({ storeRoutineResult: vi.fn() }))
-vi.mock('../schedules/unattended-run.js', () => ({ loadCustomInstructions: vi.fn(), runUnattended: vi.fn() }))
+vi.mock('../schedules/unattended-run.js', async importOriginal => ({
+  ...(await importOriginal()),
+  loadCustomInstructions: vi.fn(),
+  runUnattended: vi.fn(),
+}))
+vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn() }))
+vi.mock('../schedules/input-run.js', () => ({ runInputItems: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 vi.mock('./bot-requests.js', () => ({ bindBotRequests: vi.fn() }))
 
@@ -11,6 +17,8 @@ const { storeRoutineResult } = await import('../db/routines.js')
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { notifyUser } = await import('../push/notify.js')
 const { bindBotRequests } = await import('./bot-requests.js')
+const { collectInputItems } = await import('../schedules/input-items.js')
+const { runInputItems } = await import('../schedules/input-run.js')
 const { runBotRoutine } = await import('./routine-runner.js')
 
 const NOW = new Date('2026-11-17T16:00:30Z')
@@ -265,5 +273,79 @@ describe('runBotRoutine', () => {
     expect(runUnattended).not.toHaveBeenCalled()
     expect(store.saveTurn).not.toHaveBeenCalled()
     expect(notifyUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('runBotRoutine with an input', () => {
+  const INPUT_ROUTINE = { ...ROUTINE, input: { source: 'gmail', mode: 'each', query: 'label:legal' } }
+  const COLLECTED = { items: [{ key: 'gmail:t1:m1' }], notices: [] }
+  const AGENT_INPUT = [{ role: 'user', content: [{ type: 'input_text', text: 'The email thread' }] }]
+
+  beforeEach(() => {
+    collectInputItems.mockResolvedValue(COLLECTED)
+    runInputItems.mockImplementation(async (_routine, _collected, runAgent) => {
+      await runAgent(AGENT_INPUT)
+      return {
+        report: '**1 email thread · 1 done**\n\nDrafted a reply.',
+        summary: '1 email thread · 1 done',
+        isNothingToDo: false,
+      }
+    })
+  })
+
+  it('stays silent without loading anything when the input has no new items', async () => {
+    collectInputItems.mockResolvedValue({ items: [], notices: [] })
+    const store = makeStore()
+
+    expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: false })
+
+    expect(collectInputItems).toHaveBeenCalledWith(INPUT_ROUTINE)
+    expect(loadCustomInstructions).not.toHaveBeenCalled()
+    expect(runUnattended).not.toHaveBeenCalled()
+    expect(store.saveTurn).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('works through the items as the bot and posts the report with the counts in the notification', async () => {
+    const store = makeStore()
+
+    expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: true })
+
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, COLLECTED, expect.any(Function))
+    const [task, options] = runUnattended.mock.calls[0]
+    expect(task).toMatchObject({
+      sources: ['yolo'],
+      profile: 'tech',
+      input: AGENT_INPUT,
+      customInstructions: 'Be brief.',
+    })
+    expect(options).toEqual({ conversationId: 'bot-conversation' })
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1]).toEqual({
+      type: 'text',
+      content: '**1 email thread · 1 done**\n\nDrafted a reply.',
+    })
+    expect(storeRoutineResult).toHaveBeenCalledWith(9, '**1 email thread · 1 done**\n\nDrafted a reply.')
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Ticket triager',
+      body: '1 email thread · 1 done',
+      url: '/bots/4',
+      tag: 'bot-4',
+    })
+  })
+
+  it('stays silent when no item needed anything', async () => {
+    runInputItems.mockResolvedValue({ report: '**1 email thread**', summary: '1 email thread', isNothingToDo: true })
+    const store = makeStore()
+
+    expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: false })
+    expect(store.saveTurn).not.toHaveBeenCalled()
+  })
+
+  it('says in the chat that the routine failed when the input cannot be read', async () => {
+    collectInputItems.mockRejectedValue(new Error('Gmail is not connected.'))
+    const store = makeStore()
+
+    await expect(runBotRoutine(INPUT_ROUTINE, store)).rejects.toThrow('Gmail is not connected.')
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1].type).toBe('error')
   })
 })

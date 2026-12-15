@@ -1,0 +1,109 @@
+.view-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.view-picker__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.view-picker__chip {
+  padding-right: var(--sp1);
+  color: var(--text-primary);
+}
+
+.view-picker__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp1);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.view-picker__remove:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+}
+
+.view-picker__remove:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.view-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  padding: var(--sp3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-subtle);
+}
+
+.view-picker__options {
+  display: flex;
+  flex-direction: column;
+  max-height: 16rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.view-picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  width: 100%;
+  padding: var(--sp2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.view-picker__option:hover {
+  background-color: var(--bg-surface);
+}
+
+.view-picker__option[aria-pressed='true'] {
+  background-color: var(--bg-accent-subtle);
+}
+
+.view-picker__option:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.view-picker__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--sp4);
+  height: var(--sp4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--accent-strong);
+}
+
+.view-picker__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.view-picker__empty,
+.view-picker__note {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

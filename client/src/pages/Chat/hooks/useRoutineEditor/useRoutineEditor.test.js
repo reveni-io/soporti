@@ -99,6 +99,7 @@ describe('useRoutineEditor', () => {
     expect(JSON.parse(write.body)).toEqual({
       title: 'Morning sweep',
       instruction: 'Review the new tickets.',
+      input: null,
       frequency: 'weekdays',
       hour: 8,
       minute: 0,

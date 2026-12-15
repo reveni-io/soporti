@@ -108,7 +108,7 @@ function mergeRoutineInput(routine, changes) {
   return { ...current, ...Object.fromEntries(given.map(field => [field, changes[field]])) }
 }
 
-export async function changeRoutine(id, scope, { changes, timezone, paused }) {
+export async function changeRoutine(id, scope, { changes, timezone, paused, input }) {
   const routine = await getRoutine(id, scope)
   if (!routine) return { value: null }
 
@@ -117,6 +117,7 @@ export async function changeRoutine(id, scope, { changes, timezone, paused }) {
 
   const updated = await updateRoutine(id, scope, {
     ...parsed.value,
+    input: input === undefined ? routine.input : input,
     paused: paused ?? routine.paused,
     nextRunAt: computeNextRun(parsed.value),
   })

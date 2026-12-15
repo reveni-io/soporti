@@ -24,6 +24,7 @@ describe('draftFromRoutine', () => {
     expect(draftFromRoutine(ROUTINE)).toEqual({
       title: 'Queue review',
       instruction: 'Review the tickets.',
+      input: null,
       frequency: 'weekdays',
       hour: 17,
       minute: 0,
@@ -55,6 +56,20 @@ describe('routineDraftProblem', () => {
   })
 })
 
+describe('routine input', () => {
+  it('keeps the input of the routine, asks for what it still needs and trims it before saving', () => {
+    const input = { source: 'gmail', mode: 'each', query: '  ' }
+    const draft = draftFromRoutine({ ...ROUTINE, input })
+
+    expect(draft.input).toEqual(input)
+    expect(routineDraftProblem(draft)).toBe('Write the Gmail search for the input.')
+    expect(toRoutineInput({ ...draft, input: { ...input, query: ' label:legal ' } }).input).toEqual({
+      ...input,
+      query: 'label:legal',
+    })
+  })
+})
+
 describe('toRoutineInput', () => {
   const draft = { ...draftFromRoutine(ROUTINE), title: '  Sweep ', instruction: ' Check. \n', runDate: '2026-12-02' }
 
@@ -82,6 +97,7 @@ describe('isRoutineDraftChanged', () => {
     expect(isRoutineDraftChanged({ ...saved, instruction: 'Other.' }, saved)).toBe(true)
     expect(isRoutineDraftChanged({ ...saved, hour: 8 }, saved)).toBe(true)
     expect(isRoutineDraftChanged({ ...saved, timezone: 'UTC' }, saved)).toBe(true)
+    expect(isRoutineDraftChanged({ ...saved, input: { source: 'gmail', mode: 'each', query: 'x' } }, saved)).toBe(true)
   })
 
   it('ignores the day of a recurring routine but not the one of a one-off routine', () => {

@@ -24,6 +24,7 @@ import {
 import { listOtherPeople } from '../db/users.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { isConfigured } from '../llm/model.js'
+import { parseInputSettings } from '../schedules/input-settings.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { computeNextRun, isValidTimezone } from '../schedules/next-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
@@ -91,7 +92,18 @@ function parseScheduleInput(body) {
   const timing = parseScheduleTiming(input)
   if (timing.error) return timing
 
-  return { value: { title: title.value, question: question.value, ...settings.value, ...timing.value } }
+  const inputSettings = parseInputSettings(input.input)
+  if (inputSettings.error) return inputSettings
+
+  return {
+    value: {
+      title: title.value,
+      question: question.value,
+      ...settings.value,
+      ...timing.value,
+      input: inputSettings.value,
+    },
+  }
 }
 
 function areAllPeople(userIds, people) {

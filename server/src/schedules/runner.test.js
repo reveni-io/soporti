@@ -11,6 +11,8 @@ vi.mock('../db/users.js', () => ({ getCustomInstructions: vi.fn() }))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 vi.mock('../db/legal-cases.js', () => ({ deleteLegalCases: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
+vi.mock('./input-items.js', () => ({ collectInputItems: vi.fn() }))
+vi.mock('./input-run.js', () => ({ runInputItems: vi.fn() }))
 
 const { run } = await import('@openai/agents')
 const { resolveModelForAgent } = await import('../llm/model.js')
@@ -18,7 +20,9 @@ const { createAgent } = await import('../agent/assistant.js')
 const { getCustomInstructions } = await import('../db/users.js')
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { deleteLegalCases } = await import('../db/legal-cases.js')
-const { notifyUser } = await import('../push/notify.js')
+const { conversationTarget, notifyUser } = await import('../push/notify.js')
+const { collectInputItems } = await import('./input-items.js')
+const { runInputItems } = await import('./input-run.js')
 const { runSchedule } = await import('./runner.js')
 
 const SCHEDULE = {
@@ -374,5 +378,108 @@ describe('runSchedule', () => {
       expect(store.deleteWeb).toHaveBeenCalledWith(CONVERSATION_ID, 7)
       errorSpy.mockRestore()
     })
+  })
+})
+
+describe('runSchedule with an input', () => {
+  const INPUT_SCHEDULE = {
+    ...SCHEDULE,
+    title: 'Legal notes',
+    question: 'Leave an internal note with the next step.',
+    sources: ['zendesk'],
+    input: { source: 'zendesk', mode: 'each' },
+  }
+  const COLLECTED = { items: [{ key: 'zendesk:101:9' }, { key: 'zendesk:102:9' }], notices: [] }
+  const AGENT_INPUT = [{ role: 'user', content: [{ type: 'input_text', text: 'The ticket' }] }]
+  const OUTCOME = { report: '**2 tickets · 2 done**', summary: '2 tickets · 2 done', isNothingToDo: false }
+
+  beforeEach(() => {
+    collectInputItems.mockResolvedValue(COLLECTED)
+    runInputItems.mockImplementation(async (_schedule, _collected, runAgent) => {
+      await runAgent(AGENT_INPUT)
+      return OUTCOME
+    })
+  })
+
+  it('does nothing when the input has no new items', async () => {
+    collectInputItems.mockResolvedValue({ items: [], notices: [] })
+    const store = makeStore()
+
+    const result = await runSchedule(INPUT_SCHEDULE, store)
+
+    expect(result).toEqual({ conversationId: null })
+    expect(collectInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE)
+    expect(store.createScheduled).not.toHaveBeenCalled()
+    expect(run).not.toHaveBeenCalled()
+    expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('works through the items without the conversation session, so each run starts clean', async () => {
+    const store = makeStore()
+
+    await runSchedule(INPUT_SCHEDULE, store)
+
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE, COLLECTED, expect.any(Function))
+    expect(createAgent).toHaveBeenCalledWith(['zendesk'], 'support', expect.objectContaining({ userId: 7 }))
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0][1]).toBe(AGENT_INPUT)
+    expect(run.mock.calls[0][2].session).toBeUndefined()
+  })
+
+  it('saves the report in the conversation and keeps it in the session for follow-ups', async () => {
+    const store = makeStore()
+
+    const result = await runSchedule(INPUT_SCHEDULE, store)
+
+    expect(result).toEqual({ conversationId: CONVERSATION_ID })
+    expect(store.saveTurn).toHaveBeenCalledWith(CONVERSATION_ID, {
+      lastResponseId: null,
+      session: { id: 'session' },
+      channel: 'bots',
+      unpersistedItems: [
+        {
+          type: 'message',
+          role: 'user',
+          content: 'Leave an internal note with the next step.\n\n[This run worked on 2 new tickets from Zendesk.]',
+        },
+        {
+          type: 'message',
+          role: 'assistant',
+          status: 'completed',
+          content: [{ type: 'output_text', text: '**2 tickets · 2 done**' }],
+        },
+      ],
+      uiMessages: [
+        { role: 'user', parts: [{ type: 'text', content: 'Leave an internal note with the next step.' }] },
+        { role: 'assistant', parts: [{ type: 'text', content: '**2 tickets · 2 done**' }] },
+      ],
+    })
+  })
+
+  it('notifies the owner with the counts and a link to the conversation', async () => {
+    await runSchedule(INPUT_SCHEDULE, makeStore())
+
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Legal notes',
+      body: '2 tickets · 2 done',
+      ...conversationTarget(CONVERSATION_ID),
+    })
+  })
+
+  it('deletes the conversation and rethrows when the items cannot be worked through', async () => {
+    runInputItems.mockRejectedValue(new Error('No ticket could be processed.'))
+    const store = makeStore()
+
+    await expect(runSchedule(INPUT_SCHEDULE, store)).rejects.toThrow('No ticket could be processed.')
+    expect(store.deleteWeb).toHaveBeenCalledWith(CONVERSATION_ID, 7)
+    expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('fails before creating a conversation when the input cannot be read', async () => {
+    collectInputItems.mockRejectedValue(new Error('Zendesk is not connected for this user.'))
+    const store = makeStore()
+
+    await expect(runSchedule(INPUT_SCHEDULE, store)).rejects.toThrow('Zendesk is not connected for this user.')
+    expect(store.createScheduled).not.toHaveBeenCalled()
   })
 })

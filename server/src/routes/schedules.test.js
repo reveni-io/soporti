@@ -172,6 +172,35 @@ describe('schedules routes', () => {
       expect(createSchedule.mock.calls[1][1].title).toBeNull()
     })
 
+    it('stores no input when the schedule has none, and the parsed input when it has one', async () => {
+      const input = {
+        source: 'zendesk',
+        mode: 'each',
+        views: [{ id: '360001', title: 'Legal' }],
+        statuses: ['open', 'new'],
+        includeOtherTickets: true,
+      }
+
+      await request(app).post('/').send(DAILY_BODY)
+      await request(app)
+        .post('/')
+        .send({ ...DAILY_BODY, input })
+
+      expect(createSchedule).toHaveBeenCalledTimes(2)
+      expect(createSchedule.mock.calls[0][1].input).toBeNull()
+      expect(createSchedule.mock.calls[1][1].input).toEqual({ ...input, statuses: ['new', 'open'] })
+    })
+
+    it('rejects an invalid input', async () => {
+      const res = await request(app)
+        .post('/')
+        .send({ ...DAILY_BODY, input: { source: 'gmail', mode: 'each', query: ' ' } })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Write the Gmail search that finds the emails.')
+      expect(createSchedule).not.toHaveBeenCalled()
+    })
+
     it('rejects a name over the length limit', async () => {
       const res = await request(app)
         .post('/')

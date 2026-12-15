@@ -635,6 +635,39 @@ describe('bots routes', () => {
       )
     })
 
+    it('keeps the stored input when the edit does not mention it', async () => {
+      const input = { source: 'gmail', mode: 'each', query: 'label:legal' }
+      getRoutine.mockResolvedValue({ ...ROUTINE, input })
+
+      await request(app).put('/4/routines/9').send(EDIT_BODY)
+
+      expect(updateRoutine.mock.calls[0][2].input).toEqual(input)
+    })
+
+    it('replaces the input with the one it was given, and clears it with null', async () => {
+      getRoutine.mockResolvedValue({ ...ROUTINE, input: { source: 'gmail', mode: 'each', query: 'label:legal' } })
+
+      await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, input: { source: 'gmail', mode: 'all', query: 'from:carrier' } })
+      await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, input: null })
+
+      expect(updateRoutine.mock.calls[0][2].input).toEqual({ source: 'gmail', query: 'from:carrier', mode: 'all' })
+      expect(updateRoutine.mock.calls[1][2].input).toBeNull()
+    })
+
+    it('rejects an invalid input before touching the database', async () => {
+      const res = await request(app)
+        .put('/4/routines/9')
+        .send({ ...EDIT_BODY, input: { source: 'zendesk', mode: 'each', views: [] } })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Pick at least one Zendesk view.' })
+      expect(getRoutine).not.toHaveBeenCalled()
+    })
+
     it('stores the time zone it was given', async () => {
       await request(app)
         .put('/4/routines/9')

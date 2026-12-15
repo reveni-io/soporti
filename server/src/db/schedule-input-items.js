@@ -1,0 +1,101 @@
+import { and, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
+import { getDb } from './index.js'
+import { scheduleInputItems } from './schema.js'
+
+const STATUS_PENDING = 'pending'
+const STATUS_DONE = 'done'
+const MAX_ATTEMPTS = 3
+
+function ofSchedule(scheduleId) {
+  return eq(scheduleInputItems.scheduleId, scheduleId)
+}
+
+function withKeys(scheduleId, keys) {
+  return and(ofSchedule(scheduleId), inArray(scheduleInputItems.itemKey, keys))
+}
+
+function toRows(scheduleId, source, items, attempts) {
+  return items.map(item => ({
+    scheduleId,
+    source,
+    itemKey: item.key,
+    ref: item.ref,
+    status: STATUS_PENDING,
+    attempts,
+  }))
+}
+
+export async function listRetryItems(scheduleId, source) {
+  return getDb()
+    .select({ itemKey: scheduleInputItems.itemKey, ref: scheduleInputItems.ref })
+    .from(scheduleInputItems)
+    .where(
+      and(
+        ofSchedule(scheduleId),
+        eq(scheduleInputItems.source, source),
+        eq(scheduleInputItems.status, STATUS_PENDING),
+        lt(scheduleInputItems.attempts, MAX_ATTEMPTS)
+      )
+    )
+}
+
+export async function findSettledKeys(scheduleId, keys) {
+  if (keys.length === 0) return new Set()
+
+  const rows = await getDb()
+    .select({ itemKey: scheduleInputItems.itemKey })
+    .from(scheduleInputItems)
+    .where(
+      and(
+        withKeys(scheduleId, keys),
+        or(eq(scheduleInputItems.status, STATUS_DONE), gte(scheduleInputItems.attempts, MAX_ATTEMPTS))
+      )
+    )
+
+  return new Set(rows.map(row => row.itemKey))
+}
+
+export async function startItems(scheduleId, source, items) {
+  if (items.length === 0) return
+
+  await getDb()
+    .insert(scheduleInputItems)
+    .values(toRows(scheduleId, source, items, 1))
+    .onConflictDoUpdate({
+      target: [scheduleInputItems.scheduleId, scheduleInputItems.itemKey],
+      set: { attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() },
+    })
+}
+
+export async function deferItems(scheduleId, source, items) {
+  if (items.length === 0) return
+
+  await getDb()
+    .insert(scheduleInputItems)
+    .values(toRows(scheduleId, source, items, 0))
+    .onConflictDoNothing()
+}
+
+export async function finishItems(scheduleId, keys) {
+  if (keys.length === 0) return
+
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ status: STATUS_DONE, updatedAt: new Date() })
+    .where(withKeys(scheduleId, keys))
+}
+
+export async function retireItems(scheduleId, keys) {
+  if (keys.length === 0) return
+
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: MAX_ATTEMPTS, updatedAt: new Date() })
+    .where(withKeys(scheduleId, keys))
+}
+
+export async function pruneItems(scheduleId, before) {
+  await getDb()
+    .delete(scheduleInputItems)
+    .where(and(ofSchedule(scheduleId), lt(scheduleInputItems.updatedAt, before)))
+}

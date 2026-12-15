@@ -21,6 +21,7 @@ const scheduleColumns = {
   lastRunAt: schedules.lastRunAt,
   lastStatus: schedules.lastStatus,
   lastError: schedules.lastError,
+  input: schedules.input,
 }
 
 const runnableColumns = {
@@ -29,6 +30,7 @@ const runnableColumns = {
   botId: schedules.botId,
   runDate: schedules.runDate,
   lastResult: schedules.lastResult,
+  inputCheckedAt: schedules.inputCheckedAt,
 }
 
 function isOwner(userId) {
@@ -207,4 +209,8 @@ export async function markManualScheduleRun(id, { status, error = null }) {
     .update(schedules)
     .set({ lastStatus: status, lastError: error, lastRunAt: now, updatedAt: now })
     .where(eq(schedules.id, id))
+}
+
+export async function markInputChecked(id, checkedAt) {
+  await getDb().update(schedules).set({ inputCheckedAt: checkedAt }).where(eq(schedules.id, id))
 }

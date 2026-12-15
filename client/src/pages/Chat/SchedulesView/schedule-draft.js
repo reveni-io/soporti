@@ -1,4 +1,5 @@
 import { BROWSER_TIMEZONE, SCHEDULE_DAILY } from '../../../constants.js'
+import { inputProblem, isSameInput, toInputPayload } from './schedule-input.js'
 
 const DEFAULT_HOUR = 9
 const DEFAULT_MINUTE = 0
@@ -25,6 +26,7 @@ export function draftFromSchedule(schedule) {
     question: schedule.question,
     sources: schedule.sources ?? [],
     profile: schedule.profile,
+    input: schedule.input ?? null,
     ...draftCadence(schedule),
   }
 }
@@ -54,6 +56,7 @@ function sameSources(first, second) {
 
 export function isDraftChanged(draft, saved) {
   if (!sameSources(draft.sources, saved.sources)) return true
+  if (!isSameInput(draft.input, saved.input)) return true
 
   return DRAFT_FIELDS.some(field => draft[field] !== saved[field])
 }
@@ -62,11 +65,11 @@ export function draftProblem(draft) {
   if (draft.question.trim().length === 0) return 'Write the question first.'
   if (draft.sources.length === 0) return 'Pick at least one source.'
 
-  return null
+  return inputProblem(draft.input)
 }
 
 export function toScheduleInput(draft) {
-  return { ...draft, title: draft.title.trim(), question: draft.question.trim() }
+  return { ...draft, title: draft.title.trim(), question: draft.question.trim(), input: toInputPayload(draft.input) }
 }
 
 export function scheduleName(schedule) {

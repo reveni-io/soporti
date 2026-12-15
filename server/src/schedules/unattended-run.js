@@ -10,6 +10,7 @@ import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import {
   LLM_CHANNEL_BOTS,
   AGENT_CHANNEL_SCHEDULE,
+  NOTHING_TO_REPORT,
   EMPTY_ANSWER_ERROR,
   SUBAGENT_TOOL_PREFIX,
   AGENT_RUN_TRACING,
@@ -17,6 +18,7 @@ import {
 } from '../constants.js'
 
 const WRAP_UP_TURNS = 1
+const SILENT_ANSWER_NOISE_RE = /[`'"*.,!?:;\s]/g
 
 function buildTurnLimitNotice(maxTurns) {
   return `\n\n---\n_Stopped at the turn limit of ${maxTurns} turns: some items may not have been handled._`
@@ -26,6 +28,10 @@ function extractText(result) {
   const output = result?.finalOutput
   if (typeof output === 'string') return output
   return output == null ? '' : JSON.stringify(output)
+}
+
+export function isNothingToReport(answer) {
+  return answer.replace(SILENT_ANSWER_NOISE_RE, '') === NOTHING_TO_REPORT
 }
 
 export function loadCustomInstructions(userId) {

@@ -77,6 +77,20 @@ export const SCHEDULE_FREQUENCY_OPTIONS = [
 ]
 
 export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value: SCHEDULE_ONCE, label: 'Once' }]
+
+export const SCHEDULE_INPUT_ZENDESK = 'zendesk'
+export const SCHEDULE_INPUT_GMAIL = 'gmail'
+export const SCHEDULE_INPUT_EACH = 'each'
+export const SCHEDULE_INPUT_ALL = 'all'
+export const SCHEDULE_INPUT_MAX_ITEMS = 200
+export const ZENDESK_TICKET_STATUS_OPTIONS = [
+  { value: 'new', label: 'New' },
+  { value: 'open', label: 'Open' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'hold', label: 'On-hold' },
+  { value: 'solved', label: 'Solved' },
+  { value: 'closed', label: 'Closed' },
+]
 export const MAX_ROUTINES_PER_BOT = 10
 export const ROUTINE_TITLE_MAX_LENGTH = 80
 export const ROUTINE_INSTRUCTION_MAX_LENGTH = 4000

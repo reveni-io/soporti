@@ -27,6 +27,11 @@ async function runDueSchedule(schedule, conversationStore) {
   }
 
   const { conversationId } = await runSchedule(schedule, conversationStore)
+  if (!conversationId) {
+    log('✅', `Schedule ${schedule.id} found nothing new in its input`)
+    return
+  }
+
   log('✅', `Schedule ${schedule.id} answered in conversation ${conversationId}`)
 }
 

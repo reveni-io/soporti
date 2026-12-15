@@ -18,6 +18,7 @@ import { parseRequiredText } from '../bots/input.js'
 import { changeRoutine } from '../bots/routines.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { parseInputSettings } from '../schedules/input-settings.js'
 import { startManualRun } from '../schedules/manual-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isValidTimezone, parseTimezone } from '../schedules/next-run.js'
@@ -211,10 +212,14 @@ export default function botsRoute(conversationStore) {
       return res.status(400).json({ error: 'Timezone must be a valid IANA time zone name.' })
     }
 
+    const input = Object.hasOwn(req.body, 'input') ? parseInputSettings(req.body.input) : { value: undefined }
+    if (input.error) return res.status(400).json({ error: input.error })
+
     try {
       const { error, value: routine } = await changeRoutine(req.routineId, botScope(req), {
         changes: req.body,
         timezone: req.body.timezone,
+        input: input.value,
       })
       if (error) return res.status(400).json({ error })
       if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
