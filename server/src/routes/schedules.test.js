@@ -14,6 +14,7 @@ vi.mock('../db/schedules.js', () => ({
   deleteSchedule: vi.fn(),
 }))
 vi.mock('../db/users.js', () => ({ listOtherPeople: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({ resetInputProgress: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
 vi.mock('../schedules/manual-run.js', () => ({ startManualRun: vi.fn() }))
 
@@ -29,6 +30,7 @@ const {
   deleteSchedule,
 } = await import('../db/schedules.js')
 const { listOtherPeople } = await import('../db/users.js')
+const { resetInputProgress } = await import('../db/schedule-input-items.js')
 const { isConfigured } = await import('../llm/model.js')
 const { startManualRun } = await import('../schedules/manual-run.js')
 const { trackScheduleRun } = await import('../schedules/run-tracker.js')
@@ -170,6 +172,35 @@ describe('schedules routes', () => {
       expect(createSchedule).toHaveBeenCalledTimes(2)
       expect(createSchedule.mock.calls[0][1].title).toBe('Payments digest')
       expect(createSchedule.mock.calls[1][1].title).toBeNull()
+    })
+
+    it('stores no input when the schedule has none, and the parsed input when it has one', async () => {
+      const input = {
+        source: 'zendesk',
+        mode: 'each',
+        views: [{ id: '360001', title: 'Legal' }],
+        statuses: ['open', 'new'],
+        includeOtherTickets: true,
+      }
+
+      await request(app).post('/').send(DAILY_BODY)
+      await request(app)
+        .post('/')
+        .send({ ...DAILY_BODY, input })
+
+      expect(createSchedule).toHaveBeenCalledTimes(2)
+      expect(createSchedule.mock.calls[0][1].input).toBeNull()
+      expect(createSchedule.mock.calls[1][1].input).toEqual({ ...input, statuses: ['new', 'open'] })
+    })
+
+    it('rejects an invalid input', async () => {
+      const res = await request(app)
+        .post('/')
+        .send({ ...DAILY_BODY, input: { source: 'gmail', mode: 'each', query: ' ' } })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Write the Gmail search that finds the emails.')
+      expect(createSchedule).not.toHaveBeenCalled()
     })
 
     it('rejects a name over the length limit', async () => {
@@ -342,6 +373,23 @@ describe('schedules routes', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('Invalid schedule ID.')
       expect(updateSchedule).not.toHaveBeenCalled()
+    })
+
+    it('restarts the input window only when what the input picks changes', async () => {
+      const input = { source: 'gmail', mode: 'each', query: 'label:legal' }
+      updateSchedule.mockImplementation(async (id, userId, schedule) => ({ id, ...schedule }))
+      getSchedule.mockResolvedValue({ ...STORED_SCHEDULE, input })
+
+      await request(app)
+        .put('/3')
+        .send({ ...DAILY_BODY, input: { ...input, mode: 'all' } })
+      expect(resetInputProgress).not.toHaveBeenCalled()
+
+      await request(app)
+        .put('/3')
+        .send({ ...DAILY_BODY, input: { ...input, query: 'label:billing' } })
+      expect(resetInputProgress).toHaveBeenCalledTimes(1)
+      expect(resetInputProgress).toHaveBeenCalledWith(3)
     })
 
     it('updates the schedule of the user and recomputes its next run', async () => {

@@ -16,9 +16,11 @@ import { ACTION_DELETE } from '../../hooks/useScheduleActions/useScheduleActions
 import CadencePicker from '../../SchedulesView/CadencePicker/CadencePicker.jsx'
 import EditorSaveBar from '../../SchedulesView/EditorSaveBar/EditorSaveBar.jsx'
 import EditorTitle from '../../SchedulesView/EditorTitle/EditorTitle.jsx'
+import InputField from '../../SchedulesView/InputField/InputField.jsx'
 import EditorTopbar from '../../SchedulesView/ScheduleEditor/EditorTopbar/EditorTopbar.jsx'
 import QuestionField from '../../SchedulesView/QuestionField/QuestionField.jsx'
 import { formatMoment } from '../../SchedulesView/run-times.js'
+import { describeInputTask } from '../../SchedulesView/schedule-input.js'
 import './RoutineEditor.css'
 
 const CARD_ICON_SIZE = 16
@@ -45,6 +47,7 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
   const botPath = generatePath(ROUTES.BOT, { botId: String(bot.id) })
   const routinesPath = generatePath(ROUTES.BOT_ROUTINES, { botId: String(bot.id) })
   const hasFailed = routine.lastStatus === SCHEDULE_STATUS_ERROR && !routine.running
+  const inputTask = describeInputTask(draft.input, bot.name)
 
   function handleInstructionChange(instruction) {
     update({ instruction })
@@ -93,10 +96,24 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
             </p>
           </div>
 
+          <section className="schedule-card" aria-labelledby="routine-editor-input">
+            <h3 id="routine-editor-input" className="schedule-card__title">
+              <Icon name="download" size={CARD_ICON_SIZE} />
+              Input
+            </h3>
+            <InputField
+              token={token}
+              onLogout={onLogout}
+              input={draft.input}
+              frequency={draft.frequency}
+              onChange={input => update({ input })}
+            />
+          </section>
+
           <section className="schedule-card" aria-labelledby="routine-editor-instruction">
             <h3 id="routine-editor-instruction" className="schedule-card__title">
               <Icon name="edit" size={CARD_ICON_SIZE} />
-              What {bot.name} does when it runs
+              {inputTask?.title ?? `What ${bot.name} does when it runs`}
             </h3>
             <QuestionField
               label="Instruction"
@@ -118,7 +135,7 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
               )}
             </QuestionField>
           </section>
-          <p className="routine-editor__hint">{INSTRUCTION_HINT}</p>
+          <p className="routine-editor__hint">{inputTask?.hint ?? INSTRUCTION_HINT}</p>
 
           <section className="schedule-card" aria-labelledby="routine-editor-when">
             <h3 id="routine-editor-when" className="schedule-card__title">

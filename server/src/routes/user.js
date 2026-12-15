@@ -18,6 +18,7 @@ import {
   saveGoogleConnection,
 } from '../google-workspace/settings.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { listViews as listZendeskViews } from '../zendesk/client.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
 const router = Router()
@@ -179,6 +180,17 @@ router.delete('/zendesk', refuseWhileImpersonating, async (req, res) => {
   } catch (err) {
     console.error('Failed to disconnect Zendesk:', err)
     res.status(500).json({ error: 'Failed to disconnect Zendesk.' })
+  }
+})
+
+router.get('/zendesk/views', async (req, res) => {
+  try {
+    if (!(await getZendeskConnection(req.user.id))) return res.status(404).json({ error: ZENDESK_NOT_CONNECTED_ERROR })
+
+    res.json(await listZendeskViews(req.user.id))
+  } catch (err) {
+    console.error('Failed to list the Zendesk views:', err)
+    res.status(500).json({ error: 'Failed to load the Zendesk views.' })
   }
 })
 

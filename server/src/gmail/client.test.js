@@ -19,6 +19,7 @@ vi.mock('../documents/isolated-parse.js', async importOriginal => ({
 const { parseIsolated } = await import('../documents/isolated-parse.js')
 const { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHARS, MAX_IMAGE_BYTES } = await import('../constants.js')
 const {
+  listMessageRefs,
   searchMessages,
   getThread,
   getAttachment,
@@ -74,6 +75,27 @@ beforeEach(() => {
   getGoogleAccessToken.mockResolvedValue('ya29.token')
   describeGoogleConnection.mockResolvedValue({ email: 'me@soporti.dev' })
   global.fetch = vi.fn()
+})
+
+describe('listMessageRefs', () => {
+  it('lists only the ids of the matching emails, 500 a page, with the labels in their search form', async () => {
+    routeFetch({ '/messages?': { messages: [{ id: 'm1', threadId: 't1', extra: 'x' }], nextPageToken: 'next' } })
+
+    const result = await listMessageRefs(7, { query: 'label:"Soporti/Legal - Disputas" after:1', cursor: 'page2' })
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    const listUrl = new URL(global.fetch.mock.calls[0][0])
+    expect(listUrl.searchParams.get('q')).toBe('label:soporti-legal---disputas after:1')
+    expect(listUrl.searchParams.get('maxResults')).toBe('500')
+    expect(listUrl.searchParams.get('pageToken')).toBe('page2')
+    expect(result).toEqual({ refs: [{ id: 'm1', threadId: 't1' }], nextCursor: 'next' })
+  })
+
+  it('returns no ids and no cursor when nothing matches', async () => {
+    routeFetch({ '/messages?': { resultSizeEstimate: 0 } })
+
+    expect(await listMessageRefs(7, { query: 'label:legal' })).toEqual({ refs: [], nextCursor: null })
+  })
 })
 
 describe('searchMessages', () => {

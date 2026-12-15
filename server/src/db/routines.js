@@ -18,6 +18,7 @@ const routineColumns = {
   lastRunAt: schedules.lastRunAt,
   lastStatus: schedules.lastStatus,
   lastError: schedules.lastError,
+  input: schedules.input,
 }
 
 function ownedRoutines({ botId, userId }) {
@@ -61,6 +62,7 @@ export async function getRunnableRoutine(id, scope) {
       userId: schedules.userId,
       botId: schedules.botId,
       lastResult: schedules.lastResult,
+      inputCheckedAt: schedules.inputCheckedAt,
     })
     .from(schedules)
     .where(ownedRoutine(id, scope))

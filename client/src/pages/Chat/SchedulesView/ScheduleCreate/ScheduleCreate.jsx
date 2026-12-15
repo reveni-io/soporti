@@ -6,11 +6,13 @@ import { describeSchedule } from '../../describe-schedule.js'
 import { useScheduleCreate } from '../../hooks/useScheduleCreate/useScheduleCreate.js'
 import { toggleSourceSelection } from '../../source-selection.js'
 import CadencePicker from '../CadencePicker/CadencePicker.jsx'
+import InputField from '../InputField/InputField.jsx'
 import ProfileField from '../ProfileField/ProfileField.jsx'
 import QuestionField from '../QuestionField/QuestionField.jsx'
 import ScheduleExamples from '../ScheduleExamples/ScheduleExamples.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
 import { upcomingRuns } from '../run-times.js'
+import { missingSourceNote } from '../schedule-input.js'
 import './ScheduleCreate.css'
 
 const QUESTION_PLACEHOLDER =
@@ -101,8 +103,23 @@ export default function ScheduleCreate({
             <ScheduleExamples onPick={create.pickExample} selectedQuestion={draft.question} />
           </section>
 
+          <section className="schedule-create__step" aria-labelledby="schedule-create-input">
+            <span className="schedule-create__step-label">2 · Input</span>
+            <h2 id="schedule-create-input" className="schedule-create__title schedule-create__title--small">
+              Should Soporti fetch the items first?
+            </h2>
+            <InputField
+              token={token}
+              onLogout={onLogout}
+              input={draft.input}
+              frequency={draft.frequency}
+              sourcesNote={missingSourceNote(draft.input, draft.sources)}
+              onChange={input => update({ input })}
+            />
+          </section>
+
           <section className="schedule-create__step" aria-labelledby="schedule-create-when">
-            <span className="schedule-create__step-label">2 · When</span>
+            <span className="schedule-create__step-label">3 · When</span>
             <h2 id="schedule-create-when" className="schedule-create__title schedule-create__title--small">
               How often should it run?
             </h2>
@@ -110,7 +127,7 @@ export default function ScheduleCreate({
           </section>
 
           <section className="schedule-create__step" aria-labelledby="schedule-create-with">
-            <span className="schedule-create__step-label">3 · With</span>
+            <span className="schedule-create__step-label">4 · With</span>
             <h2 id="schedule-create-with" className="schedule-create__title schedule-create__title--small">
               Where should it look?
             </h2>

@@ -31,6 +31,7 @@ describe('draftFromSchedule', () => {
       question: 'Failed payments in the last 24h',
       sources: ['acme/api', 'integration:notion'],
       profile: 'tech',
+      input: null,
       frequency: 'hourly',
       hour: 9,
       minute: 15,
@@ -88,6 +89,16 @@ describe('isDraftChanged', () => {
     expect(isDraftChanged({ ...saved, minute: 30 }, saved)).toBe(true)
     expect(isDraftChanged({ ...saved, title: 'Digest' }, saved)).toBe(true)
   })
+
+  it('notices a change in the input', () => {
+    const input = { source: 'gmail', mode: 'each', query: 'label:legal' }
+    const saved = draftFromSchedule({ ...SCHEDULE, input })
+
+    expect(saved.input).toEqual(input)
+    expect(isDraftChanged({ ...saved, input: { ...input } }, saved)).toBe(false)
+    expect(isDraftChanged({ ...saved, input: { ...input, mode: 'all' } }, saved)).toBe(true)
+    expect(isDraftChanged({ ...saved, input: null }, saved)).toBe(true)
+  })
 })
 
 describe('draftProblem', () => {
@@ -98,6 +109,12 @@ describe('draftProblem', () => {
     expect(draftProblem({ ...draft, sources: [] })).toBe('Pick at least one source.')
     expect(draftProblem(draft)).toBeNull()
   })
+
+  it('asks for what the input still needs', () => {
+    const draft = { ...draftFromSchedule(SCHEDULE), input: { source: 'gmail', mode: 'each', query: '' } }
+
+    expect(draftProblem(draft)).toBe('Write the Gmail search for the input.')
+  })
 })
 
 describe('toScheduleInput', () => {
@@ -105,6 +122,12 @@ describe('toScheduleInput', () => {
     const draft = { ...draftFromSchedule(SCHEDULE), title: '  Digest ', question: ' Q \n' }
 
     expect(toScheduleInput(draft)).toMatchObject({ title: 'Digest', question: 'Q' })
+  })
+
+  it('sends the input with its gmail search trimmed', () => {
+    const draft = { ...draftFromSchedule(SCHEDULE), input: { source: 'gmail', mode: 'all', query: ' label:legal ' } }
+
+    expect(toScheduleInput(draft).input).toEqual({ source: 'gmail', mode: 'all', query: 'label:legal' })
   })
 })
 

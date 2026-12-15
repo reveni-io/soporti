@@ -330,6 +330,10 @@ export function disconnectZendesk(token) {
   return request('/api/user/zendesk', { method: 'DELETE', token, errorMessage: 'Failed to disconnect Zendesk' })
 }
 
+export function getZendeskViews(token) {
+  return request('/api/user/zendesk/views', { token, errorMessage: 'Failed to load the Zendesk views' })
+}
+
 export function saveZendeskWrites(token, enabled) {
   return request('/api/user/zendesk/writes', {
     method: 'PUT',

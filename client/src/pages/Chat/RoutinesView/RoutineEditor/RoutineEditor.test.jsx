@@ -98,6 +98,7 @@ describe('RoutineEditor', () => {
     expect(JSON.parse(writes()[0].body)).toEqual({
       title: 'Morning sweep',
       instruction: 'Review the new tickets.',
+      input: null,
       frequency: 'daily',
       hour: 8,
       minute: 30,
@@ -106,6 +107,26 @@ describe('RoutineEditor', () => {
       timezone: 'Europe/Madrid',
       date: null,
     })
+  })
+
+  it('saves an input and titles the instruction after it', async () => {
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<Harness onChanged={onChanged} />)
+
+    await user.click(screen.getByRole('button', { name: 'Gmail threads' }))
+    await user.type(screen.getByRole('textbox', { name: 'Gmail search' }), 'label:legal')
+    await user.click(screen.getByRole('button', { name: /Once with all of them/ }))
+
+    expect(
+      screen.getByRole('heading', { name: 'What Ticket triager does with all the new threads' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('One run gets this prompt with every new thread attached under it.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Save changes/ }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(writes()[0].body).input).toEqual({ source: 'gmail', mode: 'all', query: 'label:legal' })
   })
 
   it('mentions another bot in the instruction as plain text, never the bot that owns the routine', async () => {

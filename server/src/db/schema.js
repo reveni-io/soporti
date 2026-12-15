@@ -105,10 +105,30 @@ export const schedules = pgTable(
     lastStatus: text('last_status'),
     lastError: text('last_error'),
     lastResult: text('last_result'),
+    input: jsonb('input'),
+    inputCheckedAt: timestamp('input_checked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [index('schedules_next_run_idx').on(table.nextRunAt), index('schedules_bot_idx').on(table.botId)]
+)
+
+export const scheduleInputItems = pgTable(
+  'schedule_input_items',
+  {
+    id: serial('id').primaryKey(),
+    scheduleId: integer('schedule_id')
+      .notNull()
+      .references(() => schedules.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    itemKey: text('item_key').notNull(),
+    ref: text('ref').notNull(),
+    status: text('status').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('schedule_input_items_schedule_key_idx').on(table.scheduleId, table.itemKey)]
 )
 
 export const scheduleShares = pgTable(

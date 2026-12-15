@@ -24,6 +24,8 @@ vi.mock('../zendesk/settings.js', async () => {
   }
 })
 
+vi.mock('../zendesk/client.js', () => ({ listViews: vi.fn() }))
+
 vi.mock('../auth/google.js', () => ({
   exchangeGoogleCode: vi.fn(),
   GOOGLE_SIGN_IN_REJECTED: 'DOMAIN_NOT_ALLOWED',
@@ -48,6 +50,7 @@ const { isGranolaConfigured, setGranolaApiKey } = await import('../granola/setti
 const { MAX_INSTRUCTIONS_LENGTH } = await import('../constants.js')
 const { getZendeskConnection, connectZendesk, disconnectZendesk, setZendeskWrites } =
   await import('../zendesk/settings.js')
+const { listViews } = await import('../zendesk/client.js')
 const { default: userRouter } = await import('./user.js')
 
 const API_KEY = 'grn_dGVzdGtleTEyMzQ1Njc4OTA'
@@ -282,6 +285,39 @@ describe('user Zendesk routes', () => {
     const res = await request(app).get('/zendesk')
 
     expect(res.body).toEqual(DISCONNECTED)
+  })
+
+  it('lists the Zendesk views of the requesting user', async () => {
+    getZendeskConnection.mockResolvedValue(CONNECTION)
+    listViews.mockResolvedValue({ views: [{ id: 360001, title: 'Legal', personal: false }], truncated: false })
+
+    const res = await request(app).get('/zendesk/views')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ views: [{ id: 360001, title: 'Legal', personal: false }], truncated: false })
+    expect(listViews).toHaveBeenCalledTimes(1)
+    expect(listViews).toHaveBeenCalledWith(7)
+  })
+
+  it('returns 404 for the views when Zendesk is not connected', async () => {
+    getZendeskConnection.mockResolvedValue(null)
+
+    const res = await request(app).get('/zendesk/views')
+
+    expect(res.status).toBe(404)
+    expect(res.body.error).toBe('Zendesk is not connected.')
+    expect(listViews).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 without the raw error when the views cannot be listed', async () => {
+    getZendeskConnection.mockResolvedValue(CONNECTION)
+    listViews.mockRejectedValue(new Error('Zendesk rejected the credentials'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).get('/zendesk/views')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to load the Zendesk views.' })
   })
 
   it('returns 500 when the connection cannot be read', async () => {

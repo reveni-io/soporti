@@ -8,11 +8,13 @@ import { toggleSourceSelection } from '../../source-selection.js'
 import CadencePicker from '../CadencePicker/CadencePicker.jsx'
 import EditorSaveBar from '../EditorSaveBar/EditorSaveBar.jsx'
 import EditorTitle from '../EditorTitle/EditorTitle.jsx'
+import InputField from '../InputField/InputField.jsx'
 import ProfileField from '../ProfileField/ProfileField.jsx'
 import QuestionField from '../QuestionField/QuestionField.jsx'
 import SourcesField from '../SourcesField/SourcesField.jsx'
 import { formatMoment, timezoneCity } from '../run-times.js'
 import { scheduleName } from '../schedule-draft.js'
+import { describeInputTask, missingSourceNote } from '../schedule-input.js'
 import { runsReloadKey, sharedWithLabel } from '../schedule-status.js'
 import EditorTopbar from './EditorTopbar/EditorTopbar.jsx'
 import ScheduleRuns from './ScheduleRuns/ScheduleRuns.jsx'
@@ -45,6 +47,7 @@ export default function ScheduleEditor({
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { draft, update } = editor
   const hasFailed = schedule.lastStatus === SCHEDULE_STATUS_ERROR && !schedule.running
+  const inputTask = describeInputTask(draft.input, 'Soporti')
 
   return (
     <section className="schedule-page schedule-editor" aria-label={scheduleName(schedule)}>
@@ -71,16 +74,31 @@ export default function ScheduleEditor({
             <RunSummary schedule={schedule} runs={runs.runs} onOpenConversation={onOpenConversation} />
           </div>
 
+          <section className="schedule-card" aria-labelledby="schedule-editor-input">
+            <h3 id="schedule-editor-input" className="schedule-card__title">
+              <Icon name="download" size={CARD_ICON_SIZE} />
+              Input
+            </h3>
+            <InputField
+              token={token}
+              onLogout={onLogout}
+              input={draft.input}
+              frequency={draft.frequency}
+              sourcesNote={missingSourceNote(draft.input, draft.sources)}
+              onChange={input => update({ input })}
+            />
+          </section>
+
           <section className="schedule-card" aria-labelledby="schedule-editor-question">
             <h3 id="schedule-editor-question" className="schedule-card__title">
               <Icon name="edit" size={CARD_ICON_SIZE} />
-              What Soporti asks itself
+              {inputTask?.title ?? 'What Soporti asks itself'}
             </h3>
             <QuestionField value={draft.question} onChange={question => update({ question })} />
           </section>
           <p className="schedule-editor__hint">
-            Periods like “the last 24 hours” are measured from the moment each run starts, in{' '}
-            {timezoneCity(draft.timezone)} time.
+            {inputTask?.hint ??
+              `Periods like “the last 24 hours” are measured from the moment each run starts, in ${timezoneCity(draft.timezone)} time.`}
           </p>
 
           <section className="schedule-card" aria-labelledby="schedule-editor-when">

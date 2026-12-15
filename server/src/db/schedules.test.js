@@ -78,6 +78,7 @@ const {
   claimDueSchedules,
   markScheduleRun,
   markManualScheduleRun,
+  markInputChecked,
 } = await import('./schedules.js')
 
 const SCHEDULE_INPUT = {
@@ -471,5 +472,18 @@ describe('markManualScheduleRun', () => {
 
     const update = calls.find(call => call.op === 'update')
     expect(update.steps.set).toMatchObject({ lastStatus: 'ok', lastError: null })
+  })
+})
+
+describe('markInputChecked', () => {
+  it('stores when the input was last read, and nothing else', async () => {
+    queue = [[]]
+    const checkedAt = new Date('2026-12-15T09:00:00Z')
+
+    await markInputChecked(3, checkedAt)
+
+    const update = calls.find(call => call.op === 'update')
+    expect(update.steps.set).toEqual({ inputCheckedAt: checkedAt })
+    expect(update.steps.where).toEqual({ op: 'eq', col: schedules.id, val: 3 })
   })
 })

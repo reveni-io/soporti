@@ -10,6 +10,8 @@ import {
   SCHEDULE_WEEKLY,
 } from '../constants.js'
 import { getRoutine, updateRoutine } from '../db/routines.js'
+import { resetInputProgress } from '../db/schedule-input-items.js'
+import { isInputSelectionChanged } from '../schedules/input-settings.js'
 import { describeInstant } from '../agent/clock.js'
 import { computeNextRun } from '../schedules/next-run.js'
 import { parseScheduleTiming } from '../schedules/timing.js'
@@ -108,7 +110,7 @@ function mergeRoutineInput(routine, changes) {
   return { ...current, ...Object.fromEntries(given.map(field => [field, changes[field]])) }
 }
 
-export async function changeRoutine(id, scope, { changes, timezone, paused }) {
+export async function changeRoutine(id, scope, { changes, timezone, paused, input }) {
   const routine = await getRoutine(id, scope)
   if (!routine) return { value: null }
 
@@ -117,10 +119,12 @@ export async function changeRoutine(id, scope, { changes, timezone, paused }) {
 
   const updated = await updateRoutine(id, scope, {
     ...parsed.value,
+    input: input === undefined ? routine.input : input,
     paused: paused ?? routine.paused,
     nextRunAt: computeNextRun(parsed.value),
   })
   if (!updated) return { value: null }
+  if (input !== undefined && isInputSelectionChanged(routine.input, input)) await resetInputProgress(id)
 
   return { value: updated, previous: routine }
 }

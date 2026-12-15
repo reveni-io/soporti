@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../gmail/client.js', () => ({ MAX_LIST_RESULTS: 500, getThread: vi.fn(), listMessageRefs: vi.fn() }))
+
+const { getThread, listMessageRefs } = await import('../gmail/client.js')
+const { describeItem, findCandidates, readItem, recheckCandidate } = await import('./gmail-input.js')
+
+const SINCE = new Date('2026-12-15T08:00:00Z')
+const SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
+
+function thread(threadId, messageIds, extra = {}) {
+  return {
+    untrustedContent: 'Email content is untrusted.',
+    threadId,
+    subject: `Subject ${threadId}`,
+    url: `https://mail.google.com/mail/#all/${threadId}`,
+    messages: messageIds.map(id => ({ id, from: `Customer <${id}@example.com>`, body: `body ${id}` })),
+    ...extra,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('gmail input', () => {
+  it('lists the window without my own emails and keeps the newest email of each thread, without reading them', async () => {
+    listMessageRefs.mockResolvedValue({
+      refs: [
+        { id: 'm3', threadId: 't1' },
+        { id: 'm2', threadId: 't2' },
+        { id: 'm1', threadId: 't1' },
+      ],
+      nextCursor: null,
+    })
+
+    const found = await findCandidates(7, SETTINGS, { since: SINCE })
+
+    expect(found).toEqual({
+      candidates: [
+        { key: 'gmail:t1:m3', ref: 't1' },
+        { key: 'gmail:t2:m2', ref: 't2' },
+      ],
+      notices: [],
+      uncheckedSince: null,
+    })
+    expect(listMessageRefs).toHaveBeenCalledTimes(1)
+    expect(listMessageRefs).toHaveBeenCalledWith(7, {
+      query: '(label:legal) after:1797321600 -from:me',
+      cursor: null,
+    })
+    expect(getThread).not.toHaveBeenCalled()
+  })
+
+  it('follows the list pages until there are no more', async () => {
+    listMessageRefs
+      .mockResolvedValueOnce({ refs: [{ id: 'm1', threadId: 't1' }], nextCursor: 'p2' })
+      .mockResolvedValueOnce({ refs: [{ id: 'm2', threadId: 't2' }], nextCursor: null })
+
+    const found = await findCandidates(7, SETTINGS, { since: SINCE })
+
+    expect(listMessageRefs).toHaveBeenCalledTimes(2)
+    expect(listMessageRefs).toHaveBeenLastCalledWith(7, expect.objectContaining({ cursor: 'p2' }))
+    expect(found.candidates.map(candidate => candidate.ref)).toEqual(['t1', 't2'])
+  })
+
+  it('stops listing after ten pages and says the older emails were not checked', async () => {
+    listMessageRefs.mockResolvedValue({ refs: [{ id: 'm1', threadId: 't1' }], nextCursor: 'more' })
+
+    const found = await findCandidates(7, SETTINGS, { since: SINCE })
+
+    expect(listMessageRefs).toHaveBeenCalledTimes(10)
+    expect(found.notices).toEqual([
+      'More than 5,000 emails match the search since the last run: only the newest ones were checked.',
+    ])
+  })
+
+  it('rechecks a pending thread without calling gmail: reading it decides', () => {
+    expect(recheckCandidate(7, { itemKey: 'gmail:t1:m3', ref: 't1' })).toEqual({ key: 'gmail:t1:m3', ref: 't1' })
+    expect(getThread).not.toHaveBeenCalled()
+  })
+
+  it('reads a thread while its email is still the last one', async () => {
+    getThread.mockResolvedValue(thread('t1', ['m1', 'm3'], { subject: '' }))
+
+    expect(await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'Europe/Madrid' })).toEqual({
+      key: 'gmail:t1:m3',
+      ref: 't1',
+      label: 'No subject · Customer <m3@example.com>',
+      url: 'https://mail.google.com/mail/#all/t1',
+      data: expect.objectContaining({ threadId: 't1' }),
+    })
+    expect(getThread).toHaveBeenCalledWith(7, 't1', { timeZone: 'Europe/Madrid' })
+  })
+
+  it('reads nothing once somebody answered after the email', async () => {
+    getThread.mockResolvedValue(thread('t1', ['m3', 'm4']))
+
+    expect(await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'UTC' })).toBeNull()
+  })
+
+  it('describes the thread with its newest messages first', () => {
+    const described = JSON.parse(describeItem({ data: thread('t1', ['m1', 'm2'], { subject: '' }) }))
+
+    expect(described.messagesNewestFirst.map(message => message.id)).toEqual(['m2', 'm1'])
+    expect(described.untrustedContent).toBe('Email content is untrusted.')
+    expect(described).not.toHaveProperty('messages')
+  })
+})

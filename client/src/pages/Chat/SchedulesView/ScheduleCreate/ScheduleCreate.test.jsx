@@ -13,6 +13,10 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
+function posts() {
+  return global.fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => options)
+}
+
 function CreateHarness({ onCreated, onCancel }) {
   const drafts = useScheduleDrafts()
 
@@ -76,6 +80,32 @@ describe('ScheduleCreate', () => {
 
     expect(screen.getByRole('button', { name: 'Create scheduled query' })).toBeEnabled()
     expect(screen.getByText(/^Daily at 09:00\. First run /)).toBeInTheDocument()
+  })
+
+  it('blocks the creation until the input has what it needs, then creates it with the input', async () => {
+    global.fetch = vi.fn(async url => {
+      if (url.endsWith('/zendesk/views')) return respond({ views: [{ id: 360001, title: 'Legal' }], truncated: false })
+      return respond({ schedule: CREATED }, 201)
+    })
+    render(<CreateHarness onCreated={vi.fn()} onCancel={vi.fn()} />)
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Leave a note with the next step.')
+    await userEvent.click(screen.getByRole('button', { name: 'Zendesk tickets' }))
+
+    expect(screen.getByText('Pick at least one Zendesk view.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create scheduled query' })).toBeDisabled()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Legal' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create scheduled query' }))
+
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(JSON.parse(posts()[0].body).input).toEqual({
+      source: 'zendesk',
+      mode: 'each',
+      views: [{ id: '360001', title: 'Legal' }],
+      statuses: ['new', 'open'],
+      includeOtherTickets: false,
+    })
   })
 
   it('shows why the scheduled query could not be created', async () => {

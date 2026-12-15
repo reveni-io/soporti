@@ -201,6 +201,55 @@ describe('ScheduleEditor', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('titles the prompt after the input and saves the input with the schedule', async () => {
+    render(
+      <EditorHarness
+        schedule={SCHEDULE}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('heading', { name: 'What Soporti asks itself' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Gmail threads' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Gmail search' }), ' label:legal ')
+
+    expect(screen.getByRole('heading', { name: 'What Soporti does with each thread' })).toBeInTheDocument()
+    expect(screen.getByText(/Each run gets this prompt with one thread attached under it/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/ }))
+
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument())
+    expect(requestsTo('PUT')[0].body.input).toEqual({ source: 'gmail', mode: 'each', query: 'label:legal' })
+  })
+
+  it('asks for the zendesk source when the input reads zendesk tickets', () => {
+    const input = {
+      source: 'zendesk',
+      mode: 'all',
+      views: [{ id: '360001', title: 'Legal' }],
+      statuses: ['open'],
+      includeOtherTickets: false,
+    }
+    render(
+      <EditorHarness
+        schedule={{ ...SCHEDULE, sources: ['integration:notion'], input }}
+        isJustCreated={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('heading', { name: 'What Soporti does with all the new tickets' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Pick Zendesk under Sources too, so Soporti can act on the tickets and not only read them.')
+    ).toBeInTheDocument()
+  })
+
   it('discards the unsaved changes', async () => {
     render(
       <EditorHarness
