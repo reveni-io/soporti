@@ -193,14 +193,15 @@ describe('buildModel', () => {
     getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
     getAnthropicModel.mockResolvedValue('claude-opus-5')
 
-    const { modelId, model } = await provider.buildModel()
+    const { modelId } = await provider.buildModel()
 
+    const [[adapted]] = aisdk.mock.calls
     expect(modelId).toBe('claude-opus-5')
     expect(anthropicFactory).toHaveBeenCalledTimes(1)
     expect(anthropicFactory).toHaveBeenCalledWith({ apiKey: 'sk-ant-abc' })
     expect(aisdk).toHaveBeenCalledTimes(1)
-    expect(model.wrapped.provider).toBe('anthropic.messages')
-    expect(model.wrapped.modelId).toBe('claude-opus-5')
+    expect(adapted.provider).toBe('anthropic.messages')
+    expect(adapted.modelId).toBe('claude-opus-5')
   })
 
   it('rebuilds against the current key so rotation needs no restart', async () => {
@@ -230,10 +231,11 @@ describe('buildModel', () => {
     getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
     getAnthropicModel.mockResolvedValue('claude-opus-5')
 
-    const { modelId, model } = await provider.buildModel({ modelId: 'claude-sonnet-5' })
+    const { modelId } = await provider.buildModel({ modelId: 'claude-sonnet-5' })
 
+    const [[adapted]] = aisdk.mock.calls
     expect(modelId).toBe('claude-sonnet-5')
-    expect(model.wrapped.modelId).toBe('claude-sonnet-5')
+    expect(adapted.modelId).toBe('claude-sonnet-5')
   })
 
   it('falls back to the stored model when the override is null', async () => {
@@ -256,8 +258,8 @@ describe('the model handed to the adapter', () => {
     getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
     getAnthropicModel.mockResolvedValue('claude-opus-5')
 
-    const { model } = await provider.buildModel()
-    return model.wrapped
+    await provider.buildModel()
+    return aisdk.mock.calls.at(-1)[0]
   }
 
   function screenshotToolMessage(value) {
@@ -695,6 +697,80 @@ describe('withToolSearch', () => {
       'sig-after-search',
       'tool_use',
     ])
+  })
+})
+
+describe('a reply with nothing in it', () => {
+  function anthropicJsonResponse(content, stopReason) {
+    return new Response(
+      JSON.stringify({
+        type: 'message',
+        id: 'msg_1',
+        role: 'assistant',
+        model: 'claude-haiku-5-5',
+        content,
+        stop_reason: stopReason,
+        stop_sequence: null,
+        usage: { input_tokens: 1, output_tokens: 1 },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    )
+  }
+
+  async function buildRealModel(fetch) {
+    const { createAnthropic: realCreateAnthropic } = await vi.importActual('@ai-sdk/anthropic')
+    const { aisdk: realAisdk } = await vi.importActual('@openai/agents-extensions/ai-sdk')
+    createAnthropic.mockImplementationOnce(opts => realCreateAnthropic({ ...opts, fetch }))
+    aisdk.mockImplementationOnce(realAisdk)
+    getAnthropicApiKey.mockResolvedValue('sk-ant-abc')
+    getAnthropicModel.mockResolvedValue('claude-haiku-5-5')
+
+    const { model } = await provider.buildModel()
+    return model
+  }
+
+  async function buildReportingAgent(fetch) {
+    const { Agent, tool } = await import('@openai/agents')
+    const saveMemory = tool({
+      name: 'save_memory',
+      description: 'Saves a memory.',
+      parameters: z.object({ memory: z.string() }),
+      execute: async () => 'Saved.',
+    })
+
+    return new Agent({ name: 'Soporti', model: await buildRealModel(fetch), tools: [saveMemory] })
+  }
+
+  it('ends the run with the report already written instead of asking again until the turn limit', async () => {
+    const { run } = await import('@openai/agents')
+    const saveMemory = { type: 'tool_use', id: 'toolu_1', name: 'save_memory', input: { memory: 'seen' } }
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(anthropicJsonResponse([{ type: 'text', text: 'The report.' }, saveMemory], 'tool_use'))
+      .mockImplementation(async () => anthropicJsonResponse([], 'end_turn'))
+    const agent = await buildReportingAgent(fetch)
+
+    const result = await run(agent, 'Report the pending emails.', { maxTurns: 10 })
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(result.finalOutput).toBe('The report.')
+  })
+
+  it('ends a streamed run with the report already written instead of asking again until the turn limit', async () => {
+    const { run } = await import('@openai/agents')
+    const saveMemory = { type: 'tool_use', id: 'toolu_1', name: 'save_memory', json: '{"memory":"seen"}' }
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(anthropicSseResponse([{ type: 'text', text: 'The report.' }, saveMemory], 'tool_use'))
+      .mockImplementation(async () => anthropicSseResponse([], 'end_turn'))
+    const agent = await buildReportingAgent(fetch)
+
+    const result = await run(agent, 'Report the pending emails.', { maxTurns: 10, stream: true })
+    for await (const _event of result) continue
+    await result.completed
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(result.finalOutput).toBe('The report.')
   })
 })
 
