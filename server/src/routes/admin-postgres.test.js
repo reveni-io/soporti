@@ -82,7 +82,10 @@ describe('POST /api/admin/config/postgres/connections', () => {
     expect(res.status).toBe(201)
     expect(res.body).toEqual({ connection: { id: 2, name: 'billing', createdAt: CREATED_AT } })
     expect(createPostgresConnection).toHaveBeenCalledTimes(1)
-    expect(createPostgresConnection).toHaveBeenCalledWith(BODY)
+    expect(createPostgresConnection).toHaveBeenCalledWith({
+      name: BODY.name,
+      connectionString: expect.stringMatching(/^v1:/),
+    })
   })
 
   it.each([
@@ -152,7 +155,9 @@ describe('PUT /api/admin/config/postgres/connections/:id', () => {
 
     expect(res.status).toBe(200)
     expect(JSON.stringify(res.body)).not.toContain('hunter2')
-    expect(updatePostgresConnection).toHaveBeenCalledWith(1, { connectionString: SECRET })
+    expect(updatePostgresConnection).toHaveBeenCalledWith(1, {
+      connectionString: expect.stringMatching(/^v1:/),
+    })
     expect(clearQueryCache).toHaveBeenCalledTimes(1)
   })
 

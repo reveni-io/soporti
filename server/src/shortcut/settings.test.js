@@ -15,6 +15,7 @@ const {
   SHORTCUT_WRITES_KEY,
   _resetShortcutSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 function storedConfig(values) {
   getConfigValue.mockImplementation(async key => values[key] ?? null)
@@ -43,6 +44,12 @@ describe('getShortcutToken', () => {
     expect(await getShortcutToken()).toBeNull()
   })
 
+  it('decrypts a token stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('shortcut-token'))
+
+    expect(await getShortcutToken()).toBe('shortcut-token')
+  })
+
   it('caches the value between calls', async () => {
     getConfigValue.mockResolvedValue('shortcut-token')
 
@@ -54,9 +61,9 @@ describe('getShortcutToken', () => {
 })
 
 describe('setShortcutToken', () => {
-  it('stores the token', async () => {
+  it('stores the token encrypted', async () => {
     await setShortcutToken('shortcut-token')
-    expect(setConfigValue).toHaveBeenCalledWith(SHORTCUT_TOKEN_KEY, 'shortcut-token')
+    expect(setConfigValue).toHaveBeenCalledWith(SHORTCUT_TOKEN_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('clears the token on an empty string', async () => {

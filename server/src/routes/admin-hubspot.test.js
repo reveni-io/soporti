@@ -126,7 +126,7 @@ describe('PUT /api/admin/config/hubspot/token', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ tokenConfigured: true })
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith('hubspot_token', TOKEN)
+    expect(setConfigValue).toHaveBeenCalledWith('hubspot_token', expect.stringMatching(/^v1:/))
   })
 
   it('clears the key when it is empty', async () => {

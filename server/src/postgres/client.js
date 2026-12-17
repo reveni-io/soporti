@@ -26,6 +26,8 @@ const RAW_TEXT_OIDS = new Set([POSTGRES_OID_DATE, POSTGRES_OID_TIMESTAMP, POSTGR
 const RAW_DATE_TYPES = { getTypeParser: resolveTypeParser }
 const NOT_CONFIGURED_MESSAGE = 'PostgreSQL is not configured. Add a connection in the admin panel (Database section).'
 const REMOVED_DATABASE_MESSAGE = 'That database is no longer connected.'
+const MISSING_CONNECTION_STRING_MESSAGE =
+  'That database connection has no saved credentials. Save its connection string again in /admin.'
 const pools = new Map()
 
 export class UnknownDatabaseError extends Error {}
@@ -64,6 +66,8 @@ function endPool(pool) {
 }
 
 function getPool(connection) {
+  if (!connection.connectionString) throw new UnknownDatabaseError(MISSING_CONNECTION_STRING_MESSAGE)
+
   const connString = buildConnectionString(connection.connectionString)
   const entry = pools.get(connection.id)
 

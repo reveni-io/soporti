@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const FIGMA_TOKEN_KEY = 'figma_token'
 export const FIGMA_COMMENTS_KEY = 'figma_comments_enabled'
@@ -11,7 +12,9 @@ async function getCachedValue(key, parse) {
   if (entry && entry.expiresAt > Date.now()) {
     return entry.value
   }
-  const value = parse(await getConfigValue(key))
+  const stored = await getConfigValue(key)
+  const plain = key === FIGMA_TOKEN_KEY ? decodeStoredSecret(stored, key) : stored
+  const value = parse(plain)
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -25,7 +28,7 @@ export async function getFigmaToken() {
 }
 
 export async function setFigmaToken(token) {
-  await setConfigValue(FIGMA_TOKEN_KEY, token)
+  await setConfigValue(FIGMA_TOKEN_KEY, encodeStoredSecret(token))
   cache.delete(FIGMA_TOKEN_KEY)
 }
 

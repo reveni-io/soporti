@@ -14,6 +14,7 @@ const {
   SHOPIFY_TOKEN_AUTHORIZATION_KEY,
   _resetShopifySettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const TOKEN_URL = 'https://tokens.example.com/shopify/{{store}}'
 
@@ -64,11 +65,11 @@ describe('setShopifyTokenUrl', () => {
 })
 
 describe('shopify token authorization', () => {
-  it('stores and reads the Authorization header value under its own key', async () => {
+  it('stores the Authorization header encrypted and reads it back', async () => {
     await setShopifyTokenAuthorization('Bearer secret')
-    expect(setConfigValue).toHaveBeenCalledWith(SHOPIFY_TOKEN_AUTHORIZATION_KEY, 'Bearer secret')
+    expect(setConfigValue).toHaveBeenCalledWith(SHOPIFY_TOKEN_AUTHORIZATION_KEY, expect.stringMatching(/^v1:/))
 
-    getConfigValue.mockResolvedValue('Bearer secret')
+    getConfigValue.mockResolvedValue(encryptSecret('Bearer secret'))
     expect(await getShopifyTokenAuthorization()).toBe('Bearer secret')
     expect(getConfigValue).toHaveBeenCalledWith(SHOPIFY_TOKEN_AUTHORIZATION_KEY)
   })

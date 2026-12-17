@@ -1,3 +1,4 @@
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import {
   createSendcloudAccount,
   deleteSendcloudAccount,
@@ -33,11 +34,18 @@ function sameName(left, right) {
   return left.toLowerCase() === right.toLowerCase()
 }
 
+function decodeAccount(account) {
+  const secretKey = decodeStoredSecret(account.secretKey, `Sendcloud secret key of account ${account.id}`)
+
+  return { ...account, secretKey: secretKey ?? '' }
+}
+
 export async function getSendcloudAccounts() {
   const entry = cache.get(CACHE_KEY)
   if (entry && entry.expiresAt > Date.now()) return entry.value
 
-  const value = await listStoredSendcloudAccounts()
+  const stored = await listStoredSendcloudAccounts()
+  const value = stored.map(decodeAccount)
   cache.set(CACHE_KEY, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -54,7 +62,7 @@ export async function addSendcloudAccount(account) {
     throw err
   }
 
-  const created = await createSendcloudAccount(account)
+  const created = await createSendcloudAccount({ ...account, secretKey: encodeStoredSecret(account.secretKey) })
   cache.delete(CACHE_KEY)
 
   return created

@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const SHORTCUT_TOKEN_KEY = 'shortcut_api_token'
 export const SHORTCUT_WRITES_KEY = 'shortcut_writes_enabled'
@@ -11,7 +12,9 @@ async function getCachedValue(key, parse) {
   if (entry && entry.expiresAt > Date.now()) {
     return entry.value
   }
-  const value = parse(await getConfigValue(key))
+  const stored = await getConfigValue(key)
+  const plain = key === SHORTCUT_TOKEN_KEY ? decodeStoredSecret(stored, key) : stored
+  const value = parse(plain)
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -25,7 +28,7 @@ export async function getShortcutToken() {
 }
 
 export async function setShortcutToken(token) {
-  await setConfigValue(SHORTCUT_TOKEN_KEY, token)
+  await setConfigValue(SHORTCUT_TOKEN_KEY, encodeStoredSecret(token))
   cache.delete(SHORTCUT_TOKEN_KEY)
 }
 

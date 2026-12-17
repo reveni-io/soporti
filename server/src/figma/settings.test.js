@@ -14,6 +14,7 @@ const {
   FIGMA_COMMENTS_KEY,
   _resetFigmaSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -38,6 +39,12 @@ describe('getFigmaToken', () => {
     expect(await getFigmaToken()).toBeNull()
   })
 
+  it('decrypts a token stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('figd_secret'))
+
+    expect(await getFigmaToken()).toBe('figd_secret')
+  })
+
   it('caches the value between calls', async () => {
     getConfigValue.mockResolvedValue('figd_secret')
 
@@ -49,9 +56,9 @@ describe('getFigmaToken', () => {
 })
 
 describe('setFigmaToken', () => {
-  it('stores the token', async () => {
+  it('stores the token encrypted', async () => {
     await setFigmaToken('figd_secret')
-    expect(setConfigValue).toHaveBeenCalledWith(FIGMA_TOKEN_KEY, 'figd_secret')
+    expect(setConfigValue).toHaveBeenCalledWith(FIGMA_TOKEN_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('clears the token on an empty string', async () => {

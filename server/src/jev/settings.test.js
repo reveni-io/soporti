@@ -6,6 +6,7 @@ vi.mock('../db/app-config.js', () => ({ getConfigValue, setConfigValue }))
 
 const { getJevApiKey, isConfigured, setJevApiKey, JEV_API_KEY_KEY, _resetJevSettingsCacheForTests } =
   await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -27,6 +28,12 @@ describe('getJevApiKey', () => {
     expect(await getJevApiKey()).toBeNull()
   })
 
+  it('decrypts a key stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('jev-secret'))
+
+    expect(await getJevApiKey()).toBe('jev-secret')
+  })
+
   it('caches the key until it is saved again', async () => {
     getConfigValue.mockResolvedValue('jev-old')
     await getJevApiKey()
@@ -36,7 +43,7 @@ describe('getJevApiKey', () => {
     getConfigValue.mockResolvedValue('jev-new')
     await setJevApiKey('jev-new')
 
-    expect(setConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY, 'jev-new')
+    expect(setConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY, expect.stringMatching(/^v1:/))
     expect(await getJevApiKey()).toBe('jev-new')
     expect(getConfigValue).toHaveBeenCalledTimes(2)
   })

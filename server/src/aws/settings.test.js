@@ -106,6 +106,13 @@ describe('getAwsAccessKey', () => {
     expect(await getAwsAccessKey()).toEqual({ accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
   })
 
+  it('reads a secret stored in plaintext before encryption', async () => {
+    store.set(AWS_ACCESS_KEY_ID_KEY, ACCESS_KEY_ID)
+    store.set(AWS_SECRET_ACCESS_KEY_KEY, SECRET_ACCESS_KEY)
+
+    expect(await getAwsAccessKey()).toEqual({ accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
+  })
+
   it('writes nothing when the secret cannot be encrypted, so the stored pair stays whole', async () => {
     await setAwsAccessKey({ accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
     setConfigValue.mockClear()

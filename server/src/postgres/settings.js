@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import {
   createPostgresConnection,
   deletePostgresConnection,
@@ -77,8 +78,20 @@ async function getCached(key, load) {
   return value
 }
 
+function decodeConnection(connection) {
+  const connectionString = decodeStoredSecret(connection.connectionString, `PostgreSQL connection ${connection.id}`)
+
+  return { ...connection, connectionString: connectionString ?? '' }
+}
+
+async function listDecodedConnections() {
+  const connections = await listPostgresConnections()
+
+  return connections.map(decodeConnection)
+}
+
 export async function getPostgresConnections() {
-  return getCached(CONNECTIONS_CACHE_KEY, listPostgresConnections)
+  return getCached(CONNECTIONS_CACHE_KEY, listDecodedConnections)
 }
 
 export function describePostgresConnection({ id, name, createdAt }) {
@@ -106,16 +119,25 @@ async function assertNameAvailable(name, ownId = null) {
 export async function addPostgresConnection({ name, connectionString }) {
   await assertNameAvailable(name)
 
-  const created = await createPostgresConnection({ name, connectionString })
+  const created = await createPostgresConnection({
+    name,
+    connectionString: encodeStoredSecret(connectionString),
+  })
   cache.delete(CONNECTIONS_CACHE_KEY)
 
   return created
 }
 
+function encryptChanges(changes) {
+  if (!isProvided(changes.connectionString)) return changes
+
+  return { ...changes, connectionString: encodeStoredSecret(changes.connectionString) }
+}
+
 export async function editPostgresConnection(id, changes) {
   if (changes.name) await assertNameAvailable(changes.name, id)
 
-  const updated = await updatePostgresConnection(id, changes)
+  const updated = await updatePostgresConnection(id, encryptChanges(changes))
   cache.delete(CONNECTIONS_CACHE_KEY)
 
   return updated

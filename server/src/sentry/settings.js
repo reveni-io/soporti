@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import { DEFAULT_SENTRY_ISSUE_LIMIT, MAX_SENTRY_ISSUE_LIMIT } from '../constants.js'
 
 export const SENTRY_AUTH_TOKEN_KEY = 'sentry_auth_token'
@@ -22,7 +23,9 @@ async function getCachedValue(key, normalize = toNonEmptyString) {
   if (entry && entry.expiresAt > Date.now()) {
     return entry.value
   }
-  const value = normalize(await getConfigValue(key))
+  const stored = await getConfigValue(key)
+  const plain = key === SENTRY_AUTH_TOKEN_KEY ? decodeStoredSecret(stored, key) : stored
+  const value = normalize(plain)
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -32,7 +35,7 @@ export async function getSentryToken() {
 }
 
 export async function setSentryToken(token) {
-  await setConfigValue(SENTRY_AUTH_TOKEN_KEY, token)
+  await setConfigValue(SENTRY_AUTH_TOKEN_KEY, encodeStoredSecret(token))
   cache.delete(SENTRY_AUTH_TOKEN_KEY)
 }
 

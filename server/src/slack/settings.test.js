@@ -18,6 +18,7 @@ const {
   SLACK_SIGNING_SECRET_KEY,
   _resetSlackSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -48,6 +49,21 @@ describe('getters', () => {
     expect(await getSlackBotToken()).toBeNull()
   })
 
+  it('decrypts values stored encrypted', async () => {
+    getConfigValue.mockImplementation(async key => {
+      if (key === SLACK_BOT_TOKEN_KEY) return encryptSecret('xoxb-abc')
+      if (key === SLACK_APP_TOKEN_KEY) return encryptSecret('xapp-abc')
+      if (key === SLACK_SIGNING_SECRET_KEY) return encryptSecret('sign-abc')
+      return null
+    })
+
+    expect(await getSlackSettings()).toEqual({
+      botToken: 'xoxb-abc',
+      appToken: 'xapp-abc',
+      signingSecret: 'sign-abc',
+    })
+  })
+
   it('cache each value between calls', async () => {
     getConfigValue.mockResolvedValue('xoxb-abc')
 
@@ -59,15 +75,15 @@ describe('getters', () => {
 })
 
 describe('setters', () => {
-  it('store each value under its key', async () => {
+  it('store each value encrypted under its key', async () => {
     await setSlackBotToken('xoxb-new')
-    expect(setConfigValue).toHaveBeenCalledWith(SLACK_BOT_TOKEN_KEY, 'xoxb-new')
+    expect(setConfigValue).toHaveBeenCalledWith(SLACK_BOT_TOKEN_KEY, expect.stringMatching(/^v1:/))
 
     await setSlackAppToken('xapp-new')
-    expect(setConfigValue).toHaveBeenCalledWith(SLACK_APP_TOKEN_KEY, 'xapp-new')
+    expect(setConfigValue).toHaveBeenCalledWith(SLACK_APP_TOKEN_KEY, expect.stringMatching(/^v1:/))
 
     await setSlackSigningSecret('sign-new')
-    expect(setConfigValue).toHaveBeenCalledWith(SLACK_SIGNING_SECRET_KEY, 'sign-new')
+    expect(setConfigValue).toHaveBeenCalledWith(SLACK_SIGNING_SECRET_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('clear a value with an empty string', async () => {

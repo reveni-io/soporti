@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const LANGFUSE_PUBLIC_KEY_KEY = 'langfuse_public_key'
 export const LANGFUSE_SECRET_KEY_KEY = 'langfuse_secret_key'
@@ -21,10 +22,11 @@ async function readConfig() {
     getConfigValue(LANGFUSE_HOST_KEY),
     getConfigValue(LANGFUSE_METADATA_ONLY_KEY),
   ])
+  const decryptedSecret = decodeStoredSecret(secretKey, LANGFUSE_SECRET_KEY_KEY)
 
   return {
     publicKey: toText(publicKey),
-    secretKey: toText(secretKey),
+    secretKey: toText(decryptedSecret),
     host: toText(host),
     metadataOnly: metadataOnly === true,
   }
@@ -51,7 +53,7 @@ export async function setLangfusePublicKey(publicKey) {
 }
 
 export async function setLangfuseSecretKey(secretKey) {
-  await saveValue(LANGFUSE_SECRET_KEY_KEY, secretKey)
+  await saveValue(LANGFUSE_SECRET_KEY_KEY, encodeStoredSecret(secretKey))
 }
 
 export async function setLangfuseHost(host) {

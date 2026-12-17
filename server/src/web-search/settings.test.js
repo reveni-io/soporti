@@ -12,6 +12,7 @@ const {
   WEB_SEARCH_PROVIDER_KEY,
   _resetWebSearchSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -55,6 +56,12 @@ describe('getWebSearchApiKey', () => {
     expect(await getWebSearchApiKey('tavily')).toBeNull()
   })
 
+  it('decrypts an API key stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('fc-secret'))
+
+    expect(await getWebSearchApiKey('firecrawl')).toBe('fc-secret')
+  })
+
   it('caches each value between calls and reads it again once the cache expires', async () => {
     vi.useFakeTimers()
     getConfigValue.mockResolvedValueOnce('tvly-old').mockResolvedValueOnce('tvly-new')
@@ -86,7 +93,7 @@ describe('setters', () => {
     await setWebSearchApiKey('firecrawl', 'fc-new')
 
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith('firecrawl_api_key', 'fc-new')
+    expect(setConfigValue).toHaveBeenCalledWith('firecrawl_api_key', expect.stringMatching(/^v1:/))
     expect(await getWebSearchApiKey('firecrawl')).toBe('fc-new')
   })
 })

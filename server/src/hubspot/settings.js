@@ -1,9 +1,10 @@
 import { isImpersonating } from '../auth/impersonation.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
 import { findUserById } from '../db/users.js'
 import { hasAreaAccess, normalizeHubspotPermissions } from './permissions.js'
 
-const HUBSPOT_TOKEN_KEY = 'hubspot_token'
+export const HUBSPOT_TOKEN_KEY = 'hubspot_token'
 const HUBSPOT_PERMISSIONS_KEY = 'hubspot_permissions'
 const TOKEN_MAX_LENGTH = 500
 const WHITESPACE_RE = /\s/
@@ -22,7 +23,8 @@ async function readSettings() {
     getConfigValue(HUBSPOT_TOKEN_KEY),
     getConfigValue(HUBSPOT_PERMISSIONS_KEY),
   ])
-  const settings = { token: toToken(token), permissions: normalizeHubspotPermissions(permissions) }
+  const decrypted = decodeStoredSecret(token, HUBSPOT_TOKEN_KEY)
+  const settings = { token: toToken(decrypted), permissions: normalizeHubspotPermissions(permissions) }
   snapshot = { settings, expiresAt: Date.now() + CACHE_TTL_MS }
 
   return settings
@@ -50,7 +52,7 @@ export async function getHubspotToken() {
 }
 
 export async function setHubspotToken(token) {
-  await setConfigValue(HUBSPOT_TOKEN_KEY, token)
+  await setConfigValue(HUBSPOT_TOKEN_KEY, encodeStoredSecret(token))
   snapshot = null
 }
 

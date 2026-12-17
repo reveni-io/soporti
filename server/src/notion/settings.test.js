@@ -6,6 +6,7 @@ vi.mock('../db/app-config.js', () => ({ getConfigValue, setConfigValue }))
 
 const { getNotionToken, setNotionToken, isNotionConfigured, NOTION_TOKEN_KEY, _resetNotionSettingsCacheForTests } =
   await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -30,6 +31,12 @@ describe('getNotionToken', () => {
     expect(await getNotionToken()).toBeNull()
   })
 
+  it('decrypts a token stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('secret_ntn_token'))
+
+    expect(await getNotionToken()).toBe('secret_ntn_token')
+  })
+
   it('caches the value between calls', async () => {
     getConfigValue.mockResolvedValue('secret_ntn_token')
 
@@ -41,9 +48,9 @@ describe('getNotionToken', () => {
 })
 
 describe('setNotionToken', () => {
-  it('stores the token', async () => {
+  it('stores the token encrypted', async () => {
     await setNotionToken('secret_ntn_token')
-    expect(setConfigValue).toHaveBeenCalledWith(NOTION_TOKEN_KEY, 'secret_ntn_token')
+    expect(setConfigValue).toHaveBeenCalledWith(NOTION_TOKEN_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('clears the token on an empty string', async () => {

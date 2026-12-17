@@ -14,6 +14,7 @@ const {
   HELPJUICE_ACCOUNT_KEY,
   _resetHelpjuiceSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -42,6 +43,14 @@ describe('getHelpjuiceApiKey / getHelpjuiceAccount', () => {
     expect(await getHelpjuiceAccount()).toBeNull()
   })
 
+  it('decrypts a key stored encrypted', async () => {
+    getConfigValue.mockImplementation(async key =>
+      key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
+    )
+
+    expect(await getHelpjuiceApiKey()).toBe('hj_secret')
+  })
+
   it('caches each value between calls', async () => {
     getConfigValue.mockResolvedValue('hj_secret')
 
@@ -57,7 +66,7 @@ describe('getHelpjuiceApiKey / getHelpjuiceAccount', () => {
 describe('setHelpjuiceApiKey / setHelpjuiceAccount', () => {
   it('stores the values', async () => {
     await setHelpjuiceApiKey('hj_secret')
-    expect(setConfigValue).toHaveBeenCalledWith(HELPJUICE_API_KEY_KEY, 'hj_secret')
+    expect(setConfigValue).toHaveBeenCalledWith(HELPJUICE_API_KEY_KEY, expect.stringMatching(/^v1:/))
 
     await setHelpjuiceAccount('acme')
     expect(setConfigValue).toHaveBeenCalledWith(HELPJUICE_ACCOUNT_KEY, 'acme')

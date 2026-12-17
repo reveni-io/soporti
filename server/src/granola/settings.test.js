@@ -17,6 +17,7 @@ const {
   _resetGranolaSettingsCacheForTests,
 } = await import('./settings.js')
 const { runAsImpersonation } = await import('../auth/impersonation.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const VALID_KEY = 'grn_dGVzdGtleTEyMzQ1Njc4OTA'
 const ADMIN = { id: 1, email: 'ada@example.com' }
@@ -72,6 +73,12 @@ describe('getGranolaApiKey', () => {
     expect(getGranolaCredential).toHaveBeenCalledTimes(1)
   })
 
+  it('decrypts a key stored encrypted', async () => {
+    getGranolaCredential.mockResolvedValue(encryptSecret(VALID_KEY))
+
+    expect(await getGranolaApiKey(7)).toBe(VALID_KEY)
+  })
+
   it('caches per user without leaking one user key to another', async () => {
     getGranolaCredential.mockImplementation(async userId => (userId === 7 ? VALID_KEY : null))
 
@@ -90,9 +97,9 @@ describe('setGranolaApiKey', () => {
     await getGranolaApiKey(7)
 
     expect(await setGranolaApiKey(7, VALID_KEY)).toBe(VALID_KEY)
-    expect(setGranolaCredential).toHaveBeenCalledWith(7, VALID_KEY)
+    expect(setGranolaCredential).toHaveBeenCalledWith(7, expect.stringMatching(/^v1:/))
 
-    getGranolaCredential.mockResolvedValue(VALID_KEY)
+    getGranolaCredential.mockResolvedValue(encryptSecret(VALID_KEY))
     expect(await getGranolaApiKey(7)).toBe(VALID_KEY)
   })
 

@@ -18,6 +18,7 @@ const {
   _resetHubspotSettingsCacheForTests,
 } = await import('./settings.js')
 const { runAsImpersonation } = await import('../auth/impersonation.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const TOKEN = 'test-hubspot-service-key'
 const ALL_READ = {
@@ -94,6 +95,12 @@ describe('getHubspotToken', () => {
     expect(await getHubspotToken()).toBeNull()
   })
 
+  it('decrypts a key stored encrypted', async () => {
+    stored.hubspot_token = encryptSecret(TOKEN)
+
+    expect(await getHubspotToken()).toBe(TOKEN)
+  })
+
   it('reads the key and the permissions once for both getters', async () => {
     stored.hubspot_token = TOKEN
 
@@ -127,7 +134,7 @@ describe('setHubspotToken', () => {
     await setHubspotToken(TOKEN)
 
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith('hubspot_token', TOKEN)
+    expect(setConfigValue).toHaveBeenCalledWith('hubspot_token', expect.stringMatching(/^v1:/))
     expect(await getHubspotToken()).toBe(TOKEN)
   })
 

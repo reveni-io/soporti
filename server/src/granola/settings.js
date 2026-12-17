@@ -1,4 +1,5 @@
 import { isImpersonating } from '../auth/impersonation.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import { deleteGranolaCredential, getGranolaCredential, setGranolaCredential } from '../db/granola-credentials.js'
 
 const API_KEY_RE = /^grn_[A-Za-z0-9_-]{16,200}$/
@@ -28,7 +29,8 @@ export async function getGranolaApiKey(userId) {
   cache.delete(userId)
 
   const stored = await getGranolaCredential(userId)
-  const value = typeof stored === 'string' && stored.length > 0 ? stored : null
+  const decoded = decodeStoredSecret(stored, `Granola API key of user ${userId}`)
+  const value = typeof decoded === 'string' && decoded.length > 0 ? decoded : null
   cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -41,7 +43,7 @@ export async function setGranolaApiKey(userId, input) {
   }
 
   const apiKey = parseGranolaApiKey(input)
-  await setGranolaCredential(userId, apiKey)
+  await setGranolaCredential(userId, encodeStoredSecret(apiKey))
   cache.delete(userId)
   return apiKey
 }

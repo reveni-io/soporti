@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const LLM_PROVIDER_KEY = 'llm_provider'
 export const OPENAI_API_KEY_KEY = 'openai_api_key'
@@ -16,6 +17,7 @@ const MODEL_KEYS = {
 }
 const CHANNEL_PROVIDER_FIELD = 'provider'
 const CHANNEL_MODEL_FIELD = 'model'
+const SECRET_KEYS = new Set([OPENAI_API_KEY_KEY, ANTHROPIC_API_KEY_KEY, OPENROUTER_API_KEY_KEY])
 
 const CACHE_TTL_MS = 60_000
 const cache = new Map()
@@ -27,7 +29,8 @@ async function getCachedValue(key) {
   }
 
   const stored = await getConfigValue(key)
-  const value = typeof stored === 'string' && stored.trim().length > 0 ? stored.trim() : null
+  const plain = SECRET_KEYS.has(key) ? decodeStoredSecret(stored, key) : stored
+  const value = typeof plain === 'string' && plain.trim().length > 0 ? plain.trim() : null
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -35,6 +38,10 @@ async function getCachedValue(key) {
 async function setValue(key, value) {
   await setConfigValue(key, value)
   cache.delete(key)
+}
+
+async function setSecretValue(key, value) {
+  await setValue(key, encodeStoredSecret(value))
 }
 
 export async function getLlmProvider() {
@@ -50,7 +57,7 @@ export async function getOpenAIApiKey() {
 }
 
 export async function setOpenAIApiKey(apiKey) {
-  await setValue(OPENAI_API_KEY_KEY, apiKey)
+  await setSecretValue(OPENAI_API_KEY_KEY, apiKey)
 }
 
 export async function getOpenAIModel() {
@@ -66,7 +73,7 @@ export async function getAnthropicApiKey() {
 }
 
 export async function setAnthropicApiKey(apiKey) {
-  await setValue(ANTHROPIC_API_KEY_KEY, apiKey)
+  await setSecretValue(ANTHROPIC_API_KEY_KEY, apiKey)
 }
 
 export async function getAnthropicModel() {
@@ -86,7 +93,7 @@ export async function getOpenRouterApiKey() {
 }
 
 export async function setOpenRouterApiKey(apiKey) {
-  await setValue(OPENROUTER_API_KEY_KEY, apiKey)
+  await setSecretValue(OPENROUTER_API_KEY_KEY, apiKey)
 }
 
 export async function getOpenRouterModel() {

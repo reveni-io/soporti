@@ -35,6 +35,7 @@ const {
   OPENROUTER_MODEL_KEY,
   _resetLlmSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -82,6 +83,12 @@ describe('getOpenAIApiKey', () => {
     expect(await getOpenAIApiKey()).toBeNull()
   })
 
+  it('decrypts a key stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('sk-stored'))
+
+    expect(await getOpenAIApiKey()).toBe('sk-stored')
+  })
+
   it('caches the value between reads', async () => {
     getConfigValue.mockResolvedValue('sk-stored')
     await getOpenAIApiKey()
@@ -97,7 +104,7 @@ describe('getOpenAIApiKey', () => {
     await setOpenAIApiKey('sk-new')
 
     expect(await getOpenAIApiKey()).toBe('sk-new')
-    expect(setConfigValue).toHaveBeenCalledWith(OPENAI_API_KEY_KEY, 'sk-new')
+    expect(setConfigValue).toHaveBeenCalledWith(OPENAI_API_KEY_KEY, expect.stringMatching(/^v1:/))
   })
 })
 
@@ -148,7 +155,7 @@ describe('getAnthropicApiKey', () => {
     await setAnthropicApiKey('sk-ant-new')
 
     expect(await getAnthropicApiKey()).toBe('sk-ant-new')
-    expect(setConfigValue).toHaveBeenCalledWith(ANTHROPIC_API_KEY_KEY, 'sk-ant-new')
+    expect(setConfigValue).toHaveBeenCalledWith(ANTHROPIC_API_KEY_KEY, expect.stringMatching(/^v1:/))
   })
 })
 
@@ -212,7 +219,7 @@ describe('getOpenRouterApiKey', () => {
     await setOpenRouterApiKey('sk-or-v1-new')
 
     expect(await getOpenRouterApiKey()).toBe('sk-or-v1-new')
-    expect(setConfigValue).toHaveBeenCalledWith(OPENROUTER_API_KEY_KEY, 'sk-or-v1-new')
+    expect(setConfigValue).toHaveBeenCalledWith(OPENROUTER_API_KEY_KEY, expect.stringMatching(/^v1:/))
   })
 })
 

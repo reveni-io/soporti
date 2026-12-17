@@ -5,6 +5,7 @@ import {
   updateZendeskOptions,
 } from '../db/zendesk-connections.js'
 import { isImpersonating } from '../auth/impersonation.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import { EMAIL_RE, MAX_EMAIL_LENGTH } from '../constants.js'
 
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
@@ -46,6 +47,15 @@ function parseZendeskCredentials({ subdomain, email, apiToken } = {}) {
   return { subdomain: normalizedSubdomain, email: trimmedEmail, apiToken: trimmedToken }
 }
 
+function decodeConnection(userId, row) {
+  if (!row) return null
+
+  const apiToken = decodeStoredSecret(row.apiToken, `Zendesk API token of user ${userId}`)
+  if (!apiToken) return null
+
+  return { ...row, apiToken }
+}
+
 export async function getZendeskConnection(userId) {
   if (!userId || isImpersonating()) return null
 
@@ -53,7 +63,7 @@ export async function getZendeskConnection(userId) {
   if (entry && entry.expiresAt > Date.now()) return entry.value
   cache.delete(userId)
 
-  const value = await getStoredZendeskConnection(userId)
+  const value = decodeConnection(userId, await getStoredZendeskConnection(userId))
   cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -70,10 +80,14 @@ export function describeZendeskConnection(connection) {
 }
 
 export async function connectZendesk(userId, input) {
-  const connection = await saveZendeskCredentials(userId, parseZendeskCredentials(input))
+  const credentials = parseZendeskCredentials(input)
+  const connection = await saveZendeskCredentials(userId, {
+    ...credentials,
+    apiToken: encodeStoredSecret(credentials.apiToken),
+  })
   cache.delete(userId)
 
-  return connection
+  return decodeConnection(userId, connection)
 }
 
 export async function disconnectZendesk(userId) {
@@ -85,7 +99,7 @@ export async function setZendeskWrites(userId, enabled) {
   const connection = await updateZendeskOptions(userId, { writesEnabled: enabled })
   cache.delete(userId)
 
-  return connection
+  return decodeConnection(userId, connection)
 }
 
 export async function isZendeskConfigured(userId) {

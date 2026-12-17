@@ -1,5 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
-import { decryptSecret, encryptSecret } from './secret-cipher.js'
+import { decodeStoredSecret, encodeStoredSecret } from './secret-cipher.js'
 
 export const GOOGLE_CLIENT_ID_KEY = 'google_client_id'
 export const GOOGLE_CLIENT_SECRET_KEY = 'google_client_secret'
@@ -16,12 +16,7 @@ async function readEncrypted(key) {
   const blob = await readTrimmed(key)
   if (!blob) return null
 
-  try {
-    return decryptSecret(blob)
-  } catch (err) {
-    console.error(`Failed to decrypt the stored ${key}:`, err.message)
-    return null
-  }
+  return decodeStoredSecret(blob, key)
 }
 
 async function getCachedValue(key, read) {
@@ -53,7 +48,7 @@ export async function getGoogleClientSecret() {
 }
 
 export async function setGoogleClientSecret(clientSecret) {
-  await setCachedValue(GOOGLE_CLIENT_SECRET_KEY, clientSecret ? encryptSecret(clientSecret) : '')
+  await setCachedValue(GOOGLE_CLIENT_SECRET_KEY, encodeStoredSecret(clientSecret))
 }
 
 export function _resetGoogleSettingsCacheForTests() {

@@ -119,7 +119,7 @@ describe('PUT /api/admin/config/jev/api-key', () => {
 
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ keyConfigured: true })
-    expect(setConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY, 'jev-secret')
+    expect(setConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('removes the key with an empty value', async () => {

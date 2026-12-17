@@ -23,7 +23,7 @@ const GUARANTEES = [
   {
     icon: 'lock',
     title: 'Secrets stay secret',
-    text: 'Anything secret-shaped is redacted before it is posted, and a stored key is never sent back.',
+    text: 'Stored credentials are encrypted at rest, anything secret-shaped is redacted before it is posted, and a stored key is never sent back.',
   },
   {
     icon: 'trash',

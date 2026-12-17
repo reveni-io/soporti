@@ -88,6 +88,12 @@ describe('Google client secret', () => {
     expect(await getGoogleClientSecret()).toBe('GOCSPX-super-secret')
   })
 
+  it('reads a plaintext value left from before encryption', async () => {
+    useStore({ [GOOGLE_CLIENT_SECRET_KEY]: 'GOCSPX-legacy' })
+
+    expect(await getGoogleClientSecret()).toBe('GOCSPX-legacy')
+  })
+
   it('returns null when unset or empty', async () => {
     useStore({ [GOOGLE_CLIENT_SECRET_KEY]: '' })
 

@@ -20,6 +20,7 @@ const {
   BETTERSTACK_PASSWORD_KEY,
   _resetBetterstackSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const STORED = {
   [BETTERSTACK_API_TOKEN_KEY]: 'bs_token',
@@ -53,6 +54,17 @@ describe('betterstack settings getters', () => {
     expect(await getBetterstackPassword()).toBeNull()
   })
 
+  it('decrypts the token and password stored encrypted', async () => {
+    getConfigValue.mockImplementation(async key => {
+      if (key === BETTERSTACK_API_TOKEN_KEY) return encryptSecret('bs_token')
+      if (key === BETTERSTACK_PASSWORD_KEY) return encryptSecret('p4ssw0rd')
+      return STORED[key] ?? null
+    })
+
+    expect(await getBetterstackApiToken()).toBe('bs_token')
+    expect(await getBetterstackPassword()).toBe('p4ssw0rd')
+  })
+
   it('caches each value between calls', async () => {
     getConfigValue.mockImplementation(async key => STORED[key] ?? null)
 
@@ -72,10 +84,10 @@ describe('betterstack settings setters', () => {
     await setBetterstackUsername('u1234')
     await setBetterstackPassword('p4ssw0rd')
 
-    expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_API_TOKEN_KEY, 'bs_token')
+    expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_API_TOKEN_KEY, expect.stringMatching(/^v1:/))
     expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_CONNECT_HOST_KEY, 'eu-nbg-2-connect.betterstackdata.com')
     expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_USERNAME_KEY, 'u1234')
-    expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_PASSWORD_KEY, 'p4ssw0rd')
+    expect(setConfigValue).toHaveBeenCalledWith(BETTERSTACK_PASSWORD_KEY, expect.stringMatching(/^v1:/))
   })
 
   it('invalidates only the saved key', async () => {

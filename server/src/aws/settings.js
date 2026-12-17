@@ -1,5 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
-import { decryptSecret, encryptSecret } from '../auth/secret-cipher.js'
+import { decryptSecret, encryptSecret, isEncryptedSecret } from '../auth/secret-cipher.js'
 
 export const AWS_ENABLED_KEY = 'aws_enabled'
 export const AWS_REGION_KEY = 'aws_region'
@@ -28,6 +28,7 @@ async function readTrimmed(key) {
 async function readEncrypted(key) {
   const blob = await readTrimmed(key)
   if (!blob) return null
+  if (!isEncryptedSecret(blob)) return blob
 
   try {
     return decryptSecret(blob)
