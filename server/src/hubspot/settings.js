@@ -4,7 +4,7 @@ import { getConfigValue, setConfigValue } from '../db/app-config.js'
 import { findUserById } from '../db/users.js'
 import { hasAreaAccess, normalizeHubspotPermissions } from './permissions.js'
 
-export const HUBSPOT_TOKEN_KEY = 'hubspot_token'
+const HUBSPOT_TOKEN_KEY = 'hubspot_token'
 const HUBSPOT_PERMISSIONS_KEY = 'hubspot_permissions'
 const TOKEN_MAX_LENGTH = 500
 const WHITESPACE_RE = /\s/

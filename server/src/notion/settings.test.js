@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe('getNotionToken', () => {
   it('returns the stored token', async () => {
-    getConfigValue.mockResolvedValue('secret_ntn_token')
+    getConfigValue.mockResolvedValue(encryptSecret('secret_ntn_token'))
 
     expect(await getNotionToken()).toBe('secret_ntn_token')
     expect(getConfigValue).toHaveBeenCalledWith(NOTION_TOKEN_KEY)
@@ -38,7 +38,7 @@ describe('getNotionToken', () => {
   })
 
   it('caches the value between calls', async () => {
-    getConfigValue.mockResolvedValue('secret_ntn_token')
+    getConfigValue.mockResolvedValue(encryptSecret('secret_ntn_token'))
 
     await getNotionToken()
     await getNotionToken()
@@ -64,14 +64,14 @@ describe('setNotionToken', () => {
 
     await setNotionToken('secret_ntn_token')
 
-    getConfigValue.mockResolvedValue('secret_ntn_token')
+    getConfigValue.mockResolvedValue(encryptSecret('secret_ntn_token'))
     expect(await getNotionToken()).toBe('secret_ntn_token')
   })
 })
 
 describe('isNotionConfigured', () => {
   it('reflects whether a token is stored', async () => {
-    getConfigValue.mockResolvedValue('secret_ntn_token')
+    getConfigValue.mockResolvedValue(encryptSecret('secret_ntn_token'))
     expect(await isNotionConfigured()).toBe(true)
 
     _resetNotionSettingsCacheForTests()

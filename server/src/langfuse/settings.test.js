@@ -21,7 +21,7 @@ const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const STORED = {
   [LANGFUSE_PUBLIC_KEY_KEY]: 'pk-lf-1',
-  [LANGFUSE_SECRET_KEY_KEY]: 'sk-lf-1',
+  [LANGFUSE_SECRET_KEY_KEY]: encryptSecret('sk-lf-1'),
   [LANGFUSE_HOST_KEY]: 'https://cloud.langfuse.com',
   [LANGFUSE_METADATA_ONLY_KEY]: true,
 }

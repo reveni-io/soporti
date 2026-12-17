@@ -29,12 +29,13 @@ const STORED = {
   secretKey: 'secret-key-456',
   createdAt: CREATED_AT,
 }
+const STORED_ENCRYPTED = { ...STORED, secretKey: encryptSecret(STORED.secretKey) }
 const INPUT = { name: '  Acme US ', publicKey: ' public-key-789 ', secretKey: ' secret-key-000 ' }
 
 beforeEach(() => {
   vi.clearAllMocks()
   _resetSendcloudSettingsCacheForTests()
-  listSendcloudAccounts.mockResolvedValue([STORED])
+  listSendcloudAccounts.mockResolvedValue([STORED_ENCRYPTED])
 })
 
 afterEach(() => {
@@ -56,7 +57,7 @@ describe('getSendcloudAccounts', () => {
   })
 
   it('decrypts the secret key stored encrypted', async () => {
-    listSendcloudAccounts.mockResolvedValue([{ ...STORED, secretKey: encryptSecret('secret-key-456') }])
+    listSendcloudAccounts.mockResolvedValue([STORED_ENCRYPTED])
 
     expect(await getSendcloudAccounts()).toEqual([STORED])
   })

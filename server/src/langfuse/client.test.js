@@ -13,6 +13,7 @@ const {
   LANGFUSE_METADATA_ONLY_KEY,
   _resetLangfuseSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const HOST = 'https://langfuse.example.com/sub'
 const SECRET = 'sk-lf-very-secret'
@@ -31,7 +32,7 @@ const NO_OP_PROCESSOR = {
 function storeConfig(overrides = {}) {
   const values = {
     [LANGFUSE_PUBLIC_KEY_KEY]: 'pk-lf-public',
-    [LANGFUSE_SECRET_KEY_KEY]: SECRET,
+    [LANGFUSE_SECRET_KEY_KEY]: encryptSecret(SECRET),
     [LANGFUSE_HOST_KEY]: HOST,
     [LANGFUSE_METADATA_ONLY_KEY]: false,
     ...overrides,

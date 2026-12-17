@@ -9,6 +9,7 @@ vi.mock('../db/app-config.js', () => ({ getConfigValue, setConfigValue }))
 vi.mock('../db/users.js', () => ({ findUserById: vi.fn() }))
 
 const { _resetHubspotSettingsCacheForTests } = await import('../hubspot/settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 const { _resetHubspotClientCachesForTests } = await import('../hubspot/client.js')
 const { describeHubspotAreas } = await import('../hubspot/permissions.js')
 const { default: adminHubspotRouter } = await import('./admin-hubspot.js')
@@ -66,7 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   _resetHubspotSettingsCacheForTests()
   _resetHubspotClientCachesForTests()
-  stored = { hubspot_token: TOKEN, hubspot_permissions: DEALS_ONLY }
+  stored = { hubspot_token: encryptSecret(TOKEN), hubspot_permissions: DEALS_ONLY }
   getConfigValue.mockImplementation(async key => stored[key] ?? null)
   setConfigValue.mockImplementation(async (key, value) => {
     stored[key] = value

@@ -251,7 +251,6 @@ Google sign-in is optional and **off by default** (password sign-in is on) — s
 | `npm run docker:prod` | Build + start the production stack (`docker-compose.prod.yml`) |
 | `npm run docker:prod:down` | Stop the production stack |
 | `npm run install:all` | Install dependencies for both packages |
-| `npm run secrets:encrypt --prefix server` | Encrypt credentials that older versions saved in plain text (safe to run more than once) |
 | `npm run setup:worktree` | Set up a new `git worktree`: link the root `.env` from the primary checkout and install every package. See [Working from a Git Worktree](CONTRIBUTING.md#working-from-a-git-worktree) |
 | `npm run build:client` | Build client for production |
 | `npm test` | Run all tests (server + client) |
@@ -261,7 +260,7 @@ Google sign-in is optional and **off by default** (password sign-in is on) — s
 
 ## Optional Integrations
 
-All integrations are conditionally loaded — tools are only registered with the agent if the integration is configured. They are configured from the `/admin` panel (stored in the database, no restart needed); only a few operational tunables remain env vars. Credentials are encrypted at rest with a key derived from `JWT_SECRET`, so rotating `JWT_SECRET` means entering them again; existing plain-text rows from older versions are encrypted by running `npm run secrets:encrypt --prefix server` once.
+All integrations are conditionally loaded — tools are only registered with the agent if the integration is configured. They are configured from the `/admin` panel (stored in the database, no restart needed); only a few operational tunables remain env vars. Credentials are encrypted at rest with a key derived from `JWT_SECRET`, so rotating `JWT_SECRET` means entering them again.
 
 ### Configured from `/admin`
 

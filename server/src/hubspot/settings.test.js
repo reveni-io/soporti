@@ -83,7 +83,7 @@ describe('parseHubspotToken', () => {
 
 describe('getHubspotToken', () => {
   it('returns the stored key', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
 
     expect(await getHubspotToken()).toBe(TOKEN)
     expect(getConfigValue).toHaveBeenCalledWith('hubspot_token')
@@ -102,7 +102,7 @@ describe('getHubspotToken', () => {
   })
 
   it('reads the key and the permissions once for both getters', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
 
     await getHubspotToken()
     await getHubspotPermissions()
@@ -114,10 +114,10 @@ describe('getHubspotToken', () => {
 
   it('keeps the snapshot for a minute', async () => {
     vi.useFakeTimers()
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     await getHubspotToken()
 
-    stored.hubspot_token = 'pat-eu1-rotated'
+    stored.hubspot_token = encryptSecret('pat-eu1-rotated')
     vi.advanceTimersByTime(59_999)
     expect(await getHubspotToken()).toBe(TOKEN)
 
@@ -139,7 +139,7 @@ describe('setHubspotToken', () => {
   })
 
   it('clears the key on an empty string', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     expect(await isHubspotConfigured()).toBe(true)
 
     await setHubspotToken('')
@@ -181,10 +181,10 @@ describe('setHubspotPermissions', () => {
   })
 
   it('takes effect on the next read without waiting for the cache', async () => {
-    stored.hubspot_token = 'pat-eu1-old'
+    stored.hubspot_token = encryptSecret('pat-eu1-old')
     expect(await getHubspotPermissions()).toEqual(ALL_READ)
 
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     await setHubspotPermissions({ deals: 'write' })
 
     expect(await getHubspotPermissions()).toEqual({ ...ALL_READ, deals: 'write' })
@@ -200,7 +200,7 @@ describe('isHubspotConfigured', () => {
   })
 
   it('is true with a key', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
 
     expect(await isHubspotConfigured()).toBe(true)
   })
@@ -220,7 +220,7 @@ describe('resolveHubspotAccess', () => {
     { run: 'slack', options: { userId: SLACK_USER.id }, user: SLACK_USER, attended: true, canReply: false },
     { run: 'a deleted user', options: { userId: 99 }, user: null, attended: true, canReply: false },
   ])('resolves a $run run that can be looked up', async ({ options, user, attended, canReply }) => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = REPLY_PERMISSIONS
     findUserById.mockResolvedValue(user)
 
@@ -235,7 +235,7 @@ describe('resolveHubspotAccess', () => {
   })
 
   it('lets an admin viewing Soporti as a web user act, but never reply as that user', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = REPLY_PERMISSIONS
     findUserById.mockResolvedValue(WEB_USER)
 
@@ -252,7 +252,7 @@ describe('resolveHubspotAccess', () => {
     { run: 'auto-diagnose', options: { userId: undefined } },
     { run: 'auto-diagnose with a null user', options: { userId: null, unattended: false } },
   ])('marks a $run run as unattended without looking the user up', async ({ options }) => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = REPLY_PERMISSIONS
     findUserById.mockResolvedValue(WEB_USER)
 
@@ -266,7 +266,7 @@ describe('resolveHubspotAccess', () => {
   })
 
   it('marks an mcp run as delegated and unattended without looking the user up', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = REPLY_PERMISSIONS
     findUserById.mockResolvedValue(WEB_USER)
 
@@ -280,7 +280,7 @@ describe('resolveHubspotAccess', () => {
   })
 
   it.each(['read', 'off'])('never looks the user up when conversations is %s', async level => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = { ...ALL_READ, conversations: level }
     findUserById.mockResolvedValue(WEB_USER)
 
@@ -294,7 +294,7 @@ describe('resolveHubspotAccess', () => {
   })
 
   it('hands out the normalized permissions', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
     stored.hubspot_permissions = { deals: 'full', widgets: 'write' }
 
     const access = await resolveHubspotAccess({ userId: undefined })
@@ -303,7 +303,7 @@ describe('resolveHubspotAccess', () => {
   })
 
   it('shares the cached snapshot with the other getters', async () => {
-    stored.hubspot_token = TOKEN
+    stored.hubspot_token = encryptSecret(TOKEN)
 
     await isHubspotConfigured()
     await resolveHubspotAccess({ userId: undefined })

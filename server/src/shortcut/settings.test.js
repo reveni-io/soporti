@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe('getShortcutToken', () => {
   it('returns the stored token', async () => {
-    getConfigValue.mockResolvedValue('shortcut-token')
+    getConfigValue.mockResolvedValue(encryptSecret('shortcut-token'))
 
     expect(await getShortcutToken()).toBe('shortcut-token')
     expect(getConfigValue).toHaveBeenCalledWith(SHORTCUT_TOKEN_KEY)
@@ -51,7 +51,7 @@ describe('getShortcutToken', () => {
   })
 
   it('caches the value between calls', async () => {
-    getConfigValue.mockResolvedValue('shortcut-token')
+    getConfigValue.mockResolvedValue(encryptSecret('shortcut-token'))
 
     await getShortcutToken()
     await getShortcutToken()
@@ -77,14 +77,14 @@ describe('setShortcutToken', () => {
 
     await setShortcutToken('shortcut-token')
 
-    getConfigValue.mockResolvedValue('shortcut-token')
+    getConfigValue.mockResolvedValue(encryptSecret('shortcut-token'))
     expect(await getShortcutToken()).toBe('shortcut-token')
   })
 })
 
 describe('isShortcutConfigured', () => {
   it('reflects whether a token is stored', async () => {
-    getConfigValue.mockResolvedValue('shortcut-token')
+    getConfigValue.mockResolvedValue(encryptSecret('shortcut-token'))
     expect(await isShortcutConfigured()).toBe(true)
 
     _resetShortcutSettingsCacheForTests()
@@ -130,7 +130,7 @@ describe('setShortcutWritesEnabled', () => {
   })
 
   it('leaves the token cache untouched', async () => {
-    storedConfig({ [SHORTCUT_TOKEN_KEY]: 'shortcut-token' })
+    storedConfig({ [SHORTCUT_TOKEN_KEY]: encryptSecret('shortcut-token') })
     await getShortcutToken()
 
     await setShortcutWritesEnabled(true)
@@ -142,11 +142,11 @@ describe('setShortcutWritesEnabled', () => {
 
 describe('areShortcutWritesEnabled', () => {
   it('is true only when the token is stored and writes are enabled', async () => {
-    storedConfig({ [SHORTCUT_TOKEN_KEY]: 'shortcut-token', [SHORTCUT_WRITES_KEY]: true })
+    storedConfig({ [SHORTCUT_TOKEN_KEY]: encryptSecret('shortcut-token'), [SHORTCUT_WRITES_KEY]: true })
     expect(await areShortcutWritesEnabled()).toBe(true)
 
     _resetShortcutSettingsCacheForTests()
-    storedConfig({ [SHORTCUT_TOKEN_KEY]: 'shortcut-token' })
+    storedConfig({ [SHORTCUT_TOKEN_KEY]: encryptSecret('shortcut-token') })
     expect(await areShortcutWritesEnabled()).toBe(false)
 
     _resetShortcutSettingsCacheForTests()

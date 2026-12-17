@@ -22,6 +22,7 @@ const clearQueryCache = vi.fn()
 vi.mock('../analytics/query-cache.js', () => ({ clearQueryCache }))
 
 const { _resetPostgresSettingsCacheForTests } = await import('../postgres/settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 const { default: adminPostgresRouter } = await import('./admin-postgres.js')
 
 const app = express()
@@ -30,7 +31,7 @@ app.use('/api/admin/config/postgres', adminPostgresRouter)
 
 const CREATED_AT = '2026-10-01T10:00:00.000Z'
 const SECRET = 'postgresql://reader:hunter2@db.internal:5432/prod'
-const STORED = { id: 1, name: 'production', connectionString: SECRET, createdAt: CREATED_AT }
+const STORED = { id: 1, name: 'production', connectionString: encryptSecret(SECRET), createdAt: CREATED_AT }
 const BODY = { name: 'billing', connectionString: SECRET }
 const INSERT_SQL = 'insert into "postgres_connections" ("name", "connection_string") values ($1, $2)'
 

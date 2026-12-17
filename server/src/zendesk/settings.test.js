@@ -27,6 +27,7 @@ const {
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CREDENTIALS = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN }
 const CONNECTION = { ...CREDENTIALS, writesEnabled: false }
+const STORED_CONNECTION = { ...CONNECTION, apiToken: encryptSecret(API_TOKEN) }
 const ADMIN = { id: 1, email: 'ada@example.com' }
 
 beforeEach(() => {
@@ -61,7 +62,7 @@ describe('getZendeskConnection', () => {
   })
 
   it('hides the connection from an admin viewing Soporti as the user, even once it is cached', async () => {
-    getZendeskConnection.mockResolvedValue(CONNECTION)
+    getZendeskConnection.mockResolvedValue(STORED_CONNECTION)
     await settings.getZendeskConnection(7)
 
     expect(await runAsImpersonation(ADMIN, () => settings.getZendeskConnection(7))).toBeNull()
@@ -70,13 +71,13 @@ describe('getZendeskConnection', () => {
   })
 
   it('decrypts the API token stored encrypted', async () => {
-    getZendeskConnection.mockResolvedValue({ ...CONNECTION, apiToken: encryptSecret(API_TOKEN) })
+    getZendeskConnection.mockResolvedValue(STORED_CONNECTION)
 
     expect(await settings.getZendeskConnection(7)).toEqual(CONNECTION)
   })
 
   it('caches per user without leaking one connection to another user', async () => {
-    getZendeskConnection.mockImplementation(async userId => (userId === 7 ? CONNECTION : null))
+    getZendeskConnection.mockImplementation(async userId => (userId === 7 ? STORED_CONNECTION : null))
 
     expect(await settings.getZendeskConnection(7)).toEqual(CONNECTION)
     expect(await settings.getZendeskConnection(7)).toEqual(CONNECTION)
@@ -115,7 +116,7 @@ describe('connectZendesk', () => {
   })
 
   it('forgets the cached connection so the next read sees the new one', async () => {
-    getZendeskConnection.mockResolvedValueOnce(null).mockResolvedValueOnce(CONNECTION)
+    getZendeskConnection.mockResolvedValueOnce(null).mockResolvedValueOnce(STORED_CONNECTION)
     await settings.getZendeskConnection(7)
 
     await connectZendesk(7, CREDENTIALS)
@@ -134,7 +135,7 @@ describe('connectZendesk', () => {
 
 describe('disconnectZendesk', () => {
   it('deletes the connection and forgets the cached one', async () => {
-    getZendeskConnection.mockResolvedValueOnce(CONNECTION)
+    getZendeskConnection.mockResolvedValueOnce(STORED_CONNECTION)
     await settings.getZendeskConnection(7)
 
     await disconnectZendesk(7)
@@ -147,10 +148,10 @@ describe('disconnectZendesk', () => {
 
 describe('setZendeskWrites', () => {
   it('updates the write toggle and invalidates the cache', async () => {
-    getZendeskConnection.mockResolvedValueOnce(CONNECTION)
+    getZendeskConnection.mockResolvedValueOnce(STORED_CONNECTION)
     expect((await settings.getZendeskConnection(7)).writesEnabled).toBe(false)
-    updateZendeskOptions.mockResolvedValue({ ...CONNECTION, writesEnabled: true })
-    getZendeskConnection.mockResolvedValueOnce({ ...CONNECTION, writesEnabled: true })
+    updateZendeskOptions.mockResolvedValue({ ...STORED_CONNECTION, writesEnabled: true })
+    getZendeskConnection.mockResolvedValueOnce({ ...STORED_CONNECTION, writesEnabled: true })
 
     const connection = await setZendeskWrites(7, true)
 
@@ -168,7 +169,7 @@ describe('setZendeskWrites', () => {
 
 describe('isZendeskConfigured', () => {
   it('is true only for a user with a connection', async () => {
-    getZendeskConnection.mockImplementation(async userId => (userId === 7 ? CONNECTION : null))
+    getZendeskConnection.mockImplementation(async userId => (userId === 7 ? STORED_CONNECTION : null))
 
     expect(await isZendeskConfigured(7)).toBe(true)
     expect(await isZendeskConfigured(8)).toBe(false)

@@ -106,11 +106,14 @@ describe('getAwsAccessKey', () => {
     expect(await getAwsAccessKey()).toEqual({ accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
   })
 
-  it('reads a secret stored in plaintext before encryption', async () => {
+  it('treats a secret stored in plaintext as missing and logs without it', async () => {
     store.set(AWS_ACCESS_KEY_ID_KEY, ACCESS_KEY_ID)
     store.set(AWS_SECRET_ACCESS_KEY_KEY, SECRET_ACCESS_KEY)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect(await getAwsAccessKey()).toEqual({ accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
+    expect(await getAwsAccessKey()).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(SECRET_ACCESS_KEY)
   })
 
   it('writes nothing when the secret cannot be encrypted, so the stored pair stays whole', async () => {

@@ -13,6 +13,7 @@ vi.mock('../db/sendcloud-accounts.js', () => ({
 }))
 
 const { _resetSendcloudSettingsCacheForTests } = await import('../sendcloud/settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 const { default: adminSendcloudRouter } = await import('./admin-sendcloud.js')
 
 const app = express()
@@ -22,7 +23,13 @@ app.use('/api/admin/config/sendcloud', adminSendcloudRouter)
 const CREATED_AT = '2026-10-01T10:00:00.000Z'
 const PUBLIC_KEY = 'public-key-123'
 const SECRET_KEY = 'secret-key-456'
-const STORED = { id: 1, name: 'Acme EU', publicKey: PUBLIC_KEY, secretKey: SECRET_KEY, createdAt: CREATED_AT }
+const STORED = {
+  id: 1,
+  name: 'Acme EU',
+  publicKey: PUBLIC_KEY,
+  secretKey: encryptSecret(SECRET_KEY),
+  createdAt: CREATED_AT,
+}
 const BODY = { name: 'Acme US', publicKey: PUBLIC_KEY, secretKey: SECRET_KEY }
 const INSERT_SQL = 'insert into "sendcloud_accounts" ("name", "public_key", "secret_key") values ($1, $2, $3)'
 

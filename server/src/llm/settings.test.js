@@ -69,7 +69,7 @@ describe('getLlmProvider', () => {
 
 describe('getOpenAIApiKey', () => {
   it('returns the stored key', async () => {
-    getConfigValue.mockResolvedValue('sk-stored')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-stored'))
     expect(await getOpenAIApiKey()).toBe('sk-stored')
     expect(getConfigValue).toHaveBeenCalledWith(OPENAI_API_KEY_KEY)
   })
@@ -90,17 +90,17 @@ describe('getOpenAIApiKey', () => {
   })
 
   it('caches the value between reads', async () => {
-    getConfigValue.mockResolvedValue('sk-stored')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-stored'))
     await getOpenAIApiKey()
     await getOpenAIApiKey()
     expect(getConfigValue).toHaveBeenCalledTimes(1)
   })
 
   it('invalidates the cache when the key is saved', async () => {
-    getConfigValue.mockResolvedValue('sk-old')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-old'))
     expect(await getOpenAIApiKey()).toBe('sk-old')
 
-    getConfigValue.mockResolvedValue('sk-new')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-new'))
     await setOpenAIApiKey('sk-new')
 
     expect(await getOpenAIApiKey()).toBe('sk-new')
@@ -138,7 +138,7 @@ describe('getOpenAIModel', () => {
 
 describe('getAnthropicApiKey', () => {
   it('returns the stored key or null when unset', async () => {
-    getConfigValue.mockResolvedValue('sk-ant-stored')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-ant-stored'))
     expect(await getAnthropicApiKey()).toBe('sk-ant-stored')
     expect(getConfigValue).toHaveBeenCalledWith(ANTHROPIC_API_KEY_KEY)
 
@@ -148,10 +148,10 @@ describe('getAnthropicApiKey', () => {
   })
 
   it('saves the key and invalidates the cache', async () => {
-    getConfigValue.mockResolvedValue('sk-ant-old')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-ant-old'))
     expect(await getAnthropicApiKey()).toBe('sk-ant-old')
 
-    getConfigValue.mockResolvedValue('sk-ant-new')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-ant-new'))
     await setAnthropicApiKey('sk-ant-new')
 
     expect(await getAnthropicApiKey()).toBe('sk-ant-new')
@@ -202,7 +202,7 @@ describe('getProviderModel', () => {
 
 describe('getOpenRouterApiKey', () => {
   it('returns the stored key or null when unset', async () => {
-    getConfigValue.mockResolvedValue('sk-or-v1-stored')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-or-v1-stored'))
     expect(await getOpenRouterApiKey()).toBe('sk-or-v1-stored')
     expect(getConfigValue).toHaveBeenCalledWith(OPENROUTER_API_KEY_KEY)
 
@@ -212,10 +212,10 @@ describe('getOpenRouterApiKey', () => {
   })
 
   it('saves the key and invalidates the cache', async () => {
-    getConfigValue.mockResolvedValue('sk-or-v1-old')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-or-v1-old'))
     expect(await getOpenRouterApiKey()).toBe('sk-or-v1-old')
 
-    getConfigValue.mockResolvedValue('sk-or-v1-new')
+    getConfigValue.mockResolvedValue(encryptSecret('sk-or-v1-new'))
     await setOpenRouterApiKey('sk-or-v1-new')
 
     expect(await getOpenRouterApiKey()).toBe('sk-or-v1-new')
@@ -303,7 +303,7 @@ describe('getChannelSelection', () => {
 
 describe('the settings cache', () => {
   it('keeps one entry per key so saving one value does not evict the others', async () => {
-    getConfigValue.mockImplementation(async key => (key === OPENAI_API_KEY_KEY ? 'sk-abc' : 'gpt-4o'))
+    getConfigValue.mockImplementation(async key => (key === OPENAI_API_KEY_KEY ? encryptSecret('sk-abc') : 'gpt-4o'))
 
     expect(await getOpenAIApiKey()).toBe('sk-abc')
     expect(await getOpenAIModel()).toBe('gpt-4o')

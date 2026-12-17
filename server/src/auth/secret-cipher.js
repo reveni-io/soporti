@@ -10,14 +10,9 @@ const IV_BYTES = 12
 const FORMAT_VERSION = 'v1'
 const ENCODING = 'base64url'
 const SEPARATOR = ':'
-const PREFIX = `${FORMAT_VERSION}${SEPARATOR}`
 
 function deriveKey() {
   return Buffer.from(hkdfSync(DIGEST, config.jwt.secret, KEY_SALT, KEY_INFO, KEY_BYTES))
-}
-
-export function isEncryptedSecret(value) {
-  return typeof value === 'string' && value.startsWith(PREFIX)
 }
 
 export function encodeStoredSecret(value) {
@@ -25,7 +20,7 @@ export function encodeStoredSecret(value) {
 }
 
 export function decodeStoredSecret(value, label) {
-  if (!isEncryptedSecret(value)) return value
+  if (typeof value !== 'string' || value.length === 0) return value
 
   try {
     return decryptSecret(value)
