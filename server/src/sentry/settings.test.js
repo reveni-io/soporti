@@ -49,9 +49,9 @@ describe('getSentryToken / getSentryOrg', () => {
   })
 
   it('decrypts a token stored encrypted', async () => {
-    getConfigValue.mockImplementation(async key =>
-      key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
-    )
+    getConfigValue.mockImplementation(async key => {
+      return key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
+    })
 
     expect(await getSentryToken()).toBe('sntrys_secret')
   })

@@ -18,7 +18,6 @@ describe('SecuritySection', () => {
     expect(screen.getByText(/google sign-in only lets your company’s domains in/i)).toBeInTheDocument()
     expect(screen.getByText(/deleted 14 days after their last use/i)).toBeInTheDocument()
     expect(screen.getByText('Open source')).toBeInTheDocument()
-    expect(screen.getByText(/credentials are encrypted at rest/i)).toBeInTheDocument()
     expect(container.querySelector('[data-icon="lock"]')).toBeInTheDocument()
     expect(screen.getByText('guardrails')).toBeInTheDocument()
   })

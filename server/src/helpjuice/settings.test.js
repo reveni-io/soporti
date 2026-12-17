@@ -44,9 +44,9 @@ describe('getHelpjuiceApiKey / getHelpjuiceAccount', () => {
   })
 
   it('decrypts a key stored encrypted', async () => {
-    getConfigValue.mockImplementation(async key =>
-      key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
-    )
+    getConfigValue.mockImplementation(async key => {
+      return key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
+    })
 
     expect(await getHelpjuiceApiKey()).toBe('hj_secret')
   })

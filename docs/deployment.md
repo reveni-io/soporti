@@ -451,7 +451,10 @@ To avoid diagnosing the whole historical backlog on first activation, archived t
   so changing `JWT_SECRET` makes them unreadable until they are entered again.
   After upgrading from a version that stored them in plain text, run
   `npm run secrets:encrypt --prefix server` once with the same `.env` (it is safe to
-  run again; reads accept the old plain-text rows until then).
+  run again; reads accept the old plain-text rows until then). A rollback to a build
+  from before this change cannot read credentials saved since the upgrade, because
+  they are stored as `v1:` ciphertext; every credential saved in `/admin` or in the
+  per-user settings must be entered again after the rollback.
 - **Rate limiting** is in-memory and per-instance; running several server
   replicas multiplies the effective limits and breaks the review queue's
   in-memory dedup. Run a single server instance unless you know what you are
