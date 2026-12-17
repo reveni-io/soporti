@@ -1,11 +1,11 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto'
 import config from '../config.js'
-import { decryptSecret, encryptSecret, isEncryptedSecret } from '../auth/secret-cipher.js'
+import { decryptSecret, encryptSecret } from '../auth/secret-cipher.js'
 import { deleteConfigValueIfUnchanged, getConfigValue, insertConfigValueIfAbsent } from '../db/app-config.js'
 import { deleteAllPushSubscriptions } from '../db/push-subscriptions.js'
 import { MS_PER_SECOND } from '../constants.js'
 
-export const VAPID_PRIVATE_KEY_KEY = 'push_vapid_private_key'
+const VAPID_PRIVATE_KEY_KEY = 'push_vapid_private_key'
 const CACHE_TTL_MS = 60_000
 const CURVE = 'prime256v1'
 const ENCODING = 'base64url'
@@ -37,8 +37,7 @@ function toPublicKey(privateKey) {
 
 function decodeKeys(stored) {
   try {
-    const plaintext = isEncryptedSecret(stored) ? decryptSecret(stored) : stored
-    const privateKey = createPrivateKey(plaintext)
+    const privateKey = createPrivateKey(decryptSecret(stored))
     return { privateKey, publicKey: toPublicKey(privateKey) }
   } catch (err) {
     console.error('[push] Failed to decrypt the stored VAPID key:', err.message)

@@ -23,10 +23,10 @@ const {
 const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const STORED = {
-  [BETTERSTACK_API_TOKEN_KEY]: 'bs_token',
+  [BETTERSTACK_API_TOKEN_KEY]: encryptSecret('bs_token'),
   [BETTERSTACK_CONNECT_HOST_KEY]: 'eu-nbg-2-connect.betterstackdata.com',
   [BETTERSTACK_USERNAME_KEY]: 'u1234',
-  [BETTERSTACK_PASSWORD_KEY]: 'p4ssw0rd',
+  [BETTERSTACK_PASSWORD_KEY]: encryptSecret('p4ssw0rd'),
 }
 
 beforeEach(() => {
@@ -98,7 +98,7 @@ describe('betterstack settings setters', () => {
     await setBetterstackApiToken('rotated')
 
     getConfigValue.mockClear()
-    getConfigValue.mockImplementation(async () => 'rotated')
+    getConfigValue.mockImplementation(async () => encryptSecret('rotated'))
     expect(await getBetterstackApiToken()).toBe('rotated')
     expect(await getBetterstackUsername()).toBe('u1234')
     expect(getConfigValue).toHaveBeenCalledTimes(1)

@@ -42,7 +42,9 @@ describe('getWebSearchProvider', () => {
 
 describe('getWebSearchApiKey', () => {
   it('reads the key stored for that provider', async () => {
-    getConfigValue.mockImplementation(async key => (key === 'firecrawl_api_key' ? 'fc-secret' : 'tvly-secret'))
+    getConfigValue.mockImplementation(async key =>
+      key === 'firecrawl_api_key' ? encryptSecret('fc-secret') : encryptSecret('tvly-secret')
+    )
 
     expect(await getWebSearchApiKey('firecrawl')).toBe('fc-secret')
     expect(await getWebSearchApiKey('tavily')).toBe('tvly-secret')
@@ -64,7 +66,7 @@ describe('getWebSearchApiKey', () => {
 
   it('caches each value between calls and reads it again once the cache expires', async () => {
     vi.useFakeTimers()
-    getConfigValue.mockResolvedValueOnce('tvly-old').mockResolvedValueOnce('tvly-new')
+    getConfigValue.mockResolvedValueOnce(encryptSecret('tvly-old')).mockResolvedValueOnce(encryptSecret('tvly-new'))
 
     expect(await getWebSearchApiKey('tavily')).toBe('tvly-old')
     expect(await getWebSearchApiKey('tavily')).toBe('tvly-old')
@@ -87,7 +89,7 @@ describe('setters', () => {
   })
 
   it('stores a key under its provider and drops the cached one', async () => {
-    getConfigValue.mockResolvedValueOnce('fc-old').mockResolvedValueOnce('fc-new')
+    getConfigValue.mockResolvedValueOnce(encryptSecret('fc-old')).mockResolvedValueOnce(encryptSecret('fc-new'))
     await getWebSearchApiKey('firecrawl')
 
     await setWebSearchApiKey('firecrawl', 'fc-new')

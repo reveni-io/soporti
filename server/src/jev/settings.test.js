@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe('getJevApiKey', () => {
   it('returns the stored key', async () => {
-    getConfigValue.mockResolvedValue('jev-secret')
+    getConfigValue.mockResolvedValue(encryptSecret('jev-secret'))
 
     expect(await getJevApiKey()).toBe('jev-secret')
     expect(getConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY)
@@ -35,12 +35,12 @@ describe('getJevApiKey', () => {
   })
 
   it('caches the key until it is saved again', async () => {
-    getConfigValue.mockResolvedValue('jev-old')
+    getConfigValue.mockResolvedValue(encryptSecret('jev-old'))
     await getJevApiKey()
     await getJevApiKey()
     expect(getConfigValue).toHaveBeenCalledTimes(1)
 
-    getConfigValue.mockResolvedValue('jev-new')
+    getConfigValue.mockResolvedValue(encryptSecret('jev-new'))
     await setJevApiKey('jev-new')
 
     expect(setConfigValue).toHaveBeenCalledWith(JEV_API_KEY_KEY, expect.stringMatching(/^v1:/))
@@ -51,7 +51,7 @@ describe('getJevApiKey', () => {
 
 describe('isConfigured', () => {
   it('says whether a key is saved', async () => {
-    getConfigValue.mockResolvedValue('jev-secret')
+    getConfigValue.mockResolvedValue(encryptSecret('jev-secret'))
     expect(await isConfigured()).toBe(true)
 
     _resetJevSettingsCacheForTests()

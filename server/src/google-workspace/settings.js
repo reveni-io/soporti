@@ -12,7 +12,7 @@ import {
   GMAIL_READONLY_SCOPE,
   GOOGLE_WORKSPACE_SCOPES,
 } from '../constants.js'
-import { decryptSecret, encodeStoredSecret, isEncryptedSecret } from '../auth/secret-cipher.js'
+import { decryptSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 import { isImpersonating } from '../auth/impersonation.js'
 
 const CACHE_TTL_MS = 60_000
@@ -37,14 +37,12 @@ async function getClientCredentials() {
 
 function parseStoredConnection(userId, row) {
   if (!row) return null
+  if (!row.refreshToken) return null
 
   try {
-    const refreshToken = isEncryptedSecret(row.refreshToken) ? decryptSecret(row.refreshToken) : row.refreshToken
-    if (!refreshToken) return null
-
     return {
       email: row.email,
-      refreshToken,
+      refreshToken: decryptSecret(row.refreshToken),
       scopes: row.scopes.split(SCOPE_SEPARATOR).filter(Boolean),
     }
   } catch (err) {

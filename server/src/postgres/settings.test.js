@@ -36,6 +36,8 @@ const { encryptSecret } = await import('../auth/secret-cipher.js')
 const CREATED_AT = new Date('2026-10-01T10:00:00Z')
 const PRODUCTION = { id: 1, name: 'production', connectionString: 'postgresql://u:p@host/prod', createdAt: CREATED_AT }
 const BILLING = { id: 2, name: 'Billing', connectionString: 'postgresql://u:p@host/billing', createdAt: CREATED_AT }
+const STORED_PRODUCTION = { ...PRODUCTION, connectionString: encryptSecret(PRODUCTION.connectionString) }
+const STORED_BILLING = { ...BILLING, connectionString: encryptSecret(BILLING.connectionString) }
 const NAME_ERROR = 'The name must be between 1 and 60 characters, on a single line.'
 const CONNECTION_STRING_ERROR = 'That does not look like a valid PostgreSQL connection string.'
 
@@ -43,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   getConfigValue.mockReset()
   _resetPostgresSettingsCacheForTests()
-  listPostgresConnections.mockResolvedValue([PRODUCTION, BILLING])
+  listPostgresConnections.mockResolvedValue([STORED_PRODUCTION, STORED_BILLING])
 })
 
 describe('parsePostgresConnection', () => {
@@ -111,9 +113,7 @@ describe('getPostgresConnections', () => {
   })
 
   it('decrypts connection strings stored encrypted', async () => {
-    listPostgresConnections.mockResolvedValue([
-      { ...PRODUCTION, connectionString: encryptSecret('postgresql://u:p@host/prod') },
-    ])
+    listPostgresConnections.mockResolvedValue([STORED_PRODUCTION])
 
     expect(await getPostgresConnections()).toEqual([PRODUCTION])
   })

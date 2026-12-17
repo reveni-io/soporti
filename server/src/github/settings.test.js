@@ -30,7 +30,7 @@ beforeEach(() => {
 
 describe('getGithubToken', () => {
   it('returns the stored token', async () => {
-    getConfigValue.mockResolvedValue('ghp_stored')
+    getConfigValue.mockResolvedValue(encryptSecret('ghp_stored'))
 
     expect(await getGithubToken()).toBe('ghp_stored')
     expect(getConfigValue).toHaveBeenCalledWith(GITHUB_TOKEN_KEY)
@@ -52,7 +52,7 @@ describe('getGithubToken', () => {
   })
 
   it('caches the value between reads', async () => {
-    getConfigValue.mockResolvedValue('ghp_stored')
+    getConfigValue.mockResolvedValue(encryptSecret('ghp_stored'))
 
     await getGithubToken()
     await getGithubToken()
@@ -61,10 +61,10 @@ describe('getGithubToken', () => {
   })
 
   it('invalidates the cache when the token is saved', async () => {
-    getConfigValue.mockResolvedValue('ghp_old')
+    getConfigValue.mockResolvedValue(encryptSecret('ghp_old'))
     expect(await getGithubToken()).toBe('ghp_old')
 
-    getConfigValue.mockResolvedValue('ghp_new')
+    getConfigValue.mockResolvedValue(encryptSecret('ghp_new'))
     await setGithubToken('ghp_new')
 
     expect(await getGithubToken()).toBe('ghp_new')
@@ -74,7 +74,7 @@ describe('getGithubToken', () => {
 
 describe('webhook secret', () => {
   it('returns the stored secret or null when unset/empty', async () => {
-    getConfigValue.mockResolvedValue('hook-secret')
+    getConfigValue.mockResolvedValue(encryptSecret('hook-secret'))
     expect(await getWebhookSecret()).toBe('hook-secret')
     expect(getConfigValue).toHaveBeenCalledWith(GITHUB_WEBHOOK_SECRET_KEY)
 
@@ -84,10 +84,10 @@ describe('webhook secret', () => {
   })
 
   it('saves the secret and invalidates the cache', async () => {
-    getConfigValue.mockResolvedValue('old-secret')
+    getConfigValue.mockResolvedValue(encryptSecret('old-secret'))
     expect(await getWebhookSecret()).toBe('old-secret')
 
-    getConfigValue.mockResolvedValue('new-secret')
+    getConfigValue.mockResolvedValue(encryptSecret('new-secret'))
     await setWebhookSecret('new-secret')
 
     expect(await getWebhookSecret()).toBe('new-secret')
@@ -147,7 +147,7 @@ describe('areGithubWritesEnabled', () => {
   }
 
   it('is on when a token is configured and the switch is on', async () => {
-    storeValues({ [GITHUB_TOKEN_KEY]: 'ghp_stored', [GITHUB_WRITES_KEY]: true })
+    storeValues({ [GITHUB_TOKEN_KEY]: encryptSecret('ghp_stored'), [GITHUB_WRITES_KEY]: true })
 
     expect(await areGithubWritesEnabled()).toBe(true)
   })
@@ -159,7 +159,7 @@ describe('areGithubWritesEnabled', () => {
   })
 
   it('is off when a token is configured but the switch is off', async () => {
-    storeValues({ [GITHUB_TOKEN_KEY]: 'ghp_stored', [GITHUB_WRITES_KEY]: false })
+    storeValues({ [GITHUB_TOKEN_KEY]: encryptSecret('ghp_stored'), [GITHUB_WRITES_KEY]: false })
 
     expect(await areGithubWritesEnabled()).toBe(false)
   })

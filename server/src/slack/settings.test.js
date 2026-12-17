@@ -29,9 +29,9 @@ beforeEach(() => {
 describe('getters', () => {
   it('return the stored value per key', async () => {
     getConfigValue.mockImplementation(async key => {
-      if (key === SLACK_BOT_TOKEN_KEY) return 'xoxb-abc'
-      if (key === SLACK_APP_TOKEN_KEY) return 'xapp-abc'
-      if (key === SLACK_SIGNING_SECRET_KEY) return 'sign-abc'
+      if (key === SLACK_BOT_TOKEN_KEY) return encryptSecret('xoxb-abc')
+      if (key === SLACK_APP_TOKEN_KEY) return encryptSecret('xapp-abc')
+      if (key === SLACK_SIGNING_SECRET_KEY) return encryptSecret('sign-abc')
       return null
     })
 
@@ -65,7 +65,7 @@ describe('getters', () => {
   })
 
   it('cache each value between calls', async () => {
-    getConfigValue.mockResolvedValue('xoxb-abc')
+    getConfigValue.mockResolvedValue(encryptSecret('xoxb-abc'))
 
     await getSlackBotToken()
     await getSlackBotToken()
@@ -97,7 +97,7 @@ describe('setters', () => {
 
     await setSlackBotToken('xoxb-new')
 
-    getConfigValue.mockResolvedValue('xoxb-new')
+    getConfigValue.mockResolvedValue(encryptSecret('xoxb-new'))
     expect(await getSlackBotToken()).toBe('xoxb-new')
   })
 })
@@ -105,9 +105,9 @@ describe('setters', () => {
 describe('getSlackSettings', () => {
   it('resolves the three credentials at once', async () => {
     getConfigValue.mockImplementation(async key => {
-      if (key === SLACK_BOT_TOKEN_KEY) return 'xoxb-abc'
-      if (key === SLACK_APP_TOKEN_KEY) return 'xapp-abc'
-      if (key === SLACK_SIGNING_SECRET_KEY) return 'sign-abc'
+      if (key === SLACK_BOT_TOKEN_KEY) return encryptSecret('xoxb-abc')
+      if (key === SLACK_APP_TOKEN_KEY) return encryptSecret('xapp-abc')
+      if (key === SLACK_SIGNING_SECRET_KEY) return encryptSecret('sign-abc')
       return null
     })
 
@@ -122,14 +122,14 @@ describe('getSlackSettings', () => {
 describe('isSlackConfigured', () => {
   it('is true only when both the bot and app tokens are set', async () => {
     getConfigValue.mockImplementation(async key => {
-      if (key === SLACK_BOT_TOKEN_KEY) return 'xoxb-abc'
-      if (key === SLACK_APP_TOKEN_KEY) return 'xapp-abc'
+      if (key === SLACK_BOT_TOKEN_KEY) return encryptSecret('xoxb-abc')
+      if (key === SLACK_APP_TOKEN_KEY) return encryptSecret('xapp-abc')
       return null
     })
     expect(await isSlackConfigured()).toBe(true)
 
     _resetSlackSettingsCacheForTests()
-    getConfigValue.mockImplementation(async key => (key === SLACK_BOT_TOKEN_KEY ? 'xoxb-abc' : null))
+    getConfigValue.mockImplementation(async key => (key === SLACK_BOT_TOKEN_KEY ? encryptSecret('xoxb-abc') : null))
     expect(await isSlackConfigured()).toBe(false)
   })
 })

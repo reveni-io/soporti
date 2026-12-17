@@ -88,10 +88,15 @@ describe('Google client secret', () => {
     expect(await getGoogleClientSecret()).toBe('GOCSPX-super-secret')
   })
 
-  it('reads a plaintext value left from before encryption', async () => {
+  it('rejects a plaintext value and logs without it', async () => {
     useStore({ [GOOGLE_CLIENT_SECRET_KEY]: 'GOCSPX-legacy' })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect(await getGoogleClientSecret()).toBe('GOCSPX-legacy')
+    expect(await getGoogleClientSecret()).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('GOCSPX-legacy')
+
+    consoleError.mockRestore()
   })
 
   it('returns null when unset or empty', async () => {

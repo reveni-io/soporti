@@ -24,7 +24,9 @@ beforeEach(() => {
 
 describe('getHelpjuiceApiKey / getHelpjuiceAccount', () => {
   it('returns the stored values', async () => {
-    getConfigValue.mockImplementation(async key => (key === HELPJUICE_API_KEY_KEY ? 'hj_secret' : 'acme'))
+    getConfigValue.mockImplementation(async key =>
+      key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
+    )
 
     expect(await getHelpjuiceApiKey()).toBe('hj_secret')
     expect(await getHelpjuiceAccount()).toBe('acme')
@@ -52,7 +54,9 @@ describe('getHelpjuiceApiKey / getHelpjuiceAccount', () => {
   })
 
   it('caches each value between calls', async () => {
-    getConfigValue.mockResolvedValue('hj_secret')
+    getConfigValue.mockImplementation(async key =>
+      key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
+    )
 
     await getHelpjuiceApiKey()
     await getHelpjuiceApiKey()
@@ -83,7 +87,7 @@ describe('setHelpjuiceApiKey / setHelpjuiceAccount', () => {
 
     await setHelpjuiceApiKey('hj_secret')
 
-    getConfigValue.mockResolvedValue('hj_secret')
+    getConfigValue.mockResolvedValue(encryptSecret('hj_secret'))
     expect(await getHelpjuiceApiKey()).toBe('hj_secret')
   })
 
@@ -101,11 +105,13 @@ describe('setHelpjuiceApiKey / setHelpjuiceAccount', () => {
 
 describe('isHelpjuiceConfigured', () => {
   it('is true only when both the API key and the account are stored', async () => {
-    getConfigValue.mockImplementation(async key => (key === HELPJUICE_API_KEY_KEY ? 'hj_secret' : 'acme'))
+    getConfigValue.mockImplementation(async key =>
+      key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : 'acme'
+    )
     expect(await isHelpjuiceConfigured()).toBe(true)
 
     _resetHelpjuiceSettingsCacheForTests()
-    getConfigValue.mockImplementation(async key => (key === HELPJUICE_API_KEY_KEY ? 'hj_secret' : null))
+    getConfigValue.mockImplementation(async key => (key === HELPJUICE_API_KEY_KEY ? encryptSecret('hj_secret') : null))
     expect(await isHelpjuiceConfigured()).toBe(false)
 
     _resetHelpjuiceSettingsCacheForTests()

@@ -15,6 +15,7 @@ const {
 const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const VALID = { type: 'service_account', client_email: 'sa@proj.iam.gserviceaccount.com', private_key: 'PRIVATE' }
+const STORED = { ...VALID, private_key: encryptSecret(VALID.private_key) }
 const VALID_JSON = JSON.stringify(VALID)
 const VALID_B64 = Buffer.from(VALID_JSON, 'utf8').toString('base64')
 
@@ -73,8 +74,8 @@ describe('parseDriveCredentials', () => {
 })
 
 describe('getDriveCredentials', () => {
-  it('returns the stored credential object', async () => {
-    getConfigValue.mockResolvedValue(VALID)
+  it('returns the stored credential object decrypted', async () => {
+    getConfigValue.mockResolvedValue(STORED)
 
     expect(await getDriveCredentials()).toEqual(VALID)
     expect(getConfigValue).toHaveBeenCalledWith(GOOGLE_DRIVE_CREDENTIALS_KEY)
@@ -90,9 +91,20 @@ describe('getDriveCredentials', () => {
   })
 
   it('decrypts the private key stored encrypted', async () => {
-    getConfigValue.mockResolvedValue({ ...VALID, private_key: encryptSecret('PRIVATE') })
+    getConfigValue.mockResolvedValue(STORED)
 
     expect(await getDriveCredentials()).toEqual(VALID)
+  })
+
+  it('rejects a plaintext private key and logs without it', async () => {
+    getConfigValue.mockResolvedValue(VALID)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await getDriveCredentials()).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('PRIVATE')
+
+    consoleError.mockRestore()
   })
 
   it('logs and returns null when the private key cannot be decrypted', async () => {
@@ -107,7 +119,7 @@ describe('getDriveCredentials', () => {
   })
 
   it('caches the value between calls', async () => {
-    getConfigValue.mockResolvedValue(VALID)
+    getConfigValue.mockResolvedValue(STORED)
 
     await getDriveCredentials()
     await getDriveCredentials()
@@ -150,14 +162,14 @@ describe('setDriveCredentials', () => {
 
     await setDriveCredentials(VALID_JSON)
 
-    getConfigValue.mockResolvedValue(VALID)
+    getConfigValue.mockResolvedValue(STORED)
     expect(await getDriveCredentials()).toEqual(VALID)
   })
 })
 
 describe('isDriveConfigured', () => {
   it('reflects whether a credential is stored', async () => {
-    getConfigValue.mockResolvedValue(VALID)
+    getConfigValue.mockResolvedValue(STORED)
     expect(await isDriveConfigured()).toBe(true)
 
     _resetDriveSettingsCacheForTests()

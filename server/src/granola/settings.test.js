@@ -48,7 +48,7 @@ describe('parseGranolaApiKey', () => {
 
 describe('getGranolaApiKey', () => {
   it('returns the key stored for that user', async () => {
-    getGranolaCredential.mockResolvedValue(VALID_KEY)
+    getGranolaCredential.mockResolvedValue(encryptSecret(VALID_KEY))
 
     expect(await getGranolaApiKey(7)).toBe(VALID_KEY)
     expect(getGranolaCredential).toHaveBeenCalledWith(7)
@@ -65,7 +65,7 @@ describe('getGranolaApiKey', () => {
   })
 
   it('hides the key from an admin viewing Soporti as the user, even once it is cached', async () => {
-    getGranolaCredential.mockResolvedValue(VALID_KEY)
+    getGranolaCredential.mockResolvedValue(encryptSecret(VALID_KEY))
     await getGranolaApiKey(7)
 
     expect(await runAsImpersonation(ADMIN, () => getGranolaApiKey(7))).toBeNull()
@@ -80,7 +80,7 @@ describe('getGranolaApiKey', () => {
   })
 
   it('caches per user without leaking one user key to another', async () => {
-    getGranolaCredential.mockImplementation(async userId => (userId === 7 ? VALID_KEY : null))
+    getGranolaCredential.mockImplementation(async userId => (userId === 7 ? encryptSecret(VALID_KEY) : null))
 
     expect(await getGranolaApiKey(7)).toBe(VALID_KEY)
     expect(await getGranolaApiKey(7)).toBe(VALID_KEY)
@@ -117,7 +117,7 @@ describe('setGranolaApiKey', () => {
 
 describe('isGranolaConfigured', () => {
   it('is true only when that user has a key', async () => {
-    getGranolaCredential.mockImplementation(async userId => (userId === 7 ? VALID_KEY : null))
+    getGranolaCredential.mockImplementation(async userId => (userId === 7 ? encryptSecret(VALID_KEY) : null))
 
     expect(await isGranolaConfigured(7)).toBe(true)
     expect(await isGranolaConfigured(8)).toBe(false)

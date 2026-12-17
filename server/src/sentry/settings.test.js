@@ -29,7 +29,9 @@ beforeEach(() => {
 
 describe('getSentryToken / getSentryOrg', () => {
   it('returns the stored values', async () => {
-    getConfigValue.mockImplementation(async key => (key === SENTRY_AUTH_TOKEN_KEY ? 'sntrys_secret' : 'my-org'))
+    getConfigValue.mockImplementation(async key =>
+      key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
+    )
 
     expect(await getSentryToken()).toBe('sntrys_secret')
     expect(await getSentryOrg()).toBe('my-org')
@@ -57,7 +59,9 @@ describe('getSentryToken / getSentryOrg', () => {
   })
 
   it('caches each value between calls', async () => {
-    getConfigValue.mockResolvedValue('sntrys_secret')
+    getConfigValue.mockImplementation(async key =>
+      key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
+    )
 
     await getSentryToken()
     await getSentryToken()
@@ -88,7 +92,7 @@ describe('setSentryToken / setSentryOrg', () => {
 
     await setSentryToken('sntrys_secret')
 
-    getConfigValue.mockResolvedValue('sntrys_secret')
+    getConfigValue.mockResolvedValue(encryptSecret('sntrys_secret'))
     expect(await getSentryToken()).toBe('sntrys_secret')
   })
 
@@ -106,11 +110,15 @@ describe('setSentryToken / setSentryOrg', () => {
 
 describe('isSentryConfigured', () => {
   it('is true only when both the auth token and the org are stored', async () => {
-    getConfigValue.mockImplementation(async key => (key === SENTRY_AUTH_TOKEN_KEY ? 'sntrys_secret' : 'my-org'))
+    getConfigValue.mockImplementation(async key =>
+      key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
+    )
     expect(await isSentryConfigured()).toBe(true)
 
     _resetSentrySettingsCacheForTests()
-    getConfigValue.mockImplementation(async key => (key === SENTRY_AUTH_TOKEN_KEY ? 'sntrys_secret' : null))
+    getConfigValue.mockImplementation(async key =>
+      key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : null
+    )
     expect(await isSentryConfigured()).toBe(false)
 
     _resetSentrySettingsCacheForTests()

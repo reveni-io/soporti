@@ -115,15 +115,16 @@ describe('getVapidPublicKey', () => {
     expect(insertConfigValueIfAbsent).toHaveBeenCalledTimes(1)
   })
 
-  it('reads a private key stored in plaintext before encryption without replacing it', async () => {
-    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-    const { x, y } = publicKey.export({ format: 'jwk' })
-    const point = Buffer.concat([Buffer.from([0x04]), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')])
-    getConfigValue.mockResolvedValue(privateKey.export({ format: 'pem', type: 'pkcs8' }))
+  it('replaces a private key stored in plaintext and drops the subscriptions bound to it', async () => {
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+    const stored = privateKey.export({ format: 'pem', type: 'pkcs8' })
+    const replacement = storedKeyPair()
+    getConfigValue.mockResolvedValueOnce(stored).mockResolvedValueOnce(replacement.stored)
 
-    expect(await getVapidPublicKey()).toBe(point.toString('base64url'))
-    expect(insertConfigValueIfAbsent).not.toHaveBeenCalled()
-    expect(deleteConfigValueIfUnchanged).not.toHaveBeenCalled()
+    expect(await getVapidPublicKey()).toBe(replacement.publicKey)
+    expect(deleteConfigValueIfUnchanged).toHaveBeenCalledWith(KEY, stored)
+    expect(deleteAllPushSubscriptions).toHaveBeenCalledTimes(1)
+    expect(insertConfigValueIfAbsent).toHaveBeenCalledWith(KEY, expect.stringMatching(/^v1:/))
   })
 
   it('replaces a key it cannot decrypt and drops the subscriptions bound to it', async () => {

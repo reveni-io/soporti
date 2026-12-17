@@ -4,8 +4,7 @@ const FIRST_SECRET = 'first-jwt-secret-0123456789abcdef'
 const config = { jwt: { secret: FIRST_SECRET } }
 vi.mock('../config.js', () => ({ default: config }))
 
-const { encryptSecret, decryptSecret, encodeStoredSecret, decodeStoredSecret, isEncryptedSecret } =
-  await import('./secret-cipher.js')
+const { encryptSecret, decryptSecret, encodeStoredSecret, decodeStoredSecret } = await import('./secret-cipher.js')
 
 const SECRET = 'GOCSPX-client-secret-value'
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/
@@ -57,15 +56,6 @@ describe('secret-cipher', () => {
 })
 
 describe('stored secret helpers', () => {
-  it('detects the versioned format', () => {
-    expect(isEncryptedSecret(encryptSecret(SECRET))).toBe(true)
-    expect(isEncryptedSecret('v1:')).toBe(true)
-    expect(isEncryptedSecret(SECRET)).toBe(false)
-    expect(isEncryptedSecret('')).toBe(false)
-    expect(isEncryptedSecret(null)).toBe(false)
-    expect(isEncryptedSecret({ token: SECRET })).toBe(false)
-  })
-
   it('encodes only non-empty strings and clears with an empty string', () => {
     const blob = encodeStoredSecret(SECRET)
 
@@ -76,11 +66,22 @@ describe('stored secret helpers', () => {
     expect(encodeStoredSecret(42)).toBe('')
   })
 
-  it('reads plaintext legacy values and decrypts versioned blobs', () => {
-    expect(decodeStoredSecret(SECRET, 'test secret')).toBe(SECRET)
+  it('decrypts versioned blobs and leaves empty or non-string values alone', () => {
     expect(decodeStoredSecret(encryptSecret(SECRET), 'test secret')).toBe(SECRET)
     expect(decodeStoredSecret('', 'test secret')).toBe('')
     expect(decodeStoredSecret(null, 'test secret')).toBeNull()
+    expect(decodeStoredSecret(42, 'test secret')).toBe(42)
+  })
+
+  it('rejects plaintext and logs without the value', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(decodeStoredSecret(SECRET, 'test secret')).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('Failed to decrypt the stored test secret:', expect.any(String))
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(SECRET)
+
+    consoleError.mockRestore()
   })
 
   it('logs and returns null when a stored blob cannot be decrypted', () => {

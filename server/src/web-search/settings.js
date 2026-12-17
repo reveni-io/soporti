@@ -8,7 +8,7 @@ const CACHE_TTL_MS = 60_000
 
 const cache = new Map()
 
-export function apiKeyConfigKey(providerId) {
+function apiKeyConfigKey(providerId) {
   return `${providerId}${API_KEY_SUFFIX}`
 }
 

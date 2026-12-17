@@ -37,6 +37,7 @@ const listGuards = vi.fn()
 vi.mock('../guards/registry.js', async importOriginal => ({ ...(await importOriginal()), listGuards }))
 
 const { JEV_API_KEY_KEY, _resetJevSettingsCacheForTests } = await import('../jev/settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 const { default: adminJevRouter } = await import('./admin-jev.js')
 
 const app = express()
@@ -93,7 +94,7 @@ afterEach(() => {
 describe('GET /api/admin/config/jev', () => {
   it('reports whether a key is saved, without returning it', async () => {
     const none = await request(app).get('/api/admin/config/jev')
-    stored[JEV_API_KEY_KEY] = 'jev-secret'
+    stored[JEV_API_KEY_KEY] = encryptSecret('jev-secret')
     _resetJevSettingsCacheForTests()
     const saved = await request(app).get('/api/admin/config/jev')
 
@@ -123,7 +124,7 @@ describe('PUT /api/admin/config/jev/api-key', () => {
   })
 
   it('removes the key with an empty value', async () => {
-    stored[JEV_API_KEY_KEY] = 'jev-secret'
+    stored[JEV_API_KEY_KEY] = encryptSecret('jev-secret')
 
     const res = await request(app).put('/api/admin/config/jev/api-key').send({ apiKey: '' })
 
@@ -158,7 +159,7 @@ describe('POST /api/admin/config/jev/test', () => {
   })
 
   it('reports the latency of a successful call', async () => {
-    stored[JEV_API_KEY_KEY] = 'jev-secret'
+    stored[JEV_API_KEY_KEY] = encryptSecret('jev-secret')
     listModels.mockResolvedValue([LATEST])
 
     const res = await request(app).post('/api/admin/config/jev/test')
@@ -169,7 +170,7 @@ describe('POST /api/admin/config/jev/test', () => {
   })
 
   it('hides unexpected errors', async () => {
-    stored[JEV_API_KEY_KEY] = 'jev-secret'
+    stored[JEV_API_KEY_KEY] = encryptSecret('jev-secret')
     listModels.mockRejectedValue(new Error('boom'))
 
     const res = await request(app).post('/api/admin/config/jev/test')
