@@ -3,6 +3,7 @@ import { anthropic as anthropicTools, createAnthropic } from '@ai-sdk/anthropic'
 import { aiSdkToolSearchTool, aisdk } from '@openai/agents-extensions/ai-sdk'
 import { getAnthropicApiKey, getAnthropicModel } from './settings.js'
 import { retrySettings } from './retry.js'
+import { withEmptyReplyGuard } from './empty-reply.js'
 import { WRITE_TOOL_NAMES } from '../agent/sources.js'
 
 export const id = 'anthropic'
@@ -47,7 +48,7 @@ export async function buildModel({ modelId: override = null } = {}) {
     throw new Error('Anthropic model not configured. Set it in the admin panel (LLM section).')
   }
 
-  return { modelId, model: aisdk(forAnthropic(createAnthropic({ apiKey: key })(modelId))) }
+  return { modelId, model: withEmptyReplyGuard(aisdk(forAnthropic(createAnthropic({ apiKey: key })(modelId)))) }
 }
 
 function toAnthropicToolContentPart(part) {
