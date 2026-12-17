@@ -137,6 +137,20 @@ describe('isGmailConfigured', () => {
     expect(getGoogleConnection).not.toHaveBeenCalled()
   })
 
+  it('accepts a refresh token stored in plaintext before encryption', async () => {
+    getGoogleConnection.mockResolvedValue({ ...storedRow(), refreshToken: REFRESH_TOKEN })
+
+    expect(await isGmailConfigured(7)).toBe(true)
+  })
+
+  it('treats an empty refresh token as not connected without logging', async () => {
+    getGoogleConnection.mockResolvedValue({ ...storedRow(), refreshToken: '' })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await isGmailConfigured(7)).toBe(false)
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
   it('treats a blob it cannot decrypt as not connected and logs one line without the blob', async () => {
     const row = { ...storedRow(), refreshToken: 'v1:AAAA:BBBB:CCCC' }
     getGoogleConnection.mockResolvedValue(row)

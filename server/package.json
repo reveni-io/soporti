@@ -20,7 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "secrets:encrypt": "node src/auth/encrypt-stored-secrets.js"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "~3.0.103",

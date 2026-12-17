@@ -19,6 +19,7 @@ const {
   SENTRY_ORG_KEY,
   _resetSentrySettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -47,6 +48,14 @@ describe('getSentryToken / getSentryOrg', () => {
     expect(await getSentryOrg()).toBeNull()
   })
 
+  it('decrypts a token stored encrypted', async () => {
+    getConfigValue.mockImplementation(async key => {
+      return key === SENTRY_AUTH_TOKEN_KEY ? encryptSecret('sntrys_secret') : 'my-org'
+    })
+
+    expect(await getSentryToken()).toBe('sntrys_secret')
+  })
+
   it('caches each value between calls', async () => {
     getConfigValue.mockResolvedValue('sntrys_secret')
 
@@ -62,7 +71,7 @@ describe('getSentryToken / getSentryOrg', () => {
 describe('setSentryToken / setSentryOrg', () => {
   it('stores the values', async () => {
     await setSentryToken('sntrys_secret')
-    expect(setConfigValue).toHaveBeenCalledWith(SENTRY_AUTH_TOKEN_KEY, 'sntrys_secret')
+    expect(setConfigValue).toHaveBeenCalledWith(SENTRY_AUTH_TOKEN_KEY, expect.stringMatching(/^v1:/))
 
     await setSentryOrg('my-org')
     expect(setConfigValue).toHaveBeenCalledWith(SENTRY_ORG_KEY, 'my-org')

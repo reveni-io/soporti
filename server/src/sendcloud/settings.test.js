@@ -19,6 +19,7 @@ const {
   isSendcloudConfigured,
   _resetSendcloudSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const CREATED_AT = new Date('2026-10-01T10:00:00Z')
 const STORED = {
@@ -52,6 +53,23 @@ describe('getSendcloudAccounts', () => {
     await getSendcloudAccounts()
 
     expect(listSendcloudAccounts).toHaveBeenCalledTimes(2)
+  })
+
+  it('decrypts the secret key stored encrypted', async () => {
+    listSendcloudAccounts.mockResolvedValue([{ ...STORED, secretKey: encryptSecret('secret-key-456') }])
+
+    expect(await getSendcloudAccounts()).toEqual([STORED])
+  })
+
+  it('logs and blanks a secret key that cannot be decrypted', async () => {
+    listSendcloudAccounts.mockResolvedValue([{ ...STORED, secretKey: 'v1:broken:blob:here' }])
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await getSendcloudAccounts()).toEqual([{ ...STORED, secretKey: '' }])
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('v1:broken')
+
+    consoleError.mockRestore()
   })
 })
 
@@ -95,7 +113,10 @@ describe('addSendcloudAccount', () => {
 
     expect(created).toEqual({ id: 2, name: 'Acme US', createdAt: CREATED_AT })
     expect(createSendcloudAccount).toHaveBeenCalledTimes(1)
-    expect(createSendcloudAccount).toHaveBeenCalledWith(ACCOUNT)
+    expect(createSendcloudAccount).toHaveBeenCalledWith({
+      ...ACCOUNT,
+      secretKey: expect.stringMatching(/^v1:/),
+    })
     expect(listSendcloudAccounts).toHaveBeenCalledTimes(2)
   })
 

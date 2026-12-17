@@ -12,6 +12,7 @@ const {
   GOOGLE_DRIVE_CREDENTIALS_KEY,
   _resetDriveSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const VALID = { type: 'service_account', client_email: 'sa@proj.iam.gserviceaccount.com', private_key: 'PRIVATE' }
 const VALID_JSON = JSON.stringify(VALID)
@@ -48,6 +49,15 @@ describe('parseDriveCredentials', () => {
     )
   })
 
+  it.each([
+    { client_email: 42, private_key: 'PRIVATE' },
+    { client_email: 'x', private_key: { nested: true } },
+  ])('throws when client_email or private_key is not a string: %j', credentials => {
+    expect(() => parseDriveCredentials(JSON.stringify(credentials))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_DRIVE_CREDENTIALS' })
+    )
+  })
+
   it('throws on empty input', () => {
     expect(() => parseDriveCredentials('')).toThrowError(expect.objectContaining({ code: 'INVALID_DRIVE_CREDENTIALS' }))
   })
@@ -79,6 +89,23 @@ describe('getDriveCredentials', () => {
     expect(await getDriveCredentials()).toBeNull()
   })
 
+  it('decrypts the private key stored encrypted', async () => {
+    getConfigValue.mockResolvedValue({ ...VALID, private_key: encryptSecret('PRIVATE') })
+
+    expect(await getDriveCredentials()).toEqual(VALID)
+  })
+
+  it('logs and returns null when the private key cannot be decrypted', async () => {
+    getConfigValue.mockResolvedValue({ ...VALID, private_key: 'v1:broken:blob:here' })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await getDriveCredentials()).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('v1:broken')
+
+    consoleError.mockRestore()
+  })
+
   it('caches the value between calls', async () => {
     getConfigValue.mockResolvedValue(VALID)
 
@@ -90,11 +117,14 @@ describe('getDriveCredentials', () => {
 })
 
 describe('setDriveCredentials', () => {
-  it('parses JSON, stores the object and returns it', async () => {
+  it('parses JSON, stores the private key encrypted and returns the credentials', async () => {
     const result = await setDriveCredentials(VALID_JSON)
 
     expect(result).toEqual(VALID)
-    expect(setConfigValue).toHaveBeenCalledWith(GOOGLE_DRIVE_CREDENTIALS_KEY, VALID)
+    const stored = setConfigValue.mock.calls[0][1]
+    expect(stored.client_email).toBe(VALID.client_email)
+    expect(stored.private_key).toMatch(/^v1:/)
+    expect(stored.private_key).not.toContain('PRIVATE')
   })
 
   it('parses a base64 blob too', async () => {

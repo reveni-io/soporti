@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const JEV_API_KEY_KEY = 'jev_api_key'
 
@@ -9,14 +10,15 @@ async function getCachedValue(key) {
   const entry = cache.get(key)
   if (entry && entry.expiresAt > Date.now()) return entry.value
 
-  const value = await getConfigValue(key)
+  const stored = await getConfigValue(key)
+  const value = decodeStoredSecret(stored, key)
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
 
   return value
 }
 
 async function saveValue(key, value) {
-  await setConfigValue(key, value)
+  await setConfigValue(key, encodeStoredSecret(value))
   cache.delete(key)
 }
 

@@ -72,7 +72,10 @@ describe('POST /api/admin/config/sendcloud/accounts', () => {
     expect(res.status).toBe(201)
     expect(res.body).toEqual({ account: { id: 2, name: 'Acme US', createdAt: CREATED_AT } })
     expect(createSendcloudAccount).toHaveBeenCalledTimes(1)
-    expect(createSendcloudAccount).toHaveBeenCalledWith(BODY)
+    expect(createSendcloudAccount).toHaveBeenCalledWith({
+      ...BODY,
+      secretKey: expect.stringMatching(/^v1:/),
+    })
   })
 
   it.each([

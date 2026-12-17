@@ -17,6 +17,7 @@ const {
   LANGFUSE_METADATA_ONLY_KEY,
   _resetLangfuseSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const STORED = {
   [LANGFUSE_PUBLIC_KEY_KEY]: 'pk-lf-1',
@@ -45,6 +46,20 @@ describe('getLangfuseConfig', () => {
     getConfigValue.mockImplementation(async key => (key === LANGFUSE_METADATA_ONLY_KEY ? null : ''))
 
     expect(await getLangfuseConfig()).toEqual({ publicKey: null, secretKey: null, host: null, metadataOnly: false })
+  })
+
+  it('decrypts the secret key stored encrypted', async () => {
+    getConfigValue.mockImplementation(async key => {
+      if (key === LANGFUSE_SECRET_KEY_KEY) return encryptSecret('sk-lf-1')
+      return STORED[key] ?? null
+    })
+
+    expect(await getLangfuseConfig()).toEqual({
+      publicKey: 'pk-lf-1',
+      secretKey: 'sk-lf-1',
+      host: 'https://cloud.langfuse.com',
+      metadataOnly: true,
+    })
   })
 
   it('reads the database once per cache window and again once it expires', async () => {
@@ -88,16 +103,16 @@ describe('getLangfuseConfig', () => {
 describe('setters', () => {
   it.each([
     { setter: setLangfusePublicKey, key: LANGFUSE_PUBLIC_KEY_KEY, value: 'pk-lf-2' },
-    { setter: setLangfuseSecretKey, key: LANGFUSE_SECRET_KEY_KEY, value: 'sk-lf-2' },
+    { setter: setLangfuseSecretKey, key: LANGFUSE_SECRET_KEY_KEY, value: 'sk-lf-2', encrypted: true },
     { setter: setLangfuseHost, key: LANGFUSE_HOST_KEY, value: 'https://langfuse.internal' },
     { setter: setLangfuseMetadataOnly, key: LANGFUSE_METADATA_ONLY_KEY, value: false },
-  ])('stores $key and invalidates the cache', async ({ setter, key, value }) => {
+  ])('stores $key and invalidates the cache', async ({ setter, key, value, encrypted = false }) => {
     await getLangfuseConfig()
 
     await setter(value)
     await getLangfuseConfig()
 
-    expect(setConfigValue).toHaveBeenCalledWith(key, value)
+    expect(setConfigValue).toHaveBeenCalledWith(key, encrypted ? expect.stringMatching(/^v1:/) : value)
     expect(getConfigValue).toHaveBeenCalledTimes(8)
   })
 })

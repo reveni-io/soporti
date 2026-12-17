@@ -12,7 +12,7 @@ import {
   GMAIL_READONLY_SCOPE,
   GOOGLE_WORKSPACE_SCOPES,
 } from '../constants.js'
-import { decryptSecret, encryptSecret } from '../auth/secret-cipher.js'
+import { decryptSecret, encodeStoredSecret, isEncryptedSecret } from '../auth/secret-cipher.js'
 import { isImpersonating } from '../auth/impersonation.js'
 
 const CACHE_TTL_MS = 60_000
@@ -39,9 +39,12 @@ function parseStoredConnection(userId, row) {
   if (!row) return null
 
   try {
+    const refreshToken = isEncryptedSecret(row.refreshToken) ? decryptSecret(row.refreshToken) : row.refreshToken
+    if (!refreshToken) return null
+
     return {
       email: row.email,
-      refreshToken: decryptSecret(row.refreshToken),
+      refreshToken,
       scopes: row.scopes.split(SCOPE_SEPARATOR).filter(Boolean),
     }
   } catch (err) {
@@ -175,7 +178,7 @@ export async function describeGoogleConnection(userId) {
 export async function saveGoogleConnection(userId, { email, refreshToken, scopes, accessToken, expiresAt }) {
   await upsertGoogleConnection(userId, {
     email,
-    refreshToken: encryptSecret(refreshToken),
+    refreshToken: encodeStoredSecret(refreshToken),
     scopes: scopes.join(SCOPE_SEPARATOR),
   })
   clearCaches(userId)

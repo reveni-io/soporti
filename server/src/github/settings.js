@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const GITHUB_TOKEN_KEY = 'github_token'
 export const GITHUB_WEBHOOK_SECRET_KEY = 'github_webhook_secret'
@@ -6,6 +7,7 @@ export const REPO_CATALOG_KEY = 'repo_catalog'
 export const GITHUB_WRITES_KEY = 'github_writes_enabled'
 
 const CACHE_TTL_MS = 60_000
+const SECRET_KEYS = new Set([GITHUB_TOKEN_KEY, GITHUB_WEBHOOK_SECRET_KEY])
 const cache = new Map()
 
 async function getCachedValue(key) {
@@ -13,7 +15,8 @@ async function getCachedValue(key) {
   if (hit && hit.expiresAt > Date.now()) {
     return hit.value
   }
-  const value = await getConfigValue(key)
+  const stored = await getConfigValue(key)
+  const value = SECRET_KEYS.has(key) ? decodeStoredSecret(stored, key) : stored
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -24,7 +27,7 @@ export async function getGithubToken() {
 }
 
 export async function setGithubToken(token) {
-  await setConfigValue(GITHUB_TOKEN_KEY, token)
+  await setConfigValue(GITHUB_TOKEN_KEY, encodeStoredSecret(token))
   cache.delete(GITHUB_TOKEN_KEY)
 }
 
@@ -34,7 +37,7 @@ export async function getWebhookSecret() {
 }
 
 export async function setWebhookSecret(secret) {
-  await setConfigValue(GITHUB_WEBHOOK_SECRET_KEY, secret)
+  await setConfigValue(GITHUB_WEBHOOK_SECRET_KEY, encodeStoredSecret(secret))
   cache.delete(GITHUB_WEBHOOK_SECRET_KEY)
 }
 

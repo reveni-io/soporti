@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const HELPJUICE_API_KEY_KEY = 'helpjuice_api_key'
 export const HELPJUICE_ACCOUNT_KEY = 'helpjuice_account'
@@ -12,7 +13,8 @@ async function getCachedValue(key) {
     return entry.value
   }
   const stored = await getConfigValue(key)
-  const value = typeof stored === 'string' && stored.length > 0 ? stored : null
+  const plain = key === HELPJUICE_API_KEY_KEY ? decodeStoredSecret(stored, key) : stored
+  const value = typeof plain === 'string' && plain.length > 0 ? plain : null
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
@@ -22,7 +24,7 @@ export async function getHelpjuiceApiKey() {
 }
 
 export async function setHelpjuiceApiKey(apiKey) {
-  await setConfigValue(HELPJUICE_API_KEY_KEY, apiKey)
+  await setConfigValue(HELPJUICE_API_KEY_KEY, encodeStoredSecret(apiKey))
   cache.delete(HELPJUICE_API_KEY_KEY)
 }
 

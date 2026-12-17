@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const GOOGLE_DRIVE_CREDENTIALS_KEY = 'google_drive_credentials'
 
@@ -33,7 +34,12 @@ export function parseDriveCredentials(input) {
     err.code = 'INVALID_DRIVE_CREDENTIALS'
     throw err
   }
-  if (!json.client_email || !json.private_key) {
+  if (
+    typeof json.client_email !== 'string' ||
+    json.client_email.length === 0 ||
+    typeof json.private_key !== 'string' ||
+    json.private_key.length === 0
+  ) {
     const err = new Error('The credential is missing "client_email" or "private_key".')
     err.code = 'INVALID_DRIVE_CREDENTIALS'
     throw err
@@ -41,12 +47,22 @@ export function parseDriveCredentials(input) {
   return json
 }
 
+function decodeStoredCredentials(stored) {
+  if (!stored || typeof stored !== 'object') return null
+  if (typeof stored.client_email !== 'string' || stored.client_email.length === 0) return null
+  if (typeof stored.private_key !== 'string' || stored.private_key.length === 0) return null
+
+  const privateKey = decodeStoredSecret(stored.private_key, GOOGLE_DRIVE_CREDENTIALS_KEY)
+
+  return privateKey ? { ...stored, private_key: privateKey } : null
+}
+
 export async function getDriveCredentials() {
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value
   }
   const stored = await getConfigValue(GOOGLE_DRIVE_CREDENTIALS_KEY)
-  const value = stored && typeof stored === 'object' && stored.client_email && stored.private_key ? stored : null
+  const value = decodeStoredCredentials(stored)
   cached = { value, expiresAt: Date.now() + CACHE_TTL_MS }
   return value
 }
@@ -60,7 +76,8 @@ export async function setDriveCredentials(input) {
   }
 
   const creds = parseDriveCredentials(input)
-  await setConfigValue(GOOGLE_DRIVE_CREDENTIALS_KEY, creds)
+  const stored = { ...creds, private_key: encodeStoredSecret(creds.private_key) }
+  await setConfigValue(GOOGLE_DRIVE_CREDENTIALS_KEY, stored)
   cached = null
   console.log(`[google-drive] credential saved; service account: ${creds.client_email}`)
   return creds

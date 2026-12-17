@@ -20,6 +20,7 @@ const {
   GITHUB_WRITES_KEY,
   _resetSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 beforeEach(() => {
   getConfigValue.mockReset()
@@ -44,6 +45,12 @@ describe('getGithubToken', () => {
     expect(await getGithubToken()).toBeNull()
   })
 
+  it('decrypts a token stored encrypted', async () => {
+    getConfigValue.mockResolvedValue(encryptSecret('ghp_stored'))
+
+    expect(await getGithubToken()).toBe('ghp_stored')
+  })
+
   it('caches the value between reads', async () => {
     getConfigValue.mockResolvedValue('ghp_stored')
 
@@ -61,7 +68,7 @@ describe('getGithubToken', () => {
     await setGithubToken('ghp_new')
 
     expect(await getGithubToken()).toBe('ghp_new')
-    expect(setConfigValue).toHaveBeenCalledWith(GITHUB_TOKEN_KEY, 'ghp_new')
+    expect(setConfigValue).toHaveBeenCalledWith(GITHUB_TOKEN_KEY, expect.stringMatching(/^v1:/))
   })
 })
 
@@ -84,7 +91,7 @@ describe('webhook secret', () => {
     await setWebhookSecret('new-secret')
 
     expect(await getWebhookSecret()).toBe('new-secret')
-    expect(setConfigValue).toHaveBeenCalledWith(GITHUB_WEBHOOK_SECRET_KEY, 'new-secret')
+    expect(setConfigValue).toHaveBeenCalledWith(GITHUB_WEBHOOK_SECRET_KEY, expect.stringMatching(/^v1:/))
   })
 })
 

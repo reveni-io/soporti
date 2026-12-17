@@ -31,6 +31,7 @@ const {
   DEFAULT_MAX_ROWS,
   _resetPostgresSettingsCacheForTests,
 } = await import('./settings.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 
 const CREATED_AT = new Date('2026-10-01T10:00:00Z')
 const PRODUCTION = { id: 1, name: 'production', connectionString: 'postgresql://u:p@host/prod', createdAt: CREATED_AT }
@@ -109,6 +110,25 @@ describe('getPostgresConnections', () => {
     expect(listPostgresConnections).toHaveBeenCalledTimes(1)
   })
 
+  it('decrypts connection strings stored encrypted', async () => {
+    listPostgresConnections.mockResolvedValue([
+      { ...PRODUCTION, connectionString: encryptSecret('postgresql://u:p@host/prod') },
+    ])
+
+    expect(await getPostgresConnections()).toEqual([PRODUCTION])
+  })
+
+  it('logs and blanks a connection string that cannot be decrypted', async () => {
+    listPostgresConnections.mockResolvedValue([{ ...PRODUCTION, connectionString: 'v1:broken:blob:here' }])
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await getPostgresConnections()).toEqual([{ ...PRODUCTION, connectionString: '' }])
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('v1:broken')
+
+    consoleError.mockRestore()
+  })
+
   it('reloads after an add, an edit and a remove', async () => {
     createPostgresConnection.mockResolvedValue({ id: 3, name: 'replica', createdAt: CREATED_AT })
     updatePostgresConnection.mockResolvedValue({ id: 1, name: 'prod', createdAt: CREATED_AT })
@@ -142,7 +162,7 @@ describe('addPostgresConnection', () => {
     expect(createPostgresConnection).toHaveBeenCalledTimes(1)
     expect(createPostgresConnection).toHaveBeenCalledWith({
       name: 'replica',
-      connectionString: 'postgresql://host/replica',
+      connectionString: expect.stringMatching(/^v1:/),
     })
   })
 
@@ -186,6 +206,9 @@ describe('editPostgresConnection', () => {
 
     expect(await editPostgresConnection(9, { connectionString: 'postgresql://host/new' })).toBeNull()
     expect(listPostgresConnections).not.toHaveBeenCalled()
+    expect(updatePostgresConnection).toHaveBeenCalledWith(9, {
+      connectionString: expect.stringMatching(/^v1:/),
+    })
   })
 })
 

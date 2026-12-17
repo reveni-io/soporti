@@ -1,4 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
+import { decodeStoredSecret, encodeStoredSecret } from '../auth/secret-cipher.js'
 
 export const SLACK_BOT_TOKEN_KEY = 'slack_bot_token'
 export const SLACK_APP_TOKEN_KEY = 'slack_app_token'
@@ -13,13 +14,14 @@ async function getCachedValue(key) {
     return hit.value
   }
   const stored = await getConfigValue(key)
-  const value = typeof stored === 'string' && stored.length > 0 ? stored : null
+  const decoded = decodeStoredSecret(stored, key)
+  const value = typeof decoded === 'string' && decoded.length > 0 ? decoded : null
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
   return value
 }
 
 async function setValue(key, value) {
-  await setConfigValue(key, value)
+  await setConfigValue(key, encodeStoredSecret(value))
   cache.delete(key)
 }
 

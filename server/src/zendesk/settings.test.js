@@ -13,6 +13,7 @@ vi.mock('../db/zendesk-connections.js', () => ({
 
 const settings = await import('./settings.js')
 const { runAsImpersonation } = await import('../auth/impersonation.js')
+const { encryptSecret } = await import('../auth/secret-cipher.js')
 const {
   INVALID_ZENDESK_CONNECTION,
   describeZendeskConnection,
@@ -68,6 +69,12 @@ describe('getZendeskConnection', () => {
     expect(getZendeskConnection).toHaveBeenCalledTimes(1)
   })
 
+  it('decrypts the API token stored encrypted', async () => {
+    getZendeskConnection.mockResolvedValue({ ...CONNECTION, apiToken: encryptSecret(API_TOKEN) })
+
+    expect(await settings.getZendeskConnection(7)).toEqual(CONNECTION)
+  })
+
   it('caches per user without leaking one connection to another user', async () => {
     getZendeskConnection.mockImplementation(async userId => (userId === 7 ? CONNECTION : null))
 
@@ -81,8 +88,8 @@ describe('getZendeskConnection', () => {
 })
 
 describe('connectZendesk', () => {
-  it('stores the trimmed credentials and returns the saved connection', async () => {
-    saveZendeskCredentials.mockResolvedValue(CONNECTION)
+  it('stores the trimmed credentials encrypted and returns the saved connection decrypted', async () => {
+    saveZendeskCredentials.mockResolvedValue({ ...CONNECTION, apiToken: encryptSecret(API_TOKEN) })
 
     const connection = await connectZendesk(7, {
       subdomain: ' acme ',
@@ -91,7 +98,10 @@ describe('connectZendesk', () => {
     })
 
     expect(saveZendeskCredentials).toHaveBeenCalledTimes(1)
-    expect(saveZendeskCredentials).toHaveBeenCalledWith(7, CREDENTIALS)
+    expect(saveZendeskCredentials).toHaveBeenCalledWith(7, {
+      ...CREDENTIALS,
+      apiToken: expect.stringMatching(/^v1:/),
+    })
     expect(connection).toEqual(CONNECTION)
   })
 
@@ -99,8 +109,9 @@ describe('connectZendesk', () => {
     await connectZendesk(7, { ...CREDENTIALS, subdomain: 'Acme.zendesk.com' })
     await connectZendesk(7, { ...CREDENTIALS, subdomain: 'https://acme.zendesk.com/agent' })
 
-    expect(saveZendeskCredentials).toHaveBeenNthCalledWith(1, 7, CREDENTIALS)
-    expect(saveZendeskCredentials).toHaveBeenNthCalledWith(2, 7, CREDENTIALS)
+    const encryptedCredentials = { ...CREDENTIALS, apiToken: expect.stringMatching(/^v1:/) }
+    expect(saveZendeskCredentials).toHaveBeenNthCalledWith(1, 7, encryptedCredentials)
+    expect(saveZendeskCredentials).toHaveBeenNthCalledWith(2, 7, encryptedCredentials)
   })
 
   it('forgets the cached connection so the next read sees the new one', async () => {

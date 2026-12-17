@@ -714,6 +714,18 @@ describe('several connections', () => {
     expect(mockQuery).not.toHaveBeenCalled()
   })
 
+  it('refuses a connection whose secret is missing instead of opening a pool', async () => {
+    getPostgresConnections.mockResolvedValue([{ id: 1, name: 'production', connectionString: '' }])
+
+    const failure = await listSchemas(null).catch(err => err)
+
+    expect(failure).toBeInstanceOf(UnknownDatabaseError)
+    expect(failure.message).toBe(
+      'That database connection has no saved credentials. Save its connection string again in /admin.'
+    )
+    expect(createdPools).toHaveLength(0)
+  })
+
   it('ends every pool on shutdown', async () => {
     await listSchemas('production')
     await listSchemas('billing')

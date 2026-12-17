@@ -88,7 +88,7 @@ Environment variables read by the compose file (all from `.env` or the shell):
 
 | Variable | Required | Description |
 |---|---|---|
-| `JWT_SECRET` | **Yes** | Session signing secret, e.g. `openssl rand -hex 32` |
+| `JWT_SECRET` | **Yes** | Session signing secret and the key material for stored credential encryption, e.g. `openssl rand -hex 32`. Changing it makes saved credentials unreadable until they are entered again |
 | `POSTGRES_PASSWORD` | No | Internal Postgres password (default `soporti`; the DB is not exposed to the host) |
 | `APP_PORT` | No | Host port the app is served on (default `8080`) |
 | `VITE_GOOGLE_CLIENT_ID` | No | Only if you enable Google sign-in — baked into the client at build time, must match the client id saved in `/admin` → Authentication |
@@ -447,6 +447,14 @@ To avoid diagnosing the whole historical backlog on first activation, archived t
 - **Migrations** run automatically on server boot; no separate deploy step.
 - **Rotating credentials** (the LLM provider key, GitHub token, Slack tokens, query DB
   connection) takes effect without a restart — they are re-read from the DB.
+- **Stored credentials** are encrypted at rest with a key derived from `JWT_SECRET`,
+  so changing `JWT_SECRET` makes them unreadable until they are entered again.
+  After upgrading from a version that stored them in plain text, run
+  `npm run secrets:encrypt --prefix server` once with the same `.env` (it is safe to
+  run again; reads accept the old plain-text rows until then). A rollback to a build
+  from before this change cannot read credentials saved since the upgrade, because
+  they are stored as `v1:` ciphertext; every credential saved in `/admin` or in the
+  per-user settings must be entered again after the rollback.
 - **Rate limiting** is in-memory and per-instance; running several server
   replicas multiplies the effective limits and breaks the review queue's
   in-memory dedup. Run a single server instance unless you know what you are
