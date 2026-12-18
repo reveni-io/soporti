@@ -25,6 +25,7 @@ const { getAuthMethods } = await import('../auth/auth-methods.js')
 const { getAllowedDomains } = await import('../auth/allowed-domains.js')
 const { getGoogleClientId } = await import('../auth/google-settings.js')
 const { createSession, createImpersonationSession, getSessionUser, requireAuth } = await import('../middleware/auth.js')
+const { setupSecurity } = await import('../middleware/security.js')
 const router = (await import('./passkeys.js')).default
 
 const ORIGIN = 'https://soporti.test'
@@ -39,10 +40,7 @@ const USER = passkeyAccountFixture
 const ADMIN = { id: 1, email: 'admin@example.org', name: 'Admin', role: 'admin' }
 const FAILED_LOGIN = { error: 'Could not verify the passkey. Please try again.' }
 
-const app = express()
-app.use(express.json())
-app.use(requireAuth)
-app.use(BASE, router)
+let app
 
 function post(path) {
   return request(app).post(path).set('Origin', ORIGIN)
@@ -54,6 +52,12 @@ function session(user = USER) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  app = express()
+  setupSecurity(app)
+  app.use(express.json())
+  app.use(requireAuth)
+  app.use(BASE, router)
+
   getAuthMethods.mockResolvedValue({ passkey: true, google: false, password: true })
   keys.getPasskeyAccount.mockResolvedValue({ ...USER, hasPassword: true })
   keys.listCredentialIds.mockResolvedValue([])
@@ -225,6 +229,17 @@ describe('passkey registration', () => {
 })
 
 describe('passkey sign-in', () => {
+  it('limits challenges and verification attempts independently', async () => {
+    for (let i = 0; i < 10; i++) {
+      expect((await post(LOGIN_OPTIONS)).status).toBe(200)
+      expect((await post(LOGIN_VERIFY).send({})).status).toBe(401)
+    }
+
+    expect((await post(LOGIN_OPTIONS)).status).toBe(429)
+    expect((await post(LOGIN_VERIFY).send({})).status).toBe(429)
+    expect(keys.saveChallenge).toHaveBeenCalledTimes(10)
+  })
+
   it('uses an anonymous one-time challenge to sign in the owner and rejects a replay', async () => {
     const options = await post(LOGIN_OPTIONS).send({ email: ADMIN.email })
     expect(options.status).toBe(200)

@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { createPublicKey, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   assertionFixture,
@@ -119,13 +119,16 @@ describe('parseRegistration', () => {
     expect(parseRegistration(credential, ORIGIN)).toBeNull()
   })
 
-  it('rejects an undersized RSA modulus', () => {
-    const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 1024 })
-    const credential = registrationFixture()
-    credential.response.publicKeyAlgorithm = -257
-    credential.response.publicKey = publicKey.export({ type: 'spki', format: 'der' }).toString('base64url')
+  it('rejects an RSA public key one bit below the minimum modulus length', () => {
+    const modulus = Buffer.alloc(256, 0xff)
+    modulus[0] = 0x7f
+    const publicKey = createPublicKey({
+      format: 'jwk',
+      key: { kty: 'RSA', n: modulus.toString('base64url'), e: 'AQAB' },
+    })
 
-    expect(parseRegistration(credential, ORIGIN)).toBeNull()
+    expect(publicKey.asymmetricKeyDetails.modulusLength).toBe(2047)
+    expect(parseRegistration(registrationFixture({ publicKey }), ORIGIN)).toBeNull()
   })
 })
 
