@@ -39,11 +39,9 @@ export async function loadStandards({ repoFullName, rootPath, files }, { logger 
     .filter(isScoped)
     .map(docPath => ({ path: docPath, modified: changedPaths.has(docPath), content: null }))
 
-  const documents = await Promise.all(
-    selected.map(docPath => readStandard({ repoFullName, rootPath, docPath, changedPaths }, logger))
-  )
-  const withLinked = await addLinkedStandards(documents, repoFullName, logger)
-  const sources = [...withLinked, ...deferred]
+  const read = docPath => readStandard({ repoFullName, rootPath, docPath, changedPaths }, logger)
+  const documents = await Promise.all(selected.map(read))
+  const sources = await addLinkedStandards([...documents, ...deferred], { repoFullName, read, logger })
   const standards = fitStandards(sources)
   if (standards.documents.length < sources.length) standards.byDirectory = indexStandards(sources)
   if (failedSearches.length) standards.failedSearches = failedSearches
@@ -161,14 +159,14 @@ async function readStandard({ repoFullName, rootPath, docPath, changedPaths }, l
       ? await getFileContentsAt(rootPath, docPath, { limit: MAX_FILE_LINES })
       : await getFileContents(repoFullName, docPath, { limit: MAX_FILE_LINES })
     const content = page.content.slice(0, MAX_STANDARDS_DOCUMENT_CHARS)
-    const cut = content.length < page.content.length
+    const isCut = content.length < page.content.length
 
     return {
       path: docPath,
       modified,
       content,
-      truncated: page.truncated || cut,
-      nextOffset: cut ? content.split('\n').length - 1 : page.nextOffset,
+      truncated: page.truncated || isCut,
+      nextOffset: isCut ? content.split('\n').length - 1 : page.nextOffset,
     }
   } catch (err) {
     logger.warn(`[review] Could not read the standards document ${docPath} of ${repoFullName} (${err.message})`)
@@ -176,14 +174,17 @@ async function readStandard({ repoFullName, rootPath, docPath, changedPaths }, l
   }
 }
 
-async function addLinkedStandards(documents, repoFullName, logger) {
+async function addLinkedStandards(documents, { repoFullName, read, logger }) {
   const owner = repoOwner(repoFullName)
   const selected = new Map()
   const keysByPath = new Map()
 
   for (const document of documents.filter(canFollowLinks)) {
+    const source = document.content === null ? await read(document.path) : document
+    if (!source.content) continue
+
     const keys = new Set()
-    for (const link of parseLinks(document, owner)) {
+    for (const link of parseLinks(source, owner)) {
       if (!selected.has(link.key) && selected.size < MAX_LINKED_STANDARDS) selected.set(link.key, link)
       if (selected.has(link.key)) keys.add(link.key)
     }
@@ -205,9 +206,7 @@ async function addLinkedStandards(documents, repoFullName, logger) {
 }
 
 function canFollowLinks(document) {
-  if (document.content === null || document.modified) return false
-
-  return path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
+  return !document.modified && path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
 }
 
 function parseLinks(document, owner) {

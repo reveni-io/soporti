@@ -176,6 +176,32 @@ describe('loadStandards', () => {
     )
   })
 
+  it('follows a deferred REVIEW.md link for its own directory while keeping modified guides untrusted', async () => {
+    const folders = Array.from({ length: 32 }, (_, index) => `area-${String(index).padStart(2, '0')}`)
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': folders.map(dir => `${dir}/REVIEW.md`) }))
+    const files = changed(...folders.map(dir => `${dir}/total.js`), 'area-31/REVIEW.md')
+    mockGetFileContentsAt.mockImplementation(async (_root, docPath) => {
+      if (docPath === 'area-30/REVIEW.md') return page('https://github.com/acme-io/guides/blob/main/totals.md')
+      if (docPath === 'area-31/REVIEW.md') return page('https://github.com/acme-io/private/blob/main/keys.md')
+      return page('Local rules.')
+    })
+    mockGetFileText.mockResolvedValue('Round all totals.')
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files },
+      { logger: silentLogger }
+    )
+
+    expect(mockGetFileText).toHaveBeenCalledTimes(1)
+    expect(mockGetFileText).toHaveBeenCalledWith('acme-io/guides', 'totals.md', 'main')
+    const applicable = standardsForFile(standards, 'area-30/total.js')
+    expect(applicable.documents).toMatchObject([
+      { path: 'acme-io/guides/totals.md', linkedFrom: 'area-30/REVIEW.md', content: 'Round all totals.' },
+    ])
+    expect(applicable.notInlined).toEqual([{ path: 'area-30/REVIEW.md', modified: false }])
+    expect(standardsForFile(standards, 'area-31/total.js').documents).toEqual([])
+  })
+
   it('reads from the default-branch clone when there is no checkout', async () => {
     mockFindFilePaths.mockImplementation(async (_repo, pattern) => (pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : []))
     mockGetFileContents.mockResolvedValue(page('No comments.'))

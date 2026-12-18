@@ -198,6 +198,8 @@ function trackPages() {
   const servedLines = new Map()
 
   return function hasServedAll(page, start = 0) {
+    if (page.cutLineChars) return false
+
     const served = servedLines.get(page.path) ?? new Set()
     for (let line = Math.max(start, page.offset); line < page.offset + page.lineCount; line++) served.add(line)
 
@@ -217,8 +219,7 @@ function trackStandards(standards) {
   }
 
   function onFilePage(page) {
-    if (!pending.has(page.path) || page.cutLineChars) return
-    if (hasServedAll(page, pending.get(page.path))) pending.delete(page.path)
+    if (pending.has(page.path) && hasServedAll(page, pending.get(page.path))) pending.delete(page.path)
   }
 
   return { pending, onFilePage }

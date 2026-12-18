@@ -833,7 +833,7 @@ describe('buildDiffTools', () => {
     expect(diffTools.reviewedPaths).toEqual(new Set(['src/big.js']))
   })
 
-  it('serves a diff of multi-megabyte minified lines a capped page at a time, whatever the limit', async () => {
+  it('caps oversized diff lines and never marks their file as fully read after the last page', async () => {
     const minified = `{"data":{"__schema":${'x'.repeat(2_000_000)}}}`
     mockGitDiffAt.mockResolvedValue(`@@ -0,0 +1,2 @@\n+${minified}\n+${minified}`)
     const diffTools = buildDiffTools({
@@ -852,7 +852,7 @@ describe('buildDiffTools', () => {
     expect(pages[1].content.startsWith('1 +{"data":{"__schema":xxx')).toBe(true)
     expect(pages[1].content.endsWith(' … [line cut: 2,000,025 characters]')).toBe(true)
     expect(pages[1].hint).toMatch(/^Line 2 is 2,000,025 characters long/)
-    expect(diffTools.reviewedPaths).toEqual(new Set(['tests/shopify_schema.json']))
+    expect(diffTools.reviewedPaths.has('tests/shopify_schema.json')).toBe(false)
   })
 
   it('bounds the page size to the file read limit', () => {
