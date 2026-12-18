@@ -30,13 +30,13 @@ describe('useAuthMethods', () => {
   it('returns the methods reported by the server', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ google: true, password: false }),
+      json: async () => ({ google: true, password: false, passkey: true }),
     })
 
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: true, password: false, googleScopes: null })
+      expect(result.current).toEqual({ google: true, password: false, passkey: true, googleScopes: null })
     })
   })
 
@@ -50,7 +50,7 @@ describe('useAuthMethods', () => {
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: true, password: true, googleScopes: scopes })
+      expect(result.current).toEqual({ google: true, password: true, passkey: false, googleScopes: scopes })
     })
   })
 
@@ -63,7 +63,7 @@ describe('useAuthMethods', () => {
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: true, password: true, googleScopes: null })
+      expect(result.current).toEqual({ google: true, password: true, passkey: false, googleScopes: null })
     })
   })
 
@@ -76,27 +76,27 @@ describe('useAuthMethods', () => {
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: false, password: false, googleScopes: null })
+      expect(result.current).toEqual({ google: false, password: false, passkey: false, googleScopes: null })
     })
   })
 
-  it('falls back to both methods enabled when the response is not ok', async () => {
+  it('falls back to password and Google only when the response is not ok', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 })
 
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: true, password: true, googleScopes: null })
+      expect(result.current).toEqual({ google: true, password: true, passkey: false, googleScopes: null })
     })
   })
 
-  it('falls back to both methods enabled when the request throws', async () => {
+  it('falls back to password and Google only when the request throws', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('network'))
 
     const { result } = renderHook(() => useAuthMethods())
 
     await waitFor(() => {
-      expect(result.current).toEqual({ google: true, password: true, googleScopes: null })
+      expect(result.current).toEqual({ google: true, password: true, passkey: false, googleScopes: null })
     })
   })
 })

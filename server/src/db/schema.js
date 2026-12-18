@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   integer,
+  bigint,
   jsonb,
   boolean,
   uuid,
@@ -27,6 +28,7 @@ const tsvector = customType({
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
+  passkeyHandle: uuid('passkey_handle').notNull().defaultRandom().unique(),
   googleId: text('google_id').unique(),
   slackId: text('slack_id').unique(),
   email: text('email').unique(),
@@ -231,6 +233,33 @@ export const agentRuns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [index('agent_runs_created_idx').on(table.createdAt), index('agent_runs_channel_idx').on(table.channel)]
+)
+
+export const passkeys = pgTable(
+  'passkeys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    credentialId: text('credential_id').notNull().unique(),
+    publicKey: bytea('public_key').notNull(),
+    counter: bigint('counter', { mode: 'number' }).notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [index('passkeys_user_idx').on(table.userId)]
+)
+
+export const passkeyChallenges = pgTable(
+  'passkey_challenges',
+  {
+    challenge: text('challenge').primaryKey(),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  table => [index('passkey_challenges_expires_idx').on(table.expiresAt)]
 )
 
 export const apiKeys = pgTable(

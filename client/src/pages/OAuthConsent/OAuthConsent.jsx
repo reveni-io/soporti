@@ -1,24 +1,13 @@
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
-import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
-import Login from '../../common/Login/Login.jsx'
+import AuthGate from '../../common/AuthGate/AuthGate.jsx'
 import { useOAuthConsent } from './hooks/useOAuthConsent/useOAuthConsent.js'
 import './OAuthConsent.css'
 
 export default function OAuthConsent() {
-  const { isAuthenticated, user, loginWithGoogle, loginWithPassword, error: loginError, isLoggingIn } = useAuth()
-  const methods = useAuthMethods()
+  const { isAuthenticated, user } = useAuth()
   const { clientName, isRequestValid, error, isDeciding, approve, deny } = useOAuthConsent()
 
-  if (!isAuthenticated) {
-    return (
-      <Login
-        onLogin={methods?.google ? loginWithGoogle : undefined}
-        onPasswordLogin={methods?.password ? loginWithPassword : undefined}
-        error={loginError}
-        isLoading={isLoggingIn || methods === null}
-      />
-    )
-  }
+  if (!isAuthenticated) return <AuthGate requestGoogleAccess={false} />
 
   if (!isRequestValid) {
     return (

@@ -55,6 +55,7 @@ export const PAPERCLIP_GLYPH = '\u{1F4CE}'
 export const MAX_DESCRIPTION_LENGTH = 200
 export const MAX_INSTRUCTIONS_LENGTH = 50_000
 export const MAX_API_KEY_NAME_LENGTH = 80
+export const MAX_PASSKEY_NAME_LENGTH = 80
 
 export const SUBAGENT_NAME_MAX_LENGTH = 40
 export const SUBAGENT_NAME_RE = new RegExp(`^[a-z][a-z0-9_]{1,${SUBAGENT_NAME_MAX_LENGTH - 1}}$`)

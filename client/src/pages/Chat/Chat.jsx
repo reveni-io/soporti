@@ -11,7 +11,6 @@ import { useAppBadge } from './hooks/useAppBadge/useAppBadge.js'
 import { useVoiceConversation } from './hooks/useVoiceConversation/useVoiceConversation.js'
 import { useArtifactShare } from '../../hooks/useArtifactShare/useArtifactShare.js'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
-import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
 import { useAuthedResource } from '../../hooks/useAuthedResource/useAuthedResource.js'
 import { usePushNotifications } from './hooks/usePushNotifications/usePushNotifications.js'
 import { useSkills } from '../../hooks/useSkills/useSkills.js'
@@ -19,7 +18,7 @@ import { useRepos } from '../../hooks/useRepos/useRepos.js'
 import Sidebar from './Sidebar/Sidebar.jsx'
 import ChatPanel from './ChatPanel/ChatPanel.jsx'
 import ArtifactPanel from './ArtifactPanel/ArtifactPanel.jsx'
-import Login from '../../common/Login/Login.jsx'
+import AuthGate from '../../common/AuthGate/AuthGate.jsx'
 import ScreenTransition from '../../common/ScreenTransition/ScreenTransition.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
 import SettingsModal from './SettingsModal/SettingsModal.jsx'
@@ -73,17 +72,7 @@ export default function Chat({ initialQuestion = '' }) {
   const [botForm, setBotForm] = useState(null)
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
-  const {
-    token,
-    user,
-    isAuthenticated,
-    loginWithGoogle,
-    loginWithPassword,
-    logout,
-    error: authError,
-    isLoggingIn,
-  } = useAuth()
-  const authMethods = useAuthMethods()
+  const { token, user, isAuthenticated, impersonator, logout } = useAuth()
   const view = useChatView()
   const scheduleDrafts = useScheduleDrafts()
   const routineDrafts = useScheduleDrafts()
@@ -146,16 +135,7 @@ export default function Chat({ initialQuestion = '' }) {
     if (!token) setIsVoiceOpen(false)
   }, [token])
 
-  if (!isAuthenticated) {
-    return (
-      <Login
-        onLogin={authMethods?.google ? loginWithGoogle : undefined}
-        onPasswordLogin={authMethods?.password ? loginWithPassword : undefined}
-        error={authError}
-        isLoading={isLoggingIn || authMethods === null}
-      />
-    )
-  }
+  if (!isAuthenticated) return <AuthGate requestGoogleAccess={false} />
 
   function toggleSource(sourceId) {
     setSelectedSources(prev => toggleSourceSelection(prev, sourceId))
@@ -423,6 +403,7 @@ export default function Chat({ initialQuestion = '' }) {
       {settingsOpen && (
         <SettingsModal
           token={token}
+          isImpersonating={Boolean(impersonator)}
           onClose={() => setSettingsOpen(false)}
           onLogout={logout}
           skills={skills}

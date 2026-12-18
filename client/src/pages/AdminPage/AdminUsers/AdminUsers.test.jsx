@@ -13,6 +13,7 @@ const sampleUsers = [
     role: 'admin',
     hasGoogle: true,
     hasPassword: true,
+    hasPasskey: true,
     hasSlack: false,
     lastLoginAt: '2026-07-01T10:00:00Z',
   },
@@ -53,6 +54,7 @@ describe('AdminUsers', () => {
     expect(await screen.findByText('boss@x.io')).toBeInTheDocument()
     expect(screen.getByText('google')).toBeInTheDocument()
     expect(screen.getByText('password')).toBeInTheDocument()
+    expect(screen.getByText('passkey')).toBeInTheDocument()
     expect(screen.getByText('slack')).toBeInTheDocument()
     const adminBadges = screen.getAllByText('admin')
     expect(adminBadges.some(el => el.className.includes('badge--success'))).toBe(true)

@@ -18,6 +18,9 @@ function mockApi() {
     if (url.includes('/api/api-keys')) {
       return { ok: true, status: 200, json: async () => ({ apiKeys: [] }) }
     }
+    if (url.includes('/api/auth/passkeys')) {
+      return { ok: true, status: 200, json: async () => ({ passkeys: [], enabled: true, requiresSignIn: false }) }
+    }
     return { ok: false, status: 404, json: async () => ({}) }
   })
 }
@@ -46,6 +49,32 @@ describe('SettingsModal', () => {
 
     expect(await screen.findByText('No skills yet.')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText(/payments team/)).not.toBeInTheDocument()
+  })
+
+  it('loads the personal passkeys only when its tab opens', async () => {
+    global.fetch = mockApi()
+    const user = userEvent.setup()
+    render(<SettingsModal token="tok" onClose={vi.fn()} onLogout={vi.fn()} skills={skillStore()} />)
+    await screen.findByPlaceholderText(/payments team/)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('tab', { name: 'Passkeys' }))
+
+    expect(await screen.findByText('No passkeys yet.')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenLastCalledWith('/api/auth/passkeys', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
+  })
+
+  it('hides passkeys from admins viewing the app as another user', async () => {
+    global.fetch = mockApi()
+    render(<SettingsModal token="tok" isImpersonating onClose={vi.fn()} onLogout={vi.fn()} skills={skillStore()} />)
+    await screen.findByPlaceholderText(/payments team/)
+
+    expect(screen.queryByRole('tab', { name: 'Passkeys' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Connections' })).toBeInTheDocument()
   })
 
   it('switches to the API keys tab and forwards the selected sources', async () => {

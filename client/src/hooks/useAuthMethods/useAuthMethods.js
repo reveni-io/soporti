@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getAuthMethods } from '../../services/services.js'
 
-const FALLBACK_METHODS = { google: true, password: true, googleScopes: null }
+const FALLBACK_METHODS = { google: true, password: true, passkey: false, googleScopes: null }
 
 function parseGoogleScopes(scopes) {
   if (!Array.isArray(scopes) || scopes.length === 0) return null
@@ -21,6 +21,7 @@ export function useAuthMethods() {
         setMethods({
           google: Boolean(data.google),
           password: Boolean(data.password),
+          passkey: Boolean(data.passkey),
           googleScopes: parseGoogleScopes(data.googleScopes),
         })
       } catch {

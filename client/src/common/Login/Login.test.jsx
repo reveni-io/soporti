@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Login from './Login.jsx'
+import { stubPasskeyBrowser, restorePasskeyBrowser } from '../../__tests__/fake-passkeys.js'
 
 const SCOPES = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/gmail.readonly']
 
@@ -26,7 +27,32 @@ beforeEach(() => {
   google.respond = options => options.onSuccess({ code: 'the-code' })
 })
 
+afterEach(restorePasskeyBrowser)
+
 describe('Login', () => {
+  it('shows a single divider and disables the passkey button while authenticating', () => {
+    stubPasskeyBrowser()
+    render(<Login onPasskeyLogin={vi.fn()} onLogin={vi.fn()} onPasswordLogin={vi.fn()} isLoading />)
+
+    expect(screen.getByRole('button', { name: /passkey/i })).toBeDisabled()
+    expect(screen.getAllByText('or')).toHaveLength(1)
+  })
+
+  it('keeps the password form usable on browsers without WebAuthn', () => {
+    render(<Login onPasskeyLogin={vi.fn()} onPasswordLogin={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: /passkey/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('or')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Email')).toBeEnabled()
+  })
+
+  it('explains the browser requirement when passkeys are the only sign-in method', () => {
+    render(<Login onPasskeyLogin={vi.fn()} />)
+
+    expect(screen.getByText(/supported browser/i)).toBeInTheDocument()
+    expect(screen.queryByText(/currently disabled/i)).not.toBeInTheDocument()
+  })
+
   it('renders title and subtitle', () => {
     render(<Login onLogin={vi.fn()} error={null} isLoading={false} />)
     expect(screen.getByText('Soporti')).toBeInTheDocument()

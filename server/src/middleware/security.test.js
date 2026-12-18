@@ -112,6 +112,18 @@ describe('setupSecurity', () => {
     expect(app.use).toHaveBeenCalledWith('/api/oauth/register', 'rate-limiter')
   })
 
+  it('limits passkey prompts and verifications separately from password attempts', () => {
+    mockRateLimit.withImplementation(
+      options => ({ ...options }),
+      () => setupSecurity(app)
+    )
+
+    const paths = ['/api/auth/login', '/api/auth/passkeys/login/options', '/api/auth/passkeys/login/verify']
+    const limits = paths.map(path => app.use.mock.calls.find(([route]) => route === path)?.[1])
+    expect(new Set(limits).size).toBe(3)
+    for (const limiter of limits) expect(limiter).toMatchObject({ windowMs: 15 * 60_000, limit: 10 })
+  })
+
   it('applies general rate limiter to /api/', () => {
     setupSecurity(app)
     expect(app.use).toHaveBeenCalledWith('/api/', 'rate-limiter')
@@ -171,7 +183,7 @@ describe('setupSecurity', () => {
 
   it('calls app.use the expected number of times', () => {
     setupSecurity(app)
-    expect(app.use).toHaveBeenCalledTimes(10)
+    expect(app.use).toHaveBeenCalledTimes(12)
   })
 })
 

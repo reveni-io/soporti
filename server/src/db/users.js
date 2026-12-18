@@ -1,6 +1,6 @@
-import { and, asc, eq, count, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, count, exists, isNotNull, ne, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
-import { users } from './schema.js'
+import { passkeys, users } from './schema.js'
 
 const userColumns = {
   id: users.id,
@@ -9,6 +9,10 @@ const userColumns = {
   name: users.name,
   picture: users.picture,
   role: users.role,
+}
+
+export function publicUser(user) {
+  return { email: user.email, name: user.name, picture: user.picture, role: user.role }
 }
 
 export function userDisplayName() {
@@ -120,7 +124,8 @@ export async function countAdmins() {
 }
 
 export async function listUsers() {
-  const rows = await getDb()
+  const db = getDb()
+  const rows = await db
     .select({
       id: users.id,
       email: users.email,
@@ -129,6 +134,7 @@ export async function listUsers() {
       googleId: users.googleId,
       slackId: users.slackId,
       passwordHash: users.passwordHash,
+      hasPasskey: exists(db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, users.id))),
       createdAt: users.createdAt,
       lastLoginAt: users.lastLoginAt,
     })

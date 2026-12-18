@@ -30,6 +30,7 @@ export default function UsersTable({ users, loading, onImpersonate }) {
                 <span className="admin__methods">
                   {user.hasGoogle && <span className="badge">google</span>}
                   {user.hasPassword && <span className="badge">password</span>}
+                  {user.hasPasskey && <span className="badge">passkey</span>}
                   {user.hasSlack && <span className="badge">slack</span>}
                 </span>
               </td>

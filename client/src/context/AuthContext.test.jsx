@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { AuthProvider, useAuth } from './AuthContext.jsx'
+import { stubPasskeyBrowser, restorePasskeyBrowser } from '../__tests__/fake-passkeys.js'
 
 const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>
 
@@ -16,7 +17,48 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
+afterEach(restorePasskeyBrowser)
+
 describe('AuthContext', () => {
+  it('stores an ordinary session after the server verifies a passkey', async () => {
+    const browser = stubPasskeyBrowser()
+    browser.get.mockResolvedValue({ toJSON: () => ({ id: 'passkey' }) })
+    const user = { email: 'ada@example.org', role: 'admin' }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ options: {} }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ token: 'session', user }) })
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    await act(async () => {
+      expect(await result.current.loginWithPasskey()).toBe(true)
+    })
+
+    expect(result.current.user).toEqual(user)
+    expect(result.current.isAuthenticated).toBe(true)
+    expect(localStorage.getItem('auth_token')).toBe('session')
+    expect(JSON.parse(localStorage.getItem('auth_user'))).toEqual(user)
+  })
+
+  it('leaves the user signed out and able to retry when a passkey is rejected', async () => {
+    const browser = stubPasskeyBrowser()
+    browser.get.mockResolvedValue({ toJSON: () => ({ id: 'passkey' }) })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ options: {} }) })
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: 'Could not verify the passkey.' }) })
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    await act(async () => {
+      expect(await result.current.loginWithPasskey()).toBe(false)
+    })
+
+    expect(result.current.isLoggingIn).toBe(false)
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.error).toBe('Could not verify the passkey.')
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
+
   it('starts unauthenticated when no token in storage', () => {
     const { result } = renderHook(() => useAuth(), { wrapper })
     expect(result.current.isAuthenticated).toBe(false)

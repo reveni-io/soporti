@@ -39,7 +39,8 @@ export default function AdminUsers({ token, onLogout }) {
   return (
     <AdminSection title="Users">
       <p className="admin__muted">
-        Users sign in with Google (allowed domains below) or with an email and password created here.
+        Create accounts with a password here or allow Google sign-in in Authentication. Once signed in, users can add
+        passkeys in Settings if enabled.
       </p>
 
       {error && <p className="alert alert--error">{error}</p>}

@@ -1,0 +1,84 @@
+.passkeys-tab__list,
+.passkeys-tab__item,
+.passkeys-tab__notice,
+.passkeys-tab__details,
+.passkeys-tab__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.passkeys-tab__list {
+  list-style: none;
+}
+
+.passkeys-tab__item {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--sp3);
+}
+
+.passkeys-tab__row,
+.passkeys-tab__form,
+.passkeys-tab__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+}
+
+.passkeys-tab__row > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.passkeys-tab__details,
+.passkeys-tab__label {
+  min-width: 0;
+  flex: 1;
+  gap: var(--sp1);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+}
+
+.passkeys-tab__meta {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.passkeys-tab__dates {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp3);
+}
+
+.passkeys-tab__notice {
+  align-items: flex-start;
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.passkeys-tab__actions {
+  gap: var(--sp2);
+}
+
+.passkeys-tab__form {
+  align-items: flex-end;
+  padding-top: var(--sp3);
+  border-top: 1px solid var(--border-default);
+}
+
+@media (max-width: 768px) {
+  .passkeys-tab__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .passkeys-tab .btn,
+  .passkeys-tab .input {
+    min-height: var(--touch-target);
+  }
+
+  .passkeys-tab__actions {
+    flex-wrap: wrap;
+  }
+}

@@ -3,10 +3,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100dvh;
+  min-height: 100dvh;
   width: 100vw;
   background-color: var(--green-deep);
-  overflow: hidden;
 }
 
 .login__form {
@@ -81,8 +80,6 @@
 
 @media (max-width: 768px) {
   .login {
-    height: auto;
-    min-height: 100dvh;
     padding: calc(var(--sp6) + var(--safe-top)) var(--safe-right) calc(var(--sp6) + var(--safe-bottom)) var(--safe-left);
   }
 
@@ -92,7 +89,7 @@
   }
 
   .login__password .input,
-  .login__password .btn {
+  .login__form .btn {
     min-height: var(--touch-target);
   }
 }

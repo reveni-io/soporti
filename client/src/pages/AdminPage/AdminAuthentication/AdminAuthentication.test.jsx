@@ -10,19 +10,27 @@ beforeEach(() => {
 function mockGet({
   googleEnabled = false,
   passwordEnabled = true,
+  passkeyEnabled = false,
+  passkeyOrigin = window.location.origin,
   domains = [],
   googleClientId = '',
   googleClientSecretConfigured = false,
 } = {}) {
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({ googleEnabled, passwordEnabled, domains, googleClientId, googleClientSecretConfigured }),
+  const config = {
+    googleEnabled,
+    passwordEnabled,
+    passkeyEnabled,
+    passkeyOrigin,
+    domains,
+    googleClientId,
+    googleClientSecretConfigured,
   }
+
+  return { ok: true, status: 200, json: async () => config }
 }
 
 describe('AdminAuthentication', () => {
-  it('renders both toggles with the stored state', async () => {
+  it('renders the toggles with the stored state', async () => {
     global.fetch = vi.fn().mockResolvedValue(mockGet({ googleEnabled: true, passwordEnabled: false }))
 
     render(<AdminAuthentication token="tok" onLogout={vi.fn()} />)
@@ -38,7 +46,7 @@ describe('AdminAuthentication', () => {
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: async () => ({ googleEnabled: true, passwordEnabled: true }),
+        json: async () => ({ googleEnabled: true, passwordEnabled: true, passkeyEnabled: false }),
       })
     const user = userEvent.setup()
 
@@ -50,7 +58,33 @@ describe('AdminAuthentication', () => {
     await waitFor(() => expect(googleToggle).toBeChecked())
     const [url, options] = global.fetch.mock.calls[1]
     expect(url).toContain('/api/admin/config/auth/methods')
-    expect(JSON.parse(options.body)).toEqual({ googleEnabled: true, passwordEnabled: true })
+    expect(JSON.parse(options.body)).toEqual({ googleEnabled: true, passwordEnabled: true, passkeyEnabled: false })
+  })
+
+  it('enables passkeys without changing the other methods', async () => {
+    const toggles = { googleEnabled: false, passwordEnabled: true, passkeyEnabled: true }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet())
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => toggles })
+    const user = userEvent.setup()
+
+    render(<AdminAuthentication token="tok" onLogout={vi.fn()} />)
+
+    const toggle = await screen.findByRole('checkbox', { name: /passkeys/i })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+
+    expect(toggle).toBeChecked()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      '/api/admin/config/auth/methods',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify(toggles),
+        headers: expect.objectContaining({ Authorization: 'Bearer tok' }),
+      })
+    )
   })
 
   it('reverts the toggle when the save fails', async () => {
@@ -94,7 +128,7 @@ describe('AdminAuthentication', () => {
     expect(await screen.findByText(/cannot lock yourself out/i)).toBeInTheDocument()
   })
 
-  it('warns loudly when both methods are disabled', async () => {
+  it('warns when all methods are disabled', async () => {
     global.fetch = vi.fn().mockResolvedValue(mockGet({ googleEnabled: false, passwordEnabled: false }))
 
     render(<AdminAuthentication token="tok" onLogout={vi.fn()} />)

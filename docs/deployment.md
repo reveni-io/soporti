@@ -42,7 +42,7 @@ Platform and Render — see [One-click deploys](#one-click-deploys) below.
    PR-review webhook secret), Slack, Notion, Google Drive, Helpjuice, the
    read-only query Database, Shopify, AWS, sign-in methods and Google domains.
 6. Create regular users in `/admin` → Users (there is no self-registration).
-   Password sign-in is ON and Google sign-in is OFF by default.
+   Password sign-in is on by default. Google sign-in and [passkeys](#set-up-passkeys) are off by default.
 
 ## Choosing the LLM provider
 
@@ -398,6 +398,23 @@ the 512 MB `starter`). On one vCPU the default is a single worker, so long
 videos take a while; each extra vCPU allows one more worker (and ~500 MB more
 RAM). Prices are those listed when this was written — check each provider's
 pricing page.
+
+## Set up passkeys
+
+Passkeys let people sign in to existing accounts without typing an email address or password. Soporti uses WebAuthn and requires user verification on the device. The server stores the public key. The private key stays with the authenticator or passkey provider.
+
+1. Set `PUBLIC_URL` on the server to the exact HTTPS origin people visit, including any nonstandard port, for example `https://soporti.example.com`. Restart the server. When the client and API are on different hosts, use the client origin and also allow it in `CORS_ORIGIN`. For MCP OAuth, the same public origin must serve the app and proxy `/api`.
+2. Open that address and enable **Passkeys** in `/admin` → **Authentication**. Keep another sign-in method available for enrollment and recovery. **Users** shows which accounts have a passkey.
+3. Sign in with an existing method and open **Settings → Passkeys** in the chat. Enter a name you will recognize, choose **Add passkey** and follow the device prompt. Adding or removing a passkey requires a sign-in within the last ten minutes. A session renewal does not reset this window.
+4. Sign out and select **Sign in with a passkey**. Use a WebAuthn-capable browser and a device, password manager or security key that supports discoverable credentials and user verification.
+
+For local development use `http://localhost:5173`. This is the passkey default outside production when `PUBLIC_URL` is empty. Change the example value if you copied `.env.example`. For a local Docker deployment, set the exact localhost origin including the published port. Browser requests and WebAuthn responses must match the configured origin. Passkeys are scoped to its hostname, so enroll new ones if you change domains.
+
+### Recovery and access policy
+
+Each account can have up to ten passkeys. If you lose a device, sign in using another passkey or another enabled method. Under **Settings → Passkeys**, choose **Remove** for the lost device and confirm. Removing a passkey blocks future sign-ins with that credential. It leaves existing sessions and any copy in the password manager intact. Keep a second way to sign in before removing your last passkey.
+
+Passkeys work independently of password and Google sign-in. Google domain restrictions apply to Google sign-in only. To pause passkey enrollment and sign-in for everyone, turn off **Passkeys** in **Authentication**. Registered keys stay on file and users can still remove them. Admins with passwords can always sign in at `/admin`. API keys and impersonation sessions cannot manage passkeys.
 
 ## Set up Google Sign-In
 

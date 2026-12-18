@@ -20,16 +20,14 @@ export default function AdminAuthentication({ token, onLogout }) {
   const { saving: savingMethods, error: methodsError, save: saveMethods } = useSaveField(onLogout)
 
   async function toggleMethod(key) {
-    const previous = { googleEnabled: config.googleEnabled, passwordEnabled: config.passwordEnabled }
-    const next = {
-      googleEnabled: key === 'google' ? !config.googleEnabled : config.googleEnabled,
-      passwordEnabled: key === 'password' ? !config.passwordEnabled : config.passwordEnabled,
-    }
+    const { googleEnabled, passwordEnabled, passkeyEnabled } = config
+    const previous = { googleEnabled, passwordEnabled, passkeyEnabled }
+    const field = `${key}Enabled`
+    const next = { ...previous, [field]: !previous[field] }
 
     patchConfig(next)
     const saved = await saveMethods(async () => {
-      const data = await saveAuthMethods(token, next)
-      patchConfig({ googleEnabled: data.googleEnabled, passwordEnabled: data.passwordEnabled })
+      patchConfig(await saveAuthMethods(token, next))
     })
 
     if (!saved) patchConfig(previous)
@@ -57,6 +55,8 @@ export default function AdminAuthentication({ token, onLogout }) {
       <SignInMethods
         googleEnabled={config.googleEnabled}
         passwordEnabled={config.passwordEnabled}
+        passkeyEnabled={config.passkeyEnabled}
+        passkeyOrigin={config.passkeyOrigin}
         saving={savingMethods}
         error={methodsError}
         onToggle={toggleMethod}

@@ -216,6 +216,8 @@ describe('requireAuth', () => {
     ['POST', '/api/auth/google'],
     ['POST', '/api/auth/google/code'],
     ['POST', '/api/auth/login'],
+    ['POST', '/api/auth/passkeys/login/options'],
+    ['POST', '/api/auth/passkeys/login/verify'],
     ['GET', '/api/auth/methods'],
     ['GET', '/api/health'],
     ['GET', '/api/admin/status'],
@@ -229,6 +231,44 @@ describe('requireAuth', () => {
     const next = vi.fn()
     await requireAuth(req, res, next)
     expect(next).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['GET', '/api/auth/passkeys'],
+    ['POST', '/api/auth/passkeys/register/options'],
+    ['POST', '/api/auth/passkeys/register/verify'],
+    ['DELETE', '/api/auth/passkeys/abc'],
+    ['GET', '/api/auth/passkeys/login/options'],
+  ])('requires a session for %s %s', async (method, path) => {
+    const res = mockRes()
+    const next = vi.fn()
+    await requireAuth(mockReq({ path, method }), res, next)
+
+    expect(res.statusCode).toBe(401)
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes the original sign-in time from token renewal', async () => {
+    const original = createSession(sampleUser)
+    const { auth_time, iat } = jwt.decode(original)
+    expect(auth_time).toBeLessThanOrEqual(iat)
+    expect(auth_time).toBeGreaterThanOrEqual(iat - 1)
+
+    const token = createSession(sampleUser, auth_time - 3600)
+    const req = mockReq({ headers: { authorization: `Bearer ${token}` } })
+    await requireAuth(req, mockRes(), vi.fn())
+
+    expect(req.authenticatedAt).toBe(auth_time - 3600)
+    expect(req.user).toEqual(sampleUser)
+  })
+
+  it('never treats a legacy JWT as a recent sign-in', async () => {
+    const token = jwt.sign(sampleUser, process.env.JWT_SECRET)
+    const req = mockReq({ headers: { authorization: `Bearer ${token}` } })
+    await requireAuth(req, mockRes(), vi.fn())
+
+    expect(req.authenticatedAt).toBe(0)
+    expect(req.user).toEqual(sampleUser)
   })
 
   it('skips auth for GET /api/share/:id', async () => {

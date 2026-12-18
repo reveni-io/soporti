@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useCallback } from 'react'
 import { useSessionRefresh } from '../hooks/useSessionRefresh/useSessionRefresh.js'
+import { signInWithPasskey } from '../services/passkeys.js'
 import { createFirstAdmin, signInWithGoogle, signInWithGoogleCode, signInWithPassword } from '../services/services.js'
 
 const TOKEN_KEY = 'auth_token'
@@ -99,6 +100,10 @@ export function AuthProvider({ children }) {
     [performLogin]
   )
 
+  function loginWithPasskey() {
+    return performLogin(signInWithPasskey)
+  }
+
   const bootstrapAdmin = useCallback(
     (email, password, name, setupCode) => performLogin(() => createFirstAdmin(email, password, name, setupCode)),
     [performLogin]
@@ -141,6 +146,7 @@ export function AuthProvider({ children }) {
     loginWithGoogle,
     loginWithGoogleCode,
     loginWithPassword,
+    loginWithPasskey,
     bootstrapAdmin,
     logout,
     impersonator: impersonator?.user ?? null,

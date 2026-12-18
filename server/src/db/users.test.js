@@ -58,6 +58,7 @@ const {
   createUserWithPassword,
   countAdmins,
   listUsers,
+  publicUser,
   listOtherPeople,
   setAdminCredentials,
 } = await import('./users.js')
@@ -181,6 +182,15 @@ describe('countAdmins', () => {
   })
 })
 
+describe('publicUser', () => {
+  it('only exposes session profile fields', () => {
+    const profile = { email: 'ada@example.com', name: 'Ada', picture: null, role: 'admin' }
+    const user = { ...profile, id: 12, passkeyHandle: 'opaque', googleId: 'g', passwordHash: 'hash' }
+
+    expect(publicUser(user)).toEqual(profile)
+  })
+})
+
 describe('listUsers', () => {
   it('derives auth-method flags and never exposes the password hash', async () => {
     queue = [
@@ -193,6 +203,7 @@ describe('listUsers', () => {
           googleId: 'g-1',
           slackId: null,
           passwordHash: 'hash',
+          hasPasskey: true,
           createdAt: 'c',
           lastLoginAt: 'l',
         },
@@ -201,7 +212,13 @@ describe('listUsers', () => {
 
     const [user] = await listUsers()
 
-    expect(user).toMatchObject({ email: 'a@x.io', hasGoogle: true, hasSlack: false, hasPassword: true })
+    expect(user).toMatchObject({
+      email: 'a@x.io',
+      hasGoogle: true,
+      hasSlack: false,
+      hasPassword: true,
+      hasPasskey: true,
+    })
     expect(user).not.toHaveProperty('passwordHash')
     expect(user).not.toHaveProperty('googleId')
   })

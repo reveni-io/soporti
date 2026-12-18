@@ -16,9 +16,9 @@ const GUARANTEES = [
     text: 'Code, data and settings are never changed. The few write actions stay off until an admin switches them on.',
   },
   {
-    icon: 'users',
-    title: 'No self sign-up',
-    text: 'Admins create the accounts, and Google sign-in only lets your company’s domains in.',
+    icon: 'passkey',
+    title: 'Control who signs in',
+    text: 'Admins create accounts and can limit Google sign-in to company domains. Users can add passkeys for passwordless access.',
   },
   {
     icon: 'lock',
