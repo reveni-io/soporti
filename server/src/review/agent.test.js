@@ -484,6 +484,80 @@ describe('runReviewAgent', () => {
     })
   })
 
+  it('keeps a standards pass file and task after the cache breakpoint for its rules', async () => {
+    mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput() })
+    const sharedContext = { text: 'PR and root rules', fileText: '### src/a.js\n1 +a', inlinedPaths: ['src/a.js'] }
+
+    await runReviewAgent(agentRun({ sharedContext, task: 'Check src/a.js' }))
+
+    expect(mockRunStreamed).toHaveBeenCalledTimes(1)
+    expect(mockRunStreamed.mock.calls[0][1][0].content).toEqual([
+      { type: 'input_text', text: 'PR and root rules', ...CACHE_BREAKPOINT },
+      { type: 'input_text', text: '### src/a.js\n1 +a' },
+      { type: 'input_text', text: 'Check src/a.js' },
+    ])
+  })
+
+  it('counts the inlined prefix and all distinct pages of each local standard, independently for each pass', async () => {
+    const tools = buildRepoTools('acme-io/app')
+    const read = tools.find(tool => tool.name === 'get_file_contents')
+    const standards = {
+      documents: [
+        { path: 'REVIEW.md', truncated: true, nextOffset: 2 },
+        { path: 'acme-io/guides/guide.md', linkedFrom: 'REVIEW.md', truncated: true },
+      ],
+      notInlined: [{ path: 'src/AGENTS.md' }],
+    }
+    mockGetFileContents.mockImplementation(async (_repo, path, { offset }) => {
+      return { path, offset, lineCount: 2, totalLines: 4, content: 'a\nb' }
+    })
+    mockRunStreamed.mockImplementationOnce(async (_agent, _input, { context }) => {
+      await read.execute({ path: 'src/AGENTS.md', offset: 2 }, { context })
+      await read.execute({ path: 'REVIEW.md', offset: 2 }, { context })
+      await read.execute({ path: 'src/AGENTS.md', offset: 0 }, { context })
+      return { finalOutput: reviewOutput() }
+    })
+    mockRunStreamed.mockImplementationOnce(async (_agent, _input, { context }) => {
+      await read.execute({ path: 'src/AGENTS.md', offset: 0 }, { context })
+      await read.execute({ path: 'src/AGENTS.md', offset: 0 }, { context })
+      await read.execute({ path: 'another/AGENTS.md', offset: 2 }, { context })
+      return { finalOutput: reviewOutput() }
+    })
+
+    const first = await runReviewAgent(agentRun({ tools, standards }))
+
+    expect(first.wrappedUp).toBe(false)
+    await expect(runReviewAgent(agentRun({ tools, standards }))).rejects.toThrow(
+      'The standards agent did not read all of src/AGENTS.md, REVIEW.md.'
+    )
+    expect(recordAgentRun).toHaveBeenCalledTimes(2)
+    expect(recordAgentRun.mock.calls.map(([run]) => run.status)).toEqual(['ok', 'error'])
+  })
+
+  it('does not count a standards line cut by the tool as read even on the last page', async () => {
+    const tools = buildRepoTools('acme-io/app')
+    const read = tools.find(tool => tool.name === 'get_file_contents')
+    const path = 'src/AGENTS.md'
+    const standards = { documents: [{ path, truncated: true, nextOffset: 1 }], notInlined: [] }
+    mockGetFileContents.mockResolvedValueOnce({
+      path,
+      offset: 1,
+      lineCount: 1,
+      totalLines: 2,
+      truncated: false,
+      cutLineChars: MAX_PAGE_CHARS + 1,
+      content: 'A partial line',
+    })
+    mockRunStreamed.mockImplementationOnce(async (_agent, _input, { context }) => {
+      await read.execute({ path, offset: 1 }, { context })
+      return { finalOutput: reviewOutput() }
+    })
+
+    await expect(runReviewAgent(agentRun({ tools, standards }))).rejects.toThrow(
+      'The standards agent did not read all of src/AGENTS.md.'
+    )
+  })
+
   it('gives every agent the same instructions and output format, whatever its role and task', async () => {
     mockRunStreamed.mockResolvedValue({ finalOutput: reviewOutput() })
 
@@ -759,7 +833,7 @@ describe('buildDiffTools', () => {
     expect(diffTools.reviewedPaths).toEqual(new Set(['src/big.js']))
   })
 
-  it('serves a diff of multi-megabyte minified lines a capped page at a time, whatever the limit', async () => {
+  it('caps oversized diff lines and never marks their file as fully read after the last page', async () => {
     const minified = `{"data":{"__schema":${'x'.repeat(2_000_000)}}}`
     mockGitDiffAt.mockResolvedValue(`@@ -0,0 +1,2 @@\n+${minified}\n+${minified}`)
     const diffTools = buildDiffTools({
@@ -778,7 +852,7 @@ describe('buildDiffTools', () => {
     expect(pages[1].content.startsWith('1 +{"data":{"__schema":xxx')).toBe(true)
     expect(pages[1].content.endsWith(' … [line cut: 2,000,025 characters]')).toBe(true)
     expect(pages[1].hint).toMatch(/^Line 2 is 2,000,025 characters long/)
-    expect(diffTools.reviewedPaths).toEqual(new Set(['tests/shopify_schema.json']))
+    expect(diffTools.reviewedPaths.has('tests/shopify_schema.json')).toBe(false)
   })
 
   it('bounds the page size to the file read limit', () => {

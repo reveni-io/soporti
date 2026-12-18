@@ -470,6 +470,21 @@ describe('renderReviewBody', () => {
     )
   })
 
+  it('caps the list of standards so incomplete file checks stay visible on large PRs', () => {
+    const directories = Array.from({ length: 3000 }, (_, index) => `packages/module-${index}`)
+    const input = review()
+    input.context.standards.notInlined = directories.map(dir => ({ path: `${dir}/AGENTS.md` }))
+    input.passes = directories.map(dir => pass('standards', { path: `${dir}/index.js` }))
+    input.passes.at(-1).status = 'failed'
+
+    const body = renderReviewBody(input)
+
+    expect(body).toContain('`packages/module-99/AGENTS.md`, …and 2900 more')
+    expect(body).toContain('standards ×3000 (❌ 1 failed)')
+    expect(body).toContain('`packages/module-2999/index.js` (failed)')
+    expect(body.length).toBeLessThan(GITHUB_COMMENT_LIMIT)
+  })
+
   it('counts the passes, marks the failed ones and sums up the verification in the review info', () => {
     const body = renderReviewBody(
       review({
@@ -804,8 +819,49 @@ describe('renderWalkthrough', () => {
     const passes = PASSES.filter(candidate => candidate.lens !== 'standards')
 
     expect(renderWalkthrough(walkthrough({ passes }))).toContain(
-      '| Standards | ➖ Skipped | No standards documents found |'
+      '| Standards | ➖ Skipped | No applicable standards for the files under review |'
     )
+  })
+
+  it('summarizes every standards pass without copying the first agent’s note or listing every note', () => {
+    const passes = [
+      pass('standards', { path: 'a.js', note: 'A follows AGENTS.md.' }),
+      pass('standards', { path: 'b.js', note: 'B breaks REVIEW.md.' }),
+    ]
+    const findings = [finding({ path: 'b.js', category: 'standards' })]
+
+    const warned = renderWalkthrough(walkthrough({ passes, output: output({ findings }) }))
+    const refuted = renderWalkthrough(walkthrough({ passes }))
+
+    expect(warned).toContain('| Standards | ⚠️ Warning | 2 of 2 files checked |')
+    expect(refuted).toContain('| Standards | ✅ Passed | 2 of 2 files checked |')
+    expect(warned).not.toMatch(/A follows|B breaks/)
+    expect(renderReviewBody(review({ passes }))).not.toContain('Incomplete standards checks')
+  })
+
+  it('warns about a later standards failure or turn limit and lists just the incomplete files', () => {
+    const passes = [
+      pass('standards', { path: 'a.js', note: 'Follows AGENTS.md.' }),
+      pass('standards', { path: 'b.js', status: 'failed' }),
+      pass('standards', { path: 'c.js', wrappedUp: true }),
+    ]
+    const comment = renderWalkthrough(walkthrough({ passes }))
+    const body = renderReviewBody(review({ passes }))
+
+    expect(comment).toContain('| Standards | ⚠️ Warning | 1 of 3 files checked |')
+    expect(comment).toContain('**Merge risk:** ⚪ Unknown · the standards (1 of 3 files) pass failed')
+    expect(body).toContain('**Partial review**: the standards (1 of 3 files) pass failed.')
+    expect(body).toContain('standards ×3 (❌ 1 failed, ⏱️ 1 stopped at the turn limit)')
+    expect(body).toContain(
+      '<summary>⚠️ Incomplete standards checks (2)</summary>\n\n- `b.js` (failed)\n- `c.js` (turn limit)'
+    )
+  })
+
+  it('warns about a standards pass that wrapped up even if no agent failed', () => {
+    const passes = [pass('standards', { path: 'a.js' }), pass('standards', { path: 'b.js', wrappedUp: true })]
+
+    expect(renderWalkthrough(walkthrough({ passes }))).toContain('| Standards | ⚠️ Warning | 1 of 2 files checked |')
+    expect(renderReviewBody(review({ passes }))).toContain('Incomplete standards checks (1)')
   })
 
   it('warns on a check whose pass did not complete', () => {

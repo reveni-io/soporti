@@ -172,6 +172,7 @@ export function pageLines(allLines, range, label) {
     totalLines,
     truncated,
     ...(truncated && { nextOffset }),
+    ...(page.cutLineChars !== null && { cutLineChars: page.cutLineChars }),
     ...(hint && { hint }),
   }
 }
@@ -388,12 +389,26 @@ export function findFiles(repoFullName, pattern, options = {}) {
 }
 
 export async function findFilesAt(localPath, pattern, { maxResults = DEFAULT_FIND_RESULTS } = {}) {
+  const paths = await findFilePathsAt(localPath, pattern).catch(err => {
+    if (err.code === 1) return []
+    throw err
+  })
+  const cap = clampInt(maxResults, 1, MAX_FIND_RESULTS, DEFAULT_FIND_RESULTS)
+  const items = paths.slice(0, cap).map(path => ({ path, name: path.split('/').pop() }))
+
+  return { totalCount: paths.length, items, truncated: paths.length > items.length }
+}
+
+export function findFilePaths(repoFullName, pattern) {
+  return withClone(repoFullName, localPath => findFilePathsAt(localPath, pattern))
+}
+
+export async function findFilePathsAt(localPath, pattern) {
   if (!pattern || pattern.trim().length === 0) {
     throw new Error('A pattern is required.')
   }
 
   const safePattern = pattern.trim().slice(0, 200)
-  const cap = clampInt(maxResults, 1, MAX_FIND_RESULTS, DEFAULT_FIND_RESULTS)
   const usePathMatch = safePattern.includes('/')
 
   const args = [localPath, '-type', 'f']
@@ -409,25 +424,11 @@ export async function findFilesAt(localPath, pattern, { maxResults = DEFAULT_FIN
     args.push('-iname', safePattern)
   }
 
-  let stdout
-  try {
-    const result = await execFileAsync('find', args, { timeout: 30_000, maxBuffer: 10 * 1024 * 1024 })
-    stdout = result.stdout
-  } catch (err) {
-    if (err.code === 1) {
-      return { totalCount: 0, items: [], truncated: false }
-    }
-    throw err
-  }
-
+  const { stdout } = await execFileAsync('find', args, { timeout: 30_000, maxBuffer: 10 * 1024 * 1024 })
   const lines = stdout.split('\n').filter(Boolean)
   const prefix = localPath + '/'
-  const items = lines
-    .slice(0, cap)
-    .map(line => (line.startsWith(prefix) ? line.slice(prefix.length) : line))
-    .map(rel => ({ path: rel, name: rel.split('/').pop() }))
 
-  return { totalCount: lines.length, items, truncated: lines.length > items.length }
+  return lines.map(line => (line.startsWith(prefix) ? line.slice(prefix.length) : line))
 }
 
 export function gitLogFile(repoFullName, path, options = {}) {

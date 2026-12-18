@@ -128,15 +128,17 @@ export function buildRepoTools(repoFullName, rootPath = null) {
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(MAX_FILE_LINES).default(DEFAULT_FILE_LINES),
       }),
-      execute: async input =>
-        JSON.stringify(
-          await ops.getFileContents(input.path, {
-            offset: input.offset,
-            limit: input.limit,
-            centerLine: input.centerLine,
-            contextLines: input.contextLines,
-          })
-        ),
+      execute: async (input, runContext) => {
+        const page = await ops.getFileContents(input.path, {
+          offset: input.offset,
+          limit: input.limit,
+          centerLine: input.centerLine,
+          contextLines: input.contextLines,
+        })
+        runContext?.context?.onFilePage?.(page)
+
+        return JSON.stringify(page)
+      },
     }),
     defineTool({
       name: 'search_code',
@@ -192,11 +194,42 @@ export function buildRepoTools(repoFullName, rootPath = null) {
   ]
 }
 
+function trackPages() {
+  const servedLines = new Map()
+
+  return function hasServedAll(page, start = 0) {
+    if (page.cutLineChars) return false
+
+    const served = servedLines.get(page.path) ?? new Set()
+    for (let line = Math.max(start, page.offset); line < page.offset + page.lineCount; line++) served.add(line)
+
+    servedLines.set(page.path, served)
+
+    return served.size + start >= page.totalLines
+  }
+}
+
+function trackStandards(standards) {
+  const pending = new Map()
+  const hasServedAll = trackPages()
+
+  for (const doc of standards?.notInlined ?? []) pending.set(doc.path, 0)
+  for (const doc of standards?.documents ?? []) {
+    if (doc.truncated && !doc.linkedFrom) pending.set(doc.path, doc.nextOffset ?? 0)
+  }
+
+  function onFilePage(page) {
+    if (pending.has(page.path) && hasServedAll(page, pending.get(page.path))) pending.delete(page.path)
+  }
+
+  return { pending, onFilePage }
+}
+
 export function buildDiffTools({ files, changes = null, rootPath = null, diffBaseSha = null, inlinedPaths = [] }) {
   const prFiles = new Map(files.map(file => [file.filename, file]))
   const filesChangedSince = new Map((changes?.files ?? []).map(file => [file.filename, file]))
   const numberedDiffs = new Map()
-  const servedLines = new Map()
+  const hasServedAll = trackPages()
   const reviewedPaths = new Set(inlinedPaths)
 
   async function loadPrDiff(file) {
@@ -215,14 +248,6 @@ export function buildDiffTools({ files, changes = null, rootPath = null, diffBas
     return numberedDiffs.get(file.filename)
   }
 
-  function recordServed(page) {
-    const served = servedLines.get(page.path) ?? new Set()
-    for (let line = page.offset; line < page.offset + page.lineCount; line++) served.add(line)
-
-    servedLines.set(page.path, served)
-    if (served.size >= page.totalLines) reviewedPaths.add(page.path)
-  }
-
   const tools = [
     defineTool({
       name: 'get_file_diff',
@@ -236,7 +261,7 @@ export function buildDiffTools({ files, changes = null, rootPath = null, diffBas
         if (diff === null) return JSON.stringify({ error: NO_DIFF_ERROR })
 
         const page = pageDiff(input, diff)
-        recordServed(page)
+        if (hasServedAll(page)) reviewedPaths.add(page.path)
 
         return JSON.stringify(page)
       },
@@ -296,15 +321,11 @@ export async function buildReviewToolkit({ repoFullName, rootPath = null, overvi
 }
 
 function buildInput({ sharedContext, task }, breakpoint) {
-  return [
-    {
-      role: 'user',
-      content: [
-        { type: 'input_text', text: sharedContext.text, ...breakpoint },
-        { type: 'input_text', text: task },
-      ],
-    },
-  ]
+  const content = [{ type: 'input_text', text: sharedContext.text, ...breakpoint }]
+  if (sharedContext.fileText) content.push({ type: 'input_text', text: sharedContext.fileText })
+  content.push({ type: 'input_text', text: task })
+
+  return [{ role: 'user', content }]
 }
 
 export async function runReviewAgent({
@@ -312,6 +333,7 @@ export async function runReviewAgent({
   repoFullName,
   tools,
   sharedContext,
+  standards = null,
   task,
   channel,
   subject,
@@ -327,7 +349,15 @@ export async function runReviewAgent({
   const instructions = buildReviewInstructions(repoFullName)
   const agent = new Agent({ name, model, instructions, tools, outputType: reviewOutputSchema, modelSettings })
   const input = buildInput({ sharedContext, task }, breakpoint)
+  const { pending, onFilePage } = trackStandards(standards)
   let wrappedUp = false
+
+  function failureReason(runResult) {
+    if (!runResult?.finalOutput) return NO_OUTPUT_ERROR
+    if (pending.size && !wrappedUp) return `The standards agent did not read all of ${[...pending.keys()].join(', ')}.`
+
+    return null
+  }
 
   async function wrapUp({ context, runData }) {
     try {
@@ -353,21 +383,21 @@ export async function runReviewAgent({
     }
   }
 
+  function runAgent() {
+    return runStreamed(agent, input, {
+      context: pending.size ? { onFilePage } : undefined,
+      maxTurns,
+      signal,
+      toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+      tracing: AGENT_RUN_TRACING,
+      errorHandlers: { maxTurns: wrapUp },
+      onAnswerStart,
+    })
+  }
+
   try {
-    const { result } = await trackAgentRun(
-      { channel, subject, failureReason: runResult => (runResult?.finalOutput ? null : NO_OUTPUT_ERROR) },
-      () =>
-        traceAgentRun({ sessionId: subject, question: `${name} on ${subject}` }, () =>
-          runStreamed(agent, input, {
-            maxTurns,
-            signal,
-            toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
-            tracing: AGENT_RUN_TRACING,
-            errorHandlers: { maxTurns: wrapUp },
-            onAnswerStart,
-          })
-        )
-    )
+    const trace = { sessionId: subject, question: `${name} on ${subject}` }
+    const { result } = await trackAgentRun({ channel, subject, failureReason }, () => traceAgentRun(trace, runAgent))
 
     return { output: result.finalOutput, wrappedUp }
   } catch (err) {

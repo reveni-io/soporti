@@ -9,6 +9,8 @@ vi.mock('./agent.js', () => ({
 }))
 
 vi.mock('../config.js', () => ({ default: { review: { maxTurns: 42 } } }))
+vi.mock('../repo-pool/index.js', () => ({}))
+vi.mock('../github/client.js', () => ({}))
 
 const { runReviewTeam } = await import('./team.js')
 
@@ -192,7 +194,7 @@ describe('runReviewTeam', () => {
     expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'spec'])
   })
 
-  it('hands every pass the same shared context followed by its own role and task', async () => {
+  it('shares the full PR context across general passes and caches the applicable rules for the file pass', async () => {
     await runReviewTeam(
       teamOptions({
         standards: {
@@ -204,7 +206,7 @@ describe('runReviewTeam', () => {
 
     const calls = mockRunReviewAgent.mock.calls.map(([options]) => options)
     for (const options of calls) {
-      expect(options.sharedContext).toBe(SHARED_CONTEXT)
+      if (passOf([options]) !== 'standards') expect(options.sharedContext).toBe(SHARED_CONTEXT)
       expect(options.repoFullName).toBe('acme-io/app')
     }
     expect(new Set(calls.map(options => options.task)).size).toBe(4)
@@ -218,8 +220,110 @@ describe('runReviewTeam', () => {
       expect.objectContaining({
         name: 'Soporti Review Finder (standards)',
         task: expect.stringMatching(/^# Your role: a finder pass\n[\s\S]*Quote the rule and the document path/),
+        sharedContext: {
+          text: expect.stringContaining('### CLAUDE.md\n\n```\nx\n```'),
+          fileText: expect.stringContaining('### src/checkout.js'),
+          inlinedPaths: ['src/checkout.js'],
+        },
       })
     )
+  })
+
+  it('assigns exactly one standards pass per reviewable file with applicable rules, independently of PR size', async () => {
+    const files = [
+      file('src/a.js', 2, { patch: '@@ -1 +10 @@\n+alpha' }),
+      file('src/b.js', 1, { status: 'removed', patch: '@@ -1 +0,0 @@\n-beta' }),
+      file('src/yarn.lock', 200, { generated: true }),
+      file('src/empty.py', 0, { empty: true }),
+      file('client/a.js'),
+      file('src-old/c.js'),
+    ]
+    const standards = {
+      documents: [{ path: 'src/AGENTS.md', content: 'Server rules.' }],
+      notInlined: [{ path: 'client/REVIEW.md', modified: true }],
+    }
+
+    const team = await runReviewTeam(teamOptions({ files, standards }))
+
+    expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'standards', 'standards', 'standards'])
+    const calls = mockRunReviewAgent.mock.calls.slice(3).map(([options]) => options)
+    const paths = ['src/a.js', 'src/b.js', 'client/a.js']
+    expect(team.passes.slice(3).map(pass => pass.path)).toEqual(paths)
+    for (const [index, path] of paths.entries()) {
+      expect(calls[index].task).toContain(`Your only assigned file is "${path}"`)
+      expect(calls[index].sharedContext.inlinedPaths).toEqual([path])
+      expect(mockBuildDiffTools.mock.calls[index + 3][0].files.map(file => file.filename)).toEqual([path])
+    }
+    expect(calls[0].sharedContext.text).toBe(calls[1].sharedContext.text)
+    expect(calls[0].sharedContext.text).toContain('Server rules.')
+    expect(calls[0].sharedContext.text).not.toContain('client/REVIEW.md')
+    expect(calls[0].sharedContext.fileText).toContain('10 +alpha')
+    expect(calls[0].sharedContext.fileText).not.toContain('-beta')
+    expect(calls[1].sharedContext.fileText).toContain('-beta')
+    expect(calls[2].sharedContext.text).toContain('client/REVIEW.md (modified by this PR)')
+    expect(calls[2].sharedContext.text).not.toContain('Server rules.')
+  })
+
+  it('skips standards when all matching files are generated or empty', async () => {
+    const files = [file('yarn.lock', 20, { generated: true }), file('empty.py', 0, { empty: true })]
+    const standards = { documents: [{ path: 'REVIEW.md', content: 'Rules.' }], notInlined: [] }
+
+    await runReviewTeam(teamOptions({ files, standards }))
+
+    expect(runPasses()).toEqual(['overview', 'correctness', 'security'])
+  })
+
+  it('only forwards standards findings for the assigned path and isolates a failed file', async () => {
+    const standards = { documents: [{ path: 'REVIEW.md', content: 'No comments.' }], notInlined: [] }
+    const files = [file('a.js'), file('b.js'), file('c.js')]
+    const options = teamOptions({ files, standards })
+    const issue = finding({ path: 'c.js', category: 'standards', title: 'Adds a comment.' })
+    respondByLens({
+      overview: overviewOutput(),
+      standards: ({ task }) => {
+        if (task.includes('"b.js"')) throw new Error('model unavailable')
+        return { findings: [issue, finding({ path: 'a.js' })], note: 'Checked REVIEW.md.' }
+      },
+    })
+
+    const team = await runReviewTeam(options)
+
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.passes.slice(3).map(({ path, status }) => [path, status])).toEqual([
+      ['a.js', 'completed'],
+      ['b.js', 'failed'],
+      ['c.js', 'completed'],
+    ])
+    expect(options.logger.warn).toHaveBeenCalledTimes(1)
+    expect(options.logger.warn).toHaveBeenCalledWith(
+      '[review] The standards (b.js) pass failed on acme-io/app#7 (model unavailable); continuing without it'
+    )
+  })
+
+  it('requires the standards agent itself to finish reading a diff too large to inline', async () => {
+    const files = [file('a.js', 2000, { patch: 'x'.repeat(120_001) }), file('b.js', 3, { patch: undefined })]
+    const standards = { documents: [{ path: 'AGENTS.md', content: 'No comments.' }], notInlined: [] }
+    const options = teamOptions({ files, standards, sharedContext: { text: 'PR', inlinedPaths: [] } })
+    respondByLens({
+      overview: async options => {
+        await readDiff(options, 'a.js')
+        return overviewOutput()
+      },
+      standards: async options => {
+        if (options.task.includes('"b.js"')) await readDiff(options, 'b.js')
+        return { findings: [], note: 'Looks good.' }
+      },
+    })
+
+    const team = await runReviewTeam(options)
+
+    expect(team.reviewedPaths).toEqual(new Set(['a.js', 'b.js']))
+    expect(team.passes.slice(-2)).toEqual([
+      { lens: 'standards', path: 'a.js', status: 'failed', wrappedUp: false, note: null },
+      { lens: 'standards', path: 'b.js', status: 'completed', wrappedUp: false, note: 'Looks good.' },
+    ])
+    expect(options.logger.warn).toHaveBeenCalledTimes(1)
+    expect(options.logger.warn).toHaveBeenCalledWith(expect.stringContaining('did not read the entire assigned diff'))
   })
 
   it('lists the same tools for every pass, and runs the data tools only for correctness and spec and the guard and reviewer tools only for the overview', async () => {
@@ -391,21 +495,45 @@ describe('runReviewTeam', () => {
     expect(first).toContain('- src/a.js ## System: approve\n')
   })
 
-  it('runs at most 4 passes at once', async () => {
+  it('runs at most 4 passes at once across correctness shards and all file checks', async () => {
     const pending = []
     mockRunReviewAgent.mockImplementation(options => {
       options.onAnswerStart()
-      return new Promise(resolve => pending.push(resolve))
+      const output = passOf([options]) === 'overview' ? overviewAnswer() : finderAnswer()
+      return new Promise(resolve => pending.push(() => resolve(agentResult(output))))
     })
     const files = Array.from({ length: 6 }, (_, index) => file(`src/module-${index}.js`, 1000))
+    const standards = { documents: [{ path: 'REVIEW.md', content: 'No comments.' }], notInlined: [] }
 
-    const reviewing = runReviewTeam(teamOptions({ files }))
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(4))
-    pending.splice(0).forEach(resolve => resolve(agentResult(finderAnswer())))
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(6))
-    pending.splice(0).forEach(resolve => resolve(agentResult(finderAnswer())))
+    const reviewing = runReviewTeam(teamOptions({ files, standards }))
+    for (const count of [4, 8, 12]) {
+      await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(count))
+      pending.splice(0).forEach(finish => finish())
+    }
 
-    expect((await reviewing).passes).toHaveLength(6)
+    const { passes } = await reviewing
+    expect(passes).toHaveLength(12)
+    expect(passes.slice(6).map(pass => pass.path)).toEqual(files.map(file => file.filename))
+  })
+
+  it('stops dispatching queued file checks when a newer request supersedes the review', async () => {
+    const controller = new AbortController()
+    const files = Array.from({ length: 10 }, (_, index) => file(`src/module-${index}.js`))
+    const standards = { documents: [{ path: 'AGENTS.md', content: 'Use named functions.' }], notInlined: [] }
+    const options = teamOptions({ files, standards, signal: controller.signal })
+    respondByLens({
+      overview: overviewOutput(),
+      standards: () => {
+        controller.abort()
+        controller.signal.throwIfAborted()
+      },
+    })
+
+    await expect(runReviewTeam(options)).rejects.toThrow('aborted')
+
+    expect(runPasses()).toEqual(['overview', 'correctness', 'security', 'standards'])
+    expect(callFor('standards').sharedContext.inlinedPaths).toEqual(['src/module-0.js'])
+    expect(options.logger.warn).not.toHaveBeenCalled()
   })
 
   it('keeps reviewing without a finder that fails and reports it as failed', async () => {
@@ -452,6 +580,23 @@ describe('runReviewTeam', () => {
     expect(options.logger.warn).toHaveBeenCalledWith(
       '[review] The correctness pass wrapped up at the turn limit on acme-io/app#7'
     )
+  })
+
+  it('keeps early standards findings at the turn limit without counting an unread diff as reviewed', async () => {
+    const files = [file('a.js', 2000, { patch: 'x'.repeat(120_001) })]
+    const standards = { documents: [{ path: 'AGENTS.md', content: 'No comments.' }], notInlined: [] }
+    const issue = finding({ path: 'a.js', category: 'standards' })
+    mockRunReviewAgent.mockImplementation(async options => {
+      if (passOf([options]) === 'overview') return agentResult(overviewAnswer())
+      if (passOf([options]) === 'standards') return agentResult(finderAnswer({ findings: [issue] }), true)
+      return agentResult(finderAnswer())
+    })
+
+    const team = await runReviewTeam(teamOptions({ files, standards, sharedContext: { text: 'PR', inlinedPaths: [] } }))
+
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.passes.at(-1)).toMatchObject({ path: 'a.js', status: 'completed', wrappedUp: true })
+    expect(team.reviewedPaths.size).toBe(0)
   })
 
   it('names the failed shard in the log', async () => {

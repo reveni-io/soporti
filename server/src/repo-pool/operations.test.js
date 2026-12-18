@@ -26,6 +26,7 @@ import {
   readBinaryFile,
   searchCode,
   findFiles,
+  findFilePaths,
   gitLogFile,
   gitBlame,
   getFileContentsAt,
@@ -201,6 +202,7 @@ describe('getFileContents', () => {
     expect(result.content.length).toBeLessThanOrEqual(MAX_PAGE_CHARS)
     expect(result.content.startsWith('{"data":xxx')).toBe(true)
     expect(result.content.endsWith(' … [line cut: 3,000,009 characters]')).toBe(true)
+    expect(result.cutLineChars).toBe(3_000_009)
     expect(result.lineCount).toBe(1)
     expect(result.totalLines).toBe(2)
     expect(result.nextOffset).toBe(1)
@@ -646,6 +648,13 @@ describe('findFiles', () => {
     expect(result.items).toEqual([])
   })
 
+  it('propagates a failed search for internal callers that must distinguish errors from absent rules', async () => {
+    const error = Object.assign(new Error('Permission denied'), { code: 1 })
+    execFile.mockImplementation((cmd, args, opts, cb) => cb(error, { stdout: '', stderr: '' }))
+
+    await expect(findFilePaths('owner/repo', 'AGENTS.md')).rejects.toBe(error)
+  })
+
   it('throws on empty pattern', async () => {
     await expect(findFiles('owner/repo', '')).rejects.toThrow('pattern is required')
   })
@@ -658,6 +667,21 @@ describe('findFiles', () => {
     expect(result.items).toHaveLength(3)
     expect(result.totalCount).toBe(10)
     expect(result.truncated).toBe(true)
+  })
+
+  it('returns all matching paths for internal filtering while keeping the tool result bounded', async () => {
+    const paths = Array.from({ length: 260 }, (_, index) => `folder-${index}/AGENTS.md`)
+    paths.push('AGENTS.md')
+    const stdout = paths.map(path => `/tmp/repos/owner--repo/${path}`).join('\n')
+    execFile.mockImplementation((_cmd, _args, _options, callback) => callback(null, { stdout, stderr: '' }))
+
+    const matches = await findFilePaths('owner/repo', 'AGENTS.md')
+    const page = await findFiles('owner/repo', 'AGENTS.md', { maxResults: 400 })
+
+    expect(matches).toEqual(paths)
+    expect(page.items).toHaveLength(200)
+    expect(page.totalCount).toBe(261)
+    expect(page.truncated).toBe(true)
   })
 
   it('caps results at the default when maxResults is not given', async () => {
@@ -863,6 +887,7 @@ describe('pageLines', () => {
     const page = pageLines(['x'.repeat(MAX_PAGE_CHARS * 2)], { offset: 0, limit: 5 }, 'Diff')
 
     expect(page.truncated).toBe(false)
+    expect(page.cutLineChars).toBe(MAX_PAGE_CHARS * 2)
     expect(page.nextOffset).toBeUndefined()
     expect(page.hint).toMatch(/^Line 1 is 200,000 characters long.*cannot be read\.$/)
   })

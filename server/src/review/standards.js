@@ -1,9 +1,10 @@
 import path from 'node:path'
-import { findFiles, findFilesAt, getFileContents, getFileContentsAt } from '../repo-pool/index.js'
+import { findFilePaths, findFilePathsAt, getFileContents, getFileContentsAt } from '../repo-pool/index.js'
 import { getFileText } from '../github/client.js'
 import { MAX_FILE_LINES } from '../constants.js'
 
 const SCOPED_PATTERNS = ['REVIEW.md', 'CLAUDE.md', 'AGENTS.md']
+const SCOPED_NAMES = new Set(SCOPED_PATTERNS.map(pattern => pattern.toLowerCase()))
 const SHARED_PATTERNS = [
   'CONTRIBUTING.md',
   'CONTEXT.md',
@@ -20,7 +21,7 @@ const ROOT_REVIEW_TIER = 0
 const ROOT_SCOPED_TIER = 1
 const NESTED_SCOPED_TIER = 2
 const FIRST_SHARED_TIER = 3
-const MAX_FOUND_PER_PATTERN = 20
+const MAX_SHARED_PER_PATTERN = 20
 const MAX_STANDARDS_FILES = 30
 const MAX_STANDARDS_CHARS = 200_000
 const MAX_STANDARDS_DOCUMENT_CHARS = 80_000
@@ -30,22 +31,64 @@ const MARKDOWN_PATH_RE = /\.md$/i
 
 export async function loadStandards({ repoFullName, rootPath, files }, { logger = console } = {}) {
   const changedPaths = new Set(files.map(file => file.filename))
-  const found = await discoverStandards(repoFullName, rootPath, logger)
-  const ordered = orderStandards(found, changedDirectories(changedPaths)).slice(0, MAX_STANDARDS_FILES)
+  const { found, failedSearches } = await discoverStandards(repoFullName, rootPath, logger)
+  const ordered = orderStandards(found, changedDirectories(changedPaths))
+  const selected = ordered.slice(0, MAX_STANDARDS_FILES)
+  const deferred = ordered
+    .slice(MAX_STANDARDS_FILES)
+    .filter(isScoped)
+    .map(docPath => ({ path: docPath, modified: changedPaths.has(docPath), content: null }))
 
-  const documents = await Promise.all(
-    ordered.map(docPath => readStandard({ repoFullName, rootPath, docPath, changedPaths }, logger))
-  )
-  const withLinked = await addLinkedStandards(documents, repoFullName, logger)
+  const read = docPath => readStandard({ repoFullName, rootPath, docPath, changedPaths }, logger)
+  const documents = await Promise.all(selected.map(read))
+  const sources = await addLinkedStandards([...documents, ...deferred], { repoFullName, read, logger })
+  const standards = fitStandards(sources)
+  if (standards.documents.length < sources.length) standards.byDirectory = indexStandards(sources)
+  if (failedSearches.length) standards.failedSearches = failedSearches
 
-  return fitStandards(withLinked)
+  return standards
+}
+
+function isScoped(docPath) {
+  return SCOPED_NAMES.has(path.posix.basename(docPath).toLowerCase())
+}
+
+function scopeOf(document) {
+  const source = document.linkedFrom ?? document.path
+  const dir = path.posix.dirname(source)
+
+  return ROOT_DIRS.has(dir) || !isScoped(source) ? '.' : dir
+}
+
+function indexStandards(sources) {
+  const byDirectory = new Map()
+  for (const [priority, document] of sources.entries()) {
+    const dir = scopeOf(document)
+    if (!byDirectory.has(dir)) byDirectory.set(dir, [])
+    byDirectory.get(dir).push({ priority, document })
+  }
+
+  return byDirectory
+}
+
+export function standardsForFile({ documents, notInlined, byDirectory }, filename) {
+  const directories = changedDirectories([filename])
+  directories.add('.')
+
+  if (byDirectory) {
+    const matches = [...directories].flatMap(dir => byDirectory.get(dir) ?? [])
+    matches.sort((a, b) => a.priority - b.priority)
+
+    return fitStandards(matches.map(match => match.document))
+  }
+
+  const applies = document => directories.has(scopeOf(document))
+
+  return { documents: documents.filter(applies), notInlined: notInlined.filter(applies) }
 }
 
 async function discoverStandards(repoFullName, rootPath, logger) {
-  const find = pattern =>
-    rootPath
-      ? findFilesAt(rootPath, pattern, { maxResults: MAX_FOUND_PER_PATTERN })
-      : findFiles(repoFullName, pattern, { maxResults: MAX_FOUND_PER_PATTERN })
+  const find = pattern => (rootPath ? findFilePathsAt(rootPath, pattern) : findFilePaths(repoFullName, pattern))
   const results = await Promise.allSettled(STANDARDS_PATTERNS.map(find))
 
   const failures = results.filter(r => r.status === 'rejected')
@@ -55,10 +98,15 @@ async function discoverStandards(repoFullName, rootPath, logger) {
     )
   }
 
-  return results.flatMap((result, patternIndex) => {
+  const failedSearches = SCOPED_PATTERNS.filter((_, index) => results[index].status === 'rejected')
+  const found = results.flatMap((result, patternIndex) => {
     if (result.status !== 'fulfilled') return []
-    return result.value.items.map(item => ({ path: item.path, patternIndex }))
+    const paths = patternIndex < SCOPED_PATTERNS.length ? result.value : result.value.slice(0, MAX_SHARED_PER_PATTERN)
+
+    return paths.map(path => ({ path, patternIndex }))
   })
+
+  return { found, failedSearches }
 }
 
 function orderStandards(found, changedDirs) {
@@ -110,12 +158,15 @@ async function readStandard({ repoFullName, rootPath, docPath, changedPaths }, l
     const page = rootPath
       ? await getFileContentsAt(rootPath, docPath, { limit: MAX_FILE_LINES })
       : await getFileContents(repoFullName, docPath, { limit: MAX_FILE_LINES })
+    const content = page.content.slice(0, MAX_STANDARDS_DOCUMENT_CHARS)
+    const isCut = content.length < page.content.length
 
     return {
       path: docPath,
       modified,
-      content: page.content.slice(0, MAX_STANDARDS_DOCUMENT_CHARS),
-      truncated: page.truncated || page.content.length > MAX_STANDARDS_DOCUMENT_CHARS,
+      content,
+      truncated: page.truncated || isCut,
+      nextOffset: isCut ? content.split('\n').length - 1 : page.nextOffset,
     }
   } catch (err) {
     logger.warn(`[review] Could not read the standards document ${docPath} of ${repoFullName} (${err.message})`)
@@ -123,24 +174,39 @@ async function readStandard({ repoFullName, rootPath, docPath, changedPaths }, l
   }
 }
 
-async function addLinkedStandards(documents, repoFullName, logger) {
-  const links = collectLinks(documents, repoOwner(repoFullName))
-  const linked = (await Promise.all(links.map(link => readLinkedStandard(link, logger)))).filter(Boolean)
+async function addLinkedStandards(documents, { repoFullName, read, logger }) {
+  const owner = repoOwner(repoFullName)
+  const selected = new Map()
+  const keysByPath = new Map()
 
-  return documents.flatMap(document => [document, ...linked.filter(doc => doc.linkedFrom === document.path)])
-}
+  for (const document of documents.filter(canFollowLinks)) {
+    const source = document.content === null ? await read(document.path) : document
+    if (!source.content) continue
 
-function collectLinks(documents, owner) {
-  const links = documents.filter(canFollowLinks).flatMap(document => parseLinks(document, owner))
-  const unique = links.filter((link, index) => links.findIndex(other => other.key === link.key) === index)
+    const keys = new Set()
+    for (const link of parseLinks(source, owner)) {
+      if (!selected.has(link.key) && selected.size < MAX_LINKED_STANDARDS) selected.set(link.key, link)
+      if (selected.has(link.key)) keys.add(link.key)
+    }
+    keysByPath.set(document.path, [...keys])
+  }
 
-  return unique.slice(0, MAX_LINKED_STANDARDS)
+  const entries = await Promise.all(
+    [...selected].map(async ([key, link]) => [key, await readLinkedStandard(link, logger)])
+  )
+  const byKey = new Map(entries)
+
+  return documents.flatMap(document => {
+    const linked = (keysByPath.get(document.path) ?? [])
+      .filter(key => byKey.get(key))
+      .map(linkKey => ({ ...byKey.get(linkKey), linkedFrom: document.path, linkKey }))
+
+    return [document, ...linked]
+  })
 }
 
 function canFollowLinks(document) {
-  if (document.content === null || document.modified) return false
-
-  return path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
+  return !document.modified && path.posix.basename(document.path).toLowerCase() === REVIEW_FILENAME
 }
 
 function parseLinks(document, owner) {
@@ -181,9 +247,13 @@ async function readLinkedStandard({ repoFullName, ref, filePath, linkedFrom }, l
 function fitStandards(documents) {
   const inlined = []
   const notInlined = []
+  const linked = new Set()
   let remaining = MAX_STANDARDS_CHARS
 
   for (const document of documents) {
+    if (document.linkKey && linked.has(document.linkKey)) continue
+    if (document.linkKey) linked.add(document.linkKey)
+
     if (document.content === null || document.content.length > remaining) {
       if (!document.linkedFrom) notInlined.push({ path: document.path, modified: document.modified })
       continue
