@@ -1,11 +1,21 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
-import AuthGate from '../../common/AuthGate/AuthGate.jsx'
+import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
+import Login from '../../common/Login/Login.jsx'
 import { ROUTES } from '../../router/constants.js'
 
 export default function LoginPage() {
-  const { isAuthenticated } = useAuth()
+  const {
+    isAuthenticated,
+    loginWithGoogle,
+    loginWithGoogleCode,
+    loginWithPassword,
+    loginWithPasskey,
+    error,
+    isLoggingIn,
+  } = useAuth()
+  const methods = useAuthMethods(!isAuthenticated)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -14,5 +24,15 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, navigate])
 
-  return <AuthGate />
+  return (
+    <Login
+      onLogin={methods?.google ? loginWithGoogle : undefined}
+      onGoogleCode={loginWithGoogleCode}
+      googleScopes={methods?.googleScopes ?? null}
+      onPasskeyLogin={methods?.passkey && loginWithPasskey}
+      onPasswordLogin={methods?.password ? loginWithPassword : undefined}
+      error={error}
+      isLoading={isLoggingIn || methods === null}
+    />
+  )
 }

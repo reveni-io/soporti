@@ -9,10 +9,15 @@ function parseGoogleScopes(scopes) {
   return scopes
 }
 
-export function useAuthMethods() {
+export function useAuthMethods(enabled = true) {
   const [methods, setMethods] = useState(null)
 
   useEffect(() => {
+    if (!enabled) {
+      setMethods(null)
+      return
+    }
+
     let active = true
     async function load() {
       try {
@@ -32,7 +37,7 @@ export function useAuthMethods() {
     return () => {
       active = false
     }
-  }, [])
+  }, [enabled])
 
   return methods
 }

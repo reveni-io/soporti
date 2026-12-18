@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
+import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
 import { getAdminStatus } from '../../services/services.js'
-import AuthGate from '../../common/AuthGate/AuthGate.jsx'
+import Login from '../../common/Login/Login.jsx'
 import AdminLayout from './AdminLayout/AdminLayout.jsx'
 import AdminNotice from './AdminNotice/AdminNotice.jsx'
 import BootstrapForm from './BootstrapForm/BootstrapForm.jsx'
 import './AdminPage.css'
 
 export default function AdminPage() {
-  const { token, user, isAuthenticated, bootstrapAdmin, logout, error: authError, isLoggingIn } = useAuth()
+  const {
+    token,
+    user,
+    isAuthenticated,
+    loginWithPassword,
+    loginWithPasskey,
+    bootstrapAdmin,
+    logout,
+    error: authError,
+    isLoggingIn,
+  } = useAuth()
   const [adminExists, setAdminExists] = useState(null)
   const [statusError, setStatusError] = useState(null)
+  const methods = useAuthMethods(adminExists && !isAuthenticated)
 
   useEffect(() => {
     let active = true
@@ -55,7 +67,14 @@ export default function AdminPage() {
   }
 
   if (!isAuthenticated) {
-    return <AuthGate admin />
+    return (
+      <Login
+        onPasswordLogin={loginWithPassword}
+        onPasskeyLogin={methods?.passkey && loginWithPasskey}
+        error={authError}
+        isLoading={isLoggingIn}
+      />
+    )
   }
 
   if (user?.role !== 'admin') {

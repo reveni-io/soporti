@@ -10,10 +10,11 @@ vi.mock('../../hooks/useAuth/useAuth.js', () => ({
 }))
 
 vi.mock('../../common/Login/Login.jsx', () => ({
-  default: ({ onLogin, onPasswordLogin }) => (
+  default: ({ onLogin, onPasswordLogin, onPasskeyLogin }) => (
     <div data-testid="login-comp">
       {onLogin && <span data-testid="login-google" />}
       {onPasswordLogin && <span data-testid="login-password" />}
+      {onPasskeyLogin && <button onClick={() => onPasskeyLogin()}>Sign in with a passkey</button>}
     </div>
   ),
 }))
@@ -225,6 +226,28 @@ describe('AdminPage', () => {
     renderPage()
 
     expect(await screen.findByTestId('login-comp')).toBeInTheDocument()
+    expect(screen.getByTestId('login-password')).toBeInTheDocument()
+    expect(screen.queryByTestId('login-google')).not.toBeInTheDocument()
+  })
+
+  it('keeps the admin password fallback alongside passkeys even if users only have Google and passkeys', async () => {
+    const loginWithPasskey = vi.fn()
+    mockAuth({ loginWithPasskey })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ adminExists: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ google: true, passkey: true, password: false }) })
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminPage />
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }))
+    expect(loginWithPasskey).toHaveBeenCalledTimes(1)
+    expect(loginWithPasskey).toHaveBeenCalledWith()
     expect(screen.getByTestId('login-password')).toBeInTheDocument()
     expect(screen.queryByTestId('login-google')).not.toBeInTheDocument()
   })

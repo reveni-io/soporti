@@ -52,19 +52,6 @@ describe('AuthGate', () => {
     expect(screen.queryByText(/sign-in is currently disabled/i)).not.toBeInTheDocument()
   })
 
-  it('keeps the admin password fallback alongside passkeys even if users only have Google and passkeys', async () => {
-    stubPasskeyBrowser()
-    global.fetch = vi
-      .fn()
-      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ passkey: true, google: true }) })
-
-    render(<AuthGate admin />)
-
-    expect(await screen.findByRole('button', { name: 'Sign in with a passkey' })).toBeEnabled()
-    expect(screen.getByPlaceholderText('Password')).toBeEnabled()
-    expect(screen.queryByText('Google ID token')).toBeNull()
-  })
-
   it('hides the passkey button when the admin disables it', async () => {
     stubPasskeyBrowser()
 

@@ -7,6 +7,23 @@ beforeEach(() => {
 })
 
 describe('useAuthMethods', () => {
+  it('loads the current passkey policy each time the login screen becomes active', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ passkey: false }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ passkey: true }) })
+    const { result, rerender } = renderHook(enabled => useAuthMethods(enabled), { initialProps: false })
+    expect(global.fetch).not.toHaveBeenCalled()
+
+    rerender(true)
+    await waitFor(() => expect(result.current.passkey).toBe(false))
+    rerender(false)
+    expect(result.current).toBeNull()
+    rerender(true)
+    await waitFor(() => expect(result.current.passkey).toBe(true))
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('returns null while the request is in flight', () => {
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useAuthMethods())
