@@ -15,6 +15,25 @@ beforeEach(() => {
 afterEach(restorePasskeyBrowser)
 
 describe('usePasskeys', () => {
+  it.each([
+    { enabled: true, supported: true, passkeys: [], showSignIn: true },
+    { enabled: false, supported: true, passkeys: [], showSignIn: false },
+    { enabled: true, supported: false, passkeys: [], showSignIn: false },
+    { enabled: false, supported: false, passkeys: [{ id: 'one' }], showSignIn: true },
+  ])('offers sign-in only for an available action with an older session %o', async options => {
+    const { enabled, supported, passkeys, showSignIn } = options
+    const config = { enabled, passkeys, requiresSignIn: true }
+    vi.stubGlobal('isSecureContext', supported)
+    global.fetch = vi.fn().mockResolvedValue({ ...LIST, json: async () => config })
+    const onLogout = vi.fn()
+
+    const { result } = renderHook(() => usePasskeys('tok', onLogout))
+
+    expect(result.current.showSignIn).toBe(false)
+    await waitFor(() => expect(result.current.config).toEqual(config))
+    expect(result.current.showSignIn).toBe(showSignIn)
+  })
+
   it('signs out if the session expired while loading the settings', async () => {
     const onLogout = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(EXPIRED)

@@ -10,6 +10,9 @@ export function usePasskeys(token, onLogout) {
   const [pendingId, setPendingId] = useState(null)
   const [message, setMessage] = useState('')
   const registration = useRef(null)
+  const isSupported = canRegisterPasskeys()
+  const canRegister = Boolean(config?.enabled && isSupported)
+  const showSignIn = Boolean(config?.requiresSignIn && (config.passkeys.length > 0 || canRegister))
 
   useEffect(() => {
     return () => registration.current?.abort()
@@ -60,7 +63,9 @@ export function usePasskeys(token, onLogout) {
   return {
     config,
     loadError,
-    isSupported: canRegisterPasskeys(),
+    isSupported,
+    showSignIn,
+    showAdd: canRegister && !config.requiresSignIn,
     saving,
     error,
     message,

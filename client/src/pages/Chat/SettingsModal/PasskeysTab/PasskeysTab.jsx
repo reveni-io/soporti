@@ -9,8 +9,20 @@ const ICON_SIZE = 20
 const DATE_FORMAT = { dateStyle: 'medium' }
 
 export default function PasskeysTab({ token, onLogout }) {
-  const { config, loadError, isSupported, saving, error, message, pendingId, confirmRemoval, add, remove } =
-    usePasskeys(token, onLogout)
+  const {
+    config,
+    loadError,
+    isSupported,
+    showSignIn,
+    showAdd,
+    saving,
+    error,
+    message,
+    pendingId,
+    confirmRemoval,
+    add,
+    remove,
+  } = usePasskeys(token, onLogout)
 
   if (loadError) {
     return (
@@ -22,7 +34,6 @@ export default function PasskeysTab({ token, onLogout }) {
   if (!config) return <p className="settings-modal__description">Loading passkeys…</p>
 
   const { passkeys, enabled, requiresSignIn } = config
-  const showSignIn = requiresSignIn && (passkeys.length > 0 || (enabled && isSupported))
 
   return (
     <div className="settings-modal__panel passkeys-tab">
@@ -62,9 +73,7 @@ export default function PasskeysTab({ token, onLogout }) {
           {message}
         </p>
       )}
-      {enabled && isSupported && !requiresSignIn && (
-        <AddPasskey onAdd={add} saving={saving} disabled={Boolean(pendingId)} />
-      )}
+      {showAdd && <AddPasskey onAdd={add} saving={saving} disabled={Boolean(pendingId)} />}
     </div>
   )
 }

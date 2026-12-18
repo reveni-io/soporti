@@ -118,7 +118,7 @@ describe('passkey policy', () => {
     expect(keys.createPasskey).not.toHaveBeenCalled()
   })
 
-  it('allows older sessions to see metadata while requiring sign-in to make any changes', async () => {
+  it('allows older sessions to see metadata but blocks new challenges and removals', async () => {
     const stale = 'Bearer ' + createSession(USER, Math.floor(Date.now() / 1000) - 601)
     const res = await request(app).get(BASE).set('Authorization', stale)
     expect(res.body).toEqual({ passkeys: [KEY], enabled: true, requiresSignIn: true })
@@ -127,7 +127,6 @@ describe('passkey policy', () => {
     expect(keys.listPasskeys).toHaveBeenCalledWith(USER.id)
 
     expect((await post(REGISTER_OPTIONS).set('Authorization', stale)).status).toBe(403)
-    expect((await post(REGISTER_VERIFY).set('Authorization', stale)).status).toBe(403)
     expect((await request(app).delete(DELETE_PATH).set('Authorization', stale)).status).toBe(403)
     expect(keys.saveChallenge).not.toHaveBeenCalled()
     expect(keys.deletePasskey).not.toHaveBeenCalled()
@@ -143,6 +142,32 @@ describe('passkey policy', () => {
 })
 
 describe('passkey registration', () => {
+  it('finishes a pending registration if the ten-minute window closes during the prompt', async () => {
+    const now = Date.now()
+    const auth = 'Bearer ' + createSession(USER, Math.floor(now / 1000) - 570)
+    const options = await post(REGISTER_OPTIONS).set('Authorization', auth)
+    expect(options.status).toBe(200)
+    const { challenge } = options.body.options
+    expect(keys.saveChallenge).toHaveBeenCalledWith(challenge, USER.id)
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 90_000)
+    try {
+      const body = { name: KEY.name, credential: registrationFixture({ challenge }) }
+      const res = await post(REGISTER_VERIFY).set('Authorization', auth).send(body)
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual({ passkey: KEY })
+      expect(keys.consumeChallenge).toHaveBeenCalledWith(challenge, USER.id)
+
+      keys.consumeChallenge.mockResolvedValue(null)
+      expect((await post(REGISTER_VERIFY).set('Authorization', auth).send(body)).status).toBe(400)
+      expect(keys.createPasskey).toHaveBeenCalledTimes(1)
+      expect((await post(REGISTER_OPTIONS).set('Authorization', auth)).status).toBe(403)
+      expect((await request(app).delete(DELETE_PATH).set('Authorization', auth)).status).toBe(403)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it('binds options and verification to the signed-in user and excludes existing credentials', async () => {
     keys.listCredentialIds.mockResolvedValue(['previous'])
     const auth = session()
@@ -362,14 +387,20 @@ describe('passkey route errors', () => {
     ['post', LOGIN_OPTIONS, getAuthMethods, {}],
   ])('keeps database details out of %s %s and logs', async (method, path, operation, body) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    operation.mockRejectedValue(new Error('sensitive query'))
+    const cause = Object.assign(new Error('sensitive database detail'), { code: '23505' })
+    operation.mockRejectedValue(new Error('sensitive query', { cause }))
     const res = await request(app)[method](path).set('Origin', ORIGIN).set('Authorization', session()).send(body)
 
     expect(res.status).toBe(500)
     expect(res.body.error).toMatch(/^Failed to/)
     expect(JSON.stringify(res.body)).not.toContain('sensitive query')
     expect(log).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith(res.body.error, 'Error')
+    expect(log).toHaveBeenCalledWith(res.body.error.replace(/\.$/, ':'), expect.any(Error))
+    const logged = log.mock.calls[0][1]
+    expect(logged.code).toBe('23505')
+    expect(logged.stack).toContain('passkeys.js')
+    expect(logged.stack).not.toContain('sensitive')
+    expect(logged.cause).toBeUndefined()
     log.mockRestore()
   })
 })

@@ -32,16 +32,28 @@ const LOGIN_FAILED = 'Could not verify the passkey. Please try again.'
 const REGISTRATION_FAILED = 'Could not register the passkey. Please try again.'
 const LIMIT_REACHED = `You can only have ${MAX_PASSKEYS_PER_USER} passkeys.`
 const ACCOUNT_MISSING = 'The account behind this session no longer exists.'
+const ERROR_CODE_RE = /^[A-Z0-9_]{1,64}$/
 
-function fail(res, message, err) {
-  console.error(message, err.cause?.code ?? err.code ?? err.name)
-  return res.status(500).json({ error: message })
+function fail(res, message, cause) {
+  const code = cause?.cause?.code ?? cause?.code
+  const err = new Error()
+  if (typeof code === 'string' && ERROR_CODE_RE.test(code)) err.code = code
+  Error.captureStackTrace(err, fail)
+
+  console.error(`${message}:`, err)
+  return res.status(500).json({ error: `${message}.` })
 }
 
 function recentlySignedIn(req) {
   const age = Math.floor(Date.now() / MS_PER_SECOND) - req.authenticatedAt
 
   return age >= 0 && age <= RECENT_SIGN_IN_SECONDS
+}
+
+function requireRecentSignIn(req, res, next) {
+  if (!recentlySignedIn(req)) return res.status(403).json({ error: 'Sign in again before managing passkeys.' })
+
+  next()
 }
 
 function parseName(value) {
@@ -77,7 +89,7 @@ router.use(async (req, res, next) => {
 
     next()
   } catch (err) {
-    fail(res, 'Failed to read the sign-in methods.', err)
+    fail(res, 'Failed to read the sign-in methods', err)
   }
 })
 
@@ -88,7 +100,7 @@ router.post('/login/options', async (_req, res) => {
 
     res.json({ options })
   } catch (err) {
-    fail(res, 'Failed to start passkey sign-in.', err)
+    fail(res, 'Failed to start passkey sign-in', err)
   }
 })
 
@@ -106,16 +118,13 @@ router.post('/login/verify', async (req, res) => {
     await touchLastLogin(passkey.user.id)
     res.json({ token: createSession(passkey.user), user: publicUser(passkey.user) })
   } catch (err) {
-    fail(res, 'Failed to complete login.', err)
+    fail(res, 'Failed to complete login', err)
   }
 })
 
 router.use(refuseWhileImpersonating)
 router.use((req, res, next) => {
   if (req.apiKey) return res.status(403).json({ error: 'API keys cannot manage passkeys.' })
-  if (req.method !== 'GET' && !recentlySignedIn(req)) {
-    return res.status(403).json({ error: 'Sign in again before managing passkeys.' })
-  }
 
   next()
 })
@@ -127,11 +136,11 @@ router.get('/', async (req, res) => {
 
     res.json({ passkeys, enabled, requiresSignIn: !recentlySignedIn(req) })
   } catch (err) {
-    fail(res, 'Failed to load passkeys.', err)
+    fail(res, 'Failed to load passkeys', err)
   }
 })
 
-router.post('/register/options', async (req, res) => {
+router.post('/register/options', requireRecentSignIn, async (req, res) => {
   const userId = req.user.id
 
   try {
@@ -144,7 +153,7 @@ router.post('/register/options', async (req, res) => {
 
     res.json({ options })
   } catch (err) {
-    fail(res, 'Failed to start passkey registration.', err)
+    fail(res, 'Failed to start passkey registration', err)
   }
 })
 
@@ -165,11 +174,11 @@ router.post('/register/verify', async (req, res) => {
 
     res.status(201).json({ passkey })
   } catch (err) {
-    fail(res, 'Failed to save the passkey.', err)
+    fail(res, 'Failed to save the passkey', err)
   }
 })
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireRecentSignIn, async (req, res) => {
   if (!UUID_RE.test(req.params.id)) return res.status(400).json({ error: 'Invalid passkey ID.' })
 
   try {
@@ -181,7 +190,7 @@ router.delete('/:id', async (req, res) => {
 
     res.json({ ok: true })
   } catch (err) {
-    fail(res, 'Failed to remove the passkey.', err)
+    fail(res, 'Failed to remove the passkey', err)
   }
 })
 
