@@ -2,7 +2,15 @@ import jwt from 'jsonwebtoken'
 import config from '../config.js'
 import { hashApiKey, isApiKeyToken } from '../auth/api-key.js'
 import { runAsImpersonation } from '../auth/impersonation.js'
-import { MCP_ENDPOINT_PATH, OAUTH_AUTHORIZE_PATH, OAUTH_REGISTER_PATH, OAUTH_TOKEN_PATH } from '../constants.js'
+import {
+  MCP_ENDPOINT_PATH,
+  MS_PER_SECOND,
+  OAUTH_AUTHORIZE_PATH,
+  OAUTH_REGISTER_PATH,
+  OAUTH_TOKEN_PATH,
+  PASSKEY_LOGIN_OPTIONS,
+  PASSKEY_LOGIN_VERIFY,
+} from '../constants.js'
 import { findActiveApiKeyByHash, touchApiKeyLastUsed } from '../db/api-keys.js'
 import { findUserById } from '../db/users.js'
 import { protectedResourceMetadataUrl } from '../oauth/metadata.js'
@@ -20,8 +28,8 @@ function signSession(claims, expiresIn) {
   return jwt.sign(claims, config.jwt.secret, { expiresIn })
 }
 
-export function createSession(user) {
-  return signSession(sessionClaims(user), config.jwt.expiresIn)
+export function createSession(user, authenticatedAt = Math.floor(Date.now() / MS_PER_SECOND)) {
+  return signSession({ ...sessionClaims(user), auth_time: authenticatedAt }, config.jwt.expiresIn)
 }
 
 export function createImpersonationSession(user, impersonator) {
@@ -41,7 +49,11 @@ function readSession(token) {
     const payload = jwt.verify(token, config.jwt.secret, { algorithms: ['HS256'] })
     if (!payload.id) return null
 
-    return { user: sessionClaims(payload), impersonator: readImpersonator(payload.act) }
+    return {
+      user: sessionClaims(payload),
+      impersonator: readImpersonator(payload.act),
+      authenticatedAt: payload.auth_time ?? 0,
+    }
   } catch {
     return null
   }
@@ -55,6 +67,8 @@ const PUBLIC_ROUTES = [
   { method: 'POST', path: '/api/auth/google' },
   { method: 'POST', path: '/api/auth/google/code' },
   { method: 'POST', path: '/api/auth/login' },
+  { method: 'POST', path: PASSKEY_LOGIN_OPTIONS },
+  { method: 'POST', path: PASSKEY_LOGIN_VERIFY },
   { method: 'GET', path: '/api/auth/methods' },
   { method: 'GET', path: '/api/health' },
   { method: 'GET', path: '/api/admin/status' },
@@ -158,6 +172,7 @@ export async function requireAuth(req, res, next) {
   if (session.impersonator) return authenticateImpersonation(session, req, res, next)
 
   req.user = session.user
+  req.authenticatedAt = session.authenticatedAt
   next()
 }
 

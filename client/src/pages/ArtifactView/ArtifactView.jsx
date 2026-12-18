@@ -21,11 +21,12 @@ export default function ArtifactView({ id }) {
     isAuthenticated,
     loginWithGoogle,
     loginWithPassword,
+    loginWithPasskey,
     logout,
     error: authError,
     isLoggingIn,
   } = useAuth()
-  const authMethods = useAuthMethods()
+  const authMethods = useAuthMethods(!isAuthenticated)
   const { artifact, html, version, loading, error, deleteError, selectVersion, removeVersion } = useArtifact(
     token,
     id,
@@ -44,6 +45,7 @@ export default function ArtifactView({ id }) {
     return (
       <Login
         onLogin={authMethods?.google ? loginWithGoogle : undefined}
+        onPasskeyLogin={authMethods?.passkey && loginWithPasskey}
         onPasswordLogin={authMethods?.password ? loginWithPassword : undefined}
         error={authError}
         isLoading={isLoggingIn || authMethods === null}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
+import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
 import { getAdminStatus } from '../../services/services.js'
 import Login from '../../common/Login/Login.jsx'
 import AdminLayout from './AdminLayout/AdminLayout.jsx'
@@ -13,6 +14,7 @@ export default function AdminPage() {
     user,
     isAuthenticated,
     loginWithPassword,
+    loginWithPasskey,
     bootstrapAdmin,
     logout,
     error: authError,
@@ -20,6 +22,7 @@ export default function AdminPage() {
   } = useAuth()
   const [adminExists, setAdminExists] = useState(null)
   const [statusError, setStatusError] = useState(null)
+  const methods = useAuthMethods(adminExists && !isAuthenticated)
 
   useEffect(() => {
     let active = true
@@ -64,7 +67,14 @@ export default function AdminPage() {
   }
 
   if (!isAuthenticated) {
-    return <Login onPasswordLogin={loginWithPassword} error={authError} isLoading={isLoggingIn} />
+    return (
+      <Login
+        onPasswordLogin={loginWithPassword}
+        onPasskeyLogin={methods?.passkey && loginWithPasskey}
+        error={authError}
+        isLoading={isLoggingIn}
+      />
+    )
   }
 
   if (user?.role !== 'admin') {

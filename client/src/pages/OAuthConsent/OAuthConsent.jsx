@@ -5,14 +5,23 @@ import { useOAuthConsent } from './hooks/useOAuthConsent/useOAuthConsent.js'
 import './OAuthConsent.css'
 
 export default function OAuthConsent() {
-  const { isAuthenticated, user, loginWithGoogle, loginWithPassword, error: loginError, isLoggingIn } = useAuth()
-  const methods = useAuthMethods()
+  const {
+    isAuthenticated,
+    user,
+    loginWithGoogle,
+    loginWithPassword,
+    loginWithPasskey,
+    error: loginError,
+    isLoggingIn,
+  } = useAuth()
+  const methods = useAuthMethods(!isAuthenticated)
   const { clientName, isRequestValid, error, isDeciding, approve, deny } = useOAuthConsent()
 
   if (!isAuthenticated) {
     return (
       <Login
         onLogin={methods?.google ? loginWithGoogle : undefined}
+        onPasskeyLogin={methods?.passkey && loginWithPasskey}
         onPasswordLogin={methods?.password ? loginWithPassword : undefined}
         error={loginError}
         isLoading={isLoggingIn || methods === null}

@@ -77,13 +77,15 @@ export default function Chat({ initialQuestion = '' }) {
     token,
     user,
     isAuthenticated,
+    impersonator,
     loginWithGoogle,
     loginWithPassword,
+    loginWithPasskey,
     logout,
     error: authError,
     isLoggingIn,
   } = useAuth()
-  const authMethods = useAuthMethods()
+  const authMethods = useAuthMethods(!isAuthenticated)
   const view = useChatView()
   const scheduleDrafts = useScheduleDrafts()
   const routineDrafts = useScheduleDrafts()
@@ -150,6 +152,7 @@ export default function Chat({ initialQuestion = '' }) {
     return (
       <Login
         onLogin={authMethods?.google ? loginWithGoogle : undefined}
+        onPasskeyLogin={authMethods?.passkey && loginWithPasskey}
         onPasswordLogin={authMethods?.password ? loginWithPassword : undefined}
         error={authError}
         isLoading={isLoggingIn || authMethods === null}
@@ -422,6 +425,7 @@ export default function Chat({ initialQuestion = '' }) {
       )}
       {settingsOpen && (
         <SettingsModal
+          isImpersonating={Boolean(impersonator)}
           token={token}
           onClose={() => setSettingsOpen(false)}
           onLogout={logout}

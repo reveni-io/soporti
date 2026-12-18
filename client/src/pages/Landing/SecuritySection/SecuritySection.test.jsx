@@ -15,7 +15,9 @@ describe('SecuritySection', () => {
 
     expect(container.querySelectorAll('.lp-security__card')).toHaveLength(6)
     expect(screen.getByText('Read-only by default')).toBeInTheDocument()
-    expect(screen.getByText(/google sign-in only lets your company’s domains in/i)).toBeInTheDocument()
+    expect(screen.getByText(/limit Google sign-in to company domains/i)).toBeInTheDocument()
+    expect(screen.getByText(/passkeys for passwordless access/i)).toBeInTheDocument()
+    expect(container.querySelector('[data-icon="passkey"]')).toBeInTheDocument()
     expect(screen.getByText(/deleted 14 days after their last use/i)).toBeInTheDocument()
     expect(screen.getByText('Open source')).toBeInTheDocument()
     expect(container.querySelector('[data-icon="lock"]')).toBeInTheDocument()

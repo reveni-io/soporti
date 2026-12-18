@@ -88,6 +88,7 @@ Deploy accordingly:
 - Generate a strong `JWT_SECRET` (`openssl rand -hex 32`) — the server refuses to boot with the placeholder value.
 - Serve the app behind TLS, and set `CORS_ORIGIN` when the client is served from a different origin than the API.
 - Set `TRUST_PROXY=false` when clients connect directly to the server (prevents spoofing the per-IP login rate limit via `X-Forwarded-For`).
+- [Passkeys](docs/deployment.md#set-up-passkeys) are optional and independent of Google sign-in. Set `PUBLIC_URL` to the exact web origin and keep a recovery method available. Removing a passkey prevents future sign-ins with that key. Existing sessions keep their normal lifetime.
 - Google sign-in is off by default on fresh installs. If you enable it, configure the allowed-domains list — an empty list allows **any** verified Google account.
 - Create users only for people who should see everything the agent can see: there is no per-user data ACL inside the app.
 - Keep the app database (`DATABASE_URL`) and the agent's query database separate, with separate credentials.

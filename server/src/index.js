@@ -7,6 +7,7 @@ import { setupSecurity } from './middleware/security.js'
 import { requireAuth } from './middleware/auth.js'
 import { ConversationStore } from './sessions/conversation-store.js'
 import authRouter from './routes/auth.js'
+import passkeysRouter from './routes/passkeys.js'
 import adminRouter from './routes/admin.js'
 import reposRouter from './routes/repos.js'
 import attachmentsRouter from './routes/attachments.js'
@@ -31,7 +32,12 @@ import voiceRouter from './routes/voice.js'
 import mcpRoute from './mcp/route.js'
 import oauthRouter from './oauth/route.js'
 import { buildAuthorizationServerMetadata, buildProtectedResourceMetadata } from './oauth/metadata.js'
-import { AUTHORIZATION_SERVER_METADATA_PATH, OAUTH_BASE_PATH, PROTECTED_RESOURCE_METADATA_PATH } from './constants.js'
+import {
+  AUTHORIZATION_SERVER_METADATA_PATH,
+  OAUTH_BASE_PATH,
+  PASSKEY_BASE_PATH,
+  PROTECTED_RESOURCE_METADATA_PATH,
+} from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
 import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
 import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
@@ -73,6 +79,7 @@ app.use(requireAuth)
 const conversationStore = new ConversationStore()
 
 app.use('/api/auth', authRouter)
+app.use(PASSKEY_BASE_PATH, passkeysRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/repos', reposRouter)
 app.use('/api/attachments', attachmentsRouter)

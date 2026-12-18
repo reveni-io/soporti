@@ -1,4 +1,5 @@
 import dotenv from 'dotenv'
+import { isIP } from 'node:net'
 import { availableParallelism } from 'os'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -32,6 +33,25 @@ function normalizeBaseUrl(value) {
   return value.replace(/\/+$/, '')
 }
 
+function passkeyOrigin() {
+  const value = process.env.PUBLIC_URL || (process.env.NODE_ENV === 'production' ? null : 'http://localhost:5173')
+  if (!URL.canParse(value)) return null
+
+  const url = new URL(value)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) return null
+  if (
+    url.username ||
+    url.password ||
+    isIP(url.hostname) ||
+    url.hostname.startsWith('[') ||
+    url.hostname.includes('*')
+  ) {
+    return null
+  }
+
+  return url.origin
+}
+
 const port = parseInt(process.env.PORT || '3001', 10)
 
 const config = {
@@ -62,6 +82,7 @@ const config = {
   security: {
     corsOrigins: parseCsvList(process.env.CORS_ORIGIN),
     trustProxy: process.env.TRUST_PROXY ?? '1',
+    passkeyOrigin: passkeyOrigin(),
   },
 
   database: {

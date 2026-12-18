@@ -32,7 +32,7 @@ describe('SignInMethods', () => {
     expect(screen.queryByText(/regular users cannot sign in at all/i)).not.toBeInTheDocument()
   })
 
-  it('warns that nobody can sign in when both are disabled', () => {
+  it('warns that regular users cannot sign in when all methods are disabled', () => {
     render(
       <SignInMethods googleEnabled={false} passwordEnabled={false} saving={false} error={null} onToggle={vi.fn()} />
     )
@@ -40,7 +40,40 @@ describe('SignInMethods', () => {
     expect(screen.getByText(/regular users cannot sign in at all/i)).toBeInTheDocument()
   })
 
-  it('disables both switches while saving and shows the error', () => {
+  it('warns about recovery when passkeys are the only enabled method', () => {
+    render(
+      <SignInMethods
+        googleEnabled={false}
+        passwordEnabled={false}
+        passkeyEnabled
+        passkeyOrigin={window.location.origin}
+        onToggle={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('checkbox', { name: /passkeys/i })).toBeChecked()
+    expect(screen.getByText(/already have a passkey/i)).toBeInTheDocument()
+    expect(screen.queryByText(/regular users cannot sign in at all/i)).toBeNull()
+  })
+
+  it('explains how to configure a mismatched origin and prevents enabling passkeys there', () => {
+    render(<SignInMethods passwordEnabled passkeyOrigin="https://other.example.org" onToggle={vi.fn()} />)
+
+    expect(screen.getByRole('checkbox', { name: /passkeys/i })).toBeDisabled()
+    expect(screen.getByText('PUBLIC_URL')).toBeInTheDocument()
+  })
+
+  it('lets the admin switch passkeys off even if the configured URL changed', async () => {
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+    render(<SignInMethods passwordEnabled passkeyEnabled passkeyOrigin={null} onToggle={onToggle} />)
+
+    await user.click(screen.getByRole('checkbox', { name: /passkeys/i }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledWith('passkey')
+  })
+
+  it('disables the switches while saving and shows the error', () => {
     render(<SignInMethods googleEnabled passwordEnabled saving error="Failed to save" onToggle={vi.fn()} />)
 
     screen.getAllByRole('checkbox').forEach(checkbox => expect(checkbox).toBeDisabled())

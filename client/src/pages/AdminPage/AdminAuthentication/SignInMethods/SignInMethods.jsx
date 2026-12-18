@@ -1,6 +1,16 @@
 import AdminSection from '../../AdminSection/AdminSection.jsx'
 
-export default function SignInMethods({ googleEnabled, passwordEnabled, saving, error, onToggle }) {
+export default function SignInMethods({
+  googleEnabled,
+  passwordEnabled,
+  passkeyEnabled = false,
+  passkeyOrigin,
+  saving,
+  error,
+  onToggle,
+}) {
+  const originMatches = passkeyOrigin === window.location.origin
+
   return (
     <AdminSection title="Sign-in methods">
       <p className="admin__muted">Choose how users can sign in. The login page only shows the enabled methods.</p>
@@ -23,6 +33,21 @@ export default function SignInMethods({ googleEnabled, passwordEnabled, saving, 
         onChange={() => onToggle('password')}
       />
 
+      <MethodSwitch
+        label="Passkeys"
+        description="Users add a passkey in Settings after signing in. It works independently of Google and password sign-in."
+        checked={passkeyEnabled}
+        disabled={saving || (!passkeyEnabled && !originMatches)}
+        onChange={() => onToggle('passkey')}
+      />
+
+      {!originMatches && (
+        <p className="note">
+          To enable passkeys here, set <code>PUBLIC_URL</code> to the HTTPS origin of the web app and restart the
+          server. Local development can use <code>http://localhost:5173</code>.
+        </p>
+      )}
+
       {!passwordEnabled && (
         <p className="note">
           The email &amp; password form is hidden on the login page. Admins can always sign in with their password at{' '}
@@ -30,10 +55,17 @@ export default function SignInMethods({ googleEnabled, passwordEnabled, saving, 
         </p>
       )}
 
-      {!googleEnabled && !passwordEnabled && (
+      {!googleEnabled && !passwordEnabled && passkeyEnabled && (
         <p className="alert alert--warning">
-          Both methods are disabled: regular users cannot sign in at all. Only admins keep access (via{' '}
-          <code>/admin</code>).
+          {originMatches
+            ? 'Only users who already have a passkey can sign in. Keep another method available for setup and recovery.'
+            : 'Regular users cannot sign in at this address. Enable another method or fix the passkey URL.'}
+        </p>
+      )}
+
+      {!googleEnabled && !passwordEnabled && !passkeyEnabled && (
+        <p className="alert alert--warning">
+          All methods are disabled, so regular users cannot sign in at all. Admins keep access via <code>/admin</code>.
         </p>
       )}
     </AdminSection>

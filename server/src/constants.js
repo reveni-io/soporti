@@ -123,6 +123,12 @@ export const GMAIL_SEND_DRAFT_TOOL_NAME = 'send_gmail_draft'
 
 export const MAX_API_KEY_NAME_LENGTH = 80
 export const MAX_API_KEYS_PER_USER = 20
+export const PASSKEY_BASE_PATH = '/api/auth/passkeys'
+export const PASSKEY_LOGIN_OPTIONS = `${PASSKEY_BASE_PATH}/login/options`
+export const PASSKEY_LOGIN_VERIFY = `${PASSKEY_BASE_PATH}/login/verify`
+export const MAX_PASSKEYS_PER_USER = 10
+export const MAX_PASSKEY_NAME_LENGTH = 80
+export const PASSKEY_CHALLENGE_TTL_MS = 120_000
 
 export const ARTIFACT_IDENTIFIER_RE = /^[a-z0-9][a-z0-9-]{0,60}$/
 export const MAX_ARTIFACT_TITLE_LENGTH = 120

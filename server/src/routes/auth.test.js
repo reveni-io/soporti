@@ -29,7 +29,9 @@ vi.mock('../google-workspace/settings.js', async () => {
   const actual = await vi.importActual('../google-workspace/settings.js')
   return { grantsWorkspaceAccess: actual.grantsWorkspaceAccess, saveGoogleConnection, removeGoogleConnection }
 })
-vi.mock('../db/users.js', () => ({ upsertGoogleUser, findUserByEmail, findUserById, touchLastLogin }))
+vi.mock('../db/users.js', async importOriginal => {
+  return { ...(await importOriginal()), upsertGoogleUser, findUserByEmail, findUserById, touchLastLogin }
+})
 vi.mock('../middleware/auth.js', async importOriginal => ({ ...(await importOriginal()), createSession }))
 
 const authRouter = (await import('./auth.js')).default
@@ -352,7 +354,10 @@ describe('POST /api/auth/login', () => {
 
 describe('POST /api/auth/refresh', () => {
   it('issues a fresh session from the current account', async () => {
-    authenticated = { user: { id: 7, email: 'jane@example.com', name: 'Jane', role: 'user' } }
+    authenticated = {
+      user: { id: 7, email: 'jane@example.com', name: 'Jane', role: 'user' },
+      authenticatedAt: 1700000000,
+    }
     findUserById.mockResolvedValue({
       id: 7,
       email: 'jane@example.com',
@@ -371,7 +376,7 @@ describe('POST /api/auth/refresh', () => {
     expect(findUserById).toHaveBeenCalledTimes(1)
     expect(findUserById).toHaveBeenCalledWith(7)
     expect(createSession).toHaveBeenCalledTimes(1)
-    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ id: 7, role: 'admin' }))
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ id: 7, role: 'admin' }), 1700000000)
   })
 
   it('refuses to extend an impersonation session', async () => {
@@ -428,6 +433,7 @@ describe('GET /api/auth/methods', () => {
     expect(res.body).toEqual({
       google: true,
       password: false,
+      passkey: false,
       googleScopes: [
         'openid',
         'email',
@@ -451,13 +457,13 @@ describe('GET /api/auth/methods', () => {
   })
 
   it('returns the enabled sign-in methods', async () => {
-    getAuthMethods.mockResolvedValue({ google: true, password: true })
+    getAuthMethods.mockResolvedValue({ google: true, password: true, passkey: true })
     getGoogleClientId.mockResolvedValue('abc.apps.googleusercontent.com')
 
     const res = await request(app).get('/api/auth/methods')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ google: true, password: true, googleScopes: null })
+    expect(res.body).toEqual({ google: true, password: true, passkey: true, googleScopes: null })
   })
 
   it('reports Google disabled when the toggle is on but no client id is configured', async () => {
@@ -467,7 +473,7 @@ describe('GET /api/auth/methods', () => {
     const res = await request(app).get('/api/auth/methods')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ google: false, password: true, googleScopes: null })
+    expect(res.body).toEqual({ google: false, password: true, passkey: false, googleScopes: null })
   })
 
   it('reports Google disabled when the toggle is off even with a client id', async () => {
@@ -477,6 +483,6 @@ describe('GET /api/auth/methods', () => {
     const res = await request(app).get('/api/auth/methods')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ google: false, password: true, googleScopes: null })
+    expect(res.body).toEqual({ google: false, password: true, passkey: false, googleScopes: null })
   })
 })

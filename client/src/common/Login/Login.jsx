@@ -2,13 +2,26 @@ import { useState } from 'react'
 import { GoogleLogin } from '@react-oauth/google'
 import GoogleAccessButton from '../GoogleAccessButton/GoogleAccessButton.jsx'
 import GridPattern from '../GridPattern/GridPattern.jsx'
+import Icon from '../Icon/Icon.jsx'
+import { supportsPasskeys } from '../../services/passkeys.js'
 import './Login.css'
 
 const GOOGLE_SIGN_IN_LABEL = 'Sign in with Google'
+const PASSKEY_ICON_SIZE = 19
 
-export default function Login({ onLogin, onGoogleCode, googleScopes, onPasswordLogin, error, isLoading }) {
+export default function Login({
+  onLogin,
+  onGoogleCode,
+  googleScopes,
+  onPasswordLogin,
+  onPasskeyLogin,
+  error,
+  isLoading,
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const showPasskey = onPasskeyLogin && supportsPasskeys()
+  const passkeyOnly = !onLogin && !onPasswordLogin && Boolean(onPasskeyLogin)
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -23,10 +36,30 @@ export default function Login({ onLogin, onGoogleCode, googleScopes, onPasswordL
         <h1 className="login__title">Soporti</h1>
         <p className="login__subtitle">Your AI teammate for code, data & docs</p>
 
-        {error && <p className="alert alert--error login__error">{error}</p>}
+        {error && (
+          <p role="alert" className="alert alert--error login__error">
+            {error}
+          </p>
+        )}
 
-        {!onLogin && !onPasswordLogin && !isLoading && (
+        {!onLogin && !onPasswordLogin && !onPasskeyLogin && !isLoading && (
           <p className="login__subtitle">Sign-in is currently disabled. Contact an administrator.</p>
+        )}
+
+        {passkeyOnly && !showPasskey && (
+          <p className="login__subtitle">To sign in with a passkey, open Soporti over HTTPS in a supported browser.</p>
+        )}
+
+        {showPasskey && (
+          <button
+            className={passkeyOnly ? 'btn btn--primary' : 'btn btn--secondary'}
+            type="button"
+            onClick={() => onPasskeyLogin()}
+            disabled={isLoading}
+          >
+            <Icon name="passkey" size={PASSKEY_ICON_SIZE} />
+            Sign in with a passkey
+          </button>
         )}
 
         {onLogin && (
@@ -37,7 +70,7 @@ export default function Login({ onLogin, onGoogleCode, googleScopes, onPasswordL
 
         {onPasswordLogin && (
           <>
-            {onLogin && (
+            {(onLogin || showPasskey) && (
               <div className="login__divider">
                 <span>or</span>
               </div>

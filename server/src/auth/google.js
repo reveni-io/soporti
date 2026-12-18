@@ -59,14 +59,19 @@ async function verifyIdToken(clientId, idToken) {
   }
 }
 
+export function isGoogleDomainAllowed(email, domains) {
+  const emailDomain = email.toLowerCase().split('@')[1]
+
+  return domains.length === 0 || domains.some(domain => domain.toLowerCase() === emailDomain)
+}
+
 async function assertSignInAllowed(email) {
   const [methods, domains] = await Promise.all([getAuthMethods(), getAllowedDomains()])
   if (!methods.google) {
     throw codedError('Google sign-in is disabled. Ask an admin to enable it.', GOOGLE_SIGN_IN_REJECTED)
   }
 
-  const emailDomain = email.toLowerCase().split('@')[1]
-  if (domains.length > 0 && !domains.some(domain => domain.toLowerCase() === emailDomain)) {
+  if (!isGoogleDomainAllowed(email, domains)) {
     const allowed = domains.map(domain => `@${domain}`).join(', ')
     throw codedError(`Only ${allowed} accounts are allowed.`, GOOGLE_SIGN_IN_REJECTED)
   }

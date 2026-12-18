@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AuthGate from './AuthGate.jsx'
+import { stubPasskeyBrowser, restorePasskeyBrowser } from '../../__tests__/fake-passkeys.js'
 
 const auth = vi.hoisted(() => ({ current: {} }))
 
@@ -22,13 +23,44 @@ beforeEach(() => {
     loginWithGoogle: vi.fn(),
     loginWithGoogleCode: vi.fn(),
     loginWithPassword: vi.fn(),
+    loginWithPasskey: vi.fn(),
     error: null,
     isLoggingIn: false,
   }
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ password: true }) })
 })
 
+afterEach(restorePasskeyBrowser)
+
 describe('AuthGate', () => {
+  it('lets a user sign in with a passkey without entering any account details', async () => {
+    stubPasskeyBrowser()
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ passkey: true }) })
+    const user = userEvent.setup()
+
+    render(
+      <AuthGate>
+        <p>Private chat</p>
+      </AuthGate>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }))
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledTimes(1)
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith()
+    expect(screen.queryByText('Private chat')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByText(/sign-in is currently disabled/i)).not.toBeInTheDocument()
+  })
+
+  it('hides the passkey button when the admin disables it', async () => {
+    stubPasskeyBrowser()
+
+    render(<AuthGate />)
+
+    expect(await screen.findByPlaceholderText('Email')).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /passkey/i })).toBeNull()
+  })
+
   it('renders the protected content when signed in', () => {
     auth.current.isAuthenticated = true
 

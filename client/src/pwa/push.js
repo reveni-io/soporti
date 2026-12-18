@@ -1,4 +1,5 @@
 import { isIos, isStandalone } from './install-prompt.js'
+import { base64UrlToBytes } from '../services/base64url.js'
 
 const GRANTED = 'granted'
 
@@ -18,13 +19,6 @@ export async function getPushRegistration() {
   if (!isPushSupported()) return null
 
   return (await navigator.serviceWorker.getRegistration()) ?? null
-}
-
-function base64UrlToBytes(value) {
-  const base64 = value.replaceAll('-', '+').replaceAll('_', '/')
-  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')
-
-  return Uint8Array.from(atob(padded), char => char.charCodeAt(0))
 }
 
 function sameBytes(left, right) {

@@ -23,6 +23,7 @@ describe('UsersTable', () => {
             role: 'admin',
             hasGoogle: true,
             hasPassword: true,
+            hasPasskey: true,
             hasSlack: false,
             lastLoginAt: '2026-01-15T10:00:00.000Z',
           },
@@ -35,6 +36,7 @@ describe('UsersTable', () => {
     expect(screen.getByText('admin')).toHaveClass('badge--success')
     expect(screen.getByText('google')).toBeInTheDocument()
     expect(screen.getByText('password')).toBeInTheDocument()
+    expect(screen.getByText('passkey')).toBeInTheDocument()
     expect(screen.queryByText('slack')).not.toBeInTheDocument()
     expect(screen.getByText(new Date('2026-01-15T10:00:00.000Z').toLocaleDateString())).toBeInTheDocument()
   })

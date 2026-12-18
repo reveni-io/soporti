@@ -1,18 +1,15 @@
 import { Router } from 'express'
+import config from '../config.js'
 import { exchangeGoogleCode, GOOGLE_SIGN_IN_REJECTED, verifyGoogleCredential } from '../auth/google.js'
 import { verifyPassword, DUMMY_HASH } from '../auth/password.js'
 import { getAuthMethods } from '../auth/auth-methods.js'
 import { getGoogleClientId, getGoogleClientSecret } from '../auth/google-settings.js'
-import { upsertGoogleUser, findUserByEmail, findUserById, touchLastLogin } from '../db/users.js'
+import { upsertGoogleUser, findUserByEmail, findUserById, publicUser, touchLastLogin } from '../db/users.js'
 import { createSession, refuseWhileImpersonating } from '../middleware/auth.js'
 import { grantsWorkspaceAccess, removeGoogleConnection, saveGoogleConnection } from '../google-workspace/settings.js'
 import { GOOGLE_WORKSPACE_SCOPES, MAX_GOOGLE_CODE_LENGTH } from '../constants.js'
 
 const router = Router()
-
-function publicUser(user) {
-  return { email: user.email, name: user.name, picture: user.picture, role: user.role }
-}
 
 function parseGoogleCode(code) {
   if (typeof code !== 'string' || !code || code.length > MAX_GOOGLE_CODE_LENGTH) {
@@ -126,7 +123,7 @@ router.post('/refresh', refuseWhileImpersonating, async (req, res) => {
 
     if (!user) return res.status(401).json({ error: 'The account behind this session no longer exists.' })
 
-    res.json({ token: createSession(user), user: publicUser(user) })
+    res.json({ token: createSession(user, req.authenticatedAt), user: publicUser(user) })
   } catch (err) {
     console.error('Failed to refresh the session:', err)
     res.status(500).json({ error: 'Failed to refresh the session.' })
@@ -145,6 +142,7 @@ router.get('/methods', async (_req, res) => {
     res.json({
       google,
       password: methods.password,
+      passkey: Boolean(methods.passkey && config.security.passkeyOrigin),
       googleScopes: google && googleClientSecret ? GOOGLE_WORKSPACE_SCOPES : null,
     })
   } catch (err) {

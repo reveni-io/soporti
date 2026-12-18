@@ -1,6 +1,14 @@
 const DEFAULT_VIEW_BOX = '0 0 24 24'
 
 const ICON_SHAPES = {
+  passkey: (
+    <>
+      <circle cx="9" cy="6" r="3.5" />
+      <path d="M2 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 2.5.55" />
+      <circle cx="18" cy="11" r="3.5" />
+      <path d="M18 14.5V22l2-2-2-2 2-2" />
+    </>
+  ),
   users: (
     <>
       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />

@@ -3,8 +3,16 @@ import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useAuthMethods } from '../../hooks/useAuthMethods/useAuthMethods.js'
 
 export default function AuthGate({ children }) {
-  const { isAuthenticated, loginWithGoogle, loginWithGoogleCode, loginWithPassword, error, isLoggingIn } = useAuth()
-  const authMethods = useAuthMethods()
+  const {
+    isAuthenticated,
+    loginWithGoogle,
+    loginWithGoogleCode,
+    loginWithPassword,
+    loginWithPasskey,
+    error,
+    isLoggingIn,
+  } = useAuth()
+  const authMethods = useAuthMethods(!isAuthenticated)
 
   if (isAuthenticated) return children
 
@@ -13,6 +21,7 @@ export default function AuthGate({ children }) {
       onLogin={authMethods?.google ? loginWithGoogle : undefined}
       onGoogleCode={loginWithGoogleCode}
       googleScopes={authMethods?.googleScopes ?? null}
+      onPasskeyLogin={authMethods?.passkey && loginWithPasskey}
       onPasswordLogin={authMethods?.password ? loginWithPassword : undefined}
       error={error}
       isLoading={isLoggingIn || authMethods === null}

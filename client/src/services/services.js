@@ -86,6 +86,47 @@ export function signInWithPassword(email, password) {
   return request('/api/auth/login', { method: 'POST', body: { email, password }, errorMessage: 'Login failed' })
 }
 
+export function getPasskeyLoginOptions() {
+  return request('/api/auth/passkeys/login/options', {
+    method: 'POST',
+    errorMessage: 'Could not start passkey sign-in.',
+  })
+}
+
+export function verifyPasskeyLogin(credential) {
+  return request('/api/auth/passkeys/login/verify', {
+    method: 'POST',
+    body: { credential },
+    errorMessage: 'Passkey sign-in failed.',
+  })
+}
+
+export function getPasskeys(token) {
+  return request('/api/auth/passkeys', { token, errorMessage: 'Could not load your passkeys.' })
+}
+
+export function getPasskeyRegistrationOptions(token, signal) {
+  return request('/api/auth/passkeys/register/options', {
+    method: 'POST',
+    token,
+    signal,
+    errorMessage: 'Could not start passkey registration.',
+  })
+}
+
+export function verifyPasskeyRegistration(token, name, credential) {
+  return request('/api/auth/passkeys/register/verify', {
+    method: 'POST',
+    token,
+    body: { name, credential },
+    errorMessage: 'Could not add the passkey.',
+  })
+}
+
+export function removePasskey(token, id) {
+  return request(`/api/auth/passkeys/${id}`, { method: 'DELETE', token, errorMessage: 'Could not remove the passkey.' })
+}
+
 export function createFirstAdmin(email, password, name, setupCode) {
   return request('/api/admin/bootstrap', {
     method: 'POST',
@@ -580,11 +621,14 @@ export function getAuthConfig(token) {
   return request('/api/admin/config/auth', { token, errorMessage: 'Failed to load the authentication settings' })
 }
 
-export function saveAuthMethods(token, methods) {
+export function saveAuthMethods(token, { googleEnabled, passwordEnabled, passkeyEnabled }, changedMethod) {
+  const body = { googleEnabled, passwordEnabled }
+  if (changedMethod === 'passkey') body.passkeyEnabled = passkeyEnabled
+
   return request('/api/admin/config/auth/methods', {
     method: 'PUT',
     token,
-    body: methods,
+    body,
     errorMessage: 'Failed to save',
   })
 }

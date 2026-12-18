@@ -2,7 +2,7 @@ import helmet from 'helmet'
 import cors from 'cors'
 import rateLimit from 'express-rate-limit'
 import config from '../config.js'
-import { OAUTH_REGISTER_PATH } from '../constants.js'
+import { OAUTH_REGISTER_PATH, PASSKEY_LOGIN_OPTIONS, PASSKEY_LOGIN_VERIFY } from '../constants.js'
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 const ANALYTICS_PATH = '/api/analytics'
@@ -79,13 +79,14 @@ export function setupSecurity(app) {
     message: { error: 'Too many requests. Please wait a moment.' },
   })
 
-  const authLimiter = rateLimit({
+  const authLimits = {
     windowMs: 15 * 60 * 1000,
     limit: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many attempts. Please try again later.' },
-  })
+  }
+  const authLimiter = rateLimit(authLimits)
 
   const mcpLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -113,6 +114,8 @@ export function setupSecurity(app) {
 
   app.use('/api/chat', chatLimiter)
   app.use('/api/auth/login', authLimiter)
+  app.use(PASSKEY_LOGIN_OPTIONS, rateLimit(authLimits))
+  app.use(PASSKEY_LOGIN_VERIFY, rateLimit(authLimits))
   app.use('/api/admin/bootstrap', authLimiter)
   app.use(OAUTH_REGISTER_PATH, authLimiter)
   app.use('/api/mcp', mcpOriginGuard, mcpLimiter)

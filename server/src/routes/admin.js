@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import config from '../config.js'
 import { createSession, requireAdmin } from '../middleware/auth.js'
 import adminStatsRouter from './admin-stats.js'
 import adminSetupStatusRouter from './admin-setup-status.js'
@@ -452,6 +453,8 @@ router.get('/config/auth', async (_req, res) => {
     res.json({
       googleEnabled: methods.google,
       passwordEnabled: methods.password,
+      passkeyEnabled: methods.passkey,
+      passkeyOrigin: config.security.passkeyOrigin,
       domains,
       googleClientId: googleClientId ?? '',
       googleClientSecretConfigured: Boolean(googleClientSecret),
@@ -463,15 +466,24 @@ router.get('/config/auth', async (_req, res) => {
 })
 
 router.put('/config/auth/methods', async (req, res) => {
-  const { googleEnabled, passwordEnabled } = req.body ?? {}
+  const { googleEnabled, passwordEnabled, passkeyEnabled } = req.body ?? {}
 
   if (typeof googleEnabled !== 'boolean' || typeof passwordEnabled !== 'boolean') {
     return res.status(400).json({ error: '"googleEnabled" and "passwordEnabled" must be booleans.' })
   }
+  if (passkeyEnabled !== undefined && typeof passkeyEnabled !== 'boolean') {
+    return res.status(400).json({ error: '"passkeyEnabled" must be a boolean.' })
+  }
 
   try {
-    const methods = await setAuthMethods({ google: googleEnabled, password: passwordEnabled })
-    res.json({ googleEnabled: methods.google, passwordEnabled: methods.password })
+    if (passkeyEnabled && !config.security.passkeyOrigin && !(await getAuthMethods()).passkey) {
+      return res
+        .status(400)
+        .json({ error: 'Set PUBLIC_URL to the HTTPS address of the web app before enabling passkeys.' })
+    }
+
+    const methods = await setAuthMethods({ google: googleEnabled, password: passwordEnabled, passkey: passkeyEnabled })
+    res.json({ googleEnabled: methods.google, passwordEnabled: methods.password, passkeyEnabled: methods.passkey })
   } catch (err) {
     console.error('Admin set auth methods error:', err)
     res.status(500).json({ error: 'Failed to save the sign-in methods.' })
