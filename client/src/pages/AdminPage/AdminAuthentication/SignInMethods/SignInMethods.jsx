@@ -57,7 +57,9 @@ export default function SignInMethods({
 
       {!googleEnabled && !passwordEnabled && passkeyEnabled && (
         <p className="alert alert--warning">
-          Only users who already have a passkey can sign in. Keep another method available for setup and recovery.
+          {originMatches
+            ? 'Only users who already have a passkey can sign in. Keep another method available for setup and recovery.'
+            : 'Regular users cannot sign in at this address. Enable another method or fix the passkey URL.'}
         </p>
       )}
 

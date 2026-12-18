@@ -2100,12 +2100,19 @@ describe('PUT /api/admin/config/slack/signing-secret', () => {
 })
 
 describe('PUT /api/admin/config/auth/methods', () => {
-  it('rejects passkey activation without a trusted public origin', async () => {
-    const { default: config } = await import('../config.js')
-    const previous = config.security.passkeyOrigin
-    config.security.passkeyOrigin = null
+  describe('without a trusted public origin', () => {
+    beforeEach(async () => {
+      const { default: config } = await import('../config.js')
+      const previous = config.security.passkeyOrigin
+      config.security.passkeyOrigin = null
 
-    try {
+      return () => {
+        config.security.passkeyOrigin = previous
+      }
+    })
+
+    it('rejects passkey activation', async () => {
+      getAuthMethods.mockResolvedValue({ google: false, password: true, passkey: false })
       const res = await request(app)
         .put('/api/admin/config/auth/methods')
         .send({ googleEnabled: false, passwordEnabled: true, passkeyEnabled: true })
@@ -2113,9 +2120,31 @@ describe('PUT /api/admin/config/auth/methods', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toMatch(/PUBLIC_URL/)
       expect(setAuthMethods).not.toHaveBeenCalled()
-    } finally {
-      config.security.passkeyOrigin = previous
-    }
+    })
+
+    it('lets clients save other methods while keeping passkeys enabled', async () => {
+      getAuthMethods.mockResolvedValue({ google: false, password: true, passkey: true })
+      setAuthMethods.mockResolvedValue({ google: true, password: true, passkey: true })
+      const toggles = { googleEnabled: true, passwordEnabled: true, passkeyEnabled: true }
+
+      const res = await request(app).put('/api/admin/config/auth/methods').send(toggles)
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(toggles)
+      expect(setAuthMethods).toHaveBeenCalledTimes(1)
+      expect(setAuthMethods).toHaveBeenCalledWith({ google: true, password: true, passkey: true })
+    })
+
+    it('allows passkeys to be turned off', async () => {
+      const toggles = { googleEnabled: false, passwordEnabled: true, passkeyEnabled: false }
+      setAuthMethods.mockResolvedValue({ google: false, password: true, passkey: false })
+
+      const res = await request(app).put('/api/admin/config/auth/methods').send(toggles)
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(toggles)
+      expect(getAuthMethods).not.toHaveBeenCalled()
+    })
   })
 
   it('saves passkey policy independently of the other sign-in methods', async () => {

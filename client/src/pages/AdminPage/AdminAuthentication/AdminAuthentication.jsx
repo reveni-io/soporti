@@ -27,7 +27,7 @@ export default function AdminAuthentication({ token, onLogout }) {
 
     patchConfig(next)
     const saved = await saveMethods(async () => {
-      patchConfig(await saveAuthMethods(token, next))
+      patchConfig(await saveAuthMethods(token, next, key))
     })
 
     if (!saved) patchConfig(previous)

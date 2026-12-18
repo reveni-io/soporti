@@ -58,7 +58,30 @@ describe('AdminAuthentication', () => {
     await waitFor(() => expect(googleToggle).toBeChecked())
     const [url, options] = global.fetch.mock.calls[1]
     expect(url).toContain('/api/admin/config/auth/methods')
-    expect(JSON.parse(options.body)).toEqual({ googleEnabled: true, passwordEnabled: true, passkeyEnabled: false })
+    expect(JSON.parse(options.body)).toEqual({ googleEnabled: true, passwordEnabled: true })
+  })
+
+  it.each([
+    [/google sign-in/i, { googleEnabled: true, passwordEnabled: true }],
+    [/email & password/i, { googleEnabled: false, passwordEnabled: false }],
+  ])('saves %s when enabled passkeys have lost their origin', async (label, methods) => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockGet({ passkeyEnabled: true, passkeyOrigin: null }))
+      .mockResolvedValueOnce(mockGet({ ...methods, passkeyEnabled: true, passkeyOrigin: null }))
+    const user = userEvent.setup()
+
+    render(<AdminAuthentication token="tok" onLogout={vi.fn()} />)
+    await user.click(await screen.findByRole('checkbox', { name: label }))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      '/api/admin/config/auth/methods',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(methods) })
+    )
+    expect(screen.getByRole('checkbox', { name: /passkeys/i })).toBeChecked()
+    expect(screen.queryByText(/already have a passkey/i)).toBeNull()
+    expect(Boolean(screen.queryByText(/regular users cannot sign in at this address/i))).toBe(!methods.googleEnabled)
   })
 
   it('enables passkeys without changing the other methods', async () => {

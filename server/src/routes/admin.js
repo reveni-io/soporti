@@ -474,13 +474,14 @@ router.put('/config/auth/methods', async (req, res) => {
   if (passkeyEnabled !== undefined && typeof passkeyEnabled !== 'boolean') {
     return res.status(400).json({ error: '"passkeyEnabled" must be a boolean.' })
   }
-  if (passkeyEnabled && !config.security.passkeyOrigin) {
-    return res
-      .status(400)
-      .json({ error: 'Set PUBLIC_URL to the HTTPS address of the web app before enabling passkeys.' })
-  }
 
   try {
+    if (passkeyEnabled && !config.security.passkeyOrigin && !(await getAuthMethods()).passkey) {
+      return res
+        .status(400)
+        .json({ error: 'Set PUBLIC_URL to the HTTPS address of the web app before enabling passkeys.' })
+    }
+
     const methods = await setAuthMethods({ google: googleEnabled, password: passwordEnabled, passkey: passkeyEnabled })
     res.json({ googleEnabled: methods.google, passwordEnabled: methods.password, passkeyEnabled: methods.passkey })
   } catch (err) {

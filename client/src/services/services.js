@@ -621,11 +621,14 @@ export function getAuthConfig(token) {
   return request('/api/admin/config/auth', { token, errorMessage: 'Failed to load the authentication settings' })
 }
 
-export function saveAuthMethods(token, methods) {
+export function saveAuthMethods(token, { googleEnabled, passwordEnabled, passkeyEnabled }, changedMethod) {
+  const body = { googleEnabled, passwordEnabled }
+  if (changedMethod === 'passkey') body.passkeyEnabled = passkeyEnabled
+
   return request('/api/admin/config/auth/methods', {
     method: 'PUT',
     token,
-    body: methods,
+    body,
     errorMessage: 'Failed to save',
   })
 }
