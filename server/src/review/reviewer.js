@@ -140,7 +140,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       rootPath,
       overviewTools: [...guards.tools, reviewerSuggestion.tool],
     })
-    const team = await runReviewTeam({ ...scope, toolkit, standards, spec })
+    const team = await runReviewTeam({ ...scope, toolkit, standards, spec, history, ciStatus })
 
     signal?.throwIfAborted()
 
@@ -149,10 +149,15 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
     signal?.throwIfAborted()
 
-    const notReviewed = findUnreviewedFiles(changedFiles, team.reviewedPaths)
+    const coverage = {
+      files: changedFiles,
+      reviewedPaths: team.reviewedPaths,
+      notReviewed: findUnreviewedFiles(changedFiles, team.reviewedPaths),
+      failedStandardsSearches: standards.failedSearches ?? [],
+    }
     const placed = placeFindings(findings, files)
     const fixedThreads = selectFixedThreads(team.overview, history)
-    const lowRisk = isLowRisk(team, notReviewed)
+    const lowRisk = isLowRisk(team, coverage)
     const { event, autoApprove } = decideAutoApprove({
       todayEvent: resolveEvent(team, lowRisk),
       lowRisk,
@@ -166,7 +171,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       output: { overview: team.overview, findings },
       passes: team.passes,
       verification: verification.stats,
-      coverage: { files: changedFiles, reviewedPaths: team.reviewedPaths, notReviewed },
+      coverage,
       context: { trigger: current, history, headSha: reviewedSha, standards, spec, reviewerLogin },
     }
 
@@ -348,11 +353,11 @@ async function findEmptyFiles(files, rootPath) {
   return empty
 }
 
-function isLowRisk({ candidates, passes }, notReviewed) {
+function isLowRisk({ candidates, passes }, { notReviewed, failedStandardsSearches }) {
   const hasProposedBlocking = candidates.some(finding => REVIEW_BLOCKING_SEVERITIES.has(finding.severity))
   const hasCutShortPass = passes.some(pass => pass.status === REVIEW_PASS_FAILED || pass.wrappedUp)
 
-  return !hasProposedBlocking && !hasCutShortPass && notReviewed.length === 0
+  return !hasProposedBlocking && !hasCutShortPass && notReviewed.length === 0 && failedStandardsSearches.length === 0
 }
 
 function resolveEvent({ overview }, lowRisk) {

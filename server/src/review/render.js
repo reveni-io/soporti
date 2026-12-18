@@ -4,6 +4,7 @@ import {
   REVIEW_KIND_SYNCHRONIZE,
   REVIEW_OVERVIEW_PASS,
   REVIEW_PASS_FAILED,
+  REVIEW_STANDARDS_PASS,
   REVIEW_SEVERITIES,
   REVIEW_BLOCKING_SEVERITIES,
   REVIEW_WALKTHROUGH_MARKER,
@@ -53,7 +54,7 @@ const TRUNCATION_NOTE = "> ✂️ **Truncated**: some sections were left out to 
 const REVIEW_FOOTER = '<sub>Automated review by Soporti</sub>'
 const MISSING_OVERVIEW_NOTE =
   '> ⚠️ The overview is unavailable for this review: its pass did not complete. The findings are in the review.'
-const NO_STANDARDS_DETAILS = 'No standards documents found'
+const NO_STANDARDS_DETAILS = 'No applicable standards for the files under review'
 const NO_SPEC_DETAILS = 'No spec available'
 const PASS_MARKS = [
   { matches: isFailedPass, icon: '❌', label: 'failed' },
@@ -94,7 +95,7 @@ export function renderReviewBody({
 
   const sections = [
     renderHeader(event, findings, autoApprove),
-    renderPartialNote(coverage.notReviewed, passes),
+    renderPartialNote(coverage, passes),
     renderAutoApprove(autoApprove),
     renderJevAnswers(autoApprove),
     isInlineInBody && renderFindingsSection('💬 Actionable comments', inline, { open: true }),
@@ -129,7 +130,7 @@ export function renderWalkthrough({
     `${REVIEW_WALKTHROUGH_MARKER}\n## 📝 Walkthrough`,
     overview ? overview.walkthrough.trim() : `**${singleLine(context.trigger.title)}**\n\n${MISSING_OVERVIEW_NOTE}`,
     [
-      `**Merge risk:** ${describeMergeRisk(findings, coverage.notReviewed, passes, autoApprove ? null : event)}`,
+      `**Merge risk:** ${describeMergeRisk(findings, coverage, passes, autoApprove ? null : event)}`,
       overview && `**Estimated review effort:** ${describeEffort(overview)}`,
     ]
       .filter(Boolean)
@@ -137,7 +138,7 @@ export function renderWalkthrough({
     renderReviewerSuggestions(reviewers),
     overview && renderChanges(overview.changes),
     overview && renderDiagram(overview.diagram),
-    renderChecks({ findings, passes, ciStatus }),
+    renderChecks({ findings, passes, ciStatus, coverage }),
     renderWalkthroughFooter(context.headSha, reviewerLogin),
   ]
 
@@ -219,9 +220,17 @@ function renderHeader(event, { inline, outside }, autoApprove) {
   return [`**Actionable comments posted: ${inline.length}**`, ...rollup].join(' · ')
 }
 
-function renderPartialNote(notReviewed, passes) {
+function describeSearchFailure({ failedStandardsSearches }) {
+  if (!failedStandardsSearches?.length) return null
+
+  return `the search for ${joinWithAnd(failedStandardsSearches.map(codeSpan))} failed`
+}
+
+function renderPartialNote(coverage, passes) {
+  const { notReviewed } = coverage
   const gaps = [
     notReviewed.length > 0 && `${notReviewed.length} file(s) were not reviewed (listed under Review info)`,
+    describeSearchFailure(coverage),
     describeFailedFinders(passes),
   ].filter(Boolean)
   if (gaps.length === 0) return null
@@ -233,7 +242,11 @@ function describeFailedFinders(passes) {
   const failed = groupByLens(passes.filter(pass => pass.lens !== REVIEW_OVERVIEW_PASS))
     .map(([lens, runs]) => ({ lens, total: runs.length, failed: runs.filter(isFailedPass).length }))
     .filter(group => group.failed > 0)
-    .map(group => (group.total > 1 ? `${group.lens} (${group.failed} of ${group.total} shards)` : group.lens))
+    .map(group => {
+      const unit = group.lens === REVIEW_STANDARDS_PASS ? 'files' : 'shards'
+
+      return group.total > 1 ? `${group.lens} (${group.failed} of ${group.total} ${unit})` : group.lens
+    })
   if (failed.length === 0) return null
 
   return `the ${joinWithAnd(failed)} ${failed.length === 1 ? 'pass' : 'passes'} failed`
@@ -319,19 +332,24 @@ function renderAgentPromptItem(finding) {
 function renderReviewInfo({ coverage, context, passes, verification, autoApprove }) {
   const { trigger, history, headSha, standards, spec } = context
   const base = trigger.baseSha ? shortSha(trigger.baseSha) : trigger.baseRef
-  const standardsPaths = [...standards.documents, ...standards.notInlined].map(document => codeSpan(document.path))
+  const standardsPaths = [...standards.documents, ...standards.notInlined].map(document => document.path)
+  const noStandards = coverage.failedStandardsSearches?.length ? 'search incomplete' : 'none found'
   const storyIds = specStoryIds(spec)
   const { reviewed, skipped } = splitCoverage(coverage)
+  const incomplete = passes
+    .filter(pass => pass.lens === REVIEW_STANDARDS_PASS && pass.path && isIncompletePass(pass))
+    .map(pass => `${codeSpan(singleLine(pass.path))} (${isFailedPass(pass) ? 'failed' : 'turn limit'})`)
 
   const facts = [
     `- **Commits:** \`${base}..${shortSha(headSha)}\`${describeReReview(history)}`,
     `- **Trigger:** ${TRIGGER_LABELS[trigger.kind] ?? DEFAULT_TRIGGER_LABEL}`,
-    `- **Standards:** ${standardsPaths.length > 0 ? standardsPaths.join(', ') : 'none found'}`,
+    `- **Standards:** ${renderPathList(standardsPaths) || noStandards}`,
     `- **Spec:** ${storyIds.length > 0 ? storyIds.map(id => `sc-${id}`).join(', ') : 'none'}`,
     `- **Passes:** ${describePasses(passes)}${describeJevPass(autoApprove)}`,
     `- **Verification:** ${describeVerification(verification)}`,
   ]
   const fileLists = [
+    renderFileList('⚠️ Incomplete standards checks', incomplete),
     renderFileList('📒 Files reviewed', reviewed.map(describeFile)),
     renderFileList('⏭️ Files skipped', skipped.map(describeFile)),
     renderFileList('⚠️ Files not reviewed', coverage.notReviewed.map(codeSpan)),
@@ -412,20 +430,21 @@ function renderFileList(title, entries) {
   return renderDetails(`${title} (${entries.length})`, lines.join('\n'))
 }
 
-function classifyMergeRisk(findings, notReviewed, passes) {
+function classifyMergeRisk(findings, coverage, passes) {
+  const { notReviewed } = coverage
   const [mostSevere] = sortBySeverity(findings)
-  const failedFinders = describeFailedFinders(passes)
+  const failedChecks = describeSearchFailure(coverage) ?? describeFailedFinders(passes)
 
   if (mostSevere?.severity === 'critical') return { level: 'High', detail: singleLine(mostSevere.title) }
   if (mostSevere?.severity === 'major') return { level: 'Medium', detail: singleLine(mostSevere.title) }
   if (notReviewed.length > 0) return { level: 'Unknown', detail: `${notReviewed.length} file(s) not reviewed` }
-  if (failedFinders) return { level: 'Unknown', detail: failedFinders }
+  if (failedChecks) return { level: 'Unknown', detail: failedChecks }
 
   return { level: 'Low', detail: null }
 }
 
-function describeMergeRisk(findings, notReviewed, passes, event) {
-  const { level, detail } = classifyMergeRisk(findings, notReviewed, passes)
+function describeMergeRisk(findings, coverage, passes, event) {
+  const { level, detail } = classifyMergeRisk(findings, coverage, passes)
 
   if (detail) return `${MERGE_RISK_ICONS[level]} ${level} · ${detail}`
   if (event === 'APPROVE') return '🟢 Low · trivial change, approved'
@@ -443,7 +462,7 @@ function renderChanges(changes) {
   if (changes.length === 0) return null
 
   const rows = changes.map(change => {
-    const files = renderCohortFiles(change.files)
+    const files = renderPathList(change.files, tableCell)
     const cohort = [`**${tableCell(change.label)}**`, files].filter(Boolean).join('<br>')
     return `| ${cohort} | ${tableCell(change.summary)} |`
   })
@@ -451,10 +470,10 @@ function renderChanges(changes) {
   return renderDetails('📂 Changes', ['| Cohort / File(s) | Summary |', '| :--- | :--- |', ...rows].join('\n'))
 }
 
-function renderCohortFiles(files) {
+function renderPathList(files, format = singleLine) {
   const shown = files.slice(0, MAX_LIST_ENTRIES)
 
-  return [...shown.map(file => codeSpan(tableCell(file))), renderMore(files.length, shown.length)]
+  return [...shown.map(file => codeSpan(format(file))), renderMore(files.length, shown.length)]
     .filter(Boolean)
     .join(', ')
 }
@@ -465,9 +484,13 @@ function renderDiagram(diagram) {
   return renderDetails('📊 Sequence diagram', fence(diagram.trim(), 'mermaid'))
 }
 
-function renderChecks({ findings, passes, ciStatus }) {
+function renderChecks({ findings, passes, ciStatus, coverage }) {
+  const searchFailure = describeSearchFailure(coverage)
+  const standards = searchFailure
+    ? { status: 'warning', details: searchFailure }
+    : describeLensCheck({ findings, passes }, REVIEW_STANDARDS_PASS, NO_STANDARDS_DETAILS)
   const checks = [
-    { name: 'Standards', ...describeLensCheck({ findings, passes }, 'standards', NO_STANDARDS_DETAILS) },
+    { name: 'Standards', ...standards },
     { name: 'Spec', ...describeLensCheck({ findings, passes }, 'spec', NO_SPEC_DETAILS) },
     { name: 'CI', ...describeCi(ciStatus) },
   ]
@@ -487,12 +510,15 @@ function renderChecks({ findings, passes, ciStatus }) {
 }
 
 function describeLensCheck({ findings, passes }, lens, skippedDetails) {
-  const pass = passes.find(candidate => candidate.lens === lens)
+  const runs = passes.filter(candidate => candidate.lens === lens)
+  if (runs.length === 0) return { status: 'skipped', details: skippedDetails }
 
-  if (!pass) return { status: 'skipped', details: skippedDetails }
-  if (isFailedPass(pass)) return { status: 'warning', details: `The ${lens} pass did not complete` }
+  const incomplete = runs.filter(isIncompletePass).length
+  const status = incomplete || hasCategory(findings, lens) ? 'warning' : 'passed'
+  if (runs.length > 1) return { status, details: `${runs.length - incomplete} of ${runs.length} files checked` }
+  if (incomplete) return { status, details: `The ${lens} pass did not complete` }
 
-  return { status: hasCategory(findings, lens) ? 'warning' : 'passed', details: pass.note }
+  return { status, details: runs[0].note }
 }
 
 function hasCategory(findings, category) {
@@ -574,6 +600,10 @@ function isWrappedUpPass(pass) {
   return pass.wrappedUp === true
 }
 
+function isIncompletePass(pass) {
+  return isFailedPass(pass) || isWrappedUpPass(pass)
+}
+
 function joinWithAnd(items) {
   if (items.length === 1) return items[0]
 
@@ -590,7 +620,11 @@ function groupByLens(passes) {
 
 function groupBy(items, keyOf) {
   const groups = new Map()
-  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item])
+  for (const item of items) {
+    const key = keyOf(item)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(item)
+  }
 
   return [...groups]
 }

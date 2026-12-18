@@ -12,6 +12,7 @@ const BACKTICK_RUN = /`+/g
 const NO_DESCRIPTION = '(no description)'
 const FILE_LIST_INTRO =
   'Every file this PR changes. Their diffs follow in the "Diff" section, except for the ones listed under "Not inlined".'
+const STANDARDS_FILE_INTRO = 'The file assigned to this standards pass. Other passes review the rest of the PR.'
 const GENERATED_FILES_NOTE =
   'Files marked `generated` (lockfiles, minified bundles and data files, snapshots, generated metadata) are not inlined and not required: read one with get_file_diff only when you need to check it, for example that a lockfile change matches its manifest.'
 const EMPTY_FILES_NOTE =
@@ -64,7 +65,34 @@ export function buildSharedContext({
   history = null,
   ciStatus = null,
 }) {
-  const inlineDiffs = selectInlineDiffs(files)
+  const parts = renderPullRequest(trigger, standards)
+  parts.push(renderSpec(spec))
+
+  if (history) parts.push(...renderHistory(history, files))
+  if (ciStatus) parts.push(renderCiStatus(ciStatus))
+
+  const { text, inlinedPaths } = renderFiles(files, FILE_LIST_INTRO)
+
+  return { text: [...parts, text].join('\n\n'), inlinedPaths }
+}
+
+export function buildStandardsInput({ trigger, file, standards, history, ciStatus }) {
+  const shared = renderPullRequest(trigger, standards)
+  if (ciStatus) shared.push(renderCiStatus(ciStatus))
+
+  const files = [file]
+  const previous = history && historyForFile(history, file.filename)
+  const focus = previous ? renderHistory(previous, files, true) : []
+  const { text, inlinedPaths } = renderFiles(files, STANDARDS_FILE_INTRO)
+
+  return {
+    files,
+    changes: previous?.changes ?? null,
+    sharedContext: { text: shared.join('\n\n'), fileText: [...focus, text].join('\n\n'), inlinedPaths },
+  }
+}
+
+function renderPullRequest(trigger, standards) {
   const parts = []
 
   parts.push(`# Pull Request #${trigger.prNumber} — ${inline(trigger.title)}`)
@@ -83,15 +111,12 @@ export function buildSharedContext({
 
   parts.push(...renderStandards(standards))
 
-  parts.push(renderSpec(spec))
+  return parts
+}
 
-  if (history) parts.push(...renderHistory(history, files))
-
-  if (ciStatus) parts.push(renderCiStatus(ciStatus))
-
-  parts.push(renderFileList(files))
-
-  parts.push(...renderDiff(inlineDiffs))
+function renderFiles(files, intro) {
+  const inlineDiffs = selectInlineDiffs(files)
+  const parts = [renderFileList(files, intro), ...renderDiff(inlineDiffs)]
 
   return { text: parts.join('\n\n'), inlinedPaths: inlineDiffs.inlined.map(({ file }) => file.filename) }
 }
@@ -166,6 +191,7 @@ function renderStandards({ documents, notInlined }) {
 function renderStandard(document) {
   const parts = [`### ${describeStandard(document)}`, fenced(document.content)]
   if (document.truncated) parts.push(document.linkedFrom ? LINKED_STANDARD_TRUNCATED_NOTE : STANDARDS_TRUNCATED_NOTE)
+  if (Number.isInteger(document.nextOffset)) parts.push(`Start at offset ${document.nextOffset} and follow nextOffset.`)
 
   return parts.join('\n\n')
 }
@@ -230,11 +256,11 @@ function storyText({ description, tasks }) {
   return `${text}\n\nTasks:\n${checklist.join('\n')}`
 }
 
-function renderFileList(files) {
+function renderFileList(files, intro) {
   if (files.length === 0) return '## Files changed\n\n(no files changed)'
 
   const notes = [
-    FILE_LIST_INTRO,
+    intro,
     files.some(file => file.generated) && GENERATED_FILES_NOTE,
     files.some(file => file.empty) && EMPTY_FILES_NOTE,
   ].filter(Boolean)
@@ -254,7 +280,21 @@ function describeFile(file) {
   return `${inline(file.filename)} (${details.join(', ')})`
 }
 
-function renderHistory(history, files) {
+function historyForFile(history, filename) {
+  const { changes } = history
+
+  return {
+    ...history,
+    ownThreads: history.ownThreads.filter(thread => thread.path === filename),
+    humanThreads: history.humanThreads.filter(thread => thread.path === filename),
+    changes:
+      changes?.status === 'incremental'
+        ? { ...changes, files: changes.files.filter(file => file.filename === filename) }
+        : changes,
+  }
+}
+
+function renderHistory(history, files, isFilePass = false) {
   const sections = []
   const blocks = [
     renderSection('Your earlier review summaries (oldest first)', history.ownReviews, review =>
@@ -279,7 +319,8 @@ function renderHistory(history, files) {
     )
   }
 
-  if (history.changes) sections.push(renderChanges(history.changes, shortSha(history.lastReviewedSha), files))
+  if (history.changes)
+    sections.push(renderChanges(history.changes, shortSha(history.lastReviewedSha), files, isFilePass))
 
   return sections
 }
@@ -313,12 +354,16 @@ function threadState(thread) {
   return 'open'
 }
 
-function renderChanges(changes, sha, files) {
+function renderChanges(changes, sha, files, isFilePass) {
   const heading = `## Changed since your last review (\`${sha}\`)`
   const fallback = FULL_DIFF_FALLBACKS[changes.status]
 
   if (fallback) return `${heading}\n\n${fallback} Reviewing the full diff.`
-  if (changes.files.length === 0) return `${heading}\n\nNo file of this PR changed since your last review.`
+  if (changes.files.length === 0) {
+    const note = isFilePass ? 'This file has not changed' : 'No file of this PR changed'
+
+    return `${heading}\n\n${note} since your last review.`
+  }
 
   const generatedPaths = new Set(files.filter(file => file.generated).map(file => file.filename))
   const { inlined, notInlined } = splitInlineDiffs(

@@ -21,7 +21,7 @@ const AUTOMATIONS = [
     id: 'reviews',
     icon: <IntegrationIcon id="github" size={ICON_SIZE} />,
     title: 'Reviews every pull request',
-    text: 'Request a review, add a label or comment “@soporti review”. Agents hunt bugs, security holes and broken standards in parallel, including the shared guides a repo’s REVIEW.md links to; a verifier tries to refute every finding before it is posted, and, when the REVIEW.md asks for it, it suggests who should review it.',
+    text: 'Request a review, add a label or comment “@soporti review”. While agents look for bugs and security issues, a separate agent checks each file against its AGENTS.md, REVIEW.md and linked guides. Soporti verifies findings and can suggest a reviewer when REVIEW.md asks for one.',
     Demo: PrReviewDemo,
   },
   {

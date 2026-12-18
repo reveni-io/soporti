@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const mockFindFiles = vi.fn()
-const mockFindFilesAt = vi.fn()
+const mockFindFilePaths = vi.fn()
+const mockFindFilePathsAt = vi.fn()
 const mockGetFileContents = vi.fn()
 const mockGetFileContentsAt = vi.fn()
 const mockGetFileText = vi.fn()
 
 vi.mock('../repo-pool/index.js', () => ({
-  findFiles: (...args) => mockFindFiles(...args),
-  findFilesAt: (...args) => mockFindFilesAt(...args),
+  findFilePaths: (...args) => mockFindFilePaths(...args),
+  findFilePathsAt: (...args) => mockFindFilePathsAt(...args),
   getFileContents: (...args) => mockGetFileContents(...args),
   getFileContentsAt: (...args) => mockGetFileContentsAt(...args),
 }))
@@ -17,16 +17,12 @@ vi.mock('../github/client.js', () => ({
   getFileText: (...args) => mockGetFileText(...args),
 }))
 
-const { loadStandards } = await import('./standards.js')
+const { loadStandards, standardsForFile } = await import('./standards.js')
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
-function found(paths) {
-  return { totalCount: paths.length, items: paths.map(p => ({ path: p, name: p.split('/').pop() })), truncated: false }
-}
-
 function findByPattern(pathsByPattern) {
-  return async (_root, pattern) => found(pathsByPattern[pattern] ?? [])
+  return async (_root, pattern) => pathsByPattern[pattern] ?? []
 }
 
 function page(content, truncated = false) {
@@ -37,15 +33,57 @@ function changed(...filenames) {
   return filenames.map(filename => ({ filename }))
 }
 
+describe('standardsForFile', () => {
+  it('keeps shared rules and every ancestor in priority order, including linked and non-inlined rules', () => {
+    const standards = {
+      documents: [
+        { path: 'REVIEW.md' },
+        { path: 'acme-io/guides/AGENTS.md', linkedFrom: 'REVIEW.md' },
+        { path: '.claude/CLAUDE.md' },
+        { path: 'AGENTS.md' },
+        { path: 'src/cart/AGENTS.md', modified: true },
+        { path: 'src/cart/other/REVIEW.md' },
+        { path: 'src/REVIEW.md' },
+        { path: 'acme-io/guides/app.md', linkedFrom: 'src/REVIEW.md' },
+        { path: 'docs/adr/01.md' },
+        { path: '.agents/skills/tdd/SKILL.md' },
+      ],
+      notInlined: [{ path: 'src/cart/claude.md' }, { path: 'src/other/AGENTS.md' }, { path: 'CONTRIBUTING.md' }],
+    }
+
+    const cart = standardsForFile(standards, 'src/cart/total.js')
+    const sibling = standardsForFile(standards, 'src-old/total.js')
+
+    expect(cart.documents).toEqual(standards.documents.filter(doc => doc.path !== 'src/cart/other/REVIEW.md'))
+    expect(cart.notInlined).toEqual([{ path: 'src/cart/claude.md' }, { path: 'CONTRIBUTING.md' }])
+    expect(sibling.documents.map(doc => doc.path)).toEqual([
+      'REVIEW.md',
+      'acme-io/guides/AGENTS.md',
+      '.claude/CLAUDE.md',
+      'AGENTS.md',
+      'docs/adr/01.md',
+      '.agents/skills/tdd/SKILL.md',
+    ])
+    expect(sibling.notInlined).toEqual([{ path: 'CONTRIBUTING.md' }])
+  })
+
+  it('does not apply nested rules to a similarly named folder or a parent', () => {
+    const standards = { documents: [{ path: 'src/cart/AGENTS.md' }], notInlined: [{ path: 'src/cart/REVIEW.md' }] }
+
+    expect(standardsForFile(standards, 'src/cart-v2/a.js')).toEqual({ documents: [], notInlined: [] })
+    expect(standardsForFile(standards, 'src/a.js')).toEqual({ documents: [], notInlined: [] })
+  })
+})
+
 describe('loadStandards', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockFindFilesAt.mockResolvedValue(found([]))
+    mockFindFilePathsAt.mockResolvedValue([])
     mockGetFileContentsAt.mockImplementation(async (_root, docPath) => page(`rules of ${docPath}`))
   })
 
   it('inlines REVIEW.md, the root CLAUDE.md and AGENTS.md, the nested ones over changed files closest first, then the other guides, ADRs and skills', async () => {
-    mockFindFilesAt.mockImplementation(
+    mockFindFilePathsAt.mockImplementation(
       findByPattern({
         'REVIEW.md': ['REVIEW.md'],
         'CLAUDE.md': ['server/CLAUDE.md', 'CLAUDE.md', 'client/CLAUDE.md', 'server/src/review/CLAUDE.md'],
@@ -89,7 +127,7 @@ describe('loadStandards', () => {
   it('looks for every standards document name, review-only REVIEW.md included', async () => {
     await loadStandards({ repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: [] }, { logger: silentLogger })
 
-    expect(mockFindFilesAt.mock.calls.map(([, pattern]) => pattern)).toEqual([
+    expect(mockFindFilePathsAt.mock.calls.map(([, pattern]) => pattern)).toEqual([
       'REVIEW.md',
       'CLAUDE.md',
       'AGENTS.md',
@@ -101,11 +139,45 @@ describe('loadStandards', () => {
       '.claude/skills/*.md',
       '.agents/skills/*.md',
     ])
-    expect(mockFindFilesAt).toHaveBeenCalledWith('/tmp/wt-pr-7', 'REVIEW.md', { maxResults: 20 })
+    expect(mockFindFilePathsAt).toHaveBeenCalledWith('/tmp/wt-pr-7', 'REVIEW.md')
+  })
+
+  it('keeps the root and matching rules even when hundreds of unrelated directories were found first', async () => {
+    const unrelated = Array.from({ length: 260 }, (_, index) => `other-${index}/AGENTS.md`)
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'AGENTS.md': [...unrelated, 'api/AGENTS.md', 'AGENTS.md'] }))
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('api/total.js') },
+      { logger: silentLogger }
+    )
+
+    expect(standards.documents.map(doc => doc.path)).toEqual(['AGENTS.md', 'api/AGENTS.md'])
+    expect(standards.notInlined).toEqual([])
+    expect(mockGetFileContentsAt.mock.calls.map(([, path]) => path)).toEqual(['AGENTS.md', 'api/AGENTS.md'])
+  })
+
+  it('defers scoped rules beyond the fetch limit to their own file pass instead of losing them', async () => {
+    const folders = Array.from({ length: 31 }, (_, index) => `area-${String(index).padStart(2, '0')}`)
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': folders.map(dir => `${dir}/REVIEW.md`) }))
+    const files = changed(...folders.map(dir => `${dir}/total.js`), 'area-30/REVIEW.md')
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files },
+      { logger: silentLogger }
+    )
+
+    expect(standards.documents).toHaveLength(30)
+    expect(standardsForFile(standards, 'area-30/total.js').notInlined).toEqual([
+      { path: 'area-30/REVIEW.md', modified: true },
+    ])
+    expect(standardsForFile(standards, 'area-01/total.js').notInlined).toEqual([])
+    expect(mockGetFileContentsAt.mock.calls.map(([, path]) => path)).toEqual(
+      folders.slice(0, 30).map(dir => `${dir}/REVIEW.md`)
+    )
   })
 
   it('reads from the default-branch clone when there is no checkout', async () => {
-    mockFindFiles.mockImplementation(async (_repo, pattern) => found(pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : []))
+    mockFindFilePaths.mockImplementation(async (_repo, pattern) => (pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : []))
     mockGetFileContents.mockResolvedValue(page('No comments.'))
 
     const standards = await loadStandards(
@@ -113,17 +185,17 @@ describe('loadStandards', () => {
       { logger: silentLogger }
     )
 
-    expect(mockFindFiles).toHaveBeenCalledWith('acme-io/app', 'CLAUDE.md', { maxResults: 20 })
+    expect(mockFindFilePaths).toHaveBeenCalledWith('acme-io/app', 'CLAUDE.md')
     expect(mockGetFileContents).toHaveBeenCalledTimes(1)
     expect(mockGetFileContents).toHaveBeenCalledWith('acme-io/app', 'CLAUDE.md', { limit: 5000 })
-    expect(mockFindFilesAt).not.toHaveBeenCalled()
+    expect(mockFindFilePathsAt).not.toHaveBeenCalled()
     expect(standards.documents).toEqual([
       { path: 'CLAUDE.md', modified: false, content: 'No comments.', truncated: false },
     ])
   })
 
   it('marks the documents this PR modifies', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'REVIEW.md': ['REVIEW.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'REVIEW.md': ['REVIEW.md'] }))
 
     const standards = await loadStandards(
       { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('CLAUDE.md', 'src/a.js') },
@@ -137,7 +209,7 @@ describe('loadStandards', () => {
   })
 
   it('truncates a document over the per-document cap or over the line limit and says so', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'CONTEXT.md': ['CONTEXT.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'CONTEXT.md': ['CONTEXT.md'] }))
     mockGetFileContentsAt.mockImplementation(async (_root, docPath) =>
       docPath === 'CLAUDE.md' ? page('a'.repeat(80_001)) : page('short', true)
     )
@@ -155,7 +227,7 @@ describe('loadStandards', () => {
   it('lists by path the documents that no longer fit the total budget and keeps inlining smaller ones', async () => {
     const adrs = ['docs/adr/1.md', 'docs/adr/2.md', 'docs/adr/3.md', 'docs/adr/4.md', 'docs/adr/5.md']
     const sizes = { 'docs/adr/1.md': 40_000, 'docs/adr/2.md': 40_000, 'docs/adr/3.md': 40_000, 'docs/adr/4.md': 40_000 }
-    mockFindFilesAt.mockImplementation(
+    mockFindFilePathsAt.mockImplementation(
       findByPattern({
         'docs/adr/*.md': adrs,
         'CONTEXT.md': ['CONTEXT.md'],
@@ -184,8 +256,41 @@ describe('loadStandards', () => {
     expect(standards.notInlined).toEqual([{ path: 'docs/adr/5.md', modified: true }])
   })
 
+  it('continues on a partially inlined line or at the first unseen line when a document was paged', async () => {
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'AGENTS.md': ['AGENTS.md'] }))
+    mockGetFileContentsAt.mockImplementation(async (_root, path) => {
+      if (path === 'REVIEW.md') return page(`first\nsecond\n${'x'.repeat(80_000)}`)
+
+      return { ...page('first\nsecond', true), nextOffset: 2 }
+    })
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('a.js') },
+      { logger: silentLogger }
+    )
+
+    expect(standards.documents.map(doc => doc.nextOffset)).toEqual([2, 2])
+  })
+
+  it('fits the applicable documents again so rules from sibling folders cannot consume a file’s budget', async () => {
+    mockFindFilePathsAt.mockImplementation(
+      findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'AGENTS.md': ['api/AGENTS.md', 'ui/AGENTS.md'] })
+    )
+    mockGetFileContentsAt.mockResolvedValue(page('a'.repeat(80_000)))
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('ui/x.js', 'api/a.js') },
+      { logger: silentLogger }
+    )
+
+    expect(standards.notInlined).toEqual([{ path: 'ui/AGENTS.md', modified: false }])
+    const ui = standardsForFile(standards, 'ui/x.js')
+    expect(ui.documents.map(doc => doc.path)).toEqual(['REVIEW.md', 'ui/AGENTS.md'])
+    expect(ui.notInlined).toEqual([])
+  })
+
   it('lists a document it could not read and keeps the others', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'AGENTS.md': ['AGENTS.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'AGENTS.md': ['AGENTS.md'] }))
     mockGetFileContentsAt.mockImplementation(async (_root, docPath) => {
       if (docPath === 'AGENTS.md') throw new Error('EACCES')
       return page('No comments.')
@@ -204,9 +309,9 @@ describe('loadStandards', () => {
   })
 
   it('still loads what it found when part of the discovery fails', async () => {
-    mockFindFilesAt.mockImplementation(async (_root, pattern) => {
+    mockFindFilePathsAt.mockImplementation(async (_root, pattern) => {
       if (pattern === 'docs/adr/*.md') throw new Error('find broke')
-      return found(pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : [])
+      return pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : []
     })
     const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
@@ -216,12 +321,28 @@ describe('loadStandards', () => {
     )
 
     expect(standards.documents.map(doc => doc.path)).toEqual(['CLAUDE.md'])
+    expect(standards.failedSearches).toBeUndefined()
     expect(logger.warn).toHaveBeenCalledTimes(1)
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('find broke'))
   })
 
+  it('distinguishes failed searches for scoped standards from a repository with no such rules', async () => {
+    mockFindFilePathsAt.mockImplementation(async (_root, pattern) => {
+      if (pattern === 'AGENTS.md' || pattern === 'REVIEW.md') throw new Error('find failed')
+      return pattern === 'CLAUDE.md' ? ['CLAUDE.md'] : []
+    })
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('src/a.js') },
+      { logger: silentLogger }
+    )
+
+    expect(standards.failedSearches).toEqual(['REVIEW.md', 'AGENTS.md'])
+    expect(standardsForFile(standards, 'src/a.js').documents.map(doc => doc.path)).toEqual(['CLAUDE.md'])
+  })
+
   it('inlines the documents a REVIEW.md links to in the same organization right after it', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'CLAUDE.md': ['CLAUDE.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'CLAUDE.md': ['CLAUDE.md'] }))
     mockGetFileContentsAt.mockImplementation(async (_root, docPath) => {
       if (docPath === 'CLAUDE.md') return page('rules of CLAUDE.md')
       return page(
@@ -257,7 +378,7 @@ describe('loadStandards', () => {
   })
 
   it('follows links only from a REVIEW.md', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'CLAUDE.md': ['CLAUDE.md'] }))
     mockGetFileContentsAt.mockResolvedValue(page('See https://github.com/acme-io/skills/blob/main/agents/frontend.md'))
 
     const { documents } = await loadStandards(
@@ -269,8 +390,31 @@ describe('loadStandards', () => {
     expect(mockGetFileText).not.toHaveBeenCalled()
   })
 
+  it('makes one shared guide available under both REVIEW.md files that link to it without fetching it twice', async () => {
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['api/REVIEW.md', 'ui/REVIEW.md'] }))
+    mockGetFileContentsAt.mockResolvedValue(page('https://github.com/acme-io/guides/blob/main/rules.md'))
+    mockGetFileText.mockResolvedValue('Check every rule.')
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('api/a.js', 'ui/b.js', 'other.js') },
+      { logger: silentLogger }
+    )
+
+    expect(mockGetFileText).toHaveBeenCalledTimes(1)
+    expect(mockGetFileText).toHaveBeenCalledWith('acme-io/guides', 'rules.md', 'main')
+    expect(standardsForFile(standards, 'api/a.js').documents.map(doc => doc.path)).toEqual([
+      'api/REVIEW.md',
+      'acme-io/guides/rules.md',
+    ])
+    expect(standardsForFile(standards, 'ui/b.js').documents.map(doc => [doc.path, doc.linkedFrom])).toEqual([
+      ['ui/REVIEW.md', undefined],
+      ['acme-io/guides/rules.md', 'ui/REVIEW.md'],
+    ])
+    expect(standardsForFile(standards, 'other.js').documents).toEqual([])
+  })
+
   it('does not follow the links of a REVIEW.md this PR adds or changes', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
     mockGetFileContentsAt.mockResolvedValue(page('https://github.com/acme-io/secrets/blob/main/keys.md'))
 
     const { documents } = await loadStandards(
@@ -283,7 +427,7 @@ describe('loadStandards', () => {
   })
 
   it('leaves out a linked document it could not read, says so in the logs and keeps the rest', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
     mockGetFileContentsAt.mockResolvedValue(
       page(
         'https://github.com/acme-io/skills/blob/main/agents/gone.md https://github.com/acme-io/skills/blob/main/agents/ui.md'
@@ -309,7 +453,7 @@ describe('loadStandards', () => {
   })
 
   it('truncates a linked document over the per-document cap and drops one over the total budget', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'CONTEXT.md': ['CONTEXT.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'], 'CONTEXT.md': ['CONTEXT.md'] }))
     mockGetFileContentsAt.mockImplementation(async (_root, docPath) => {
       if (docPath === 'CONTEXT.md') return page('c'.repeat(80_000))
       const links = ['a', 'b', 'c', 'd'].map(name => `https://github.com/acme-io/skills/blob/main/${name}.md`)
@@ -333,7 +477,7 @@ describe('loadStandards', () => {
   })
 
   it('follows at most 10 links', async () => {
-    mockFindFilesAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'REVIEW.md': ['REVIEW.md'] }))
     const links = Array.from({ length: 12 }, (_, index) => `https://github.com/acme-io/skills/blob/main/${index}.md`)
     mockGetFileContentsAt.mockResolvedValue(page(links.join('\n')))
     mockGetFileText.mockResolvedValue('rules')
@@ -359,7 +503,7 @@ describe('loadStandards', () => {
   })
 
   it('keeps a document found by two patterns once, at its highest priority', async () => {
-    mockFindFilesAt.mockImplementation(
+    mockFindFilePathsAt.mockImplementation(
       findByPattern({ 'CLAUDE.md': ['CLAUDE.md'], 'CONTEXT.md': ['CLAUDE.md'], 'docs/adr/*.md': ['docs/adr/1.md'] })
     )
 
@@ -375,7 +519,7 @@ describe('loadStandards', () => {
   it('considers at most 30 documents', async () => {
     const adrs = Array.from({ length: 20 }, (_, i) => `docs/adr/${String(i).padStart(2, '0')}.md`)
     const skills = Array.from({ length: 20 }, (_, i) => `.claude/skills/${String(i).padStart(2, '0')}/SKILL.md`)
-    mockFindFilesAt.mockImplementation(findByPattern({ 'docs/adr/*.md': adrs, '.claude/skills/*.md': skills }))
+    mockFindFilePathsAt.mockImplementation(findByPattern({ 'docs/adr/*.md': adrs, '.claude/skills/*.md': skills }))
 
     const standards = await loadStandards(
       { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: [] },

@@ -264,6 +264,7 @@ export const REVIEW_WALKTHROUGH_MARKER = '<!-- soporti:walkthrough -->'
 export const REVIEW_SEVERITIES = ['critical', 'major', 'minor', 'nit']
 export const REVIEW_BLOCKING_SEVERITIES = new Set(['critical', 'major'])
 export const REVIEW_OVERVIEW_PASS = 'overview'
+export const REVIEW_STANDARDS_PASS = 'standards'
 export const REVIEW_PASS_COMPLETED = 'completed'
 export const REVIEW_PASS_FAILED = 'failed'
 

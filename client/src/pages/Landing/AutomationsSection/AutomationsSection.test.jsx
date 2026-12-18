@@ -11,7 +11,11 @@ describe('AutomationsSection', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: /it keeps working when nobody is asking/i })
     ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /reviews every pull request/i })).toHaveAttribute('aria-selected', 'true')
+    const reviews = screen.getByRole('tab', { name: /reviews every pull request/i })
+    expect(reviews).toHaveAttribute('aria-selected', 'true')
+    expect(reviews).toHaveTextContent(
+      'a separate agent checks each file against its AGENTS.md, REVIEW.md and linked guides'
+    )
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Fix refund rounding for partial returns')
   })
 

@@ -1224,6 +1224,48 @@ describe('review team', () => {
     expect(review.body).not.toContain('Partial review')
   })
 
+  it('marks the review partial and withholds approval when the search for rules failed', async () => {
+    setupHappyPath({ verdict: 'approve' })
+    mockLoadStandards.mockResolvedValue({ documents: [], notInlined: [], failedSearches: ['REVIEW.md', 'AGENTS.md'] })
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    const reason = 'the search for `REVIEW.md` and `AGENTS.md` failed'
+    expect(postedReview().event).toBe('COMMENT')
+    expect(postedReview().body).toContain(`**Partial review**: ${reason}`)
+    expect(postedReview().body).toContain('**Standards:** search incomplete')
+    expect(postedWalkthrough()).toContain(`**Merge risk:** ⚪ Unknown · ${reason}`)
+    expect(postedWalkthrough()).toContain(`| Standards | ⚠️ Warning | ${reason} |`)
+  })
+
+  it('holds back even a guard approval when the standards check of the second file fails', async () => {
+    setupHappyPath()
+    const files = ['src/checkout.js', 'src/cart.js']
+    mockListPullRequestFiles.mockResolvedValue(files.map(filename => ({ filename, patch: PATCH })))
+    const history = reReviewHistory()
+    const ciStatus = { checks: [] }
+    mockLoadReviewHistory.mockResolvedValue(history)
+    mockLoadCiStatus.mockResolvedValue(ciStatus)
+    const passes = [
+      ...PASSES,
+      pass('standards', { path: files[0], note: 'All good.' }),
+      pass('standards', { path: files[1], status: 'failed' }),
+    ]
+    mockRunReviewTeam.mockResolvedValue(reviewed({ verdict: 'approve', passes }, files))
+    const guardChecks = [{ guard: 'Merge', required: true, review: { rows: [] } }]
+    mockBuildReviewGuards.mockResolvedValueOnce({ tools: [], checks: guardChecks })
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    expect(teamCall().history).toBe(history)
+    expect(teamCall().ciStatus).toBe(ciStatus)
+    expect(mockDecideAutoApprove).toHaveBeenCalledTimes(1)
+    expect(mockDecideAutoApprove).toHaveBeenCalledWith({ todayEvent: 'COMMENT', lowRisk: false, guardChecks })
+    expect(postedReview().event).toBe('COMMENT')
+    expect(postedReview().body).toContain('Incomplete standards checks (1)</summary>\n\n- `src/cart.js` (failed)')
+    expect(postedWalkthrough()).toContain('| Standards | ⚠️ Warning | 1 of 2 files checked |')
+  })
+
   it('never approves without an overview and posts a minimal walkthrough instead', async () => {
     setupHappyPath()
     mockRunReviewTeam.mockResolvedValue({
