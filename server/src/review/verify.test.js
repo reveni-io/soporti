@@ -41,6 +41,7 @@ function verdict(id, overrides = {}) {
     id,
     verdict: 'confirmed',
     severity: 'major',
+    checked: true,
     duplicateOf: null,
     suggestionValid: true,
     evidence: `${id} is real: src/checkout.js:11 has no guard.`,
@@ -74,22 +75,63 @@ function scope(overrides = {}) {
   }
 }
 
+function entriesOf(task) {
+  return [...task.matchAll(/^### (F\d+) — .*\n\n- Path: .*\n- Lines: .*\n- Severity: (\w+)/gm)].map(
+    ([, id, severity]) => ({
+      id,
+      severity,
+    })
+  )
+}
+
 function idsOf(task) {
-  return [...task.matchAll(/^### (F\d+) — /gm)].map(match => match[1])
+  return entriesOf(task).map(({ id }) => id)
+}
+
+function focusOf({ name }) {
+  return name.match(/\((.+)\)$/)[1]
 }
 
 function clustersVerified() {
-  return mockRunReviewAgent.mock.calls.map(([options]) => idsOf(options.task))
+  return mockRunReviewAgent.mock.calls
+    .filter(([options]) => focusOf(options) === 'call-path')
+    .map(([options]) => idsOf(options.task))
 }
 
 function confirmEverything() {
-  mockRunReviewAgent.mockImplementation(async ({ task }) => verifierAnswer(idsOf(task).map(id => verdict(id))))
+  mockRunReviewAgent.mockImplementation(async ({ task }) => {
+    return verifierAnswer(entriesOf(task).map(({ id, severity }) => verdict(id, { severity })))
+  })
 }
 
 function respondWith(verdicts) {
   mockRunReviewAgent.mockImplementation(async ({ task }) => {
     return verifierAnswer(idsOf(task).flatMap(id => verdicts[id] ?? []))
   })
+}
+
+function voteWith(votes) {
+  mockRunReviewAgent.mockImplementation(async options => {
+    const verdicts = votes[focusOf(options)]
+    if (verdicts instanceof Error) throw verdicts
+
+    return verifierAnswer(idsOf(options.task).flatMap(id => verdicts[id] ?? []))
+  })
+}
+
+function stats(overrides = {}) {
+  return {
+    proposed: 0,
+    confirmed: 0,
+    raised: 0,
+    downgraded: 0,
+    dropped: 0,
+    unverified: 0,
+    skipped: 0,
+    unanimous: 0,
+    split: 0,
+    ...overrides,
+  }
 }
 
 function runUntilAborted({ signal, onAnswerStart }) {
@@ -107,27 +149,28 @@ describe('verifyFindings', () => {
     confirmEverything()
   })
 
-  it('verifies every critical, major and minor finding and passes the nits through unverified', async () => {
+  it('has three verifiers vote on every critical, major and minor finding and passes the nits through unverified', async () => {
     const nit = finding({ severity: 'nit', line: 40 })
     const candidates = [finding({ severity: 'critical', line: 3 }), finding({ severity: 'minor', line: 20 }), nit]
 
-    const { findings, stats } = await verifyFindings(candidates, scope())
+    const { findings, stats: counts } = await verifyFindings(candidates, scope())
 
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(6)
     expect(clustersVerified()).toEqual([['F1'], ['F2']])
     expect(findings).toEqual([
       { ...candidates[0], evidence: 'F1 is real: src/checkout.js:11 has no guard.' },
       { ...candidates[1], evidence: 'F2 is real: src/checkout.js:11 has no guard.' },
       nit,
     ])
-    expect(stats).toEqual({ proposed: 2, confirmed: 2, downgraded: 0, dropped: 0, unverified: 0, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 2, unanimous: 2 }))
   })
 
-  it('skips the verifier when every finding is a nit', async () => {
-    const { findings, stats } = await verifyFindings([finding({ severity: 'nit' })], scope())
+  it('skips the verifiers when every finding is a nit', async () => {
+    const { findings, stats: counts } = await verifyFindings([finding({ severity: 'nit' })], scope())
 
     expect(mockRunReviewAgent).not.toHaveBeenCalled()
     expect(findings).toEqual([finding({ severity: 'nit' })])
-    expect(stats).toEqual({ proposed: 0, confirmed: 0, downgraded: 0, dropped: 0, unverified: 0, skipped: 0 })
+    expect(counts).toEqual(stats())
   })
 
   it('clusters the findings of one file whose lines are within 3 of each other, transitively', async () => {
@@ -166,12 +209,12 @@ describe('verifyFindings', () => {
         verdict: 'refuted',
         evidence: 'cart.js:20 guards it with ghp_abcdefghijklmnopqrstuvwxyz0123',
       }),
-      F2: verdict('F2', { verdict: 'pre_existing', evidence: 'Unchanged since 2023.' }),
+      F2: verdict('F2', { verdict: 'pre_existing', severity: 'minor', evidence: 'Unchanged since 2023.' }),
       F3: verdict('F3'),
     })
     const options = scope()
 
-    const { findings, stats } = await verifyFindings(
+    const { findings, stats: counts } = await verifyFindings(
       [finding(), finding({ line: 40, severity: 'minor' }), finding({ path: 'src/cart.js' })],
       options
     )
@@ -179,36 +222,137 @@ describe('verifyFindings', () => {
     expect(findings).toEqual([
       { ...finding({ path: 'src/cart.js' }), evidence: 'F3 is real: src/checkout.js:11 has no guard.' },
     ])
-    expect(stats).toEqual({ proposed: 3, confirmed: 1, downgraded: 0, dropped: 2, unverified: 0, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 3, confirmed: 1, dropped: 2, unanimous: 3 }))
     expect(options.logger.log.mock.calls.map(([message]) => message)).toEqual([
-      '[review] Dropped the major finding at src/checkout.js:11: refuted (cart.js:20 guards it with [redacted])',
-      '[review] Dropped the minor finding at src/checkout.js:40: pre_existing (Unchanged since 2023.)',
+      '[review] Dropped the major finding at src/checkout.js:11: refuted by 3 of 3 verifiers (cart.js:20 guards it with [redacted])',
+      '[review] Dropped the minor finding at src/checkout.js:40: pre_existing by 3 of 3 verifiers (Unchanged since 2023.)',
     ])
     expect(options.logger.log.mock.calls.flat().join('\n')).not.toContain('sumItems')
   })
 
-  it('posts a downgraded finding with its lower severity and never raises one', async () => {
-    respondWith({
-      F1: verdict('F1', { verdict: 'downgraded', severity: 'minor', evidence: 'Only on a dead path.' }),
-      F2: verdict('F2', { verdict: 'downgraded', severity: 'critical' }),
-      F3: verdict('F3', { severity: 'critical' }),
+  it('posts a finding two of three verifiers confirm, with the evidence of one that confirmed', async () => {
+    voteWith({
+      'call-path': { F1: verdict('F1', { evidence: 'routes/cart.js:8 → checkout.js:11 never checks it.' }) },
+      reproduction: { F1: verdict('F1', { verdict: 'refuted', evidence: 'No input reaches it.' }) },
+      refutation: { F1: verdict('F1', { evidence: 'No guard upstream.' }) },
+    })
+
+    const { findings, stats: counts } = await verifyFindings([finding()], scope())
+
+    expect(findings).toEqual([{ ...finding(), evidence: 'routes/cart.js:8 → checkout.js:11 never checks it.' }])
+    expect(counts).toEqual(stats({ proposed: 1, confirmed: 1, split: 1 }))
+  })
+
+  it('drops a finding two of three verifiers refute or call pre-existing', async () => {
+    voteWith({
+      'call-path': { F1: verdict('F1') },
+      reproduction: { F1: verdict('F1', { verdict: 'pre_existing', evidence: 'Unchanged since 2023.' }) },
+      refutation: { F1: verdict('F1', { verdict: 'refuted', evidence: 'The backend always sends total.' }) },
     })
     const options = scope()
 
-    const { findings, stats } = await verifyFindings(
-      [finding({ severity: 'critical' }), finding({ line: 40 }), finding({ line: 80, severity: 'minor' })],
+    const { findings, stats: counts } = await verifyFindings([finding()], options)
+
+    expect(findings).toEqual([])
+    expect(counts).toEqual(stats({ proposed: 1, dropped: 1, split: 1 }))
+    expect(options.logger.log).toHaveBeenCalledTimes(1)
+    expect(options.logger.log).toHaveBeenCalledWith(
+      '[review] Dropped the major finding at src/checkout.js:11: pre_existing by 2 of 3 verifiers (Unchanged since 2023.)'
+    )
+  })
+
+  it('does not count a confirmation whose premise the verifier could not check', async () => {
+    voteWith({
+      'call-path': { F1: verdict('F1'), F2: verdict('F2') },
+      reproduction: {
+        F1: verdict('F1', { checked: false }),
+        F2: verdict('F2', { verdict: 'downgraded', severity: 'minor', checked: false }),
+      },
+      refutation: { F1: verdict('F1', { verdict: 'refuted' }), F2: verdict('F2') },
+    })
+    const options = scope()
+
+    const { findings, stats: counts } = await verifyFindings([finding(), finding({ line: 12 })], options)
+
+    expect(findings).toEqual([{ ...finding({ line: 12 }), evidence: 'F2 is real: src/checkout.js:11 has no guard.' }])
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 1, dropped: 1, split: 2 }))
+    expect(options.logger.log).toHaveBeenCalledWith(
+      '[review] Dropped the major finding at src/checkout.js:11: no majority backs it (confirmed, confirmed unchecked, refuted)'
+    )
+  })
+
+  it('drops a finding that no verifier could check', async () => {
+    respondWith({ F1: verdict('F1', { checked: false }) })
+
+    const { findings, stats: counts } = await verifyFindings([finding({ severity: 'critical' })], scope())
+
+    expect(findings).toEqual([])
+    expect(counts).toEqual(stats({ proposed: 1, dropped: 1, unanimous: 1 }))
+  })
+
+  it('posts the median of the severities the confirming verifiers voted, raising it above the finder when they agree', async () => {
+    voteWith({
+      'call-path': {
+        F1: verdict('F1', { verdict: 'downgraded', severity: 'minor', evidence: 'Only on a dead path.' }),
+        F2: verdict('F2', { severity: 'critical', evidence: 'checkout.js:40 reads the whole upload into memory.' }),
+        F3: verdict('F3', { severity: 'critical' }),
+        F4: verdict('F4', { severity: 'critical' }),
+      },
+      reproduction: {
+        F1: verdict('F1', { verdict: 'downgraded', severity: 'minor' }),
+        F2: verdict('F2', { severity: 'critical' }),
+        F3: verdict('F3', { severity: 'major' }),
+        F4: verdict('F4', { verdict: 'refuted', severity: 'critical' }),
+      },
+      refutation: {
+        F1: verdict('F1', { severity: 'critical' }),
+        F2: verdict('F2', { severity: 'major' }),
+        F3: verdict('F3', { severity: 'minor' }),
+        F4: verdict('F4', { severity: 'minor' }),
+      },
+    })
+    const options = scope()
+
+    const { findings, stats: counts } = await verifyFindings(
+      [
+        finding({ severity: 'critical' }),
+        finding({ line: 40 }),
+        finding({ line: 80, severity: 'minor' }),
+        finding({ line: 120, severity: 'minor' }),
+      ],
       options
     )
 
     expect(findings.map(({ line, severity }) => [line, severity])).toEqual([
       [11, 'minor'],
-      [40, 'major'],
-      [80, 'minor'],
+      [40, 'critical'],
+      [80, 'major'],
+      [120, 'minor'],
     ])
-    expect(stats).toEqual({ proposed: 3, confirmed: 2, downgraded: 1, dropped: 0, unverified: 0, skipped: 0 })
-    expect(options.logger.log).toHaveBeenCalledTimes(1)
-    expect(options.logger.log).toHaveBeenCalledWith(
-      '[review] Downgraded the critical finding at src/checkout.js:11 to minor (Only on a dead path.)'
+    expect(findings[1].evidence).toBe('checkout.js:40 reads the whole upload into memory.')
+    expect(counts).toEqual(stats({ proposed: 4, confirmed: 1, raised: 2, downgraded: 1, unanimous: 3, split: 1 }))
+    expect(options.logger.log.mock.calls.map(([message]) => message)).toEqual([
+      '[review] Downgraded the critical finding at src/checkout.js:11 to minor by 3 of 3 verifiers (Only on a dead path.)',
+      '[review] Raised the major finding at src/checkout.js:40 to critical by 3 of 3 verifiers (checkout.js:40 reads the whole upload into memory.)',
+      '[review] Raised the minor finding at src/checkout.js:80 to major by 3 of 3 verifiers (F3 is real: src/checkout.js:11 has no guard.)',
+    ])
+  })
+
+  it('lets the verifiers that answered decide when one of them fails', async () => {
+    voteWith({
+      'call-path': new Error('model unavailable'),
+      reproduction: { F1: verdict('F1'), F2: verdict('F2') },
+      refutation: { F1: verdict('F1'), F2: verdict('F2', { verdict: 'refuted' }) },
+    })
+    const options = scope()
+
+    const { findings, stats: counts } = await verifyFindings([finding(), finding({ line: 12 })], options)
+
+    expect(findings).toEqual([{ ...finding(), evidence: 'F1 is real: src/checkout.js:11 has no guard.' }])
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 1, dropped: 1, unanimous: 1, split: 1 }))
+    expect(options.logger.warn).toHaveBeenCalledTimes(1)
+    expect(options.logger.warn).toHaveBeenCalledWith(
+      '[review] The call-path verifier could not verify the major finding at src/checkout.js:11, the major finding at src/checkout.js:12 (model unavailable)'
     )
   })
 
@@ -220,11 +364,35 @@ describe('verifyFindings', () => {
     const correctness = finding({ severity: 'major', title: 'Total is not recomputed.' })
     const security = finding({ line: 12, severity: 'minor', category: 'security', lens: 'security' })
 
-    const { findings, stats } = await verifyFindings([correctness, security], scope())
+    const { findings, stats: counts } = await verifyFindings([correctness, security], scope())
 
     expect(clustersVerified()).toEqual([['F1', 'F2']])
     expect(findings).toEqual([{ ...security, severity: 'major', evidence: 'cart.js:4 trusts the client total.' }])
-    expect(stats).toEqual({ proposed: 2, confirmed: 1, downgraded: 0, dropped: 1, unverified: 0, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 2, raised: 1, dropped: 1, unanimous: 2 }))
+  })
+
+  it('decides a duplicate by majority', async () => {
+    voteWith({
+      'call-path': {
+        F1: verdict('F1', { verdict: 'duplicate', duplicateOf: 'F2' }),
+        F2: verdict('F2'),
+        F3: verdict('F3', { verdict: 'duplicate', duplicateOf: 'F2' }),
+      },
+      reproduction: {
+        F1: verdict('F1', { verdict: 'duplicate', duplicateOf: 'F2' }),
+        F2: verdict('F2'),
+        F3: verdict('F3'),
+      },
+      refutation: { F1: verdict('F1'), F2: verdict('F2'), F3: verdict('F3') },
+    })
+
+    const { findings, stats: counts } = await verifyFindings(
+      [finding({ title: 'First.' }), finding({ title: 'Second.' }), finding({ line: 12, title: 'Third.' })],
+      scope()
+    )
+
+    expect(findings.map(({ title }) => title)).toEqual(['Second.', 'Third.'])
+    expect(counts).toEqual(stats({ proposed: 3, confirmed: 2, dropped: 1, unanimous: 1, split: 2 }))
   })
 
   it('never lets a duplicate raise the kept finding above what the duplicate deserves', async () => {
@@ -250,13 +418,13 @@ describe('verifyFindings', () => {
       F5: verdict('F5', { verdict: 'refuted' }),
     })
 
-    const { findings, stats } = await verifyFindings(
+    const { findings, stats: counts } = await verifyFindings(
       [finding(), finding(), finding({ title: 'Kept.' }), finding({ line: 50 }), finding({ line: 50 })],
       scope()
     )
 
     expect(findings.map(({ title }) => title)).toEqual(['Kept.'])
-    expect(stats).toEqual({ proposed: 5, confirmed: 1, downgraded: 0, dropped: 4, unverified: 0, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 5, confirmed: 1, dropped: 4, unanimous: 5 }))
   })
 
   it('keeps a duplicate whose target is not in the cluster or loops back to it', async () => {
@@ -271,62 +439,76 @@ describe('verifyFindings', () => {
     expect(findings).toHaveLength(3)
   })
 
-  it('drops a suggestion that is not valid as-is and keeps a valid one', async () => {
-    respondWith({
-      F1: verdict('F1', { suggestionValid: false }),
-      F2: verdict('F2', { suggestionValid: true }),
+  it('keeps a suggestion only when most of the confirming verifiers find it valid as-is', async () => {
+    voteWith({
+      'call-path': { F1: verdict('F1', { suggestionValid: false }), F2: verdict('F2'), F3: verdict('F3') },
+      reproduction: { F1: verdict('F1', { suggestionValid: false }), F2: verdict('F2'), F3: verdict('F3') },
+      refutation: {
+        F1: verdict('F1'),
+        F2: verdict('F2', { suggestionValid: false }),
+        F3: verdict('F3', { verdict: 'refuted' }),
+      },
     })
 
     const { findings } = await verifyFindings(
-      [finding({ suggestion: 'const total = 0' }), finding({ line: 40, suggestion: 'return 0' })],
+      [
+        finding({ suggestion: 'const total = 0' }),
+        finding({ line: 40, suggestion: 'return 0' }),
+        finding({ line: 80, suggestion: 'return null' }),
+      ],
       scope()
     )
 
-    expect(findings.map(({ suggestion }) => suggestion)).toEqual([null, 'return 0'])
+    expect(findings.map(({ suggestion }) => suggestion)).toEqual([null, 'return 0', 'return null'])
   })
 
-  it('keeps a finding the verifier gave no verdict for, without evidence', async () => {
+  it('keeps a finding no verifier gave a verdict for as proposed, without evidence', async () => {
     respondWith({ F1: verdict('F1') })
     const options = scope()
 
-    const { findings, stats } = await verifyFindings([finding(), finding({ line: 12, severity: 'minor' })], options)
+    const { findings, stats: counts } = await verifyFindings(
+      [finding(), finding({ line: 12, severity: 'minor' })],
+      options
+    )
 
     expect(findings).toEqual([
       { ...finding(), evidence: 'F1 is real: src/checkout.js:11 has no guard.' },
       finding({ line: 12, severity: 'minor' }),
     ])
-    expect(stats).toEqual({ proposed: 2, confirmed: 1, downgraded: 0, dropped: 0, unverified: 1, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 1, unverified: 1, unanimous: 1 }))
     expect(options.logger.warn).toHaveBeenCalledWith(
-      '[review] The verifier gave no verdict for the minor finding at src/checkout.js:12; keeping it as proposed'
+      '[review] No verifier gave a verdict for the minor finding at src/checkout.js:12; keeping it as proposed'
     )
   })
 
-  it('applies the verdicts of a verifier that wrapped up and keeps the findings it did not check as proposed', async () => {
+  it('applies the verdicts of verifiers that wrapped up and keeps the findings none of them checked as proposed', async () => {
     mockRunReviewAgent.mockResolvedValue({ ...verifierAnswer([verdict('F1')]), wrappedUp: true })
 
-    const { findings, stats } = await verifyFindings([finding(), finding({ line: 12 })], scope())
+    const { findings, stats: counts } = await verifyFindings([finding(), finding({ line: 12 })], scope())
 
     expect(findings).toEqual([
       { ...finding(), evidence: 'F1 is real: src/checkout.js:11 has no guard.' },
       finding({ line: 12 }),
     ])
-    expect(stats).toEqual({ proposed: 2, confirmed: 1, downgraded: 0, dropped: 0, unverified: 1, skipped: 0 })
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 1, unverified: 1, unanimous: 1 }))
   })
 
-  it('keeps the findings of a cluster as proposed when its verification fails', async () => {
+  it('keeps the findings of a cluster as proposed, unverified, when all its verifiers fail', async () => {
     mockRunReviewAgent.mockRejectedValue(new Error('model unavailable'))
     const options = scope()
 
-    const { findings, stats } = await verifyFindings([finding(), finding({ line: null })], options)
+    const { findings, stats: counts } = await verifyFindings([finding(), finding({ line: null })], options)
 
     expect(findings).toEqual([finding({ line: null }), finding()])
-    expect(stats).toEqual({ proposed: 2, confirmed: 0, downgraded: 0, dropped: 0, unverified: 2, skipped: 0 })
-    expect(options.logger.warn).toHaveBeenCalledTimes(2)
+    expect(counts).toEqual(stats({ proposed: 2, unverified: 2 }))
+    expect(options.logger.warn).toHaveBeenCalledTimes(8)
+    for (const focus of ['call-path', 'reproduction', 'refutation']) {
+      expect(options.logger.warn).toHaveBeenCalledWith(
+        `[review] The ${focus} verifier could not verify the major finding at src/checkout.js:11 (model unavailable)`
+      )
+    }
     expect(options.logger.warn).toHaveBeenCalledWith(
-      '[review] Could not verify the major finding at src/checkout.js:11 (model unavailable); keeping it as proposed'
-    )
-    expect(options.logger.warn).toHaveBeenCalledWith(
-      '[review] Could not verify the major finding at src/checkout.js (model unavailable); keeping it as proposed'
+      '[review] No verifier gave a verdict for the major finding at src/checkout.js; keeping it as proposed'
     )
   })
 
@@ -335,11 +517,11 @@ describe('verifyFindings', () => {
     const critical = finding({ path: 'src/auth.js', severity: 'critical', title: 'Skips the auth check.' })
     const options = scope()
 
-    const { findings, stats } = await verifyFindings([...minors, critical], options)
+    const { findings, stats: counts } = await verifyFindings([...minors, critical], options)
 
-    expect(mockRunReviewAgent).toHaveBeenCalledTimes(30)
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(90)
     expect(clustersVerified()[0]).toEqual(['F32'])
-    expect(stats).toEqual({ proposed: 32, confirmed: 30, downgraded: 0, dropped: 0, unverified: 0, skipped: 2 })
+    expect(counts).toEqual(stats({ proposed: 32, confirmed: 30, skipped: 2, unanimous: 30 }))
     expect(findings).toHaveLength(30)
     expect(findings.map(({ line }) => line)).not.toContain(300)
     expect(findings.map(({ line }) => line)).not.toContain(310)
@@ -354,10 +536,10 @@ describe('verifyFindings', () => {
     const minor = finding({ path: 'src/cart.js', severity: 'minor' })
     const options = scope()
 
-    const { findings, stats } = await verifyFindings([...majors, minor], options)
+    const { findings, stats: counts } = await verifyFindings([...majors, minor], options)
 
-    expect(mockRunReviewAgent).toHaveBeenCalledTimes(30)
-    expect(stats).toEqual({ proposed: 32, confirmed: 30, downgraded: 0, dropped: 0, unverified: 1, skipped: 1 })
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(90)
+    expect(counts).toEqual(stats({ proposed: 32, confirmed: 30, unverified: 1, skipped: 1, unanimous: 30 }))
     expect(findings).toHaveLength(31)
     expect(findings).toContainEqual(finding({ line: 310 }))
     expect(findings).not.toContainEqual(minor)
@@ -369,7 +551,7 @@ describe('verifyFindings', () => {
     )
   })
 
-  it('runs at most 4 verifications at once', async () => {
+  it('runs at most 12 verifiers at once, the three of four clusters', async () => {
     const pending = []
     mockRunReviewAgent.mockImplementation(({ task, onAnswerStart }) => {
       onAnswerStart()
@@ -378,9 +560,9 @@ describe('verifyFindings', () => {
     const candidates = [10, 20, 30, 40, 50].map(line => finding({ line }))
 
     const verifying = verifyFindings(candidates, scope())
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(4))
+    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(12))
     pending.splice(0).forEach(resolve => resolve())
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(5))
+    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(15))
     pending.splice(0).forEach(resolve => resolve())
 
     expect((await verifying).findings).toHaveLength(5)
@@ -403,13 +585,13 @@ describe('verifyFindings', () => {
     expect(mockRunReviewAgent).toHaveBeenCalledTimes(1)
 
     firstRun.options.onAnswerStart()
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(9))
     firstRun.finish()
 
     expect((await verifying).findings).toHaveLength(3)
   })
 
-  it('hands the verifier the shared context, the cluster as quoted data and its own tools', async () => {
+  it('hands each verifier the shared context, the cluster as quoted data, its own angle and its own tools', async () => {
     const options = scope({ changes: { status: 'incremental', files: [] } })
 
     await verifyFindings(
@@ -420,11 +602,21 @@ describe('verifyFindings', () => {
       options
     )
 
-    expect(mockRunReviewAgent).toHaveBeenCalledTimes(1)
-    const [run] = mockRunReviewAgent.mock.calls[0]
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(3)
+    const runs = mockRunReviewAgent.mock.calls.map(([run]) => run)
+    expect(runs.map(run => run.name)).toEqual([
+      'Soporti Review Verifier (call-path)',
+      'Soporti Review Verifier (reproduction)',
+      'Soporti Review Verifier (refutation)',
+    ])
+    expect(runs.map(run => run.task.match(/\n## Your angle: (.+)\n/)[1])).toEqual([
+      'the call path',
+      'reproduction',
+      'refutation',
+    ])
+    const [run] = runs
     expect(run).toEqual(
       expect.objectContaining({
-        name: 'Soporti Review Verifier',
         repoFullName: 'acme-io/app',
         sharedContext: SHARED_CONTEXT,
         channel: 'pr_review_verify',
@@ -440,6 +632,7 @@ describe('verifyFindings', () => {
       'query_database',
       'suggest_reviewer',
     ])
+    expect(mockBuildDiffTools).toHaveBeenCalledTimes(3)
     expect(mockBuildDiffTools).toHaveBeenCalledWith({
       files: FILES,
       changes: { status: 'incremental', files: [] },
@@ -477,7 +670,7 @@ describe('verifyFindings', () => {
 
     await verifyFindings([finding()], scope())
 
-    expect(mockRunReviewAgent.mock.calls[0][0].maxTurns).toBe(8)
+    expect(mockRunReviewAgent.mock.calls.map(([run]) => run.maxTurns)).toEqual([8, 8, 8])
   })
 
   it('aborts the running verifications and starts no new one when the review is superseded', async () => {
@@ -486,10 +679,10 @@ describe('verifyFindings', () => {
     const candidates = [10, 20, 30, 40, 50].map(line => finding({ line }))
 
     const verifying = verifyFindings(candidates, scope({ signal: controller.signal }))
-    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(4))
+    await vi.waitFor(() => expect(mockRunReviewAgent).toHaveBeenCalledTimes(12))
     controller.abort()
 
     await expect(verifying).rejects.toThrow('aborted')
-    expect(mockRunReviewAgent).toHaveBeenCalledTimes(4)
+    expect(mockRunReviewAgent).toHaveBeenCalledTimes(12)
   })
 })

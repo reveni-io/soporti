@@ -89,6 +89,7 @@ const verdictSchema = z.object({
   id: z.string(),
   verdict: z.enum(['confirmed', 'downgraded', 'refuted', 'pre_existing', 'duplicate']),
   severity: z.enum(REVIEW_SEVERITIES),
+  checked: z.boolean(),
   duplicateOf: z.string().nullable(),
   suggestionValid: z.boolean(),
   evidence: z.string(),

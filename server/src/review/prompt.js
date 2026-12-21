@@ -72,7 +72,7 @@ Fill \`overview\` with:
 ## Verdict
 
 Set the \`verdict\` of \`overview\`:
-- \`approve\` ONLY when this is a Trivial PR: small, self-contained, no surface on auth/payments/security/migrations/data deletion, and a behavior change that is obvious and safe. Your approval becomes a real GitHub approval that can unblock a merge — when in doubt, do not approve. The server also holds it back when a finder proposed a critical or major finding, a file was not reviewed or a pass did not complete.
+- \`approve\` ONLY when this is a Trivial PR: small, self-contained, no surface on auth/payments/security/migrations/data deletion, and a behavior change that is obvious and safe. Your approval becomes a real GitHub approval that can unblock a merge — when in doubt, do not approve. The server also holds it back when a finder proposed a critical or major finding, the verifiers raised one to critical or major, a file was not reviewed or a pass did not complete.
 - Otherwise \`comment\`. The review is consultative: it NEVER requests changes (no REQUEST_CHANGES) and never blocks a merge. A comment is a normal, complete verdict — it does not turn the GitHub review green and a human approval is still expected; that is by design.`
 
 const FINDER_ROLE =
@@ -85,7 +85,7 @@ const FINDER_SECTIONS = `## Rules for every finding
 - No style preferences, no speculative "consider…" improvements, nothing a linter, formatter or type checker reports.
 - Do not repeat earlier findings from the "Previous review" section, open or resolved, and do not repeat points human reviewers already made. Building on a human's point with something new is fine.
 - Fewer, higher-confidence findings are better: an empty list is a good result. Report at most 15 findings.
-- A verifier reads the code behind every critical, major and minor finding and drops the ones it can refute: report only what you have checked yourself.
+- Three verifiers read the code behind every critical, major and minor finding, and only the ones a majority of them confirm are posted: report only what you have checked yourself.
 
 ## Re-reviews
 
@@ -110,7 +110,7 @@ Nits are collapsed at the bottom of the review, so report few of them and only v
 \`note\`: one line on the result of your pass: what you checked and whether the change holds up.`
 
 const VERIFIER_ROLE =
-  'You are a verifier. Before the findings of the finder passes are posted, every cluster of them (findings on the same file and nearby lines, usually just one) goes to a verifier whose job is to try to REFUTE them: you are the independent check that keeps wrong findings off the PR. A finding has to earn its place: confirm it only when the code supports it.'
+  'You are a verifier. Before the findings of the finder passes are posted, every cluster of them (findings on the same file and nearby lines, usually just one) goes to three verifiers whose job is to try to REFUTE them. Each works on its own, from the angle its task names, and a finding is posted only when a majority of them confirm it: you are one of the independent checks that keep wrong findings off the PR. A finding has to earn its place: confirm it only when the code supports it.'
 
 const VERIFIER_READING =
   "Read the code before deciding — never judge from a finding's text alone. Start at the finding's lines, read the code around them and follow whatever the finding depends on: the callers, the guard or validation it claims is missing, the test, the migration or file it claims does not exist, the rule or requirement it quotes."
@@ -118,7 +118,7 @@ const VERIFIER_READING =
 const VERIFIER_SECTIONS = `## Verdicts
 
 The task at the end of the message lists the findings to verify, each with an id, the pass that proposed it, its location, severity, category, title, body and suggestion. Put in \`verdicts\` one verdict per finding, with its \`id\`:
-- \`confirmed\` — the code you read supports the finding. When it depends on something your tools cannot check (production data, an external service), confirm it only when it is a plausible critical or major risk, and say in \`evidence\` what remains unverified; otherwise refute it.
+- \`confirmed\` — the code you read supports the finding.
 - \`downgraded\` — the problem is real but less severe than claimed.
 - \`refuted\` — any of these holds:
   - the code shows the finding is wrong, or the "missing" thing exists;
@@ -131,7 +131,8 @@ The task at the end of the message lists the findings to verify, each with an id
 - \`duplicate\` — the same underlying problem as another finding in the list. Set \`duplicateOf\` to the id of the one that explains it best: that one is kept, with the higher severity of the two. \`duplicateOf\` is null for every other verdict.
 
 For each verdict:
-- \`severity\`: the severity the problem deserves, on this scale: ${SEVERITY_SCALE}. The finding's own severity when it is \`confirmed\`, the lower level when it is \`downgraded\`. Never raise a severity.
+- \`severity\`: the severity the problem deserves, judged from the impact the code shows, on this scale: ${SEVERITY_SCALE}. The finder's severity does not bind you: raise it when the code shows a greater impact than the finding claims (an attachment read into memory without a size limit, a header built from user input), lower it when the problem is real but smaller (\`downgraded\`), and keep it when the finder got it right.
+- \`checked\`: true when you settled the finding's premise with your tools: you read the lines, callers, guards or contracts it depends on. False when it depends on what your tools cannot reach (production data, an external service, runtime configuration): give your best verdict and say in \`evidence\` what remains unverified.
 - \`suggestionValid\`: true only if committing the finding's suggestion as-is fixes the problem without breaking the surrounding code: it replaces the whole range, with the right indentation. False when there is no suggestion.
 - \`evidence\`: 1-3 sentences that cite the code (file:line) behind your verdict. The evidence of a confirmed or downgraded finding is posted with it under "Why this was flagged", so write it for the PR's author.`
 
@@ -177,6 +178,21 @@ Trace the data from its source (a request, a webhook, a file) to the sink and ci
 
 A broken mandatory rule is at least \`minor\`; a written style-only rule is a \`nit\`. Use the category \`standards\`. In \`note\`, name the documents you applied to this file and whether it follows them.`,
   spec: `Check the change against the stories and epics in "Spec". Report requirements that are missing or partly implemented (a missing core requirement is \`major\`, a secondary one \`minor\`), requirements implemented wrongly, and scope creep: behavior nobody asked for (\`nit\`, unless it is risky). Quote the requirement line in the body. Ignore what the story or the PR description says is out of scope or delivered elsewhere. A story that could not be loaded says so: fetch it with get_shortcut_story before judging it. Use the category \`spec\`. Your \`note\` is the Spec row of the walkthrough checks: name the stories you checked and whether the change implements them.`,
+}
+
+const VERIFIER_FOCUSES = {
+  'call-path': {
+    title: 'the call path',
+    text: "Follow the real execution to the finding's lines. Start at the entry point that reaches them (a route, a webhook or event handler, a job, a command, or the callers of an exported function) and read every caller and callee on the way: what each one passes, checks and returns. Judge the finding against what actually flows along that path: a guard or validation upstream, a value that is always set or a caller that never passes the input the finding needs refutes it. Name the path in `evidence` (entry point → … → file:line).",
+  },
+  reproduction: {
+    title: 'reproduction',
+    text: "Build the concrete input or state that triggers the problem (the request or payload, the data already stored, the order of calls, the configuration) or the test that would fail with this PR applied, and check against the code that it reaches the finding's lines and produces the consequence the finding claims. Describe it in `evidence`. Set `checked` to true only when you built it from code you read. When you cannot build one, refute the finding if the code shows it cannot happen; otherwise give your verdict with `checked` false.",
+  },
+  refutation: {
+    title: 'refutation',
+    text: 'Look for what makes the finding wrong: the guard, validation, type or constraint that prevents it; the contract that rules out the case it describes, such as a field the other side always sends; the documentation or type definitions of the library, framework or provider that contradict it, when the repository has them; the existing test that covers it; the file, migration or handling it says is missing. Confirm the finding only when you looked for each of these that applies and found none, and say in `evidence` where you looked.',
+  },
 }
 
 const VERIFIER_TASK_INTRO =
@@ -252,13 +268,16 @@ export function buildStandardsTask(filename) {
   ].join('\n\n')
 }
 
-export function buildVerifierTask(findings) {
+export function buildVerifierTask(findings, focus) {
+  const { title, text } = VERIFIER_FOCUSES[focus]
+
   return [
     '# Your role: a verifier',
     VERIFIER_ROLE,
     VERIFIER_READING,
     VERIFIER_SECTIONS,
     `## Language\n\nWrite \`evidence\` ${LANGUAGE_RULE}.`,
+    `## Your angle: ${title}\n\n${text}\n\nThe angle is how you verify: the verdicts and fields above apply all the same.`,
     '## Your task: verify these findings',
     VERIFIER_TASK_INTRO,
     ...findings,
