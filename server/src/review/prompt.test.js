@@ -79,7 +79,7 @@ describe('buildOverviewTask', () => {
     expect(task).toMatch(/`changes`: 1-8 cohorts of related files/)
     expect(task).toMatch(/`diagram`: Mermaid `sequenceDiagram`/)
     expect(task).toMatch(
-      /`tests`: what the tests of this PR check, as "Tests" describes it; null when the PR changes neither code nor tests/
+      /`tests`: what the tests of this PR check, as "Tests" describes it; empty lists when the PR changes neither code nor tests/
     )
     expect(task).toMatch(/`previousFindings`: on a re-review/)
     expect(task).toMatch(/## Your task: the overview\n\n.*Report no findings\.$/s)
@@ -160,10 +160,10 @@ describe('the tests of the overview', () => {
 })
 
 describe('the split proposal of the overview', () => {
-  it('asks for it only on a large PR and leaves it null otherwise', () => {
+  it('asks for it only on a large PR and leaves it empty otherwise', () => {
     expect(buildOverviewTask({ large: false })).not.toContain('## Splitting this PR')
     expect(buildOverviewTask({ large: false })).toMatch(
-      /`split`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; null otherwise/
+      /`split`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; otherwise `worthSplitting` false, an empty `reason` and no `parts`/
     )
     expect(section(buildOverviewTask({ large: true }), 'Splitting this PR')).toMatch(
       /This PR changes more than 1500 lines in files that are not generated/
