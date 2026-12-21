@@ -62,6 +62,14 @@ export const BLOCK_TYPES = {
     ports: ['yes', 'no'],
     ref: 'check',
   },
+  guard: {
+    kind: 'decide',
+    name: 'Guard',
+    hint: 'A guard checks the text before it goes on, and it passes or warns',
+    icon: 'shield',
+    ports: ['pass', 'warn'],
+    ref: 'guard',
+  },
   approval: {
     kind: 'pause',
     name: 'Ask for a yes',

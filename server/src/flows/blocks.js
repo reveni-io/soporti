@@ -9,6 +9,7 @@ import {
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
+import { isGuardId } from '../jev/documents.js'
 import { isValidTimezone } from '../schedules/next-run.js'
 
 export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
@@ -90,13 +91,21 @@ function pauseFields(textLabel) {
   }
 }
 
-function parsePicked(what, idRe = NUMERIC_ID_RE) {
+function isNumericId(id) {
+  return NUMERIC_ID_RE.test(id)
+}
+
+function isUuid(id) {
+  return UUID_RE.test(id)
+}
+
+function parsePicked(what, isId = isNumericId) {
   return value => {
     if (value === undefined || value === null) return { value: null }
 
     const id = String(value.id ?? '')
 
-    if (!idRe.test(id)) return { error: `needs the id of ${what}` }
+    if (!isId(id)) return { error: `needs the id of ${what}` }
 
     const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
 
@@ -187,6 +196,14 @@ const FLOW_BLOCKS = {
       value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
     },
   },
+  guard: {
+    kind: 'decide',
+    ports: ['pass', 'warn'],
+    fields: {
+      guard: { label: 'Guard', parse: parsePicked('a guard', isGuardId), required: true },
+      text: { label: 'Text to check', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
   approval: {
     kind: 'pause',
     ports: ['yes', 'no'],
@@ -227,7 +244,7 @@ const FLOW_BLOCKS = {
       how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
       team: {
         label: 'Team',
-        parse: parsePicked('a Shortcut team', UUID_RE),
+        parse: parsePicked('a Shortcut team', isUuid),
         required: values => values.how !== SHORTCUT_COMMENT,
       },
       story: {

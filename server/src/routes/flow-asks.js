@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { answerFlowAsk, getFlowAsk, listOpenFlowAsks } from '../db/flow-asks.js'
 import { FLOW_AGAIN_PORT } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
+import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueFlowRun } from '../flows/run.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
@@ -67,7 +68,7 @@ async function findAsk(req) {
 }
 
 function toAskView(ask, userId) {
-  const { graph, ownerId, flowId, trigger, ...view } = ask
+  const { graph, ownerId, flowId, trigger, steps, ...view } = ask
   const wrote = trigger?.body ? { who: trigger.customer ?? '', text: trigger.body } : null
 
   return {
@@ -76,6 +77,7 @@ function toAskView(ask, userId) {
     wrote,
     next: nextBlockTitles(graph, ask.blockId),
     canDraftAgain: canDraftAgain(ask),
+    guard: summarizeGuardChecks(graph, steps),
   }
 }
 

@@ -14,7 +14,7 @@ const POINTS = [
   {
     icon: 'subagents',
     title: 'Blocks you draw',
-    text: 'Start with the new tickets of a Zendesk view, the Gmail emails that match a search or a time of day. Add agents that read your sources, ask one of your bots, an If that picks a line, and blocks that post in Slack, leave a note in the ticket, file a Shortcut story or answer the email. Lines can run side by side, or go back a few times until a reviewer agrees. Drop a line anywhere to pick what comes next, start from one of five templates that already work, and undo any change.',
+    text: 'Start with the new tickets of a Zendesk view, the Gmail emails that match a search or a time of day. Add agents that read your sources, ask one of your bots, an If that picks a line, a guard that checks a text before it goes on, and blocks that post in Slack, leave a note in the ticket, file a Shortcut story or answer the email. Lines can run side by side, or go back a few times until a reviewer agrees. Drop a line anywhere to pick what comes next, start from one of six templates that already work, and undo any change.',
   },
   {
     icon: 'check',

@@ -7,7 +7,9 @@ describe('FLOW_TEMPLATES', () => {
       const { blocks, lines } = template.build()
       const ids = new Set(blocks.map(block => block.id))
 
-      expect(blocks.filter(block => ['zendesk_tickets', 'schedule'].includes(block.type))).toHaveLength(1)
+      expect(blocks.filter(block => ['zendesk_tickets', 'gmail_emails', 'schedule'].includes(block.type))).toHaveLength(
+        1
+      )
       expect(new Set(blocks.map(block => block.ref)).size).toBe(blocks.length)
       expect(lines.every(line => ids.has(line.from) && ids.has(line.to))).toBe(true)
       expect(template.uses).toMatch(new RegExp(`^${blocks.length} blocks`))

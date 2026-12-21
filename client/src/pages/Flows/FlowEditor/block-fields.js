@@ -93,6 +93,15 @@ const BLOCK_FIELDS = {
     { key: 'operator', label: 'Check', kind: 'pick', options: OPERATOR_OPTIONS },
     { key: 'value', label: 'Value', kind: 'text', help: 'Compares text. It never calls a model.' },
   ],
+  guard: [
+    { key: 'guard', label: 'Guard', kind: 'guard', help: 'The guards an admin set up in Jev.' },
+    {
+      key: 'text',
+      label: 'Text to check',
+      kind: 'area',
+      help: 'Warns goes where it should not go out yet, like back to the agent that wrote it.',
+    },
+  ],
   approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
   question: pauseFields('Question', 'With no answer in time, the run stops and tells you.'),
   wait: [
@@ -145,6 +154,7 @@ const GIVES = {
   agent: values => values.outputs ?? [],
   bot: () => ['answer'],
   condition: () => [],
+  guard: () => ['warnings'],
   approval: () => ['text'],
   question: () => ['answer'],
   wait: () => [],

@@ -11,6 +11,7 @@ import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
 import { FLOW_AGAIN_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
 import { findDraftingAgent } from './graph.js'
+import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
 
 const STORY_ID_RE = /(?:^|story\/|sc-)(\d+)/i
@@ -214,6 +215,7 @@ const EXECUTORS = {
   agent: runAgentBlock,
   bot: askABot,
   condition: checkCondition,
+  guard: checkWithGuard,
   approval: askForYes,
   question: askQuestion,
   wait: waitAWhile,

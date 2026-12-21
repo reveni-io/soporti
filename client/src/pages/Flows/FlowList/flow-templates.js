@@ -297,6 +297,55 @@ function lookItUp() {
   }
 }
 
+function legalReply() {
+  return {
+    blocks: [
+      place('gmail_emails', {
+        id: 'b1',
+        title: 'New legal emails',
+        ref: 'email',
+        column: 0,
+        values: { query: 'label:legal', mode: 'thread' },
+      }),
+      place('agent', {
+        id: 'b2',
+        title: 'Draft the reply',
+        ref: 'draft',
+        column: 1,
+        values: {
+          prompt:
+            'Answer this email using our templates.\n\n@email.body\n\nIf the guard sent it back, fix what it says: @guard.warnings',
+          outputs: ['reply'],
+        },
+      }),
+      place('guard', { id: 'b3', title: 'Legal guard', ref: 'guard', column: 2, values: { text: '@draft.reply' } }),
+      place('approval', {
+        id: 'b4',
+        title: 'Send this reply?',
+        ref: 'yes',
+        column: 3,
+        row: -1,
+        values: { text: '@draft.reply' },
+      }),
+      place('gmail_reply', {
+        id: 'b5',
+        title: 'Send the reply',
+        ref: 'reply',
+        column: 4,
+        row: -1,
+        values: { how: 'send', text: '@draft.reply' },
+      }),
+    ],
+    lines: [
+      line('b1', 'out', 'b2'),
+      line('b2', 'out', 'b3'),
+      line('b3', 'pass', 'b4'),
+      line('b3', 'warn', 'b2', 2),
+      line('b4', 'yes', 'b5'),
+    ],
+  }
+}
+
 export const FLOW_TEMPLATES = [
   {
     name: 'Triage and tell the team',
@@ -328,5 +377,11 @@ export const FLOW_TEMPLATES = [
     about: 'The agent answers with your docs. If they do not say, it asks you and goes on with your answer.',
     uses: '6 blocks · Zendesk, a question',
     build: lookItUp,
+  },
+  {
+    name: 'Legal reply, checked',
+    about: 'An agent answers a legal email, a guard sends it back until it passes, and you say yes before it goes.',
+    uses: '5 blocks · Gmail, a guard, a yes',
+    build: legalReply,
   },
 ]

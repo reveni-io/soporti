@@ -27,6 +27,7 @@ vi.mock('../zendesk/settings.js', async () => {
 vi.mock('../zendesk/client.js', () => ({ listViews: vi.fn() }))
 vi.mock('../shortcut/client.js', () => ({ listTeams: vi.fn() }))
 vi.mock('../shortcut/settings.js', () => ({ isShortcutConfigured: vi.fn() }))
+vi.mock('../guards/registry.js', () => ({ listUsableGuards: vi.fn() }))
 
 vi.mock('../auth/google.js', () => ({
   exchangeGoogleCode: vi.fn(),
@@ -55,6 +56,7 @@ const { getZendeskConnection, connectZendesk, disconnectZendesk, setZendeskWrite
 const { listViews } = await import('../zendesk/client.js')
 const { listTeams } = await import('../shortcut/client.js')
 const { isShortcutConfigured } = await import('../shortcut/settings.js')
+const { listUsableGuards } = await import('../guards/registry.js')
 const { default: userRouter } = await import('./user.js')
 
 const API_KEY = 'grn_dGVzdGtleTEyMzQ1Njc4OTA'
@@ -326,6 +328,25 @@ describe('user Zendesk routes', () => {
 
     expect(res.status).toBe(500)
     expect(res.body.error).toBe('Failed to load the Shortcut teams.')
+  })
+
+  it('lists the guards that can check a text, by id and name only', async () => {
+    listUsableGuards.mockResolvedValue([{ id: 'legal', name: 'Legal', questions: 4, setVersion: 2 }])
+
+    const res = await request(app).get('/guards')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ guards: [{ id: 'legal', name: 'Legal' }] })
+  })
+
+  it('returns 500 without the raw error when the guards cannot be listed', async () => {
+    listUsableGuards.mockRejectedValue(new Error('Jev is down'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app).get('/guards')
+
+    expect(res.status).toBe(500)
+    expect(res.body.error).toBe('Failed to load the guards.')
   })
 
   it('returns 404 for the views when Zendesk is not connected', async () => {

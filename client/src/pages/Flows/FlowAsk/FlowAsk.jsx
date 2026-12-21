@@ -39,6 +39,7 @@ export default function FlowAsk({ askId, token, onLogout }) {
       <AskBody ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />
       {!ask.answer && ask.canDraftAgain && <SendBack ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />}
       <div className="flow-ask__context">
+        {ask.guard && <GuardPanel guard={ask.guard} />}
         <WrotePanel ask={ask} />
         {ask.kind === 'question' && <NextPanel next={ask.next} />}
       </div>
@@ -50,6 +51,24 @@ function describeNext(next) {
   if (next.length === 0) return 'Nothing comes after, so the flow ends here.'
 
   return `It goes on to ${next.map(title => `“${title}”`).join(' and ')} with what you write.`
+}
+
+function describeGuardTries(guard) {
+  if (!guard.passed) return `It warns: ${guard.warnings}`
+  if (guard.tries === 1) return 'On the first try.'
+
+  return `On try ${guard.tries}. Before, it warned: ${guard.warnings}`
+}
+
+function GuardPanel({ guard }) {
+  const verdict = guard.passed ? 'passes it' : 'warns'
+
+  return (
+    <section className={`flow-ask__panel flow-ask__panel--${guard.passed ? 'pass' : 'warn'}`} aria-label="The guard">
+      <h2 className="flow-ask__panel-title">{`The ${guard.name} guard ${verdict}`}</h2>
+      <p className="flow-ask__quote">{describeGuardTries(guard)}</p>
+    </section>
+  )
 }
 
 function WrotePanel({ ask }) {

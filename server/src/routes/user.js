@@ -21,6 +21,7 @@ import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { listViews as listZendeskViews } from '../zendesk/client.js'
 import { listTeams as listShortcutTeams } from '../shortcut/client.js'
 import { isShortcutConfigured } from '../shortcut/settings.js'
+import { listUsableGuards } from '../guards/registry.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
 const router = Router()
@@ -207,6 +208,17 @@ router.get('/shortcut/teams', async (_req, res) => {
   } catch (err) {
     console.error('Failed to list the Shortcut teams:', err)
     res.status(500).json({ error: 'Failed to load the Shortcut teams.' })
+  }
+})
+
+router.get('/guards', async (_req, res) => {
+  try {
+    const guards = await listUsableGuards()
+
+    res.json({ guards: guards.map(({ id, name }) => ({ id, name })) })
+  } catch (err) {
+    console.error('Failed to list the guards:', err)
+    res.status(500).json({ error: 'Failed to load the guards.' })
   }
 })
 

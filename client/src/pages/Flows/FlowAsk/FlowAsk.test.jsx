@@ -173,4 +173,38 @@ describe('FlowAsk', () => {
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(await screen.findByText('Question not found.')).toBeInTheDocument()
   })
+
+  it('says what the guard decided, on which try and what it warned about', async () => {
+    const passed = { name: 'Legal', passed: true, tries: 2, warnings: 'Gives the legal basis?: no' }
+    mockApi({ ...APPROVAL, guard: passed }, () => respond({}))
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const panel = await screen.findByRole('region', { name: 'The guard' })
+    expect(panel).toHaveTextContent('The Legal guard passes it')
+    expect(panel).toHaveTextContent('On try 2. Before, it warned: Gives the legal basis?: no')
+    unmount()
+
+    mockApi({ ...APPROVAL, guard: { ...passed, tries: 1, warnings: '' } }, () => respond({}))
+    const { unmount: unmountFirst } = render(
+      <MemoryRouter>
+        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByRole('region', { name: 'The guard' })).toHaveTextContent('On the first try.')
+    unmountFirst()
+
+    mockApi({ ...APPROVAL, guard: { ...passed, passed: false } }, () => respond({}))
+    render(
+      <MemoryRouter>
+        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const warned = await screen.findByRole('region', { name: 'The guard' })
+    expect(warned).toHaveTextContent('The Legal guard warns')
+    expect(warned).toHaveTextContent('It warns: Gives the legal basis?: no')
+  })
 })

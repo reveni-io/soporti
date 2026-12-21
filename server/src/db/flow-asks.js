@@ -60,6 +60,7 @@ export async function getFlowAsk(id, userId) {
     ownerId: flows.userId,
     graph: flows.graph,
     trigger: flowRuns.trigger,
+    steps: flowRuns.steps,
   })
     .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), ne(flowAsks.kind, FLOW_WAIT_BLOCK)))
     .limit(1)

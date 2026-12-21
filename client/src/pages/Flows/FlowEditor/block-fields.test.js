@@ -48,6 +48,7 @@ describe('dataFor', () => {
       'zendesk_note',
       'gmail_reply',
       'shortcut_story',
+      'guard',
       'bot',
       'agent',
     ]
@@ -71,6 +72,7 @@ describe('dataFor', () => {
       '@gmail_reply.link',
       '@shortcut_story.id',
       '@shortcut_story.link',
+      '@guard.warnings',
       '@bot.answer',
     ])
   })

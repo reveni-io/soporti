@@ -1,5 +1,11 @@
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import { getBots, getIntegrations, getShortcutTeams, getZendeskViews } from '../../../../services/services.js'
+import {
+  getBots,
+  getIntegrations,
+  getShortcutTeams,
+  getUsableGuards,
+  getZendeskViews,
+} from '../../../../services/services.js'
 import { INTEGRATION_PREFIX } from '../../block-catalog.js'
 import './BlockField.css'
 
@@ -143,6 +149,11 @@ const PICKS = {
     noun: 'bot',
     list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
   },
+  guard: {
+    load: getUsableGuards,
+    noun: 'guard',
+    list: config => config.guards.map(guard => ({ id: guard.id, title: guard.name })),
+  },
   team: {
     load: getShortcutTeams,
     noun: 'team',
@@ -246,6 +257,7 @@ const FIELD_INPUTS = {
   view: PickedInput,
   bot: PickedInput,
   team: PickedInput,
+  guard: PickedInput,
   sources: SourcesInput,
   outputs: OutputsInput,
 }

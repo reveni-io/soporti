@@ -85,8 +85,34 @@ describe('flow asks routes', () => {
         wrote: { who: 'Marta', text: 'Two items are missing.' },
         next: ['Leave the reply'],
         canDraftAgain: true,
+        guard: null,
       })
       expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
+    })
+
+    it('says what the guard before it decided, and on which try', async () => {
+      const guard = { id: 'g', type: 'guard', ref: 'check', title: 'Legal', values: { guard: { title: 'Legal' } } }
+      const steps = [
+        { blockId: 'g', port: 'warn', values: { warnings: 'Gives a deadline: without its legal basis' } },
+        { blockId: 'b', port: 'out', values: {} },
+        { blockId: 'g', port: 'pass', values: { warnings: '' } },
+      ]
+      getFlowAsk.mockResolvedValue({
+        ...APPROVAL,
+        ...STORED,
+        graph: { ...GRAPH, blocks: [...GRAPH.blocks, guard] },
+        steps,
+      })
+
+      const res = await request(app).get('/21')
+
+      expect(res.body.ask.guard).toEqual({
+        name: 'Legal',
+        passed: true,
+        tries: 2,
+        warnings: 'Gives a deadline: without its legal basis',
+      })
+      expect(res.body.ask.steps).toBeUndefined()
     })
 
     it('hides the run from someone else and shows no customer for a scheduled run', async () => {

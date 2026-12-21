@@ -19,6 +19,8 @@ const PORT_NAMES = {
   no: 'Went to No',
   spent: 'Went out after its tries',
   again: 'Sent back to the agent',
+  pass: 'The guard passed it',
+  warn: 'The guard warned',
 }
 
 export function runTitle(run) {

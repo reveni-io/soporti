@@ -120,6 +120,17 @@ describe('findMissingValue', () => {
     })
   })
 
+  it('only takes a guard that exists as the guard of a Guard block', () => {
+    const guard = { type: 'guard', title: 'Legal check' }
+
+    expect(parseBlockValues(guard, { guard: { id: 'legal', title: 'Legal' } })).toEqual({
+      value: { guard: { id: 'legal', title: 'Legal' }, text: '' },
+    })
+    expect(parseBlockValues(guard, { guard: { id: 'other' } })).toEqual({
+      error: '"Guard" in "Legal check" needs the id of a guard.',
+    })
+  })
+
   it('returns null when every required field has a value', () => {
     const block = { ...CONDITION, values: { field: '@triage.urgency', operator: 'is', value: '' } }
 

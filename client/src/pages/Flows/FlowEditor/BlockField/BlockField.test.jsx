@@ -107,6 +107,17 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledWith({ view: { id: '360001', title: 'Escalations' } })
   })
 
+  it('picks one of the guards that can check a text', async () => {
+    const onChange = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))
+
+    render(<BlockField field={fieldOf('guard', 'guard')} values={{}} data={[]} token="tok" onChange={onChange} />)
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
+
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/guards$/)
+    expect(onChange).toHaveBeenCalledWith({ guard: { id: 'legal', title: 'Legal' } })
+  })
+
   it('picks one of your bots', async () => {
     const onChange = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))

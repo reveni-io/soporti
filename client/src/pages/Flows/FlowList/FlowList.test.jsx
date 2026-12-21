@@ -167,7 +167,7 @@ describe('FlowList', () => {
       </MemoryRouter>
     )
     const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
-    expect(templates.getAllByRole('button')).toHaveLength(5)
+    expect(templates.getAllByRole('button')).toHaveLength(6)
     await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()

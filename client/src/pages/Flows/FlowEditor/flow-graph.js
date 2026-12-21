@@ -7,8 +7,8 @@ const FIRST_X = 48
 const FIRST_Y = 200
 const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
-const PORT_LABELS = { yes: 'Yes', no: 'No' }
-const PORT_ROWS = { yes: -1, no: 1, spent: 2 }
+const PORT_LABELS = { yes: 'Yes', no: 'No', pass: 'Passes', warn: 'Warns' }
+const PORT_ROWS = { yes: -1, no: 1, pass: -1, warn: 1, spent: 2 }
 const ROW_HEIGHT = 120
 
 function lineKey(line) {

@@ -53,6 +53,14 @@
   background: var(--bg-subtle);
 }
 
+.flow-ask__panel--pass {
+  background: var(--success-bg);
+}
+
+.flow-ask__panel--warn {
+  background: var(--warning-bg);
+}
+
 .flow-ask__panel-title {
   font-size: var(--fs-md);
   font-weight: 600;
