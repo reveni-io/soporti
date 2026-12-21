@@ -15,6 +15,9 @@ const { verifyFindings } = await import('./verify.js')
 
 const FILES = [{ filename: 'src/checkout.js', status: 'modified', additions: 2, deletions: 1, patch: '@@ -1 +1 @@' }]
 const SHARED_CONTEXT = { text: '# Pull Request #7 — Fix totals', inlinedPaths: ['src/checkout.js'] }
+const ENTRY_HEADING_RE = /^### (F\d+) — .*\n\n- Path: .*\n- Lines: .*\n- Severity: (\w+)/gm
+const FOCUS_RE = /\((.+)\)$/
+const ANGLE_RE = /\n## Your angle: (.+)\n/
 
 function trigger() {
   return { repoFullName: 'acme-io/app', prNumber: 7, title: 'Fix totals', headSha: 'deadbeef' }
@@ -76,12 +79,9 @@ function scope(overrides = {}) {
 }
 
 function entriesOf(task) {
-  return [...task.matchAll(/^### (F\d+) — .*\n\n- Path: .*\n- Lines: .*\n- Severity: (\w+)/gm)].map(
-    ([, id, severity]) => ({
-      id,
-      severity,
-    })
-  )
+  const matches = [...task.matchAll(ENTRY_HEADING_RE)]
+
+  return matches.map(([, id, severity]) => ({ id, severity }))
 }
 
 function idsOf(task) {
@@ -89,7 +89,7 @@ function idsOf(task) {
 }
 
 function focusOf({ name }) {
-  return name.match(/\((.+)\)$/)[1]
+  return name.match(FOCUS_RE)[1]
 }
 
 function clustersVerified() {
@@ -395,6 +395,32 @@ describe('verifyFindings', () => {
     expect(counts).toEqual(stats({ proposed: 3, confirmed: 2, dropped: 1, unanimous: 1, split: 2 }))
   })
 
+  it('posts a duplicate on its own when the finding it duplicates has no majority', async () => {
+    voteWith({
+      'call-path': {
+        F1: verdict('F1', { verdict: 'duplicate', duplicateOf: 'F2', evidence: 'Same null total as F2.' }),
+        F2: verdict('F2'),
+      },
+      reproduction: {
+        F1: verdict('F1', { verdict: 'duplicate', duplicateOf: 'F2', evidence: 'Same null total as F2.' }),
+        F2: verdict('F2', { verdict: 'refuted' }),
+      },
+      refutation: { F1: verdict('F1'), F2: verdict('F2', { checked: false }) },
+    })
+    const options = scope()
+
+    const { findings, stats: counts } = await verifyFindings(
+      [finding({ title: 'Duplicate.' }), finding({ line: 12, title: 'Target.' })],
+      options
+    )
+
+    expect(findings).toEqual([{ ...finding({ title: 'Duplicate.' }), evidence: 'Same null total as F2.' }])
+    expect(counts).toEqual(stats({ proposed: 2, confirmed: 1, dropped: 1, split: 2 }))
+    expect(options.logger.log).toHaveBeenCalledWith(
+      '[review] Dropped the major finding at src/checkout.js:12: no majority backs it (confirmed, refuted, confirmed unchecked)'
+    )
+  })
+
   it('never lets a duplicate raise the kept finding above what the duplicate deserves', async () => {
     respondWith({
       F1: verdict('F1', { verdict: 'duplicate', duplicateOf: 'F2', severity: 'minor' }),
@@ -609,11 +635,7 @@ describe('verifyFindings', () => {
       'Soporti Review Verifier (reproduction)',
       'Soporti Review Verifier (refutation)',
     ])
-    expect(runs.map(run => run.task.match(/\n## Your angle: (.+)\n/)[1])).toEqual([
-      'the call path',
-      'reproduction',
-      'refutation',
-    ])
+    expect(runs.map(run => run.task.match(ANGLE_RE)[1])).toEqual(['the call path', 'reproduction', 'refutation'])
     const [run] = runs
     expect(run).toEqual(
       expect.objectContaining({

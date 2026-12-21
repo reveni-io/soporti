@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { REVIEW_VERIFIER_FOCUSES } from '../constants.js'
 import {
   buildFinderTask,
   buildMentionInstructions,
@@ -242,6 +243,12 @@ describe('buildVerifierTask', () => {
 
     expect(task).toMatch(/`checked`: true when you settled the finding's premise with your tools/)
     expect(task).toMatch(/False when it depends on what your tools cannot reach \(production data/)
+  })
+
+  it('has an angle for every verifier focus', () => {
+    for (const focus of REVIEW_VERIFIER_FOCUSES) {
+      expect(buildVerifierTask(['### F1 — first'], focus)).toMatch(/\n## Your angle: .+\n\n\S/)
+    }
   })
 
   it('gives each verifier its own angle', () => {

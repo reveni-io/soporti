@@ -252,9 +252,11 @@ function keepFindings(cluster, decisions) {
     const targetId = decisions.get(id)?.duplicateOf ? findDuplicateTarget(id, decisions, clusterIds) : null
     if (!targetId) continue
 
+    const target = kept.get(targetId)
+    if (!target && decisions.get(targetId).ballot !== DROP_BALLOT) continue
+
     const duplicate = kept.get(id)
     kept.delete(id)
-    const target = kept.get(targetId)
     if (target) kept.set(targetId, { ...target, severity: higherSeverity(target.severity, duplicate.severity) })
   }
 

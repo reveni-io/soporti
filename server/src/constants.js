@@ -263,7 +263,14 @@ export const PR_HEAD_PLACEHOLDER = 'HEAD'
 export const REVIEW_WALKTHROUGH_MARKER = '<!-- soporti:walkthrough -->'
 export const REVIEW_SEVERITIES = ['critical', 'major', 'minor', 'nit']
 export const REVIEW_BLOCKING_SEVERITIES = new Set(['critical', 'major'])
-export const REVIEW_VERIFIER_FOCUSES = ['call-path', 'reproduction', 'refutation']
+export const REVIEW_VERIFIER_CALL_PATH = 'call-path'
+export const REVIEW_VERIFIER_REPRODUCTION = 'reproduction'
+export const REVIEW_VERIFIER_REFUTATION = 'refutation'
+export const REVIEW_VERIFIER_FOCUSES = [
+  REVIEW_VERIFIER_CALL_PATH,
+  REVIEW_VERIFIER_REPRODUCTION,
+  REVIEW_VERIFIER_REFUTATION,
+]
 export const REVIEW_OVERVIEW_PASS = 'overview'
 export const REVIEW_STANDARDS_PASS = 'standards'
 export const REVIEW_PASS_COMPLETED = 'completed'

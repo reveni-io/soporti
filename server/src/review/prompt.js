@@ -1,3 +1,5 @@
+import { REVIEW_VERIFIER_CALL_PATH, REVIEW_VERIFIER_REFUTATION, REVIEW_VERIFIER_REPRODUCTION } from '../constants.js'
+
 const SEVERITY_SCALE =
   '`critical` (will break production or lose data), `major` (real bug or security risk), `minor` (works but fragile or misleading), `nit` (polish, take it or leave it)'
 const LANGUAGE_RULE =
@@ -181,15 +183,15 @@ A broken mandatory rule is at least \`minor\`; a written style-only rule is a \`
 }
 
 const VERIFIER_FOCUSES = {
-  'call-path': {
+  [REVIEW_VERIFIER_CALL_PATH]: {
     title: 'the call path',
     text: "Follow the real execution to the finding's lines. Start at the entry point that reaches them (a route, a webhook or event handler, a job, a command, or the callers of an exported function) and read every caller and callee on the way: what each one passes, checks and returns. Judge the finding against what actually flows along that path: a guard or validation upstream, a value that is always set or a caller that never passes the input the finding needs refutes it. Name the path in `evidence` (entry point → … → file:line).",
   },
-  reproduction: {
+  [REVIEW_VERIFIER_REPRODUCTION]: {
     title: 'reproduction',
     text: "Build the concrete input or state that triggers the problem (the request or payload, the data already stored, the order of calls, the configuration) or the test that would fail with this PR applied, and check against the code that it reaches the finding's lines and produces the consequence the finding claims. Describe it in `evidence`. Set `checked` to true only when you built it from code you read. When you cannot build one, refute the finding if the code shows it cannot happen; otherwise give your verdict with `checked` false.",
   },
-  refutation: {
+  [REVIEW_VERIFIER_REFUTATION]: {
     title: 'refutation',
     text: 'Look for what makes the finding wrong: the guard, validation, type or constraint that prevents it; the contract that rules out the case it describes, such as a field the other side always sends; the documentation or type definitions of the library, framework or provider that contradict it, when the repository has them; the existing test that covers it; the file, migration or handling it says is missing. Confirm the finding only when you looked for each of these that applies and found none, and say in `evidence` where you looked.',
   },
