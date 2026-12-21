@@ -1,5 +1,10 @@
 import config from '../config.js'
-import { AGENT_CHANNEL_PR_REVIEW_VERIFY, REVIEW_BLOCKING_SEVERITIES, REVIEW_SEVERITIES } from '../constants.js'
+import {
+  AGENT_CHANNEL_PR_REVIEW_VERIFY,
+  REVIEW_BLOCKING_SEVERITIES,
+  REVIEW_SEVERITIES,
+  REVIEW_VERIFIER_FOCUSES,
+} from '../constants.js'
 import { buildDiffTools, runReviewAgent } from './agent.js'
 import { selectPassTools } from './pass-tools.js'
 import { fenced, inline } from './context.js'
@@ -10,7 +15,11 @@ import { redactSecrets } from './output-guard.js'
 const VERIFIED_SEVERITIES = new Set(['critical', 'major', 'minor'])
 const DROPPED_VERDICTS = new Set(['refuted', 'pre_existing'])
 const DUPLICATE_VERDICT = 'duplicate'
+const KEEP_BALLOT = 'keep'
+const DROP_BALLOT = 'drop'
+const UNCHECKED_BALLOT = 'unchecked'
 const CONFIRMED = 'confirmed'
+const RAISED = 'raised'
 const DOWNGRADED = 'downgraded'
 const DROPPED = 'dropped'
 const UNVERIFIED = 'unverified'
@@ -18,7 +27,9 @@ const SKIPPED = 'skipped'
 const CLUSTER_LINE_GAP = 3
 const MAX_VERIFIED_CLUSTERS = 30
 const MAX_VERIFIER_TURNS = 15
-const MAX_PARALLEL_VERIFICATIONS = 4
+const VERIFIER_VOTES = REVIEW_VERIFIER_FOCUSES.length
+const MAX_PARALLEL_CLUSTERS = 4
+const MAX_PARALLEL_VERIFICATIONS = MAX_PARALLEL_CLUSTERS * VERIFIER_VOTES
 const VERIFICATION_TIMEOUT_MS = 5 * 60_000
 
 export async function verifyFindings(candidates, { logger = console, ...options }) {
@@ -28,14 +39,17 @@ export async function verifyFindings(candidates, { logger = console, ...options 
     .filter(finding => VERIFIED_SEVERITIES.has(finding.severity))
     .map((finding, index) => ({ id: `F${index + 1}`, finding }))
   const clusters = clusterEntries(entries).sort(compareClusters)
+  const verifiedClusters = clusters.slice(0, MAX_VERIFIED_CLUSTERS)
   const skipped = skipOverflow(clusters.slice(MAX_VERIFIED_CLUSTERS).flat(), logger)
 
-  const verified = await mapWithLeader(
-    clusters.slice(0, MAX_VERIFIED_CLUSTERS),
-    MAX_PARALLEL_VERIFICATIONS,
-    (cluster, onAnswerStart) => verifyCluster(cluster, scope, onAnswerStart)
+  const runs = verifiedClusters.flatMap(cluster => REVIEW_VERIFIER_FOCUSES.map(focus => ({ cluster, focus })))
+  const verdicts = await mapWithLeader(runs, MAX_PARALLEL_VERIFICATIONS, (run, onAnswerStart) =>
+    runVerifier(run, scope, onAnswerStart)
   )
-  const outcomes = [...verified.flat(), ...skipped]
+  const verified = verifiedClusters.flatMap((cluster, index) =>
+    decideCluster(cluster, verdicts.slice(index * VERIFIER_VOTES, (index + 1) * VERIFIER_VOTES), logger)
+  )
+  const outcomes = [...verified, ...skipped]
   const countOutcome = outcome => outcomes.filter(result => result.outcome === outcome).length
 
   return {
@@ -43,10 +57,13 @@ export async function verifyFindings(candidates, { logger = console, ...options 
     stats: {
       proposed: entries.length,
       confirmed: countOutcome(CONFIRMED),
+      raised: countOutcome(RAISED),
       downgraded: countOutcome(DOWNGRADED),
       dropped: countOutcome(DROPPED),
       unverified: countOutcome(UNVERIFIED),
       skipped: countOutcome(SKIPPED),
+      unanimous: outcomes.filter(result => result.unanimous === true).length,
+      split: outcomes.filter(result => result.unanimous === false).length,
     },
   }
 }
@@ -66,8 +83,8 @@ function skipOverflow(entries, logger) {
   }
 
   return [
-    ...blocking.map(({ finding }) => ({ finding, outcome: UNVERIFIED })),
-    ...minors.map(() => ({ finding: null, outcome: SKIPPED })),
+    ...blocking.map(({ finding }) => ({ finding, outcome: UNVERIFIED, unanimous: null })),
+    ...minors.map(() => ({ finding: null, outcome: SKIPPED, unanimous: null })),
   ]
 }
 
@@ -113,32 +130,30 @@ function mostSevereRank(cluster) {
   return Math.min(...cluster.map(({ finding }) => REVIEW_SEVERITIES.indexOf(finding.severity)))
 }
 
-async function verifyCluster(cluster, scope, onAnswerStart) {
+async function runVerifier({ cluster, focus }, scope, onAnswerStart) {
   scope.signal?.throwIfAborted()
 
   try {
-    const { output } = await runVerifier(cluster, scope, onAnswerStart)
-    return applyVerdicts(cluster, output.verdicts, scope.logger)
+    const { output } = await runVerifierAgent({ cluster, focus }, scope, onAnswerStart)
+    return new Map(output.verdicts.map(verdict => [verdict.id, verdict]))
   } catch (err) {
     if (scope.signal?.aborted) throw err
 
-    scope.logger.warn(
-      `[review] Could not verify ${describeEntries(cluster)} (${err.message}); keeping ${cluster.length === 1 ? 'it' : 'them'} as proposed`
-    )
-    return cluster.map(({ finding }) => ({ finding, outcome: UNVERIFIED }))
+    scope.logger.warn(`[review] The ${focus} verifier could not verify ${describeEntries(cluster)} (${err.message})`)
+    return new Map()
   }
 }
 
-async function runVerifier(cluster, scope, onAnswerStart) {
+function runVerifierAgent({ cluster, focus }, scope, onAnswerStart) {
   const { trigger, files, sharedContext, changes = null, rootPath = null, diffBaseSha = null, toolkit } = scope
   const diff = buildDiffTools({ files, changes, rootPath, diffBaseSha })
 
   return runReviewAgent({
-    name: 'Soporti Review Verifier',
+    name: `Soporti Review Verifier (${focus})`,
     repoFullName: trigger.repoFullName,
     tools: selectPassTools(toolkit, diff.tools),
     sharedContext,
-    task: buildVerifierTask(cluster.map(renderEntry)),
+    task: buildVerifierTask(cluster.map(renderEntry), focus),
     channel: AGENT_CHANNEL_PR_REVIEW_VERIFY,
     subject: `${trigger.repoFullName}#${trigger.prNumber}`,
     maxTurns: Math.min(MAX_VERIFIER_TURNS, config.review.maxTurns),
@@ -179,90 +194,165 @@ function renderSuggestion(finding) {
   return `Suggestion, replacing lines ${describeLines(finding)}:\n\n${fenced(finding.suggestion)}`
 }
 
-function applyVerdicts(cluster, verdicts, logger) {
-  const verdictsById = new Map(verdicts.map(verdict => [verdict.id, verdict]))
+function decideCluster(cluster, verdictsByVerifier, logger) {
+  const decisions = new Map(
+    cluster.map(({ id }) => [id, tallyVotes(verdictsByVerifier.map(verdicts => verdicts.get(id)).filter(Boolean))])
+  )
+  const kept = keepFindings(cluster, decisions)
+
+  return cluster.map(entry => describeOutcome(entry, decisions.get(entry.id), kept.get(entry.id) ?? null, logger))
+}
+
+function tallyVotes(verdicts) {
+  if (verdicts.length === 0) return null
+
+  const ballots = groupBallots(verdicts)
+  const [ballot, winners] = [...ballots].find(([, group]) => hasMajority(group.length, verdicts.length)) ?? [null, []]
+  const duplicateOf = ballot === DUPLICATE_VERDICT ? mostCommon(winners.map(verdict => verdict.duplicateOf)) : null
+
+  return { ballot, winners, duplicateOf, verdicts, unanimous: ballots.size === 1 }
+}
+
+function groupBallots(verdicts) {
+  const ballots = new Map()
+  for (const verdict of verdicts) ballots.set(ballotOf(verdict), [...(ballots.get(ballotOf(verdict)) ?? []), verdict])
+
+  return ballots
+}
+
+function ballotOf({ verdict, checked }) {
+  if (DROPPED_VERDICTS.has(verdict)) return DROP_BALLOT
+  if (verdict === DUPLICATE_VERDICT) return DUPLICATE_VERDICT
+
+  return checked ? KEEP_BALLOT : UNCHECKED_BALLOT
+}
+
+function hasMajority(votes, voters) {
+  return votes > voters / 2
+}
+
+function mostCommon(values) {
+  const counts = new Map()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+
+  return [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0]
+}
+
+function keepFindings(cluster, decisions) {
   const clusterIds = new Set(cluster.map(({ id }) => id))
   const kept = new Map()
 
   for (const { id, finding } of cluster) {
-    const verdict = verdictsById.get(id)
-    if (!verdict) {
-      kept.set(id, finding)
-      continue
-    }
-
-    if (!DROPPED_VERDICTS.has(verdict.verdict)) kept.set(id, applyVerdict(finding, verdict))
+    const decision = decisions.get(id)
+    if (!decision) kept.set(id, finding)
+    else if (isBacked(decision)) kept.set(id, applyVotes(finding, decision.winners))
   }
 
-  for (const { id, finding } of cluster) {
-    const verdict = verdictsById.get(id)
-    const targetId = verdict?.verdict === DUPLICATE_VERDICT ? findDuplicateTarget(id, verdictsById, clusterIds) : null
+  for (const { id } of cluster) {
+    const targetId = decisions.get(id)?.duplicateOf ? findDuplicateTarget(id, decisions, clusterIds) : null
     if (!targetId) continue
 
-    kept.delete(id)
     const target = kept.get(targetId)
-    if (target) kept.set(targetId, { ...target, severity: mergedSeverity(target, finding, verdict) })
+    if (!target && decisions.get(targetId).ballot !== DROP_BALLOT) continue
+
+    const duplicate = kept.get(id)
+    kept.delete(id)
+    if (target) kept.set(targetId, { ...target, severity: higherSeverity(target.severity, duplicate.severity) })
   }
 
-  return cluster.map(entry => describeOutcome(entry, verdictsById.get(entry.id), kept.get(entry.id) ?? null, logger))
+  return kept
 }
 
-function applyVerdict(finding, { verdict, severity, suggestionValid, evidence }) {
-  const isDowngrade = verdict === DOWNGRADED && isLowerSeverity(severity, finding.severity)
+function isBacked({ ballot }) {
+  return ballot === KEEP_BALLOT || ballot === DUPLICATE_VERDICT
+}
+
+function applyVotes(finding, winners) {
+  const severity = medianSeverity(winners)
+  const evidence = winners.find(verdict => verdict.severity === severity).evidence.trim()
+  const suggestionValid = hasMajority(winners.filter(verdict => verdict.suggestionValid).length, winners.length)
 
   return {
     ...finding,
-    severity: isDowngrade ? severity : finding.severity,
+    severity,
     suggestion: suggestionValid ? finding.suggestion : null,
-    evidence: evidence.trim() || null,
+    evidence: evidence || null,
   }
 }
 
-function findDuplicateTarget(id, verdictsById, clusterIds) {
+function medianSeverity(verdicts) {
+  const ranked = verdicts.map(verdict => verdict.severity).sort((a, b) => severityRank(a) - severityRank(b))
+
+  return ranked[Math.floor(ranked.length / 2)]
+}
+
+function findDuplicateTarget(id, decisions, clusterIds) {
   const visited = new Set([id])
-  let current = verdictsById.get(id).duplicateOf
+  let current = decisions.get(id).duplicateOf
 
   while (clusterIds.has(current) && !visited.has(current)) {
-    if (verdictsById.get(current)?.verdict !== DUPLICATE_VERDICT) return current
+    if (decisions.get(current)?.ballot !== DUPLICATE_VERDICT) return current
 
     visited.add(current)
-    current = verdictsById.get(current).duplicateOf
+    current = decisions.get(current).duplicateOf
   }
 
   return null
 }
 
-function mergedSeverity(target, duplicate, verdict) {
-  const duplicateSeverity = isLowerSeverity(verdict.severity, duplicate.severity)
-    ? verdict.severity
-    : duplicate.severity
-
-  return isLowerSeverity(duplicateSeverity, target.severity) ? target.severity : duplicateSeverity
-}
-
-function describeOutcome({ finding }, verdict, kept, logger) {
+function describeOutcome({ finding }, decision, kept, logger) {
   const summary = describeFinding(finding)
 
-  if (!verdict) {
-    logger.warn(`[review] The verifier gave no verdict for ${summary}; keeping it as proposed`)
-    return { finding, outcome: UNVERIFIED }
+  if (!decision) {
+    logger.warn(`[review] No verifier gave a verdict for ${summary}; keeping it as proposed`)
+    return { finding, outcome: UNVERIFIED, unanimous: null }
   }
 
-  const why = redactSecrets(inline(verdict.evidence))
+  const { unanimous } = decision
 
   if (!kept) {
-    logger.log(`[review] Dropped ${summary}: ${verdict.verdict} (${why})`)
-    return { finding: null, outcome: DROPPED }
+    logger.log(`[review] Dropped ${summary}: ${describeDrop(decision)}`)
+    return { finding: null, outcome: DROPPED, unanimous }
   }
 
-  if (!isLowerSeverity(kept.severity, finding.severity)) return { finding: kept, outcome: CONFIRMED }
+  if (kept.severity === finding.severity) return { finding: kept, outcome: CONFIRMED, unanimous }
 
-  logger.log(`[review] Downgraded ${summary} to ${kept.severity} (${why})`)
-  return { finding: kept, outcome: DOWNGRADED }
+  const isRaised = severityRank(kept.severity) < severityRank(finding.severity)
+  logger.log(
+    `[review] ${isRaised ? 'Raised' : 'Downgraded'} ${summary} to ${kept.severity} by ${describeVotes(decision)} (${describeEvidence(kept)})`
+  )
+  return { finding: kept, outcome: isRaised ? RAISED : DOWNGRADED, unanimous }
 }
 
-function isLowerSeverity(severity, than) {
-  return REVIEW_SEVERITIES.indexOf(severity) > REVIEW_SEVERITIES.indexOf(than)
+function describeDrop(decision) {
+  const listed = decision.verdicts.map(describeBallot).join(', ')
+  if (!isDecided(decision)) return `no majority backs it (${listed})`
+
+  return `${decision.winners[0].verdict} by ${describeVotes(decision)} (${describeEvidence(decision.winners[0])})`
+}
+
+function isDecided({ ballot }) {
+  return ballot === DROP_BALLOT || ballot === DUPLICATE_VERDICT
+}
+
+function describeBallot(verdict) {
+  return ballotOf(verdict) === UNCHECKED_BALLOT ? `${verdict.verdict} unchecked` : verdict.verdict
+}
+
+function describeVotes({ winners, verdicts }) {
+  return `${winners.length} of ${verdicts.length} verifiers`
+}
+
+function describeEvidence({ evidence }) {
+  return redactSecrets(inline(evidence ?? ''))
+}
+
+function severityRank(severity) {
+  return REVIEW_SEVERITIES.indexOf(severity)
+}
+
+function higherSeverity(a, b) {
+  return severityRank(a) <= severityRank(b) ? a : b
 }
 
 function describeEntries(entries) {

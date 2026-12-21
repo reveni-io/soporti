@@ -12,6 +12,7 @@ const VIEW_THRESHOLD = 0.3
 
 const PR = { number: 482, title: 'Fix refund rounding for partial returns', label: 'soporti-review' }
 const PASSES = ['Correctness', 'Security', 'Standards', 'Spec']
+const VERIFIERS = ['Call path', 'Reproduction', 'Refutation']
 const DIFF = [
   { number: 41, kind: 'context', code: 'const ratio = returned / ordered' },
   { number: 42, kind: 'removed', code: 'const amount = total * ratio' },
@@ -44,9 +45,11 @@ export default function PrReviewDemo() {
     threshold: VIEW_THRESHOLD,
   })
 
+  const isVerified = stage === STAGE_VERIFIED
+
   return (
     <div className="lp-pr-demo" ref={ref} aria-hidden="true">
-      <PreviewWindow title={`Pull request #${PR.number}`} badge={stage === STAGE_VERIFIED ? 'Review posted' : null}>
+      <PreviewWindow title={`Pull request #${PR.number}`} badge={isVerified ? 'Review posted' : null}>
         <div className="lp-pr-demo__body">
           <div className="lp-pr-demo__head">
             <IntegrationIcon id="github" size={LOGO_SIZE} />
@@ -76,12 +79,23 @@ export default function PrReviewDemo() {
           {stage >= STAGE_COMMENTED && (
             <div className="lp-pr-demo__comment">
               <div className="lp-pr-demo__badges">
-                <span className="lp-pr-demo__badge lp-pr-demo__badge--major">Major</span>
-                <span
-                  className={`lp-pr-demo__badge lp-pr-demo__badge--${stage === STAGE_VERIFIED ? 'verified' : 'verifying'}`}
-                >
-                  {stage === STAGE_VERIFIED ? '✓ Verified' : 'Verifying…'}
+                <span className={`lp-pr-demo__badge lp-pr-demo__badge--${isVerified ? 'major' : 'minor'}`}>
+                  {isVerified ? 'Major' : 'Minor'}
                 </span>
+                <span className={`lp-pr-demo__badge lp-pr-demo__badge--${isVerified ? 'verified' : 'verifying'}`}>
+                  {isVerified ? `✓ Verified ${VERIFIERS.length}/${VERIFIERS.length}` : 'Verifying…'}
+                </span>
+                <ul className="lp-pr-demo__votes">
+                  {VERIFIERS.map(verifier => (
+                    <li
+                      key={verifier}
+                      className={`lp-pr-demo__vote lp-pr-demo__vote--${isVerified ? 'done' : 'running'}`}
+                    >
+                      <span className={isVerified ? 'lp-done-dot' : 'lp-spinner'} />
+                      {verifier}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <p className="lp-pr-demo__text">{COMMENT}</p>
               <code className="lp-pr-demo__suggestion">+ {SUGGESTION}</code>

@@ -154,6 +154,7 @@ function verdict(overrides = {}) {
     id: 'F1',
     verdict: 'confirmed',
     severity: 'major',
+    checked: true,
     duplicateOf: null,
     suggestionValid: false,
     evidence: 'src/refunds.js:12 truncates.',
@@ -270,6 +271,7 @@ describe('the output format every review agent shares', () => {
     expect(() => schema.parse(reviewOutput({ findings: [finding({ fixPrompt: undefined })] }))).toThrow()
     expect(() => schema.parse(reviewOutput({ verdicts: [verdict({ verdict: 'maybe' })] }))).toThrow()
     expect(() => schema.parse(reviewOutput({ verdicts: [verdict({ suggestionValid: undefined })] }))).toThrow()
+    expect(() => schema.parse(reviewOutput({ verdicts: [verdict({ checked: undefined })] }))).toThrow()
   })
 
   it('requires the part of every role, so every agent answers in exactly the same format', async () => {

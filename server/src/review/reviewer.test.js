@@ -185,10 +185,13 @@ function verified(findings, stats = {}) {
     stats: {
       proposed: findings.length,
       confirmed: findings.length,
+      raised: 0,
       downgraded: 0,
       dropped: 0,
       unverified: 0,
       skipped: 0,
+      unanimous: findings.length,
+      split: 0,
       ...stats,
     },
   }
@@ -1447,6 +1450,18 @@ describe('finding verification', () => {
     expect(review.comments).toEqual([expect.objectContaining({ line: 11, body: expect.stringContaining('🟡 Minor') })])
     expect(review.body.split('\n')[0]).toBe('**Actionable comments posted: 1** · 🟡 1 minor')
     expect(review.body).toContain('<summary>🧹 Nitpick comments (1)</summary>')
+  })
+
+  it('never approves once verification raised a minor finding to major, and posts it as major', async () => {
+    setupHappyPath({ verdict: 'approve', findings: [MINOR] })
+    mockVerifyFindings.mockResolvedValue(verified([{ ...MINOR, severity: 'major' }], { confirmed: 0, raised: 1 }))
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    const review = postedReview()
+    expect(review.event).toBe('COMMENT')
+    expect(review.comments).toEqual([expect.objectContaining({ line: 12, body: expect.stringContaining('🟠 Major') })])
+    expect(review.body).toContain('- **Verification:** 1 proposed · 0 confirmed · 1 raised · 0 downgraded · 0 dropped')
   })
 
   it('still approves an approved review whose findings were only minor or nit', async () => {

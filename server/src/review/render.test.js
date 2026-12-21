@@ -53,7 +53,17 @@ function review(overrides = {}) {
     findings: { inline: [], outside: [], nits: [] },
     output: output(),
     passes: PASSES,
-    verification: { proposed: 0, confirmed: 0, downgraded: 0, dropped: 0, unverified: 0, skipped: 0 },
+    verification: {
+      proposed: 0,
+      confirmed: 0,
+      raised: 0,
+      downgraded: 0,
+      dropped: 0,
+      unverified: 0,
+      skipped: 0,
+      unanimous: 0,
+      split: 0,
+    },
     coverage: {
       files: [{ filename: 'src/checkout.js', generated: false, empty: false }],
       reviewedPaths: new Set(['src/checkout.js']),
@@ -468,6 +478,7 @@ describe('renderReviewBody', () => {
         '- **Verification:** 0 proposed · 0 confirmed · 0 downgraded · 0 dropped',
       ].join('\n')
     )
+    expect(body).not.toContain('Verifier votes')
   })
 
   it('caps the list of standards so incomplete file checks stay visible on large PRs', () => {
@@ -495,14 +506,25 @@ describe('renderReviewBody', () => {
           pass('correctness'),
           pass('security', { status: 'failed' }),
         ],
-        verification: { proposed: 7, confirmed: 2, downgraded: 1, dropped: 1, unverified: 1, skipped: 2 },
+        verification: {
+          proposed: 8,
+          confirmed: 2,
+          raised: 1,
+          downgraded: 1,
+          dropped: 1,
+          unverified: 1,
+          skipped: 2,
+          unanimous: 3,
+          split: 2,
+        },
       })
     )
 
     expect(body).toContain(
       [
         '- **Passes:** overview, correctness ×3 (❌ 1 failed), security (❌ failed)',
-        '- **Verification:** 7 proposed · 2 confirmed · 1 downgraded · 1 dropped · 1 unverified · 2 skipped (over the verification limit)',
+        '- **Verification:** 8 proposed · 2 confirmed · 1 raised · 1 downgraded · 1 dropped · 1 unverified · 2 skipped (over the verification limit)',
+        '- **Verifier votes (3 per finding):** 3 unanimous · 2 split',
       ].join('\n')
     )
   })

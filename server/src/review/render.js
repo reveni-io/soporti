@@ -7,6 +7,7 @@ import {
   REVIEW_STANDARDS_PASS,
   REVIEW_SEVERITIES,
   REVIEW_BLOCKING_SEVERITIES,
+  REVIEW_VERIFIER_FOCUSES,
   REVIEW_WALKTHROUGH_MARKER,
 } from '../constants.js'
 import { redactSecrets } from './output-guard.js'
@@ -347,7 +348,8 @@ function renderReviewInfo({ coverage, context, passes, verification, autoApprove
     `- **Spec:** ${storyIds.length > 0 ? storyIds.map(id => `sc-${id}`).join(', ') : 'none'}`,
     `- **Passes:** ${describePasses(passes)}${describeJevPass(autoApprove)}`,
     `- **Verification:** ${describeVerification(verification)}`,
-  ]
+    describeVotes(verification),
+  ].filter(Boolean)
   const fileLists = [
     renderFileList('⚠️ Incomplete standards checks', incomplete),
     renderFileList('📒 Files reviewed', reviewed.map(describeFile)),
@@ -377,10 +379,11 @@ function describePassMark(runs, { matches, icon, label }) {
   return runs.length > 1 ? `${icon} ${count} ${label}` : `${icon} ${label}`
 }
 
-function describeVerification({ proposed, confirmed, downgraded, dropped, unverified, skipped }) {
+function describeVerification({ proposed, confirmed, raised, downgraded, dropped, unverified, skipped }) {
   const counts = [
     `${proposed} proposed`,
     `${confirmed} confirmed`,
+    raised > 0 && `${raised} raised`,
     `${downgraded} downgraded`,
     `${dropped} dropped`,
     unverified > 0 && `${unverified} unverified`,
@@ -388,6 +391,12 @@ function describeVerification({ proposed, confirmed, downgraded, dropped, unveri
   ]
 
   return counts.filter(Boolean).join(' · ')
+}
+
+function describeVotes({ unanimous, split }) {
+  if (unanimous + split === 0) return null
+
+  return `- **Verifier votes (${REVIEW_VERIFIER_FOCUSES.length} per finding):** ${unanimous} unanimous · ${split} split`
 }
 
 function specStoryIds(spec) {
