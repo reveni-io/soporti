@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { isUnauthorized, setFlowEnabled } from '../../../services/services.js'
+import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
+import { connectLine, createBlock, toEdge, toGraph, toNode } from './flow-graph.js'
 import { useFlow } from './hooks/useFlow/useFlow.js'
 import { useFlowSave } from './hooks/useFlowSave/useFlowSave.js'
 import './FlowEditor.css'
@@ -22,14 +25,20 @@ export default function FlowEditor({ flowId, token, onLogout }) {
   if (loading) return <p className="flow-editor__muted">Loading...</p>
   if (error) return <p className="alert alert--error flow-editor__muted">{error}</p>
 
-  return <FlowWorkbench flow={flow} token={token} onLogout={onLogout} />
+  return (
+    <ReactFlowProvider>
+      <FlowWorkbench flow={flow} token={token} onLogout={onLogout} />
+    </ReactFlowProvider>
+  )
 }
 
 function FlowWorkbench({ flow, token, onLogout }) {
   const [name, setName] = useState(flow.name)
   const [enabled, setEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
-  const { graph } = flow
+  const [nodes, setNodes, onNodesChange] = useNodesState(flow.graph.blocks.map(toNode))
+  const [edges, setEdges, onEdgesChange] = useEdgesState(flow.graph.lines.map(toEdge))
+  const graph = toGraph(nodes, edges)
   const saveStatus = useFlowSave({
     token,
     flowId: flow.id,
@@ -50,6 +59,14 @@ function FlowWorkbench({ flow, token, onLogout }) {
       }
       setNotice(err.message)
     }
+  }
+
+  function handleAdd(type) {
+    setNodes(current => [...current, toNode(createBlock(type, graph.blocks))])
+  }
+
+  function handleConnect(connection) {
+    setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
   }
 
   return (
@@ -80,6 +97,14 @@ function FlowWorkbench({ flow, token, onLogout }) {
         </button>
       </header>
       {notice && <p className="alert alert--error flow-editor__notice">{notice}</p>}
+      <FlowCanvas
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={handleConnect}
+        onAdd={handleAdd}
+      />
     </div>
   )
 }

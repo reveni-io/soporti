@@ -1,8 +1,17 @@
 import { ROUTES } from '../../router/constants.js'
 
-const START_KIND = 'start'
+export const START_KIND = 'start'
+export const SPENT_PORT = 'spent'
 
-const BLOCK_TYPES = {
+export const BLOCK_KINDS = [
+  { kind: 'start', name: 'Starts' },
+  { kind: 'think', name: 'Thinks' },
+  { kind: 'decide', name: 'Decides' },
+  { kind: 'pause', name: 'Waits for someone' },
+  { kind: 'do', name: 'Does' },
+]
+
+export const BLOCK_TYPES = {
   zendesk_tickets: {
     kind: 'start',
     name: 'Zendesk tickets',
@@ -86,7 +95,7 @@ export function flowPath(id) {
   return ROUTES.FLOW.replace(':flowId', id)
 }
 
-function isStartBlock(block) {
+export function isStartBlock(block) {
   return BLOCK_TYPES[block.type]?.kind === START_KIND
 }
 

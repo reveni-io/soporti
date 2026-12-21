@@ -12,7 +12,8 @@ function respond(body) {
 describe('Flows', () => {
   it('shows the list without a flow, and the editor of the flow it is given', async () => {
     global.fetch = vi.fn().mockImplementation(url => {
-      if (url.endsWith('/api/flows/3')) return Promise.resolve(respond({ flow: { id: 3, name: 'Triage', graph: {} } }))
+      if (url.endsWith('/api/flows/3'))
+        return Promise.resolve(respond({ flow: { id: 3, name: 'Triage', graph: { blocks: [], lines: [] } } }))
       return Promise.resolve(respond({ flows: [] }))
     })
 

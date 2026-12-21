@@ -1,0 +1,61 @@
+.flow-block {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  width: 13rem;
+  min-height: var(--sp16);
+  padding: var(--sp3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.flow-block--selected {
+  border-color: var(--accent-strong);
+  box-shadow: var(--focus-ring);
+}
+
+.flow-block__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.flow-block__title,
+.flow-block__ref {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-block__title {
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.flow-block__ref {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.flow-block .flow-block__in,
+.flow-block .flow-block__port {
+  width: var(--sp3);
+  height: var(--sp3);
+  border: 2px solid var(--bg-surface);
+  background: var(--border-strong);
+}
+
+.flow-block__port-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--sp1));
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

@@ -4,6 +4,20 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
+vi.mock('@xyflow/react', async importOriginal => ({
+  ...(await importOriginal()),
+  ReactFlow: ({ nodes, onConnect }) => (
+    <div>
+      {nodes.map(node => (
+        <p key={node.id}>{node.data.block.title}</p>
+      ))}
+      <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
+        Draw a line
+      </button>
+    </div>
+  ),
+}))
+
 const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
 function respond(body, status = 200) {
@@ -93,5 +107,35 @@ describe('FlowEditor', () => {
 
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
+  })
+
+  it('saves the blocks added and the lines drawn', async () => {
+    const blocks = [
+      { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
+      { id: 'b', type: 'agent', title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks, lines: [] } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Draw a line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
+    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+
+    expect(screen.getByText('Slack message')).toBeInTheDocument()
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph).toEqual({
+      blocks: [
+        ...blocks,
+        { id: 'b2', type: 'slack_message', title: 'Slack message', ref: 'slack', x: 608, y: 200, values: {} },
+      ],
+      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+    })
   })
 })

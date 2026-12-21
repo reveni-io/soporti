@@ -1,0 +1,113 @@
+import { BLOCK_TYPES, SPENT_PORT, isStartBlock } from '../block-catalog.js'
+
+const NODE_TYPE = 'block'
+const BLOCK_SPACING = 280
+const FIRST_X = 48
+const FIRST_Y = 200
+const DEFAULT_TRIES = 2
+const BLOCK_ID_BASE = 'b'
+const PORT_LABELS = { yes: 'Yes', no: 'No' }
+
+function lineKey(line) {
+  return `${line.from} ${line.port} ${line.to}`
+}
+
+export function toNode(block) {
+  return { id: block.id, type: NODE_TYPE, position: { x: block.x, y: block.y }, data: { block } }
+}
+
+export function toEdge(line) {
+  return {
+    id: lineKey(line),
+    source: line.from,
+    sourceHandle: line.port,
+    target: line.to,
+    label: line.max ? `Back, up to ${line.max} times` : '',
+    className: line.max ? 'flow-line flow-line--back' : 'flow-line',
+    data: { line },
+  }
+}
+
+export function toGraph(nodes, edges) {
+  return {
+    blocks: nodes.map(node => ({
+      ...node.data.block,
+      x: Math.round(node.position.x),
+      y: Math.round(node.position.y),
+    })),
+    lines: edges.map(edge => edge.data.line),
+  }
+}
+
+function nextFree(base, taken) {
+  let count = 1
+  let candidate = base
+
+  while (taken.has(candidate)) {
+    count += 1
+    candidate = `${base}${count}`
+  }
+
+  return candidate
+}
+
+export function createBlock(type, blocks) {
+  const definition = BLOCK_TYPES[type]
+  const rightmost = Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x))
+
+  return {
+    id: nextFree(BLOCK_ID_BASE, new Set(blocks.map(block => block.id))),
+    type,
+    title: definition.name,
+    ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
+    x: rightmost + BLOCK_SPACING,
+    y: FIRST_Y,
+    values: {},
+  }
+}
+
+function goesBack(lines, line) {
+  const forward = lines.filter(other => !other.max)
+  const visited = new Set([line.to])
+  const queue = [line.to]
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+
+    if (current === line.from) return true
+
+    const following = forward.filter(other => other.from === current && !visited.has(other.to))
+
+    following.forEach(other => visited.add(other.to))
+    queue.push(...following.map(other => other.to))
+  }
+
+  return false
+}
+
+export function connectLine(lines, { source, sourceHandle, target }) {
+  const line = { from: source, port: sourceHandle, to: target, max: null }
+
+  if (line.port === SPENT_PORT || !goesBack(lines, line)) return line
+
+  return { ...line, max: DEFAULT_TRIES }
+}
+
+export function canConnect(nodes, lines, { source, sourceHandle, target }) {
+  const targetNode = nodes.find(node => node.id === target)
+  const key = lineKey({ from: source, port: sourceHandle, to: target })
+
+  if (source === target || !targetNode || isStartBlock(targetNode.data.block)) return false
+
+  return !lines.some(line => lineKey(line) === key)
+}
+
+export function portsOf(block, { lines, isSelected }) {
+  const ports = BLOCK_TYPES[block.type].ports.map(port => ({ id: port, label: PORT_LABELS[port] ?? '' }))
+  const back = lines.find(line => line.from === block.id && line.max)
+  const hasSpentLine = lines.some(line => line.from === block.id && line.port === SPENT_PORT)
+
+  if (!back || !(isSelected || hasSpentLine)) return ports
+
+  return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+}

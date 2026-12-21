@@ -1,0 +1,97 @@
+import { describe, it, expect } from 'vitest'
+import { canConnect, connectLine, createBlock, portsOf, toEdge, toGraph, toNode } from './flow-graph.js'
+
+const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+const AGENT = { id: 'b', type: 'agent', title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
+const CHECK = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+const FORWARD = [
+  { from: 'a', port: 'out', to: 'b', max: null },
+  { from: 'b', port: 'out', to: 'c', max: null },
+]
+
+describe('toGraph', () => {
+  it('turns the canvas back into blocks with rounded positions and lines', () => {
+    const node = { ...toNode(AGENT), position: { x: 330.6, y: 199.2 } }
+    const edges = FORWARD.map(toEdge)
+
+    expect(toGraph([node], edges)).toEqual({ blocks: [{ ...AGENT, x: 331, y: 199 }], lines: FORWARD })
+  })
+})
+
+describe('toEdge', () => {
+  it('draws a line that goes back with how many times it can', () => {
+    expect(toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })).toMatchObject({
+      id: 'c no b',
+      source: 'c',
+      sourceHandle: 'no',
+      target: 'b',
+      label: 'Back, up to 2 times',
+      className: 'flow-line flow-line--back',
+    })
+    expect(toEdge(FORWARD[0])).toMatchObject({ label: '', className: 'flow-line' })
+  })
+})
+
+describe('createBlock', () => {
+  it('names a new block after its type, with a free id and reference, right of the others', () => {
+    expect(createBlock('agent', [START, AGENT])).toEqual({
+      id: 'b2',
+      type: 'agent',
+      title: 'Agent',
+      ref: 'agent2',
+      x: 608,
+      y: 200,
+      values: {},
+    })
+    expect(createBlock('schedule', [])).toMatchObject({ id: 'b', ref: 'run', x: 48 })
+  })
+})
+
+describe('connectLine', () => {
+  it('lets a line that goes back do it twice unless told otherwise', () => {
+    expect(connectLine(FORWARD, { source: 'c', sourceHandle: 'no', target: 'b' })).toEqual({
+      from: 'c',
+      port: 'no',
+      to: 'b',
+      max: 2,
+    })
+  })
+
+  it('leaves a line forward, and the way out after the tries, without a limit', () => {
+    expect(connectLine(FORWARD, { source: 'c', sourceHandle: 'yes', target: 'd' }).max).toBeNull()
+    expect(connectLine(FORWARD, { source: 'c', sourceHandle: 'spent', target: 'a' }).max).toBeNull()
+  })
+})
+
+describe('canConnect', () => {
+  const nodes = [START, AGENT, CHECK].map(toNode)
+
+  it('joins two different blocks once, never into the start', () => {
+    expect(canConnect(nodes, FORWARD, { source: 'c', sourceHandle: 'yes', target: 'b' })).toBe(true)
+    expect(canConnect(nodes, FORWARD, { source: 'a', sourceHandle: 'out', target: 'b' })).toBe(false)
+    expect(canConnect(nodes, FORWARD, { source: 'b', sourceHandle: 'out', target: 'b' })).toBe(false)
+    expect(canConnect(nodes, FORWARD, { source: 'c', sourceHandle: 'no', target: 'a' })).toBe(false)
+    expect(canConnect(nodes, FORWARD, { source: 'c', sourceHandle: 'no', target: 'z' })).toBe(false)
+  })
+})
+
+describe('portsOf', () => {
+  const lines = [...FORWARD, { from: 'c', port: 'no', to: 'b', max: 3 }]
+
+  it('labels the ways out of a block that decides', () => {
+    expect(portsOf(CHECK, { lines: FORWARD, isSelected: true })).toEqual([
+      { id: 'yes', label: 'Yes' },
+      { id: 'no', label: 'No' },
+    ])
+  })
+
+  it('shows the way out after the tries only when the block is picked or something is joined to it', () => {
+    const spent = { id: 'spent', label: 'After 3' }
+
+    expect(portsOf(CHECK, { lines, isSelected: false })).not.toContainEqual(spent)
+    expect(portsOf(CHECK, { lines, isSelected: true })).toContainEqual(spent)
+    expect(
+      portsOf(CHECK, { lines: [...lines, { from: 'c', port: 'spent', to: 'a', max: null }], isSelected: false })
+    ).toContainEqual(spent)
+  })
+})
