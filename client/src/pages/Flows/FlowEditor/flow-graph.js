@@ -8,6 +8,8 @@ const FIRST_Y = 200
 const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
 const PORT_LABELS = { yes: 'Yes', no: 'No' }
+const PORT_ROWS = { yes: -1, no: 1, spent: 2 }
+const ROW_HEIGHT = 120
 
 function lineKey(line) {
   return `${line.from} ${line.port} ${line.to}`
@@ -56,17 +58,23 @@ function nextFree(base, taken) {
   return candidate
 }
 
-export function createBlock(type, blocks) {
+function placeNew(blocks, after) {
+  const source = after && blocks.find(block => block.id === after.from)
+
+  if (source) return { x: source.x + BLOCK_SPACING, y: source.y + (PORT_ROWS[after.port] ?? 0) * ROW_HEIGHT }
+
+  return { x: Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x)) + BLOCK_SPACING, y: FIRST_Y }
+}
+
+export function createBlock(type, blocks, after = null) {
   const definition = BLOCK_TYPES[type]
-  const rightmost = Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x))
 
   return {
     id: nextFree(BLOCK_ID_BASE, new Set(blocks.map(block => block.id))),
     type,
     title: definition.name,
     ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
-    x: rightmost + BLOCK_SPACING,
-    y: FIRST_Y,
+    ...placeNew(blocks, after),
     values: initialValues(type),
   }
 }

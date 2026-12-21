@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Background, Controls, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import Icon from '../../../../common/Icon/Icon.jsx'
@@ -16,8 +15,27 @@ function isLit(edge, marks) {
   return Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`))
 }
 
-export default function FlowCanvas({ nodes, edges, marks, onNodesChange, onEdgesChange, onConnect, onAdd, children }) {
-  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
+function nextTargets(nodes, lines, palette) {
+  if (!palette?.from) return []
+
+  return nodes
+    .filter(node => canConnect(nodes, lines, { source: palette.from, sourceHandle: palette.port, target: node.id }))
+    .map(node => node.data.block)
+}
+
+export default function FlowCanvas({
+  nodes,
+  edges,
+  marks,
+  palette,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  onPalette,
+  onAdd,
+  onPick,
+  children,
+}) {
   const lines = edges.map(edge => edge.data.line)
   const shownNodes = nodes.map(node => ({
     ...node,
@@ -29,9 +47,10 @@ export default function FlowCanvas({ nodes, edges, marks, onNodesChange, onEdges
   }))
   const shownEdges = edges.map(edge => ({ ...edge, animated: isLit(edge, marks) }))
 
-  function handleAdd(type) {
-    onAdd(type)
-    setIsPaletteOpen(false)
+  function handleConnectEnd(_event, connection) {
+    if (connection.toNode || connection.fromHandle?.type !== 'source') return
+
+    onPalette({ from: connection.fromNode.id, port: connection.fromHandle.id })
   }
 
   function isValidConnection(connection) {
@@ -47,6 +66,7 @@ export default function FlowCanvas({ nodes, edges, marks, onNodesChange, onEdges
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onConnectEnd={handleConnectEnd}
         isValidConnection={isValidConnection}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
@@ -58,17 +78,20 @@ export default function FlowCanvas({ nodes, edges, marks, onNodesChange, onEdges
       <button
         type="button"
         className="btn btn--secondary flow-canvas__add"
-        aria-expanded={isPaletteOpen}
-        onClick={() => setIsPaletteOpen(isOpen => !isOpen)}
+        aria-expanded={Boolean(palette)}
+        onClick={() => onPalette(palette ? null : {})}
       >
         <Icon name="plus" size={ADD_ICON_SIZE} />
         Add block
       </button>
-      {isPaletteOpen && (
+      {palette && (
         <BlockPalette
+          isNext={Boolean(palette.from)}
           hasStart={nodes.some(node => isStartBlock(node.data.block))}
-          onAdd={handleAdd}
-          onClose={() => setIsPaletteOpen(false)}
+          targets={nextTargets(nodes, lines, palette)}
+          onAdd={onAdd}
+          onPick={onPick}
+          onClose={() => onPalette(null)}
         />
       )}
       {children}

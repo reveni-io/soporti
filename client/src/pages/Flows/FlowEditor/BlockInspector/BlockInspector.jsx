@@ -26,6 +26,7 @@ export default function BlockInspector({
   onRemove,
   onRemoveLine,
   onSetTries,
+  onConnectFrom,
   test,
 }) {
   if (test?.ask) return <TestAsk test={test} token={token} onLogout={onLogout} />
@@ -69,7 +70,13 @@ export default function BlockInspector({
           onChange={values => onChange({ ...block, values })}
         />
       ))}
-      <BlockLines block={block} graph={graph} onRemoveLine={onRemoveLine} onSetTries={onSetTries} />
+      <BlockLines
+        block={block}
+        graph={graph}
+        onRemoveLine={onRemoveLine}
+        onSetTries={onSetTries}
+        onConnect={port => onConnectFrom(block.id, port)}
+      />
       {test?.note && (
         <section className="block-inspector__section" aria-label="Last test">
           <span className="block-field__label">Last test</span>
@@ -109,7 +116,7 @@ function TestAsk({ test, token, onLogout }) {
   )
 }
 
-function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
+function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
   const lines = graph.lines.filter(line => line.from === block.id)
   const back = lines.find(line => line.max)
   const ports = portsOf(block, { lines: graph.lines, isSelected: true })
@@ -125,7 +132,14 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
         {ports
           .filter(port => port.id !== SPENT_PORT)
           .map(port => (
-            <PortLines key={port.id} port={port} lines={lines} titleOf={titleOf} onRemoveLine={onRemoveLine} />
+            <PortLines
+              key={port.id}
+              port={port}
+              lines={lines}
+              titleOf={titleOf}
+              onRemoveLine={onRemoveLine}
+              onConnect={onConnect}
+            />
           ))}
       </section>
       {back && (
@@ -149,6 +163,7 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
             lines={lines}
             titleOf={titleOf}
             onRemoveLine={onRemoveLine}
+            onConnect={onConnect}
           />
           <p className="block-field__help">
             Drag from “After {back.max}” on the block to choose what happens then: a Slack message, a Zendesk note,
@@ -160,15 +175,34 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
   )
 }
 
-function PortLines({ port, lines, titleOf, onRemoveLine }) {
+function PortLines({ port, lines, titleOf, onRemoveLine, onConnect }) {
   const prefix = port.label ? `${port.label}: ` : ''
   const leaving = lines.filter(line => line.port === port.id)
   const ending = port.id === SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
 
-  if (leaving.length === 0) return <p className="block-inspector__line">{`${prefix}${ending}`}</p>
+  return (
+    <>
+      {leaving.map(line => (
+        <LeavingLine key={line.to} line={line} prefix={prefix} titleOf={titleOf} onRemoveLine={onRemoveLine} />
+      ))}
+      <div className="block-inspector__line">
+        <span>{`${prefix}${leaving.length > 0 ? 'another at the same time' : ending}`}</span>
+        <button
+          type="button"
+          className="chip chip--pill block-field__chip"
+          aria-label={port.label ? `Connect ${port.label} to another block` : 'Connect to another block'}
+          onClick={() => onConnect(port.id)}
+        >
+          Connect
+        </button>
+      </div>
+    </>
+  )
+}
 
-  return leaving.map(line => (
-    <div key={line.to} className="block-inspector__line">
+function LeavingLine({ line, prefix, titleOf, onRemoveLine }) {
+  return (
+    <div className="block-inspector__line">
       <span>{`${prefix}${titleOf(line.to)}${line.max ? ` (back, up to ${countTimes(line.max)})` : ''}`}</span>
       <button
         type="button"
@@ -179,5 +213,5 @@ function PortLines({ port, lines, titleOf, onRemoveLine }) {
         Remove
       </button>
     </div>
-  ))
+  )
 }

@@ -5,7 +5,7 @@ import FlowCanvas from './FlowCanvas.jsx'
 import { toEdge, toNode } from '../flow-graph.js'
 
 vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, edges, nodeTypes, isValidConnection, onConnect }) => (
+  ReactFlow: ({ nodes, edges, nodeTypes, isValidConnection, onConnect, onConnectEnd }) => (
     <div data-testid="flow">
       {edges.map(edge => (
         <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
@@ -23,6 +23,12 @@ vi.mock('@xyflow/react', () => ({
         }}
       >
         Draw a line
+      </button>
+      <button type="button" onClick={() => onConnectEnd(null, { toNode: { id: 'c' }, fromHandle: { type: 'source' } })}>
+        Drop a line on a block
+      </button>
+      <button type="button" onClick={() => onConnectEnd(null, { toNode: null, fromHandle: { type: 'target' } })}>
+        Drop a line from an entry
       </button>
     </div>
   ),
@@ -56,27 +62,38 @@ describe('FlowCanvas', () => {
 
   it('refuses a line into the start and draws the others', async () => {
     const onConnect = vi.fn()
+    const onPalette = vi.fn()
 
-    render(<FlowCanvas nodes={[toNode(START)]} edges={[]} onConnect={onConnect} onAdd={vi.fn()} />)
+    render(
+      <FlowCanvas nodes={[toNode(START)]} edges={[]} onConnect={onConnect} onPalette={onPalette} onAdd={vi.fn()} />
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Draw a line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Drop a line on a block' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Drop a line from an entry' }))
 
     expect(onConnect).toHaveBeenCalledWith({ source: 'b', sourceHandle: 'out', target: 'c' })
+    expect(onPalette).not.toHaveBeenCalled()
   })
 
-  it('asks for the start of an empty flow and adds blocks from the list', async () => {
+  it('asks for the start of an empty flow and opens and closes the list of blocks', async () => {
+    const onPalette = vi.fn()
     const onAdd = vi.fn()
 
-    render(<FlowCanvas nodes={[]} edges={[]} onAdd={onAdd} />)
+    const { rerender } = render(<FlowCanvas nodes={[]} edges={[]} onPalette={onPalette} onAdd={onAdd} />)
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
-    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
 
     expect(screen.getByText('Add the block that starts the flow.')).toBeInTheDocument()
+    expect(onPalette).toHaveBeenLastCalledWith({})
+
+    rerender(<FlowCanvas nodes={[]} edges={[]} palette={{}} onPalette={onPalette} onAdd={onAdd} />)
+    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onAdd).toHaveBeenCalledWith('zendesk_tickets')
-    expect(screen.queryByRole('dialog', { name: 'Add block' })).toBeNull()
+    expect(onPalette).toHaveBeenLastCalledWith(null)
 
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog', { name: 'Add block' })).toBeNull()
+    expect(onPalette).toHaveBeenLastCalledWith(null)
+    expect(onPalette).toHaveBeenCalledTimes(3)
   })
 
   it('marks the blocks and lines the last test went through, and holds the test bar', () => {

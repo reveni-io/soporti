@@ -61,6 +61,12 @@ describe('createBlock', () => {
       values: { timezone: expect.any(String) },
     })
   })
+
+  it('puts a block added from a way out right of the block it comes from', () => {
+    expect(createBlock('slack_message', [START, CHECK], { from: 'c', port: 'yes' })).toMatchObject({ x: 888, y: 80 })
+    expect(createBlock('zendesk_note', [START, CHECK], { from: 'c', port: 'no' })).toMatchObject({ x: 888, y: 320 })
+    expect(createBlock('agent', [START], { from: 'a', port: 'out' })).toMatchObject({ x: 328, y: 200 })
+  })
 })
 
 describe('connectLine', () => {

@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal()),
-  ReactFlow: ({ nodes, edges, onConnect, onNodesChange, onEdgesChange }) => (
+  ReactFlow: ({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) => (
     <div>
       {nodes.map(node => (
         <button
@@ -37,6 +37,14 @@ vi.mock('@xyflow/react', async importOriginal => ({
       ))}
       <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
         Draw a line
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
+        }
+      >
+        Drop a line
       </button>
     </div>
   ),
@@ -305,5 +313,40 @@ describe('FlowEditor', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('adds what comes next from a dropped line, or links a block already there', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks: [start, agent], lines: [] } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Drop a line' }))
+    expect(screen.queryByRole('region', { name: 'Starts' })).toBeNull()
+    await userEvent.click(within(screen.getByRole('region', { name: 'Already in this flow' })).getByRole('button'))
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
+
+    await userEvent.click(screen.getByRole('button', { name: 'New tickets' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Connect to another block' }))
+    expect(screen.queryByRole('region', { name: 'Already in this flow' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+
+    expect(screen.queryByRole('dialog', { name: 'What comes next?' })).toBeNull()
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(2))
+    expect(JSON.parse(callsTo('PUT')[1][1].body).graph).toMatchObject({
+      blocks: [start, agent, { id: 'b2', type: 'slack_message', x: 328, y: 200 }],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'a', port: 'out', to: 'b2', max: null },
+      ],
+    })
   })
 })

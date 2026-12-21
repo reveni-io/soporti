@@ -43,6 +43,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
   const [enabled, setEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [palette, setPalette] = useState(null)
   const navigate = useNavigate()
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.graph.blocks.map(toNode))
   const [edges, setEdges, onEdgesChange] = useEdgesState(flow.graph.lines.map(toEdge))
@@ -89,12 +90,25 @@ function FlowWorkbench({ flow, token, onLogout }) {
     setIsDeleting(false)
   }
 
+  function addLine(connection) {
+    setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
+  }
+
   function handleAdd(type) {
     history.remember()
 
-    const added = { ...toNode(createBlock(type, graph.blocks)), selected: true }
+    const from = palette?.from ? palette : null
+    const block = createBlock(type, graph.blocks, from)
 
-    setNodes(current => [...current.map(node => ({ ...node, selected: false })), added])
+    setNodes(current => [...current.map(node => ({ ...node, selected: false })), { ...toNode(block), selected: true }])
+    if (from) addLine({ source: from.from, sourceHandle: from.port, target: block.id })
+    setPalette(null)
+  }
+
+  function handlePick(target) {
+    history.remember()
+    addLine({ source: palette.from, sourceHandle: palette.port, target })
+    setPalette(null)
   }
 
   function handleChangeBlock(block) {
@@ -120,7 +134,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
 
   function handleConnect(connection) {
     history.remember()
-    setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
+    addLine(connection)
   }
 
   function handleNodesChange(changes) {
@@ -178,8 +192,11 @@ function FlowWorkbench({ flow, token, onLogout }) {
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
           marks={markTest(testing.test)}
+          palette={palette}
           onConnect={handleConnect}
+          onPalette={setPalette}
           onAdd={handleAdd}
+          onPick={handlePick}
         >
           <TestBar
             needsTicket={startsFromTicket(graph)}
@@ -198,6 +215,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
           onRemove={handleRemoveBlock}
           onRemoveLine={handleRemoveLine}
           onSetTries={handleSetTries}
+          onConnectFrom={(from, port) => setPalette({ from, port })}
           test={{
             ask: testing.test?.ask ?? null,
             note: lastStep ? describeTestStep(lastStep, selected) : null,

@@ -74,6 +74,16 @@ describe('BlockInspector', () => {
     expect(onRemove).toHaveBeenCalledWith('e')
   })
 
+  it('connects a way out to another block', async () => {
+    const onConnectFrom = vi.fn()
+
+    render(<BlockInspector block={HOLDS} graph={GRAPH} onConnectFrom={onConnectFrom} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Connect No to another block' }))
+
+    expect(onConnectFrom).toHaveBeenCalledTimes(1)
+    expect(onConnectFrom).toHaveBeenCalledWith('d', 'no')
+  })
+
   it('shows what the block gave in the last test', () => {
     render(<BlockInspector block={NOTE} graph={GRAPH} test={{ ask: null, note: 'Not sent, this is a test.' }} />)
 
