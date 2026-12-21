@@ -1,6 +1,7 @@
 import config from '../config.js'
 import {
   AGENT_CHANNEL_PR_REVIEW,
+  REVIEW_LARGE_PR_CHANGED_LINES,
   REVIEW_OVERVIEW_PASS,
   REVIEW_PASS_COMPLETED,
   REVIEW_PASS_FAILED,
@@ -14,7 +15,6 @@ import { standardsForFile } from './standards.js'
 import { mapWithLeader } from './concurrency.js'
 
 const MAX_PARALLEL_PASSES = 4
-const SHARD_CHANGED_LINES = 1500
 const MAX_CORRECTNESS_SHARDS = 4
 const NO_OVERVIEW_ERROR = 'The overview agent returned no overview.'
 const UNREAD_DIFF_ERROR = 'The standards agent did not read the entire assigned diff.'
@@ -45,7 +45,8 @@ function describePass({ lens, path, status, wrappedUp = false, standardsPaths = 
 
 function planPasses({ files, standards, spec }) {
   const reviewable = files.filter(file => !file.generated && !file.empty)
-  const passes = [overviewPass(), ...correctnessPasses(reviewable), finderPass('security')]
+  const large = sumChangedLines(reviewable) > REVIEW_LARGE_PR_CHANGED_LINES
+  const passes = [overviewPass(large), ...correctnessPasses(reviewable, large), finderPass('security')]
   if (spec.stories.some(entry => entry.story || entry.epic)) passes.push(finderPass('spec', { withDataTools: true }))
 
   for (const file of reviewable) {
@@ -63,14 +64,14 @@ function planPasses({ files, standards, spec }) {
   return passes
 }
 
-function overviewPass() {
+function overviewPass(large) {
   return {
     lens: REVIEW_OVERVIEW_PASS,
     label: REVIEW_OVERVIEW_PASS,
     name: 'Soporti Review Overview',
-    task: buildOverviewTask(),
+    task: buildOverviewTask({ large }),
     grants: { withOverviewTools: true },
-    readOutput: readOverview,
+    readOutput: output => readOverview(output, large),
   }
 }
 
@@ -85,18 +86,18 @@ function finderPass(lens, { withDataTools = false, task = buildFinderTask(lens) 
   }
 }
 
-function readOverview({ overview }) {
+function readOverview({ overview }, large) {
   if (!overview) throw new Error(NO_OVERVIEW_ERROR)
 
-  return overview
+  return large ? overview : { ...overview, split: null }
 }
 
 function readFindings({ findings, note }) {
   return { findings, note }
 }
 
-function correctnessPasses(files) {
-  const shards = sumChangedLines(files) > SHARD_CHANGED_LINES ? splitIntoShards(files) : []
+function correctnessPasses(files, large) {
+  const shards = large ? splitIntoShards(files) : []
   if (shards.length < 2) return [finderPass('correctness', { withDataTools: true })]
 
   return shards.map((shard, index) => {
@@ -115,7 +116,7 @@ function correctnessPasses(files) {
 
 function splitIntoShards(files) {
   const total = sumChangedLines(files)
-  const count = Math.min(MAX_CORRECTNESS_SHARDS, Math.ceil(total / SHARD_CHANGED_LINES))
+  const count = Math.min(MAX_CORRECTNESS_SHARDS, Math.ceil(total / REVIEW_LARGE_PR_CHANGED_LINES))
   const shards = Array.from({ length: count }, () => [])
   let assigned = 0
 

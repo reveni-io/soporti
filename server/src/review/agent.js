@@ -80,6 +80,20 @@ const testsSchema = z.object({
   concerns: z.array(z.string()),
 })
 
+const splitSchema = z.object({
+  worthSplitting: z.boolean(),
+  reason: z.string(),
+  parts: z.array(
+    z.object({
+      title: z.string(),
+      cohorts: z.array(z.string()),
+      files: z.array(z.string()),
+      summary: z.string(),
+      dependsOn: z.array(z.number().int()),
+    })
+  ),
+})
+
 const overviewSchema = z.object({
   walkthrough: z.string(),
   changes: z.array(z.object({ label: z.string(), files: z.array(z.string()), summary: z.string() })),
@@ -87,6 +101,7 @@ const overviewSchema = z.object({
   reviewMinutes: z.number().int(),
   diagram: z.string().nullable(),
   tests: testsSchema.nullable(),
+  split: splitSchema.nullable(),
   previousFindings: z.string().nullable(),
   fixedThreads: z.array(z.string()),
   verdict: z.enum(['comment', 'approve']),

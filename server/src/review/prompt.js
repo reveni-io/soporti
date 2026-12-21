@@ -1,9 +1,15 @@
-import { REVIEW_VERIFIER_CALL_PATH, REVIEW_VERIFIER_REFUTATION, REVIEW_VERIFIER_REPRODUCTION } from '../constants.js'
+import {
+  REVIEW_LARGE_PR_CHANGED_LINES,
+  REVIEW_VERIFIER_CALL_PATH,
+  REVIEW_VERIFIER_REFUTATION,
+  REVIEW_VERIFIER_REPRODUCTION,
+} from '../constants.js'
 
 const SEVERITY_SCALE =
   '`critical` (will break production or lose data), `major` (real bug or security risk), `minor` (works but fragile or misleading), `nit` (polish, take it or leave it)'
 const LANGUAGE_RULE =
   'in the language of the PR title and description (Spanish PR → Spanish review, English PR → English review)'
+const MIN_SPLIT_PART_CHANGED_LINES = 100
 
 const CONTEXT_SECTION = `## What you receive
 
@@ -91,6 +97,7 @@ Fill \`overview\` with:
 - \`reviewMinutes\`: the minutes you estimate a human needs to review it.
 - \`diagram\`: Mermaid \`sequenceDiagram\` source, without a code fence, when the PR adds or changes a non-trivial flow across 3 or more participants; null otherwise.
 - \`tests\`: what the tests of this PR check, as "Tests" describes it; null when the PR changes neither code nor tests (only documentation or configuration).
+- \`split\`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; null otherwise.
 - \`previousFindings\`: on a re-review, a short markdown list of your earlier findings saying which are now fixed and which are still open; null on a first review.
 - \`fixedThreads\`: the refs of your open inline findings that are now fixed, checked as "Re-reviews" says; an empty list on a first review or when none is fixed.
 
@@ -108,6 +115,19 @@ Empty lists are fine: a PR whose tests cover its changes well has no \`untested\
 Set the \`verdict\` of \`overview\`:
 - \`approve\` ONLY when this is a Trivial PR: small, self-contained, no surface on auth/payments/security/migrations/data deletion, and a behavior change that is obvious and safe. Your approval becomes a real GitHub approval that can unblock a merge — when in doubt, do not approve. The server also holds it back when a finder proposed a critical or major finding, the verifiers raised one to critical or major, a file was not reviewed or a pass did not complete.
 - Otherwise \`comment\`. The review is consultative: it NEVER requests changes (no REQUEST_CHANGES) and never blocks a merge. A comment is a normal, complete verdict — it does not turn the GitHub review green and a human approval is still expected; that is by design.`
+
+const SPLIT_SECTION = `## Splitting this PR
+
+This PR changes more than ${REVIEW_LARGE_PR_CHANGED_LINES} lines in files that are not generated, too many to review well at once. Tell the human in \`split\` whether it could have been several smaller pull requests, and how. It is informative: it never changes your verdict. Fill:
+- \`worthSplitting\`: false when the change is cohesive and splitting it would leave pull requests that do not work on their own (for example a migration and every use of it); true otherwise.
+- \`reason\`: one sentence on why it is or is not worth splitting.
+- \`parts\`: when \`worthSplitting\` is true, the pull requests you propose, in the order they would merge; an empty list otherwise. Each part has a short \`title\`; the \`cohorts\` it takes whole, by their \`label\` in \`changes\`; the \`files\` it takes from a cohort that is split across parts, by their path in the diff (an empty list when it only takes whole cohorts); a one-sentence \`summary\` of what it delivers; and \`dependsOn\`: the numbers of the earlier parts that must merge before it, counting the first part as 1 (an empty list when it depends on none).
+
+Rules for the parts:
+- Each part leaves the main branch working and ships with its own tests: it never relies on code that only a later part adds.
+- Order them refactors and plumbing first, then the feature, then documentation.
+- Do not propose a part of fewer than about ${MIN_SPLIT_PART_CHANGED_LINES} changed lines: fold it into the part it belongs with. When fewer than two parts would remain, the PR is not worth splitting.
+- Every changed file that is not generated belongs to exactly one part.`
 
 const FINDER_ROLE =
   'You are one of the finder passes. Each pass looks for one class of problems, its lens, and the task at the end of the message names yours. The other passes cover the other lenses and the overview agent describes the PR, so you report only findings, and only through your lens.'
@@ -268,15 +288,18 @@ ${MENTION_TOOLS_SECTION}
 Your final output must be ONLY the reply text, ready to post on GitHub.`
 }
 
-export function buildOverviewTask() {
+export function buildOverviewTask({ large = false } = {}) {
   return [
     '# Your role: the overview agent',
     OVERVIEW_ROLE,
     OVERVIEW_SECTIONS,
+    large && SPLIT_SECTION,
     '## CI failures\n\nWhen this diff causes a failing test or build, say so in the walkthrough and point to the change behind it (file and line).',
-    `## Language\n\nWrite every text field (the walkthrough, the changes, the tests and \`previousFindings\`) ${LANGUAGE_RULE}.`,
+    `## Language\n\nWrite every text field (the walkthrough, the changes, the tests, the split and \`previousFindings\`) ${LANGUAGE_RULE}.`,
     OVERVIEW_TASK,
-  ].join('\n\n')
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 export function buildFinderTask(lens, shard = null) {

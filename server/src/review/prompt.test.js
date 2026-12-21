@@ -154,7 +154,51 @@ describe('the tests of the overview', () => {
 
   it('writes the tests in the language of the PR', () => {
     expect(section(buildOverviewTask(), 'Language')).toMatch(
-      /the changes, the tests and `previousFindings`\) in the language of the PR/
+      /the changes, the tests, the split and `previousFindings`\) in the language of the PR/
+    )
+  })
+})
+
+describe('the split proposal of the overview', () => {
+  it('asks for it only on a large PR and leaves it null otherwise', () => {
+    expect(buildOverviewTask({ large: false })).not.toContain('## Splitting this PR')
+    expect(buildOverviewTask({ large: false })).toMatch(
+      /`split`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; null otherwise/
+    )
+    expect(section(buildOverviewTask({ large: true }), 'Splitting this PR')).toMatch(
+      /This PR changes more than 1500 lines in files that are not generated/
+    )
+  })
+
+  it('says whether it is worth splitting, why, and lists the parts in merge order with their cohorts or files and dependencies', () => {
+    const split = section(buildOverviewTask({ large: true }), 'Splitting this PR')
+
+    expect(split).toMatch(
+      /`worthSplitting`: false when the change is cohesive and splitting it would leave pull requests that do not work on their own \(for example a migration and every use of it\)/
+    )
+    expect(split).toMatch(/`reason`: one sentence/)
+    expect(split).toMatch(
+      /`parts`: when `worthSplitting` is true, the pull requests you propose, in the order they would merge/
+    )
+    expect(split).toMatch(/the `cohorts` it takes whole, by their `label` in `changes`/)
+    expect(split).toMatch(/the `files` it takes from a cohort that is split across parts/)
+    expect(split).toMatch(
+      /`dependsOn`: the numbers of the earlier parts that must merge before it, counting the first part as 1/
+    )
+  })
+
+  it('keeps every part working with its tests, orders refactors before the feature and docs, and skips tiny parts', () => {
+    const split = section(buildOverviewTask({ large: true }), 'Splitting this PR')
+
+    expect(split).toMatch(/Each part leaves the main branch working and ships with its own tests/)
+    expect(split).toMatch(/refactors and plumbing first, then the feature, then documentation/)
+    expect(split).toMatch(/Do not propose a part of fewer than about 100 changed lines/)
+    expect(split).toMatch(/When fewer than two parts would remain, the PR is not worth splitting/)
+  })
+
+  it('keeps the split informative: it never changes the verdict', () => {
+    expect(section(buildOverviewTask({ large: true }), 'Splitting this PR')).toMatch(
+      /It is informative: it never changes your verdict/
     )
   })
 })

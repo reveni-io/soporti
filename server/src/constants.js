@@ -275,6 +275,7 @@ export const REVIEW_OVERVIEW_PASS = 'overview'
 export const REVIEW_STANDARDS_PASS = 'standards'
 export const REVIEW_PASS_COMPLETED = 'completed'
 export const REVIEW_PASS_FAILED = 'failed'
+export const REVIEW_LARGE_PR_CHANGED_LINES = 1500
 
 export const HUBSPOT_API_VERSION = '2026-09'
 export const HUBSPOT_MAX_FILTER_GROUPS = 5
