@@ -41,6 +41,10 @@ export default function SidebarNav({
         <Icon name="clock" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
         Scheduled queries
       </NavLink>
+      <Link className="sidebar-nav__item" to={ROUTES.FLOWS}>
+        <Icon name="subagents" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
+        Flows
+      </Link>
       {wrappedYear !== null && (
         <Link className="sidebar-nav__item" to={ROUTES.WRAPPED}>
           <Icon name="spark" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />

@@ -8,7 +8,7 @@ import './FlowAsk.css'
 
 const AREA_ROWS = 8
 const APPROVAL = 'approval'
-const LATE = { approval: 'it counts as a No', question: 'the flow stops and tells you' }
+const LATE = { approval: 'it counts as a No', question: 'the run stops' }
 const ANSWERED = {
   yes: 'You said yes. The flow goes on through Yes.',
   no: 'You said no. The flow goes on through No.',

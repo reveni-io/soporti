@@ -36,6 +36,14 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics')
   })
 
+  it('links to the flows', () => {
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
+      wrapper: MemoryRouter,
+    })
+
+    expect(screen.getByRole('link', { name: 'Flows' })).toHaveAttribute('href', '/flows')
+  })
+
   it('links to the videos without a mark when nothing is being generated', () => {
     render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
       wrapper: MemoryRouter,

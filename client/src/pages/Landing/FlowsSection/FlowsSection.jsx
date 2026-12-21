@@ -1,0 +1,88 @@
+import Icon from '../../../common/Icon/Icon.jsx'
+import PreviewWindow from '../PreviewWindow/PreviewWindow.jsx'
+import Section from '../Section/Section.jsx'
+import SectionHeading from '../SectionHeading/SectionHeading.jsx'
+import { SECTION_IDS } from '../constants.js'
+import { staggerStyle } from '../stagger.js'
+import './FlowsSection.css'
+
+const ICON_SIZE = 18
+const BLOCK_ICON_SIZE = 16
+const FIRST_POINT_INDEX = 3
+
+const POINTS = [
+  {
+    icon: 'subagents',
+    title: 'Blocks you draw',
+    text: 'Start with the new tickets of a Zendesk view or a time of day. Add agents that read your sources, an If that picks a line, and blocks that post in Slack or leave a note in the ticket. Lines can run side by side, or go back a few times until a reviewer agrees.',
+  },
+  {
+    icon: 'check',
+    title: 'A person says yes',
+    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack and on their devices, and goes on with their answer, also after a restart.',
+  },
+  {
+    icon: 'clock',
+    title: 'Every run, step by step',
+    text: 'Run it by hand on one ticket, or turn it on and it runs on its own. Each run shows what every block gave and why it stopped.',
+  },
+]
+
+const BLOCKS = [
+  { icon: 'headset', title: 'New tickets', detail: 'Zendesk, Support inbox' },
+  { icon: 'bot', title: 'Triage', detail: 'Gives urgency and summary' },
+  { icon: 'help-circle', title: 'Is it urgent?', detail: '@triage.urgency is high' },
+  { icon: 'compose', title: 'Tell the team', detail: '#support-urgent' },
+]
+
+export default function FlowsSection() {
+  return (
+    <Section id={SECTION_IDS.FLOWS}>
+      <div className="lp-flows">
+        <div className="lp-flows__copy">
+          <SectionHeading
+            eyebrow="Flows"
+            title={
+              <>
+                Draw the steps, and it <em>follows them</em> every time.
+              </>
+            }
+            lead="A flow is a chain of blocks with no code: who looks at what, what is decided and where the result goes."
+          />
+          <dl className="lp-flows__points">
+            {POINTS.map((point, index) => (
+              <div
+                key={point.title}
+                className="lp-flows__point lp-rise"
+                style={staggerStyle(FIRST_POINT_INDEX + index)}
+              >
+                <dt className="lp-flows__term">
+                  <span className="lp-icon-tile">
+                    <Icon name={point.icon} size={ICON_SIZE} />
+                  </span>
+                  {point.title}
+                </dt>
+                <dd className="lp-flows__text">{point.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="lp-flows__visual lp-rise" style={staggerStyle(2)} aria-hidden="true">
+          <PreviewWindow title="Flows · Urgent tickets to Slack" badge="On">
+            <ol className="lp-flows__blocks">
+              {BLOCKS.map(block => (
+                <li key={block.title} className="lp-flows__block">
+                  <Icon name={block.icon} size={BLOCK_ICON_SIZE} />
+                  <span className="lp-flows__name">{block.title}</span>
+                  <span className="lp-flows__detail">{block.detail}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="lp-flows__waiting">Waiting for you: “Send this reply?” Yes or No</p>
+          </PreviewWindow>
+        </div>
+      </div>
+    </Section>
+  )
+}

@@ -54,7 +54,7 @@ describe('BlockInspector', () => {
 
     expect(screen.getByRole('button', { name: '2 times' })).toHaveAttribute('aria-pressed', 'true')
     expect(onSetTries).toHaveBeenCalledWith('d', 3)
-    expect(screen.getByText('After 2: it stops and tells you')).toBeInTheDocument()
+    expect(screen.getByText('After 2: the run stops here')).toBeInTheDocument()
 
     const spent = { from: 'd', port: 'spent', to: 'e', max: null }
     rerender(

@@ -54,7 +54,7 @@ const BLOCK_FIELDS = {
     { key: 'value', label: 'Value', kind: 'text', help: 'Compares text. It never calls a model.' },
   ],
   approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
-  question: pauseFields('Question', 'With no answer in time, the flow stops and tells you.'),
+  question: pauseFields('Question', 'With no answer in time, the run stops. Runs shows why.'),
   slack_message: [
     { key: 'channel', label: 'Channel', kind: 'text', help: 'The Soporti bot has to be in the channel.' },
     { key: 'text', label: 'Message', kind: 'area' },
