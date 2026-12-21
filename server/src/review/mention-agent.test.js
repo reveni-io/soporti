@@ -13,7 +13,8 @@ vi.mock('@openai/agents', () => ({
   tool: def => def,
 }))
 
-vi.mock('../repo-pool/index.js', () => ({
+vi.mock('../repo-pool/index.js', async () => ({
+  pageLines: (await vi.importActual('../repo-pool/operations.js')).pageLines,
   getDirectoryContents: vi.fn(),
   getFileContents: vi.fn(),
   searchCode: vi.fn(),
@@ -66,6 +67,7 @@ vi.mock('../config.js', () => ({
   default: {
     agent: { maxIterations: 7 },
     review: { reasoningEffort: 'high', maxTurns: 42 },
+    repoPool: {},
   },
 }))
 
@@ -75,11 +77,21 @@ const mockResolveModel = vi.fn(async () => ({
   model: 'test-model',
   modelSettings: {},
 }))
-vi.mock('../llm/model.js', () => ({ resolveModelForAgent: (...a) => mockResolveModel(...a) }))
+const CACHE_BREAKPOINT = { providerData: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
+const mockCacheBreakpoint = vi.fn(async () => CACHE_BREAKPOINT)
+vi.mock('../llm/model.js', () => ({
+  resolveModelForAgent: (...a) => mockResolveModel(...a),
+  cacheBreakpoint: (...a) => mockCacheBreakpoint(...a),
+}))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 
 const { recordAgentRun } = await import('../db/agent-runs.js')
+const { buildSharedContext } = await import('./context.js')
 const { createMentionAgent, buildMentionInput, runMentionAgent } = await import('./mention-agent.js')
+
+const PATCH = ['@@ -10,2 +10,2 @@', ' const total = sum(items)', '-return round(total)', '+return roundUp(total)'].join(
+  '\n'
+)
 
 function sampleMention(overrides = {}) {
   return {
@@ -104,6 +116,60 @@ function samplePr() {
     head: { sha: 'deadbeef', ref: 'fix/sc-1234' },
     base: { ref: 'main' },
   }
+}
+
+function sampleContext({ changes = null } = {}) {
+  const changedFiles = [
+    { filename: 'src/refunds.js', status: 'modified', additions: 1, deletions: 1, patch: PATCH },
+    { filename: 'src/big.js', status: 'modified', additions: 900, deletions: 0 },
+  ]
+  const trigger = {
+    repoFullName: 'acme-io/app',
+    prNumber: 7,
+    title: 'Fix rounding in refunds',
+    body: 'Rounds to cents.',
+    authorLogin: 'dev',
+    baseRef: 'main',
+    headSha: 'deadbeef',
+    draft: false,
+    changedLines: 902,
+  }
+  const sharedContext = buildSharedContext({
+    trigger,
+    files: changedFiles,
+    standards: {
+      documents: [{ path: 'REVIEW.md', content: 'Money is always rounded with roundUp().' }],
+      notInlined: [],
+    },
+    spec: {
+      configured: true,
+      stories: [
+        {
+          id: 1234,
+          story: {
+            name: 'Round refunds up',
+            story_type: 'feature',
+            state: 'In Development',
+            description: 'Refunds round up to the cent.',
+            tasks: [],
+          },
+        },
+      ],
+    },
+  })
+
+  return {
+    trigger,
+    changedFiles,
+    rootPath: '/tmp/wt',
+    diffBaseSha: null,
+    history: changes ? { changes } : null,
+    sharedContext,
+  }
+}
+
+function inputText(input) {
+  return input[0].content.map(part => part.text).join('\n\n')
 }
 
 describe('createMentionAgent', () => {
@@ -131,6 +197,40 @@ describe('createMentionAgent', () => {
     mockShortcutConfigured.mockReturnValue(false)
   })
 
+  it('reads the diff of the PR only when its review context was loaded', async () => {
+    await createMentionAgent('acme-io/app', { rootPath: '/tmp/wt', context: sampleContext() })
+    await createMentionAgent('acme-io/app', { rootPath: '/tmp/wt' })
+
+    const [withContext, withoutContext] = MockAgent.mock.calls.map(([options]) => options.tools.map(t => t.name))
+    expect(withContext).toContain('get_file_diff')
+    expect(withContext).not.toContain('get_diff_since_last_review')
+    expect(withoutContext).not.toContain('get_file_diff')
+  })
+
+  it('reads what changed since the last review when the PR was reviewed before', async () => {
+    const changes = { status: 'incremental', files: [{ filename: 'src/refunds.js', patch: PATCH }] }
+
+    await createMentionAgent('acme-io/app', { rootPath: '/tmp/wt', context: sampleContext({ changes }) })
+
+    const names = MockAgent.mock.calls[0][0].tools.map(t => t.name)
+    expect(names).toContain('get_file_diff')
+    expect(names).toContain('get_diff_since_last_review')
+  })
+
+  it('serves the numbered diff of a changed file that was not inlined', async () => {
+    const context = sampleContext()
+    context.changedFiles[1].patch = '@@ -0,0 +1,1 @@\n+export const big = true'
+
+    await createMentionAgent('acme-io/app', { rootPath: '/tmp/wt', context })
+
+    const getFileDiff = MockAgent.mock.calls[0][0].tools.find(t => t.name === 'get_file_diff')
+    const page = JSON.parse(await getFileDiff.execute(getFileDiff.parameters.parse({ path: 'src/big.js' })))
+    const outside = JSON.parse(await getFileDiff.execute(getFileDiff.parameters.parse({ path: 'src/other.js' })))
+    expect(page.path).toBe('src/big.js')
+    expect(page.content).toBe('@@ -0,0 +1,1 @@\n1 +export const big = true')
+    expect(outside.error).toMatch(/not one of the files changed by this PR/)
+  })
+
   it('tells the agent a Mention is conversation, never a review', async () => {
     await createMentionAgent('acme-io/app', {})
 
@@ -154,6 +254,37 @@ describe('createMentionAgent', () => {
 })
 
 describe('buildMentionInput', () => {
+  it('starts with the review context of the PR, cached, and ends with the mention', () => {
+    const context = sampleContext()
+
+    const input = buildMentionInput({ mention: sampleMention(), pr: samplePr(), thread: [], context }, CACHE_BREAKPOINT)
+
+    const [shared, mentionPart] = input[0].content
+    expect(input).toHaveLength(1)
+    expect(input[0].role).toBe('user')
+    expect(shared).toEqual({ type: 'input_text', text: context.sharedContext.text, ...CACHE_BREAKPOINT })
+    expect(shared.text).toContain('+return roundUp(total)')
+    expect(shared.text).toContain('Money is always rounded with roundUp().')
+    expect(shared.text).toContain('sc-1234 — Round refunds up')
+    expect(shared.text).toContain('src/big.js')
+    expect(mentionPart.type).toBe('input_text')
+    expect(mentionPart.providerData).toBeUndefined()
+    expect(mentionPart.text).toContain('PR state: open')
+    expect(mentionPart.text).toContain('la HU sc-1234')
+    expect(mentionPart.text).not.toContain('Rounds to cents.')
+  })
+
+  it('falls back to the PR description when the review context could not be loaded', () => {
+    const input = buildMentionInput({ mention: sampleMention(), pr: samplePr(), thread: [] }, CACHE_BREAKPOINT)
+
+    const [pullRequest] = input[0].content
+    expect(pullRequest.text).toContain('# Pull Request #7 — Fix rounding in refunds')
+    expect(pullRequest.text).toContain('Rounds to cents.')
+    expect(pullRequest.text).toContain('main ← head fix/sc-1234 (deadbeef)')
+    expect(pullRequest.text).not.toContain('Files changed')
+    expect(inputText(input)).toContain('la HU sc-1234')
+  })
+
   it('renders the PR, the thread and the mention to answer', () => {
     const input = buildMentionInput({
       mention: sampleMention(),
@@ -164,12 +295,13 @@ describe('buildMentionInput', () => {
       ],
     })
 
-    expect(input).toContain('Fix rounding in refunds')
-    expect(input).toContain('#7')
-    expect(input).toContain('first comment')
-    expect(input).toContain('bob')
-    expect(input).toContain('la HU sc-1234')
-    expect(input).toMatch(/reply/i)
+    const text = inputText(input)
+    expect(text).toContain('Fix rounding in refunds')
+    expect(text).toContain('#7')
+    expect(text).toContain('first comment')
+    expect(text).toContain('bob')
+    expect(text).toContain('la HU sc-1234')
+    expect(text).toMatch(/reply/i)
   })
 
   it('includes the file and diff hunk for review-thread mentions', () => {
@@ -179,8 +311,8 @@ describe('buildMentionInput', () => {
       thread: [],
     })
 
-    expect(input).toContain('src/refunds.js')
-    expect(input).toContain('@@ -1 +1 @@')
+    expect(inputText(input)).toContain('src/refunds.js')
+    expect(inputText(input)).toContain('@@ -1 +1 @@')
   })
 
   it('flattens newlines in author-controlled names', () => {
@@ -190,7 +322,7 @@ describe('buildMentionInput', () => {
       thread: [],
     })
 
-    expect(input).not.toContain('\n# fake')
+    expect(inputText(input)).not.toContain('\n# fake')
   })
 })
 
@@ -210,11 +342,28 @@ describe('runMentionAgent', () => {
     expect(reply).toBe('Sí: la story pide redondeo al alza.')
     const [agentArg, inputArg, optionsArg] = mockRun.mock.calls[0]
     expect(agentArg).toBeInstanceOf(MockAgent)
-    expect(typeof inputArg).toBe('string')
+    expect(inputText(inputArg)).toContain('la HU sc-1234')
     expect(optionsArg).toEqual({
       maxTurns: 7,
       toolNotFoundBehavior: 'return_error_to_model',
       tracing: { includeTaskAndTurnSpans: false },
+    })
+  })
+
+  it('answers with the review context of the PR and caches it', async () => {
+    mockRun.mockResolvedValue({ finalOutput: 'Sí, cumple la HU.' })
+    const context = sampleContext()
+
+    await runMentionAgent({ mention: sampleMention(), pr: samplePr(), thread: [], rootPath: '/tmp/wt', context })
+
+    const [agentArg, inputArg] = mockRun.mock.calls[0]
+    expect(mockCacheBreakpoint).toHaveBeenCalledTimes(1)
+    expect(mockCacheBreakpoint).toHaveBeenCalledWith({ channel: 'review' })
+    expect(agentArg.options.tools.map(t => t.name)).toContain('get_file_diff')
+    expect(inputArg[0].content[0]).toEqual({
+      type: 'input_text',
+      text: context.sharedContext.text,
+      ...CACHE_BREAKPOINT,
     })
   })
 

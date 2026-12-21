@@ -1,6 +1,6 @@
 import { Agent, run } from '@openai/agents'
 import config from '../config.js'
-import { resolveModelForAgent } from '../llm/model.js'
+import { cacheBreakpoint, resolveModelForAgent } from '../llm/model.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import {
   LLM_CHANNEL_REVIEW,
@@ -8,7 +8,7 @@ import {
   AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
 } from '../constants.js'
-import { buildRepoTools, buildDataTools } from './agent.js'
+import { buildDataTools, buildDiffTools, buildInput, buildRepoTools } from './agent.js'
 import { inline } from './context.js'
 import { buildMentionInstructions } from './prompt.js'
 
@@ -16,33 +16,56 @@ const MAX_PR_BODY_CHARS = 4000
 const MAX_COMMENT_CHARS = 2000
 const MAX_THREAD_COMMENTS = 30
 
-export async function createMentionAgent(repoFullName, { rootPath = null } = {}) {
+export async function createMentionAgent(repoFullName, { rootPath = null, context = null } = {}) {
   const { model, modelSettings } = await resolveModelForAgent({ channel: LLM_CHANNEL_REVIEW })
 
   return new Agent({
     name: 'Soporti Mention Responder',
     model,
     instructions: buildMentionInstructions(repoFullName),
-    tools: [...buildRepoTools(repoFullName, rootPath), ...(await buildDataTools())],
+    tools: [...buildRepoTools(repoFullName, rootPath), ...buildContextTools(context), ...(await buildDataTools())],
     modelSettings,
   })
 }
 
-export function buildMentionInput({ mention, pr, thread = [] }) {
-  const parts = []
+function buildContextTools(context) {
+  if (!context) return []
 
-  parts.push(`# Mention on Pull Request #${mention.prNumber} — ${inline(pr?.title)}`)
-  parts.push(
-    [
-      `Repository: ${mention.repoFullName}`,
-      `PR author: ${inline(pr?.user?.login)}`,
-      `PR state: ${pr?.state ?? 'unknown'}`,
-      `Base: ${pr?.base?.ref ?? ''} ← head ${pr?.head?.ref ?? ''} (${pr?.head?.sha ?? ''})`,
-    ].join('\n')
-  )
+  const { changedFiles, history, rootPath, diffBaseSha, sharedContext } = context
+  const { tools } = buildDiffTools({
+    files: changedFiles,
+    changes: history?.changes ?? null,
+    rootPath,
+    diffBaseSha,
+    inlinedPaths: sharedContext.inlinedPaths,
+  })
 
+  return tools
+}
+
+export function buildMentionInput({ mention, pr, thread = [], context = null }, breakpoint = {}) {
+  const sharedContext = context?.sharedContext ?? { text: renderPullRequest(mention, pr) }
+
+  return buildInput({ sharedContext, task: renderMention({ mention, pr, thread }) }, breakpoint)
+}
+
+function renderPullRequest(mention, pr) {
+  const details = [
+    `Repository: ${mention.repoFullName}`,
+    `PR author: ${inline(pr?.user?.login)}`,
+    `Base: ${pr?.base?.ref ?? ''} ← head ${pr?.head?.ref ?? ''} (${pr?.head?.sha ?? ''})`,
+  ].join('\n')
   const body = (pr?.body ?? '').trim()
-  parts.push(`## PR description\n\n${body ? body.slice(0, MAX_PR_BODY_CHARS) : '(no description)'}`)
+
+  return [
+    `# Pull Request #${mention.prNumber} — ${inline(pr?.title)}`,
+    details,
+    `## PR description\n\n${body ? body.slice(0, MAX_PR_BODY_CHARS) : '(no description)'}`,
+  ].join('\n\n')
+}
+
+function renderMention({ mention, pr, thread }) {
+  const parts = [`# Mention on Pull Request #${mention.prNumber}\n\nPR state: ${pr?.state ?? 'unknown'}`]
 
   if (mention.channel === 'review_thread') {
     const location = `File: ${inline(mention.path)}${mention.line ? `, line ${mention.line}` : ''}`
@@ -66,9 +89,12 @@ export function buildMentionInput({ mention, pr, thread = [] }) {
   return parts.join('\n\n')
 }
 
-export async function runMentionAgent({ mention, pr, thread, rootPath = null }) {
-  const agent = await createMentionAgent(mention.repoFullName, { rootPath })
-  const input = buildMentionInput({ mention, pr, thread })
+export async function runMentionAgent({ mention, pr, thread, rootPath = null, context = null }) {
+  const [agent, breakpoint] = await Promise.all([
+    createMentionAgent(mention.repoFullName, { rootPath, context }),
+    cacheBreakpoint({ channel: LLM_CHANNEL_REVIEW }),
+  ])
+  const input = buildMentionInput({ mention, pr, thread, context }, breakpoint)
   const subject = `${mention.repoFullName}#${mention.prNumber}`
 
   const trace = { sessionId: subject, question: mention.commentBody }

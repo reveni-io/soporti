@@ -321,7 +321,7 @@ export async function buildReviewToolkit({ repoFullName, rootPath = null, overvi
   return { repoTools: buildRepoTools(repoFullName, rootPath), dataTools: await buildDataTools(), overviewTools }
 }
 
-function buildInput({ sharedContext, task }, breakpoint) {
+export function buildInput({ sharedContext, task }, breakpoint) {
   const content = [{ type: 'input_text', text: sharedContext.text, ...breakpoint }]
   if (sharedContext.fileText) content.push({ type: 'input_text', text: sharedContext.fileText })
   content.push({ type: 'input_text', text: task })
