@@ -1653,3 +1653,16 @@ export function setFlowEnabled(token, id, enabled) {
     errorMessage: 'Failed to turn the flow on or off',
   })
 }
+
+export function listFlowRuns(token, id) {
+  return request(`/api/flows/${id}/runs`, { token, errorMessage: 'Failed to load the runs of the flow' })
+}
+
+export function runFlow(token, id, ticket) {
+  return request(`/api/flows/${id}/runs`, {
+    token,
+    method: 'POST',
+    body: { ticket },
+    errorMessage: 'Failed to run the flow',
+  })
+}

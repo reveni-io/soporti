@@ -16,7 +16,7 @@ const PAGE_GROUPS = [
     ],
   },
   { key: 'analytics', patterns: [ROUTES.ANALYTICS, ROUTES.ANALYTICS_DASHBOARD] },
-  { key: 'flows', patterns: [ROUTES.FLOWS, ROUTES.FLOW] },
+  { key: 'flows', patterns: [ROUTES.FLOWS, ROUTES.FLOW, ROUTES.FLOW_RUNS] },
   { key: 'admin', patterns: [`${ROUTES.ADMIN}/*`] },
 ]
 

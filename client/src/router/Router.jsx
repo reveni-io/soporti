@@ -74,12 +74,12 @@ function AnalyticsRoute() {
   )
 }
 
-function FlowsRoute() {
+function FlowsRoute({ view }) {
   const { flowId } = useParams()
 
   return (
     <AuthGate>
-      <Flows flowId={FLOW_ID_RE.test(flowId ?? '') ? Number(flowId) : null} />
+      <Flows flowId={FLOW_ID_RE.test(flowId ?? '') ? Number(flowId) : null} view={view} />
     </AuthGate>
   )
 }
@@ -132,6 +132,7 @@ export default function Router() {
           />
           <Route path={ROUTES.FLOWS} element={<FlowsRoute />} />
           <Route path={ROUTES.FLOW} element={<FlowsRoute />} />
+          <Route path={ROUTES.FLOW_RUNS} element={<FlowsRoute view="runs" />} />
           <Route path="*" element={<Landing />} />
         </Routes>
       </ScreenTransition>

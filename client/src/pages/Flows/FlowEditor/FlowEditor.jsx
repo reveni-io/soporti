@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
-import Icon from '../../../common/Icon/Icon.jsx'
-import { ROUTES } from '../../../router/constants.js'
 import { isUnauthorized, setFlowEnabled } from '../../../services/services.js'
 import BlockInspector from './BlockInspector/BlockInspector.jsx'
 import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
+import FlowHeader from '../FlowHeader/FlowHeader.jsx'
 import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, withTries } from './flow-graph.js'
-import { useFlow } from './hooks/useFlow/useFlow.js'
+import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useFlowSave } from './hooks/useFlowSave/useFlowSave.js'
 import './FlowEditor.css'
 
-const BACK_ICON_SIZE = 20
 const NAME_MAX_LENGTH = 80
 
 function describeSave({ isSaving, error }) {
@@ -92,11 +89,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
 
   return (
     <div className="flow-editor">
-      <header className="flow-editor__header">
-        <Link className="flow-editor__back page-back" to={ROUTES.FLOWS} aria-label="Back to flows">
-          <Icon name="arrow-left" size={BACK_ICON_SIZE} className="page-back__icon" />
-          <span className="page-back__label">&larr; Flows</span>
-        </Link>
+      <FlowHeader flowId={flow.id} current="editor">
         <input
           className="input flow-editor__name"
           aria-label="Flow name"
@@ -116,7 +109,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
         >
           {enabled ? 'On' : 'Off'}
         </button>
-      </header>
+      </FlowHeader>
       {notice && <p className="alert alert--error flow-editor__notice">{notice}</p>}
       <div className="flow-editor__body">
         <FlowCanvas

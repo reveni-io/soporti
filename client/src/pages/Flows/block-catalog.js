@@ -95,6 +95,10 @@ export function flowPath(id) {
   return ROUTES.FLOW.replace(':flowId', id)
 }
 
+export function flowRunsPath(id) {
+  return ROUTES.FLOW_RUNS.replace(':flowId', id)
+}
+
 export function isStartBlock(block) {
   return BLOCK_TYPES[block.type]?.kind === START_KIND
 }

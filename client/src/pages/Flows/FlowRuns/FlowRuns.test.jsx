@@ -1,0 +1,146 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import FlowRuns from './FlowRuns.jsx'
+
+const FLOW = {
+  id: 3,
+  name: 'Urgent tickets to Slack',
+  graph: {
+    blocks: [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+      { id: 'b', type: 'agent', title: 'Triage' },
+      { id: 'c', type: 'condition', title: 'Is it urgent?' },
+    ],
+  },
+}
+const BROKEN = {
+  id: 9,
+  status: 'failed',
+  error: 'Slack said not_in_channel.',
+  trigger: { subject: 'Charged twice' },
+  steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+  startedAt: '2026-12-18T12:20:00.000Z',
+}
+const DONE = {
+  id: 8,
+  status: 'done',
+  error: null,
+  trigger: { subject: 'My order arrived broken' },
+  steps: [
+    { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+    { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+    { blockId: 'c', port: 'yes', values: {} },
+  ],
+  startedAt: '2026-12-18T11:00:00.000Z',
+}
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function mockApi(routes) {
+  global.fetch = vi.fn().mockImplementation((url, options = {}) => {
+    const path = new URL(url, 'http://localhost').pathname
+    const response = routes[`${options.method ?? 'GET'} ${path}`]
+    return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('FlowRuns', () => {
+  it('shows the last run first, with why it failed', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [BROKEN, DONE] }) })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Urgent tickets to Slack' })).toBeInTheDocument()
+    const list = screen.getByRole('navigation', { name: 'Runs' })
+    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Slack said not_in_channel.')
+    expect(screen.getByRole('complementary', { name: 'What the block gave' })).toHaveTextContent(
+      'subject: Charged twice'
+    )
+  })
+
+  it('opens another run and shows what each of its blocks gave', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [BROKEN, DONE] }) })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const list = await screen.findByRole('navigation', { name: 'Runs' })
+    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Triage/ }))
+
+    const steps = screen.getByRole('region', { name: 'Steps' })
+    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to Yes')
+    expect(screen.getByRole('complementary', { name: 'What the block gave' })).toHaveTextContent(
+      'urgency: high summary: Two items missing.'
+    )
+  })
+
+  it('runs the flow now and opens the new run', async () => {
+    let runs = [DONE]
+    const started = { ...DONE, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': () => respond({ runs }),
+      'POST /api/flows/3/runs': () => {
+        runs = [started, DONE]
+        return respond({ run: started }, 202)
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Zendesk ticket' }), '48209')
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(await screen.findByRole('heading', { name: 'Size question' })).toBeInTheDocument()
+    expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
+  })
+
+  it('says when the flow has not run yet, or its runs cannot be loaded', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ error: 'Failed.' }, 500),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Failed.')).toBeInTheDocument()
+    expect(screen.getByText('No runs yet. Run it now, or turn it on and it runs on its own.')).toBeInTheDocument()
+  })
+
+  it('says when the flow cannot be loaded', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ error: 'Flow not found.' }, 404) })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
+  })
+})

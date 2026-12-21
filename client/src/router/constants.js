@@ -28,4 +28,5 @@ export const ROUTES = {
   WRAPPED: '/wrapped',
   FLOWS: '/flows',
   FLOW: '/flows/:flowId',
+  FLOW_RUNS: '/flows/:flowId/runs',
 }

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
-import { getFlow } from '../../../../../services/services.js'
-import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
+import { getFlow } from '../../../../services/services.js'
+import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
 
 function neverPoll() {
   return false

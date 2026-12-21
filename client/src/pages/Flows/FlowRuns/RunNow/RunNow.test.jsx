@@ -1,0 +1,53 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import RunNow from './RunNow.jsx'
+
+const ZENDESK_FLOW = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
+const SCHEDULED_FLOW = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('RunNow', () => {
+  it('runs a flow that starts with Zendesk on the ticket given', async () => {
+    const onStarted = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: 'running' } }, 202))
+
+    render(<RunNow flow={ZENDESK_FLOW} token="tok" onStarted={onStarted} />)
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Zendesk ticket' }), ' 48213 ')
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs$/)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '48213' })
+    expect(onStarted).toHaveBeenCalledWith({ id: 7, status: 'running' })
+    expect(screen.getByRole('textbox', { name: 'Zendesk ticket' })).toHaveValue('')
+  })
+
+  it('runs a scheduled flow without asking for a ticket, and says why it could not', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Fill in "At" in "Every Friday".' }, 422))
+
+    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onStarted={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(screen.queryByRole('textbox', { name: 'Zendesk ticket' })).toBeNull()
+    expect(await screen.findByText('Fill in "At" in "Every Friday".')).toBeInTheDocument()
+  })
+
+  it('logs out when the session is gone', async () => {
+    const onLogout = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
+
+    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onLogout={onLogout} onStarted={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})
