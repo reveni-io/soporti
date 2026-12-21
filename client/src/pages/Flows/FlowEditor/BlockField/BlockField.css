@@ -1,0 +1,63 @@
+.block-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.block-field__label {
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.block-field__help {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.block-field__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp1);
+}
+
+.block-field__chip {
+  cursor: pointer;
+}
+
+.block-field__chip[aria-pressed='true'] {
+  color: var(--text-on-emphasis);
+  background-color: var(--bg-emphasis);
+  border-color: var(--bg-emphasis);
+}
+
+.block-field__data {
+  padding: var(--sp1) var(--sp2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-accent-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.block-field__outputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+}
+
+.block-field__output {
+  display: flex;
+  gap: var(--sp1);
+}
+
+.block-field__name {
+  font-family: var(--font-mono);
+}
+
+.block-field__add {
+  align-self: flex-start;
+}

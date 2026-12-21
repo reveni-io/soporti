@@ -1,0 +1,112 @@
+import { REPEATS } from '../block-catalog.js'
+
+const WAIT_OPTIONS = [
+  { value: 'day', name: '1 day' },
+  { value: 'hour', name: '1 hour' },
+  { value: 'none', name: 'No limit' },
+]
+const MODE_OPTIONS = [
+  { value: 'ticket', name: 'Once per ticket' },
+  { value: 'message', name: 'Each time the customer writes' },
+]
+const OPERATOR_OPTIONS = [
+  { value: 'is', name: 'is' },
+  { value: 'is_not', name: 'is not' },
+  { value: 'contains', name: 'contains' },
+]
+const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
+const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
+const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
+
+function pauseFields(textLabel, lateHelp) {
+  return [
+    { key: 'who', label: 'Who answers', kind: 'text', help: WHO_HELP },
+    { key: 'text', label: textLabel, kind: 'area' },
+    { key: 'wait', label: 'Wait for', kind: 'pick', options: WAIT_OPTIONS, help: lateHelp },
+  ]
+}
+
+const BLOCK_FIELDS = {
+  zendesk_tickets: [
+    { key: 'view', label: 'View', kind: 'view' },
+    {
+      key: 'mode',
+      label: 'Run the flow',
+      kind: 'pick',
+      options: MODE_OPTIONS,
+      help: 'Once per ticket: later replies in that ticket don’t start it again.',
+    },
+  ],
+  schedule: [
+    { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS },
+    { key: 'day', label: 'Day', kind: 'day' },
+    { key: 'at', label: 'At', kind: 'time' },
+    { key: 'timezone', label: 'Time zone', kind: 'text', help: 'Like Europe/Madrid.' },
+  ],
+  agent: [
+    { key: 'prompt', label: 'What it has to do', kind: 'area' },
+    { key: 'sources', label: 'Can read', kind: 'sources', help: 'Leave it empty and it can read every source.' },
+    { key: 'outputs', label: 'Gives back', kind: 'outputs', help: 'The blocks after this one can use these fields.' },
+  ],
+  condition: [
+    { key: 'field', label: 'Look at', kind: 'ref' },
+    { key: 'operator', label: 'Check', kind: 'pick', options: OPERATOR_OPTIONS },
+    { key: 'value', label: 'Value', kind: 'text', help: 'Compares text. It never calls a model.' },
+  ],
+  approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
+  question: pauseFields('Question', 'With no answer in time, the flow stops and tells you.'),
+  slack_message: [
+    { key: 'channel', label: 'Channel', kind: 'text', help: 'The Soporti bot has to be in the channel.' },
+    { key: 'text', label: 'Message', kind: 'area' },
+  ],
+  zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
+}
+
+const GIVES = {
+  zendesk_tickets: () => TICKET_FIELDS,
+  schedule: () => ['at', 'since'],
+  agent: values => values.outputs ?? [],
+  condition: () => [],
+  approval: () => ['text'],
+  question: () => ['answer'],
+  slack_message: () => ['link'],
+  zendesk_note: () => ['link'],
+}
+
+const INITIAL_VALUES = {
+  schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+}
+
+export function fieldsOf(type) {
+  return BLOCK_FIELDS[type]
+}
+
+export function initialValues(type) {
+  return INITIAL_VALUES[type]?.() ?? {}
+}
+
+function reachedFrom(lines, id) {
+  const found = new Set()
+  let edge = [id]
+
+  while (edge.length > 0) {
+    const incoming = lines.filter(line => !line.max && edge.includes(line.to) && !found.has(line.from))
+
+    edge = [...new Set(incoming.map(line => line.from))]
+    edge.forEach(from => found.add(from))
+  }
+
+  return found
+}
+
+export function dataFor(block, graph) {
+  const earlier = reachedFrom(graph.lines, block.id)
+  const loopsIn = graph.lines.filter(line => line.max && (line.to === block.id || earlier.has(line.to)))
+
+  loopsIn.forEach(line => [line.from, ...reachedFrom(graph.lines, line.from)].forEach(id => earlier.add(id)))
+  earlier.delete(block.id)
+
+  return graph.blocks
+    .filter(other => earlier.has(other.id))
+    .flatMap(other => GIVES[other.type](other.values ?? {}).map(field => `@${other.ref}.${field}`))
+}

@@ -45,7 +45,28 @@
   margin: var(--sp3) var(--sp4) 0;
 }
 
+.flow-editor__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .flow-editor__muted {
   padding: var(--sp6) var(--sp4);
   color: var(--text-secondary);
+}
+
+@media (max-width: 860px) {
+  .flow-editor {
+    height: auto;
+  }
+
+  .flow-editor__body {
+    flex-direction: column;
+  }
+
+  .flow-editor__body .flow-canvas {
+    flex: none;
+    height: 35rem;
+  }
 }

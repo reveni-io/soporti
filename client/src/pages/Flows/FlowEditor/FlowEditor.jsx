@@ -4,8 +4,9 @@ import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { isUnauthorized, setFlowEnabled } from '../../../services/services.js'
+import BlockInspector from './BlockInspector/BlockInspector.jsx'
 import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
-import { connectLine, createBlock, toEdge, toGraph, toNode } from './flow-graph.js'
+import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, withTries } from './flow-graph.js'
 import { useFlow } from './hooks/useFlow/useFlow.js'
 import { useFlowSave } from './hooks/useFlowSave/useFlowSave.js'
 import './FlowEditor.css'
@@ -39,6 +40,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.graph.blocks.map(toNode))
   const [edges, setEdges, onEdgesChange] = useEdgesState(flow.graph.lines.map(toEdge))
   const graph = toGraph(nodes, edges)
+  const selected = nodes.find(node => node.selected)?.data.block ?? null
   const saveStatus = useFlowSave({
     token,
     flowId: flow.id,
@@ -62,7 +64,26 @@ function FlowWorkbench({ flow, token, onLogout }) {
   }
 
   function handleAdd(type) {
-    setNodes(current => [...current, toNode(createBlock(type, graph.blocks))])
+    const added = { ...toNode(createBlock(type, graph.blocks)), selected: true }
+
+    setNodes(current => [...current.map(node => ({ ...node, selected: false })), added])
+  }
+
+  function handleChangeBlock(block) {
+    setNodes(current => current.map(node => (node.id === block.id ? { ...node, data: { ...node.data, block } } : node)))
+  }
+
+  function handleRemoveBlock(id) {
+    setNodes(current => current.filter(node => node.id !== id))
+    setEdges(current => dropLooseSpent(current.filter(edge => edge.source !== id && edge.target !== id)))
+  }
+
+  function handleRemoveLine(line) {
+    setEdges(current => dropLooseSpent(current.filter(edge => edge.data.line !== line)))
+  }
+
+  function handleSetTries(blockId, max) {
+    setEdges(current => withTries(current, blockId, max))
   }
 
   function handleConnect(connection) {
@@ -97,14 +118,26 @@ function FlowWorkbench({ flow, token, onLogout }) {
         </button>
       </header>
       {notice && <p className="alert alert--error flow-editor__notice">{notice}</p>}
-      <FlowCanvas
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={handleConnect}
-        onAdd={handleAdd}
-      />
+      <div className="flow-editor__body">
+        <FlowCanvas
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={handleConnect}
+          onAdd={handleAdd}
+        />
+        <BlockInspector
+          block={selected}
+          graph={graph}
+          token={token}
+          onLogout={onLogout}
+          onChange={handleChangeBlock}
+          onRemove={handleRemoveBlock}
+          onRemoveLine={handleRemoveLine}
+          onSetTries={handleSetTries}
+        />
+      </div>
     </div>
   )
 }

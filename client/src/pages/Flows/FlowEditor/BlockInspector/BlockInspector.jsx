@@ -1,0 +1,151 @@
+import Icon from '../../../../common/Icon/Icon.jsx'
+import { BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
+import BlockField from '../BlockField/BlockField.jsx'
+import { dataFor, fieldsOf } from '../block-fields.js'
+import { countTimes, portsOf } from '../flow-graph.js'
+import './BlockInspector.css'
+
+const TILE_ICON_SIZE = 18
+const TITLE_MAX_LENGTH = 80
+const TRIES = [1, 2, 3, 5]
+const ABOUT = {
+  start: 'Starts the flow. A flow has one of these.',
+  think: 'Only reads. Writing anywhere is the job of the blocks that do things.',
+  decide: 'Chooses which line the flow follows.',
+  pause: 'The flow stops here and goes on later, even days later.',
+  do: 'Writes outside Soporti, with exactly this text.',
+}
+
+export default function BlockInspector({
+  block,
+  graph,
+  token,
+  onLogout,
+  onChange,
+  onRemove,
+  onRemoveLine,
+  onSetTries,
+}) {
+  if (!block) {
+    return (
+      <aside className="block-inspector" aria-label="Block">
+        <p className="block-inspector__muted">
+          Pick a block to change what it does, or drag from a dot to draw a line.
+        </p>
+      </aside>
+    )
+  }
+
+  const definition = BLOCK_TYPES[block.type]
+  const data = dataFor(block, graph)
+
+  return (
+    <aside className="block-inspector" aria-label="Block">
+      <div className="block-inspector__top">
+        <span className={`flow-tile flow-tile--${definition.kind}`}>
+          <Icon name={definition.icon} size={TILE_ICON_SIZE} />
+        </span>
+        <input
+          className="input block-inspector__title"
+          aria-label="Block name"
+          maxLength={TITLE_MAX_LENGTH}
+          value={block.title}
+          onChange={event => onChange({ ...block, title: event.target.value })}
+        />
+      </div>
+      <p className="block-inspector__muted">{ABOUT[definition.kind]}</p>
+      {fieldsOf(block.type).map(field => (
+        <BlockField
+          key={field.key}
+          field={field}
+          values={block.values}
+          data={data}
+          token={token}
+          onLogout={onLogout}
+          onChange={values => onChange({ ...block, values })}
+        />
+      ))}
+      <BlockLines block={block} graph={graph} onRemoveLine={onRemoveLine} onSetTries={onSetTries} />
+      <button
+        type="button"
+        className="btn btn--danger btn--sm block-inspector__remove"
+        onClick={() => onRemove(block.id)}
+      >
+        Delete block
+      </button>
+    </aside>
+  )
+}
+
+function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
+  const lines = graph.lines.filter(line => line.from === block.id)
+  const back = lines.find(line => line.max)
+  const ports = portsOf(block, { lines: graph.lines, isSelected: true })
+
+  function titleOf(id) {
+    return graph.blocks.find(other => other.id === id)?.title ?? id
+  }
+
+  return (
+    <>
+      <section className="block-inspector__section" aria-label="Goes to">
+        <span className="block-field__label">Goes to</span>
+        {ports
+          .filter(port => port.id !== SPENT_PORT)
+          .map(port => (
+            <PortLines key={port.id} port={port} lines={lines} titleOf={titleOf} onRemoveLine={onRemoveLine} />
+          ))}
+      </section>
+      {back && (
+        <section className="block-inspector__section" aria-label="It can go back">
+          <span className="block-field__label">It can go back</span>
+          <div className="block-field__row">
+            {TRIES.map(tries => (
+              <button
+                key={tries}
+                type="button"
+                className="chip chip--pill block-field__chip"
+                aria-pressed={back.max === tries}
+                onClick={() => onSetTries(block.id, tries)}
+              >
+                {countTimes(tries)}
+              </button>
+            ))}
+          </div>
+          <PortLines
+            port={ports.find(port => port.id === SPENT_PORT)}
+            lines={lines}
+            titleOf={titleOf}
+            onRemoveLine={onRemoveLine}
+          />
+          <p className="block-field__help">
+            Drag from “After {back.max}” on the block to choose what happens then: a Slack message, a Zendesk note,
+            another agent.
+          </p>
+        </section>
+      )}
+    </>
+  )
+}
+
+function PortLines({ port, lines, titleOf, onRemoveLine }) {
+  const prefix = port.label ? `${port.label}: ` : ''
+  const leaving = lines.filter(line => line.port === port.id)
+  const ending = port.id === SPENT_PORT ? 'it stops and tells you' : 'the flow ends here'
+
+  if (leaving.length === 0) return <p className="block-inspector__line">{`${prefix}${ending}`}</p>
+
+  return leaving.map(line => (
+    <div key={line.to} className="block-inspector__line">
+      <span>{`${prefix}${titleOf(line.to)}${line.max ? ` (back, up to ${countTimes(line.max)})` : ''}`}</span>
+      <button
+        type="button"
+        className="chip chip--pill block-field__chip"
+        aria-label={`Remove the line to ${titleOf(line.to)}`}
+        onClick={() => onRemoveLine(line)}
+      >
+        Remove
+      </button>
+    </div>
+  ))
+}

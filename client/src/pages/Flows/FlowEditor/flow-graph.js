@@ -1,4 +1,5 @@
 import { BLOCK_TYPES, SPENT_PORT, isStartBlock } from '../block-catalog.js'
+import { initialValues } from './block-fields.js'
 
 const NODE_TYPE = 'block'
 const BLOCK_SPACING = 280
@@ -12,6 +13,10 @@ function lineKey(line) {
   return `${line.from} ${line.port} ${line.to}`
 }
 
+export function countTimes(count) {
+  return count === 1 ? '1 time' : `${count} times`
+}
+
 export function toNode(block) {
   return { id: block.id, type: NODE_TYPE, position: { x: block.x, y: block.y }, data: { block } }
 }
@@ -22,7 +27,7 @@ export function toEdge(line) {
     source: line.from,
     sourceHandle: line.port,
     target: line.to,
-    label: line.max ? `Back, up to ${line.max} times` : '',
+    label: line.max ? `Back, up to ${countTimes(line.max)}` : '',
     className: line.max ? 'flow-line flow-line--back' : 'flow-line',
     data: { line },
   }
@@ -62,7 +67,7 @@ export function createBlock(type, blocks) {
     ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
     x: rightmost + BLOCK_SPACING,
     y: FIRST_Y,
-    values: {},
+    values: initialValues(type),
   }
 }
 
@@ -110,4 +115,18 @@ export function portsOf(block, { lines, isSelected }) {
   if (!back || !(isSelected || hasSpentLine)) return ports
 
   return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+}
+
+export function dropLooseSpent(edges) {
+  const goingBack = new Set(edges.filter(edge => edge.data.line.max).map(edge => edge.source))
+
+  return edges.filter(edge => edge.sourceHandle !== SPENT_PORT || goingBack.has(edge.source))
+}
+
+export function withTries(edges, blockId, max) {
+  return edges.map(edge => {
+    if (edge.source !== blockId || !edge.data.line.max) return edge
+
+    return toEdge({ ...edge.data.line, max })
+  })
 }

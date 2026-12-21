@@ -6,10 +6,18 @@ import FlowEditor from './FlowEditor.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal()),
-  ReactFlow: ({ nodes, onConnect }) => (
+  ReactFlow: ({ nodes, onConnect, onNodesChange }) => (
     <div>
       {nodes.map(node => (
-        <p key={node.id}>{node.data.block.title}</p>
+        <button
+          key={node.id}
+          type="button"
+          onClick={() =>
+            onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
+          }
+        >
+          {node.data.block.title}
+        </button>
       ))}
       <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
         Draw a line
@@ -128,7 +136,7 @@ describe('FlowEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
     await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
 
-    expect(screen.getByText('Slack message')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Block name' })).toHaveValue('Slack message')
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
     expect(JSON.parse(callsTo('PUT')[0][1].body).graph).toEqual({
       blocks: [
@@ -136,6 +144,41 @@ describe('FlowEditor', () => {
         { id: 'b2', type: 'slack_message', title: 'Slack message', ref: 'slack', x: 608, y: 200, values: {} },
       ],
       lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+    })
+  })
+
+  it('saves what the inspector changes in the picked block and its lines', async () => {
+    const blocks = [
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['reply'] } },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', x: 0, y: 0, values: {} },
+      { id: 'e', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 0, y: 0, values: {} },
+    ]
+    const lines = [
+      { from: 'b', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'spent', to: 'e', max: null },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks, lines } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Does it hold?' }))
+    await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
+    await userEvent.click(screen.getByRole('button', { name: '5 times' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Write the reply' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tell the team' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
+
+    await waitFor(() => expect(callsTo('PUT').length).toBeGreaterThan(0))
+    expect(JSON.parse(callsTo('PUT').at(-1)[1].body).graph).toEqual({
+      blocks: [blocks[0], { ...blocks[1], values: { field: '@draft.reply' } }],
+      lines: [lines[0]],
     })
   })
 })

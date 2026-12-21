@@ -78,7 +78,7 @@ export const BLOCK_TYPES = {
   },
 }
 
-const REPEATS = {
+export const REPEATS = {
   hourly: 'Every hour',
   daily: 'Every day',
   weekdays: 'Weekdays',

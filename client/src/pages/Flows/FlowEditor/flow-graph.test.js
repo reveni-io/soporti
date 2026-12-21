@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { canConnect, connectLine, createBlock, portsOf, toEdge, toGraph, toNode } from './flow-graph.js'
+import {
+  canConnect,
+  connectLine,
+  createBlock,
+  dropLooseSpent,
+  portsOf,
+  toEdge,
+  toGraph,
+  toNode,
+  withTries,
+} from './flow-graph.js'
 
 const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
 const AGENT = { id: 'b', type: 'agent', title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
@@ -28,6 +38,7 @@ describe('toEdge', () => {
       label: 'Back, up to 2 times',
       className: 'flow-line flow-line--back',
     })
+    expect(toEdge({ from: 'c', port: 'no', to: 'b', max: 1 }).label).toBe('Back, up to 1 time')
     expect(toEdge(FORWARD[0])).toMatchObject({ label: '', className: 'flow-line' })
   })
 })
@@ -43,7 +54,12 @@ describe('createBlock', () => {
       y: 200,
       values: {},
     })
-    expect(createBlock('schedule', [])).toMatchObject({ id: 'b', ref: 'run', x: 48 })
+    expect(createBlock('schedule', [])).toMatchObject({
+      id: 'b',
+      ref: 'run',
+      x: 48,
+      values: { timezone: expect.any(String) },
+    })
   })
 })
 
@@ -93,5 +109,30 @@ describe('portsOf', () => {
     expect(
       portsOf(CHECK, { lines: [...lines, { from: 'c', port: 'spent', to: 'a', max: null }], isSelected: false })
     ).toContainEqual(spent)
+  })
+})
+
+describe('dropLooseSpent', () => {
+  it('drops the way out after the tries once nothing goes back from that block', () => {
+    const spent = toEdge({ from: 'c', port: 'spent', to: 'a', max: null })
+    const back = toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })
+
+    expect(dropLooseSpent([back, spent])).toEqual([back, spent])
+    expect(dropLooseSpent([spent])).toEqual([])
+  })
+})
+
+describe('withTries', () => {
+  it('changes how many times the lines of one block go back', () => {
+    const forward = toEdge(FORWARD[1])
+    const back = toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })
+    const other = toEdge({ from: 'd', port: 'no', to: 'b', max: 2 })
+
+    const [kept, changed, untouched] = withTries([forward, back, other], 'c', 5)
+
+    expect(kept).toBe(forward)
+    expect(changed.data.line).toEqual({ from: 'c', port: 'no', to: 'b', max: 5 })
+    expect(changed.label).toBe('Back, up to 5 times')
+    expect(untouched).toBe(other)
   })
 })

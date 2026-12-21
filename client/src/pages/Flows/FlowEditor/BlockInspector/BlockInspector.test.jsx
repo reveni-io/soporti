@@ -1,0 +1,76 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import BlockInspector from './BlockInspector.jsx'
+
+const TRIAGE = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+const HOLDS = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+const NOTE = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+const YES = { from: 'd', port: 'yes', to: 'e', max: null }
+const BACK = { from: 'd', port: 'no', to: 'b', max: 2 }
+const GRAPH = {
+  blocks: [TRIAGE, HOLDS, NOTE],
+  lines: [{ from: 'b', port: 'out', to: 'd', max: null }, YES, BACK],
+}
+
+describe('BlockInspector', () => {
+  it('asks to pick a block when none is picked', () => {
+    render(<BlockInspector block={null} graph={GRAPH} />)
+
+    expect(
+      screen.getByText('Pick a block to change what it does, or drag from a dot to draw a line.')
+    ).toBeInTheDocument()
+  })
+
+  it('renames the block and changes its fields with what earlier blocks give', async () => {
+    const onChange = vi.fn()
+
+    render(<BlockInspector block={HOLDS} graph={GRAPH} onChange={onChange} />)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Block name' }), { target: { value: 'Holds?' } })
+    await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
+
+    expect(screen.getByText('Chooses which line the flow follows.')).toBeInTheDocument()
+    expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Holds?' })
+    expect(onChange).toHaveBeenNthCalledWith(2, { ...HOLDS, values: { field: '@draft.reply' } })
+  })
+
+  it('says where each way out goes and removes a line', async () => {
+    const onRemoveLine = vi.fn()
+
+    render(<BlockInspector block={HOLDS} graph={GRAPH} onRemoveLine={onRemoveLine} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Leave the reply' }))
+
+    const goesTo = screen.getByRole('region', { name: 'Goes to' })
+    expect(goesTo).toHaveTextContent('Yes: Leave the reply')
+    expect(goesTo).toHaveTextContent('No: Write the reply (back, up to 2 times)')
+    expect(onRemoveLine).toHaveBeenCalledWith(YES)
+  })
+
+  it('chooses how many times a line goes back and what happens after', async () => {
+    const onSetTries = vi.fn()
+
+    const { rerender } = render(<BlockInspector block={HOLDS} graph={GRAPH} onSetTries={onSetTries} />)
+    await userEvent.click(screen.getByRole('button', { name: '3 times' }))
+
+    expect(screen.getByRole('button', { name: '2 times' })).toHaveAttribute('aria-pressed', 'true')
+    expect(onSetTries).toHaveBeenCalledWith('d', 3)
+    expect(screen.getByText('After 2: it stops and tells you')).toBeInTheDocument()
+
+    const spent = { from: 'd', port: 'spent', to: 'e', max: null }
+    rerender(
+      <BlockInspector block={HOLDS} graph={{ ...GRAPH, lines: [...GRAPH.lines, spent] }} onSetTries={onSetTries} />
+    )
+    expect(screen.getByRole('region', { name: 'It can go back' })).toHaveTextContent('After 2: Leave the reply')
+  })
+
+  it('says the flow ends when nothing follows, and deletes the block', async () => {
+    const onRemove = vi.fn()
+
+    render(<BlockInspector block={NOTE} graph={GRAPH} onRemove={onRemove} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
+
+    expect(screen.getByText('the flow ends here')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'It can go back' })).toBeNull()
+    expect(onRemove).toHaveBeenCalledWith('e')
+  })
+})
