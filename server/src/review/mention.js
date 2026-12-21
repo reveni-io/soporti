@@ -6,10 +6,11 @@ import {
   createReviewCommentReply,
 } from '../github/client.js'
 import { acquireWorkspace } from './workspace.js'
+import { loadPullRequestContext, refreshTrigger } from './pr-context.js'
 import { runMentionAgent } from './mention-agent.js'
 import { redactSecrets } from './output-guard.js'
 
-export async function runMention(mention, { logger = console } = {}) {
+export async function runMention(mention, { logger = console, reviewerLogin = null } = {}) {
   const { repoFullName, prNumber, dedupeKey } = mention
   logger.log(`[review] Replying to ${dedupeKey} (${mention.channel})`)
 
@@ -17,13 +18,17 @@ export async function runMention(mention, { logger = console } = {}) {
   try {
     const pr = await getPullRequest(repoFullName, prNumber)
     workspace = await acquireWorkspace(repoFullName, prNumber, logger)
-    const thread = await loadThread(mention, logger)
+    const [thread, context] = await Promise.all([
+      loadThread(mention, logger),
+      loadContext(refreshTrigger(mention, pr), { workspace, reviewerLogin, logger }),
+    ])
 
     const reply = await runMentionAgent({
       mention,
       pr,
       thread,
       rootPath: workspace?.localPath ?? null,
+      context,
     })
 
     const body = redactSecrets(`${quoteTrigger(mention)}\n\n${reply}`)
@@ -63,6 +68,17 @@ function quoteTrigger(mention) {
   if (text.length > MAX_QUOTE_CHARS) text = `${text.slice(0, MAX_QUOTE_CHARS)}…`
   const [first, ...rest] = text.split('\n')
   return [`> **${mention.commentAuthor}**: ${first}`, ...rest.map(line => `> ${line}`)].join('\n')
+}
+
+async function loadContext(trigger, { workspace, reviewerLogin, logger }) {
+  try {
+    return await loadPullRequestContext(trigger, { workspace, reviewerLogin, logger })
+  } catch (err) {
+    logger.warn(
+      `[review] Could not load the PR context for ${trigger.dedupeKey} (${err.message}); replying from the PR description and the thread`
+    )
+    return null
+  }
 }
 
 async function loadThread(mention, logger) {

@@ -147,6 +147,7 @@ describe('setupReviewWebhook', () => {
     await tick()
     expect(mockRunMention).toHaveBeenCalledTimes(1)
     expect(mockRunMention.mock.calls[0][0]).toMatchObject({ kind: 'mention', dedupeKey: 'acme-io/app#3@mention-42' })
+    expect(mockRunMention.mock.calls[0][1]).toMatchObject({ reviewerLogin: 'soporti-bot' })
     expect(mockRunReview).not.toHaveBeenCalled()
   })
 

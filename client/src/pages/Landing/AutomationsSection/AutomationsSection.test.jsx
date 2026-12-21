@@ -16,6 +16,9 @@ describe('AutomationsSection', () => {
     expect(reviews).toHaveTextContent(
       'a separate agent checks each file against its AGENTS.md, REVIEW.md and linked guides'
     )
+    expect(reviews).toHaveTextContent(
+      'Mention it on the pull request to ask whether it delivers its story or follows REVIEW.md: it answers with the same diff, standards and stories the review read.'
+    )
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Fix refund rounding for partial returns')
   })
 

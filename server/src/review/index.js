@@ -33,7 +33,7 @@ export function setupReviewWebhook(app, { logger = console } = {}) {
   const queue = new ReviewQueue({
     processor: (job, { signal }) =>
       job.kind === 'mention'
-        ? runMention(job, { logger })
+        ? runMention(job, { logger, reviewerLogin: getReviewerLogin() })
         : runReview(job, { logger, reviewerLogin: getReviewerLogin(), signal }),
     concurrency: config.review.concurrency,
   })

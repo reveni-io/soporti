@@ -25,6 +25,12 @@ vi.mock('./workspace.js', () => ({
   acquireWorkspace: mockAcquireWorkspace,
 }))
 
+const mockLoadPullRequestContext = vi.fn()
+vi.mock('./pr-context.js', async () => ({
+  ...(await vi.importActual('./pr-context.js')),
+  loadPullRequestContext: mockLoadPullRequestContext,
+}))
+
 const { runMention } = await import('./mention.js')
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -43,9 +49,19 @@ function mention(overrides = {}) {
   }
 }
 
+const PR_CONTEXT = { sharedContext: { text: '# Pull Request #7 — Fix totals', inlinedPaths: [] }, changedFiles: [] }
+
 function setupHappyPath() {
-  mockGetPullRequest.mockResolvedValue({ title: 'Fix totals', state: 'open', user: { login: 'dev' } })
+  mockGetPullRequest.mockResolvedValue({
+    title: 'Fix totals',
+    body: 'Implements sc-1234.',
+    state: 'open',
+    user: { login: 'dev' },
+    head: { sha: 'cafe1234', ref: 'fix/totals' },
+    base: { ref: 'main', sha: 'base0001' },
+  })
   mockAcquireWorkspace.mockResolvedValue({ localPath: '/tmp/wt-pr-7', release: mockRelease })
+  mockLoadPullRequestContext.mockResolvedValue(PR_CONTEXT)
   mockListIssueComments.mockResolvedValue([
     { id: 50, body: 'earlier comment', user: { login: 'alice' } },
     { id: 100, body: '@soporti-bot ¿esto cuadra con la sc-1234?', user: { login: 'dev' } },
@@ -104,6 +120,50 @@ describe('runMention', () => {
         rootPath: '/tmp/wt-pr-7',
         thread: [expect.objectContaining({ id: 50 })],
       })
+    )
+  })
+
+  it('loads the review context of the PR at its head and hands it to the agent', async () => {
+    setupHappyPath()
+
+    await runMention(mention(), { logger: silentLogger, reviewerLogin: 'soporti-bot' })
+
+    expect(mockLoadPullRequestContext).toHaveBeenCalledTimes(1)
+    const [trigger, options] = mockLoadPullRequestContext.mock.calls[0]
+    expect(trigger).toMatchObject({
+      repoFullName: 'acme-io/app',
+      prNumber: 7,
+      dedupeKey: 'acme-io/app#7@mention-100',
+      headSha: 'cafe1234',
+      headRef: 'fix/totals',
+      baseRef: 'main',
+      baseSha: 'base0001',
+      title: 'Fix totals',
+      body: 'Implements sc-1234.',
+      authorLogin: 'dev',
+    })
+    expect(options).toMatchObject({ reviewerLogin: 'soporti-bot', logger: silentLogger })
+    expect(options.workspace.localPath).toBe('/tmp/wt-pr-7')
+    expect(mockRunMentionAgent).toHaveBeenCalledTimes(1)
+    expect(mockRunMentionAgent).toHaveBeenCalledWith(expect.objectContaining({ context: PR_CONTEXT }))
+  })
+
+  it('still replies, from the PR description and the thread, when the review context cannot be loaded', async () => {
+    setupHappyPath()
+    mockLoadPullRequestContext.mockRejectedValue(new Error('github down'))
+    mockRunMentionAgent.mockResolvedValue('It adds up: the story asks to round up.')
+
+    await runMention(mention(), { logger: silentLogger })
+
+    expect(mockRunMentionAgent).toHaveBeenCalledTimes(1)
+    expect(mockRunMentionAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ context: null, thread: [expect.objectContaining({ id: 50 })] })
+    )
+    expect(mockCreateIssueComment).toHaveBeenCalledTimes(1)
+    expect(mockCreateIssueComment.mock.calls[0][2]).toContain('It adds up: the story asks to round up.')
+    expect(silentLogger.warn).toHaveBeenCalledTimes(1)
+    expect(silentLogger.warn).toHaveBeenCalledWith(
+      '[review] Could not load the PR context for acme-io/app#7@mention-100 (github down); replying from the PR description and the thread'
     )
   })
 
