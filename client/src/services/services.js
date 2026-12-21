@@ -1671,6 +1671,23 @@ export function runFlow(token, id, ticket) {
   })
 }
 
+export function testFlow(token, id, sample) {
+  return request(`/api/flows/${id}/tests`, {
+    token,
+    method: 'POST',
+    body: { sample },
+    errorMessage: 'Failed to test the flow',
+  })
+}
+
+export function getFlowTest(token, id, runId) {
+  return request(`/api/flows/${id}/tests/${runId}`, { token, errorMessage: 'Failed to load the test' })
+}
+
+export function stopFlowTest(token, id) {
+  return request(`/api/flows/${id}/tests`, { token, method: 'DELETE', errorMessage: 'Failed to stop the test' })
+}
+
 export function listFlowAsks(token) {
   return request('/api/flow-asks', { token, errorMessage: 'Failed to load what your flows ask you' })
 }

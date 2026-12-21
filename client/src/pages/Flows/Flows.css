@@ -30,3 +30,14 @@
 .flow-tile--do {
   background-color: var(--bg-warm);
 }
+
+.flow-values {
+  margin: 0;
+  padding: var(--sp3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

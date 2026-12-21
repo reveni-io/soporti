@@ -1,0 +1,84 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { useFlowTest } from './useFlowTest.js'
+
+const RUN = { id: 11, status: 'running', steps: null, error: null }
+const ASK = { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Send it?' }
+const SAMPLE = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function mockApi(routes) {
+  global.fetch = vi.fn().mockImplementation((url, options = {}) => {
+    const path = new URL(url, 'http://localhost').pathname
+    const response = routes[`${options.method ?? 'GET'} ${path}`]
+    return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
+  })
+}
+
+const onLogout = vi.fn()
+
+describe('useFlowTest', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('starts a test on the sample and follows it until it waits for an answer', async () => {
+    const polls = [respond({ run: RUN, ask: null }), respond({ run: { ...RUN, status: 'waiting' }, ask: ASK })]
+    mockApi({
+      'POST /api/flows/3/tests': respond({ run: RUN }),
+      'GET /api/flows/3/tests/11': () => polls.shift() ?? respond({ run: { ...RUN, status: 'waiting' }, ask: ASK }),
+    })
+    const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, onLogout }))
+
+    await act(() => result.current.start(SAMPLE))
+    expect(result.current.test).toEqual({ run: RUN, ask: null })
+    expect(JSON.parse(global.fetch.mock.calls.find(([, o]) => o?.method === 'POST')[1].body)).toEqual({
+      sample: SAMPLE,
+    })
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    await waitFor(() => expect(result.current.test.ask).toEqual(ASK))
+
+    act(() => result.current.markAnswered())
+    expect(result.current.test).toEqual({ run: { ...RUN, status: 'running' }, ask: null })
+  })
+
+  it('stops the test and shows how it ended', async () => {
+    mockApi({
+      'POST /api/flows/3/tests': respond({ run: { ...RUN, status: 'waiting' } }),
+      'DELETE /api/flows/3/tests': respond({ ok: true }),
+      'GET /api/flows/3/tests/11': respond({
+        run: { ...RUN, status: 'stopped', error: 'You stopped the test.' },
+        ask: null,
+      }),
+    })
+    const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, onLogout }))
+
+    await act(() => result.current.start(SAMPLE))
+    await act(() => result.current.stop())
+
+    expect(global.fetch.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(1)
+    expect(result.current.test.run.error).toBe('You stopped the test.')
+    expect(result.current.isBusy).toBe(false)
+  })
+
+  it('says why the test could not start, and logs out when the session is gone', async () => {
+    mockApi({ 'POST /api/flows/3/tests': respond({ error: 'Add a block that starts the flow.' }, 422) })
+    const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, onLogout }))
+
+    await act(() => result.current.start(SAMPLE))
+    expect(result.current.error).toBe('Add a block that starts the flow.')
+
+    mockApi({ 'POST /api/flows/3/tests': respond({}, 401) })
+    await act(() => result.current.start(SAMPLE))
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})

@@ -94,7 +94,7 @@ function RunBody({ runs, run, blocks, stepIndex, onPickRun, onPickStep }) {
       {step && (
         <aside className="flow-runs__values" aria-label="What the block gave">
           <h2 className="flow-runs__title">{describeStep(step, blocks).title}</h2>
-          <pre className="flow-runs__box">{formatValues(step.values)}</pre>
+          <pre className="flow-values">{formatValues(step.values)}</pre>
         </aside>
       )}
     </div>

@@ -215,4 +215,31 @@ describe('FlowEditor', () => {
     expect(await screen.findByText('Failed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeEnabled()
   })
+
+  it('tests the flow on a sample ticket and shows what each block gave', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    const steps = [
+      { blockId: 'a', port: 'out', values: { subject: 'My order arrived damaged' } },
+      { blockId: 'b', port: 'out', values: { reply: 'Sorry about the mug.' } },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'POST /api/flows/3/tests': respond({ run: { id: 11, status: 'running', steps: null } }),
+      'GET /api/flows/3/tests/11': respond({ run: { id: 11, status: 'done', steps }, ask: null }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
+    await screen.findByText('The test reached the end. Pick a block to see what it gave.', {}, { timeout: 4000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
+
+    expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')
+    expect(JSON.parse(callsTo('POST')[0][1].body).sample.subject).toBe('My order arrived damaged')
+  })
 })

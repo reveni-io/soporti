@@ -5,13 +5,18 @@ import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16
 const PERCENT = 100
+const MARKS = {
+  done: { label: 'Done', className: 'badge badge--success' },
+  waiting: { label: 'Waiting', className: 'badge' },
+  failed: { label: 'Failed', className: 'badge badge--warning' },
+}
 
 function portTop(index, count) {
   return `${((index + 1) * PERCENT) / (count + 1)}%`
 }
 
 export default function FlowBlockNode({ data, selected }) {
-  const { block, ports } = data
+  const { block, ports, mark } = data
   const definition = BLOCK_TYPES[block.type]
 
   return (
@@ -24,6 +29,7 @@ export default function FlowBlockNode({ data, selected }) {
         <b className="flow-block__title">{block.title}</b>
         <span className="flow-block__ref">@{block.ref}</span>
       </span>
+      {mark && <span className={`${MARKS[mark].className} flow-block__mark`}>{MARKS[mark].label}</span>}
       {ports.map((port, index) => (
         <Handle
           key={port.id}

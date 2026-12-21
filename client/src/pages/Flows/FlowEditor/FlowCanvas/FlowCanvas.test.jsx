@@ -5,8 +5,11 @@ import FlowCanvas from './FlowCanvas.jsx'
 import { toEdge, toNode } from '../flow-graph.js'
 
 vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, nodeTypes, isValidConnection, onConnect }) => (
+  ReactFlow: ({ nodes, edges, nodeTypes, isValidConnection, onConnect }) => (
     <div data-testid="flow">
+      {edges.map(edge => (
+        <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+      ))}
       {nodes.map(node => {
         const NodeComponent = nodeTypes[node.type]
 
@@ -74,5 +77,23 @@ describe('FlowCanvas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Add block' })).toBeNull()
+  })
+
+  it('marks the blocks and lines the last test went through, and holds the test bar', () => {
+    const nodes = [toNode(START), toNode(CHECK)]
+    const edges = [toEdge({ from: 'a', port: 'out', to: 'c' }), toEdge(BACK)]
+    const marks = { blocks: { a: 'done', c: 'waiting' }, ports: new Set(['a:out']) }
+
+    render(
+      <FlowCanvas nodes={nodes} edges={edges} marks={marks} onAdd={vi.fn()}>
+        <p>The test bar</p>
+      </FlowCanvas>
+    )
+
+    expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(screen.getByText('Waiting')).toBeInTheDocument()
+    expect(screen.getByTestId(`line-${edges[0].id}`)).toHaveAttribute('data-animated', 'true')
+    expect(screen.getByTestId(`line-${edges[1].id}`)).toHaveAttribute('data-animated', 'false')
+    expect(screen.getByText('The test bar')).toBeInTheDocument()
   })
 })

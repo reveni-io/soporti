@@ -1,0 +1,32 @@
+.answer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp3);
+}
+
+.answer-form__label {
+  font-weight: 600;
+}
+
+.answer-form__box {
+  padding: var(--sp3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp3);
+}
+
+.answer-form__actions .btn {
+  flex: 1 1 8rem;
+}
+
+.answer-form__muted {
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}

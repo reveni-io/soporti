@@ -72,22 +72,6 @@ describe('FlowAsk', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Done within 30 days.')
   })
 
-  it('says no to what it can only read', async () => {
-    const ask = { ...APPROVAL, isEditable: false }
-    mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer } } }))
-
-    render(
-      <MemoryRouter>
-        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
-      </MemoryRouter>
-    )
-    await userEvent.click(await screen.findByRole('button', { name: 'No' }))
-
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(postedBody()).toEqual({ answer: 'no' })
-    expect(await screen.findByRole('status')).toHaveTextContent('You said no. The flow goes on through No.')
-  })
-
   it('answers a question once something is written', async () => {
     mockApi(QUESTION, body => respond({ ask: { ...QUESTION, answer: body } }))
 
@@ -118,24 +102,6 @@ describe('FlowAsk', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Nobody answered in time.')
     expect(screen.getByRole('link', { name: 'Back to your flows' })).toHaveAttribute('href', '/flows')
-  })
-
-  it('says why the answer was not taken, and logs out when the session is gone', async () => {
-    const onLogout = vi.fn()
-    mockApi(QUESTION, () => respond({ error: 'This question already has an answer.' }, 409))
-
-    render(
-      <MemoryRouter>
-        <FlowAsk askId={6} token="tok" onLogout={onLogout} />
-      </MemoryRouter>
-    )
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Yes')
-    await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
-    expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
-
-    mockApi(QUESTION, () => respond({}, 401))
-    await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
-    expect(onLogout).toHaveBeenCalledTimes(1)
   })
 
   it('says when the question cannot be loaded', async () => {

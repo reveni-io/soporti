@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isUnauthorized, runFlow } from '../../../../services/services.js'
+import { startsFromTicket } from '../../block-catalog.js'
 import './RunNow.css'
 
 const TICKET_MAX_LENGTH = 200
@@ -8,7 +9,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
   const [ticket, setTicket] = useState('')
   const [isStarting, setIsStarting] = useState(false)
   const [error, setError] = useState(null)
-  const needsTicket = flow.graph.blocks.some(block => block.type === 'zendesk_tickets')
+  const needsTicket = startsFromTicket(flow.graph)
 
   async function handleSubmit(event) {
     event.preventDefault()

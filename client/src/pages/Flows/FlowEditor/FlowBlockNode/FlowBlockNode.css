@@ -59,3 +59,9 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+.flow-block__mark {
+  position: absolute;
+  top: calc(-1 * var(--sp3));
+  right: var(--sp3);
+}

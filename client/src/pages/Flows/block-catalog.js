@@ -113,6 +113,10 @@ export function flowRunsPath(id) {
   return ROUTES.FLOW_RUNS.replace(':flowId', id)
 }
 
+export function startsFromTicket(graph) {
+  return graph.blocks.some(block => block.type === 'zendesk_tickets')
+}
+
 export function isStartBlock(block) {
   return BLOCK_TYPES[block.type]?.kind === START_KIND
 }

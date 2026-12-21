@@ -1,14 +1,10 @@
-import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
-import { answerFlowAsk, isUnauthorized } from '../../../services/services.js'
+import AnswerForm from '../AnswerForm/AnswerForm.jsx'
 import { askHeadline, formatWhen } from '../block-catalog.js'
 import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
 import './FlowAsk.css'
 
-const AREA_ROWS = 8
-const APPROVAL = 'approval'
-const LATE = { approval: 'it counts as a No', question: 'the run stops and tells you' }
 const ANSWERED = {
   yes: 'You said yes. The flow goes on through Yes.',
   no: 'You said no. The flow goes on through No.',
@@ -42,97 +38,19 @@ export default function FlowAsk({ askId, token, onLogout }) {
 }
 
 function AskBody({ ask, token, onLogout, onAnswered }) {
-  if (!ask.answer) return <AnswerForm ask={ask} token={token} onLogout={onLogout} onAnswered={onAnswered} />
+  if (!ask.answer) {
+    return (
+      <section className="flow-ask__card" aria-label="Your answer">
+        <AnswerForm ask={ask} token={token} onLogout={onLogout} onAnswered={onAnswered} />
+      </section>
+    )
+  }
 
   return (
     <section className="flow-ask__card flow-ask__card--done" role="status">
       <p>{describeAnswer(ask.answer)}</p>
       {ask.answer.text && <p className="flow-ask__box">{ask.answer.text}</p>}
       <Link to={ROUTES.FLOWS}>Back to your flows</Link>
-    </section>
-  )
-}
-
-function AnswerForm({ ask, token, onLogout, onAnswered }) {
-  const isApproval = ask.kind === APPROVAL
-  const canWrite = !isApproval || ask.isEditable
-  const [text, setText] = useState(isApproval ? ask.text : '')
-  const [isSending, setIsSending] = useState(false)
-  const [error, setError] = useState(null)
-  const textId = useId()
-
-  async function handleAnswer(answer) {
-    setIsSending(true)
-
-    try {
-      const { ask: answered } = await answerFlowAsk(token, ask.id, canWrite ? { ...answer, text } : answer)
-
-      onAnswered(answered)
-    } catch (err) {
-      if (isUnauthorized(err)) {
-        onLogout?.()
-        return
-      }
-      setError(err.message)
-      setIsSending(false)
-    }
-  }
-
-  return (
-    <section className="flow-ask__card" aria-label="Your answer">
-      {canWrite && (
-        <label className="flow-ask__label" htmlFor={textId}>
-          {isApproval ? 'What goes on. You can change it.' : 'Your answer'}
-        </label>
-      )}
-      {canWrite && (
-        <textarea
-          id={textId}
-          className="textarea"
-          rows={AREA_ROWS}
-          value={text}
-          onChange={event => setText(event.target.value)}
-        />
-      )}
-      {!canWrite && <p className="flow-ask__box">{ask.text}</p>}
-      <div className="flow-ask__actions">
-        {isApproval && (
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={isSending}
-            onClick={() => handleAnswer({ answer: 'yes' })}
-          >
-            Yes, go on
-          </button>
-        )}
-        {isApproval && (
-          <button
-            type="button"
-            className="btn btn--secondary"
-            disabled={isSending}
-            onClick={() => handleAnswer({ answer: 'no' })}
-          >
-            No
-          </button>
-        )}
-        {!isApproval && (
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={isSending || !text.trim()}
-            onClick={() => handleAnswer({})}
-          >
-            Answer and go on
-          </button>
-        )}
-      </div>
-      {ask.expiresAt && (
-        <p className="flow-ask__muted">
-          With no answer by {formatWhen(ask.expiresAt)}, {LATE[ask.kind]}.
-        </p>
-      )}
-      {error && <p className="alert alert--error">{error}</p>}
     </section>
   )
 }

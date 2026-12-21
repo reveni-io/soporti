@@ -54,3 +54,8 @@
     border-left: none;
   }
 }
+
+.block-inspector__heading {
+  font-size: var(--fs-lg);
+  text-wrap: pretty;
+}

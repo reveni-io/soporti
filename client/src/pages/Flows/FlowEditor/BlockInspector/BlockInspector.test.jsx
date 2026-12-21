@@ -73,4 +73,27 @@ describe('BlockInspector', () => {
     expect(screen.queryByRole('region', { name: 'It can go back' })).toBeNull()
     expect(onRemove).toHaveBeenCalledWith('e')
   })
+
+  it('shows what the block gave in the last test', () => {
+    render(<BlockInspector block={NOTE} graph={GRAPH} test={{ ask: null, note: 'Not sent, this is a test.' }} />)
+
+    expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('Not sent, this is a test.')
+  })
+
+  it('answers what the test waits for, or stops the test', async () => {
+    const onAnswered = vi.fn()
+    const onStop = vi.fn()
+    const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
+
+    render(<BlockInspector block={NOTE} graph={GRAPH} test={{ ask, note: null, onAnswered, onStop }} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
+
+    expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
+    expect(onAnswered).toHaveBeenCalledWith(ask)
+    expect(onStop).toHaveBeenCalledTimes(1)
+  })
 })

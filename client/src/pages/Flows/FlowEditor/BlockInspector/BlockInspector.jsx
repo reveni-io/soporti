@@ -1,5 +1,6 @@
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
+import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
+import { askHeadline, BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
 import { dataFor, fieldsOf } from '../block-fields.js'
 import { countTimes, portsOf } from '../flow-graph.js'
@@ -25,7 +26,10 @@ export default function BlockInspector({
   onRemove,
   onRemoveLine,
   onSetTries,
+  test,
 }) {
+  if (test?.ask) return <TestAsk test={test} token={token} onLogout={onLogout} />
+
   if (!block) {
     return (
       <aside className="block-inspector" aria-label="Block">
@@ -66,12 +70,40 @@ export default function BlockInspector({
         />
       ))}
       <BlockLines block={block} graph={graph} onRemoveLine={onRemoveLine} onSetTries={onSetTries} />
+      {test?.note && (
+        <section className="block-inspector__section" aria-label="Last test">
+          <span className="block-field__label">Last test</span>
+          <pre className="flow-values">{test.note}</pre>
+        </section>
+      )}
       <button
         type="button"
         className="btn btn--danger btn--sm block-inspector__remove"
         onClick={() => onRemove(block.id)}
       >
         Delete block
+      </button>
+    </aside>
+  )
+}
+
+function TestAsk({ test, token, onLogout }) {
+  return (
+    <aside className="block-inspector" aria-label="Waiting for you">
+      <div>
+        <p className="block-inspector__muted">Waiting for you</p>
+        <h2 className="block-inspector__heading">{askHeadline(test.ask)}</h2>
+      </div>
+      <AnswerForm
+        key={test.ask.id}
+        ask={{ ...test.ask, expiresAt: null }}
+        token={token}
+        onLogout={onLogout}
+        onAnswered={test.onAnswered}
+      />
+      <p className="block-field__help">In a real run, whoever answers gets a Slack message and a notification.</p>
+      <button type="button" className="btn btn--secondary btn--sm" onClick={test.onStop}>
+        Stop the test
       </button>
     </aside>
   )

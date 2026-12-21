@@ -12,13 +12,22 @@ const NODE_TYPES = { block: FlowBlockNode }
 const FIT_VIEW_OPTIONS = { padding: 0.2 }
 const ADD_ICON_SIZE = 16
 
-export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onAdd }) {
+function isLit(edge, marks) {
+  return Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`))
+}
+
+export default function FlowCanvas({ nodes, edges, marks, onNodesChange, onEdgesChange, onConnect, onAdd, children }) {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false)
   const lines = edges.map(edge => edge.data.line)
   const shownNodes = nodes.map(node => ({
     ...node,
-    data: { ...node.data, ports: portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) }) },
+    data: {
+      ...node.data,
+      ports: portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) }),
+      mark: marks?.blocks[node.id] ?? null,
+    },
   }))
+  const shownEdges = edges.map(edge => ({ ...edge, animated: isLit(edge, marks) }))
 
   function handleAdd(type) {
     onAdd(type)
@@ -33,7 +42,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     <section className="flow-canvas" aria-label="Canvas">
       <ReactFlow
         nodes={shownNodes}
-        edges={edges}
+        edges={shownEdges}
         nodeTypes={NODE_TYPES}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
@@ -62,6 +71,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
           onClose={() => setIsPaletteOpen(false)}
         />
       )}
+      {children}
     </section>
   )
 }

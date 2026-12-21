@@ -130,16 +130,6 @@
   background: var(--bg-surface);
 }
 
-.flow-runs__box {
-  padding: var(--sp3);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 960px) {
   .flow-runs {
     height: auto;

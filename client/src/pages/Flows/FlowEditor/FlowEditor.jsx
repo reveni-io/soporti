@@ -4,12 +4,16 @@ import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../services/services.js'
+import { startsFromTicket } from '../block-catalog.js'
 import BlockInspector from './BlockInspector/BlockInspector.jsx'
 import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../FlowHeader/FlowHeader.jsx'
+import TestBar from './TestBar/TestBar.jsx'
 import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, withTries } from './flow-graph.js'
+import { describeTestStep, lastStepOf, markTest } from './flow-test.js'
 import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useFlowSave } from './hooks/useFlowSave/useFlowSave.js'
+import { useFlowTest } from './hooks/useFlowTest/useFlowTest.js'
 import './FlowEditor.css'
 
 const NAME_MAX_LENGTH = 80
@@ -50,6 +54,8 @@ function FlowWorkbench({ flow, token, onLogout }) {
     onSaved: saved => setEnabled(saved.enabled),
     onLogout,
   })
+  const testing = useFlowTest({ token, flowId: flow.id, onLogout })
+  const lastStep = selected ? lastStepOf(testing.test, selected.id) : null
 
   async function tryAction(action) {
     try {
@@ -144,9 +150,18 @@ function FlowWorkbench({ flow, token, onLogout }) {
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          marks={markTest(testing.test)}
           onConnect={handleConnect}
           onAdd={handleAdd}
-        />
+        >
+          <TestBar
+            needsTicket={startsFromTicket(graph)}
+            test={testing.test}
+            isBusy={testing.isBusy}
+            error={testing.error}
+            onStart={testing.start}
+          />
+        </FlowCanvas>
         <BlockInspector
           block={selected}
           graph={graph}
@@ -156,6 +171,12 @@ function FlowWorkbench({ flow, token, onLogout }) {
           onRemove={handleRemoveBlock}
           onRemoveLine={handleRemoveLine}
           onSetTries={handleSetTries}
+          test={{
+            ask: testing.test?.ask ?? null,
+            note: lastStep ? describeTestStep(lastStep, selected) : null,
+            onAnswered: testing.markAnswered,
+            onStop: testing.stop,
+          }}
         />
       </div>
     </div>

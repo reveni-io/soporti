@@ -38,4 +38,17 @@ describe('FlowBlockNode', () => {
     expect(screen.getByTestId('source-out')).toBeEmptyDOMElement()
     expect(container.firstChild).toHaveClass('flow-block--selected')
   })
+
+  it('shows how the block did in the last test', () => {
+    const block = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'urgent' }
+
+    const { rerender } = render(<FlowBlockNode data={{ block, ports: [], mark: 'done' }} selected={false} />)
+    expect(screen.getByText('Done')).toBeInTheDocument()
+
+    rerender(<FlowBlockNode data={{ block, ports: [], mark: 'failed' }} selected={false} />)
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+
+    rerender(<FlowBlockNode data={{ block, ports: [], mark: null }} selected={false} />)
+    expect(screen.queryByText('Failed')).toBeNull()
+  })
 })
