@@ -1,15 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn() }))
+vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
-vi.mock('./run.js', () => ({ resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
+vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem } = await import('../db/flow-items.js')
+const { answerLateFlowAsks } = await import('../db/flow-asks.js')
 const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
 const { isConfigured } = await import('../llm/model.js')
-const { resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
+const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
 
@@ -38,6 +40,17 @@ describe('runFlowPollOnce', () => {
     readItem.mockImplementation(async (_userId, item) => ({ id: item.ref }))
     findTriggerSource.mockReturnValue({ findItems: findItems, readItem: readItem })
     startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: Promise.resolve() })
+    answerLateFlowAsks.mockResolvedValue([])
+  })
+
+  it('goes on with the runs whose questions got no answer in time', async () => {
+    answerLateFlowAsks.mockResolvedValue([11, 12])
+
+    await runFlowPollOnce()
+
+    expect(answerLateFlowAsks).toHaveBeenCalledWith(expect.any(Date))
+    expect(continueFlowRun).toHaveBeenCalledTimes(2)
+    expect(continueFlowRun.mock.calls).toEqual([[11], [12]])
   })
 
   it('runs the flow once on each new ticket and then moves on what it has checked', async () => {

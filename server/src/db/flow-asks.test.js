@@ -35,7 +35,8 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { createFlowAsks, takeFlowAnswers } = await import('./flow-asks.js')
+const { createFlowAsks, listOpenFlowAsks, getFlowAsk, answerFlowAsk, answerLateFlowAsks, takeFlowAnswers } =
+  await import('./flow-asks.js')
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
@@ -50,6 +51,43 @@ describe('createFlowAsks', () => {
 
     expect(await createFlowAsks([{ runId: 11, interruptId: 'i1' }])).toEqual([ASK])
     expect(calls[0].steps.values).toEqual([{ runId: 11, interruptId: 'i1' }])
+  })
+})
+
+describe('listOpenFlowAsks', () => {
+  it('returns the open asks of the user with the name of their flow', async () => {
+    queue = [[{ ...ASK, flowName: 'Urgent tickets' }]]
+
+    expect(await listOpenFlowAsks(9)).toEqual([{ ...ASK, flowName: 'Urgent tickets' }])
+  })
+})
+
+describe('getFlowAsk', () => {
+  it('returns the ask, or null when it is not for this user', async () => {
+    queue = [[ASK], []]
+
+    expect(await getFlowAsk(21, 9)).toEqual(ASK)
+    expect(await getFlowAsk(21, 8)).toBeNull()
+  })
+})
+
+describe('answerFlowAsk', () => {
+  it('stores the answer once', async () => {
+    queue = [[{ ...ASK, answer: { port: 'yes' } }], []]
+
+    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({ ...ASK, answer: { port: 'yes' } })
+    expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
+    expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
+  })
+})
+
+describe('answerLateFlowAsks', () => {
+  it('answers the asks past their time and returns each run once', async () => {
+    const now = new Date('2026-12-21T09:00:00Z')
+    queue = [[{ runId: 11 }, { runId: 11 }, { runId: 12 }]]
+
+    expect(await answerLateFlowAsks(now)).toEqual([11, 12])
+    expect(calls[0].steps.set).toEqual({ answer: { late: true }, answeredAt: now })
   })
 })
 

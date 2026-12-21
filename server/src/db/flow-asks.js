@@ -1,6 +1,9 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
+import { FLOW_RUN_WAITING } from '../constants.js'
 import { getDb } from './index.js'
-import { flowAsks } from './schema.js'
+import { flowAsks, flowRuns, flows } from './schema.js'
+
+const LATE_ANSWER = { late: true }
 
 const askColumns = {
   id: flowAsks.id,
@@ -17,8 +20,50 @@ const askColumns = {
   createdAt: flowAsks.createdAt,
 }
 
+function selectAsks() {
+  return getDb()
+    .select({ ...askColumns, flowName: flows.name })
+    .from(flowAsks)
+    .innerJoin(flowRuns, eq(flowRuns.id, flowAsks.runId))
+    .innerJoin(flows, eq(flows.id, flowRuns.flowId))
+}
+
 export async function createFlowAsks(asks) {
   return getDb().insert(flowAsks).values(asks).onConflictDoNothing().returning(askColumns)
+}
+
+export async function listOpenFlowAsks(userId) {
+  return selectAsks()
+    .where(and(eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), eq(flowRuns.status, FLOW_RUN_WAITING)))
+    .orderBy(desc(flowAsks.createdAt), desc(flowAsks.id))
+}
+
+export async function getFlowAsk(id, userId) {
+  const [row] = await selectAsks()
+    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId)))
+    .limit(1)
+
+  return row ?? null
+}
+
+export async function answerFlowAsk(id, userId, answer) {
+  const [row] = await getDb()
+    .update(flowAsks)
+    .set({ answer, answeredAt: new Date() })
+    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt)))
+    .returning(askColumns)
+
+  return row ?? null
+}
+
+export async function answerLateFlowAsks(now) {
+  const rows = await getDb()
+    .update(flowAsks)
+    .set({ answer: LATE_ANSWER, answeredAt: now })
+    .where(and(lt(flowAsks.expiresAt, now), isNull(flowAsks.answeredAt)))
+    .returning({ runId: flowAsks.runId })
+
+  return [...new Set(rows.map(row => row.runId))]
 }
 
 export async function takeFlowAnswers(runId) {

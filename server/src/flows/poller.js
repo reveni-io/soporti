@@ -1,8 +1,9 @@
+import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem } from '../db/flow-items.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
 import { isConfigured } from '../llm/model.js'
 import { isStart } from './graph.js'
-import { resumeInterruptedFlowRuns, startFlowRun } from './run.js'
+import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
@@ -47,8 +48,16 @@ async function pollFlowOnce(flow) {
   }
 }
 
+async function continueLateRuns() {
+  const runIds = await answerLateFlowAsks(new Date())
+
+  for (const runId of runIds) await continueFlowRun(runId)
+}
+
 export async function runFlowPollOnce() {
   if (!(await isConfigured())) return
+
+  await continueLateRuns()
 
   const flows = await listEnabledFlows()
 
