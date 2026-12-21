@@ -5,11 +5,15 @@ import { askBot } from '../bots/bot-requests.js'
 import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { createDraft, sendEmail } from '../gmail/client.js'
+import { addComment, createStory, getMyMember } from '../shortcut/client.js'
+import { areShortcutWritesEnabled } from '../shortcut/settings.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
 import { FLOW_AGAIN_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
 import { findDraftingAgent } from './graph.js'
 import { fillReferences } from './references.js'
+
+const STORY_ID_RE = /(?:^|story\/|sc-)(\d+)/i
 
 const COMPARISONS = {
   is: (actual, expected) => actual === expected,
@@ -91,6 +95,44 @@ async function replyByEmail(block, run) {
     block.values.how === 'send' ? await sendEmail(run.userId, reply) : await createDraft(run.userId, reply)
 
   return { values: { link: written.url }, port: 'out' }
+}
+
+function readStoryId(text) {
+  const match = STORY_ID_RE.exec(text.trim())
+
+  if (!match) throw new Error(`"${text}" is not a Shortcut story: write its number, like 12345.`)
+
+  return Number(match[1])
+}
+
+async function commentOnStory(block, run, authorId) {
+  const storyId = readStoryId(run.fill(block.values.story))
+  const comment = await addComment({ storyId, text: run.fill(block.values.text), authorId })
+
+  return { values: { id: String(storyId), link: comment.app_url ?? '' }, port: 'out' }
+}
+
+async function fileStory(block, run, requestedById) {
+  const [name, ...description] = run.fill(block.values.text).trim().split('\n')
+  const story = await createStory({
+    name,
+    description: description.join('\n').trim(),
+    storyType: block.values.how,
+    teamId: block.values.team.id,
+    requestedById,
+  })
+
+  return { values: { id: String(story.id), link: story.app_url ?? '' }, port: 'out' }
+}
+
+async function writeInShortcut(block, run) {
+  if (!(await areShortcutWritesEnabled()))
+    throw new Error('Writing in Shortcut is off. An admin can turn it on in /admin.')
+
+  const { member } = await getMyMember(run.userId)
+  const write = block.values.how === 'comment' ? commentOnStory : fileStory
+
+  return write(block, run, member?.id ?? null)
 }
 
 function unlessTesting(send) {
@@ -177,6 +219,7 @@ const EXECUTORS = {
   wait: waitAWhile,
   slack_message: unlessTesting(postSlackMessage),
   zendesk_note: unlessTesting(postZendeskNote),
+  shortcut_story: unlessTesting(writeInShortcut),
   gmail_reply: unlessTesting(replyByEmail),
 }
 

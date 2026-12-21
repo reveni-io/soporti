@@ -118,6 +118,30 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledWith({ bot: { id: '4', title: 'Ops' } })
   })
 
+  it('picks the Shortcut team of a new story, and asks for the story only to comment on one', async () => {
+    const onChange = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ teams: [{ id: 'team-1', name: 'Support' }] }))
+
+    const { rerender } = render(
+      <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} token="tok" onChange={onChange} />
+    )
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/shortcut\/teams$/)
+    expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
+    expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()
+
+    rerender(
+      <BlockField
+        field={fieldOf('shortcut_story', 'story')}
+        values={{ how: 'comment' }}
+        data={[]}
+        onChange={onChange}
+      />
+    )
+    expect(screen.getByRole('textbox', { name: 'Story' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
+  })
+
   it('says why the views or the sources cannot be loaded', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
 

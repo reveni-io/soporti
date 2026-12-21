@@ -102,6 +102,15 @@ export const BLOCK_TYPES = {
     ports: ['out'],
     ref: 'note',
   },
+  shortcut_story: {
+    kind: 'do',
+    name: 'Shortcut story',
+    hint: 'Files a story or comments on one, in your name',
+    icon: 'shortcut',
+    brand: true,
+    ports: ['out'],
+    ref: 'story',
+  },
   gmail_reply: {
     kind: 'do',
     name: 'Gmail reply',

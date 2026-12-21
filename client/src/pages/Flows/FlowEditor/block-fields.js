@@ -28,6 +28,12 @@ const OPERATOR_OPTIONS = [
   { value: 'is_not', name: 'is not' },
   { value: 'contains', name: 'contains' },
 ]
+const SHORTCUT_OPTIONS = [
+  { value: 'bug', name: 'New bug' },
+  { value: 'feature', name: 'New feature' },
+  { value: 'comment', name: 'Comment on a story' },
+]
+const DAY_REPEATS = new Set(['weekly', 'monthly'])
 const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
@@ -69,7 +75,7 @@ const BLOCK_FIELDS = {
   ],
   schedule: [
     { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS },
-    { key: 'day', label: 'Day', kind: 'day' },
+    { key: 'day', label: 'Day', kind: 'day', shown: values => DAY_REPEATS.has(values.repeats) },
     { key: 'at', label: 'At', kind: 'time' },
     { key: 'timezone', label: 'Time zone', kind: 'text', help: 'Like Europe/Madrid.' },
   ],
@@ -103,6 +109,23 @@ const BLOCK_FIELDS = {
     { key: 'text', label: 'Message', kind: 'area' },
   ],
   zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
+  shortcut_story: [
+    { key: 'how', label: 'What to do', kind: 'pick', options: SHORTCUT_OPTIONS },
+    { key: 'team', label: 'Team', kind: 'team', shown: values => values.how !== 'comment' },
+    {
+      key: 'story',
+      label: 'Story',
+      kind: 'text',
+      help: 'Its number or link, or a field like @triage.story.',
+      shown: values => values.how === 'comment',
+    },
+    {
+      key: 'text',
+      label: 'Text',
+      kind: 'area',
+      help: 'For a new story, the first line is its title and the rest its description.',
+    },
+  ],
   gmail_reply: [
     {
       key: 'how',
@@ -127,6 +150,7 @@ const GIVES = {
   wait: () => [],
   slack_message: () => ['link'],
   zendesk_note: () => ['link'],
+  shortcut_story: () => ['id', 'link'],
   gmail_reply: () => ['link'],
 }
 

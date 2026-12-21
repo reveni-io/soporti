@@ -41,7 +41,7 @@ describe('parseBlockValues', () => {
     [AGENT, { outputs: ['summary', 'summary'] }, '"Gives back" in "Triage" cannot repeat a name.'],
     [CONDITION, { field: 'triage.urgency' }, '"Look at" in "Is it urgent?" must look like @block.field.'],
     [CONDITION, { operator: 'equals' }, '"Check" in "Is it urgent?" must be one of: is, is_not, contains.'],
-    [TICKETS, { view: { id: 'inbox' } }, '"View" in "New tickets" needs the numeric id of a Zendesk view.'],
+    [TICKETS, { view: { id: 'inbox' } }, '"View" in "New tickets" needs the id of a Zendesk view.'],
   ])('rejects an invalid value (%#)', (block, values, message) => {
     expect(parseBlockValues(block, values).error).toContain(message)
   })
@@ -102,6 +102,22 @@ describe('findMissingValue', () => {
     const block = { ...AGENT, values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }
 
     expect(findMissingValue(block)).toBe('Fill in "Gives back" in "Triage".')
+  })
+
+  it('asks for the team of a new story, and for the story of a comment', () => {
+    const story = { type: 'shortcut_story', title: 'File it' }
+    const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
+
+    expect(findMissingValue({ ...story, values: { how: 'bug', team: null, story: '', text: 'Broken' } })).toBe(
+      'Fill in "Team" in "File it".'
+    )
+    expect(findMissingValue({ ...story, values: { how: 'comment', team: null, story: '', text: 'More' } })).toBe(
+      'Fill in "Story" in "File it".'
+    )
+    expect(findMissingValue({ ...story, values: { how: 'feature', team, story: '', text: 'Idea' } })).toBeNull()
+    expect(parseBlockValues(story, { team: { id: '12' } })).toEqual({
+      error: '"Team" in "File it" needs the id of a Shortcut team.',
+    })
   })
 
   it('returns null when every required field has a value', () => {

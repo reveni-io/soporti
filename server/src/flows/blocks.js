@@ -14,7 +14,8 @@ import { isValidTimezone } from '../schedules/next-run.js'
 export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
 
 const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
-const PICKED_ID_RE = /^\d{1,20}$/
+const NUMERIC_ID_RE = /^\d{1,20}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const LAST_WEEKDAY = 6
 const DEFAULT_DAY = 1
@@ -24,6 +25,8 @@ const MAX_OUTPUTS = 3
 const ZENDESK_MODES = ['ticket', 'message']
 const GMAIL_MODES = ['thread', 'message']
 const GMAIL_ACTIONS = ['draft', 'send']
+const SHORTCUT_ACTIONS = ['bug', 'feature', 'comment']
+const SHORTCUT_COMMENT = 'comment'
 const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
 
 function parseText(maxLength) {
@@ -87,13 +90,13 @@ function pauseFields(textLabel) {
   }
 }
 
-function parsePicked(what) {
+function parsePicked(what, idRe = NUMERIC_ID_RE) {
   return value => {
     if (value === undefined || value === null) return { value: null }
 
     const id = String(value.id ?? '')
 
-    if (!PICKED_ID_RE.test(id)) return { error: `needs the numeric id of ${what}` }
+    if (!idRe.test(id)) return { error: `needs the id of ${what}` }
 
     const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
 
@@ -217,6 +220,24 @@ const FLOW_BLOCKS = {
       text: { label: 'Note', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
     },
   },
+  shortcut_story: {
+    kind: 'do',
+    ports: ['out'],
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
+      team: {
+        label: 'Team',
+        parse: parsePicked('a Shortcut team', UUID_RE),
+        required: values => values.how !== SHORTCUT_COMMENT,
+      },
+      story: {
+        label: 'Story',
+        parse: parseText(SHORT_TEXT_MAX_LENGTH),
+        required: values => values.how === SHORTCUT_COMMENT,
+      },
+      text: { label: 'Text', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
   gmail_reply: {
     kind: 'do',
     ports: ['out'],
@@ -230,6 +251,10 @@ const FLOW_BLOCKS = {
 
 function isEmpty(value) {
   return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+}
+
+function isRequired(field, values) {
+  return typeof field.required === 'function' ? field.required(values) : Boolean(field.required)
 }
 
 export function findBlock(type) {
@@ -259,7 +284,9 @@ export function parseBlockValues(block, values) {
 
 export function findMissingValue(block) {
   const definition = findBlock(block.type)
-  const missing = Object.entries(definition.fields).find(([key, field]) => field.required && isEmpty(block.values[key]))
+  const missing = Object.entries(definition.fields).find(([key, field]) => {
+    return isRequired(field, block.values) && isEmpty(block.values[key])
+  })
 
   if (!missing) return null
 

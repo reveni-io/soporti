@@ -19,11 +19,14 @@ import {
 } from '../google-workspace/settings.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { listViews as listZendeskViews } from '../zendesk/client.js'
+import { listTeams as listShortcutTeams } from '../shortcut/client.js'
+import { isShortcutConfigured } from '../shortcut/settings.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
 const router = Router()
 
 const ZENDESK_NOT_CONNECTED_ERROR = 'Zendesk is not connected.'
+const SHORTCUT_NOT_SET_UP_ERROR = 'Shortcut is not set up. An admin can add its token in /admin.'
 const GOOGLE_NO_REFRESH_TOKEN_ERROR = 'Google did not grant offline access. Connect Google again.'
 const GOOGLE_NO_WORKSPACE_SCOPE_ERROR = 'Google did not grant access to Gmail or Calendar. Allow at least one of them.'
 
@@ -191,6 +194,19 @@ router.get('/zendesk/views', async (req, res) => {
   } catch (err) {
     console.error('Failed to list the Zendesk views:', err)
     res.status(500).json({ error: 'Failed to load the Zendesk views.' })
+  }
+})
+
+router.get('/shortcut/teams', async (_req, res) => {
+  try {
+    if (!(await isShortcutConfigured())) return res.status(404).json({ error: SHORTCUT_NOT_SET_UP_ERROR })
+
+    const { teams } = await listShortcutTeams()
+
+    res.json({ teams })
+  } catch (err) {
+    console.error('Failed to list the Shortcut teams:', err)
+    res.status(500).json({ error: 'Failed to load the Shortcut teams.' })
   }
 })
 

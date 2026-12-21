@@ -47,6 +47,7 @@ describe('dataFor', () => {
       'slack_message',
       'zendesk_note',
       'gmail_reply',
+      'shortcut_story',
       'bot',
       'agent',
     ]
@@ -68,6 +69,8 @@ describe('dataFor', () => {
       '@slack_message.link',
       '@zendesk_note.link',
       '@gmail_reply.link',
+      '@shortcut_story.id',
+      '@shortcut_story.link',
       '@bot.answer',
     ])
   })

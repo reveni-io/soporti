@@ -375,6 +375,10 @@ export function getZendeskViews(token) {
   return request('/api/user/zendesk/views', { token, errorMessage: 'Failed to load the Zendesk views' })
 }
 
+export function getShortcutTeams(token) {
+  return request('/api/user/shortcut/teams', { token, errorMessage: 'Failed to load the Shortcut teams' })
+}
+
 export function saveZendeskWrites(token, enabled) {
   return request('/api/user/zendesk/writes', {
     method: 'PUT',

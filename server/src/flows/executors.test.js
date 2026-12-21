@@ -7,6 +7,8 @@ vi.mock('../schedules/unattended-run.js', () => ({
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
 vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ addComment: vi.fn(), createStory: vi.fn(), getMyMember: vi.fn() }))
+vi.mock('../shortcut/settings.js', () => ({ areShortcutWritesEnabled: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
@@ -16,6 +18,8 @@ const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
 const { createDraft, sendEmail } = await import('../gmail/client.js')
 const { askBot } = await import('../bots/bot-requests.js')
+const { addComment, createStory, getMyMember } = await import('../shortcut/client.js')
+const { areShortcutWritesEnabled } = await import('../shortcut/settings.js')
 const { findUserByEmail } = await import('../db/users.js')
 const { interrupt } = await import('@langchain/langgraph')
 const { createExecutor, setFlowConversationStore } = await import('./executors.js')
@@ -122,6 +126,59 @@ describe('createExecutor', () => {
       store
     )
     expect(tested.values.answer).toBe('A test does not ask the bot. Its answer goes here when the flow runs for real.')
+  })
+
+  describe('writing in Shortcut', () => {
+    const TEAM = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
+
+    beforeEach(() => {
+      areShortcutWritesEnabled.mockResolvedValue(true)
+      getMyMember.mockResolvedValue({ member: { id: 'member-7', name: 'Ana' } })
+    })
+
+    it('files a story with the first line as its title, in the name of the owner of the flow', async () => {
+      createStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
+      const block = {
+        type: 'shortcut_story',
+        values: { how: 'bug', team: TEAM, text: 'Missing items\n@triage.summary' },
+      }
+
+      const result = await createExecutor(RUN)(block, OUTPUTS)
+
+      expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812' }, port: 'out' })
+      expect(createStory).toHaveBeenCalledTimes(1)
+      expect(createStory).toHaveBeenCalledWith({
+        name: 'Missing items',
+        description: 'Two items missing.',
+        storyType: 'bug',
+        teamId: TEAM.id,
+        requestedById: 'member-7',
+      })
+      expect(getMyMember).toHaveBeenCalledWith(7)
+    })
+
+    it('comments on the story it is given, by number or link', async () => {
+      addComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
+      const block = {
+        type: 'shortcut_story',
+        values: { how: 'comment', story: 'https://app.shortcut.com/x/story/812/missing', text: '@triage.summary' },
+      }
+
+      const result = await createExecutor(RUN)(block, OUTPUTS)
+
+      expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812#c1' }, port: 'out' })
+      expect(addComment).toHaveBeenCalledTimes(1)
+      expect(addComment).toHaveBeenCalledWith({ storyId: 812, text: 'Two items missing.', authorId: 'member-7' })
+    })
+
+    it('fails with why when the story is not one, or writing in Shortcut is off', async () => {
+      const block = { type: 'shortcut_story', values: { how: 'comment', story: 'the big one', text: 'More' } }
+
+      await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('"the big one" is not a Shortcut story')
+      areShortcutWritesEnabled.mockResolvedValue(false)
+      await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Writing in Shortcut is off.')
+      expect(addComment).not.toHaveBeenCalled()
+    })
   })
 
   it('answers the email that started the flow with a draft, or sends the answer', async () => {

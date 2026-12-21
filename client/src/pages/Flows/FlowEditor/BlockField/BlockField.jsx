@@ -1,5 +1,5 @@
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import { getBots, getIntegrations, getZendeskViews } from '../../../../services/services.js'
+import { getBots, getIntegrations, getShortcutTeams, getZendeskViews } from '../../../../services/services.js'
 import { INTEGRATION_PREFIX } from '../../block-catalog.js'
 import './BlockField.css'
 
@@ -143,6 +143,11 @@ const PICKS = {
     noun: 'bot',
     list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
   },
+  team: {
+    load: getShortcutTeams,
+    noun: 'team',
+    list: config => config.teams.map(team => ({ id: team.id, title: team.name })),
+  },
 }
 
 function PickedInput({ field, value, token, onLogout, onChange }) {
@@ -240,15 +245,15 @@ const FIELD_INPUTS = {
   day: DayInput,
   view: PickedInput,
   bot: PickedInput,
+  team: PickedInput,
   sources: SourcesInput,
   outputs: OutputsInput,
 }
-const DAY_REPEATS = new Set(['weekly', 'monthly'])
 
 export default function BlockField({ field, values, data, token, onLogout, onChange }) {
   const FieldInput = FIELD_INPUTS[field.kind]
 
-  if (field.kind === 'day' && !DAY_REPEATS.has(values.repeats)) return null
+  if (field.shown && !field.shown(values)) return null
 
   function handleChange(value) {
     onChange({ ...values, [field.key]: value })
