@@ -300,6 +300,37 @@ describe('runReviewTeam', () => {
     )
   })
 
+  it('keeps the findings of a standards pass that left a document unread and reports the document', async () => {
+    const standards = {
+      documents: [{ path: 'REVIEW.md', content: 'No comments.' }],
+      notInlined: [{ path: 'ops/SKILL.md' }],
+    }
+    const options = teamOptions({ files: [file('a.js')], standards })
+    const issue = finding({ path: 'a.js', category: 'standards', title: 'Adds a comment.' })
+    respondByLens({ overview: overviewOutput(), standards: { findings: [issue], note: 'Checked REVIEW.md.' } })
+    const respond = mockRunReviewAgent.getMockImplementation()
+    mockRunReviewAgent.mockImplementation(async agentOptions => {
+      const result = await respond(agentOptions)
+      if (passOf([agentOptions]) !== 'standards') return result
+
+      return { ...result, unreadStandards: ['ops/SKILL.md'] }
+    })
+
+    const team = await runReviewTeam(options)
+
+    expect(callFor('standards').standards.notInlined).toEqual([{ path: 'ops/SKILL.md' }])
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.passes.at(-1)).toEqual({
+      lens: 'standards',
+      path: 'a.js',
+      status: 'completed',
+      wrappedUp: false,
+      note: 'Checked REVIEW.md.',
+      unreadStandards: ['ops/SKILL.md'],
+    })
+    expect(options.logger.warn).not.toHaveBeenCalled()
+  })
+
   it('requires the standards agent itself to finish reading a diff too large to inline', async () => {
     const files = [file('a.js', 2000, { patch: 'x'.repeat(120_001) }), file('b.js', 3, { patch: undefined })]
     const standards = { documents: [{ path: 'AGENTS.md', content: 'No comments.' }], notInlined: [] }
@@ -319,8 +350,15 @@ describe('runReviewTeam', () => {
 
     expect(team.reviewedPaths).toEqual(new Set(['a.js', 'b.js']))
     expect(team.passes.slice(-2)).toEqual([
-      { lens: 'standards', path: 'a.js', status: 'failed', wrappedUp: false, note: null },
-      { lens: 'standards', path: 'b.js', status: 'completed', wrappedUp: false, note: 'Looks good.' },
+      { lens: 'standards', path: 'a.js', status: 'failed', wrappedUp: false, note: null, unreadStandards: [] },
+      {
+        lens: 'standards',
+        path: 'b.js',
+        status: 'completed',
+        wrappedUp: false,
+        note: 'Looks good.',
+        unreadStandards: [],
+      },
     ])
     expect(options.logger.warn).toHaveBeenCalledTimes(1)
     expect(options.logger.warn).toHaveBeenCalledWith(expect.stringContaining('did not read the entire assigned diff'))

@@ -4,10 +4,11 @@ import { getFileText } from '../github/client.js'
 import { MAX_FILE_LINES } from '../constants.js'
 
 const SCOPED_PATTERNS = ['REVIEW.md', 'CLAUDE.md', 'AGENTS.md']
-const SCOPED_NAMES = new Set(SCOPED_PATTERNS.map(pattern => pattern.toLowerCase()))
+const CONTEXT_PATTERN = 'CONTEXT.md'
+const SCOPED_NAMES = new Set([...SCOPED_PATTERNS, CONTEXT_PATTERN].map(pattern => pattern.toLowerCase()))
 const SHARED_PATTERNS = [
   'CONTRIBUTING.md',
-  'CONTEXT.md',
+  CONTEXT_PATTERN,
   'STYLE*.md',
   'STANDARDS.md',
   'docs/adr/*.md',
@@ -101,7 +102,9 @@ async function discoverStandards(repoFullName, rootPath, logger) {
   const failedSearches = SCOPED_PATTERNS.filter((_, index) => results[index].status === 'rejected')
   const found = results.flatMap((result, patternIndex) => {
     if (result.status !== 'fulfilled') return []
-    const paths = patternIndex < SCOPED_PATTERNS.length ? result.value : result.value.slice(0, MAX_SHARED_PER_PATTERN)
+    const paths = isScoped(STANDARDS_PATTERNS[patternIndex])
+      ? result.value
+      : result.value.slice(0, MAX_SHARED_PER_PATTERN)
 
     return paths.map(path => ({ path, patternIndex }))
   })
@@ -121,8 +124,9 @@ function orderStandards(found, changedDirs) {
 function standardsTier({ path: docPath, patternIndex }, changedDirs) {
   const dir = path.posix.dirname(docPath)
 
+  if (isScoped(docPath) && !ROOT_DIRS.has(dir) && !changedDirs.has(dir)) return null
   if (patternIndex >= SCOPED_PATTERNS.length) return FIRST_SHARED_TIER + patternIndex - SCOPED_PATTERNS.length
-  if (!ROOT_DIRS.has(dir)) return changedDirs.has(dir) ? NESTED_SCOPED_TIER : null
+  if (!ROOT_DIRS.has(dir)) return NESTED_SCOPED_TIER
   if (path.posix.basename(docPath).toLowerCase() === REVIEW_FILENAME) return ROOT_REVIEW_TIER
 
   return ROOT_SCOPED_TIER

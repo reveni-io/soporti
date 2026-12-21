@@ -37,10 +37,10 @@ export async function runReviewTeam({ logger = console, ...options }) {
   }
 }
 
-function describePass({ lens, path, status, wrappedUp = false, output }) {
+function describePass({ lens, path, status, wrappedUp = false, unreadStandards = [], output }) {
   const pass = { lens, status, wrappedUp, note: output?.note ?? null }
 
-  return path ? { ...pass, path } : pass
+  return path ? { ...pass, path, unreadStandards } : pass
 }
 
 function planPasses({ files, standards, spec }) {
@@ -149,7 +149,7 @@ async function runPass(pass, scope, onAnswerStart) {
       ? buildStandardsInput({ ...scope, file: pass.file, standards: pass.standards })
       : scope
     const diff = buildDiffTools({ files, changes, rootPath, diffBaseSha, inlinedPaths: sharedContext.inlinedPaths })
-    const { output, wrappedUp } = await runReviewAgent({
+    const { output, wrappedUp, unreadStandards } = await runReviewAgent({
       name: pass.name,
       repoFullName: trigger.repoFullName,
       tools: selectPassTools(toolkit, diff.tools, pass.grants),
@@ -172,6 +172,7 @@ async function runPass(pass, scope, onAnswerStart) {
       ...identity,
       status: REVIEW_PASS_COMPLETED,
       wrappedUp,
+      unreadStandards,
       output: passOutput,
       reviewedPaths: diff.reviewedPaths,
     }

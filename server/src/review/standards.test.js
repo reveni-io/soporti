@@ -73,6 +73,22 @@ describe('standardsForFile', () => {
     expect(standardsForFile(standards, 'src/cart-v2/a.js')).toEqual({ documents: [], notInlined: [] })
     expect(standardsForFile(standards, 'src/a.js')).toEqual({ documents: [], notInlined: [] })
   })
+
+  it('applies a nested CONTEXT.md only to the files under its directory and the root one to every file', () => {
+    const standards = {
+      documents: [{ path: 'CONTEXT.md' }, { path: 'src/cart/CONTEXT.md' }],
+      notInlined: [{ path: 'src/orders/context.md' }],
+    }
+
+    expect(standardsForFile(standards, 'src/cart/total.js')).toEqual({
+      documents: [{ path: 'CONTEXT.md' }, { path: 'src/cart/CONTEXT.md' }],
+      notInlined: [],
+    })
+    expect(standardsForFile(standards, 'src/orders/a.js')).toEqual({
+      documents: [{ path: 'CONTEXT.md' }],
+      notInlined: [{ path: 'src/orders/context.md' }],
+    })
+  })
 })
 
 describe('loadStandards', () => {
@@ -154,6 +170,31 @@ describe('loadStandards', () => {
     expect(standards.documents.map(doc => doc.path)).toEqual(['AGENTS.md', 'api/AGENTS.md'])
     expect(standards.notInlined).toEqual([])
     expect(mockGetFileContentsAt.mock.calls.map(([, path]) => path)).toEqual(['AGENTS.md', 'api/AGENTS.md'])
+  })
+
+  it('loads a nested CONTEXT.md only when the PR changes files under its directory, however many others exist', async () => {
+    const unrelated = Array.from({ length: 30 }, (_, index) => `packages/p${index}/CONTEXT.md`)
+    mockFindFilePathsAt.mockImplementation(
+      findByPattern({
+        'AGENTS.md': ['AGENTS.md'],
+        'CONTEXT.md': ['CONTEXT.md', ...unrelated, 'packages/cart/CONTEXT.md'],
+        '.claude/skills/*.md': ['.claude/skills/tdd/SKILL.md'],
+      })
+    )
+
+    const standards = await loadStandards(
+      { repoFullName: 'acme-io/app', rootPath: '/tmp/wt-pr-7', files: changed('packages/cart/src/total.js') },
+      { logger: silentLogger }
+    )
+
+    expect(standards.documents.map(doc => doc.path)).toEqual([
+      'AGENTS.md',
+      'CONTEXT.md',
+      'packages/cart/CONTEXT.md',
+      '.claude/skills/tdd/SKILL.md',
+    ])
+    expect(standards.notInlined).toEqual([])
+    expect(mockGetFileContentsAt).toHaveBeenCalledTimes(4)
   })
 
   it('defers scoped rules beyond the fetch limit to their own file pass instead of losing them', async () => {

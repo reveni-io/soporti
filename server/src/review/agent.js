@@ -361,10 +361,7 @@ export async function runReviewAgent({
   let wrappedUp = false
 
   function failureReason(runResult) {
-    if (!runResult?.finalOutput) return NO_OUTPUT_ERROR
-    if (pending.size && !wrappedUp) return `The standards agent did not read all of ${[...pending.keys()].join(', ')}.`
-
-    return null
+    return runResult?.finalOutput ? null : NO_OUTPUT_ERROR
   }
 
   async function wrapUp({ context, runData }) {
@@ -407,7 +404,7 @@ export async function runReviewAgent({
     const trace = { sessionId: subject, question: `${name} on ${subject}` }
     const { result } = await trackAgentRun({ channel, subject, failureReason }, () => traceAgentRun(trace, runAgent))
 
-    return { output: result.finalOutput, wrappedUp }
+    return { output: result.finalOutput, wrappedUp, unreadStandards: [...pending.keys()] }
   } catch (err) {
     if (err instanceof MaxTurnsExceededError) throw turnLimitError(maxTurns, err)
     throw err
