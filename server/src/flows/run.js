@@ -14,10 +14,11 @@ import { createExecutor } from './executors.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 
 const ERROR_MAX_LENGTH = 500
+const TEST_ASK_WAIT_MS = 3_600_000
 
 function buildAskRow(flow, run, ask) {
   const block = flow.graph.blocks.find(candidate => candidate.id === ask.blockId)
-  const waitMs = FLOW_ASK_WAITS[block.values.wait]
+  const waitMs = run.isTest ? TEST_ASK_WAIT_MS : FLOW_ASK_WAITS[block.values.wait]
 
   return {
     runId: run.id,
@@ -36,7 +37,9 @@ async function waitForAnswers(flow, run, { steps, asks }) {
   const created = await createFlowAsks(asks.map(ask => buildAskRow(flow, run, ask)))
 
   await waitFlowRun(run.id, { steps })
-  await Promise.all(created.map(ask => notifyFlowAsk(flow, ask)))
+
+  if (!run.isTest) await Promise.all(created.map(ask => notifyFlowAsk(flow, ask)))
+
   await continueFlowRun(run.id)
 }
 
@@ -54,7 +57,7 @@ async function endRun(flow, run, { status, steps, error }) {
   await finishFlowRun(run.id, { status, steps, error })
   await forgetRunState(run.id)
 
-  if (status !== FLOW_RUN_DONE) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
+  if (status !== FLOW_RUN_DONE && !run.isTest) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
 }
 
 export async function forgetFlowRuns(runIds) {
@@ -63,7 +66,7 @@ export async function forgetFlowRuns(runIds) {
 
 async function runGraph(flow, run, answers) {
   const refs = flow.graph.blocks.map(block => block.ref)
-  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs })
+  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs, isTest: run.isTest })
   const checkpointer = await getFlowCheckpointer()
   const threadId = threadOf(run.id)
   const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers })
@@ -84,8 +87,8 @@ async function advanceRun(flow, run, answers) {
   }
 }
 
-export async function startFlowRun(flow, { userId, trigger }) {
-  const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger })
+export async function startFlowRun(flow, { userId, trigger, isTest = false }) {
+  const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, isTest })
   const finished = advanceRun({ ...flow, userId }, run).catch(err => {
     console.error(`[flows] Failed to store run ${run.id}:`, err)
   })

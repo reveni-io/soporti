@@ -59,8 +59,16 @@ async function postZendeskNote(block, run) {
   return { values: { link: note.url }, port: 'out' }
 }
 
+function unlessTesting(send) {
+  return function sendOrShow(block, run) {
+    if (!run.isTest) return send(block, run)
+
+    return { values: { text: run.fill(block.values.text) }, port: 'out' }
+  }
+}
+
 async function findWhoAnswers(block, run) {
-  if (!block.values.who) return run.userId
+  if (run.isTest || !block.values.who) return run.userId
 
   const user = await findUserByEmail(block.values.who)
 
@@ -112,14 +120,14 @@ const EXECUTORS = {
   condition: checkCondition,
   approval: askForYes,
   question: askQuestion,
-  slack_message: postSlackMessage,
-  zendesk_note: postZendeskNote,
+  slack_message: unlessTesting(postSlackMessage),
+  zendesk_note: unlessTesting(postZendeskNote),
 }
 
-export function createExecutor({ userId, trigger, refs }) {
+export function createExecutor({ userId, trigger, refs, isTest }) {
   return function execute(block, outputs) {
     const fill = text => fillReferences(text, { refs, outputs })
 
-    return EXECUTORS[block.type](block, { userId, trigger, fill, refs, outputs })
+    return EXECUTORS[block.type](block, { userId, trigger, fill, refs, outputs, isTest })
   }
 }

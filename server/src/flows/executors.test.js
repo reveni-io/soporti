@@ -92,10 +92,34 @@ describe('createExecutor', () => {
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
   })
 
+  it('shows what it would send in a test, without sending it', async () => {
+    const execute = createExecutor({ ...RUN, isTest: true })
+
+    const slack = await execute(
+      { type: 'slack_message', values: { channel: 'C1', text: 'New: @triage.summary' } },
+      OUTPUTS
+    )
+    const note = await execute({ type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }, OUTPUTS)
+
+    expect(slack).toEqual({ values: { text: 'New: Two items missing.' }, port: 'out' })
+    expect(note).toEqual({ values: { text: 'Triage: Two items missing.' }, port: 'out' })
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(postInternalNote).not.toHaveBeenCalled()
+  })
+
   describe('asking someone', () => {
     function ask(type, values) {
       return { id: 'q', type, title: 'You say yes', values: { who: '', wait: 'day', ...values } }
     }
+
+    it('asks whoever runs a test, not who the block names', async () => {
+      interrupt.mockReturnValue({ port: 'yes' })
+
+      await createExecutor({ ...RUN, isTest: true })(ask('approval', { who: 'lead@example.com', text: 'Go?' }), OUTPUTS)
+
+      expect(findUserByEmail).not.toHaveBeenCalled()
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Go?', isEditable: false })
+    })
 
     it('lets the owner edit the field the approval shows and passes the edit on', async () => {
       interrupt.mockReturnValue({ port: 'yes', text: 'Two items are missing, sorry.' })

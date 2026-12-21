@@ -1,5 +1,7 @@
 import { Router } from 'express'
-import { listFlowRuns, listWaitingFlowRunIds } from '../db/flow-runs.js'
+import { FLOW_RUN_WAITING } from '../constants.js'
+import { findOpenFlowAsk } from '../db/flow-asks.js'
+import { getFlowTest, listFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
@@ -9,6 +11,8 @@ import { refuseWhileImpersonating } from '../middleware/auth.js'
 const ID_RE = /^\d{1,9}$/
 const NAME_MAX_LENGTH = 80
 const TICKET_MAX_LENGTH = 200
+const SAMPLE_FIELDS = ['subject', 'customer', 'body']
+const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
 
 function parseFlowInput(body) {
@@ -37,6 +41,24 @@ function parseTicketReference(body) {
   if (ticket.length > TICKET_MAX_LENGTH) return { error: 'That Zendesk ticket reference is too long.' }
 
   return { value: ticket }
+}
+
+function readSampleField(sample, field) {
+  return typeof sample?.[field] === 'string' ? sample[field].trim() : ''
+}
+
+function parseSample(body) {
+  const sample = Object.fromEntries(SAMPLE_FIELDS.map(field => [field, readSampleField(body?.sample, field)]))
+
+  if (Object.values(sample).some(value => value.length > SAMPLE_MAX_LENGTH)) {
+    return { error: `Each field of the sample can be up to ${SAMPLE_MAX_LENGTH} characters.` }
+  }
+
+  return { value: sample }
+}
+
+async function stopTests(flowId, userId) {
+  await forgetFlowRuns(await stopWaitingFlowTests(flowId, userId))
 }
 
 async function readManualTrigger(source, userId, ticket) {
@@ -180,6 +202,61 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
   } catch (err) {
     console.error('Failed to start a flow run:', err)
     res.status(500).json({ error: 'Failed to run the flow.' })
+  }
+})
+
+router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: sample } = parseSample(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { flow, refusal } = await findFlow(req, { mustRun: true })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    const source = findTriggerSource(flow.graph)
+
+    if (source.needsTicket && !Object.values(sample).some(Boolean)) {
+      return res.status(400).json({ error: 'Write a sample ticket to test the flow with.' })
+    }
+
+    await stopTests(req.flowId, req.user.id)
+
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: source.readSample(sample), isTest: true })
+
+    res.status(202).json({ run })
+  } catch (err) {
+    console.error('Failed to start a flow test:', err)
+    res.status(500).json({ error: 'Failed to test the flow.' })
+  }
+})
+
+router.get('/:id/tests/:runId', async (req, res) => {
+  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid test ID.' })
+
+  try {
+    const run = await getFlowTest(Number(req.params.runId), { flowId: req.flowId, userId: req.user.id })
+
+    if (!run) return res.status(404).json({ error: 'Test not found.' })
+
+    const ask = run.status === FLOW_RUN_WAITING ? await findOpenFlowAsk(run.id) : null
+
+    res.json({ run, ask })
+  } catch (err) {
+    console.error('Failed to read a flow test:', err)
+    res.status(500).json({ error: 'Failed to read the test.' })
+  }
+})
+
+router.delete('/:id/tests', refuseWhileImpersonating, async (req, res) => {
+  try {
+    await stopTests(req.flowId, req.user.id)
+
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('Failed to stop the tests of a flow:', err)
+    res.status(500).json({ error: 'Failed to stop the test.' })
   }
 })
 

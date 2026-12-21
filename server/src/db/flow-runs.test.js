@@ -43,6 +43,8 @@ const {
   claimAnsweredFlowRun,
   listInterruptedFlowRuns,
   listWaitingFlowRunIds,
+  getFlowTest,
+  stopWaitingFlowTests,
 } = await import('./flow-runs.js')
 
 const TRIGGER = { id: '48213' }
@@ -58,7 +60,15 @@ describe('createFlowRun', () => {
     queue = [[ROW]]
 
     expect(await createFlowRun(3, { status: 'running', trigger: TRIGGER })).toEqual(ROW)
-    expect(calls[0].steps.values).toEqual({ flowId: 3, status: 'running', trigger: TRIGGER })
+    expect(calls[0].steps.values).toEqual({ flowId: 3, status: 'running', trigger: TRIGGER, isTest: false })
+  })
+
+  it('marks a test run', async () => {
+    queue = [[ROW]]
+
+    await createFlowRun(3, { status: 'running', trigger: TRIGGER, isTest: true })
+
+    expect(calls[0].steps.values).toEqual({ flowId: 3, status: 'running', trigger: TRIGGER, isTest: true })
   })
 })
 
@@ -115,5 +125,27 @@ describe('listWaitingFlowRunIds', () => {
     queue = [[{ id: 11 }, { id: 12 }]]
 
     expect(await listWaitingFlowRunIds(3, 1)).toEqual([11, 12])
+  })
+})
+
+describe('getFlowTest', () => {
+  it('returns the test run of the flow, or null when there is none', async () => {
+    queue = [[{ ...ROW, isTest: true }], []]
+
+    expect(await getFlowTest(11, { flowId: 3, userId: 1 })).toEqual({ ...ROW, isTest: true })
+    expect(await getFlowTest(12, { flowId: 3, userId: 1 })).toBeNull()
+  })
+})
+
+describe('stopWaitingFlowTests', () => {
+  it('stops the tests of the flow waiting for an answer and returns their ids', async () => {
+    queue = [[{ id: 11 }]]
+
+    expect(await stopWaitingFlowTests(3, 1)).toEqual([11])
+    expect(calls[1].steps.set).toEqual({
+      status: 'stopped',
+      error: 'You stopped the test.',
+      finishedAt: expect.any(Date),
+    })
   })
 })

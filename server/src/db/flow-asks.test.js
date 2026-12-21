@@ -35,8 +35,15 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { createFlowAsks, listOpenFlowAsks, getFlowAsk, answerFlowAsk, answerLateFlowAsks, takeFlowAnswers } =
-  await import('./flow-asks.js')
+const {
+  createFlowAsks,
+  listOpenFlowAsks,
+  findOpenFlowAsk,
+  getFlowAsk,
+  answerFlowAsk,
+  answerLateFlowAsks,
+  takeFlowAnswers,
+} = await import('./flow-asks.js')
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
@@ -59,6 +66,15 @@ describe('listOpenFlowAsks', () => {
     queue = [[{ ...ASK, flowName: 'Urgent tickets' }]]
 
     expect(await listOpenFlowAsks(9)).toEqual([{ ...ASK, flowName: 'Urgent tickets' }])
+  })
+})
+
+describe('findOpenFlowAsk', () => {
+  it('returns the unanswered ask of the run, or null when there is none', async () => {
+    queue = [[ASK], []]
+
+    expect(await findOpenFlowAsk(11)).toEqual(ASK)
+    expect(await findOpenFlowAsk(12)).toBeNull()
   })
 })
 

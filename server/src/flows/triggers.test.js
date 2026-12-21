@@ -24,6 +24,13 @@ describe('findTriggerSource', () => {
     expect(await source.readItem(7, { key: 'ticket:48213', ref: '48213' })).toEqual({ id: '48213' })
     expect(await source.readManual(7, '48217')).toEqual({ id: '48217' })
     expect(readTicketTrigger).toHaveBeenCalledTimes(2)
+    expect(source.readSample({ subject: 'Damaged', customer: 'Alex', body: 'It broke.' })).toEqual({
+      id: '',
+      url: '',
+      subject: 'Damaged',
+      customer: 'Alex',
+      body: 'It broke.',
+    })
   })
 
   it('gives a scheduled flow the time it is due, and now when run by hand', async () => {
@@ -33,5 +40,6 @@ describe('findTriggerSource', () => {
     expect(source.needsTicket).toBe(false)
     expect(await source.readItem(7, { key: `run:${trigger.at}`, trigger })).toEqual(trigger)
     expect(await source.readManual(7, '')).toEqual({ at: expect.any(String), since: '' })
+    expect(source.readSample({})).toEqual({ at: expect.any(String), since: '' })
   })
 })

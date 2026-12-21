@@ -393,6 +393,13 @@
       "when": 1797850117507,
       "tag": "0055_flow_asks",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797854839286,
+      "tag": "0056_outgoing_king_bedlam",
+      "breakpoints": true
     }
   ]
 }

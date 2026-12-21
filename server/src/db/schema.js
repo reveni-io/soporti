@@ -177,6 +177,7 @@ export const flowRuns = pgTable(
       .references(() => flows.id, { onDelete: 'cascade' }),
     status: text('status').notNull(),
     trigger: jsonb('trigger').notNull(),
+    isTest: boolean('is_test').notNull().default(false),
     steps: jsonb('steps'),
     error: text('error'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),

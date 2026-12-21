@@ -34,8 +34,23 @@ export async function createFlowAsks(asks) {
 
 export async function listOpenFlowAsks(userId) {
   return selectAsks()
-    .where(and(eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), eq(flowRuns.status, FLOW_RUN_WAITING)))
+    .where(
+      and(
+        eq(flowAsks.userId, userId),
+        isNull(flowAsks.answeredAt),
+        eq(flowRuns.status, FLOW_RUN_WAITING),
+        eq(flowRuns.isTest, false)
+      )
+    )
     .orderBy(desc(flowAsks.createdAt), desc(flowAsks.id))
+}
+
+export async function findOpenFlowAsk(runId) {
+  const [row] = await selectAsks()
+    .where(and(eq(flowAsks.runId, runId), isNull(flowAsks.answeredAt)))
+    .limit(1)
+
+  return row ?? null
 }
 
 export async function getFlowAsk(id, userId) {

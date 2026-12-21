@@ -27,7 +27,8 @@ const { continueFlowRun, forgetFlowRuns, resumeInterruptedFlowRuns, startFlowRun
 const TRIGGER = { id: '48213' }
 const APPROVAL = { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } }
 const FLOW = { id: 3, name: 'Urgent tickets', graph: { blocks: [{ id: 'a', ref: 'ticket' }, APPROVAL], lines: [] } }
-const RUN = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
+const RUN = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER, isTest: false }
+const TEST_RUN = { ...RUN, isTest: true }
 const STEPS = [{ blockId: 'a', port: 'out', values: TRIGGER }]
 const ASK = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 const checkpointer = { deleteThread: vi.fn() }
@@ -48,8 +49,8 @@ describe('flow runs', () => {
     await finished
 
     expect(run).toEqual(RUN)
-    expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER })
-    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket', 'yes'] })
+    expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: false })
+    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket', 'yes'], isTest: false })
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, {
       execute: 'execute',
       checkpointer,
@@ -170,5 +171,31 @@ describe('flow runs', () => {
     expect(checkpointer.deleteThread).toHaveBeenCalledTimes(2)
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-12')
+  })
+
+  it('runs a test without telling anyone, and gives its asks an hour', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-21T09:00:00Z'), toFake: ['Date'] })
+    createFlowRun.mockResolvedValue(TEST_RUN)
+    createFlowAsks.mockResolvedValue([{ id: 21, ...ASK }])
+    runFlowGraph
+      .mockResolvedValueOnce({ steps: STEPS, ending: null, asks: [ASK] })
+      .mockResolvedValueOnce({ steps: STEPS, ending: { status: 'stopped', reason: 'No tries.' }, asks: [] })
+
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER, isTest: true })
+    await finished
+    claimAnsweredFlowRun.mockResolvedValueOnce(TEST_RUN)
+    findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
+    takeFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    await continueFlowRun(11)
+
+    expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: true })
+    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket', 'yes'], isTest: true })
+    expect(createFlowAsks).toHaveBeenCalledWith([
+      expect.objectContaining({ runId: 11, expiresAt: new Date('2026-12-21T10:00:00Z') }),
+    ])
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'stopped', steps: STEPS, error: 'No tries.' })
+    expect(notifyFlowAsk).not.toHaveBeenCalled()
+    expect(notifyFlowEnded).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 })

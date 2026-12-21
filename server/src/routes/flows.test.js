@@ -11,12 +11,19 @@ vi.mock('../db/flows.js', () => ({
   deleteFlow: vi.fn(),
 }))
 
-vi.mock('../db/flow-runs.js', () => ({ listFlowRuns: vi.fn(), listWaitingFlowRunIds: vi.fn() }))
+vi.mock('../db/flow-runs.js', () => ({
+  getFlowTest: vi.fn(),
+  listFlowRuns: vi.fn(),
+  listWaitingFlowRunIds: vi.fn(),
+  stopWaitingFlowTests: vi.fn(),
+}))
+vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
-const { listFlowRuns, listWaitingFlowRunIds } = await import('../db/flow-runs.js')
+const { getFlowTest, listFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } = await import('../db/flow-runs.js')
+const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
 const { default: flowsRouter } = await import('./flows.js')
@@ -344,6 +351,140 @@ describe('flows routes', () => {
       startFlowRun.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
+
+      expect(res.status).toBe(500)
+    })
+  })
+
+  describe('POST /:id/tests', () => {
+    const SAMPLE = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
+    const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
+
+    beforeEach(() => {
+      findTriggerSource.mockReturnValue({ needsTicket: true, readSample })
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      stopWaitingFlowTests.mockResolvedValue([9])
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running', isTest: true }, finished: Promise.resolve() })
+    })
+
+    it('stops the last test waiting for an answer and tests the flow on the sample ticket', async () => {
+      const res = await request(app)
+        .post('/3/tests')
+        .send({ sample: { ...SAMPLE, subject: '  My order arrived broken ' } })
+
+      expect(res.status).toBe(202)
+      expect(res.body.run).toEqual({ id: 11, status: 'running', isTest: true })
+      expect(stopWaitingFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledWith([9])
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(
+        { ...FLOW, graph: READY_GRAPH },
+        { userId: 1, trigger: { id: '', url: '', ...SAMPLE }, isTest: true }
+      )
+    })
+
+    it('tests a flow that does not start from a ticket without a sample', async () => {
+      findTriggerSource.mockReturnValue({ needsTicket: false, readSample: () => ({ at: 'now', since: '' }) })
+
+      const res = await request(app).post('/3/tests').send({})
+
+      expect(res.status).toBe(202)
+      expect(startFlowRun).toHaveBeenCalledWith(expect.anything(), {
+        userId: 1,
+        trigger: { at: 'now', since: '' },
+        isTest: true,
+      })
+    })
+
+    it('refuses an empty or too long sample ticket', async () => {
+      const empty = await request(app)
+        .post('/3/tests')
+        .send({ sample: { subject: ' ' } })
+      const long = await request(app)
+        .post('/3/tests')
+        .send({ sample: { body: 'x'.repeat(5001) } })
+
+      expect(empty.status).toBe(400)
+      expect(empty.body.error).toBe('Write a sample ticket to test the flow with.')
+      expect(long.status).toBe(400)
+      expect(startFlowRun).not.toHaveBeenCalled()
+    })
+
+    it('returns 422 when the flow cannot run yet', async () => {
+      getFlow.mockResolvedValue(FLOW)
+
+      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+
+      expect(res.status).toBe(422)
+    })
+
+    it('returns 500 when the test cannot start', async () => {
+      startFlowRun.mockRejectedValue(new Error('DB down'))
+
+      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+
+      expect(res.status).toBe(500)
+    })
+  })
+
+  describe('GET /:id/tests/:runId', () => {
+    const ASK = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+
+    it('returns the test with what it waits for', async () => {
+      getFlowTest.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
+      findOpenFlowAsk.mockResolvedValue(ASK)
+
+      const res = await request(app).get('/3/tests/11')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ASK })
+      expect(getFlowTest).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
+      expect(findOpenFlowAsk).toHaveBeenCalledWith(11)
+    })
+
+    it('returns a test that waits for nothing', async () => {
+      getFlowTest.mockResolvedValue({ id: 11, status: 'done', isTest: true })
+
+      const res = await request(app).get('/3/tests/11')
+
+      expect(res.body.ask).toBeNull()
+      expect(findOpenFlowAsk).not.toHaveBeenCalled()
+    })
+
+    it('refuses a bad id and returns 404 for a test that is not there', async () => {
+      getFlowTest.mockResolvedValue(null)
+
+      const bad = await request(app).get('/3/tests/abc')
+      const missing = await request(app).get('/3/tests/12')
+
+      expect(bad.status).toBe(400)
+      expect(missing.status).toBe(404)
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      getFlowTest.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).get('/3/tests/11')
+
+      expect(res.status).toBe(500)
+    })
+  })
+
+  describe('DELETE /:id/tests', () => {
+    it('stops the tests waiting for an answer and clears their saved state', async () => {
+      stopWaitingFlowTests.mockResolvedValue([11])
+
+      const res = await request(app).delete('/3/tests')
+
+      expect(res.status).toBe(200)
+      expect(stopWaitingFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledWith([11])
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      stopWaitingFlowTests.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).delete('/3/tests')
 
       expect(res.status).toBe(500)
     })

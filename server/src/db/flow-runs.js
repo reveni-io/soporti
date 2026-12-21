@@ -1,23 +1,25 @@
 import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm'
-import { FLOW_RUN_RUNNING, FLOW_RUN_WAITING } from '../constants.js'
+import { FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
+const STOPPED_TEST = 'You stopped the test.'
 
 const runColumns = {
   id: flowRuns.id,
   flowId: flowRuns.flowId,
   status: flowRuns.status,
   trigger: flowRuns.trigger,
+  isTest: flowRuns.isTest,
   steps: flowRuns.steps,
   error: flowRuns.error,
   startedAt: flowRuns.startedAt,
   finishedAt: flowRuns.finishedAt,
 }
 
-export async function createFlowRun(flowId, { status, trigger }) {
-  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger }).returning(runColumns)
+export async function createFlowRun(flowId, { status, trigger, isTest = false }) {
+  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, isTest }).returning(runColumns)
 
   return row
 }
@@ -31,9 +33,37 @@ export async function listFlowRuns(flowId, userId) {
     .select(runColumns)
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId)))
+    .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, false)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
+}
+
+export async function getFlowTest(id, { flowId, userId }) {
+  const [row] = await getDb()
+    .select(runColumns)
+    .from(flowRuns)
+    .innerJoin(flows, eq(flows.id, flowRuns.flowId))
+    .where(and(eq(flowRuns.id, id), eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, true)))
+
+  return row ?? null
+}
+
+export async function stopWaitingFlowTests(flowId, userId) {
+  const db = getDb()
+  const owned = db
+    .select({ id: flows.id })
+    .from(flows)
+    .where(and(eq(flows.id, flowRuns.flowId), eq(flows.userId, userId)))
+
+  const rows = await db
+    .update(flowRuns)
+    .set({ status: FLOW_RUN_STOPPED, error: STOPPED_TEST, finishedAt: new Date() })
+    .where(
+      and(eq(flowRuns.flowId, flowId), eq(flowRuns.isTest, true), eq(flowRuns.status, FLOW_RUN_WAITING), exists(owned))
+    )
+    .returning({ id: flowRuns.id })
+
+  return rows.map(row => row.id)
 }
 
 export async function waitFlowRun(id, { steps }) {
