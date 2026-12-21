@@ -17,12 +17,15 @@ vi.mock('@slack/bolt', () => ({
       command(name, handler) {
         registeredCommandHandlers[name] = handler
       }
+      action() {}
       async start() {}
       async stop() {}
     },
     LogLevel: { WARN: 'warn' },
   },
 }))
+
+vi.mock('../flows/slack-asks.js', () => ({ registerFlowAskActions: vi.fn() }))
 
 vi.mock('../config.js', () => ({
   default: {
@@ -165,6 +168,15 @@ describe('Slack bot', () => {
       expect(app).not.toBeNull()
       expect(registeredEventHandlers).toHaveProperty('app_mention')
       expect(registeredEventHandlers).toHaveProperty('message')
+    })
+
+    it('listens to the Yes and No buttons of flows', async () => {
+      const { registerFlowAskActions } = await import('../flows/slack-asks.js')
+
+      const app = await startSlackBot(buildMockConversationStore())
+
+      expect(registerFlowAskActions).toHaveBeenCalledTimes(1)
+      expect(registerFlowAskActions).toHaveBeenCalledWith(app)
     })
 
     it('returns null when not configured', async () => {

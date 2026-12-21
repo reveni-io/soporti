@@ -1,0 +1,145 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
+vi.mock('../db/flow-asks.js', () => ({ answerFlowAsk: vi.fn(), getFlowAsk: vi.fn() }))
+vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
+vi.mock('./run.js', () => ({ continueFlowRun: vi.fn() }))
+
+const { answerFlowAsk, getFlowAsk } = await import('../db/flow-asks.js')
+const { findUserByEmail } = await import('../db/users.js')
+const { continueFlowRun } = await import('./run.js')
+const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.js')
+
+const FLOW = { id: 3, name: 'Legal reply' }
+const APPROVAL = {
+  id: 21,
+  runId: 11,
+  userId: 9,
+  kind: 'approval',
+  title: 'You say yes',
+  text: 'We will delete it.\nWithin 30 days.',
+  isEditable: true,
+  flowName: 'Legal reply',
+}
+
+function captureHandler() {
+  const app = { action: vi.fn() }
+
+  registerFlowAskActions(app)
+
+  return app.action.mock.calls[0]
+}
+
+function click(handler, { port = 'yes', askId = '21' } = {}) {
+  const tools = {
+    ack: vi.fn(),
+    respond: vi.fn(),
+    client: { users: { info: vi.fn().mockResolvedValue({ user: { profile: { email: 'lead@example.com' } } }) } },
+  }
+
+  return handler({
+    ...tools,
+    action: { action_id: `flow_ask_${port}`, value: askId },
+    body: { user: { id: 'U9' } },
+  }).then(() => tools)
+}
+
+describe('buildAskMessage', () => {
+  it('quotes what the approval shows and adds Yes and No buttons', () => {
+    const { text, blocks } = buildAskMessage(FLOW, APPROVAL)
+
+    expect(text).toBe(
+      '*Legal reply* needs a yes or a no from you at "You say yes".\nhttps://soporti.example.com/flows/asks/21'
+    )
+    expect(blocks[0].text.text).toBe(
+      '*Legal reply* needs a yes or a no from you at "You say yes".\n> We will delete it.\n> Within 30 days.\n<https://soporti.example.com/flows/asks/21|Read it or change it in Soporti>'
+    )
+    expect(blocks[1].elements.map(element => [element.action_id, element.value, element.style])).toEqual([
+      ['flow_ask_yes', '21', 'primary'],
+      ['flow_ask_no', '21', undefined],
+    ])
+  })
+
+  it('sends a question to Soporti to be answered, and cuts what is too long for Slack', () => {
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'x'.repeat(3000) })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].text.text).toContain(`> ${'x'.repeat(2900)}…\n<`)
+    expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
+  })
+})
+
+describe('registerFlowAskActions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue(APPROVAL)
+    continueFlowRun.mockResolvedValue()
+  })
+
+  it('takes a yes from whoever was asked, with the text as shown, and goes on with the run', async () => {
+    const [actionId, handler] = captureHandler()
+    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+
+    const { ack, respond, client } = await click(handler)
+
+    expect(actionId.test('flow_ask_no')).toBe(true)
+    expect(ack).toHaveBeenCalledTimes(1)
+    expect(client.users.info).toHaveBeenCalledWith({ user: 'U9' })
+    expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
+    expect(continueFlowRun).toHaveBeenCalledWith(11)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: '*Legal reply*: You said yes. The flow goes on through Yes.',
+    })
+  })
+
+  it('says when the question was already answered', async () => {
+    const [, handler] = captureHandler()
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler, { port: 'no' })
+
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+  })
+
+  it('refuses someone who was not asked, and says so when the answer cannot be saved', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [, handler] = captureHandler()
+    findUserByEmail.mockResolvedValueOnce(null)
+
+    const refused = await click(handler)
+    getFlowAsk.mockRejectedValueOnce(new Error('DB down'))
+    const failed = await click(handler)
+
+    expect(refused.respond).toHaveBeenCalledWith({
+      response_type: 'ephemeral',
+      replace_original: false,
+      text: 'This is not yours to answer, or it is gone. Open it in Soporti.',
+    })
+    expect(failed.respond).toHaveBeenCalledWith({
+      response_type: 'ephemeral',
+      replace_original: false,
+      text: 'Could not save your answer. Answer it in Soporti.',
+    })
+    expect(answerFlowAsk).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  it('logs when the run cannot go on after the answer', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [, handler] = captureHandler()
+    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+    continueFlowRun.mockRejectedValue(new Error('DB down'))
+
+    await click(handler)
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with run 11:', expect.any(Error))
+    consoleError.mockRestore()
+  })
+})
