@@ -46,6 +46,14 @@ export const BLOCK_TYPES = {
     ports: ['out'],
     ref: 'agent',
   },
+  bot: {
+    kind: 'think',
+    name: 'Ask a bot',
+    hint: 'Hands the work to one of your bots, with its memory',
+    icon: 'bot',
+    ports: ['out'],
+    ref: 'bot',
+  },
   condition: {
     kind: 'decide',
     name: 'If / else',

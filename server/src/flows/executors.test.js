@@ -6,6 +6,7 @@ vi.mock('../schedules/unattended-run.js', () => ({
 }))
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
 vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), sendEmail: vi.fn() }))
+vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
@@ -14,9 +15,10 @@ const { loadCustomInstructions, runUnattended } = await import('../schedules/una
 const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
 const { createDraft, sendEmail } = await import('../gmail/client.js')
+const { askBot } = await import('../bots/bot-requests.js')
 const { findUserByEmail } = await import('../db/users.js')
 const { interrupt } = await import('@langchain/langgraph')
-const { createExecutor } = await import('./executors.js')
+const { createExecutor, setFlowConversationStore } = await import('./executors.js')
 
 const TRIGGER = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
 const TRIAGE = { id: 't', type: 'agent', ref: 'triage', title: 'Triage', values: {} }
@@ -102,6 +104,24 @@ describe('createExecutor', () => {
     expect(result).toEqual({ values: { link: 'https://x.zendesk.com/agent/tickets/48213' }, port: 'out' })
     expect(postInternalNote).toHaveBeenCalledTimes(1)
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
+  })
+
+  it('hands the filled request to one of your bots, and only shows it in a test', async () => {
+    const store = { resolveBot: vi.fn() }
+    setFlowConversationStore(store)
+    askBot.mockResolvedValue({ answer: 'Filed as a bug.' })
+    const block = { type: 'bot', values: { bot: { id: '4', title: 'Ops' }, prompt: 'Look at @triage.summary' } }
+
+    const asked = await createExecutor(RUN)(block, OUTPUTS)
+    const tested = await createExecutor({ ...RUN, isTest: true })(block, OUTPUTS)
+
+    expect(asked).toEqual({ values: { answer: 'Filed as a bug.' }, port: 'out', got: 'Look at Two items missing.' })
+    expect(askBot).toHaveBeenCalledTimes(1)
+    expect(askBot).toHaveBeenCalledWith(
+      { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.' },
+      store
+    )
+    expect(tested.values.answer).toBe('A test does not ask the bot. Its answer goes here when the flow runs for real.')
   })
 
   it('answers the email that started the flow with a draft, or sends the answer', async () => {

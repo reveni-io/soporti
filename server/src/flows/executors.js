@@ -1,6 +1,7 @@
 import { interrupt } from '@langchain/langgraph'
 import { z } from 'zod'
 import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
+import { askBot } from '../bots/bot-requests.js'
 import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { createDraft, sendEmail } from '../gmail/client.js'
@@ -17,6 +18,9 @@ const COMPARISONS = {
 }
 
 const NOTES_KEY = '_notes'
+const TEST_BOT_ANSWER = 'A test does not ask the bot. Its answer goes here when the flow runs for real.'
+
+let conversationStore = null
 const SENT_BACK = 'A person read what you wrote last time and sent it back with this note:'
 
 function normalize(text) {
@@ -49,6 +53,17 @@ async function runAgentBlock(block, run) {
   })
 
   return { values: result.finalOutput, port: 'out', got: question }
+}
+
+async function askABot(block, run) {
+  const message = run.fill(block.values.prompt)
+
+  if (run.isTest) return { values: { answer: TEST_BOT_ANSWER }, port: 'out', got: message }
+
+  const request = { userId: run.userId, timezone: null, from: null, botId: Number(block.values.bot.id), message }
+  const { answer } = await askBot(request, conversationStore)
+
+  return { values: { answer }, port: 'out', got: message }
 }
 
 function checkCondition(block, run) {
@@ -155,6 +170,7 @@ const EXECUTORS = {
   gmail_emails: startWithTrigger,
   schedule: startWithTrigger,
   agent: runAgentBlock,
+  bot: askABot,
   condition: checkCondition,
   approval: askForYes,
   question: askQuestion,
@@ -162,6 +178,10 @@ const EXECUTORS = {
   slack_message: unlessTesting(postSlackMessage),
   zendesk_note: unlessTesting(postZendeskNote),
   gmail_reply: unlessTesting(replyByEmail),
+}
+
+export function setFlowConversationStore(store) {
+  conversationStore = store
 }
 
 export function createExecutor({ userId, trigger, graph, isTest }) {

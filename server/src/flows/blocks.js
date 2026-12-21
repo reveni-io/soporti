@@ -14,7 +14,7 @@ import { isValidTimezone } from '../schedules/next-run.js'
 export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
 
 const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
-const VIEW_ID_RE = /^\d{1,20}$/
+const PICKED_ID_RE = /^\d{1,20}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const LAST_WEEKDAY = 6
 const DEFAULT_DAY = 1
@@ -87,16 +87,18 @@ function pauseFields(textLabel) {
   }
 }
 
-function parseView(value) {
-  if (value === undefined || value === null) return { value: null }
+function parsePicked(what) {
+  return value => {
+    if (value === undefined || value === null) return { value: null }
 
-  const id = String(value.id ?? '')
+    const id = String(value.id ?? '')
 
-  if (!VIEW_ID_RE.test(id)) return { error: 'needs the numeric id of a Zendesk view' }
+    if (!PICKED_ID_RE.test(id)) return { error: `needs the numeric id of ${what}` }
 
-  const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
+    const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
 
-  return { value: { id, title } }
+    return { value: { id, title } }
+  }
 }
 
 function parseTime(value) {
@@ -134,7 +136,7 @@ const FLOW_BLOCKS = {
     kind: 'start',
     ports: ['out'],
     fields: {
-      view: { label: 'View', parse: parseView, required: true },
+      view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
       mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
     },
   },
@@ -163,6 +165,14 @@ const FLOW_BLOCKS = {
       prompt: { label: 'What it has to do', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
       sources: { label: 'Can read', parse: parseSources },
       outputs: { label: 'Gives back', parse: parseOutputs, required: true },
+    },
+  },
+  bot: {
+    kind: 'think',
+    ports: ['out'],
+    fields: {
+      bot: { label: 'Bot', parse: parsePicked('one of your bots'), required: true },
+      prompt: { label: 'Request', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
     },
   },
   condition: {

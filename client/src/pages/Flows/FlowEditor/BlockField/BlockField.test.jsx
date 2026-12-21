@@ -107,6 +107,17 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledWith({ view: { id: '360001', title: 'Escalations' } })
   })
 
+  it('picks one of your bots', async () => {
+    const onChange = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
+
+    render(<BlockField field={fieldOf('bot', 'bot')} values={{}} data={[]} token="tok" onChange={onChange} />)
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
+
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/bots$/)
+    expect(onChange).toHaveBeenCalledWith({ bot: { id: '4', title: 'Ops' } })
+  })
+
   it('says why the views or the sources cannot be loaded', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
 

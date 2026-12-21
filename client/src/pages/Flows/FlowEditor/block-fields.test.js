@@ -47,6 +47,7 @@ describe('dataFor', () => {
       'slack_message',
       'zendesk_note',
       'gmail_reply',
+      'bot',
       'agent',
     ]
     const chain = types.map((type, index) => ({ id: `n${index}`, type, ref: type, values: {} }))
@@ -67,6 +68,7 @@ describe('dataFor', () => {
       '@slack_message.link',
       '@zendesk_note.link',
       '@gmail_reply.link',
+      '@bot.answer',
     ])
   })
 

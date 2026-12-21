@@ -42,6 +42,7 @@ import {
 } from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
 import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
+import { setFlowConversationStore } from './flows/executors.js'
 import { startFlowPoller, stopFlowPoller } from './flows/poller.js'
 import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
 import { startImageRetention, stopImageRetention } from './documents/image-retention.js'
@@ -80,6 +81,7 @@ app.get(AUTHORIZATION_SERVER_METADATA_PATH, (_req, res) => {
 app.use(requireAuth)
 
 const conversationStore = new ConversationStore()
+setFlowConversationStore(conversationStore)
 
 app.use('/api/auth', authRouter)
 app.use(PASSKEY_BASE_PATH, passkeysRouter)

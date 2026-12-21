@@ -78,6 +78,10 @@ const BLOCK_FIELDS = {
     { key: 'sources', label: 'Can read', kind: 'sources', help: 'Leave it empty and it can read every source.' },
     { key: 'outputs', label: 'Gives back', kind: 'outputs', help: 'The blocks after this one can use these fields.' },
   ],
+  bot: [
+    { key: 'bot', label: 'Bot', kind: 'bot', help: 'Its answer lands in its chat too, like any request.' },
+    { key: 'prompt', label: 'Request', kind: 'area' },
+  ],
   condition: [
     { key: 'field', label: 'Look at', kind: 'ref' },
     { key: 'operator', label: 'Check', kind: 'pick', options: OPERATOR_OPTIONS },
@@ -116,6 +120,7 @@ const GIVES = {
   gmail_emails: () => EMAIL_FIELDS,
   schedule: () => ['at', 'since'],
   agent: values => values.outputs ?? [],
+  bot: () => ['answer'],
   condition: () => [],
   approval: () => ['text'],
   question: () => ['answer'],
