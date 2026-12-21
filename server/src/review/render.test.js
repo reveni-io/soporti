@@ -948,6 +948,28 @@ describe('renderWalkthrough', () => {
     )
   })
 
+  it('lists each unread standards document out of the files it applies to without counting a file as unchecked', () => {
+    const given = ['AGENTS.md', 'ops/SKILL.md']
+    const passes = [
+      pass('standards', { path: 'a.js', standardsPaths: given, unreadStandards: ['ops/SKILL.md'] }),
+      pass('standards', { path: 'b.js', standardsPaths: given, unreadStandards: ['ops/SKILL.md'] }),
+      pass('standards', {
+        path: 'cart/c.js',
+        standardsPaths: [...given, 'cart/CONTEXT.md'],
+        unreadStandards: ['cart/CONTEXT.md'],
+      }),
+    ]
+    const comment = renderWalkthrough(walkthrough({ passes }))
+    const body = renderReviewBody(review({ passes }))
+
+    expect(comment).toContain('| Standards | ✅ Passed | 3 of 3 files checked |')
+    expect(body).not.toContain('Partial review')
+    expect(body).not.toContain('Incomplete standards checks')
+    expect(body).toContain(
+      '<summary>📄 Standards not read (2)</summary>\n\n- `ops/SKILL.md` (2 of 3 files)\n- `cart/CONTEXT.md`\n'
+    )
+  })
+
   it('warns about a standards pass that wrapped up even if no agent failed', () => {
     const passes = [pass('standards', { path: 'a.js' }), pass('standards', { path: 'b.js', wrappedUp: true })]
 

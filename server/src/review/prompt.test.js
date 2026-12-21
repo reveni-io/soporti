@@ -203,7 +203,9 @@ describe('buildFinderTask', () => {
     expect(buildFinderTask('security')).toMatch(/\(IDOR\)/)
     expect(buildFinderTask('security')).toMatch(/Trace the data from its source .* to the sink and cite both/)
     expect(buildFinderTask('standards')).toMatch(/Quote the rule and the document path in the body/)
-    expect(buildFinderTask('standards')).toMatch(/applies only to files under that directory/)
+    expect(buildFinderTask('standards')).toMatch(
+      /`AGENTS.md` or `CONTEXT.md` at the root .* applies only to files under that directory/
+    )
     expect(buildFinderTask('standards')).toMatch(/"\(modified by this PR\)" is a change to the rules themselves/)
     expect(buildFinderTask('standards')).toMatch(/name the documents you applied to this file/)
     expect(buildFinderTask('spec')).toMatch(/a missing core requirement is `major`, a secondary one `minor`/)

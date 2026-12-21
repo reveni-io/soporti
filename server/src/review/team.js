@@ -37,10 +37,10 @@ export async function runReviewTeam({ logger = console, ...options }) {
   }
 }
 
-function describePass({ lens, path, status, wrappedUp = false, output }) {
+function describePass({ lens, path, status, wrappedUp = false, standardsPaths = [], unreadStandards = [], output }) {
   const pass = { lens, status, wrappedUp, note: output?.note ?? null }
 
-  return path ? { ...pass, path } : pass
+  return path ? { ...pass, path, standardsPaths, unreadStandards } : pass
 }
 
 function planPasses({ files, standards, spec }) {
@@ -149,7 +149,7 @@ async function runPass(pass, scope, onAnswerStart) {
       ? buildStandardsInput({ ...scope, file: pass.file, standards: pass.standards })
       : scope
     const diff = buildDiffTools({ files, changes, rootPath, diffBaseSha, inlinedPaths: sharedContext.inlinedPaths })
-    const { output, wrappedUp } = await runReviewAgent({
+    const { output, wrappedUp, unreadStandards } = await runReviewAgent({
       name: pass.name,
       repoFullName: trigger.repoFullName,
       tools: selectPassTools(toolkit, diff.tools, pass.grants),
@@ -172,6 +172,8 @@ async function runPass(pass, scope, onAnswerStart) {
       ...identity,
       status: REVIEW_PASS_COMPLETED,
       wrappedUp,
+      standardsPaths: listStandardsPaths(pass.standards),
+      unreadStandards,
       output: passOutput,
       reviewedPaths: diff.reviewedPaths,
     }
@@ -181,6 +183,12 @@ async function runPass(pass, scope, onAnswerStart) {
     logger.warn(`[review] The ${pass.label} pass failed on ${subject} (${err.message}); continuing without it`)
     return { ...identity, status: REVIEW_PASS_FAILED, error: err }
   }
+}
+
+function listStandardsPaths(standards) {
+  if (!standards) return []
+
+  return [...standards.documents, ...standards.notInlined].map(document => document.path)
 }
 
 function collectFindings({ lens, path, output }) {

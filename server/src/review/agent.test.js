@@ -467,7 +467,7 @@ describe('runReviewAgent', () => {
 
     const result = await runReviewAgent(agentRun({ signal: controller.signal, onAnswerStart }))
 
-    expect(result).toEqual({ output: reviewOutput({ note: 'ok' }), wrappedUp: false })
+    expect(result).toEqual({ output: reviewOutput({ note: 'ok' }), wrappedUp: false, unreadStandards: [] })
     expect(mockResolveModel).toHaveBeenCalledWith({ channel: 'review' })
     expect(mockCacheBreakpoint).toHaveBeenCalledWith({ channel: 'review' })
     expect(MockAgent).toHaveBeenCalledTimes(1)
@@ -542,13 +542,16 @@ describe('runReviewAgent', () => {
     })
 
     const first = await runReviewAgent(agentRun({ tools, standards }))
+    const second = await runReviewAgent(agentRun({ tools, standards }))
 
-    expect(first.wrappedUp).toBe(false)
-    await expect(runReviewAgent(agentRun({ tools, standards }))).rejects.toThrow(
-      'The standards agent did not read all of src/AGENTS.md, REVIEW.md.'
-    )
+    expect(first).toEqual({ output: reviewOutput(), wrappedUp: false, unreadStandards: [] })
+    expect(second).toEqual({
+      output: reviewOutput(),
+      wrappedUp: false,
+      unreadStandards: ['src/AGENTS.md', 'REVIEW.md'],
+    })
     expect(recordAgentRun).toHaveBeenCalledTimes(2)
-    expect(recordAgentRun.mock.calls.map(([run]) => run.status)).toEqual(['ok', 'error'])
+    expect(recordAgentRun.mock.calls.map(([run]) => run.status)).toEqual(['ok', 'ok'])
   })
 
   it('does not count a standards line cut by the tool as read even on the last page', async () => {
@@ -570,9 +573,9 @@ describe('runReviewAgent', () => {
       return { finalOutput: reviewOutput() }
     })
 
-    await expect(runReviewAgent(agentRun({ tools, standards }))).rejects.toThrow(
-      'The standards agent did not read all of src/AGENTS.md.'
-    )
+    const result = await runReviewAgent(agentRun({ tools, standards }))
+
+    expect(result.unreadStandards).toEqual(['src/AGENTS.md'])
   })
 
   it('gives every agent the same instructions and output format, whatever its role and task', async () => {
@@ -682,7 +685,7 @@ describe('runReviewAgent', () => {
 
     const result = await runReviewAgent(options)
 
-    expect(result).toEqual({ output: WRAPPED_UP_OUTPUT, wrappedUp: true })
+    expect(result).toEqual({ output: WRAPPED_UP_OUTPUT, wrappedUp: true, unreadStandards: [] })
     expect(mockRunStreamed).toHaveBeenCalledTimes(2)
     expect(mockWithTrace).toHaveBeenCalledTimes(1)
     const [wrapUpAgent, wrapUpInput, wrapUpOptions] = mockRunStreamed.mock.calls[1]

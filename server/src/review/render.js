@@ -342,6 +342,7 @@ function renderReviewInfo({ coverage, context, passes, verification, autoApprove
   const incomplete = passes
     .filter(pass => pass.lens === REVIEW_STANDARDS_PASS && pass.path && isIncompletePass(pass))
     .map(pass => `${codeSpan(singleLine(pass.path))} (${isFailedPass(pass) ? 'failed' : 'turn limit'})`)
+  const unreadStandards = describeUnreadStandards(passes)
 
   const facts = [
     `- **Commits:** \`${base}..${shortSha(headSha)}\`${describeReReview(history)}`,
@@ -354,12 +355,26 @@ function renderReviewInfo({ coverage, context, passes, verification, autoApprove
   ].filter(Boolean)
   const fileLists = [
     renderFileList('⚠️ Incomplete standards checks', incomplete),
+    renderFileList('📄 Standards not read', unreadStandards),
     renderFileList('📒 Files reviewed', reviewed.map(describeFile)),
     renderFileList('⏭️ Files skipped', skipped.map(describeFile)),
     renderFileList('⚠️ Files not reviewed', coverage.notReviewed.map(codeSpan)),
   ]
 
   return renderDetails('ℹ️ Review info', [facts.join('\n'), ...fileLists].filter(Boolean).join(SECTION_SEPARATOR))
+}
+
+function describeUnreadStandards(passes) {
+  const checks = passes.filter(pass => pass.lens === REVIEW_STANDARDS_PASS && pass.path)
+  const unread = [...new Set(checks.flatMap(pass => pass.unreadStandards ?? []))]
+
+  return unread.map(docPath => {
+    const given = checks.filter(pass => pass.standardsPaths?.includes(docPath))
+    const skipped = given.filter(pass => pass.unreadStandards.includes(docPath))
+    const share = given.length > 1 ? ` (${skipped.length} of ${given.length} files)` : ''
+
+    return `${codeSpan(singleLine(docPath))}${share}`
+  })
 }
 
 function describePasses(passes) {
