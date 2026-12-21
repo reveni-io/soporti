@@ -46,6 +46,8 @@ function overviewOutput(overrides = {}) {
     effort: 2,
     reviewMinutes: 10,
     diagram: null,
+    tests: null,
+    split: null,
     previousFindings: null,
     fixedThreads: [],
     verdict: 'comment',
@@ -532,6 +534,30 @@ describe('runReviewTeam', () => {
     await runReviewTeam(teamOptions({ files: [file('src/a.js', 5000), file('src/empty.py', 0, { empty: true })] }))
     expect(runPasses()).toEqual(['overview', 'correctness', 'security'])
     expect(callFor('correctness').task).not.toMatch(/shard/)
+  })
+
+  it('asks the overview for a split proposal only on a PR over 1,500 changed lines outside generated files', async () => {
+    await runReviewTeam(teamOptions({ files: [file('src/a.js', 1000), file('src/b.js', 500)] }))
+    expect(callFor('overview').task).not.toContain('## Splitting this PR')
+
+    mockRunReviewAgent.mockClear()
+    await runReviewTeam(teamOptions({ files: [file('src/a.js', 1000), file('yarn.lock', 9000, { generated: true })] }))
+    expect(callFor('overview').task).not.toContain('## Splitting this PR')
+
+    mockRunReviewAgent.mockClear()
+    await runReviewTeam(teamOptions({ files: [file('src/a.js', 1000), file('src/b.js', 501)] }))
+    expect(callFor('overview').task).toContain('## Splitting this PR')
+  })
+
+  it('keeps the split of a large PR and drops one the overview returned for a small PR', async () => {
+    const split = { worthSplitting: false, reason: 'One migration and its uses.', parts: [] }
+    respondByLens({ overview: overviewOutput({ split }) })
+
+    const large = await runReviewTeam(teamOptions({ files: [file('src/a.js', 1000), file('src/b.js', 501)] }))
+    const small = await runReviewTeam(teamOptions({ files: [file('src/a.js', 1000), file('src/b.js', 500)] }))
+
+    expect(large.overview).toEqual(overviewOutput({ split }))
+    expect(small.overview).toEqual(overviewOutput({ split: null }))
   })
 
   it('flattens the names of the focus files', async () => {

@@ -27,6 +27,7 @@ function output({ findings = [], ...overrides } = {}) {
       reviewMinutes: 15,
       diagram: null,
       tests: null,
+      split: null,
       previousFindings: null,
       fixedThreads: [],
       verdict: 'comment',
@@ -826,6 +827,94 @@ describe('renderWalkthrough', () => {
     expect(comment).not.toContain('concern-100')
   })
 
+  it('collapses the split proposal right after the cohorts, with the parts in merge order and what each depends on', () => {
+    const split = {
+      worthSplitting: true,
+      reason: 'The client refactor and the docs stand on their own.',
+      parts: [
+        {
+          title: 'Extract the refund client',
+          cohorts: ['Refund client'],
+          files: [],
+          summary: 'Moves the API calls behind one client.',
+          dependsOn: [],
+        },
+        {
+          title: 'Partial refunds | API',
+          cohorts: ['Partial refunds', 'Checkout total'],
+          files: ['src/refunds/api.js'],
+          summary: 'Adds partial refunds\non top of the client.',
+          dependsOn: [1],
+        },
+        { title: 'Document refunds', cohorts: ['Docs'], files: [], summary: 'Updates the README.', dependsOn: [1, 2] },
+      ],
+    }
+
+    const comment = renderWalkthrough(
+      walkthrough({ output: output({ split, tests: { suites: [], untested: ['x'], concerns: [] } }) })
+    )
+
+    expect(comment).toContain(
+      [
+        '<details>\n<summary>✂️ How to split this PR · 3 pull requests</summary>\n',
+        'The client refactor and the docs stand on their own.\n',
+        '| # | Pull request | Includes | Depends on |',
+        '| :--- | :--- | :--- | :--- |',
+        '| 1 | **Extract the refund client**<br>Moves the API calls behind one client. | Refund client | — |',
+        '| 2 | **Partial refunds \\| API**<br>Adds partial refunds<br>on top of the client. | Partial refunds, Checkout total<br>`src/refunds/api.js` | 1 |',
+        '| 3 | **Document refunds**<br>Updates the README. | Docs | 1, 2 |\n',
+        '</details>',
+      ].join('\n')
+    )
+    expect(comment.indexOf('📂 Changes')).toBeLessThan(comment.indexOf('✂️ How to split this PR'))
+    expect(comment.indexOf('✂️ How to split this PR')).toBeLessThan(comment.indexOf('🧪 Tests'))
+  })
+
+  it('shows only the reason when the PR is not worth splitting, even if the overview listed parts', () => {
+    const part = { title: 'Migration', cohorts: ['Schema'], files: [], summary: 'Adds the column.', dependsOn: [] }
+    const split = { worthSplitting: false, reason: 'The migration and its uses only work together.', parts: [part] }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ split }) }))
+
+    expect(comment).toContain(
+      '<summary>✂️ How to split this PR · not worth splitting</summary>\n\nThe migration and its uses only work together.\n\n</details>'
+    )
+    expect(comment).not.toContain('| Pull request |')
+  })
+
+  it('treats a split into a single pull request as not worth splitting', () => {
+    const part = { title: 'Everything', cohorts: ['Schema'], files: [], summary: 'The whole PR.', dependsOn: [] }
+    const split = { worthSplitting: true, reason: 'Only one part is big enough.', parts: [part] }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ split }) }))
+
+    expect(comment).toContain(
+      '<summary>✂️ How to split this PR · not worth splitting</summary>\n\nOnly one part is big enough.\n\n</details>'
+    )
+    expect(comment).not.toContain('| Pull request |')
+  })
+
+  it('lists only the earlier parts a part depends on', () => {
+    const part = { cohorts: [], files: ['src/a.js'], summary: '', dependsOn: [] }
+    const split = {
+      worthSplitting: true,
+      reason: 'Two independent changes.',
+      parts: [
+        { ...part, title: 'First', dependsOn: [0, 1, 2] },
+        { ...part, title: 'Second', dependsOn: [2, 3, 1] },
+      ],
+    }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ split }) }))
+
+    expect(comment).toContain('| 1 | **First** | `src/a.js` | — |')
+    expect(comment).toContain('| 2 | **Second** | `src/a.js` | 1 |')
+  })
+
+  it('omits the split block when the PR is not large', () => {
+    expect(renderWalkthrough(walkthrough({ output: output({ split: null }) }))).not.toContain('How to split this PR')
+  })
+
   it('omits the changes table when there are no cohorts', () => {
     expect(renderWalkthrough(walkthrough({ output: output({ changes: [] }) }))).not.toContain('📂 Changes')
   })
@@ -1027,7 +1116,7 @@ describe('renderWalkthrough', () => {
         '<details>\n<summary>🚥 Checks',
       ].join('\n\n')
     )
-    expect(comment).not.toMatch(/Estimated review effort|📂 Changes|🧪 Tests|Sequence diagram/)
+    expect(comment).not.toMatch(/Estimated review effort|📂 Changes|How to split this PR|🧪 Tests|Sequence diagram/)
     expect(
       renderReviewBody(
         review({ output: { overview: null, findings: [] }, passes: [pass('overview', { status: 'failed' })] })
