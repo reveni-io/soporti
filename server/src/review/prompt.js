@@ -96,8 +96,8 @@ Fill \`overview\` with:
 - \`effort\`: how hard this PR is for a human to review, from 1 (trivial) to 5 (very complex).
 - \`reviewMinutes\`: the minutes you estimate a human needs to review it.
 - \`diagram\`: Mermaid \`sequenceDiagram\` source, without a code fence, when the PR adds or changes a non-trivial flow across 3 or more participants; null otherwise.
-- \`tests\`: what the tests of this PR check, as "Tests" describes it; null when the PR changes neither code nor tests (only documentation or configuration).
-- \`split\`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; null otherwise.
+- \`tests\`: what the tests of this PR check, as "Tests" describes it; empty lists when the PR changes neither code nor tests (only documentation or configuration).
+- \`split\`: how this PR could be split into smaller pull requests, only when a "Splitting this PR" section asks for it; otherwise \`worthSplitting\` false, an empty \`reason\` and no \`parts\`.
 - \`previousFindings\`: on a re-review, a short markdown list of your earlier findings saying which are now fixed and which are still open; null on a first review.
 - \`fixedThreads\`: the refs of your open inline findings that are now fixed, checked as "Re-reviews" says; an empty list on a first review or when none is fixed.
 

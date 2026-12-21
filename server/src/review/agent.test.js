@@ -123,8 +123,8 @@ function overview(overrides = {}) {
     effort: 2,
     reviewMinutes: 10,
     diagram: null,
-    tests: null,
-    split: null,
+    tests: { suites: [], untested: [], concerns: [] },
+    split: { worthSplitting: false, reason: '', parts: [] },
     previousFindings: null,
     fixedThreads: [],
     verdict: 'comment',
@@ -246,7 +246,7 @@ describe('the output format every review agent shares', () => {
     const output = reviewOutput({ overview: overview({ tests }) })
 
     expect(schema.parse(output)).toEqual(output)
-    expect(schema.parse(reviewOutput({ overview: overview({ tests: null }) })).overview.tests).toBeNull()
+    expect(() => schema.parse(reviewOutput({ overview: overview({ tests: null }) }))).toThrow()
     expect(() => schema.parse(reviewOutput({ overview: overview({ tests: { suites: [], untested: [] } }) }))).toThrow()
   })
 
@@ -275,7 +275,7 @@ describe('the output format every review agent shares', () => {
     const output = reviewOutput({ overview: overview({ split }) })
 
     expect(schema.parse(output)).toEqual(output)
-    expect(schema.parse(reviewOutput({ overview: overview({ split: null }) })).overview.split).toBeNull()
+    expect(() => schema.parse(reviewOutput({ overview: overview({ split: null }) }))).toThrow()
     expect(() =>
       schema.parse(reviewOutput({ overview: overview({ split: { ...split, parts: [{ title: 'Partial refunds' }] } }) }))
     ).toThrow()

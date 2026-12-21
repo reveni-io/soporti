@@ -911,8 +911,11 @@ describe('renderWalkthrough', () => {
     expect(comment).toContain('| 2 | **Second** | `src/a.js` | 1 |')
   })
 
-  it('omits the split block when the PR is not large', () => {
+  it('omits the split block when the PR is not large or the overview left it empty', () => {
+    const empty = { worthSplitting: false, reason: '', parts: [] }
+
     expect(renderWalkthrough(walkthrough({ output: output({ split: null }) }))).not.toContain('How to split this PR')
+    expect(renderWalkthrough(walkthrough({ output: output({ split: empty }) }))).not.toContain('How to split this PR')
   })
 
   it('omits the changes table when there are no cohorts', () => {
