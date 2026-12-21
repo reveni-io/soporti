@@ -14,6 +14,7 @@ vi.mock('../db/flows.js', () => ({
 vi.mock('../db/flow-runs.js', () => ({
   getFlowTest: vi.fn(),
   listFlowRuns: vi.fn(),
+  listLastFlowRuns: vi.fn(),
   listWaitingFlowRunIds: vi.fn(),
   stopWaitingFlowTests: vi.fn(),
 }))
@@ -22,7 +23,8 @@ vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
-const { getFlowTest, listFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } = await import('../db/flow-runs.js')
+const { getFlowTest, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } =
+  await import('../db/flow-runs.js')
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
@@ -60,14 +62,21 @@ describe('flows routes', () => {
   })
 
   describe('GET /', () => {
-    it('returns the flows of the user', async () => {
-      listFlows.mockResolvedValue([FLOW])
+    it('returns the flows of the user with the last run of each', async () => {
+      const other = { ...FLOW, id: 9 }
+      const lastRun = { id: 11, status: 'done', error: null, blockId: 'c', startedAt: '2026-12-21T09:00:00.000Z' }
+      listFlows.mockResolvedValue([FLOW, other])
+      listLastFlowRuns.mockResolvedValue([{ ...lastRun, flowId: FLOW.id }])
 
       const res = await request(app).get('/')
 
       expect(res.status).toBe(200)
-      expect(res.body.flows).toEqual([FLOW])
+      expect(res.body.flows).toEqual([
+        { ...FLOW, lastRun },
+        { ...other, lastRun: null },
+      ])
       expect(listFlows).toHaveBeenCalledWith(1)
+      expect(listLastFlowRuns).toHaveBeenCalledWith(1)
     })
 
     it('returns 500 when the DB fails', async () => {

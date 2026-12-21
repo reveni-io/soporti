@@ -86,38 +86,18 @@
   color: var(--link-hover);
 }
 
-.flow-list__waiting {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp2);
-  padding: var(--sp4);
-  border: 1px solid var(--orange-50);
-  border-radius: var(--radius-lg);
-  background: var(--bg-warm);
-}
-
 .flow-list__subtitle {
   font-size: var(--fs-lg);
-}
-
-.flow-list__asks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp2);
-  padding: 0;
-  list-style: none;
-}
-
-.flow-list__ask {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--sp1) var(--sp4);
 }
 
 .flow-list__meta {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
+}
+
+.flow-list__last {
+  display: flex;
+  flex-direction: column;
 }
 
 .flow-list__templates {

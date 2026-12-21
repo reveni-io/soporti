@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import { answerFlowAsk, isUnauthorized } from '../../../services/services.js'
 import { formatWhen } from '../block-catalog.js'
+import { useAnswerAsk } from '../hooks/useAnswerAsk/useAnswerAsk.js'
 import './AnswerForm.css'
 
 const AREA_ROWS = 8
@@ -11,25 +11,11 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
   const isApproval = ask.kind === APPROVAL
   const canWrite = !isApproval || ask.isEditable
   const [text, setText] = useState(isApproval ? ask.text : '')
-  const [isSending, setIsSending] = useState(false)
-  const [error, setError] = useState(null)
+  const { answer: send, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })
   const textId = useId()
 
-  async function handleAnswer(answer) {
-    setIsSending(true)
-
-    try {
-      const { ask: answered } = await answerFlowAsk(token, ask.id, canWrite ? { ...answer, text } : answer)
-
-      onAnswered(answered)
-    } catch (err) {
-      if (isUnauthorized(err)) {
-        onLogout?.()
-        return
-      }
-      setError(err.message)
-      setIsSending(false)
-    }
+  function handleAnswer(answer) {
+    send(ask.id, canWrite ? { ...answer, text } : answer)
   }
 
   return (

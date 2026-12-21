@@ -47,6 +47,40 @@ describe('FlowList', () => {
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
   })
 
+  it('says when each flow last ran and where to see it', async () => {
+    const startedAt = '2026-12-21T09:00:00.000Z'
+    const graph = { blocks: [...FLOW.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
+    mockApi({
+      'GET /api/flows': respond({
+        flows: [
+          { ...FLOW, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
+          {
+            ...FLOW,
+            id: 4,
+            name: 'Legal',
+            lastRun: { id: 12, status: 'waiting', startedAt, askId: 8, askKind: 'approval' },
+          },
+          { ...FLOW, id: 5, name: 'Release notes', lastRun: null },
+        ],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Failed at “Slack message”' })).toHaveAttribute(
+      'href',
+      '/flows/3/runs'
+    )
+    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', '/flows/asks/8')
+    expect(screen.getByText('Not run yet')).toBeInTheDocument()
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getAllByText('On')).toHaveLength(2)
+  })
+
   it('links to what the flows are waiting for, and says when it cannot be loaded', async () => {
     const createdAt = '2026-12-18T17:20:00.000Z'
     mockApi({

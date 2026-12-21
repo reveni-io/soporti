@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { createFlow, isUnauthorized } from '../../../services/services.js'
-import { askHeadline, describeStart, flowAskPath, flowPath, formatWhen } from '../block-catalog.js'
+import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
+import { describeStart, flowPath } from '../block-catalog.js'
 import { useFlows } from '../hooks/useFlows/useFlows.js'
 import { FLOW_TEMPLATES } from './flow-templates.js'
-import { useFlowAsks } from './hooks/useFlowAsks/useFlowAsks.js'
+import { describeLastRun } from './last-run.js'
+import WaitingAsks from './WaitingAsks/WaitingAsks.jsx'
 import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
@@ -52,7 +54,7 @@ export default function FlowList({ token, onLogout }) {
 
       <main className="flow-list__body">
         {createError && <p className="alert alert--error">{createError}</p>}
-        <WaitingAsks asks={asks} error={asksError} />
+        <WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />
         <FlowTable flows={flows} loading={loading} error={error} />
         <section aria-label="Start from one that works">
           <h2 className="flow-list__subtitle">Start from one that works</h2>
@@ -77,29 +79,6 @@ export default function FlowList({ token, onLogout }) {
   )
 }
 
-function WaitingAsks({ asks, error }) {
-  if (error) return <p className="alert alert--error">{error}</p>
-  if (asks.length === 0) return null
-
-  return (
-    <section className="flow-list__waiting" aria-label="Waiting for you">
-      <h2 className="flow-list__subtitle">Waiting for you</h2>
-      <ul className="flow-list__asks">
-        {asks.map(ask => (
-          <li key={ask.id} className="flow-list__ask">
-            <Link className="flow-list__name" to={flowAskPath(ask.id)}>
-              {askHeadline(ask)}
-            </Link>
-            <span className="flow-list__meta">
-              {ask.flowName}, {formatWhen(ask.createdAt)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 function FlowTable({ flows, loading, error }) {
   if (loading) return <p className="flow-list__muted">Loading...</p>
   if (error) return <p className="alert alert--error">{error}</p>
@@ -111,6 +90,7 @@ function FlowTable({ flows, loading, error }) {
         <tr>
           <th scope="col">Flow</th>
           <th scope="col">Starts with</th>
+          <th scope="col">Last run</th>
           <th scope="col">State</th>
         </tr>
       </thead>
@@ -124,11 +104,35 @@ function FlowTable({ flows, loading, error }) {
             </th>
             <td>{describeStart(flow.graph)}</td>
             <td>
-              <span className={flow.enabled ? 'badge badge--success' : 'badge'}>{flow.enabled ? 'On' : 'Off'}</span>
+              <LastRun flow={flow} />
+            </td>
+            <td>
+              <FlowState flow={flow} />
             </td>
           </tr>
         ))}
       </tbody>
     </table>
   )
+}
+
+function LastRun({ flow }) {
+  const lastRun = describeLastRun(flow)
+
+  if (!lastRun) return <span className="flow-list__meta">Not run yet</span>
+
+  return (
+    <span className="flow-list__last">
+      {lastRun.when}
+      <Link className="flow-list__meta" to={lastRun.to}>
+        {lastRun.label}
+      </Link>
+    </span>
+  )
+}
+
+function FlowState({ flow }) {
+  if (flow.lastRun?.status === 'failed') return <span className="badge badge--warning">Failed</span>
+
+  return <span className={flow.enabled ? 'badge badge--success' : 'badge'}>{flow.enabled ? 'On' : 'Off'}</span>
 }

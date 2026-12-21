@@ -137,4 +137,21 @@ describe('SidebarNav', () => {
 
     expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull()
   })
+
+  it('counts what the flows are waiting for next to Flows', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} flowAsksWaiting={2} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: /^Flows/ })).toContainElement(screen.getByLabelText('2 waiting for you'))
+
+    rerender(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(screen.queryByLabelText(/waiting for you/)).toBeNull()
+  })
 })

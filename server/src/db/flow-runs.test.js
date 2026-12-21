@@ -9,6 +9,7 @@ function makeChain(op) {
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
+    leftJoin: () => chain,
     where: () => chain,
     orderBy: () => chain,
     limit: () => chain,
@@ -30,6 +31,7 @@ function makeChain(op) {
 vi.mock('./index.js', () => ({
   getDb: () => ({
     select: () => makeChain('select'),
+    selectDistinctOn: () => makeChain('select'),
     insert: () => makeChain('insert'),
     update: () => makeChain('update'),
   }),
@@ -39,6 +41,7 @@ const {
   createFlowRun,
   finishFlowRun,
   listFlowRuns,
+  listLastFlowRuns,
   waitFlowRun,
   claimAnsweredFlowRun,
   listInterruptedFlowRuns,
@@ -85,6 +88,32 @@ describe('listFlowRuns', () => {
     queue = [[ROW]]
 
     expect(await listFlowRuns(3, 7)).toEqual([ROW])
+  })
+})
+
+describe('listLastFlowRuns', () => {
+  it('names the block each last run got to, and the open ask it waits on', async () => {
+    const startedAt = new Date('2026-12-21T09:00:00Z')
+    queue = [
+      [
+        {
+          id: 11,
+          flowId: 3,
+          status: 'waiting',
+          error: null,
+          steps: [{ blockId: 'a' }, { blockId: 'c' }],
+          startedAt,
+          askId: 8,
+          askKind: 'approval',
+        },
+        { id: 12, flowId: 4, status: 'running', error: null, steps: null, startedAt, askId: null, askKind: null },
+      ],
+    ]
+
+    expect(await listLastFlowRuns(7)).toEqual([
+      { id: 11, flowId: 3, status: 'waiting', error: null, blockId: 'c', startedAt, askId: 8, askKind: 'approval' },
+      { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
+    ])
   })
 })
 

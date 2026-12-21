@@ -1,7 +1,13 @@
 import { Router } from 'express'
 import { FLOW_RUN_WAITING } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
-import { getFlowTest, listFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } from '../db/flow-runs.js'
+import {
+  getFlowTest,
+  listFlowRuns,
+  listLastFlowRuns,
+  listWaitingFlowRunIds,
+  stopWaitingFlowTests,
+} from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
@@ -95,7 +101,10 @@ router.param('id', parseIdParam)
 
 router.get('/', async (req, res) => {
   try {
-    res.json({ flows: await listFlows(req.user.id) })
+    const [flows, lastRuns] = await Promise.all([listFlows(req.user.id), listLastFlowRuns(req.user.id)])
+    const lastRunOf = new Map(lastRuns.map(({ flowId, ...run }) => [flowId, run]))
+
+    res.json({ flows: flows.map(flow => ({ ...flow, lastRun: lastRunOf.get(flow.id) ?? null })) })
   } catch (err) {
     console.error('Failed to list flows:', err)
     res.status(500).json({ error: 'Failed to list the flows.' })

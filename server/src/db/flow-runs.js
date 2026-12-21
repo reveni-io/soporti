@@ -28,6 +28,31 @@ export async function finishFlowRun(id, { status, steps, error }) {
   await getDb().update(flowRuns).set({ status, steps, error, finishedAt: new Date() }).where(eq(flowRuns.id, id))
 }
 
+function toLastRun({ steps, ...run }) {
+  return { ...run, blockId: steps?.at(-1)?.blockId ?? null }
+}
+
+export async function listLastFlowRuns(userId) {
+  const rows = await getDb()
+    .selectDistinctOn([flowRuns.flowId], {
+      id: flowRuns.id,
+      flowId: flowRuns.flowId,
+      status: flowRuns.status,
+      error: flowRuns.error,
+      steps: flowRuns.steps,
+      startedAt: flowRuns.startedAt,
+      askId: flowAsks.id,
+      askKind: flowAsks.kind,
+    })
+    .from(flowRuns)
+    .innerJoin(flows, eq(flows.id, flowRuns.flowId))
+    .leftJoin(flowAsks, and(eq(flowAsks.runId, flowRuns.id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt)))
+    .where(and(eq(flows.userId, userId), eq(flowRuns.isTest, false)))
+    .orderBy(flowRuns.flowId, desc(flowRuns.startedAt), desc(flowRuns.id))
+
+  return rows.map(toLastRun)
+}
+
 export async function listFlowRuns(flowId, userId) {
   return getDb()
     .select(runColumns)
