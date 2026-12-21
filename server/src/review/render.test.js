@@ -26,6 +26,7 @@ function output({ findings = [], ...overrides } = {}) {
       effort: 2,
       reviewMinutes: 15,
       diagram: null,
+      tests: null,
       previousFindings: null,
       fixedThreads: [],
       verdict: 'comment',
@@ -757,6 +758,74 @@ describe('renderWalkthrough', () => {
     expect(renderWalkthrough(walkthrough())).not.toContain('Sequence diagram')
   })
 
+  it('collapses the tests after the cohorts with what each test file verifies, what is not covered and the concerns', () => {
+    const tests = {
+      suites: [
+        { file: 'src/checkout.test.js', verifies: 'Sums the items | refunds included.' },
+        { file: 'src/cart.test.js', verifies: 'Clamps the total\nto zero.' },
+      ],
+      untested: ['`src/checkout.js` → `applyCoupon`: the expired-coupon branch.'],
+      concerns: ['`src/cart.test.js` → "clamps": only checks that\n`sumItems` was called.'],
+    }
+
+    const comment = renderWalkthrough(
+      walkthrough({ output: output({ tests, diagram: 'sequenceDiagram\n  Client->>API: POST /checkout' }) })
+    )
+
+    expect(comment).toContain(
+      [
+        '<details>\n<summary>🧪 Tests · 2 test files · 1 not covered · 1 concern</summary>\n',
+        '| Test file | Verifies |',
+        '| :--- | :--- |',
+        '| `src/checkout.test.js` | Sums the items \\| refunds included. |',
+        '| `src/cart.test.js` | Clamps the total<br>to zero. |\n',
+        '**Not covered**\n',
+        '- `src/checkout.js` → `applyCoupon`: the expired-coupon branch.\n',
+        '**Concerns**\n',
+        '- `src/cart.test.js` → "clamps": only checks that `sumItems` was called.\n',
+        '</details>',
+      ].join('\n')
+    )
+    expect(comment.indexOf('📂 Changes')).toBeLessThan(comment.indexOf('🧪 Tests'))
+    expect(comment.indexOf('🧪 Tests')).toBeLessThan(comment.indexOf('📊 Sequence diagram'))
+  })
+
+  it('shows only the parts of the tests block that have entries', () => {
+    const tests = { suites: [], untested: ['`src/checkout.js` → `sumItems`: the new refund floor.'], concerns: [] }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ tests }) }))
+
+    expect(comment).toContain(
+      '<summary>🧪 Tests · 1 not covered</summary>\n\n**Not covered**\n\n- `src/checkout.js` → `sumItems`: the new refund floor.\n\n</details>'
+    )
+    expect(comment).not.toMatch(/Test file|Concerns/)
+  })
+
+  it('omits the tests block when the PR changes no code or tests, or the overview found nothing to list', () => {
+    const empty = { suites: [], untested: [], concerns: [] }
+
+    expect(renderWalkthrough(walkthrough({ output: output({ tests: null }) }))).not.toContain('🧪 Tests')
+    expect(renderWalkthrough(walkthrough({ output: output({ tests: empty }) }))).not.toContain('🧪 Tests')
+  })
+
+  it('caps the test files, the uncovered changes and the concerns it lists', () => {
+    const tests = {
+      suites: Array.from({ length: 120 }, (_, i) => ({ file: `src/module-${i}.test.js`, verifies: 'Works.' })),
+      untested: Array.from({ length: 110 }, (_, i) => `untested-${i}`),
+      concerns: Array.from({ length: 105 }, (_, i) => `concern-${i}`),
+    }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ tests }) }))
+
+    expect(comment).toContain('<summary>🧪 Tests · 120 test files · 110 not covered · 105 concerns</summary>')
+    expect(comment).toContain('| `src/module-99.test.js` | Works. |\n\n…and 20 more')
+    expect(comment).not.toContain('src/module-100.test.js')
+    expect(comment).toContain('- untested-99\n…and 10 more')
+    expect(comment).not.toContain('untested-100')
+    expect(comment).toContain('- concern-99\n…and 5 more')
+    expect(comment).not.toContain('concern-100')
+  })
+
   it('omits the changes table when there are no cohorts', () => {
     expect(renderWalkthrough(walkthrough({ output: output({ changes: [] }) }))).not.toContain('📂 Changes')
   })
@@ -936,7 +1005,7 @@ describe('renderWalkthrough', () => {
         '<details>\n<summary>🚥 Checks',
       ].join('\n\n')
     )
-    expect(comment).not.toMatch(/Estimated review effort|📂 Changes|Sequence diagram/)
+    expect(comment).not.toMatch(/Estimated review effort|📂 Changes|🧪 Tests|Sequence diagram/)
     expect(
       renderReviewBody(
         review({ output: { overview: null, findings: [] }, passes: [pass('overview', { status: 'failed' })] })

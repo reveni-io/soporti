@@ -74,12 +74,19 @@ const findingSchema = z.object({
   fixPrompt: z.string(),
 })
 
+const testsSchema = z.object({
+  suites: z.array(z.object({ file: z.string(), verifies: z.string() })),
+  untested: z.array(z.string()),
+  concerns: z.array(z.string()),
+})
+
 const overviewSchema = z.object({
   walkthrough: z.string(),
   changes: z.array(z.object({ label: z.string(), files: z.array(z.string()), summary: z.string() })),
   effort: z.number().int(),
   reviewMinutes: z.number().int(),
   diagram: z.string().nullable(),
+  tests: testsSchema.nullable(),
   previousFindings: z.string().nullable(),
   fixedThreads: z.array(z.string()),
   verdict: z.enum(['comment', 'approve']),
