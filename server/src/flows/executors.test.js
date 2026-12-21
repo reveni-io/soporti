@@ -107,6 +107,18 @@ describe('createExecutor', () => {
     expect(postInternalNote).not.toHaveBeenCalled()
   })
 
+  it('pauses a Wait block until its time is up, and goes straight on in a test', async () => {
+    const wait = { id: 'w', type: 'wait', title: 'Wait a bit', values: { time: 'hour' } }
+    interrupt.mockReturnValue({ late: true })
+
+    expect(await createExecutor(RUN)(wait, OUTPUTS)).toEqual({ values: {}, port: 'out' })
+    expect(interrupt).toHaveBeenCalledTimes(1)
+    expect(interrupt).toHaveBeenCalledWith({ blockId: 'w', userId: 7, text: '', isEditable: false })
+
+    expect(await createExecutor({ ...RUN, isTest: true })(wait, OUTPUTS)).toEqual({ values: {}, port: 'out' })
+    expect(interrupt).toHaveBeenCalledTimes(1)
+  })
+
   describe('asking someone', () => {
     function ask(type, values) {
       return { id: 'q', type, title: 'You say yes', values: { who: '', wait: 'day', ...values } }

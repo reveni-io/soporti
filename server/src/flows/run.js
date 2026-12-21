@@ -1,4 +1,11 @@
-import { FLOW_ASK_WAITS, FLOW_RUN_DONE, FLOW_RUN_FAILED, FLOW_RUN_RUNNING } from '../constants.js'
+import {
+  FLOW_ASK_WAITS,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_WAIT_BLOCK,
+  FLOW_WAIT_TIMES,
+} from '../constants.js'
 import { createFlowAsks, takeFlowAnswers } from '../db/flow-asks.js'
 import {
   claimAnsweredFlowRun,
@@ -16,9 +23,16 @@ import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 const ERROR_MAX_LENGTH = 500
 const TEST_ASK_WAIT_MS = 3_600_000
 
+function waitMsOf(block, run) {
+  if (block.type === FLOW_WAIT_BLOCK) return FLOW_WAIT_TIMES[block.values.time]
+  if (run.isTest) return TEST_ASK_WAIT_MS
+
+  return FLOW_ASK_WAITS[block.values.wait]
+}
+
 function buildAskRow(flow, run, ask) {
   const block = flow.graph.blocks.find(candidate => candidate.id === ask.blockId)
-  const waitMs = run.isTest ? TEST_ASK_WAIT_MS : FLOW_ASK_WAITS[block.values.wait]
+  const waitMs = waitMsOf(block, run)
 
   return {
     runId: run.id,
@@ -38,7 +52,9 @@ async function waitForAnswers(flow, run, { steps, asks }) {
 
   await waitFlowRun(run.id, { steps })
 
-  if (!run.isTest) await Promise.all(created.map(ask => notifyFlowAsk(flow, ask)))
+  const toTell = run.isTest ? [] : created.filter(ask => ask.kind !== FLOW_WAIT_BLOCK)
+
+  await Promise.all(toTell.map(ask => notifyFlowAsk(flow, ask)))
 
   await continueFlowRun(run.id)
 }

@@ -33,7 +33,7 @@ describe('describeLastRun', () => {
       label: 'See what it did',
       to: '/flows/3/runs',
     })
-    expect(describeLastRun(flowWith({ ...run, status: 'waiting' })).label).toBe('Waiting for someone')
+    expect(describeLastRun(flowWith({ ...run, status: 'waiting' })).label).toBe('Waiting')
     expect(describeLastRun(flowWith({ ...run, status: 'running' })).label).toBe('Running now')
     expect(describeLastRun(flowWith({ ...run, status: 'failed' })).label).toBe('Failed at “Slack message”')
     expect(describeLastRun(flowWith({ ...run, status: 'stopped', blockId: null })).label).toBe('Stopped')

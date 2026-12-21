@@ -19,7 +19,7 @@ describe('runStatus', () => {
       label: 'Failed: Slack said not_in_channel.',
       tone: 'bad',
     })
-    expect(runStatus({ status: 'waiting', error: null })).toEqual({ label: 'Waiting for an answer', tone: 'live' })
+    expect(runStatus({ status: 'waiting', error: null })).toEqual({ label: 'Waiting', tone: 'live' })
   })
 })
 

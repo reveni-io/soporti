@@ -13,7 +13,7 @@ describe('BlockPalette', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.getByRole('dialog', { name: 'Add block' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Waits for someone' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Waits' })).toBeInTheDocument()
     expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd).toHaveBeenCalledWith('approval')
     expect(onClose).toHaveBeenCalledTimes(1)

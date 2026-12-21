@@ -2,6 +2,7 @@ import { isSourceList } from '../agent/sources.js'
 import {
   EMAIL_RE,
   FLOW_ASK_WAITS,
+  FLOW_WAIT_TIMES,
   MAX_SOURCES,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MONTH_DAY_MAX,
@@ -172,6 +173,13 @@ const FLOW_BLOCKS = {
     kind: 'pause',
     ports: ['out'],
     fields: pauseFields('Question'),
+  },
+  wait: {
+    kind: 'pause',
+    ports: ['out'],
+    fields: {
+      time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
+    },
   },
   slack_message: {
     kind: 'do',

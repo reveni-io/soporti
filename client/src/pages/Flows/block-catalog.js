@@ -7,7 +7,7 @@ export const BLOCK_KINDS = [
   { kind: 'start', name: 'Starts' },
   { kind: 'think', name: 'Thinks' },
   { kind: 'decide', name: 'Decides' },
-  { kind: 'pause', name: 'Waits for someone' },
+  { kind: 'pause', name: 'Waits' },
   { kind: 'do', name: 'Does' },
 ]
 
@@ -59,6 +59,14 @@ export const BLOCK_TYPES = {
     icon: 'help-center',
     ports: ['out'],
     ref: 'question',
+  },
+  wait: {
+    kind: 'pause',
+    name: 'Wait',
+    hint: 'Goes on after some time',
+    icon: 'clock',
+    ports: ['out'],
+    ref: 'wait',
   },
   slack_message: {
     kind: 'do',

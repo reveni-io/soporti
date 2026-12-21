@@ -1,4 +1,5 @@
 import { formatValues, runStatus } from '../FlowRuns/run-summary.js'
+import { WAIT_TIMES } from './block-fields.js'
 import { isTestLive } from './hooks/useFlowTest/useFlowTest.js'
 
 const SENDER_TYPES = new Set(['slack_message', 'zendesk_note'])
@@ -21,9 +22,14 @@ export function lastStepOf(test, blockId) {
   return test?.run.steps?.findLast(step => step.blockId === blockId) ?? null
 }
 
+function waitTimeName(value) {
+  return WAIT_TIMES.find(time => time.value === value)?.name.toLowerCase()
+}
+
 export function describeTestStep(step, block) {
   if (step.error) return `Failed: ${step.error}`
   if (SENDER_TYPES.has(block.type)) return `Not sent, this is a test.\n\n${step.values.text}`
+  if (block.type === 'wait') return `A test doesn’t wait. For real: ${waitTimeName(block.values.time)}.`
 
   return formatValues(step.values)
 }

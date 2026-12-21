@@ -109,6 +109,12 @@ async function askQuestion(block, run) {
   return { values: { answer: answer.text }, port: 'out' }
 }
 
+function waitAWhile(block, run) {
+  if (!run.isTest) interrupt({ blockId: block.id, userId: run.userId, text: '', isEditable: false })
+
+  return { values: {}, port: 'out' }
+}
+
 function startWithTrigger(_block, run) {
   return { values: run.trigger, port: 'out' }
 }
@@ -120,6 +126,7 @@ const EXECUTORS = {
   condition: checkCondition,
   approval: askForYes,
   question: askQuestion,
+  wait: waitAWhile,
   slack_message: unlessTesting(postSlackMessage),
   zendesk_note: unlessTesting(postZendeskNote),
 }

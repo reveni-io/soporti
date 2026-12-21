@@ -2,7 +2,7 @@ import { formatWhen } from '../block-catalog.js'
 
 const STATUSES = {
   running: { label: 'Running', tone: 'live' },
-  waiting: { label: 'Waiting for an answer', tone: 'live' },
+  waiting: { label: 'Waiting', tone: 'live' },
   done: { label: 'Done', tone: 'good' },
   stopped: { label: 'Stopped', tone: 'bad' },
   failed: { label: 'Failed', tone: 'bad' },

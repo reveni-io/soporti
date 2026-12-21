@@ -5,6 +5,12 @@ const WAIT_OPTIONS = [
   { value: 'hour', name: '1 hour' },
   { value: 'none', name: 'No limit' },
 ]
+export const WAIT_TIMES = [
+  { value: 'ten_minutes', name: '10 minutes' },
+  { value: 'hour', name: '1 hour' },
+  { value: 'day', name: '1 day' },
+  { value: 'week', name: '1 week' },
+]
 const MODE_OPTIONS = [
   { value: 'ticket', name: 'Once per ticket' },
   { value: 'message', name: 'Each time the customer writes' },
@@ -55,6 +61,15 @@ const BLOCK_FIELDS = {
   ],
   approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
   question: pauseFields('Question', 'With no answer in time, the run stops and tells you.'),
+  wait: [
+    {
+      key: 'time',
+      label: 'Wait for',
+      kind: 'pick',
+      options: WAIT_TIMES,
+      help: 'The run waits here, then goes on. Soporti checks every 5 minutes, so it can go on a few minutes later.',
+    },
+  ],
   slack_message: [
     { key: 'channel', label: 'Channel', kind: 'text', help: 'The Soporti bot has to be in the channel.' },
     { key: 'text', label: 'Message', kind: 'area' },
@@ -69,11 +84,13 @@ const GIVES = {
   condition: () => [],
   approval: () => ['text'],
   question: () => ['answer'],
+  wait: () => [],
   slack_message: () => ['link'],
   zendesk_note: () => ['link'],
 }
 
 const INITIAL_VALUES = {
+  wait: () => ({ time: 'day' }),
   schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 

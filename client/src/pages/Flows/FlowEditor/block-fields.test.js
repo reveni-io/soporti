@@ -38,7 +38,7 @@ describe('dataFor', () => {
   })
 
   it('names what each kind of block gives', () => {
-    const types = ['schedule', 'question', 'approval', 'slack_message', 'zendesk_note', 'agent']
+    const types = ['schedule', 'question', 'approval', 'wait', 'slack_message', 'zendesk_note', 'agent']
     const chain = types.map((type, index) => ({ id: `n${index}`, type, ref: type, values: {} }))
     const lines = chain
       .slice(1)
@@ -70,5 +70,6 @@ describe('initialValues', () => {
   it('starts a schedule in the time zone of the browser, and other blocks empty', () => {
     expect(initialValues('schedule')).toEqual({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     expect(initialValues('agent')).toEqual({})
+    expect(initialValues('wait')).toEqual({ time: 'day' })
   })
 })

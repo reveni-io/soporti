@@ -80,6 +80,16 @@ describe('parseBlockValues on a block that asks someone', () => {
     })
   })
 
+  it('waits a day unless told how long, and only the times it offers', () => {
+    const block = { type: 'wait', title: 'Wait a bit' }
+
+    expect(parseBlockValues(block, {})).toEqual({ value: { time: 'day' } })
+    expect(parseBlockValues(block, { time: 'week' })).toEqual({ value: { time: 'week' } })
+    expect(parseBlockValues(block, { time: 'year' }).error).toBe(
+      '"Wait for" in "Wait a bit" must be one of: day, ten_minutes, hour, week.'
+    )
+  })
+
   it('rejects who answers when it is not an email', () => {
     expect(parseBlockValues(APPROVAL, { who: 'the lead' }).error).toBe(
       '"Who answers" in "You say yes" must be an email address.'

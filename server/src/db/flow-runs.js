@@ -1,5 +1,5 @@
-import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm'
-import { FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING } from '../constants.js'
+import { and, desc, eq, exists, isNotNull, isNull, ne } from 'drizzle-orm'
+import { FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
@@ -46,7 +46,15 @@ export async function listLastFlowRuns(userId) {
     })
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .leftJoin(flowAsks, and(eq(flowAsks.runId, flowRuns.id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt)))
+    .leftJoin(
+      flowAsks,
+      and(
+        eq(flowAsks.runId, flowRuns.id),
+        eq(flowAsks.userId, userId),
+        ne(flowAsks.kind, FLOW_WAIT_BLOCK),
+        isNull(flowAsks.answeredAt)
+      )
+    )
     .where(and(eq(flows.userId, userId), eq(flowRuns.isTest, false)))
     .orderBy(flowRuns.flowId, desc(flowRuns.startedAt), desc(flowRuns.id))
 

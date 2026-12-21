@@ -1,7 +1,7 @@
 import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
 const ASK_LABELS = { approval: 'Waiting for your yes', question: 'Waiting for your answer' }
-const LIVE_LABELS = { running: 'Running now', waiting: 'Waiting for someone', done: 'See what it did' }
+const LIVE_LABELS = { running: 'Running now', waiting: 'Waiting', done: 'See what it did' }
 
 function outcomeLabel(flow) {
   const run = flow.lastRun

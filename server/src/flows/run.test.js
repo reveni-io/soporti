@@ -30,6 +30,7 @@ const FLOW = { id: 3, name: 'Urgent tickets', graph: { blocks: [{ id: 'a', ref: 
 const RUN = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER, isTest: false }
 const TEST_RUN = { ...RUN, isTest: true }
 const STEPS = [{ blockId: 'a', port: 'out', values: TRIGGER }]
+const WAIT = { id: 'w', type: 'wait', title: 'Wait a bit', ref: 'wait', values: { time: 'ten_minutes' } }
 const ASK = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 const checkpointer = { deleteThread: vi.fn() }
 
@@ -171,6 +172,24 @@ describe('flow runs', () => {
     expect(checkpointer.deleteThread).toHaveBeenCalledTimes(2)
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-12')
+  })
+
+  it('waits the time a Wait block says without telling anyone', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-21T09:00:00Z'), toFake: ['Date'] })
+    const pause = { blockId: 'w', userId: 7, text: '', isEditable: false, interruptId: 'i2' }
+    const flow = { ...FLOW, graph: { ...FLOW.graph, blocks: [...FLOW.graph.blocks, WAIT] } }
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [pause] })
+    createFlowAsks.mockResolvedValue([{ id: 22, kind: 'wait', ...pause }])
+
+    const { finished } = await startFlowRun(flow, { userId: 7, trigger: TRIGGER })
+    await finished
+
+    expect(createFlowAsks).toHaveBeenCalledWith([
+      expect.objectContaining({ kind: 'wait', title: 'Wait a bit', expiresAt: new Date('2026-12-21T09:10:00Z') }),
+    ])
+    expect(waitFlowRun).toHaveBeenCalledWith(11, { steps: STEPS })
+    expect(notifyFlowAsk).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 
   it('runs a test without telling anyone, and gives its asks an hour', async () => {
