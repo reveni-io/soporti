@@ -78,6 +78,9 @@ describe('buildOverviewTask', () => {
     expect(task).toMatch(/Fill `overview` with:\n- `walkthrough`: 2-4 sentences/)
     expect(task).toMatch(/`changes`: 1-8 cohorts of related files/)
     expect(task).toMatch(/`diagram`: Mermaid `sequenceDiagram`/)
+    expect(task).toMatch(
+      /`tests`: what the tests of this PR check, as "Tests" describes it; null when the PR changes neither code nor tests/
+    )
     expect(task).toMatch(/`previousFindings`: on a re-review/)
     expect(task).toMatch(/## Your task: the overview\n\n.*Report no findings\.$/s)
   })
@@ -109,6 +112,50 @@ describe('buildOverviewTask', () => {
     expect(reReviews).toMatch(/a reply saying it was fixed is not evidence/)
     expect(reReviews).toMatch(/When you are unsure, leave the ref out: the thread stays open/)
     expect(buildOverviewTask()).toMatch(/`fixedThreads`: the refs of your open inline findings/)
+  })
+})
+
+describe('the tests of the overview', () => {
+  it('lists each changed test file with what it verifies, read from its diff', () => {
+    const tests = section(buildOverviewTask(), 'Tests')
+
+    expect(tests).toMatch(
+      /Read the diff of every test file the PR adds or changes: inlined in the message, or with get_file_diff/
+    )
+    expect(tests).toMatch(/`suites`: one entry per test file the PR adds or changes that is not generated/)
+    expect(tests).toMatch(/`verifies`: one sentence on the behavior it checks/)
+  })
+
+  it('lists an uncovered change only after searching for a test outside the diff', () => {
+    const tests = section(buildOverviewTask(), 'Tests')
+
+    expect(tests).toMatch(
+      /`untested`: the behavior changes of this PR that no test covers, each citing the file and the function/
+    )
+    expect(tests).toMatch(/search with search_code for a test outside the diff that already covers it/)
+  })
+
+  it('flags tests that do not check what they claim', () => {
+    const tests = section(buildOverviewTask(), 'Tests')
+
+    expect(tests).toMatch(/`concerns`: tests that do not check what they claim/)
+    expect(tests).toMatch(/mocks the unit it tests/)
+    expect(tests).toMatch(/only assertion is that a mock was called/)
+    expect(tests).toMatch(/disabled \(`\.skip`, `xit`, `xdescribe`\)/)
+    expect(tests).toMatch(/without assertions/)
+  })
+
+  it('keeps the tests informative: no finding and no effect on the verdict', () => {
+    const tests = section(buildOverviewTask(), 'Tests')
+
+    expect(tests).toMatch(/It is a summary, not a finding: it never changes your verdict/)
+    expect(tests).toMatch(/the correctness pass still reports a real problem with a test as a finding/)
+  })
+
+  it('writes the tests in the language of the PR', () => {
+    expect(section(buildOverviewTask(), 'Language')).toMatch(
+      /the changes, the tests and `previousFindings`\) in the language of the PR/
+    )
   })
 })
 

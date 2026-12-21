@@ -123,6 +123,7 @@ function overview(overrides = {}) {
     effort: 2,
     reviewMinutes: 10,
     diagram: null,
+    tests: null,
     previousFindings: null,
     fixedThreads: [],
     verdict: 'comment',
@@ -232,6 +233,20 @@ describe('the output format every review agent shares', () => {
     })
 
     expect((await reviewOutputSchema()).parse(output)).toEqual(output)
+  })
+
+  it('accepts the tests of the overview: what each test file verifies, what is not covered and the concerns', async () => {
+    const schema = await reviewOutputSchema()
+    const tests = {
+      suites: [{ file: 'src/refunds.test.js', verifies: 'Rounds a partial refund to cents.' }],
+      untested: ['`src/refunds.js` → `roundToCents`: negative amounts.'],
+      concerns: ['`src/refunds.test.js` → "rounds": only checks that `convert` was called.'],
+    }
+    const output = reviewOutput({ overview: overview({ tests }) })
+
+    expect(schema.parse(output)).toEqual(output)
+    expect(schema.parse(reviewOutput({ overview: overview({ tests: null }) })).overview.tests).toBeNull()
+    expect(() => schema.parse(reviewOutput({ overview: overview({ tests: { suites: [], untested: [] } }) }))).toThrow()
   })
 
   it('accepts the findings and the note of a finder pass, with no overview', async () => {

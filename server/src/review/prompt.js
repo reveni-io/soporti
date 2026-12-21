@@ -90,8 +90,18 @@ Fill \`overview\` with:
 - \`effort\`: how hard this PR is for a human to review, from 1 (trivial) to 5 (very complex).
 - \`reviewMinutes\`: the minutes you estimate a human needs to review it.
 - \`diagram\`: Mermaid \`sequenceDiagram\` source, without a code fence, when the PR adds or changes a non-trivial flow across 3 or more participants; null otherwise.
+- \`tests\`: what the tests of this PR check, as "Tests" describes it; null when the PR changes neither code nor tests (only documentation or configuration).
 - \`previousFindings\`: on a re-review, a short markdown list of your earlier findings saying which are now fixed and which are still open; null on a first review.
 - \`fixedThreads\`: the refs of your open inline findings that are now fixed, checked as "Re-reviews" says; an empty list on a first review or when none is fixed.
+
+## Tests
+
+\`tests\` lets a human review the PR's tests without opening every test file. It is a summary, not a finding: it never changes your verdict, and the correctness pass still reports a real problem with a test as a finding. Read the diff of every test file the PR adds or changes: inlined in the message, or with get_file_diff when it is under "Not inlined". Fill:
+- \`suites\`: one entry per test file the PR adds or changes that is not generated (snapshots are), with its \`file\` (the path from the diff) and \`verifies\`: one sentence on the behavior it checks.
+- \`untested\`: the behavior changes of this PR that no test covers, each citing the file and the function. Before you list one, search with search_code for a test outside the diff that already covers it, and leave it out if there is one.
+- \`concerns\`: tests that do not check what they claim, each citing the file and the test: one that mocks the unit it tests, one whose only assertion is that a mock was called, one that is disabled (\`.skip\`, \`xit\`, \`xdescribe\`) or one without assertions.
+
+Empty lists are fine: a PR whose tests cover its changes well has no \`untested\` or \`concerns\`.
 
 ## Verdict
 
@@ -264,7 +274,7 @@ export function buildOverviewTask() {
     OVERVIEW_ROLE,
     OVERVIEW_SECTIONS,
     '## CI failures\n\nWhen this diff causes a failing test or build, say so in the walkthrough and point to the change behind it (file and line).',
-    `## Language\n\nWrite every text field (the walkthrough, the changes and \`previousFindings\`) ${LANGUAGE_RULE}.`,
+    `## Language\n\nWrite every text field (the walkthrough, the changes, the tests and \`previousFindings\`) ${LANGUAGE_RULE}.`,
     OVERVIEW_TASK,
   ].join('\n\n')
 }

@@ -57,6 +57,7 @@ const MISSING_OVERVIEW_NOTE =
   '> ⚠️ The overview is unavailable for this review: its pass did not complete. The findings are in the review.'
 const NO_STANDARDS_DETAILS = 'No applicable standards for the files under review'
 const NO_SPEC_DETAILS = 'No spec available'
+const TESTS_TABLE_HEADER = ['| Test file | Verifies |', '| :--- | :--- |']
 const PASS_MARKS = [
   { matches: isFailedPass, icon: '❌', label: 'failed' },
   { matches: isWrappedUpPass, icon: '⏱️', label: 'stopped at the turn limit' },
@@ -138,6 +139,7 @@ export function renderWalkthrough({
       .join('\n'),
     renderReviewerSuggestions(reviewers),
     overview && renderChanges(overview.changes),
+    overview && renderTests(overview.tests),
     overview && renderDiagram(overview.diagram),
     renderChecks({ findings, passes, ciStatus, coverage }),
     renderWalkthroughFooter(context.headSha, reviewerLogin),
@@ -433,10 +435,13 @@ function describeReReview(history) {
 function renderFileList(title, entries) {
   if (entries.length === 0) return null
 
-  const shown = entries.slice(0, MAX_LIST_ENTRIES)
-  const lines = [...shown.map(entry => `- ${entry}`), renderMore(entries.length, shown.length)].filter(Boolean)
+  return renderDetails(`${title} (${entries.length})`, renderCappedList(entries))
+}
 
-  return renderDetails(`${title} (${entries.length})`, lines.join('\n'))
+function renderCappedList(entries) {
+  const shown = entries.slice(0, MAX_LIST_ENTRIES)
+
+  return [...shown.map(entry => `- ${entry}`), renderMore(entries.length, shown.length)].filter(Boolean).join('\n')
 }
 
 function classifyMergeRisk(findings, coverage, passes) {
@@ -485,6 +490,49 @@ function renderPathList(files, format = singleLine) {
   return [...shown.map(file => codeSpan(format(file))), renderMore(files.length, shown.length)]
     .filter(Boolean)
     .join(', ')
+}
+
+function renderTests(tests) {
+  if (!tests) return null
+
+  const blocks = [
+    renderTestSuites(tests.suites),
+    renderTestList('Not covered', tests.untested),
+    renderTestList('Concerns', tests.concerns),
+  ].filter(Boolean)
+  if (blocks.length === 0) return null
+
+  return renderDetails(describeTests(tests), blocks.join(SECTION_SEPARATOR))
+}
+
+function describeTests({ suites, untested, concerns }) {
+  const counts = [
+    suites.length > 0 && countOf(suites.length, 'test file'),
+    untested.length > 0 && `${untested.length} not covered`,
+    concerns.length > 0 && countOf(concerns.length, 'concern'),
+  ]
+
+  return ['🧪 Tests', ...counts.filter(Boolean)].join(' · ')
+}
+
+function renderTestSuites(suites) {
+  if (suites.length === 0) return null
+
+  const shown = suites.slice(0, MAX_LIST_ENTRIES)
+  const rows = shown.map(suite => `| ${codeSpan(tableCell(suite.file))} | ${tableCell(suite.verifies)} |`)
+  const table = [...TESTS_TABLE_HEADER, ...rows].join('\n')
+
+  return [table, renderMore(suites.length, shown.length)].filter(Boolean).join(SECTION_SEPARATOR)
+}
+
+function renderTestList(title, entries) {
+  if (entries.length === 0) return null
+
+  return `**${title}**\n\n${renderCappedList(entries.map(singleLine))}`
+}
+
+function countOf(count, noun) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 function renderDiagram(diagram) {
