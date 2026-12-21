@@ -11,7 +11,7 @@ import { findFlowToRun } from '../db/flows.js'
 import { getFlowCheckpointer, threadOf } from './checkpointer.js'
 import { runFlowGraph } from './engine.js'
 import { createExecutor } from './executors.js'
-import { notifyFlowAsk } from './notify-ask.js'
+import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 
 const ERROR_MAX_LENGTH = 500
 
@@ -50,6 +50,13 @@ async function forgetRunState(runId) {
   }
 }
 
+async function endRun(flow, run, { status, steps, error }) {
+  await finishFlowRun(run.id, { status, steps, error })
+  await forgetRunState(run.id)
+
+  if (status !== FLOW_RUN_DONE) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
+}
+
 async function runGraph(flow, run, answers) {
   const refs = flow.graph.blocks.map(block => block.ref)
   const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs })
@@ -61,8 +68,7 @@ async function runGraph(flow, run, answers) {
 
   const error = ending ? ending.reason.slice(0, ERROR_MAX_LENGTH) : null
 
-  await finishFlowRun(run.id, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
-  await forgetRunState(run.id)
+  await endRun(flow, run, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
 }
 
 async function advanceRun(flow, run, answers) {
@@ -70,8 +76,7 @@ async function advanceRun(flow, run, answers) {
     await runGraph(flow, run, answers)
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id}:`, err)
-    await finishFlowRun(run.id, { status: FLOW_RUN_FAILED, steps: null, error: err.message.slice(0, ERROR_MAX_LENGTH) })
-    await forgetRunState(run.id)
+    await endRun(flow, run, { status: FLOW_RUN_FAILED, steps: null, error: err.message.slice(0, ERROR_MAX_LENGTH) })
   }
 }
 

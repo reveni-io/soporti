@@ -12,7 +12,7 @@ vi.mock('../db/flows.js', () => ({ findFlowToRun: vi.fn() }))
 vi.mock('./checkpointer.js', () => ({ getFlowCheckpointer: vi.fn(), threadOf: runId => `flow-run-${runId}` }))
 vi.mock('./engine.js', () => ({ runFlowGraph: vi.fn() }))
 vi.mock('./executors.js', () => ({ createExecutor: vi.fn() }))
-vi.mock('./notify-ask.js', () => ({ notifyFlowAsk: vi.fn() }))
+vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn() }))
 
 const { claimAnsweredFlowRun, createFlowRun, finishFlowRun, listInterruptedFlowRuns, waitFlowRun } =
   await import('../db/flow-runs.js')
@@ -21,7 +21,7 @@ const { findFlowToRun } = await import('../db/flows.js')
 const { getFlowCheckpointer } = await import('./checkpointer.js')
 const { runFlowGraph } = await import('./engine.js')
 const { createExecutor } = await import('./executors.js')
-const { notifyFlowAsk } = await import('./notify-ask.js')
+const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 
 const TRIGGER = { id: '48213' }
@@ -58,6 +58,7 @@ describe('flow runs', () => {
     })
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(notifyFlowEnded).not.toHaveBeenCalled()
   })
 
   it('records why the flow stopped', async () => {
@@ -67,6 +68,11 @@ describe('flow runs', () => {
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'stopped', steps: STEPS, error: 'No tries.' })
+    expect(notifyFlowEnded).toHaveBeenCalledTimes(1)
+    expect(notifyFlowEnded).toHaveBeenCalledWith(
+      { ...FLOW, userId: 7 },
+      { runId: 11, status: 'stopped', reason: 'No tries.' }
+    )
   })
 
   it('records a failure when the flow cannot run, and logs when its state cannot be cleared', async () => {
@@ -78,6 +84,10 @@ describe('flow runs', () => {
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: null, error: 'Recursion limit reached' })
+    expect(notifyFlowEnded).toHaveBeenCalledWith(
+      { ...FLOW, userId: 7 },
+      { runId: 11, status: 'failed', reason: 'Recursion limit reached' }
+    )
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to clear the saved state of run 11:', 'DB down')
     consoleError.mockRestore()
   })

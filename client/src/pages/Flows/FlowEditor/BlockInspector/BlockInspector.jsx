@@ -131,7 +131,7 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries }) {
 function PortLines({ port, lines, titleOf, onRemoveLine }) {
   const prefix = port.label ? `${port.label}: ` : ''
   const leaving = lines.filter(line => line.port === port.id)
-  const ending = port.id === SPENT_PORT ? 'the run stops here' : 'the flow ends here'
+  const ending = port.id === SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
 
   if (leaving.length === 0) return <p className="block-inspector__line">{`${prefix}${ending}`}</p>
 

@@ -10,7 +10,7 @@ const { findUserById } = await import('../db/users.js')
 const { notifyUser } = await import('../push/notify.js')
 const { postDirectMessage } = await import('../slack/client.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
-const { notifyFlowAsk } = await import('./notify-ask.js')
+const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
 
 const FLOW = { id: 3, name: 'Urgent tickets' }
 const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
@@ -55,6 +55,43 @@ describe('notifyFlowAsk', () => {
     await notifyFlowAsk(FLOW, ASK)
 
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 9 on Slack about ask 21: user_not_found')
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    consoleLog.mockRestore()
+  })
+})
+
+describe('notifyFlowEnded', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    isSlackConfigured.mockResolvedValue(true)
+    findUserById.mockResolvedValue({ id: 7, slackId: 'U7', email: 'owner@example.com' })
+  })
+
+  it('tells the owner why the run stopped, with a link to the runs of the flow', async () => {
+    const reason = '"Does it hold?" used all its tries and nothing comes after.'
+
+    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'stopped', reason })
+
+    expect(findUserById).toHaveBeenCalledWith(7)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      `*Urgent tickets* stopped. ${reason}\nhttps://soporti.example.com/flows/3/runs`
+    )
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets stopped',
+      body: reason,
+      url: '/flows/3/runs',
+      tag: 'flow-run-11',
+    })
+  })
+
+  it('logs when Slack fails to tell about a failed run', async () => {
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    postDirectMessage.mockRejectedValueOnce(new Error('user_not_found'))
+
+    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason: 'Slack said no.' })
+
+    expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 7 on Slack about run 11: user_not_found')
     expect(notifyUser).toHaveBeenCalledTimes(1)
     consoleLog.mockRestore()
   })
