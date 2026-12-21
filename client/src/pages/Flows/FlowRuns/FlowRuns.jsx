@@ -30,7 +30,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
 
   return (
     <div className="flow-runs">
-      <FlowHeader flowId={flow.id} current="runs">
+      <FlowHeader flowId={flow.id} current="runs" token={token} onLogout={onLogout}>
         <h1 className="flow-runs__name">{flow.name}</h1>
         <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={handleStarted} />
       </FlowHeader>

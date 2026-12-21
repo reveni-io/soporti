@@ -6,8 +6,24 @@ import FlowEditor from './FlowEditor.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal()),
-  ReactFlow: ({ nodes, onConnect, onNodesChange }) => (
+  ReactFlow: ({ nodes, edges, onConnect, onNodesChange, onEdgesChange }) => (
     <div>
+      {nodes.map(node => (
+        <button
+          key={`move-${node.id}`}
+          type="button"
+          onClick={() =>
+            onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
+          }
+        >
+          Move {node.data.block.title}
+        </button>
+      ))}
+      {edges.map(edge => (
+        <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
+          Delete line {edge.id}
+        </button>
+      ))}
       {nodes.map(node => (
         <button
           key={node.id}
@@ -241,5 +257,53 @@ describe('FlowEditor', () => {
 
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')
     expect(JSON.parse(callsTo('POST')[0][1].body).sample.subject).toBe('My order arrived damaged')
+  })
+
+  it('undoes the last change to the drawing', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    expect(undo).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
+    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+    expect(screen.getByRole('button', { name: 'Zendesk tickets' })).toBeInTheDocument()
+
+    await userEvent.click(undo)
+
+    expect(screen.queryByRole('button', { name: 'Zendesk tickets' })).toBeNull()
+    expect(undo).toBeDisabled()
+  })
+
+  it('undoes moving a block and deleting a line', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Triage' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Delete line/ }))
+    expect(screen.queryByRole('button', { name: /^Delete line/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: /^Delete line/ })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
   })
 })

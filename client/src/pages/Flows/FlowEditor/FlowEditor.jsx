@@ -13,6 +13,7 @@ import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, with
 import { describeTestStep, lastStepOf, markTest } from './flow-test.js'
 import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useFlowSave } from './hooks/useFlowSave/useFlowSave.js'
+import { useGraphHistory } from './hooks/useGraphHistory/useGraphHistory.js'
 import { useFlowTest } from './hooks/useFlowTest/useFlowTest.js'
 import './FlowEditor.css'
 
@@ -54,6 +55,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
     onSaved: saved => setEnabled(saved.enabled),
     onLogout,
   })
+  const history = useGraphHistory({ nodes, edges, setNodes, setEdges })
   const testing = useFlowTest({ token, flowId: flow.id, onLogout })
   const lastStep = selected ? lastStepOf(testing.test, selected.id) : null
 
@@ -88,35 +90,57 @@ function FlowWorkbench({ flow, token, onLogout }) {
   }
 
   function handleAdd(type) {
+    history.remember()
+
     const added = { ...toNode(createBlock(type, graph.blocks)), selected: true }
 
     setNodes(current => [...current.map(node => ({ ...node, selected: false })), added])
   }
 
   function handleChangeBlock(block) {
+    history.remember(`change:${block.id}`)
     setNodes(current => current.map(node => (node.id === block.id ? { ...node, data: { ...node.data, block } } : node)))
   }
 
   function handleRemoveBlock(id) {
+    history.remember()
     setNodes(current => current.filter(node => node.id !== id))
     setEdges(current => dropLooseSpent(current.filter(edge => edge.source !== id && edge.target !== id)))
   }
 
   function handleRemoveLine(line) {
+    history.remember()
     setEdges(current => dropLooseSpent(current.filter(edge => edge.data.line !== line)))
   }
 
   function handleSetTries(blockId, max) {
+    history.remember()
     setEdges(current => withTries(current, blockId, max))
   }
 
   function handleConnect(connection) {
+    history.remember()
     setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
+  }
+
+  function handleNodesChange(changes) {
+    const moved = changes.find(change => change.type === 'position' && change.dragging)
+
+    if (moved) history.remember(`move:${moved.id}`)
+    if (changes.some(change => change.type === 'remove')) history.remember()
+
+    onNodesChange(changes)
+  }
+
+  function handleEdgesChange(changes) {
+    if (changes.some(change => change.type === 'remove')) history.remember()
+
+    onEdgesChange(changes)
   }
 
   return (
     <div className="flow-editor">
-      <FlowHeader flowId={flow.id} current="editor">
+      <FlowHeader flowId={flow.id} current="editor" token={token} onLogout={onLogout}>
         <input
           className="input flow-editor__name"
           aria-label="Flow name"
@@ -136,6 +160,9 @@ function FlowWorkbench({ flow, token, onLogout }) {
         >
           {enabled ? 'On' : 'Off'}
         </button>
+        <button type="button" className="btn btn--secondary btn--sm" disabled={!history.canUndo} onClick={history.undo}>
+          Undo
+        </button>
         <DeleteControl
           label="Delete flow"
           question="Delete this flow and its runs?"
@@ -148,8 +175,8 @@ function FlowWorkbench({ flow, token, onLogout }) {
         <FlowCanvas
           nodes={nodes}
           edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
           marks={markTest(testing.test)}
           onConnect={handleConnect}
           onAdd={handleAdd}
