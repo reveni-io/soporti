@@ -1,0 +1,332 @@
+import { initialValues } from '../FlowEditor/block-fields.js'
+
+const COLUMN_WIDTH = 280
+const ROW_HEIGHT = 160
+const FIRST_X = 48
+const MIDDLE_Y = 200
+
+function place(type, { id, title, ref, column, row = 0, values }) {
+  return {
+    id,
+    type,
+    title,
+    ref,
+    x: FIRST_X + column * COLUMN_WIDTH,
+    y: MIDDLE_Y + row * ROW_HEIGHT,
+    values: { ...initialValues(type), ...values },
+  }
+}
+
+function newTickets() {
+  return place('zendesk_tickets', {
+    id: 'b1',
+    title: 'New tickets',
+    ref: 'ticket',
+    column: 0,
+    values: { mode: 'ticket' },
+  })
+}
+
+function line(from, port, to, max = null) {
+  return { from, port, to, max }
+}
+
+function forkAndJoin() {
+  return [
+    line('b1', 'out', 'b2'),
+    line('b1', 'out', 'b3'),
+    line('b2', 'out', 'b4'),
+    line('b3', 'out', 'b4'),
+    line('b4', 'out', 'b5'),
+  ]
+}
+
+function triageAndTell() {
+  return {
+    blocks: [
+      newTickets(),
+      place('agent', {
+        id: 'b2',
+        title: 'Triage',
+        ref: 'triage',
+        column: 1,
+        values: {
+          prompt:
+            'Read this ticket from @ticket.customer.\n\n@ticket.subject\n@ticket.body\n\nSay how urgent it is (high, medium or low) and sum it up in one sentence.',
+          outputs: ['urgency', 'summary'],
+        },
+      }),
+      place('condition', {
+        id: 'b3',
+        title: 'Is it urgent?',
+        ref: 'urgent',
+        column: 2,
+        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+      }),
+      place('slack_message', {
+        id: 'b4',
+        title: 'Tell the team',
+        ref: 'slack',
+        column: 3,
+        row: -1,
+        values: { text: 'Urgent ticket from @ticket.customer: @triage.summary\n@ticket.url' },
+      }),
+      place('zendesk_note', {
+        id: 'b5',
+        title: 'Leave a note',
+        ref: 'note',
+        column: 3,
+        row: 1,
+        values: { text: 'Triage: @triage.urgency. @triage.summary' },
+      }),
+    ],
+    lines: [line('b1', 'out', 'b2'), line('b2', 'out', 'b3'), line('b3', 'yes', 'b4'), line('b3', 'no', 'b5')],
+  }
+}
+
+function writeThenAttack() {
+  return {
+    blocks: [
+      newTickets(),
+      place('agent', {
+        id: 'b2',
+        title: 'Write the reply',
+        ref: 'draft',
+        column: 1,
+        values: {
+          prompt:
+            'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body\n\nIf a reviewer found problems in your last draft, fix them: @review.problems',
+          outputs: ['reply'],
+        },
+      }),
+      place('agent', {
+        id: 'b3',
+        title: 'Try to prove it wrong',
+        ref: 'review',
+        column: 2,
+        values: {
+          prompt:
+            'Try to prove this reply wrong with what the sources say.\n\n@draft.reply\n\nSay agree if it holds, or disagree and list the problems.',
+          outputs: ['verdict', 'problems'],
+        },
+      }),
+      place('condition', {
+        id: 'b4',
+        title: 'Do they agree?',
+        ref: 'agreed',
+        column: 3,
+        values: { field: '@review.verdict', operator: 'is', value: 'agree' },
+      }),
+      place('zendesk_note', {
+        id: 'b5',
+        title: 'Leave the reply',
+        ref: 'note',
+        column: 4,
+        row: -1,
+        values: { text: '@draft.reply' },
+      }),
+      place('slack_message', {
+        id: 'b6',
+        title: 'Tell the team',
+        ref: 'slack',
+        column: 4,
+        row: 1,
+        values: { text: 'No reply holds up for @ticket.url: @review.problems' },
+      }),
+    ],
+    lines: [
+      line('b1', 'out', 'b2'),
+      line('b2', 'out', 'b3'),
+      line('b3', 'out', 'b4'),
+      line('b4', 'yes', 'b5'),
+      line('b4', 'no', 'b2', 2),
+      line('b4', 'spent', 'b6'),
+    ],
+  }
+}
+
+function twoLooks() {
+  return {
+    blocks: [
+      place('schedule', {
+        id: 'b1',
+        title: 'Every weekday',
+        ref: 'morning',
+        column: 0,
+        values: { repeats: 'weekdays', at: '09:00' },
+      }),
+      place('agent', {
+        id: 'b2',
+        title: 'Look at the errors',
+        ref: 'errors',
+        column: 1,
+        row: -1,
+        values: { prompt: 'Find the errors that are new or grew since @morning.since.', outputs: ['found'] },
+      }),
+      place('agent', {
+        id: 'b3',
+        title: 'Look at the tickets',
+        ref: 'tickets',
+        column: 1,
+        row: 1,
+        values: { prompt: 'Find what customers complained about since @morning.since.', outputs: ['found'] },
+      }),
+      place('agent', {
+        id: 'b4',
+        title: 'Join what they found',
+        ref: 'joined',
+        column: 2,
+        values: {
+          prompt:
+            'Errors: @errors.found\n\nTickets: @tickets.found\n\nWrite one short message for the team. Link what goes together.',
+          outputs: ['message'],
+        },
+      }),
+      place('slack_message', {
+        id: 'b5',
+        title: 'Tell the team',
+        ref: 'slack',
+        column: 3,
+        values: { text: '@joined.message' },
+      }),
+    ],
+    lines: forkAndJoin(),
+  }
+}
+
+function keepTheBest() {
+  const draft = 'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body'
+
+  return {
+    blocks: [
+      newTickets(),
+      place('agent', {
+        id: 'b2',
+        title: 'Short draft',
+        ref: 'short',
+        column: 1,
+        row: -1,
+        values: { prompt: `${draft}\n\nKeep it short and to the point.`, outputs: ['reply'] },
+      }),
+      place('agent', {
+        id: 'b3',
+        title: 'Warm draft',
+        ref: 'warm',
+        column: 1,
+        row: 1,
+        values: { prompt: `${draft}\n\nMake it warm and explain each step.`, outputs: ['reply'] },
+      }),
+      place('agent', {
+        id: 'b4',
+        title: 'Keep the best',
+        ref: 'best',
+        column: 2,
+        values: {
+          prompt:
+            'Two replies to the same ticket:\n\n@short.reply\n\n@warm.reply\n\nWrite one reply with the best of both.',
+          outputs: ['reply'],
+        },
+      }),
+      place('approval', { id: 'b5', title: 'You say yes', ref: 'checked', column: 3, values: { text: '@best.reply' } }),
+      place('zendesk_note', {
+        id: 'b6',
+        title: 'Leave the reply',
+        ref: 'note',
+        column: 4,
+        values: { text: '@best.reply' },
+      }),
+    ],
+    lines: [...forkAndJoin(), line('b5', 'yes', 'b6')],
+  }
+}
+
+function lookItUp() {
+  return {
+    blocks: [
+      newTickets(),
+      place('agent', {
+        id: 'b2',
+        title: 'Look it up',
+        ref: 'lookup',
+        column: 1,
+        values: {
+          prompt:
+            'Answer this ticket with what the docs say.\n\n@ticket.subject\n@ticket.body\n\nSay found yes if they answer it, or no if they do not.',
+          outputs: ['answer', 'found'],
+        },
+      }),
+      place('condition', {
+        id: 'b3',
+        title: 'Did the docs say?',
+        ref: 'said',
+        column: 2,
+        values: { field: '@lookup.found', operator: 'is', value: 'yes' },
+      }),
+      place('zendesk_note', {
+        id: 'b4',
+        title: 'Leave the answer',
+        ref: 'note',
+        column: 3,
+        row: -1,
+        values: { text: '@lookup.answer' },
+      }),
+      place('question', {
+        id: 'b5',
+        title: 'Ask me',
+        ref: 'asked',
+        column: 3,
+        row: 1,
+        values: { text: 'The docs do not say. @ticket.customer asks: @ticket.subject\n\n@ticket.body' },
+      }),
+      place('zendesk_note', {
+        id: 'b6',
+        title: 'Leave my answer',
+        ref: 'mine',
+        column: 4,
+        row: 1,
+        values: { text: '@asked.answer' },
+      }),
+    ],
+    lines: [
+      line('b1', 'out', 'b2'),
+      line('b2', 'out', 'b3'),
+      line('b3', 'yes', 'b4'),
+      line('b3', 'no', 'b5'),
+      line('b5', 'out', 'b6'),
+    ],
+  }
+}
+
+export const FLOW_TEMPLATES = [
+  {
+    name: 'Triage and tell the team',
+    about: 'New tickets go through an agent. The urgent ones reach Slack and the rest get a note.',
+    uses: '5 blocks · Zendesk, Slack',
+    build: triageAndTell,
+  },
+  {
+    name: 'Write it, then attack it',
+    about: 'One agent writes the reply and another tries to prove it wrong. If they never agree, it tells the team.',
+    uses: '6 blocks · Zendesk, Slack, two agents',
+    build: writeThenAttack,
+  },
+  {
+    name: 'Two looks, one message',
+    about: 'Every weekday two agents look at different things at the same time and a third one joins what they found.',
+    uses: '5 blocks · a schedule, Slack, three agents',
+    build: twoLooks,
+  },
+  {
+    name: 'Two drafts, keep the best',
+    about:
+      'Two agents answer the same ticket, each in its own way. A third one keeps the best of both and you say yes.',
+    uses: '6 blocks · Zendesk, three agents',
+    build: keepTheBest,
+  },
+  {
+    name: 'Look it up, or ask me',
+    about: 'The agent answers with your docs. If they do not say, it asks you and goes on with your answer.',
+    uses: '6 blocks · Zendesk, a question',
+    build: lookItUp,
+  },
+]

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowList from './FlowList.jsx'
@@ -116,6 +116,37 @@ describe('FlowList', () => {
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
     const created = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')
     expect(JSON.parse(created[1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
+  })
+
+  it('creates a flow from a template, drawn and ready to fill in', async () => {
+    mockApi({
+      'GET /api/flows': respond({ flows: [] }),
+      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows']}>
+        <Routes>
+          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
+    expect(templates.getAllByRole('button')).toHaveLength(5)
+    await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
+
+    expect(await screen.findByText('Editor open')).toBeInTheDocument()
+    const created = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')[1].body)
+    expect(created.name).toBe('Triage and tell the team')
+    expect(created.graph.blocks.map(block => block.type)).toEqual([
+      'zendesk_tickets',
+      'agent',
+      'condition',
+      'slack_message',
+      'zendesk_note',
+    ])
+    expect(created.graph.lines).toContainEqual({ from: 'b3', port: 'yes', to: 'b4', max: null })
   })
 
   it('says why a flow could not be created, and logs out when the session is gone', async () => {

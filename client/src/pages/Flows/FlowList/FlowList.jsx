@@ -5,6 +5,7 @@ import { ROUTES } from '../../../router/constants.js'
 import { createFlow, isUnauthorized } from '../../../services/services.js'
 import { askHeadline, describeStart, flowAskPath, flowPath, formatWhen } from '../block-catalog.js'
 import { useFlows } from '../hooks/useFlows/useFlows.js'
+import { FLOW_TEMPLATES } from './flow-templates.js'
 import { useFlowAsks } from './hooks/useFlowAsks/useFlowAsks.js'
 import './FlowList.css'
 
@@ -17,9 +18,9 @@ export default function FlowList({ token, onLogout }) {
   const { asks, error: asksError } = useFlowAsks(token, onLogout)
   const [createError, setCreateError] = useState(null)
 
-  async function handleCreate() {
+  async function handleCreate(draft) {
     try {
-      const { flow } = await createFlow(token, NEW_FLOW)
+      const { flow } = await createFlow(token, draft)
       navigate(flowPath(flow.id))
     } catch (err) {
       if (isUnauthorized(err)) {
@@ -44,7 +45,7 @@ export default function FlowList({ token, onLogout }) {
             goes.
           </p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={handleCreate}>
+        <button type="button" className="btn btn--primary" onClick={() => handleCreate(NEW_FLOW)}>
           New flow
         </button>
       </header>
@@ -53,6 +54,24 @@ export default function FlowList({ token, onLogout }) {
         {createError && <p className="alert alert--error">{createError}</p>}
         <WaitingAsks asks={asks} error={asksError} />
         <FlowTable flows={flows} loading={loading} error={error} />
+        <section aria-label="Start from one that works">
+          <h2 className="flow-list__subtitle">Start from one that works</h2>
+          <ul className="flow-list__templates">
+            {FLOW_TEMPLATES.map(template => (
+              <li key={template.name}>
+                <button
+                  type="button"
+                  className="card flow-list__template"
+                  onClick={() => handleCreate({ name: template.name, graph: template.build() })}
+                >
+                  <b>{template.name}</b>
+                  <span className="flow-list__meta">{template.about}</span>
+                  <span className="flow-list__meta flow-list__uses">{template.uses}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </main>
     </div>
   )

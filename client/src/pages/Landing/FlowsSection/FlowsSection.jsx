@@ -14,7 +14,7 @@ const POINTS = [
   {
     icon: 'subagents',
     title: 'Blocks you draw',
-    text: 'Start with the new tickets of a Zendesk view or a time of day. Add agents that read your sources, an If that picks a line, and blocks that post in Slack or leave a note in the ticket. Lines can run side by side, or go back a few times until a reviewer agrees.',
+    text: 'Start with the new tickets of a Zendesk view or a time of day. Add agents that read your sources, an If that picks a line, and blocks that post in Slack or leave a note in the ticket. Lines can run side by side, or go back a few times until a reviewer agrees. Or start from one of five templates that already work.',
   },
   {
     icon: 'check',
