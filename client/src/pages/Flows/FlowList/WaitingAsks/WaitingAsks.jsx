@@ -4,7 +4,7 @@ import { askHeadline, flowAskPath, formatWhen } from '../../block-catalog.js'
 import { useAnswerAsk } from '../../hooks/useAnswerAsk/useAnswerAsk.js'
 import './WaitingAsks.css'
 
-const SAID = { yes: 'You said yes. The flow goes on.', no: 'You said no. It stopped here.' }
+const SAID = { yes: 'You said yes. The flow goes on through Yes.', no: 'You said no. The flow goes on through No.' }
 
 export default function WaitingAsks({ asks, error, token, onLogout }) {
   if (error) return <p className="alert alert--error">{error}</p>
@@ -68,7 +68,7 @@ function WaitingAsk({ ask, token, onLogout }) {
             disabled={isSending}
             onClick={() => handleAnswer('no')}
           >
-            No, stop here
+            No
           </button>
         </div>
       )}

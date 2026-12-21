@@ -38,8 +38,8 @@ describe('WaitingAsks', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on.')
-    expect(screen.queryByRole('button', { name: 'No, stop here' })).toBeNull()
+    expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
+    expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/flows/asks/6')
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
@@ -54,7 +54,7 @@ describe('WaitingAsks', () => {
         <WaitingAsks asks={[{ ...APPROVAL, isEditable: false }]} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
-    await userEvent.click(screen.getByRole('button', { name: 'No, stop here' }))
+    await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
