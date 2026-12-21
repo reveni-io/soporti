@@ -137,18 +137,22 @@ async function withLocalPatch(file, rootPath, diffBaseSha, logger) {
   }
 }
 
+function mayBeEmpty(file) {
+  return (
+    file?.filename &&
+    typeof file.patch !== 'string' &&
+    (file.additions ?? 0) + (file.deletions ?? 0) === 0 &&
+    file.status !== 'removed'
+  )
+}
+
 async function findEmptyFiles(files, rootPath) {
   const empty = new Set()
+
   if (!rootPath) return empty
 
   const root = path.resolve(rootPath)
-  const candidates = (files ?? []).filter(
-    f =>
-      f?.filename &&
-      typeof f.patch !== 'string' &&
-      (f.additions ?? 0) + (f.deletions ?? 0) === 0 &&
-      f.status !== 'removed'
-  )
+  const candidates = (files ?? []).filter(mayBeEmpty)
 
   await Promise.all(
     candidates.map(async file => {

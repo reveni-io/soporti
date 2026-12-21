@@ -144,12 +144,14 @@ describe('runMention', () => {
     })
     expect(options).toMatchObject({ reviewerLogin: 'soporti-bot', logger: silentLogger })
     expect(options.workspace.localPath).toBe('/tmp/wt-pr-7')
+    expect(mockRunMentionAgent).toHaveBeenCalledTimes(1)
     expect(mockRunMentionAgent).toHaveBeenCalledWith(expect.objectContaining({ context: PR_CONTEXT }))
   })
 
   it('still replies, from the PR description and the thread, when the review context cannot be loaded', async () => {
     setupHappyPath()
     mockLoadPullRequestContext.mockRejectedValue(new Error('github down'))
+    mockRunMentionAgent.mockResolvedValue('It adds up: the story asks to round up.')
 
     await runMention(mention(), { logger: silentLogger })
 
@@ -158,7 +160,8 @@ describe('runMention', () => {
       expect.objectContaining({ context: null, thread: [expect.objectContaining({ id: 50 })] })
     )
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(1)
-    expect(mockCreateIssueComment.mock.calls[0][2]).toContain('Sí, cuadra: la story pide redondeo al alza.')
+    expect(mockCreateIssueComment.mock.calls[0][2]).toContain('It adds up: the story asks to round up.')
+    expect(silentLogger.warn).toHaveBeenCalledTimes(1)
     expect(silentLogger.warn).toHaveBeenCalledWith(
       '[review] Could not load the PR context for acme-io/app#7@mention-100 (github down); replying from the PR description and the thread'
     )

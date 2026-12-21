@@ -270,7 +270,7 @@ describe('buildMentionInput', () => {
     expect(mentionPart.type).toBe('input_text')
     expect(mentionPart.providerData).toBeUndefined()
     expect(mentionPart.text).toContain('PR state: open')
-    expect(mentionPart.text).toContain('la HU sc-1234')
+    expect(mentionPart.text).toContain(sampleMention().commentBody)
     expect(mentionPart.text).not.toContain('Rounds to cents.')
   })
 
@@ -282,7 +282,7 @@ describe('buildMentionInput', () => {
     expect(pullRequest.text).toContain('Rounds to cents.')
     expect(pullRequest.text).toContain('main ← head fix/sc-1234 (deadbeef)')
     expect(pullRequest.text).not.toContain('Files changed')
-    expect(inputText(input)).toContain('la HU sc-1234')
+    expect(inputText(input)).toContain(sampleMention().commentBody)
   })
 
   it('renders the PR, the thread and the mention to answer', () => {
@@ -342,7 +342,7 @@ describe('runMentionAgent', () => {
     expect(reply).toBe('Sí: la story pide redondeo al alza.')
     const [agentArg, inputArg, optionsArg] = mockRun.mock.calls[0]
     expect(agentArg).toBeInstanceOf(MockAgent)
-    expect(inputText(inputArg)).toContain('la HU sc-1234')
+    expect(inputText(inputArg)).toContain(sampleMention().commentBody)
     expect(optionsArg).toEqual({
       maxTurns: 7,
       toolNotFoundBehavior: 'return_error_to_model',
@@ -351,7 +351,7 @@ describe('runMentionAgent', () => {
   })
 
   it('answers with the review context of the PR and caches it', async () => {
-    mockRun.mockResolvedValue({ finalOutput: 'Sí, cumple la HU.' })
+    mockRun.mockResolvedValue({ finalOutput: 'Yes, it delivers the story.' })
     const context = sampleContext()
 
     await runMentionAgent({ mention: sampleMention(), pr: samplePr(), thread: [], rootPath: '/tmp/wt', context })

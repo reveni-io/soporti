@@ -120,6 +120,7 @@ describe('loadPullRequestContext', () => {
       },
       { logger: silentLogger }
     )
+    expect(mockLoadStandards).toHaveBeenCalledTimes(1)
     expect(mockLoadStandards).toHaveBeenCalledWith(
       {
         repoFullName: 'acme-io/app',
@@ -128,6 +129,7 @@ describe('loadPullRequestContext', () => {
       },
       { logger: silentLogger }
     )
+    expect(mockLoadSpec).toHaveBeenCalledTimes(1)
     expect(mockLoadSpec).toHaveBeenCalledWith(expect.objectContaining({ headRef: 'fix/sc-1234' }), {
       logger: silentLogger,
     })
@@ -141,6 +143,7 @@ describe('loadPullRequestContext', () => {
     expect(context.trigger.headSha).toBe('beef5678')
     expect(context.latestPr).toEqual({ head: { sha: 'beef5678' } })
     expect(context.sharedContext.text).toContain('Base: main ← head beef5678')
+    expect(mockLoadCiStatus).toHaveBeenCalledTimes(1)
     expect(mockLoadCiStatus).toHaveBeenCalledWith(
       { repoFullName: 'acme-io/app', headSha: 'beef5678' },
       { logger: silentLogger }
@@ -162,7 +165,9 @@ describe('loadPullRequestContext', () => {
       logger: silentLogger,
     })
 
+    expect(mockCompareCommits).toHaveBeenCalledTimes(1)
     expect(mockCompareCommits).toHaveBeenCalledWith('acme-io/app', 'base0001', 'cafe1234')
+    expect(mockGitDiffAt).toHaveBeenCalledTimes(1)
     expect(mockGitDiffAt).toHaveBeenCalledWith('/tmp/wt', 'src/big.js', { baseSha: 'merge0001' })
     expect(context.diffBaseSha).toBe('merge0001')
     expect(context.files[0].patch).toBeUndefined()
