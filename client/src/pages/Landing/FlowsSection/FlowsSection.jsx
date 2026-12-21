@@ -19,7 +19,7 @@ const POINTS = [
   {
     icon: 'check',
     title: 'A person says yes',
-    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack, with Yes and No right there, and on their devices, and goes on with their answer, also after a restart. Or just wait a day and go on.',
+    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack, with Yes and No right there, and on their devices, and goes on with their answer, also after a restart. Not happy with a draft? Send it back to the agent with a note. Or just wait a day and go on.',
   },
   {
     icon: 'clock',

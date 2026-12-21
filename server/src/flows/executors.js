@@ -5,6 +5,8 @@ import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
+import { FLOW_AGAIN_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
+import { findDraftingAgent } from './graph.js'
 import { fillReferences } from './references.js'
 
 const COMPARISONS = {
@@ -13,7 +15,8 @@ const COMPARISONS = {
   contains: (actual, expected) => actual.includes(expected),
 }
 
-const WHOLE_REFERENCE_RE = /^@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})$/
+const NOTES_KEY = '_notes'
+const SENT_BACK = 'A person read what you wrote last time and sent it back with this note:'
 
 function normalize(text) {
   return text.trim().toLowerCase()
@@ -23,9 +26,16 @@ function buildOutputType(names) {
   return z.object(Object.fromEntries(names.map(name => [name, z.string()])))
 }
 
+function buildPrompt(block, run) {
+  const prompt = run.fill(block.values.prompt)
+  const note = run.outputs[NOTES_KEY]?.[block.ref]
+
+  return note ? `${prompt}\n\n${SENT_BACK} ${note}` : prompt
+}
+
 async function runAgentBlock(block, run) {
-  const { prompt, sources, outputs } = block.values
-  const question = run.fill(prompt)
+  const { sources, outputs } = block.values
+  const question = buildPrompt(block, run)
 
   const { result } = await runUnattended({
     sources,
@@ -78,11 +88,21 @@ async function findWhoAnswers(block, run) {
 }
 
 function findEditedField(text, run) {
-  const match = WHOLE_REFERENCE_RE.exec(text.trim())
+  const match = FLOW_WHOLE_REFERENCE_RE.exec(text.trim())
 
   if (!match || !run.refs.includes(match[1])) return null
 
   return { ref: match[1], field: match[2] }
+}
+
+function sendBack(block, run, { text, note }) {
+  const agent = findDraftingAgent(run.graph, block.id)
+
+  if (!agent) return { values: { text }, stop: `The agent that wrote "${block.title}" is no longer in the flow.` }
+
+  const notes = { ...run.outputs[NOTES_KEY], [agent.ref]: note }
+
+  return { values: { text, note }, goTo: agent.id, updates: { [NOTES_KEY]: notes } }
 }
 
 async function askForYes(block, run) {
@@ -92,6 +112,7 @@ async function askForYes(block, run) {
   const answer = interrupt({ blockId: block.id, userId, text, isEditable: Boolean(edited) })
 
   if (answer.late) return { values: { text }, port: 'no' }
+  if (answer.port === FLOW_AGAIN_PORT) return sendBack(block, run, { text, note: answer.note })
 
   const said = edited ? answer.text : text
   const updates = edited ? { [edited.ref]: { ...run.outputs[edited.ref], [edited.field]: said } } : {}
@@ -105,6 +126,7 @@ async function askQuestion(block, run) {
   const answer = interrupt({ blockId: block.id, userId, text, isEditable: true })
 
   if (answer.late) return { values: {}, stop: `"${block.title}" got no answer in time.` }
+  if (answer.stop) return { values: {}, stop: `You stopped the run at "${block.title}".` }
 
   return { values: { answer: answer.text }, port: 'out' }
 }
@@ -131,10 +153,12 @@ const EXECUTORS = {
   zendesk_note: unlessTesting(postZendeskNote),
 }
 
-export function createExecutor({ userId, trigger, refs, isTest }) {
+export function createExecutor({ userId, trigger, graph, isTest }) {
+  const refs = graph.blocks.map(block => block.ref)
+
   return function execute(block, outputs) {
     const fill = text => fillReferences(text, { refs, outputs })
 
-    return EXECUTORS[block.type](block, { userId, trigger, fill, refs, outputs, isTest })
+    return EXECUTORS[block.type](block, { userId, trigger, fill, refs, graph, outputs, isTest })
   }
 }

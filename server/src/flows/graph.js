@@ -1,4 +1,4 @@
-import { FLOW_SPENT_PORT } from '../constants.js'
+import { FLOW_SPENT_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
 import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
@@ -6,6 +6,7 @@ const MAX_BLOCKS = 30
 const MAX_LINES = 60
 const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
+const AGENT_TYPE = 'agent'
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -201,4 +202,20 @@ export function findFlowProblem(graph) {
   if (!graph.blocks.some(isStart)) return 'Add a block that starts the flow.'
 
   return graph.blocks.map(findMissingValue).find(Boolean) ?? null
+}
+
+export function findDraftingAgent(graph, blockId) {
+  const block = graph.blocks.find(candidate => candidate.id === blockId)
+  const match = FLOW_WHOLE_REFERENCE_RE.exec(block?.values?.text?.trim() ?? '')
+
+  if (!match) return null
+
+  return graph.blocks.find(candidate => candidate.ref === match[1] && candidate.type === AGENT_TYPE) ?? null
+}
+
+export function nextBlockTitles(graph, blockId) {
+  const leaving = graph.lines.filter(line => line.from === blockId && line.port !== FLOW_SPENT_PORT)
+  const targets = new Set(leaving.map(line => line.to))
+
+  return graph.blocks.filter(block => targets.has(block.id)).map(block => block.title)
 }

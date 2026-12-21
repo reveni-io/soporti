@@ -17,7 +17,8 @@ const { interrupt } = await import('@langchain/langgraph')
 const { createExecutor } = await import('./executors.js')
 
 const TRIGGER = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
-const RUN = { userId: 7, trigger: TRIGGER, refs: ['ticket', 'triage'] }
+const TRIAGE = { id: 't', type: 'agent', ref: 'triage', title: 'Triage', values: {} }
+const RUN = { userId: 7, trigger: TRIGGER, graph: { blocks: [{ id: 'a', ref: 'ticket' }, TRIAGE], lines: [] } }
 const OUTPUTS = { ticket: TRIGGER, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
 function condition(operator, value) {
@@ -57,6 +58,11 @@ describe('createExecutor', () => {
       question: 'Read Two items are missing.',
     })
     expect(task.readOnlyOutputType.parse({ urgency: 'high', summary: 'x' })).toEqual({ urgency: 'high', summary: 'x' })
+
+    await createExecutor(RUN)({ ...block, ref: 'triage' }, { ...OUTPUTS, _notes: { triage: 'Shorter, please.' } })
+    expect(runUnattended.mock.calls[1][0].input).toBe(
+      'Read Two items are missing.\n\nA person read what you wrote last time and sent it back with this note: Shorter, please.'
+    )
   })
 
   it.each([
@@ -187,6 +193,31 @@ describe('createExecutor', () => {
         stop: '"You say yes" got no answer in time.',
       })
       expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Do we refund Marta?', isEditable: true })
+    })
+
+    it('stops when whoever answers a question stops the run', async () => {
+      interrupt.mockReturnValue({ stop: true })
+
+      expect(await createExecutor(RUN)(ask('question', { text: 'Why?' }), OUTPUTS)).toEqual({
+        values: {},
+        stop: 'You stopped the run at "You say yes".',
+      })
+    })
+
+    it('sends a draft back to the agent that wrote it, with the note for its next try', async () => {
+      const approval = ask('approval', { text: '@triage.summary' })
+      const graph = { ...RUN.graph, blocks: [...RUN.graph.blocks, approval] }
+      interrupt.mockReturnValue({ port: 'again', note: 'Shorter.' })
+
+      expect(await createExecutor({ ...RUN, graph })(approval, OUTPUTS)).toEqual({
+        values: { text: 'Two items missing.', note: 'Shorter.' },
+        goTo: 't',
+        updates: { _notes: { triage: 'Shorter.' } },
+      })
+      expect(await createExecutor(RUN)(approval, OUTPUTS)).toEqual({
+        values: { text: 'Two items missing.' },
+        stop: 'The agent that wrote "You say yes" is no longer in the flow.',
+      })
     })
   })
 })

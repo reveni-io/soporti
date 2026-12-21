@@ -6,6 +6,7 @@ import './AnswerForm.css'
 const AREA_ROWS = 8
 const APPROVAL = 'approval'
 const LATE = { approval: 'it counts as a No', question: 'the run stops and tells you' }
+const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
 
 export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
   const isApproval = ask.kind === APPROVAL
@@ -34,7 +35,8 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
           onChange={event => setText(event.target.value)}
         />
       )}
-      {!canWrite && <p className="answer-form__box">{ask.text}</p>}
+      {!isApproval && <p className="answer-form__muted">{QUESTION_HELP}</p>}
+      {!canWrite && <p className="flow-text">{ask.text}</p>}
       <div className="answer-form__actions">
         {isApproval && (
           <button
@@ -64,6 +66,16 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
             onClick={() => handleAnswer({})}
           >
             Answer and go on
+          </button>
+        )}
+        {!isApproval && (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={isSending}
+            onClick={() => handleAnswer({ stop: true })}
+          >
+            Stop here
           </button>
         )}
       </div>

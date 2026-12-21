@@ -9,8 +9,33 @@ const { answerFlowAsk, getFlowAsk, listOpenFlowAsks } = await import('../db/flow
 const { continueFlowRun } = await import('../flows/run.js')
 const { default: flowAsksRouter } = await import('./flow-asks.js')
 
-const APPROVAL = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true }
-const QUESTION = { id: 22, runId: 12, kind: 'question', title: 'Ask the team', text: 'Refund?', isEditable: true }
+const GRAPH = {
+  blocks: [
+    { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+    { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+    { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+  ],
+  lines: [{ from: 'q', port: 'yes', to: 'n', max: null }],
+}
+const STORED = { flowId: 3, ownerId: 9, graph: GRAPH, trigger: { customer: 'Marta', body: 'Two items are missing.' } }
+const APPROVAL = {
+  id: 21,
+  runId: 11,
+  blockId: 'q',
+  kind: 'approval',
+  title: 'You say yes',
+  text: 'Sorry!',
+  isEditable: true,
+}
+const QUESTION = {
+  id: 22,
+  runId: 12,
+  blockId: 'n',
+  kind: 'question',
+  title: 'Ask the team',
+  text: 'Refund?',
+  isEditable: true,
+}
 
 describe('flow asks routes', () => {
   let app
@@ -48,14 +73,28 @@ describe('flow asks routes', () => {
   })
 
   describe('GET /:id', () => {
-    it('returns the question when it is for the user', async () => {
-      getFlowAsk.mockResolvedValue(APPROVAL)
+    it('returns the question with what the customer wrote, what comes next and whether it can go back', async () => {
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
 
       const res = await request(app).get('/21')
 
       expect(res.status).toBe(200)
-      expect(res.body.ask).toEqual(APPROVAL)
+      expect(res.body.ask).toEqual({
+        ...APPROVAL,
+        flowId: 3,
+        wrote: { who: 'Marta', text: 'Two items are missing.' },
+        next: ['Leave the reply'],
+        canDraftAgain: true,
+      })
       expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
+    })
+
+    it('hides the run from someone else and shows no customer for a scheduled run', async () => {
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, ownerId: 4, trigger: { at: '2026-12-21T09:00:00Z' } })
+
+      const res = await request(app).get('/22')
+
+      expect(res.body.ask).toMatchObject({ flowId: null, wrote: null, next: [], canDraftAgain: false })
     })
 
     it('rejects an invalid id and returns 404 when it is not for the user', async () => {
@@ -76,7 +115,7 @@ describe('flow asks routes', () => {
 
   describe('POST /:id/answer', () => {
     it('says yes with the edited text and lets the run go on', async () => {
-      getFlowAsk.mockResolvedValue(APPROVAL)
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
       answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'yes', text: 'Sorry about that.' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'yes', text: ' Sorry about that. ' })
@@ -88,7 +127,7 @@ describe('flow asks routes', () => {
     })
 
     it('says no to text that cannot be edited', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false })
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED, isEditable: false })
       answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'no' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: 'ignored' })
@@ -97,8 +136,29 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     })
 
+    it('sends a draft back to its agent with a note', async () => {
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
+      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'again', note: 'Shorter.' } })
+
+      const res = await request(app).post('/21/answer').send({ answer: 'again', note: ' Shorter. ' })
+
+      expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
+      expect(continueFlowRun).toHaveBeenCalledWith(11)
+    })
+
+    it('stops the run from a question', async () => {
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
+      answerFlowAsk.mockResolvedValue({ ...QUESTION, answer: { stop: true } })
+
+      const res = await request(app).post('/22/answer').send({ stop: true, text: '' })
+
+      expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { stop: true })
+    })
+
     it('answers a question', async () => {
-      getFlowAsk.mockResolvedValue(QUESTION)
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
       answerFlowAsk.mockResolvedValue({ ...QUESTION, answer: { text: 'Yes.' } })
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
@@ -111,9 +171,16 @@ describe('flow asks routes', () => {
     it.each([
       [APPROVAL, { answer: 'maybe' }, 'Answer yes or no.'],
       [APPROVAL, { answer: 'yes', text: '' }, 'Write an answer.'],
+      [APPROVAL, { answer: 'again', note: ' ' }, 'Write what to change.'],
+      [APPROVAL, { answer: 'again', note: 'x'.repeat(1001) }, 'The note is too long (max 1000 characters).'],
+      [
+        { ...APPROVAL, isEditable: false },
+        { answer: 'again', note: 'Shorter.' },
+        'Only a draft written by an agent can go back to it.',
+      ],
       [QUESTION, { text: 'x'.repeat(4001) }, 'The answer is too long (max 4000 characters).'],
     ])('rejects an answer that does not fit (%#)', async (ask, body, error) => {
-      getFlowAsk.mockResolvedValue(ask)
+      getFlowAsk.mockResolvedValue({ ...ask, ...STORED })
 
       const res = await request(app).post(`/${ask.id}/answer`).send(body)
 
@@ -130,7 +197,7 @@ describe('flow asks routes', () => {
     })
 
     it('returns 409 when someone already answered', async () => {
-      getFlowAsk.mockResolvedValue(QUESTION)
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
       answerFlowAsk.mockResolvedValue(null)
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
@@ -141,7 +208,7 @@ describe('flow asks routes', () => {
 
     it('logs when the run cannot go on, and returns 500 when the answer cannot be saved', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getFlowAsk.mockResolvedValue(QUESTION)
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
       answerFlowAsk.mockResolvedValueOnce({ ...QUESTION, answer: { text: 'Yes.' } })
       continueFlowRun.mockRejectedValueOnce(new Error('boom'))
 

@@ -20,9 +20,9 @@ const askColumns = {
   createdAt: flowAsks.createdAt,
 }
 
-function selectAsks() {
+function selectAsks(extraColumns = {}) {
   return getDb()
-    .select({ ...askColumns, flowName: flows.name })
+    .select({ ...askColumns, flowName: flows.name, ...extraColumns })
     .from(flowAsks)
     .innerJoin(flowRuns, eq(flowRuns.id, flowAsks.runId))
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
@@ -55,7 +55,12 @@ export async function findOpenFlowAsk(runId) {
 }
 
 export async function getFlowAsk(id, userId) {
-  const [row] = await selectAsks()
+  const [row] = await selectAsks({
+    flowId: flows.id,
+    ownerId: flows.userId,
+    graph: flows.graph,
+    trigger: flowRuns.trigger,
+  })
     .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), ne(flowAsks.kind, FLOW_WAIT_BLOCK)))
     .limit(1)
 

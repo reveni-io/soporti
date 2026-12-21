@@ -50,7 +50,14 @@ describe('Flows', () => {
   })
 
   it('shows the question of the link', async () => {
-    const ask = { id: 5, kind: 'question', text: 'Do we refund?', flowName: 'Refunds', createdAt: '2026-12-18' }
+    const ask = {
+      id: 5,
+      kind: 'question',
+      text: 'Do we refund?',
+      flowName: 'Refunds',
+      createdAt: '2026-12-18',
+      next: [],
+    }
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
     render(

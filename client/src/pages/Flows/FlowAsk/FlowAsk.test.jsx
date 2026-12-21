@@ -17,6 +17,10 @@ const APPROVAL = {
   flowName: 'Legal reply, checked',
   createdAt: CREATED,
   expiresAt: EXPIRES,
+  flowId: null,
+  wrote: null,
+  next: [],
+  canDraftAgain: false,
 }
 const QUESTION = {
   ...APPROVAL,
@@ -91,6 +95,55 @@ describe('FlowAsk', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('The flow goes on with your answer.')
   })
 
+  it('sends a draft back with a note, and shows what the customer wrote and the run', async () => {
+    const ask = { ...APPROVAL, flowId: 3, wrote: { who: 'Marta', text: 'Delete my data.' }, canDraftAgain: true }
+    mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer, note: body.note } } }))
+
+    render(
+      <MemoryRouter>
+        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const wrote = await screen.findByRole('region', { name: 'What started it' })
+    expect(wrote).toHaveTextContent('Marta wrote')
+    expect(wrote).toHaveTextContent('Delete my data.')
+    expect(screen.getByRole('link', { name: 'See every step of this run' })).toHaveAttribute('href', '/flows/3/runs')
+    expect(screen.queryByRole('region', { name: 'When you answer' })).toBeNull()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
+    await userEvent.click(screen.getByRole('button', { name: 'Draft it again' }))
+
+    expect(postedBody()).toEqual({ answer: 'again', note: 'Shorter.' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Back with the agent.')
+    expect(screen.getByRole('status')).toHaveTextContent('Shorter.')
+    expect(screen.queryByRole('form', { name: 'Ask for another draft' })).toBeNull()
+  })
+
+  it('stops the run from a question and says what comes after an answer', async () => {
+    const ask = {
+      ...QUESTION,
+      wrote: { who: '', text: 'Where is my parcel?' },
+      next: ['Leave the reply', 'Tell the team'],
+    }
+    mockApi(ask, body => respond({ ask: { ...ask, answer: { stop: body.stop } } }))
+
+    render(
+      <MemoryRouter>
+        <FlowAsk askId={6} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByRole('region', { name: 'When you answer' })).toHaveTextContent(
+      'It goes on to “Leave the reply” and “Tell the team” with what you write.'
+    )
+    expect(screen.getByRole('region', { name: 'What started it' })).toHaveTextContent('They wrote')
+    expect(
+      screen.getByText('Write it as you would tell a colleague. The next blocks use it as it is.')
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop here' }))
+
+    expect(postedBody()).toEqual({ stop: true, text: '' })
+    expect(await screen.findByRole('status')).toHaveTextContent('You stopped the run here.')
+  })
+
   it('says when nobody answered in time', async () => {
     mockApi({ ...QUESTION, answer: { late: true } })
 
@@ -102,6 +155,10 @@ describe('FlowAsk', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Nobody answered in time.')
     expect(screen.getByRole('link', { name: 'Back to your flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('region', { name: 'When you answer' })).toHaveTextContent(
+      'Nothing comes after, so the flow ends here.'
+    )
+    expect(screen.queryByRole('region', { name: 'What started it' })).toBeNull()
   })
 
   it('says when the question cannot be loaded', async () => {

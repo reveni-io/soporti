@@ -38,10 +38,29 @@
   background: var(--bg-accent-subtle);
 }
 
-.flow-ask__box {
-  padding: var(--sp3);
-  border-radius: var(--radius-md);
+.flow-ask__context {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--sp4);
+}
+
+.flow-ask__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  padding: var(--sp4);
+  border-radius: var(--radius-lg);
   background: var(--bg-subtle);
+}
+
+.flow-ask__panel-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.flow-ask__quote {
+  max-height: 12rem;
+  overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

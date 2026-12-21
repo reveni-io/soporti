@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
 import AnswerForm from '../AnswerForm/AnswerForm.jsx'
-import { askHeadline, formatWhen } from '../block-catalog.js'
+import { askHeadline, flowRunsPath, formatWhen } from '../block-catalog.js'
 import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
+import SendBack from './SendBack/SendBack.jsx'
 import './FlowAsk.css'
 
 const ANSWERED = {
@@ -10,10 +11,13 @@ const ANSWERED = {
   no: 'You said no. The flow goes on through No.',
   text: 'The flow goes on with your answer.',
   late: 'Nobody answered in time.',
+  again: 'Back with the agent. It writes another draft with your note, and you get a new notice.',
+  stop: 'You stopped the run here. Nothing was written, and the run stays in Runs.',
 }
 
 function describeAnswer(answer) {
   if (answer.late) return ANSWERED.late
+  if (answer.stop) return ANSWERED.stop
 
   return ANSWERED[answer.port] ?? ANSWERED.text
 }
@@ -33,7 +37,41 @@ export default function FlowAsk({ askId, token, onLogout }) {
         <h1 className="flow-ask__title">{askHeadline(ask)}</h1>
       </header>
       <AskBody ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />
+      {!ask.answer && ask.canDraftAgain && <SendBack ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />}
+      <div className="flow-ask__context">
+        <WrotePanel ask={ask} />
+        {ask.kind === 'question' && <NextPanel next={ask.next} />}
+      </div>
     </main>
+  )
+}
+
+function describeNext(next) {
+  if (next.length === 0) return 'Nothing comes after, so the flow ends here.'
+
+  return `It goes on to ${next.map(title => `“${title}”`).join(' and ')} with what you write.`
+}
+
+function WrotePanel({ ask }) {
+  if (!ask.wrote && !ask.flowId) return null
+
+  return (
+    <section className="flow-ask__panel" aria-label="What started it">
+      {ask.wrote && (
+        <h2 className="flow-ask__panel-title">{ask.wrote.who ? `${ask.wrote.who} wrote` : 'They wrote'}</h2>
+      )}
+      {ask.wrote && <p className="flow-ask__quote">{ask.wrote.text}</p>}
+      {ask.flowId && <Link to={flowRunsPath(ask.flowId)}>See every step of this run</Link>}
+    </section>
+  )
+}
+
+function NextPanel({ next }) {
+  return (
+    <section className="flow-ask__panel" aria-label="When you answer">
+      <h2 className="flow-ask__panel-title">When you answer</h2>
+      <p>{describeNext(next)}</p>
+    </section>
   )
 }
 
@@ -49,7 +87,7 @@ function AskBody({ ask, token, onLogout, onAnswered }) {
   return (
     <section className="flow-ask__card flow-ask__card--done" role="status">
       <p>{describeAnswer(ask.answer)}</p>
-      {ask.answer.text && <p className="flow-ask__box">{ask.answer.text}</p>}
+      {(ask.answer.text || ask.answer.note) && <p className="flow-text">{ask.answer.text || ask.answer.note}</p>}
       <Link to={ROUTES.FLOWS}>Back to your flows</Link>
     </section>
   )

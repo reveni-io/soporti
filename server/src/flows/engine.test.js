@@ -159,4 +159,25 @@ describe('runFlowGraph', () => {
       reason: '"Does it hold?" got no answer in time.',
     })
   })
+
+  it('goes back to the block a result names and on from there, keeping what it changed', async () => {
+    let sentBack = false
+    const execute = vi.fn(async (block, outputs) => {
+      if (block.id === 'e' && !sentBack) {
+        sentBack = true
+        return { values: { text: 'Hi' }, goTo: 'b', updates: { _notes: { draft: 'Shorter.' } } }
+      }
+      if (block.id === 'b') return { values: { note: outputs._notes?.draft ?? '' }, port: 'out' }
+      if (block.type === 'condition') return { values: {}, port: 'yes' }
+
+      return { values: {}, port: 'out' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+
+    expect(ranBlocks(result)).toBe('abcdebcde')
+    expect(result.steps[4]).toEqual({ blockId: 'e', port: 'again', values: { text: 'Hi' } })
+    expect(result.steps[5]).toEqual({ blockId: 'b', port: 'out', values: { note: 'Shorter.' } })
+    expect(result.ending).toBeNull()
+  })
 })

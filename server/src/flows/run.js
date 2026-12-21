@@ -81,8 +81,7 @@ export async function forgetFlowRuns(runIds) {
 }
 
 async function runGraph(flow, run, answers) {
-  const refs = flow.graph.blocks.map(block => block.ref)
-  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs, isTest: run.isTest })
+  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
   const checkpointer = await getFlowCheckpointer()
   const threadId = threadOf(run.id)
   const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers })

@@ -1,5 +1,5 @@
 import { Annotation, Command, END, START, StateGraph, isGraphInterrupt } from '@langchain/langgraph'
-import { FLOW_RUN_FAILED, FLOW_RUN_STOPPED, FLOW_SPENT_PORT } from '../constants.js'
+import { FLOW_AGAIN_PORT, FLOW_RUN_FAILED, FLOW_RUN_STOPPED, FLOW_SPENT_PORT } from '../constants.js'
 import { isStart } from './graph.js'
 
 const RECURSION_LIMIT = 200
@@ -69,10 +69,19 @@ function stopAt(block, { status, step, reason }) {
   }
 }
 
+function goBackTo(block, { values, updates, goTo }) {
+  return {
+    outputs: { ...updates, [block.ref]: values },
+    next: { [block.id]: [goTo] },
+    steps: [{ blockId: block.id, port: FLOW_AGAIN_PORT, values }],
+  }
+}
+
 function followResult(block, result, { lines, tries }) {
   const { values, port, updates } = result
 
   if (result.stop) return stopAt(block, { status: FLOW_RUN_STOPPED, step: { values }, reason: result.stop })
+  if (result.goTo) return goBackTo(block, result)
 
   const route = chooseNext(lines, { blockId: block.id, port, tries })
 

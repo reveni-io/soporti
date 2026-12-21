@@ -51,7 +51,7 @@ describe('flow runs', () => {
 
     expect(run).toEqual(RUN)
     expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: false })
-    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket', 'yes'], isTest: false })
+    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: false })
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, {
       execute: 'execute',
       checkpointer,
@@ -208,7 +208,7 @@ describe('flow runs', () => {
     await continueFlowRun(11)
 
     expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: true })
-    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket', 'yes'], isTest: true })
+    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: true })
     expect(createFlowAsks).toHaveBeenCalledWith([
       expect.objectContaining({ runId: 11, expiresAt: new Date('2026-12-21T10:00:00Z') }),
     ])

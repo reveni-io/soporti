@@ -1,0 +1,38 @@
+import { useId, useState } from 'react'
+import { useAnswerAsk } from '../../hooks/useAnswerAsk/useAnswerAsk.js'
+import './SendBack.css'
+
+const NOTE_MAX_LENGTH = 1000
+
+export default function SendBack({ ask, token, onLogout, onAnswered }) {
+  const [note, setNote] = useState('')
+  const { answer, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })
+  const noteId = useId()
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    answer(ask.id, { answer: 'again', note })
+  }
+
+  return (
+    <form className="send-back" aria-label="Ask for another draft" onSubmit={handleSubmit}>
+      <label className="send-back__label" htmlFor={noteId}>
+        Or send it back with a note
+      </label>
+      <div className="send-back__row">
+        <input
+          id={noteId}
+          className="input send-back__input"
+          maxLength={NOTE_MAX_LENGTH}
+          placeholder="Shorter, and offer a call"
+          value={note}
+          onChange={event => setNote(event.target.value)}
+        />
+        <button type="submit" className="btn btn--secondary" disabled={isSending || !note.trim()}>
+          Draft it again
+        </button>
+      </div>
+      {error && <p className="alert alert--error">{error}</p>}
+    </form>
+  )
+}
