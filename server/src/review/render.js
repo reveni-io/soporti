@@ -61,6 +61,7 @@ const TESTS_TABLE_HEADER = ['| Test file | Verifies |', '| :--- | :--- |']
 const SPLIT_TITLE = '✂️ How to split this PR'
 const SPLIT_TABLE_HEADER = ['| # | Pull request | Includes | Depends on |', '| :--- | :--- | :--- | :--- |']
 const NO_DEPENDENCIES = '—'
+const MIN_SPLIT_PARTS = 2
 const PASS_MARKS = [
   { matches: isFailedPass, icon: '❌', label: 'failed' },
   { matches: isWrappedUpPass, icon: '⏱️', label: 'stopped at the turn limit' },
@@ -514,23 +515,20 @@ function renderPathList(files, format = singleLine) {
 function renderSplit(split) {
   if (!split) return null
 
-  const parts = split.worthSplitting ? split.parts : []
-  const blocks = [split.reason.trim(), renderSplitParts(parts)].filter(Boolean)
+  const isWorthSplitting = split.worthSplitting && split.parts.length >= MIN_SPLIT_PARTS
+  const blocks = [split.reason.trim(), isWorthSplitting && renderSplitParts(split.parts)].filter(Boolean)
   if (blocks.length === 0) return null
 
-  return renderDetails(describeSplit(split.worthSplitting, parts), blocks.join(SECTION_SEPARATOR))
+  return renderDetails(describeSplit(isWorthSplitting, split.parts), blocks.join(SECTION_SEPARATOR))
 }
 
-function describeSplit(worthSplitting, parts) {
-  if (!worthSplitting) return `${SPLIT_TITLE} · not worth splitting`
-  if (parts.length === 0) return SPLIT_TITLE
+function describeSplit(isWorthSplitting, parts) {
+  if (!isWorthSplitting) return `${SPLIT_TITLE} · not worth splitting`
 
   return `${SPLIT_TITLE} · ${countOf(parts.length, 'pull request')}`
 }
 
 function renderSplitParts(parts) {
-  if (parts.length === 0) return null
-
   return [...SPLIT_TABLE_HEADER, ...parts.map((part, index) => renderSplitPart(part, index + 1))].join('\n')
 }
 

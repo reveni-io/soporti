@@ -882,6 +882,18 @@ describe('renderWalkthrough', () => {
     expect(comment).not.toContain('| Pull request |')
   })
 
+  it('treats a split into a single pull request as not worth splitting', () => {
+    const part = { title: 'Everything', cohorts: ['Schema'], files: [], summary: 'The whole PR.', dependsOn: [] }
+    const split = { worthSplitting: true, reason: 'Only one part is big enough.', parts: [part] }
+
+    const comment = renderWalkthrough(walkthrough({ output: output({ split }) }))
+
+    expect(comment).toContain(
+      '<summary>✂️ How to split this PR · not worth splitting</summary>\n\nOnly one part is big enough.\n\n</details>'
+    )
+    expect(comment).not.toContain('| Pull request |')
+  })
+
   it('lists only the earlier parts a part depends on', () => {
     const part = { cohorts: [], files: ['src/a.js'], summary: '', dependsOn: [] }
     const split = {
