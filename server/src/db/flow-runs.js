@@ -1,10 +1,9 @@
-import { and, desc, eq } from 'drizzle-orm'
-import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING } from '../constants.js'
+import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm'
+import { FLOW_RUN_RUNNING, FLOW_RUN_WAITING } from '../constants.js'
 import { getDb } from './index.js'
-import { flowRuns, flows } from './schema.js'
+import { flowAsks, flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
-const INTERRUPTED_ERROR = 'The server restarted while this run was going.'
 
 const runColumns = {
   id: flowRuns.id,
@@ -37,12 +36,26 @@ export async function listFlowRuns(flowId, userId) {
     .limit(RUNS_PAGE_SIZE)
 }
 
-export async function failInterruptedFlowRuns() {
-  const rows = await getDb()
-    .update(flowRuns)
-    .set({ status: FLOW_RUN_FAILED, error: INTERRUPTED_ERROR, finishedAt: new Date() })
-    .where(eq(flowRuns.status, FLOW_RUN_RUNNING))
-    .returning({ id: flowRuns.id })
+export async function waitFlowRun(id, { steps }) {
+  await getDb().update(flowRuns).set({ status: FLOW_RUN_WAITING, steps }).where(eq(flowRuns.id, id))
+}
 
-  return rows.length
+export async function claimAnsweredFlowRun(id) {
+  const db = getDb()
+  const answered = db
+    .select({ id: flowAsks.id })
+    .from(flowAsks)
+    .where(and(eq(flowAsks.runId, id), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
+
+  const [row] = await db
+    .update(flowRuns)
+    .set({ status: FLOW_RUN_RUNNING })
+    .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_WAITING), exists(answered)))
+    .returning(runColumns)
+
+  return row ?? null
+}
+
+export async function listInterruptedFlowRuns() {
+  return getDb().select(runColumns).from(flowRuns).where(eq(flowRuns.status, FLOW_RUN_RUNNING)).orderBy(flowRuns.id)
 }

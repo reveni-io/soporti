@@ -1,4 +1,4 @@
-import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
+import { Annotation, Command, END, START, StateGraph, isGraphInterrupt } from '@langchain/langgraph'
 import { FLOW_RUN_FAILED, FLOW_RUN_STOPPED, FLOW_SPENT_PORT } from '../constants.js'
 import { isStart } from './graph.js'
 
@@ -61,25 +61,42 @@ function stoppedEnding(block) {
   }
 }
 
+function stopAt(block, { status, step, reason }) {
+  return {
+    next: { [block.id]: [] },
+    steps: [{ blockId: block.id, ...step }],
+    ending: { status, blockId: block.id, reason },
+  }
+}
+
+function followResult(block, result, { lines, tries }) {
+  const { values, port, updates } = result
+
+  if (result.stop) return stopAt(block, { status: FLOW_RUN_STOPPED, step: { values }, reason: result.stop })
+
+  const route = chooseNext(lines, { blockId: block.id, port, tries })
+
+  return {
+    outputs: { ...updates, [block.ref]: values },
+    tries: route.tries,
+    next: { [block.id]: route.targets },
+    steps: [{ blockId: block.id, port, values }],
+    ending: route.isStopped ? stoppedEnding(block) : null,
+  }
+}
+
 function buildNode(block, { lines, execute }) {
   return async function runBlock(state) {
     try {
-      const { values, port } = await execute(block, state.outputs)
-      const route = chooseNext(lines, { blockId: block.id, port, tries: state.tries })
+      const result = await execute(block, state.outputs)
 
-      return {
-        outputs: { [block.ref]: values },
-        tries: route.tries,
-        next: { [block.id]: route.targets },
-        steps: [{ blockId: block.id, port, values }],
-        ending: route.isStopped ? stoppedEnding(block) : null,
-      }
+      return followResult(block, result, { lines, tries: state.tries })
     } catch (err) {
-      return {
-        next: { [block.id]: [] },
-        steps: [{ blockId: block.id, error: err.message }],
-        ending: { status: FLOW_RUN_FAILED, blockId: block.id, reason: `"${block.title}" failed: ${err.message}` },
-      }
+      if (isGraphInterrupt(err)) throw err
+
+      const reason = `"${block.title}" failed: ${err.message}`
+
+      return stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason })
     }
   }
 }
@@ -94,7 +111,7 @@ function pickTargets(blockId) {
   }
 }
 
-function buildFlowGraph(graph, execute) {
+function buildFlowGraph(graph, { execute, checkpointer }) {
   const stateGraph = new StateGraph(FlowState)
   const names = graph.blocks.map(block => nodeName(block.id))
 
@@ -107,11 +124,22 @@ function buildFlowGraph(graph, execute) {
     stateGraph.addConditionalEdges(nodeName(block.id), pickTargets(block.id), [...names, END])
   }
 
-  return stateGraph.compile()
+  return stateGraph.compile({ checkpointer })
 }
 
-export async function runFlowGraph(graph, execute) {
-  const state = await buildFlowGraph(graph, execute).invoke({}, { recursionLimit: RECURSION_LIMIT })
+async function chooseInput(app, config, answers) {
+  if (answers) return new Command({ resume: answers })
 
-  return { steps: state.steps, ending: state.ending }
+  const saved = await app.getState(config)
+
+  return saved.createdAt ? null : {}
+}
+
+export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers }) {
+  const app = buildFlowGraph(graph, { execute, checkpointer })
+  const config = { configurable: { thread_id: threadId }, recursionLimit: RECURSION_LIMIT }
+  const state = await app.invoke(await chooseInput(app, config, answers), config)
+  const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
+
+  return { steps: state.steps, ending: state.ending, asks }
 }

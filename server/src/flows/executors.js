@@ -1,5 +1,7 @@
+import { interrupt } from '@langchain/langgraph'
 import { z } from 'zod'
 import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
+import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
@@ -10,6 +12,8 @@ const COMPARISONS = {
   is_not: (actual, expected) => actual !== expected,
   contains: (actual, expected) => actual.includes(expected),
 }
+
+const WHOLE_REFERENCE_RE = /^@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})$/
 
 function normalize(text) {
   return text.trim().toLowerCase()
@@ -55,6 +59,48 @@ async function postZendeskNote(block, run) {
   return { values: { link: note.url }, port: 'out' }
 }
 
+async function findWhoAnswers(block, run) {
+  if (!block.values.who) return run.userId
+
+  const user = await findUserByEmail(block.values.who)
+
+  if (!user) throw new Error(`Nobody in Soporti signs in with ${block.values.who}.`)
+
+  return user.id
+}
+
+function findEditedField(text, run) {
+  const match = WHOLE_REFERENCE_RE.exec(text.trim())
+
+  if (!match || !run.refs.includes(match[1])) return null
+
+  return { ref: match[1], field: match[2] }
+}
+
+async function askForYes(block, run) {
+  const text = run.fill(block.values.text)
+  const edited = findEditedField(block.values.text, run)
+  const userId = await findWhoAnswers(block, run)
+  const answer = interrupt({ blockId: block.id, userId, text, isEditable: Boolean(edited) })
+
+  if (answer.late) return { values: { text }, port: 'no' }
+
+  const said = edited ? answer.text : text
+  const updates = edited ? { [edited.ref]: { ...run.outputs[edited.ref], [edited.field]: said } } : {}
+
+  return { values: { text: said }, port: answer.port, updates }
+}
+
+async function askQuestion(block, run) {
+  const text = run.fill(block.values.text)
+  const userId = await findWhoAnswers(block, run)
+  const answer = interrupt({ blockId: block.id, userId, text, isEditable: true })
+
+  if (answer.late) return { values: {}, stop: `"${block.title}" got no answer in time.` }
+
+  return { values: { answer: answer.text }, port: 'out' }
+}
+
 function startWithTrigger(_block, run) {
   return { values: run.trigger, port: 'out' }
 }
@@ -64,6 +110,8 @@ const EXECUTORS = {
   schedule: startWithTrigger,
   agent: runAgentBlock,
   condition: checkCondition,
+  approval: askForYes,
+  question: askQuestion,
   slack_message: postSlackMessage,
   zendesk_note: postZendeskNote,
 }
@@ -72,6 +120,6 @@ export function createExecutor({ userId, trigger, refs }) {
   return function execute(block, outputs) {
     const fill = text => fillReferences(text, { refs, outputs })
 
-    return EXECUTORS[block.type](block, { userId, trigger, fill })
+    return EXECUTORS[block.type](block, { userId, trigger, fill, refs, outputs })
   }
 }

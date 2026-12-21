@@ -34,8 +34,17 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow, listEnabledFlows, setFlowCheckedAt } =
-  await import('./flows.js')
+const {
+  listFlows,
+  getFlow,
+  createFlow,
+  updateFlow,
+  setFlowEnabled,
+  deleteFlow,
+  listEnabledFlows,
+  setFlowCheckedAt,
+  findFlowToRun,
+} = await import('./flows.js')
 
 const GRAPH = { blocks: [], lines: [] }
 const ROW = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: GRAPH }
@@ -123,5 +132,14 @@ describe('setFlowCheckedAt', () => {
     await setFlowCheckedAt(3, checkedAt)
 
     expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
+  })
+})
+
+describe('findFlowToRun', () => {
+  it('returns the flow with its owner, or null when it is gone', async () => {
+    queue = [[{ id: 3, userId: 7, graph: GRAPH }], []]
+
+    expect(await findFlowToRun(3)).toEqual({ id: 3, userId: 7, graph: GRAPH })
+    expect(await findFlowToRun(4)).toBeNull()
   })
 })

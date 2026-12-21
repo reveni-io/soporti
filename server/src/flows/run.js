@@ -1,30 +1,104 @@
-import { FLOW_RUN_DONE, FLOW_RUN_FAILED, FLOW_RUN_RUNNING } from '../constants.js'
-import { createFlowRun, finishFlowRun } from '../db/flow-runs.js'
+import { FLOW_ASK_WAITS, FLOW_RUN_DONE, FLOW_RUN_FAILED, FLOW_RUN_RUNNING } from '../constants.js'
+import { createFlowAsks, takeFlowAnswers } from '../db/flow-asks.js'
+import {
+  claimAnsweredFlowRun,
+  createFlowRun,
+  finishFlowRun,
+  listInterruptedFlowRuns,
+  waitFlowRun,
+} from '../db/flow-runs.js'
+import { findFlowToRun } from '../db/flows.js'
+import { getFlowCheckpointer, threadOf } from './checkpointer.js'
 import { runFlowGraph } from './engine.js'
 import { createExecutor } from './executors.js'
+import { notifyFlowAsk } from './notify-ask.js'
 
 const ERROR_MAX_LENGTH = 500
 
-async function executeRun(flow, run, userId) {
-  const refs = flow.graph.blocks.map(block => block.ref)
-  const execute = createExecutor({ userId, trigger: run.trigger, refs })
+function buildAskRow(flow, run, ask) {
+  const block = flow.graph.blocks.find(candidate => candidate.id === ask.blockId)
+  const waitMs = FLOW_ASK_WAITS[block.values.wait]
 
+  return {
+    runId: run.id,
+    userId: ask.userId,
+    interruptId: ask.interruptId,
+    blockId: block.id,
+    kind: block.type,
+    title: block.title,
+    text: ask.text,
+    isEditable: ask.isEditable,
+    expiresAt: waitMs ? new Date(Date.now() + waitMs) : null,
+  }
+}
+
+async function waitForAnswers(flow, run, { steps, asks }) {
+  const created = await createFlowAsks(asks.map(ask => buildAskRow(flow, run, ask)))
+
+  await waitFlowRun(run.id, { steps })
+  await Promise.all(created.map(ask => notifyFlowAsk(flow, ask)))
+  await continueFlowRun(run.id)
+}
+
+async function forgetRunState(runId) {
   try {
-    const { steps, ending } = await runFlowGraph(flow.graph, execute)
-    const error = ending ? ending.reason.slice(0, ERROR_MAX_LENGTH) : null
+    const checkpointer = await getFlowCheckpointer()
 
-    await finishFlowRun(run.id, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
+    await checkpointer.deleteThread(threadOf(runId))
+  } catch (err) {
+    console.error(`[flows] Failed to clear the saved state of run ${runId}:`, err.message)
+  }
+}
+
+async function runGraph(flow, run, answers) {
+  const refs = flow.graph.blocks.map(block => block.ref)
+  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs })
+  const checkpointer = await getFlowCheckpointer()
+  const threadId = threadOf(run.id)
+  const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers })
+
+  if (asks.length > 0) return waitForAnswers(flow, run, { steps, asks })
+
+  const error = ending ? ending.reason.slice(0, ERROR_MAX_LENGTH) : null
+
+  await finishFlowRun(run.id, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
+  await forgetRunState(run.id)
+}
+
+async function advanceRun(flow, run, answers) {
+  try {
+    await runGraph(flow, run, answers)
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id}:`, err)
     await finishFlowRun(run.id, { status: FLOW_RUN_FAILED, steps: null, error: err.message.slice(0, ERROR_MAX_LENGTH) })
+    await forgetRunState(run.id)
   }
 }
 
 export async function startFlowRun(flow, { userId, trigger }) {
   const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger })
-  const finished = executeRun(flow, run, userId).catch(err => {
+  const finished = advanceRun({ ...flow, userId }, run).catch(err => {
     console.error(`[flows] Failed to store run ${run.id}:`, err)
   })
 
   return { run, finished }
+}
+
+export async function continueFlowRun(runId) {
+  const run = await claimAnsweredFlowRun(runId)
+
+  if (!run) return
+
+  const flow = await findFlowToRun(run.flowId)
+  const answers = await takeFlowAnswers(run.id)
+
+  await advanceRun(flow, run, answers)
+}
+
+export async function resumeInterruptedFlowRuns() {
+  const runs = await listInterruptedFlowRuns()
+
+  for (const run of runs) await advanceRun(await findFlowToRun(run.flowId), run)
+
+  return runs.length
 }

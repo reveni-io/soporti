@@ -1,17 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn() }))
-vi.mock('../db/flow-runs.js', () => ({ failInterruptedFlowRuns: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
-vi.mock('./run.js', () => ({ startFlowRun: vi.fn() }))
+vi.mock('./run.js', () => ({ resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem } = await import('../db/flow-items.js')
-const { failInterruptedFlowRuns } = await import('../db/flow-runs.js')
 const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
 const { isConfigured } = await import('../llm/model.js')
-const { startFlowRun } = await import('./run.js')
+const { resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
 
@@ -128,27 +126,28 @@ describe('startFlowPoller', () => {
     stopFlowPoller()
   })
 
-  it('fails the runs a restart interrupted, checks the flows and does not start twice', async () => {
+  it('goes on with the runs a restart interrupted, checks the flows and does not start twice', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
-    failInterruptedFlowRuns.mockResolvedValue(2)
+    resumeInterruptedFlowRuns.mockResolvedValue(2)
 
     await startFlowPoller()
     await startFlowPoller()
 
-    expect(failInterruptedFlowRuns).toHaveBeenCalledTimes(1)
-    expect(consoleLog).toHaveBeenCalledWith('[flows] Marked 2 runs a restart interrupted as failed')
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(consoleLog).toHaveBeenCalledWith('[flows] Went on with 2 runs a restart interrupted'))
     await vi.waitFor(() => expect(isConfigured).toHaveBeenCalledTimes(1))
     consoleLog.mockRestore()
   })
 
-  it('logs when a check fails', async () => {
+  it('logs when going on with interrupted runs or a check fails', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    failInterruptedFlowRuns.mockResolvedValue(0)
+    resumeInterruptedFlowRuns.mockRejectedValue(new Error('No saved state'))
     isConfigured.mockRejectedValue(new Error('DB down'))
 
     await startFlowPoller()
 
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith('[flows] Poll failed:', 'DB down'))
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'No saved state')
     consoleError.mockRestore()
   })
 })

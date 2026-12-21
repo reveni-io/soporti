@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { MemorySaver, interrupt } from '@langchain/langgraph'
 import { runFlowGraph } from './engine.js'
 
 const BLOCKS = [
@@ -26,6 +27,12 @@ function executeWith(holds) {
   })
 }
 
+let threads = 0
+
+function run(graph, execute, answers) {
+  return runFlowGraph(graph, { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, answers })
+}
+
 function ranBlocks(result) {
   return result.steps.map(step => step.blockId).join('')
 }
@@ -34,7 +41,7 @@ describe('runFlowGraph', () => {
   it('follows the way out each block chooses and hands it what earlier blocks gave back', async () => {
     const execute = executeWith(true)
 
-    const result = await runFlowGraph({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
     expect(ranBlocks(result)).toBe('abcde')
     expect(result.ending).toBeNull()
@@ -54,20 +61,20 @@ describe('runFlowGraph', () => {
       { from: 'c', port: 'out', to: 'e', max: null },
     ]
 
-    const result = await runFlowGraph({ blocks: BLOCKS, lines }, executeWith(true))
+    const result = await run({ blocks: BLOCKS, lines }, executeWith(true))
 
     expect(ranBlocks(result)).toBe('abce')
   })
 
   it('goes back as many times as the line allows and then takes the way out after the tries', async () => {
-    const result = await runFlowGraph({ blocks: BLOCKS, lines: [...LINES, SPENT_LINE] }, executeWith(false))
+    const result = await run({ blocks: BLOCKS, lines: [...LINES, SPENT_LINE] }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcdf')
     expect(result.ending).toBeNull()
   })
 
   it('stops and says why when the tries run out and nothing comes after', async () => {
-    const result = await runFlowGraph({ blocks: BLOCKS, lines: LINES }, executeWith(false))
+    const result = await run({ blocks: BLOCKS, lines: LINES }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcd')
     expect(result.ending).toEqual({
@@ -84,7 +91,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: 'out' }
     })
 
-    const result = await runFlowGraph({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
     expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: 'Shopify is down' })
     expect(ranBlocks(result)).toBe('abc')
@@ -92,6 +99,64 @@ describe('runFlowGraph', () => {
       status: 'failed',
       blockId: 'c',
       reason: '"Try to break it" failed: Shopify is down',
+    })
+  })
+
+  it('waits for the answers to the blocks that ask and goes on with them, keeping what ran before', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = { blocks: BLOCKS, lines: LINES }
+    const execute = vi.fn(async block => {
+      if (block.id === 'c') return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out' }
+      if (block.type === 'condition') return { values: {}, port: 'yes' }
+
+      return { values: {}, port: 'out' }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'asks' })
+    const answers = { [paused.asks[0].interruptId]: 'yes' }
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'asks', answers })
+
+    expect(paused.asks).toEqual([{ blockId: 'c', text: 'Is it right?', interruptId: expect.any(String) }])
+    expect(ranBlocks(paused)).toBe('ab')
+    expect(ranBlocks(result)).toBe('abcde')
+    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' } })
+    expect(result.asks).toEqual([])
+  })
+
+  it('goes on from where it was saved when it runs again without answers', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = { blocks: BLOCKS, lines: LINES }
+    const execute = vi.fn(async block => {
+      if (block.id === 'c') interrupt({ blockId: 'c' })
+
+      return { values: {}, port: 'out' }
+    })
+
+    await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
+
+    expect(result.asks).toHaveLength(1)
+    expect(execute.mock.calls.map(([block]) => block.id).join('')).toBe('abcc')
+  })
+
+  it('stops where a block says so and passes on what blocks change in earlier ones', async () => {
+    const execute = vi.fn(async (block, outputs) => {
+      if (block.id === 'b') return { values: { reply: 'Hi' }, port: 'out' }
+      if (block.id === 'c') return { values: {}, port: 'out', updates: { draft: { reply: 'Hello' } } }
+      if (block.id === 'd')
+        return { values: { seen: outputs.draft.reply }, stop: '"Does it hold?" got no answer in time.' }
+
+      return { values: {}, port: 'out' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+
+    expect(ranBlocks(result)).toBe('abcd')
+    expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' } })
+    expect(result.ending).toEqual({
+      status: 'stopped',
+      blockId: 'd',
+      reason: '"Does it hold?" got no answer in time.',
     })
   })
 })

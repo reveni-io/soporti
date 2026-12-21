@@ -6,10 +6,14 @@ vi.mock('../schedules/unattended-run.js', () => ({
 }))
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
+vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
+vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
 
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
+const { findUserByEmail } = await import('../db/users.js')
+const { interrupt } = await import('@langchain/langgraph')
 const { createExecutor } = await import('./executors.js')
 
 const TRIGGER = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
@@ -86,5 +90,67 @@ describe('createExecutor', () => {
     expect(result).toEqual({ values: { link: 'https://x.zendesk.com/agent/tickets/48213' }, port: 'out' })
     expect(postInternalNote).toHaveBeenCalledTimes(1)
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
+  })
+
+  describe('asking someone', () => {
+    function ask(type, values) {
+      return { id: 'q', type, title: 'You say yes', values: { who: '', wait: 'day', ...values } }
+    }
+
+    it('lets the owner edit the field the approval shows and passes the edit on', async () => {
+      interrupt.mockReturnValue({ port: 'yes', text: 'Two items are missing, sorry.' })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Two items missing.', isEditable: true })
+      expect(result).toEqual({
+        values: { text: 'Two items are missing, sorry.' },
+        port: 'yes',
+        updates: { triage: { urgency: ' High ', summary: 'Two items are missing, sorry.' } },
+      })
+    })
+
+    it('asks someone else for a yes on text they cannot change', async () => {
+      findUserByEmail.mockResolvedValue({ id: 9 })
+      interrupt.mockReturnValue({ port: 'no' })
+
+      const result = await createExecutor(RUN)(
+        ask('approval', { who: 'lead@example.com', text: 'Refund @ticket.customer?' }),
+        OUTPUTS
+      )
+
+      expect(findUserByEmail).toHaveBeenCalledWith('lead@example.com')
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 9, text: 'Refund Marta?', isEditable: false })
+      expect(result).toEqual({ values: { text: 'Refund Marta?' }, port: 'no', updates: {} })
+    })
+
+    it('takes no answer in time as a no', async () => {
+      interrupt.mockReturnValue({ late: true })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+
+      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no' })
+    })
+
+    it('fails when nobody in Soporti has the email of who answers', async () => {
+      findUserByEmail.mockResolvedValue(null)
+
+      await expect(
+        createExecutor(RUN)(ask('question', { who: 'gone@example.com', text: 'Why?' }), OUTPUTS)
+      ).rejects.toThrow('Nobody in Soporti signs in with gone@example.com.')
+      expect(interrupt).not.toHaveBeenCalled()
+    })
+
+    it('gives back the answer to a question, or stops when it comes too late', async () => {
+      const block = ask('question', { text: 'Do we refund @ticket.customer?' })
+      interrupt.mockReturnValueOnce({ text: 'Yes, in full.' }).mockReturnValueOnce({ late: true })
+
+      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({ values: { answer: 'Yes, in full.' }, port: 'out' })
+      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({
+        values: {},
+        stop: '"You say yes" got no answer in time.',
+      })
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Do we refund Marta?', isEditable: true })
+    })
   })
 })

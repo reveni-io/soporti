@@ -21,6 +21,7 @@ function makeChain(op) {
       return chain
     },
     returning: () => chain,
+    as: () => chain,
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
   return chain
@@ -34,7 +35,8 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { createFlowRun, finishFlowRun, listFlowRuns, failInterruptedFlowRuns } = await import('./flow-runs.js')
+const { createFlowRun, finishFlowRun, listFlowRuns, waitFlowRun, claimAnsweredFlowRun, listInterruptedFlowRuns } =
+  await import('./flow-runs.js')
 
 const TRIGGER = { id: '48213' }
 const ROW = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
@@ -69,15 +71,34 @@ describe('listFlowRuns', () => {
   })
 })
 
-describe('failInterruptedFlowRuns', () => {
-  it('fails the runs still marked as running and counts them', async () => {
-    queue = [[{ id: 11 }, { id: 12 }]]
+describe('waitFlowRun', () => {
+  it('marks the run as waiting and keeps the steps so far', async () => {
+    await waitFlowRun(11, { steps: [{ blockId: 'a' }] })
 
-    expect(await failInterruptedFlowRuns()).toBe(2)
-    expect(calls[0].steps.set).toEqual({
-      status: 'failed',
-      error: 'The server restarted while this run was going.',
-      finishedAt: expect.any(Date),
-    })
+    expect(calls[0].steps.set).toEqual({ status: 'waiting', steps: [{ blockId: 'a' }] })
+  })
+})
+
+describe('claimAnsweredFlowRun', () => {
+  it('takes a waiting run with an answer to go on with', async () => {
+    queue = [[ROW]]
+
+    expect(await claimAnsweredFlowRun(11)).toEqual(ROW)
+    expect(calls.map(call => call.op)).toEqual(['select', 'update'])
+    expect(calls[1].steps.set).toEqual({ status: 'running' })
+  })
+
+  it('returns null when another process took it or nobody answered', async () => {
+    queue = [[]]
+
+    expect(await claimAnsweredFlowRun(11)).toBeNull()
+  })
+})
+
+describe('listInterruptedFlowRuns', () => {
+  it('returns the runs still marked as running', async () => {
+    queue = [[ROW]]
+
+    expect(await listInterruptedFlowRuns()).toEqual([ROW])
   })
 })

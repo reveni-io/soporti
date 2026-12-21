@@ -70,3 +70,13 @@ export async function listEnabledFlows() {
 export async function setFlowCheckedAt(id, checkedAt) {
   await getDb().update(flows).set({ triggerCheckedAt: checkedAt }).where(eq(flows.id, id))
 }
+
+export async function findFlowToRun(id) {
+  const [row] = await getDb()
+    .select({ ...flowColumns, userId: flows.userId })
+    .from(flows)
+    .where(eq(flows.id, id))
+    .limit(1)
+
+  return row ?? null
+}

@@ -1,9 +1,8 @@
 import { claimFlowItem } from '../db/flow-items.js'
-import { failInterruptedFlowRuns } from '../db/flow-runs.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
 import { isConfigured } from '../llm/model.js'
 import { isStart } from './graph.js'
-import { startFlowRun } from './run.js'
+import { resumeInterruptedFlowRuns, startFlowRun } from './run.js'
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
@@ -56,12 +55,16 @@ export async function runFlowPollOnce() {
   await Promise.all(flows.map(pollFlowOnce))
 }
 
+async function resumeRuns() {
+  const resumed = await resumeInterruptedFlowRuns()
+
+  if (resumed > 0) console.log(`[flows] Went on with ${resumed} runs a restart interrupted`)
+}
+
 export async function startFlowPoller() {
   if (intervalHandle) return
 
-  const failed = await failInterruptedFlowRuns()
-
-  if (failed > 0) console.log(`[flows] Marked ${failed} runs a restart interrupted as failed`)
+  resumeRuns().catch(err => console.error('[flows] Failed to go on with interrupted runs:', err.message))
 
   const tick = () => {
     runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))

@@ -1,5 +1,7 @@
 import { isSourceList } from '../agent/sources.js'
 import {
+  EMAIL_RE,
+  FLOW_ASK_WAITS,
   MAX_SOURCES,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MONTH_DAY_MAX,
@@ -65,6 +67,21 @@ function parseOutputs(value) {
   if (new Set(value).size !== value.length) return { error: 'cannot repeat a name' }
 
   return { value }
+}
+
+function parseWho(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !EMAIL_RE.test(value.trim())) return { error: 'must be an email address' }
+
+  return { value: value.trim().toLowerCase() }
+}
+
+function pauseFields(textLabel) {
+  return {
+    who: { label: 'Who answers', parse: parseWho },
+    text: { label: textLabel, parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    wait: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_ASK_WAITS)) },
+  }
 }
 
 function parseView(value) {
@@ -145,6 +162,16 @@ const FLOW_BLOCKS = {
       operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
       value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
     },
+  },
+  approval: {
+    kind: 'pause',
+    ports: ['yes', 'no'],
+    fields: pauseFields('What they see'),
+  },
+  question: {
+    kind: 'pause',
+    ports: ['out'],
+    fields: pauseFields('Question'),
   },
   slack_message: {
     kind: 'do',

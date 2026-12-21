@@ -71,6 +71,22 @@ describe('parseBlockValues on a schedule', () => {
   })
 })
 
+describe('parseBlockValues on a block that asks someone', () => {
+  const APPROVAL = { type: 'approval', title: 'You say yes' }
+
+  it('keeps the email of who answers in lowercase and waits a day unless told otherwise', () => {
+    expect(parseBlockValues(APPROVAL, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
+      value: { who: 'lead@example.com', text: '@draft.reply', wait: 'day' },
+    })
+  })
+
+  it('rejects who answers when it is not an email', () => {
+    expect(parseBlockValues(APPROVAL, { who: 'the lead' }).error).toBe(
+      '"Who answers" in "You say yes" must be an email address.'
+    )
+  })
+})
+
 describe('findMissingValue', () => {
   it('names the first required field left empty', () => {
     const block = { ...AGENT, values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }
