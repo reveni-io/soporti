@@ -1628,3 +1628,28 @@ export function deletePushSubscription(token, endpoint) {
 export function sendTestPush(token) {
   return request('/api/push/test', { method: 'POST', token, errorMessage: 'Failed to send the test notification' })
 }
+
+export function listFlows(token) {
+  return request('/api/flows', { token, errorMessage: 'Failed to load your flows' })
+}
+
+export function createFlow(token, flow) {
+  return request('/api/flows', { method: 'POST', token, body: flow, errorMessage: 'Failed to create the flow' })
+}
+
+export function getFlow(token, id) {
+  return request(`/api/flows/${id}`, { token, errorMessage: 'Failed to load the flow' })
+}
+
+export function updateFlow(token, id, flow) {
+  return request(`/api/flows/${id}`, { method: 'PUT', token, body: flow, errorMessage: 'Failed to save the flow' })
+}
+
+export function setFlowEnabled(token, id, enabled) {
+  return request(`/api/flows/${id}`, {
+    method: 'PATCH',
+    token,
+    body: { enabled },
+    errorMessage: 'Failed to turn the flow on or off',
+  })
+}

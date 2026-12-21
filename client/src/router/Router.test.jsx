@@ -57,6 +57,9 @@ vi.mock('../pages/VideoStudio/VideoStudio.jsx', () => ({
 vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
+vi.mock('../pages/Flows/Flows.jsx', () => ({
+  default: ({ flowId }) => <div data-testid="flows-page">{flowId}</div>,
+}))
 vi.mock('../pages/Wrapped/Wrapped.jsx', () => ({
   default: () => <div data-testid="wrapped-page" />,
 }))
@@ -223,6 +226,17 @@ describe('Router', () => {
     renderAt('/analytics/42')
     expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('analytics-page'))
     expect(screen.getByTestId('analytics-page')).toBeEmptyDOMElement()
+  })
+
+  it('renders the flows behind the sign-in gate, with the flow of the link when its id is a number', () => {
+    renderAt('/flows/3')
+    expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('flows-page'))
+    expect(screen.getByTestId('flows-page')).toHaveTextContent('3')
+  })
+
+  it('renders the list of flows at /flows and for an id that is not a number', () => {
+    renderAt('/flows/abc')
+    expect(screen.getByTestId('flows-page')).toBeEmptyDOMElement()
   })
 
   it('renders the landing page at the root', () => {

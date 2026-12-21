@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import Icon from '../../../common/Icon/Icon.jsx'
+import { ROUTES } from '../../../router/constants.js'
+import { createFlow, isUnauthorized } from '../../../services/services.js'
+import { describeStart, flowPath } from '../block-catalog.js'
+import { useFlows } from '../hooks/useFlows/useFlows.js'
+import './FlowList.css'
+
+const BACK_ICON_SIZE = 20
+const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
+
+export default function FlowList({ token, onLogout }) {
+  const navigate = useNavigate()
+  const { flows, loading, error } = useFlows(token, onLogout)
+  const [createError, setCreateError] = useState(null)
+
+  async function handleCreate() {
+    try {
+      const { flow } = await createFlow(token, NEW_FLOW)
+      navigate(flowPath(flow.id))
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        onLogout?.()
+        return
+      }
+      setCreateError(err.message)
+    }
+  }
+
+  return (
+    <div className="flow-list">
+      <header className="flow-list__header">
+        <Link className="flow-list__back page-back" to={ROUTES.CHAT} aria-label="Back to chat">
+          <Icon name="arrow-left" size={BACK_ICON_SIZE} className="page-back__icon" />
+          <span className="page-back__label">&larr; Chat</span>
+        </Link>
+        <div className="flow-list__intro">
+          <h1 className="flow-list__title">Flows</h1>
+          <p className="flow-list__lead">
+            Draw the steps, and Soporti follows them every time: who looks at what, what is decided and where the result
+            goes.
+          </p>
+        </div>
+        <button type="button" className="btn btn--primary" onClick={handleCreate}>
+          New flow
+        </button>
+      </header>
+
+      <main className="flow-list__body">
+        {createError && <p className="alert alert--error">{createError}</p>}
+        <FlowTable flows={flows} loading={loading} error={error} />
+      </main>
+    </div>
+  )
+}
+
+function FlowTable({ flows, loading, error }) {
+  if (loading) return <p className="flow-list__muted">Loading...</p>
+  if (error) return <p className="alert alert--error">{error}</p>
+  if (flows.length === 0) return <p className="flow-list__muted">No flows yet. Start one with “New flow”.</p>
+
+  return (
+    <table className="flow-list__table">
+      <thead>
+        <tr>
+          <th scope="col">Flow</th>
+          <th scope="col">Starts with</th>
+          <th scope="col">State</th>
+        </tr>
+      </thead>
+      <tbody>
+        {flows.map(flow => (
+          <tr key={flow.id}>
+            <th scope="row">
+              <Link className="flow-list__name" to={flowPath(flow.id)}>
+                {flow.name}
+              </Link>
+            </th>
+            <td>{describeStart(flow.graph)}</td>
+            <td>
+              <span className={flow.enabled ? 'badge badge--success' : 'badge'}>{flow.enabled ? 'On' : 'Off'}</span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}

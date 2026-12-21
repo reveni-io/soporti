@@ -26,4 +26,6 @@ export const ROUTES = {
   ANALYTICS: '/analytics',
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',
   WRAPPED: '/wrapped',
+  FLOWS: '/flows',
+  FLOW: '/flows/:flowId',
 }

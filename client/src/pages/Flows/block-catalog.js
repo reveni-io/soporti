@@ -1,0 +1,99 @@
+import { ROUTES } from '../../router/constants.js'
+
+const START_KIND = 'start'
+
+const BLOCK_TYPES = {
+  zendesk_tickets: {
+    kind: 'start',
+    name: 'Zendesk tickets',
+    hint: 'Runs with each ticket in a view',
+    icon: 'headset',
+    ports: ['out'],
+    ref: 'ticket',
+  },
+  schedule: {
+    kind: 'start',
+    name: 'Schedule',
+    hint: 'At a time, in your time zone',
+    icon: 'clock',
+    ports: ['out'],
+    ref: 'run',
+  },
+  agent: {
+    kind: 'think',
+    name: 'Agent',
+    hint: 'Reads your sources and answers with the fields you ask for',
+    icon: 'bot',
+    ports: ['out'],
+    ref: 'agent',
+  },
+  condition: {
+    kind: 'decide',
+    name: 'If / else',
+    hint: 'Compares a field and picks a line. It calls no model.',
+    icon: 'help-circle',
+    ports: ['yes', 'no'],
+    ref: 'check',
+  },
+  approval: {
+    kind: 'pause',
+    name: 'Ask for a yes',
+    hint: 'Shows someone what is about to go out, and they can edit it',
+    icon: 'check',
+    ports: ['yes', 'no'],
+    ref: 'approval',
+  },
+  question: {
+    kind: 'pause',
+    name: 'Ask a question',
+    hint: 'Someone writes the answer and the next blocks use it',
+    icon: 'help-center',
+    ports: ['out'],
+    ref: 'question',
+  },
+  slack_message: {
+    kind: 'do',
+    name: 'Slack message',
+    hint: 'Posts in a channel as the bot',
+    icon: 'compose',
+    ports: ['out'],
+    ref: 'slack',
+  },
+  zendesk_note: {
+    kind: 'do',
+    name: 'Zendesk note',
+    hint: 'Leaves an internal note in the ticket',
+    icon: 'edit',
+    ports: ['out'],
+    ref: 'note',
+  },
+}
+
+const REPEATS = {
+  hourly: 'Every hour',
+  daily: 'Every day',
+  weekdays: 'Weekdays',
+  weekly: 'Every week',
+  monthly: 'Every month',
+}
+
+const START_DESCRIPTIONS = {
+  zendesk_tickets: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
+  schedule: values => `${REPEATS[values.repeats] ?? REPEATS.hourly} at ${values.at || '--:--'}`,
+}
+
+export function flowPath(id) {
+  return ROUTES.FLOW.replace(':flowId', id)
+}
+
+function isStartBlock(block) {
+  return BLOCK_TYPES[block.type]?.kind === START_KIND
+}
+
+export function describeStart(graph) {
+  const start = graph.blocks.find(isStartBlock)
+
+  if (!start) return 'Nothing yet'
+
+  return START_DESCRIPTIONS[start.type](start.values ?? {})
+}

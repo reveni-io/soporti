@@ -1,0 +1,34 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import Flows from './Flows.jsx'
+
+vi.mock('../../hooks/useAuth/useAuth.js', () => ({ useAuth: () => ({ token: 'tok', logout: vi.fn() }) }))
+
+function respond(body) {
+  return { ok: true, status: 200, json: async () => body }
+}
+
+describe('Flows', () => {
+  it('shows the list without a flow, and the editor of the flow it is given', async () => {
+    global.fetch = vi.fn().mockImplementation(url => {
+      if (url.endsWith('/api/flows/3')) return Promise.resolve(respond({ flow: { id: 3, name: 'Triage', graph: {} } }))
+      return Promise.resolve(respond({ flows: [] }))
+    })
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <Flows flowId={null} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter>
+        <Flows flowId={3} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Triage')
+  })
+})

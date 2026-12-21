@@ -1,0 +1,32 @@
+.flow-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--sp8);
+  height: var(--sp8);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.flow-tile--start {
+  color: var(--green-bright);
+  background-color: var(--green-deep);
+}
+
+.flow-tile--think {
+  background-color: var(--bg-accent-subtle);
+}
+
+.flow-tile--decide {
+  background-color: var(--bg-cool);
+}
+
+.flow-tile--pause {
+  color: var(--orange-700);
+  background-color: var(--orange-50);
+}
+
+.flow-tile--do {
+  background-color: var(--bg-warm);
+}
