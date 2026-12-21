@@ -1,3 +1,4 @@
+import { FLOW_SPENT_PORT } from '../constants.js'
 import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
@@ -5,21 +6,20 @@ const MAX_BLOCKS = 30
 const MAX_LINES = 60
 const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
-const SPENT_PORT = 'spent'
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isSpent(line) {
-  return line.port === SPENT_PORT
+  return line.port === FLOW_SPENT_PORT
 }
 
 function spentGoesBack(title) {
   return `The way out of "${title}" after its tries cannot go back.`
 }
 
-function isStart(block) {
+export function isStart(block) {
   return findBlock(block.type).kind === 'start'
 }
 

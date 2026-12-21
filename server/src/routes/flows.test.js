@@ -11,7 +11,14 @@ vi.mock('../db/flows.js', () => ({
   deleteFlow: vi.fn(),
 }))
 
+vi.mock('../db/flow-runs.js', () => ({ listFlowRuns: vi.fn() }))
+vi.mock('../flows/run.js', () => ({ startFlowRun: vi.fn() }))
+vi.mock('../flows/zendesk-trigger.js', () => ({ readTicketTrigger: vi.fn() }))
+
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
+const { listFlowRuns } = await import('../db/flow-runs.js')
+const { startFlowRun } = await import('../flows/run.js')
+const { readTicketTrigger } = await import('../flows/zendesk-trigger.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const EMPTY_GRAPH = { blocks: [], lines: [] }
@@ -221,6 +228,92 @@ describe('flows routes', () => {
       getFlow.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).patch('/3').send({ enabled: true })
+
+      expect(res.status).toBe(500)
+    })
+  })
+
+  describe('GET /:id/runs', () => {
+    it('returns the runs of the flow', async () => {
+      listFlowRuns.mockResolvedValue([{ id: 11, status: 'done' }])
+
+      const res = await request(app).get('/3/runs')
+
+      expect(res.status).toBe(200)
+      expect(res.body.runs).toEqual([{ id: 11, status: 'done' }])
+      expect(listFlowRuns).toHaveBeenCalledWith(3, 1)
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      listFlowRuns.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).get('/3/runs')
+
+      expect(res.status).toBe(500)
+    })
+  })
+
+  describe('POST /:id/runs', () => {
+    const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
+
+    it('runs the flow on the ticket and answers before it ends', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      readTicketTrigger.mockResolvedValue(TRIGGER)
+      startFlowRun.mockResolvedValue({ id: 11, status: 'running' })
+
+      const res = await request(app).post('/3/runs').send({ ticket: 48213 })
+
+      expect(res.status).toBe(202)
+      expect(res.body.run).toEqual({ id: 11, status: 'running' })
+      expect(readTicketTrigger).toHaveBeenCalledWith(1, '48213')
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith({ ...FLOW, graph: READY_GRAPH }, { userId: 1, trigger: TRIGGER })
+    })
+
+    it('asks which ticket to run the flow on', async () => {
+      const res = await request(app).post('/3/runs').send({ ticket: ' ' })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Say which Zendesk ticket to run the flow on.')
+    })
+
+    it('returns 404 when the flow does not exist or is not owned', async () => {
+      getFlow.mockResolvedValue(null)
+
+      const res = await request(app).post('/3/runs').send({ ticket: '48213' })
+
+      expect(res.status).toBe(404)
+    })
+
+    it('refuses to run a flow that cannot run yet', async () => {
+      getFlow.mockResolvedValue(FLOW)
+
+      const res = await request(app).post('/3/runs').send({ ticket: '48213' })
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toBe('Add a block that starts the flow.')
+      expect(readTicketTrigger).not.toHaveBeenCalled()
+    })
+
+    it('says when the ticket cannot be read', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      readTicketTrigger.mockRejectedValue(new Error('Zendesk API failed (404)'))
+
+      const res = await request(app).post('/3/runs').send({ ticket: '48213' })
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toBe('Could not read that Zendesk ticket.')
+      expect(startFlowRun).not.toHaveBeenCalled()
+      consoleError.mockRestore()
+    })
+
+    it('returns 500 when the run cannot start', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      readTicketTrigger.mockResolvedValue(TRIGGER)
+      startFlowRun.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
       expect(res.status).toBe(500)
     })

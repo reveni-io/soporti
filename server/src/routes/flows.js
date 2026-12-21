@@ -1,10 +1,14 @@
 import { Router } from 'express'
+import { listFlowRuns } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
+import { startFlowRun } from '../flows/run.js'
+import { readTicketTrigger } from '../flows/zendesk-trigger.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
 const NAME_MAX_LENGTH = 80
+const TICKET_MAX_LENGTH = 200
 const FLOW_NOT_FOUND = 'Flow not found.'
 
 function parseFlowInput(body) {
@@ -25,6 +29,35 @@ function parseEnabled(body) {
   if (typeof body?.enabled !== 'boolean') return { error: '"enabled" must be true or false.' }
 
   return { value: body.enabled }
+}
+
+function parseTicketReference(body) {
+  const ticket = ['string', 'number'].includes(typeof body?.ticket) ? String(body.ticket).trim() : ''
+
+  if (!ticket || ticket.length > TICKET_MAX_LENGTH) return { error: 'Say which Zendesk ticket to run the flow on.' }
+
+  return { value: ticket }
+}
+
+async function readTrigger(userId, ticket) {
+  try {
+    return await readTicketTrigger(userId, ticket)
+  } catch (err) {
+    console.error('Failed to read the ticket of a flow run:', err)
+    return null
+  }
+}
+
+async function findFlow(req, { mustRun }) {
+  const flow = await getFlow(req.flowId, req.user.id)
+
+  if (!flow) return { refusal: { status: 404, error: FLOW_NOT_FOUND } }
+
+  const problem = mustRun ? findFlowProblem(flow.graph) : null
+
+  if (problem) return { refusal: { status: 422, error: problem } }
+
+  return { flow }
 }
 
 function parseIdParam(req, res, next, raw) {
@@ -97,13 +130,9 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
-    const flow = await getFlow(req.flowId, req.user.id)
+    const { refusal } = await findFlow(req, { mustRun: enabled })
 
-    if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
-
-    const problem = enabled ? findFlowProblem(flow.graph) : null
-
-    if (problem) return res.status(422).json({ error: problem })
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
     const updated = await setFlowEnabled(req.flowId, req.user.id, enabled)
 
@@ -113,6 +142,36 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
   } catch (err) {
     console.error('Failed to turn a flow on or off:', err)
     res.status(500).json({ error: 'Failed to update the flow.' })
+  }
+})
+
+router.get('/:id/runs', async (req, res) => {
+  try {
+    res.json({ runs: await listFlowRuns(req.flowId, req.user.id) })
+  } catch (err) {
+    console.error('Failed to list the runs of a flow:', err)
+    res.status(500).json({ error: 'Failed to list the runs of the flow.' })
+  }
+})
+
+router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: ticket } = parseTicketReference(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { flow, refusal } = await findFlow(req, { mustRun: true })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    const trigger = await readTrigger(req.user.id, ticket)
+
+    if (!trigger) return res.status(422).json({ error: 'Could not read that Zendesk ticket.' })
+
+    res.status(202).json({ run: await startFlowRun(flow, { userId: req.user.id, trigger }) })
+  } catch (err) {
+    console.error('Failed to start a flow run:', err)
+    res.status(500).json({ error: 'Failed to run the flow.' })
   }
 })
 

@@ -167,6 +167,23 @@ export const flows = pgTable(
   table => [index('flows_user_idx').on(table.userId)]
 )
 
+export const flowRuns = pgTable(
+  'flow_runs',
+  {
+    id: serial('id').primaryKey(),
+    flowId: integer('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    status: text('status').notNull(),
+    trigger: jsonb('trigger').notNull(),
+    steps: jsonb('steps'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  table => [index('flow_runs_flow_idx').on(table.flowId, table.startedAt)]
+)
+
 export const conversations = pgTable(
   'conversations',
   {
