@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemorySaver, interrupt } from '@langchain/langgraph'
 import { runFlowGraph } from './engine.js'
 
@@ -38,6 +38,14 @@ function ranBlocks(result) {
 }
 
 describe('runFlowGraph', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('follows the way out each block chooses and hands it what earlier blocks gave back', async () => {
     const execute = executeWith(true)
 
@@ -93,7 +101,7 @@ describe('runFlowGraph', () => {
 
     const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
-    expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: 'Shopify is down' })
+    expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: 'Shopify is down', took: 0 })
     expect(ranBlocks(result)).toBe('abc')
     expect(result.ending).toEqual({
       status: 'failed',
@@ -119,7 +127,7 @@ describe('runFlowGraph', () => {
     expect(paused.asks).toEqual([{ blockId: 'c', text: 'Is it right?', interruptId: expect.any(String) }])
     expect(ranBlocks(paused)).toBe('ab')
     expect(ranBlocks(result)).toBe('abcde')
-    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' } })
+    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' }, took: 0 })
     expect(result.asks).toEqual([])
   })
 
@@ -152,7 +160,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
     expect(ranBlocks(result)).toBe('abcd')
-    expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' } })
+    expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' }, took: 0 })
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
@@ -176,8 +184,29 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
     expect(ranBlocks(result)).toBe('abcdebcde')
-    expect(result.steps[4]).toEqual({ blockId: 'e', port: 'again', values: { text: 'Hi' } })
-    expect(result.steps[5]).toEqual({ blockId: 'b', port: 'out', values: { note: 'Shorter.' } })
+    expect(result.steps[4]).toEqual({ blockId: 'e', port: 'again', values: { text: 'Hi' }, took: 0 })
+    expect(result.steps[5]).toEqual({ blockId: 'b', port: 'out', values: { note: 'Shorter.' }, took: 0 })
     expect(result.ending).toBeNull()
+  })
+
+  it('starts at the block it is told, with what earlier blocks gave, and says how long each block took', async () => {
+    const earlier = [{ blockId: 'a', port: 'out', values: { id: '7' } }]
+    const execute = vi.fn(async (block, outputs) => {
+      if (block.id === 'e') vi.setSystemTime(Date.now() + 1500)
+      if (block.type === 'condition') return { values: {}, port: 'yes' }
+
+      return { values: { seen: outputs.ticket.id }, port: 'out', got: `Read ${outputs.ticket.id}` }
+    })
+    const start = { blockId: 'c', outputs: { ticket: { id: '7' } }, steps: earlier }
+
+    const result = await runFlowGraph(
+      { blocks: BLOCKS, lines: LINES },
+      { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, start }
+    )
+
+    expect(ranBlocks(result)).toBe('acde')
+    expect(execute).toHaveBeenCalledTimes(3)
+    expect(result.steps[1]).toEqual({ blockId: 'c', port: 'out', values: { seen: '7' }, got: 'Read 7', took: 0 })
+    expect(result.steps.at(-1).took).toBe(1500)
   })
 })

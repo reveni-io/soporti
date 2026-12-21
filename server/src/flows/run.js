@@ -80,11 +80,11 @@ export async function forgetFlowRuns(runIds) {
   await Promise.all(runIds.map(forgetRunState))
 }
 
-async function runGraph(flow, run, answers) {
+async function runGraph(flow, run, { answers, start }) {
   const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
   const checkpointer = await getFlowCheckpointer()
   const threadId = threadOf(run.id)
-  const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers })
+  const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
 
   if (asks.length > 0) return waitForAnswers(flow, run, { steps, asks })
 
@@ -93,18 +93,18 @@ async function runGraph(flow, run, answers) {
   await endRun(flow, run, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
 }
 
-async function advanceRun(flow, run, answers) {
+async function advanceRun(flow, run, { answers, start } = {}) {
   try {
-    await runGraph(flow, run, answers)
+    await runGraph(flow, run, { answers, start })
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id}:`, err)
     await endRun(flow, run, { status: FLOW_RUN_FAILED, steps: null, error: err.message.slice(0, ERROR_MAX_LENGTH) })
   }
 }
 
-export async function startFlowRun(flow, { userId, trigger, isTest = false }) {
+export async function startFlowRun(flow, { userId, trigger, isTest = false, start = null }) {
   const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, isTest })
-  const finished = advanceRun({ ...flow, userId }, run).catch(err => {
+  const finished = advanceRun({ ...flow, userId }, run, { start }).catch(err => {
     console.error(`[flows] Failed to store run ${run.id}:`, err)
   })
 
@@ -119,7 +119,7 @@ export async function continueFlowRun(runId) {
   const flow = await findFlowToRun(run.flowId)
   const answers = await takeFlowAnswers(run.id)
 
-  await advanceRun(flow, run, answers)
+  await advanceRun(flow, run, { answers })
 }
 
 export async function resumeInterruptedFlowRuns() {

@@ -118,6 +118,10 @@
   color: var(--text-secondary);
 }
 
+.flow-runs__label {
+  font-weight: 600;
+}
+
 .flow-runs__values {
   display: flex;
   flex: none;

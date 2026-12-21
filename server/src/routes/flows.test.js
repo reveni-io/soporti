@@ -12,7 +12,7 @@ vi.mock('../db/flows.js', () => ({
 }))
 
 vi.mock('../db/flow-runs.js', () => ({
-  getFlowTest: vi.fn(),
+  getFlowRun: vi.fn(),
   listFlowRuns: vi.fn(),
   listLastFlowRuns: vi.fn(),
   listWaitingFlowRunIds: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
-const { getFlowTest, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } =
+const { getFlowRun, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } =
   await import('../db/flow-runs.js')
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
@@ -365,6 +365,51 @@ describe('flows routes', () => {
     })
   })
 
+  describe('POST /:id/runs/:runId/go-on', () => {
+    const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
+    const EARLIER = { blockId: 'a', port: 'out', values: TRIGGER }
+    const FAILED = { id: 11, status: 'failed', trigger: TRIGGER, steps: [EARLIER, { blockId: 'a', error: 'Down.' }] }
+
+    it('starts a new run at the block that failed, with the same ticket and what came before', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlowRun.mockResolvedValue(FAILED)
+      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
+
+      const res = await request(app).post('/3/runs/11/go-on')
+
+      expect(res.status).toBe(202)
+      expect(res.body.run).toEqual({ id: 12, status: 'running' })
+      expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: false })
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(
+        { ...FLOW, graph: READY_GRAPH },
+        { userId: 1, trigger: TRIGGER, start: { blockId: 'a', steps: [EARLIER], outputs: { ticket: TRIGGER } } }
+      )
+    })
+
+    it('refuses a bad id, a run that is not there and one that did not fail at a block', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlowRun.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...FAILED, status: 'done' })
+
+      expect((await request(app).post('/3/runs/x/go-on')).status).toBe(400)
+      expect((await request(app).post('/3/runs/11/go-on')).status).toBe(404)
+      const res = await request(app).post('/3/runs/11/go-on')
+      expect(res.status).toBe(409)
+      expect(res.body.error).toBe('Only a run that failed at a block can go on from it.')
+      expect(startFlowRun).not.toHaveBeenCalled()
+    })
+
+    it('refuses a flow that cannot run, and returns 500 when it breaks', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getFlow.mockResolvedValueOnce(FLOW).mockRejectedValueOnce(new Error('boom'))
+
+      expect((await request(app).post('/3/runs/11/go-on')).status).toBe(422)
+      expect((await request(app).post('/3/runs/11/go-on')).status).toBe(500)
+      expect(consoleError).toHaveBeenCalledWith('Failed to go on with a flow run:', expect.any(Error))
+      consoleError.mockRestore()
+    })
+  })
+
   describe('POST /:id/tests', () => {
     const SAMPLE = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
     const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
@@ -440,19 +485,19 @@ describe('flows routes', () => {
     const ASK = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
     it('returns the test with what it waits for', async () => {
-      getFlowTest.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
+      getFlowRun.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
       findOpenFlowAsk.mockResolvedValue(ASK)
 
       const res = await request(app).get('/3/tests/11')
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ASK })
-      expect(getFlowTest).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
+      expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: true })
       expect(findOpenFlowAsk).toHaveBeenCalledWith(11)
     })
 
     it('returns a test that waits for nothing', async () => {
-      getFlowTest.mockResolvedValue({ id: 11, status: 'done', isTest: true })
+      getFlowRun.mockResolvedValue({ id: 11, status: 'done', isTest: true })
 
       const res = await request(app).get('/3/tests/11')
 
@@ -461,7 +506,7 @@ describe('flows routes', () => {
     })
 
     it('refuses a bad id and returns 404 for a test that is not there', async () => {
-      getFlowTest.mockResolvedValue(null)
+      getFlowRun.mockResolvedValue(null)
 
       const bad = await request(app).get('/3/tests/abc')
       const missing = await request(app).get('/3/tests/12')
@@ -471,7 +516,7 @@ describe('flows routes', () => {
     })
 
     it('returns 500 when the DB fails', async () => {
-      getFlowTest.mockRejectedValue(new Error('boom'))
+      getFlowRun.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).get('/3/tests/11')
 

@@ -57,6 +57,7 @@ describe('flow runs', () => {
       checkpointer,
       threadId: 'flow-run-11',
       answers: undefined,
+      start: null,
     })
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
@@ -105,6 +106,17 @@ describe('flow runs', () => {
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to store run 11:', expect.any(Error))
     consoleError.mockRestore()
     finishFlowRun.mockReset()
+  })
+
+  it('starts a run at the block it is given, with what earlier blocks gave', async () => {
+    const start = { blockId: 'q', steps: STEPS, outputs: { ticket: TRIGGER } }
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
+
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER, start })
+    await finished
+
+    expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ start, answers: undefined }))
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
   })
 
   it('waits for who has to answer, tells them, and keeps the state', async () => {

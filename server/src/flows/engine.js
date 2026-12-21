@@ -23,6 +23,7 @@ const FlowState = Annotation.Root({
   next: Annotation({ reducer: merge, default: () => ({}) }),
   steps: Annotation({ reducer: append, default: () => [] }),
   ending: Annotation({ reducer: keepFirst, default: () => null }),
+  from: Annotation({ reducer: keepFirst, default: () => null }),
 })
 
 function nodeName(blockId) {
@@ -69,6 +70,12 @@ function stopAt(block, { status, step, reason }) {
   }
 }
 
+function startFrom(startId) {
+  return function route(state) {
+    return nodeName(state.from ?? startId)
+  }
+}
+
 function goBackTo(block, { values, updates, goTo }) {
   return {
     outputs: { ...updates, [block.ref]: values },
@@ -89,23 +96,29 @@ function followResult(block, result, { lines, tries }) {
     outputs: { ...updates, [block.ref]: values },
     tries: route.tries,
     next: { [block.id]: route.targets },
-    steps: [{ blockId: block.id, port, values }],
+    steps: [{ blockId: block.id, port, values, got: result.got }],
     ending: route.isStopped ? stoppedEnding(block) : null,
   }
 }
 
+function timed(update, startedAt) {
+  return { ...update, steps: update.steps.map(step => ({ ...step, took: Date.now() - startedAt })) }
+}
+
 function buildNode(block, { lines, execute }) {
   return async function runBlock(state) {
+    const startedAt = Date.now()
+
     try {
       const result = await execute(block, state.outputs)
 
-      return followResult(block, result, { lines, tries: state.tries })
+      return timed(followResult(block, result, { lines, tries: state.tries }), startedAt)
     } catch (err) {
       if (isGraphInterrupt(err)) throw err
 
       const reason = `"${block.title}" failed: ${err.message}`
 
-      return stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason })
+      return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), startedAt)
     }
   }
 }
@@ -128,7 +141,7 @@ function buildFlowGraph(graph, { execute, checkpointer }) {
     stateGraph.addNode(nodeName(block.id), buildNode(block, { lines: graph.lines, execute }))
   }
 
-  stateGraph.addEdge(START, nodeName(graph.blocks.find(isStart).id))
+  stateGraph.addConditionalEdges(START, startFrom(graph.blocks.find(isStart).id), names)
   for (const block of graph.blocks) {
     stateGraph.addConditionalEdges(nodeName(block.id), pickTargets(block.id), [...names, END])
   }
@@ -136,18 +149,20 @@ function buildFlowGraph(graph, { execute, checkpointer }) {
   return stateGraph.compile({ checkpointer })
 }
 
-async function chooseInput(app, config, answers) {
+async function chooseInput(app, config, { answers, start }) {
   if (answers) return new Command({ resume: answers })
 
   const saved = await app.getState(config)
 
-  return saved.createdAt ? null : {}
+  if (saved.createdAt) return null
+
+  return start ? { from: start.blockId, outputs: start.outputs, steps: start.steps } : {}
 }
 
-export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers }) {
+export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers, start }) {
   const app = buildFlowGraph(graph, { execute, checkpointer })
   const config = { configurable: { thread_id: threadId }, recursionLimit: RECURSION_LIMIT }
-  const state = await app.invoke(await chooseInput(app, config, answers), config)
+  const state = await app.invoke(await chooseInput(app, config, { answers, start }), config)
   const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
 
   return { steps: state.steps, ending: state.ending, asks }

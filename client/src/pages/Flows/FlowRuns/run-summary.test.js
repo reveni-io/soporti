@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { formatWhen } from '../block-catalog.js'
-import { describeStep, formatValues, runStatus, runTitle } from './run-summary.js'
+import {
+  describeNotReached,
+  describeRunning,
+  describeStep,
+  formatTook,
+  formatValues,
+  runStatus,
+  runTitle,
+} from './run-summary.js'
 
 const AT = '2026-12-18T09:00:00.000Z'
 
@@ -50,5 +58,46 @@ describe('describeStep', () => {
       title: 'A block that is no longer in the flow (z)',
       told: '2',
     })
+  })
+})
+
+describe('formatTook', () => {
+  it('says how long a block took, roughly', () => {
+    expect(formatTook(undefined)).toBe('')
+    expect(formatTook(400)).toBe('under 1 s')
+    expect(formatTook(12_400)).toBe('12 s')
+    expect(formatTook(150_000)).toBe('3 min')
+  })
+})
+
+describe('describeRunning', () => {
+  it('says whether the flow runs on its own and how', () => {
+    const ticketGraph = { blocks: [{ id: 'a', type: 'zendesk_tickets' }] }
+    const scheduleGraph = { blocks: [{ id: 'a', type: 'schedule' }] }
+
+    expect(describeRunning({ enabled: false, graph: ticketGraph })).toBe('Off, it runs only when you run it')
+    expect(describeRunning({ enabled: true, graph: ticketGraph })).toBe('On, looks for new tickets every 5 minutes')
+    expect(describeRunning({ enabled: true, graph: scheduleGraph })).toBe('On, runs on its schedule')
+  })
+})
+
+describe('describeNotReached', () => {
+  const blocks = [
+    { id: 'a', title: 'New tickets' },
+    { id: 'b', title: 'Slack message' },
+    { id: 'c', title: 'Zendesk note' },
+  ]
+
+  it('names the blocks an ended run never got to', () => {
+    const steps = [{ blockId: 'a' }, { blockId: 'c' }]
+
+    expect(describeNotReached({ status: 'done', steps }, blocks)).toBe(
+      'Not reached: “Slack message”. This run went the other way.'
+    )
+    expect(describeNotReached({ status: 'failed', steps: [{ blockId: 'a' }] }, blocks)).toBe(
+      'Not reached: “Slack message”, “Zendesk note”.'
+    )
+    expect(describeNotReached({ status: 'running', steps: null }, blocks)).toBe('')
+    expect(describeNotReached({ status: 'done', steps: [...steps, { blockId: 'b' }] }, blocks)).toBe('')
   })
 })

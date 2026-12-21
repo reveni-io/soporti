@@ -47,7 +47,7 @@ async function runAgentBlock(block, run) {
     readOnlyOutputType: buildOutputType(outputs),
   })
 
-  return { values: result.finalOutput, port: 'out' }
+  return { values: result.finalOutput, port: 'out', got: question }
 }
 
 function checkCondition(block, run) {

@@ -46,7 +46,7 @@ const {
   claimAnsweredFlowRun,
   listInterruptedFlowRuns,
   listWaitingFlowRunIds,
-  getFlowTest,
+  getFlowRun,
   stopWaitingFlowTests,
 } = await import('./flow-runs.js')
 
@@ -157,12 +157,12 @@ describe('listWaitingFlowRunIds', () => {
   })
 })
 
-describe('getFlowTest', () => {
+describe('getFlowRun', () => {
   it('returns the test run of the flow, or null when there is none', async () => {
     queue = [[{ ...ROW, isTest: true }], []]
 
-    expect(await getFlowTest(11, { flowId: 3, userId: 1 })).toEqual({ ...ROW, isTest: true })
-    expect(await getFlowTest(12, { flowId: 3, userId: 1 })).toBeNull()
+    expect(await getFlowRun(11, { flowId: 3, userId: 1, isTest: true })).toEqual({ ...ROW, isTest: true })
+    expect(await getFlowRun(12, { flowId: 3, userId: 1, isTest: true })).toBeNull()
   })
 })
 

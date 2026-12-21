@@ -1662,6 +1662,14 @@ export function listFlowRuns(token, id) {
   return request(`/api/flows/${id}/runs`, { token, errorMessage: 'Failed to load the runs of the flow' })
 }
 
+export function goOnFlowRun(token, flowId, runId) {
+  return request(`/api/flows/${flowId}/runs/${runId}/go-on`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to go on with the run',
+  })
+}
+
 export function runFlow(token, id, ticket) {
   return request(`/api/flows/${id}/runs`, {
     token,

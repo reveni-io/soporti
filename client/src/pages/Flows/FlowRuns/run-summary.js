@@ -1,4 +1,4 @@
-import { formatWhen } from '../block-catalog.js'
+import { formatWhen, startsFromTicket } from '../block-catalog.js'
 
 const STATUSES = {
   running: { label: 'Running', tone: 'live' },
@@ -7,7 +7,15 @@ const STATUSES = {
   stopped: { label: 'Stopped', tone: 'bad' },
   failed: { label: 'Failed', tone: 'bad' },
 }
-const PORT_NAMES = { yes: 'Went to Yes', no: 'Went to No', spent: 'Went out after its tries' }
+const SECOND_MS = 1000
+const MINUTE_MS = 60_000
+const ENDED = new Set(['done', 'stopped', 'failed'])
+const PORT_NAMES = {
+  yes: 'Went to Yes',
+  no: 'Went to No',
+  spent: 'Went out after its tries',
+  again: 'Sent back to the agent',
+}
 
 export function runTitle(run) {
   if (run.trigger.subject) return run.trigger.subject
@@ -41,4 +49,27 @@ export function describeStep(step, blocks) {
     title: block?.title ?? `A block that is no longer in the flow (${step.blockId})`,
     told: PORT_NAMES[step.port] ?? (first === undefined ? '' : showValue(first)),
   }
+}
+
+export function formatTook(ms) {
+  if (typeof ms !== 'number') return ''
+  if (ms < SECOND_MS) return 'under 1 s'
+  if (ms < MINUTE_MS) return `${Math.round(ms / SECOND_MS)} s`
+
+  return `${Math.round(ms / MINUTE_MS)} min`
+}
+
+export function describeRunning(flow) {
+  if (!flow.enabled) return 'Off, it runs only when you run it'
+
+  return startsFromTicket(flow.graph) ? 'On, looks for new tickets every 5 minutes' : 'On, runs on its schedule'
+}
+
+export function describeNotReached(run, blocks) {
+  const reached = new Set((run.steps ?? []).map(step => step.blockId))
+  const missed = blocks.filter(block => !reached.has(block.id)).map(block => `“${block.title}”`)
+
+  if (!ENDED.has(run.status) || missed.length === 0) return ''
+
+  return `Not reached: ${missed.join(', ')}.${run.status === 'done' ? ' This run went the other way.' : ''}`
 }

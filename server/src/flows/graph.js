@@ -204,13 +204,18 @@ export function findFlowProblem(graph) {
   return graph.blocks.map(findMissingValue).find(Boolean) ?? null
 }
 
-export function findDraftingAgent(graph, blockId) {
-  const block = graph.blocks.find(candidate => candidate.id === blockId)
+export function wholeReferenceOf(block) {
   const match = FLOW_WHOLE_REFERENCE_RE.exec(block?.values?.text?.trim() ?? '')
 
-  if (!match) return null
+  return match ? { ref: match[1], field: match[2] } : null
+}
 
-  return graph.blocks.find(candidate => candidate.ref === match[1] && candidate.type === AGENT_TYPE) ?? null
+export function findDraftingAgent(graph, blockId) {
+  const reference = wholeReferenceOf(graph.blocks.find(candidate => candidate.id === blockId))
+
+  if (!reference) return null
+
+  return graph.blocks.find(candidate => candidate.ref === reference.ref && candidate.type === AGENT_TYPE) ?? null
 }
 
 export function nextBlockTitles(graph, blockId) {

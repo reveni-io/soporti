@@ -67,7 +67,7 @@ describe('FlowRuns', () => {
     const list = screen.getByRole('navigation', { name: 'Runs' })
     expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Slack said not_in_channel.')
-    expect(screen.getByRole('complementary', { name: 'What the block gave' })).toHaveTextContent(
+    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
       'subject: Charged twice'
     )
   })
@@ -86,9 +86,60 @@ describe('FlowRuns', () => {
 
     const steps = screen.getByRole('region', { name: 'Steps' })
     expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to Yes')
-    expect(screen.getByRole('complementary', { name: 'What the block gave' })).toHaveTextContent(
+    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
       'urgency: high summary: Two items missing.'
     )
+  })
+
+  it('goes on from the block that failed, after showing what each block got, read and took', async () => {
+    const failed = {
+      ...BROKEN,
+      id: 7,
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'Charged twice' }, took: 20 },
+        { blockId: 'b', error: 'The model timed out.', got: 'Triage Charged twice', took: 61_000 },
+      ],
+    }
+    const graph = {
+      blocks: [
+        FLOW.graph.blocks[0],
+        { ...FLOW.graph.blocks[1], values: { sources: ['integration:notion'] } },
+        FLOW.graph.blocks[2],
+      ],
+    }
+    const started = { ...DONE, id: 10, status: 'running', steps: failed.steps.slice(0, 1) }
+    let runs = [failed]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'GET /api/flows/3/runs': () => respond({ runs }),
+      'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
+      'POST /api/flows/3/runs/7/go-on': () => {
+        runs = [started, failed]
+        return respond({ run: started }, 202)
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const steps = await screen.findByRole('region', { name: 'Steps' })
+    expect(screen.getByText('Off, it runs only when you run it')).toBeInTheDocument()
+    expect(within(steps).getByRole('button', { name: /Triage/ })).toHaveTextContent('Took 1 min')
+    expect(steps).toHaveTextContent('Not reached: “Is it urgent?”.')
+    await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    expect(within(detail).getByText('Got')).toBeInTheDocument()
+    expect(within(detail).getByText('Triage Charged twice')).toBeInTheDocument()
+    expect(await within(detail).findByText('Notion')).toBeInTheDocument()
+    expect(within(detail).getByText('Error')).toBeInTheDocument()
+    expect(within(detail).getByText('The model timed out.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+
+    expect(await screen.findByRole('heading', { name: 'My order arrived broken' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'It failed here' })).toBeNull()
   })
 
   it('runs the flow now and opens the new run', async () => {

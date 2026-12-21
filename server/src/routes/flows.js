@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { FLOW_RUN_WAITING } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
-  getFlowTest,
+  getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
   listWaitingFlowRunIds,
@@ -10,6 +10,7 @@ import {
 } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
+import { findGoOnStart } from '../flows/go-on.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
@@ -86,6 +87,18 @@ async function findFlow(req, { mustRun }) {
   if (problem) return { refusal: { status: 422, error: problem } }
 
   return { flow }
+}
+
+async function findFlowToStart(req, { hasTicket, missingTicket }) {
+  const { flow, refusal } = await findFlow(req, { mustRun: true })
+
+  if (refusal) return { refusal }
+
+  const source = findTriggerSource(flow.graph)
+
+  if (source.needsTicket && !hasTicket) return { refusal: { status: 400, error: missingTicket } }
+
+  return { flow, source }
 }
 
 function parseIdParam(req, res, next, raw) {
@@ -191,15 +204,12 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
-    const { flow, refusal } = await findFlow(req, { mustRun: true })
+    const { flow, source, refusal } = await findFlowToStart(req, {
+      hasTicket: Boolean(ticket),
+      missingTicket: 'Say which Zendesk ticket to run the flow on.',
+    })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-
-    const source = findTriggerSource(flow.graph)
-
-    if (source.needsTicket && !ticket) {
-      return res.status(400).json({ error: 'Say which Zendesk ticket to run the flow on.' })
-    }
 
     const trigger = await readManualTrigger(source, req.user.id, ticket)
 
@@ -214,21 +224,47 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
   }
 })
 
-router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
-  const { error, value: sample } = parseSample(req.body)
-
-  if (error) return res.status(400).json({ error })
+router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res) => {
+  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
 
   try {
     const { flow, refusal } = await findFlow(req, { mustRun: true })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
-    const source = findTriggerSource(flow.graph)
+    const failed = await getFlowRun(Number(req.params.runId), {
+      flowId: req.flowId,
+      userId: req.user.id,
+      isTest: false,
+    })
 
-    if (source.needsTicket && !Object.values(sample).some(Boolean)) {
-      return res.status(400).json({ error: 'Write a sample ticket to test the flow with.' })
-    }
+    if (!failed) return res.status(404).json({ error: 'Run not found.' })
+
+    const start = findGoOnStart(flow.graph, failed)
+
+    if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
+
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: failed.trigger, start })
+
+    res.status(202).json({ run })
+  } catch (err) {
+    console.error('Failed to go on with a flow run:', err)
+    res.status(500).json({ error: 'Failed to go on with the run.' })
+  }
+})
+
+router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: sample } = parseSample(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { flow, source, refusal } = await findFlowToStart(req, {
+      hasTicket: Object.values(sample).some(Boolean),
+      missingTicket: 'Write a sample ticket to test the flow with.',
+    })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
     await stopTests(req.flowId, req.user.id)
 
@@ -245,7 +281,7 @@ router.get('/:id/tests/:runId', async (req, res) => {
   if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid test ID.' })
 
   try {
-    const run = await getFlowTest(Number(req.params.runId), { flowId: req.flowId, userId: req.user.id })
+    const run = await getFlowRun(Number(req.params.runId), { flowId: req.flowId, userId: req.user.id, isTest: true })
 
     if (!run) return res.status(404).json({ error: 'Test not found.' })
 

@@ -1,8 +1,8 @@
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import { getIntegrations, getZendeskViews } from '../../../../services/services.js'
+import { INTEGRATION_PREFIX } from '../../block-catalog.js'
 import './BlockField.css'
 
-const INTEGRATION_PREFIX = 'integration:'
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
 const TRAILING_SPACE_RE = /\s$/

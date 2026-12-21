@@ -2,6 +2,7 @@ import { ROUTES } from '../../router/constants.js'
 
 export const START_KIND = 'start'
 export const SPENT_PORT = 'spent'
+export const INTEGRATION_PREFIX = 'integration:'
 
 export const BLOCK_KINDS = [
   { kind: 'start', name: 'Starts' },

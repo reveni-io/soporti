@@ -46,7 +46,11 @@ describe('createExecutor', () => {
 
     const result = await createExecutor(RUN)(block, OUTPUTS)
 
-    expect(result).toEqual({ values: { urgency: 'high', summary: 'Two items missing.' }, port: 'out' })
+    expect(result).toEqual({
+      values: { urgency: 'high', summary: 'Two items missing.' },
+      port: 'out',
+      got: 'Read Two items are missing.',
+    })
     expect(runUnattended).toHaveBeenCalledTimes(1)
     const [task] = runUnattended.mock.calls[0]
     expect(task).toMatchObject({
