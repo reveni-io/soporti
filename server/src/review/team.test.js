@@ -326,6 +326,7 @@ describe('runReviewTeam', () => {
       status: 'completed',
       wrappedUp: false,
       note: 'Checked REVIEW.md.',
+      standardsPaths: ['REVIEW.md', 'ops/SKILL.md'],
       unreadStandards: ['ops/SKILL.md'],
     })
     expect(options.logger.warn).not.toHaveBeenCalled()
@@ -350,13 +351,22 @@ describe('runReviewTeam', () => {
 
     expect(team.reviewedPaths).toEqual(new Set(['a.js', 'b.js']))
     expect(team.passes.slice(-2)).toEqual([
-      { lens: 'standards', path: 'a.js', status: 'failed', wrappedUp: false, note: null, unreadStandards: [] },
+      {
+        lens: 'standards',
+        path: 'a.js',
+        status: 'failed',
+        wrappedUp: false,
+        note: null,
+        standardsPaths: [],
+        unreadStandards: [],
+      },
       {
         lens: 'standards',
         path: 'b.js',
         status: 'completed',
         wrappedUp: false,
         note: 'Looks good.',
+        standardsPaths: ['AGENTS.md'],
         unreadStandards: [],
       },
     ])

@@ -37,10 +37,10 @@ export async function runReviewTeam({ logger = console, ...options }) {
   }
 }
 
-function describePass({ lens, path, status, wrappedUp = false, unreadStandards = [], output }) {
+function describePass({ lens, path, status, wrappedUp = false, standardsPaths = [], unreadStandards = [], output }) {
   const pass = { lens, status, wrappedUp, note: output?.note ?? null }
 
-  return path ? { ...pass, path, unreadStandards } : pass
+  return path ? { ...pass, path, standardsPaths, unreadStandards } : pass
 }
 
 function planPasses({ files, standards, spec }) {
@@ -172,6 +172,7 @@ async function runPass(pass, scope, onAnswerStart) {
       ...identity,
       status: REVIEW_PASS_COMPLETED,
       wrappedUp,
+      standardsPaths: listStandardsPaths(pass.standards),
       unreadStandards,
       output: passOutput,
       reviewedPaths: diff.reviewedPaths,
@@ -182,6 +183,12 @@ async function runPass(pass, scope, onAnswerStart) {
     logger.warn(`[review] The ${pass.label} pass failed on ${subject} (${err.message}); continuing without it`)
     return { ...identity, status: REVIEW_PASS_FAILED, error: err }
   }
+}
+
+function listStandardsPaths(standards) {
+  if (!standards) return []
+
+  return [...standards.documents, ...standards.notInlined].map(document => document.path)
 }
 
 function collectFindings({ lens, path, output }) {

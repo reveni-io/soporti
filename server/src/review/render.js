@@ -366,13 +366,12 @@ function renderReviewInfo({ coverage, context, passes, verification, autoApprove
 
 function describeUnreadStandards(passes) {
   const checks = passes.filter(pass => pass.lens === REVIEW_STANDARDS_PASS && pass.path)
-  const counts = new Map()
-  for (const docPath of checks.flatMap(pass => pass.unreadStandards ?? [])) {
-    counts.set(docPath, (counts.get(docPath) ?? 0) + 1)
-  }
+  const unread = [...new Set(checks.flatMap(pass => pass.unreadStandards ?? []))]
 
-  return [...counts].map(([docPath, count]) => {
-    const share = checks.length > 1 ? ` (${count} of ${checks.length} files)` : ''
+  return unread.map(docPath => {
+    const given = checks.filter(pass => pass.standardsPaths?.includes(docPath))
+    const skipped = given.filter(pass => pass.unreadStandards.includes(docPath))
+    const share = given.length > 1 ? ` (${skipped.length} of ${given.length} files)` : ''
 
     return `${codeSpan(singleLine(docPath))}${share}`
   })

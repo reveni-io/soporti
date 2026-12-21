@@ -194,7 +194,12 @@ describe('loadStandards', () => {
       '.claude/skills/tdd/SKILL.md',
     ])
     expect(standards.notInlined).toEqual([])
-    expect(mockGetFileContentsAt).toHaveBeenCalledTimes(4)
+    expect(mockGetFileContentsAt.mock.calls.map(([, path]) => path)).toEqual([
+      'AGENTS.md',
+      'CONTEXT.md',
+      'packages/cart/CONTEXT.md',
+      '.claude/skills/tdd/SKILL.md',
+    ])
   })
 
   it('defers scoped rules beyond the fetch limit to their own file pass instead of losing them', async () => {
