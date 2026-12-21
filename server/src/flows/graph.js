@@ -1,0 +1,204 @@
+import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
+
+const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
+const MAX_BLOCKS = 30
+const MAX_LINES = 60
+const MAX_LOOPS = 5
+const TITLE_MAX_LENGTH = 80
+const SPENT_PORT = 'spent'
+
+function isObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isSpent(line) {
+  return line.port === SPENT_PORT
+}
+
+function spentGoesBack(title) {
+  return `The way out of "${title}" after its tries cannot go back.`
+}
+
+function isStart(block) {
+  return findBlock(block.type).kind === 'start'
+}
+
+function parseBlockShape(raw) {
+  if (!isObject(raw)) return { error: 'Every block must be an object.' }
+  if (typeof raw.id !== 'string' || !BLOCK_ID_RE.test(raw.id)) {
+    return { error: 'Every block needs an id of up to 12 lowercase letters or digits.' }
+  }
+  if (!findBlock(raw.type)) return { error: `There is no block of type "${raw.type}".` }
+
+  const title = typeof raw.title === 'string' ? raw.title.trim() : ''
+
+  if (!title || title.length > TITLE_MAX_LENGTH) {
+    return { error: `Every block needs a name of up to ${TITLE_MAX_LENGTH} characters.` }
+  }
+  if (typeof raw.ref !== 'string' || !FLOW_NAME_RE.test(raw.ref)) {
+    return { error: `The short name of "${title}" must use lowercase letters, digits and underscores.` }
+  }
+  if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return { error: `"${title}" needs a place on the canvas.` }
+
+  return { value: { id: raw.id, type: raw.type, title, ref: raw.ref, x: raw.x, y: raw.y } }
+}
+
+function parseBlock(raw) {
+  const shape = parseBlockShape(raw)
+
+  if (shape.error) return shape
+
+  const values = parseBlockValues(shape.value, raw.values)
+
+  if (values.error) return values
+
+  return { value: { ...shape.value, values: values.value } }
+}
+
+function parseMax(max) {
+  if (max === undefined || max === null || max === 0) return { value: null }
+  if (!Number.isInteger(max) || max < 1 || max > MAX_LOOPS) {
+    return { error: `A line that goes back can do it between 1 and ${MAX_LOOPS} times.` }
+  }
+
+  return { value: max }
+}
+
+function parseLine(raw, blocksById) {
+  if (!isObject(raw)) return { error: 'Every line must be an object.' }
+
+  const from = blocksById.get(raw.from)
+  const to = blocksById.get(raw.to)
+
+  if (!from || !to) return { error: 'Every line must join two blocks of the flow.' }
+  if (from === to) return { error: `A line cannot join "${from.title}" to itself.` }
+  if (isStart(to)) return { error: `No line can lead into "${to.title}": it starts the flow.` }
+  if (!isSpent(raw) && !findBlock(from.type).ports.includes(raw.port)) {
+    return { error: `"${from.title}" has no way out called "${raw.port}".` }
+  }
+
+  const max = parseMax(raw.max)
+
+  if (max.error) return max
+  if (isSpent(raw) && max.value) return { error: spentGoesBack(from.title) }
+
+  return { value: { from: from.id, port: raw.port, to: to.id, max: max.value } }
+}
+
+function parseList(raws, parse) {
+  const parsed = []
+
+  for (const raw of raws) {
+    const result = parse(raw)
+
+    if (result.error) return result
+
+    parsed.push(result.value)
+  }
+
+  return { value: parsed }
+}
+
+function findRepeated(values) {
+  return values.find((value, index) => values.indexOf(value) !== index)
+}
+
+function checkBlocks(blocks) {
+  if (findRepeated(blocks.map(block => block.id))) return 'Two blocks have the same id.'
+
+  const repeatedRef = findRepeated(blocks.map(block => block.ref))
+
+  if (repeatedRef) return `Two blocks have the short name "${repeatedRef}".`
+  if (blocks.filter(isStart).length > 1) return 'A flow can only have one block that starts it.'
+
+  return null
+}
+
+function reaches(lines, start, goal) {
+  const pending = [start]
+  const seen = new Set()
+
+  while (pending.length > 0) {
+    const id = pending.pop()
+
+    if (id === goal) return true
+    if (seen.has(id)) continue
+
+    seen.add(id)
+    pending.push(...lines.filter(line => line.from === id).map(line => line.to))
+  }
+
+  return false
+}
+
+function describeLine(line, blocksById) {
+  return `The line from "${blocksById.get(line.from).title}" to "${blocksById.get(line.to).title}"`
+}
+
+function findSpentProblem(line, { goesBack, lines, blocksById }) {
+  const title = blocksById.get(line.from).title
+
+  if (goesBack) return spentGoesBack(title)
+  if (!lines.some(other => other.from === line.from && other.max)) {
+    return `"${title}" has no line that goes back, so it cannot have a way out after its tries.`
+  }
+
+  return null
+}
+
+function findLineProblem(line, { forward, lines, blocksById }) {
+  const goesBack = reaches(forward, line.to, line.from)
+
+  if (isSpent(line)) return findSpentProblem(line, { goesBack, lines, blocksById })
+  if (!line.max && goesBack) return `${describeLine(line, blocksById)} goes back: say how many times it can do it.`
+  if (line.max && !goesBack) return `${describeLine(line, blocksById)} does not go back to an earlier block.`
+
+  return null
+}
+
+function checkLines(lines, blocksById) {
+  if (findRepeated(lines.map(line => `${line.from} ${line.port} ${line.to}`))) return 'Two lines join the same blocks.'
+
+  const forward = lines.filter(line => !line.max)
+  const spentFirst = [...lines.filter(isSpent), ...lines.filter(line => !isSpent(line))]
+  for (const line of spentFirst) {
+    const problem = findLineProblem(line, { forward, lines, blocksById })
+
+    if (problem) return problem
+  }
+
+  return null
+}
+
+export function parseFlowGraph(graph) {
+  if (!isObject(graph) || !Array.isArray(graph.blocks) || !Array.isArray(graph.lines)) {
+    return { error: 'The flow needs a list of blocks and a list of lines.' }
+  }
+  if (graph.blocks.length > MAX_BLOCKS) return { error: `A flow can have up to ${MAX_BLOCKS} blocks.` }
+  if (graph.lines.length > MAX_LINES) return { error: `A flow can have up to ${MAX_LINES} lines.` }
+
+  const blocks = parseList(graph.blocks, parseBlock)
+
+  if (blocks.error) return blocks
+
+  const blockProblem = checkBlocks(blocks.value)
+
+  if (blockProblem) return { error: blockProblem }
+
+  const blocksById = new Map(blocks.value.map(block => [block.id, block]))
+  const lines = parseList(graph.lines, raw => parseLine(raw, blocksById))
+
+  if (lines.error) return lines
+
+  const lineProblem = checkLines(lines.value, blocksById)
+
+  if (lineProblem) return { error: lineProblem }
+
+  return { value: { blocks: blocks.value, lines: lines.value } }
+}
+
+export function findFlowProblem(graph) {
+  if (!graph.blocks.some(isStart)) return 'Add a block that starts the flow.'
+
+  return graph.blocks.map(findMissingValue).find(Boolean) ?? null
+}

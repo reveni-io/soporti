@@ -151,6 +151,22 @@ export const scheduleShares = pgTable(
   ]
 )
 
+export const flows = pgTable(
+  'flows',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    graph: jsonb('graph').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [index('flows_user_idx').on(table.userId)]
+)
+
 export const conversations = pgTable(
   'conversations',
   {

@@ -20,6 +20,7 @@ import statsRouter from './routes/stats.js'
 import shareRouter from './routes/share.js'
 import userRouter from './routes/user.js'
 import skillsRouter from './routes/skills.js'
+import flowsRouter from './routes/flows.js'
 import apiKeysRouter from './routes/api-keys.js'
 import schedulesRoute from './routes/schedules.js'
 import legalRouter from './routes/legal.js'
@@ -94,6 +95,7 @@ app.use('/api/user', userRouter)
 app.use('/api/skills', skillsRouter)
 app.use('/api/api-keys', apiKeysRouter)
 app.use('/api/schedules', schedulesRoute(conversationStore))
+app.use('/api/flows', flowsRouter)
 app.use('/api/legal', legalRouter)
 app.use('/api/bots', botsRoute(conversationStore))
 app.use('/api/videos', videosRouter)

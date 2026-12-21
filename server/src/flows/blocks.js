@@ -1,0 +1,146 @@
+import { isSourceList } from '../agent/sources.js'
+import { MAX_SOURCES } from '../constants.js'
+
+export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
+
+const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
+const VIEW_ID_RE = /^\d{1,20}$/
+const LONG_TEXT_MAX_LENGTH = 4000
+const SHORT_TEXT_MAX_LENGTH = 200
+const MAX_OUTPUTS = 3
+const ZENDESK_MODES = ['ticket', 'message']
+const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
+
+function parseText(maxLength) {
+  return value => {
+    if (value === undefined || value === null) return { value: '' }
+    if (typeof value !== 'string') return { error: 'must be text' }
+    if (value.length > maxLength) return { error: `is too long (max ${maxLength} characters)` }
+
+    return { value }
+  }
+}
+
+function parseChoice(options) {
+  return value => {
+    if (value === undefined || value === null) return { value: options[0] }
+    if (!options.includes(value)) return { error: `must be one of: ${options.join(', ')}` }
+
+    return { value }
+  }
+}
+
+function parseReference(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !FIELD_REFERENCE_RE.test(value)) return { error: 'must look like @block.field' }
+
+  return { value }
+}
+
+function parseSources(value) {
+  if (value === undefined || value === null) return { value: [] }
+  if (!isSourceList(value)) return { error: `must be a list of up to ${MAX_SOURCES} sources` }
+
+  return { value }
+}
+
+function parseOutputs(value) {
+  if (value === undefined || value === null) return { value: [] }
+  if (!Array.isArray(value) || value.length > MAX_OUTPUTS) {
+    return { error: `must be a list of up to ${MAX_OUTPUTS} names` }
+  }
+  if (!value.every(name => typeof name === 'string' && FLOW_NAME_RE.test(name))) {
+    return { error: 'must use lowercase letters, digits and underscores, starting with a letter' }
+  }
+  if (new Set(value).size !== value.length) return { error: 'cannot repeat a name' }
+
+  return { value }
+}
+
+function parseView(value) {
+  if (value === undefined || value === null) return { value: null }
+
+  const id = String(value.id ?? '')
+
+  if (!VIEW_ID_RE.test(id)) return { error: 'needs the numeric id of a Zendesk view' }
+
+  const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
+
+  return { value: { id, title } }
+}
+
+const FLOW_BLOCKS = {
+  zendesk_tickets: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      view: { label: 'View', parse: parseView, required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
+    },
+  },
+  agent: {
+    kind: 'think',
+    ports: ['out'],
+    fields: {
+      prompt: { label: 'What it has to do', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+      sources: { label: 'Can read', parse: parseSources },
+      outputs: { label: 'Gives back', parse: parseOutputs, required: true },
+    },
+  },
+  condition: {
+    kind: 'decide',
+    ports: ['yes', 'no'],
+    fields: {
+      field: { label: 'Look at', parse: parseReference, required: true },
+      operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
+      value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
+    },
+  },
+  slack_message: {
+    kind: 'do',
+    ports: ['out'],
+    fields: {
+      channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      text: { label: 'Message', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  zendesk_note: {
+    kind: 'do',
+    ports: ['out'],
+    fields: {
+      text: { label: 'Note', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+}
+
+function isEmpty(value) {
+  return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+}
+
+export function findBlock(type) {
+  return Object.hasOwn(FLOW_BLOCKS, type) ? FLOW_BLOCKS[type] : null
+}
+
+export function parseBlockValues(block, values) {
+  const definition = findBlock(block.type)
+  const parsed = {}
+
+  for (const [key, field] of Object.entries(definition.fields)) {
+    const result = field.parse(values?.[key])
+
+    if (result.error) return { error: `"${field.label}" in "${block.title}" ${result.error}.` }
+
+    parsed[key] = result.value
+  }
+
+  return { value: parsed }
+}
+
+export function findMissingValue(block) {
+  const definition = findBlock(block.type)
+  const missing = Object.entries(definition.fields).find(([key, field]) => field.required && isEmpty(block.values[key]))
+
+  if (!missing) return null
+
+  return `Fill in "${missing[1].label}" in "${block.title}".`
+}
