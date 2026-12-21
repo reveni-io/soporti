@@ -57,6 +57,10 @@ async function endRun(flow, run, { status, steps, error }) {
   if (status !== FLOW_RUN_DONE) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
 }
 
+export async function forgetFlowRuns(runIds) {
+  await Promise.all(runIds.map(forgetRunState))
+}
+
 async function runGraph(flow, run, answers) {
   const refs = flow.graph.blocks.map(block => block.ref)
   const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, refs })

@@ -1,8 +1,8 @@
 import { Router } from 'express'
-import { listFlowRuns } from '../db/flow-runs.js'
+import { listFlowRuns, listWaitingFlowRunIds } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
-import { startFlowRun } from '../flows/run.js'
+import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
@@ -185,9 +185,12 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
 
 router.delete('/:id', refuseWhileImpersonating, async (req, res) => {
   try {
+    const waiting = await listWaitingFlowRunIds(req.flowId, req.user.id)
     const removed = await deleteFlow(req.flowId, req.user.id)
 
     if (!removed) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    await forgetFlowRuns(waiting)
 
     res.json({ ok: true })
   } catch (err) {

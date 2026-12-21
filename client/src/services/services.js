@@ -1645,6 +1645,10 @@ export function updateFlow(token, id, flow) {
   return request(`/api/flows/${id}`, { method: 'PUT', token, body: flow, errorMessage: 'Failed to save the flow' })
 }
 
+export function deleteFlow(token, id) {
+  return request(`/api/flows/${id}`, { method: 'DELETE', token, errorMessage: 'Failed to delete the flow' })
+}
+
 export function setFlowEnabled(token, id, enabled) {
   return request(`/api/flows/${id}`, {
     method: 'PATCH',

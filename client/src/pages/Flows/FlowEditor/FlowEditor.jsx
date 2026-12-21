@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
-import { isUnauthorized, setFlowEnabled } from '../../../services/services.js'
+import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
+import { ROUTES } from '../../../router/constants.js'
+import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../services/services.js'
 import BlockInspector from './BlockInspector/BlockInspector.jsx'
 import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../FlowHeader/FlowHeader.jsx'
@@ -34,6 +37,8 @@ function FlowWorkbench({ flow, token, onLogout }) {
   const [name, setName] = useState(flow.name)
   const [enabled, setEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const navigate = useNavigate()
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.graph.blocks.map(toNode))
   const [edges, setEdges, onEdgesChange] = useEdgesState(flow.graph.lines.map(toEdge))
   const graph = toGraph(nodes, edges)
@@ -46,10 +51,9 @@ function FlowWorkbench({ flow, token, onLogout }) {
     onLogout,
   })
 
-  async function handleToggle() {
+  async function tryAction(action) {
     try {
-      const { flow: saved } = await setFlowEnabled(token, flow.id, !enabled)
-      setEnabled(saved.enabled)
+      await action()
       setNotice(null)
     } catch (err) {
       if (isUnauthorized(err)) {
@@ -58,6 +62,23 @@ function FlowWorkbench({ flow, token, onLogout }) {
       }
       setNotice(err.message)
     }
+  }
+
+  function handleToggle() {
+    return tryAction(async () => {
+      const { flow: saved } = await setFlowEnabled(token, flow.id, !enabled)
+
+      setEnabled(saved.enabled)
+    })
+  }
+
+  async function handleDelete() {
+    setIsDeleting(true)
+    await tryAction(async () => {
+      await deleteFlow(token, flow.id)
+      navigate(ROUTES.FLOWS)
+    })
+    setIsDeleting(false)
   }
 
   function handleAdd(type) {
@@ -109,6 +130,12 @@ function FlowWorkbench({ flow, token, onLogout }) {
         >
           {enabled ? 'On' : 'Off'}
         </button>
+        <DeleteControl
+          label="Delete flow"
+          question="Delete this flow and its runs?"
+          busy={isDeleting}
+          onDelete={handleDelete}
+        />
       </FlowHeader>
       {notice && <p className="alert alert--error flow-editor__notice">{notice}</p>}
       <div className="flow-editor__body">

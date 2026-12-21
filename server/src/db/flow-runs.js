@@ -56,6 +56,16 @@ export async function claimAnsweredFlowRun(id) {
   return row ?? null
 }
 
+export async function listWaitingFlowRunIds(flowId, userId) {
+  const rows = await getDb()
+    .select({ id: flowRuns.id })
+    .from(flowRuns)
+    .innerJoin(flows, eq(flows.id, flowRuns.flowId))
+    .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.status, FLOW_RUN_WAITING)))
+
+  return rows.map(row => row.id)
+}
+
 export async function listInterruptedFlowRuns() {
   return getDb().select(runColumns).from(flowRuns).where(eq(flowRuns.status, FLOW_RUN_RUNNING)).orderBy(flowRuns.id)
 }

@@ -11,13 +11,13 @@ vi.mock('../db/flows.js', () => ({
   deleteFlow: vi.fn(),
 }))
 
-vi.mock('../db/flow-runs.js', () => ({ listFlowRuns: vi.fn() }))
-vi.mock('../flows/run.js', () => ({ startFlowRun: vi.fn() }))
+vi.mock('../db/flow-runs.js', () => ({ listFlowRuns: vi.fn(), listWaitingFlowRunIds: vi.fn() }))
+vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
-const { listFlowRuns } = await import('../db/flow-runs.js')
-const { startFlowRun } = await import('../flows/run.js')
+const { listFlowRuns, listWaitingFlowRunIds } = await import('../db/flow-runs.js')
+const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
 const { default: flowsRouter } = await import('./flows.js')
 
@@ -350,21 +350,26 @@ describe('flows routes', () => {
   })
 
   describe('DELETE /:id', () => {
-    it('deletes the flow', async () => {
+    it('deletes the flow and clears the saved state of its runs waiting for an answer', async () => {
+      listWaitingFlowRunIds.mockResolvedValue([11, 12])
       deleteFlow.mockResolvedValue(true)
 
       const res = await request(app).delete('/3')
 
       expect(res.status).toBe(200)
+      expect(listWaitingFlowRunIds).toHaveBeenCalledWith(3, 1)
       expect(deleteFlow).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledWith([11, 12])
     })
 
     it('returns 404 when the flow does not exist or is not owned', async () => {
+      listWaitingFlowRunIds.mockResolvedValue([])
       deleteFlow.mockResolvedValue(false)
 
       const res = await request(app).delete('/3')
 
       expect(res.status).toBe(404)
+      expect(forgetFlowRuns).not.toHaveBeenCalled()
     })
 
     it('returns 500 when the DB fails', async () => {

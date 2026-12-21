@@ -22,7 +22,7 @@ const { getFlowCheckpointer } = await import('./checkpointer.js')
 const { runFlowGraph } = await import('./engine.js')
 const { createExecutor } = await import('./executors.js')
 const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
-const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
+const { continueFlowRun, forgetFlowRuns, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 
 const TRIGGER = { id: '48213' }
 const APPROVAL = { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } }
@@ -162,5 +162,13 @@ describe('flow runs', () => {
     expect(await resumeInterruptedFlowRuns()).toBe(1)
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-11' }))
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
+  })
+
+  it('clears the saved state of the runs it is given', async () => {
+    await forgetFlowRuns([11, 12])
+
+    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(2)
+    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-12')
   })
 })

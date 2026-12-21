@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => ({
@@ -180,5 +180,39 @@ describe('FlowEditor', () => {
       blocks: [blocks[0], { ...blocks[1], values: { field: '@draft.reply' } }],
       lines: [lines[0]],
     })
+  })
+
+  it('deletes the flow once confirmed and goes back to the list', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'DELETE /api/flows/3': respond({ ok: true }) })
+
+    render(
+      <MemoryRouter initialEntries={['/flows/3']}>
+        <Routes>
+          <Route path="/flows/:flowId" element={<FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows" element={<p>The list</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect(await screen.findByText('The list')).toBeInTheDocument()
+    expect(callsTo('DELETE')).toHaveLength(1)
+    expect(callsTo('DELETE')[0][0]).toMatch(/\/api\/flows\/3$/)
+  })
+
+  it('says why the flow could not be deleted', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'DELETE /api/flows/3': respond({ error: 'Failed.' }, 500) })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect(await screen.findByText('Failed.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeEnabled()
   })
 })

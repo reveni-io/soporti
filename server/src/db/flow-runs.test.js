@@ -35,8 +35,15 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { createFlowRun, finishFlowRun, listFlowRuns, waitFlowRun, claimAnsweredFlowRun, listInterruptedFlowRuns } =
-  await import('./flow-runs.js')
+const {
+  createFlowRun,
+  finishFlowRun,
+  listFlowRuns,
+  waitFlowRun,
+  claimAnsweredFlowRun,
+  listInterruptedFlowRuns,
+  listWaitingFlowRunIds,
+} = await import('./flow-runs.js')
 
 const TRIGGER = { id: '48213' }
 const ROW = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
@@ -100,5 +107,13 @@ describe('listInterruptedFlowRuns', () => {
     queue = [[ROW]]
 
     expect(await listInterruptedFlowRuns()).toEqual([ROW])
+  })
+})
+
+describe('listWaitingFlowRunIds', () => {
+  it('returns the ids of the runs of the flow waiting for an answer', async () => {
+    queue = [[{ id: 11 }, { id: 12 }]]
+
+    expect(await listWaitingFlowRunIds(3, 1)).toEqual([11, 12])
   })
 })
