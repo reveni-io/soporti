@@ -21,7 +21,7 @@ const AUTOMATIONS = [
     id: 'reviews',
     icon: <IntegrationIcon id="github" size={ICON_SIZE} />,
     title: 'Reviews every pull request',
-    text: 'Request a review, add a label or comment “@soporti review”. While agents look for bugs and security issues, a separate agent checks each file against its AGENTS.md, REVIEW.md and linked guides. Three verifiers vote on every finding and its severity before it is posted, the walkthrough sums up what each test checks and which changes no test covers and proposes how to split a pull request too big to review at once, and Soporti can suggest a reviewer when REVIEW.md asks for one. Mention it on the pull request to ask whether it delivers its story or follows REVIEW.md: it answers with the same diff, standards and stories the review read.',
+    text: 'Request a review, add a label or comment “@soporti review”. While agents look for bugs and security issues, a separate agent checks each file against its AGENTS.md, REVIEW.md and linked guides. Three verifiers vote on every finding and its severity before it is posted, the walkthrough sums up what each test checks and which changes no test covers, and Soporti can suggest a reviewer when REVIEW.md asks for one. Mention it on the pull request to ask whether it delivers its story or follows REVIEW.md: it answers with the same diff, standards and stories the review read.',
     Demo: PrReviewDemo,
   },
   {

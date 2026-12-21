@@ -123,8 +123,7 @@ function overview(overrides = {}) {
     effort: 2,
     reviewMinutes: 10,
     diagram: null,
-    tests: { suites: [], untested: [], concerns: [] },
-    split: { worthSplitting: false, reason: '', parts: [] },
+    tests: null,
     previousFindings: null,
     fixedThreads: [],
     verdict: 'comment',
@@ -246,40 +245,8 @@ describe('the output format every review agent shares', () => {
     const output = reviewOutput({ overview: overview({ tests }) })
 
     expect(schema.parse(output)).toEqual(output)
-    expect(() => schema.parse(reviewOutput({ overview: overview({ tests: null }) }))).toThrow()
+    expect(schema.parse(reviewOutput({ overview: overview({ tests: null }) })).overview.tests).toBeNull()
     expect(() => schema.parse(reviewOutput({ overview: overview({ tests: { suites: [], untested: [] } }) }))).toThrow()
-  })
-
-  it('accepts the split of the overview: whether it is worth it, why, and the parts in merge order', async () => {
-    const schema = await reviewOutputSchema()
-    const split = {
-      worthSplitting: true,
-      reason: 'The refund client refactor stands on its own.',
-      parts: [
-        {
-          title: 'Extract the refund client',
-          cohorts: ['Refund client'],
-          files: [],
-          summary: 'Moves the API calls behind one client.',
-          dependsOn: [],
-        },
-        {
-          title: 'Partial refunds',
-          cohorts: ['Partial refunds'],
-          files: ['src/refunds/api.js'],
-          summary: 'Adds partial refunds on top of the client.',
-          dependsOn: [1],
-        },
-      ],
-    }
-    const output = reviewOutput({ overview: overview({ split }) })
-
-    expect(schema.parse(output)).toEqual(output)
-    expect(() => schema.parse(reviewOutput({ overview: overview({ split: null }) }))).toThrow()
-    expect(() =>
-      schema.parse(reviewOutput({ overview: overview({ split: { ...split, parts: [{ title: 'Partial refunds' }] } }) }))
-    ).toThrow()
-    expect(() => schema.parse(reviewOutput({ overview: overview({ split: { reason: 'Cohesive.' } }) }))).toThrow()
   })
 
   it('accepts the findings and the note of a finder pass, with no overview', async () => {

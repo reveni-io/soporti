@@ -58,10 +58,6 @@ const MISSING_OVERVIEW_NOTE =
 const NO_STANDARDS_DETAILS = 'No applicable standards for the files under review'
 const NO_SPEC_DETAILS = 'No spec available'
 const TESTS_TABLE_HEADER = ['| Test file | Verifies |', '| :--- | :--- |']
-const SPLIT_TITLE = '✂️ How to split this PR'
-const SPLIT_TABLE_HEADER = ['| # | Pull request | Includes | Depends on |', '| :--- | :--- | :--- | :--- |']
-const NO_DEPENDENCIES = '—'
-const MIN_SPLIT_PARTS = 2
 const PASS_MARKS = [
   { matches: isFailedPass, icon: '❌', label: 'failed' },
   { matches: isWrappedUpPass, icon: '⏱️', label: 'stopped at the turn limit' },
@@ -143,7 +139,6 @@ export function renderWalkthrough({
       .join('\n'),
     renderReviewerSuggestions(reviewers),
     overview && renderChanges(overview.changes),
-    overview && renderSplit(overview.split),
     overview && renderTests(overview.tests),
     overview && renderDiagram(overview.diagram),
     renderChecks({ findings, passes, ciStatus, coverage }),
@@ -510,36 +505,6 @@ function renderPathList(files, format = singleLine) {
   return [...shown.map(file => codeSpan(format(file))), renderMore(files.length, shown.length)]
     .filter(Boolean)
     .join(', ')
-}
-
-function renderSplit(split) {
-  if (!split) return null
-
-  const isWorthSplitting = split.worthSplitting && split.parts.length >= MIN_SPLIT_PARTS
-  const blocks = [split.reason.trim(), isWorthSplitting && renderSplitParts(split.parts)].filter(Boolean)
-  if (blocks.length === 0) return null
-
-  return renderDetails(describeSplit(isWorthSplitting, split.parts), blocks.join(SECTION_SEPARATOR))
-}
-
-function describeSplit(isWorthSplitting, parts) {
-  if (!isWorthSplitting) return `${SPLIT_TITLE} · not worth splitting`
-
-  return `${SPLIT_TITLE} · ${countOf(parts.length, 'pull request')}`
-}
-
-function renderSplitParts(parts) {
-  return [...SPLIT_TABLE_HEADER, ...parts.map((part, index) => renderSplitPart(part, index + 1))].join('\n')
-}
-
-function renderSplitPart(part, number) {
-  const pullRequest = [`**${tableCell(part.title)}**`, tableCell(part.summary)].filter(Boolean).join('<br>')
-  const includes = [part.cohorts.map(tableCell).join(', '), renderPathList(part.files, tableCell)]
-    .filter(Boolean)
-    .join('<br>')
-  const dependencies = part.dependsOn.filter(dependency => dependency >= 1 && dependency < number)
-
-  return `| ${number} | ${pullRequest} | ${includes} | ${dependencies.join(', ') || NO_DEPENDENCIES} |`
 }
 
 function renderTests(tests) {
