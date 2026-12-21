@@ -5,6 +5,7 @@ vi.mock('../schedules/unattended-run.js', () => ({
   runUnattended: vi.fn(),
 }))
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
+vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
@@ -12,6 +13,7 @@ vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
+const { createDraft, sendEmail } = await import('../gmail/client.js')
 const { findUserByEmail } = await import('../db/users.js')
 const { interrupt } = await import('@langchain/langgraph')
 const { createExecutor } = await import('./executors.js')
@@ -100,6 +102,24 @@ describe('createExecutor', () => {
     expect(result).toEqual({ values: { link: 'https://x.zendesk.com/agent/tickets/48213' }, port: 'out' })
     expect(postInternalNote).toHaveBeenCalledTimes(1)
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
+  })
+
+  it('answers the email that started the flow with a draft, or sends the answer', async () => {
+    const run = { ...RUN, trigger: { id: 't1', from: 'Alex', body: 'Delete my data.' } }
+    createDraft.mockResolvedValue({ url: 'https://mail.google.com/mail/#drafts/d1' })
+    sendEmail.mockResolvedValue({ url: 'https://mail.google.com/mail/#all/t1' })
+    const draft = { type: 'gmail_reply', values: { how: 'draft', text: 'Hello, @triage.summary' } }
+
+    const drafted = await createExecutor(run)(draft, OUTPUTS)
+    const sent = await createExecutor(run)({ ...draft, values: { ...draft.values, how: 'send' } }, OUTPUTS)
+
+    expect(drafted).toEqual({ values: { link: 'https://mail.google.com/mail/#drafts/d1' }, port: 'out' })
+    expect(sent).toEqual({ values: { link: 'https://mail.google.com/mail/#all/t1' }, port: 'out' })
+    const reply = { threadId: 't1', body: 'Hello, Two items missing.', replyAll: false }
+    expect(createDraft).toHaveBeenCalledTimes(1)
+    expect(createDraft).toHaveBeenCalledWith(7, reply)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+    expect(sendEmail).toHaveBeenCalledWith(7, reply)
   })
 
   it('shows what it would send in a test, without sending it', async () => {

@@ -20,6 +20,13 @@ describe('describeStart', () => {
     expect(describeStart(graphWith({ ...start, values: undefined }))).toBe('Every hour at --:--')
   })
 
+  it('names the Gmail search a flow starts from', () => {
+    const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
+
+    expect(describeStart(graphWith(start))).toBe('Gmail, label:legal')
+    expect(describeStart(graphWith({ ...start, values: {} }))).toBe('Gmail, no search yet')
+  })
+
   it('says when nothing starts the flow yet', () => {
     expect(describeStart({ blocks: [], lines: [] })).toBe('Nothing yet')
   })

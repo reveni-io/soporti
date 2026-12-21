@@ -1,0 +1,72 @@
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('../gmail/client.js', () => ({ getThread: vi.fn(), searchMessages: vi.fn() }))
+vi.mock('../schedules/gmail-input.js', () => ({ findCandidates: vi.fn() }))
+
+const { getThread, searchMessages } = await import('../gmail/client.js')
+const { findCandidates } = await import('../schedules/gmail-input.js')
+const { findEmailItems, readEmailTrigger, readNewestEmail } = await import('./gmail-trigger.js')
+
+const THREAD = {
+  threadId: 't1',
+  url: 'https://mail.google.com/mail/#all/t1',
+  subject: 'Delete my data',
+  messages: [
+    { id: 'm1', from: 'Alex <alex@example.com>', body: 'Please delete everything.' },
+    { id: 'm2', from: 'Alex <alex@example.com>', body: 'Any news?' },
+  ],
+}
+const START = { values: { query: 'label:legal', mode: 'thread' } }
+
+describe('readEmailTrigger', () => {
+  it('takes the newest email of the thread', async () => {
+    getThread.mockResolvedValue(THREAD)
+
+    expect(await readEmailTrigger(7, 't1')).toEqual({
+      id: 't1',
+      url: THREAD.url,
+      subject: 'Delete my data',
+      from: 'Alex <alex@example.com>',
+      body: 'Any news?',
+    })
+    expect(getThread).toHaveBeenCalledWith(7, 't1')
+  })
+
+  it('leaves the fields empty when the thread has no email', async () => {
+    getThread.mockResolvedValue({ ...THREAD, subject: undefined, messages: [] })
+
+    expect(await readEmailTrigger(7, 't1')).toMatchObject({ subject: '', from: '', body: '' })
+  })
+})
+
+describe('readNewestEmail', () => {
+  it('reads the thread of the newest email that matches the search', async () => {
+    searchMessages.mockResolvedValue({ messages: [{ id: 'm2', threadId: 't1' }] })
+    getThread.mockResolvedValue(THREAD)
+
+    expect(await readNewestEmail(7, START)).toMatchObject({ id: 't1', body: 'Any news?' })
+    expect(searchMessages).toHaveBeenCalledWith(7, { query: 'label:legal', maxResults: 1 })
+  })
+
+  it('says when no email matches', async () => {
+    searchMessages.mockResolvedValue({ messages: [] })
+
+    await expect(readNewestEmail(7, START)).rejects.toThrow('No email matches "label:legal".')
+  })
+})
+
+describe('findEmailItems', () => {
+  const SINCE = new Date('2026-12-21T09:00:00Z')
+  const CANDIDATES = [{ key: 'gmail:t1:m2', ref: 't1' }]
+
+  it('runs once per thread or on each new email', async () => {
+    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
+
+    const perThread = await findEmailItems(7, START, SINCE)
+    const perEmail = await findEmailItems(7, { values: { ...START.values, mode: 'message' } }, SINCE)
+
+    expect(perThread).toEqual({ items: [{ key: 'thread:t1', ref: 't1' }], checkedUntil: null })
+    expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1' }])
+    expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
+  })
+})

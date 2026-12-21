@@ -1,4 +1,4 @@
-import Icon from '../../../../common/Icon/Icon.jsx'
+import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { askHeadline, BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
@@ -48,7 +48,7 @@ export default function BlockInspector({
     <aside className="block-inspector" aria-label="Block">
       <div className="block-inspector__top">
         <span className={`flow-tile flow-tile--${definition.kind}`}>
-          <Icon name={definition.icon} size={TILE_ICON_SIZE} />
+          <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
         </span>
         <input
           className="input block-inspector__title"

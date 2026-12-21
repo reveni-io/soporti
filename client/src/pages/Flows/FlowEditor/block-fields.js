@@ -15,6 +15,14 @@ const MODE_OPTIONS = [
   { value: 'ticket', name: 'Once per ticket' },
   { value: 'message', name: 'Each time the customer writes' },
 ]
+const GMAIL_MODE_OPTIONS = [
+  { value: 'thread', name: 'Once per conversation' },
+  { value: 'message', name: 'Each new email' },
+]
+const GMAIL_ACTION_OPTIONS = [
+  { value: 'draft', name: 'Save a draft' },
+  { value: 'send', name: 'Send it' },
+]
 const OPERATOR_OPTIONS = [
   { value: 'is', name: 'is' },
   { value: 'is_not', name: 'is not' },
@@ -23,6 +31,7 @@ const OPERATOR_OPTIONS = [
 const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
+const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
 
 function pauseFields(textLabel, lateHelp) {
   return [
@@ -41,6 +50,21 @@ const BLOCK_FIELDS = {
       kind: 'pick',
       options: MODE_OPTIONS,
       help: 'Once per ticket: later replies in that ticket don’t start it again.',
+    },
+  ],
+  gmail_emails: [
+    {
+      key: 'query',
+      label: 'Gmail search',
+      kind: 'text',
+      help: 'Like label:legal. Every 5 minutes Soporti looks in your Gmail for new emails that match.',
+    },
+    {
+      key: 'mode',
+      label: 'Run the flow',
+      kind: 'pick',
+      options: GMAIL_MODE_OPTIONS,
+      help: 'Once per conversation: later emails in it don’t start the flow again.',
     },
   ],
   schedule: [
@@ -75,10 +99,21 @@ const BLOCK_FIELDS = {
     { key: 'text', label: 'Message', kind: 'area' },
   ],
   zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
+  gmail_reply: [
+    {
+      key: 'how',
+      label: 'What to do',
+      kind: 'pick',
+      options: GMAIL_ACTION_OPTIONS,
+      help: 'It answers the email that started the flow, from your Gmail.',
+    },
+    { key: 'text', label: 'Email', kind: 'area' },
+  ],
 }
 
 const GIVES = {
   zendesk_tickets: () => TICKET_FIELDS,
+  gmail_emails: () => EMAIL_FIELDS,
   schedule: () => ['at', 'since'],
   agent: values => values.outputs ?? [],
   condition: () => [],
@@ -87,6 +122,7 @@ const GIVES = {
   wait: () => [],
   slack_message: () => ['link'],
   zendesk_note: () => ['link'],
+  gmail_reply: () => ['link'],
 }
 
 const INITIAL_VALUES = {

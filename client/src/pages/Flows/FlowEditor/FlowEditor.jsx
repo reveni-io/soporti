@@ -4,7 +4,7 @@ import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../services/services.js'
-import { startsFromTicket } from '../block-catalog.js'
+import { startTypeOf } from '../block-catalog.js'
 import BlockInspector from './BlockInspector/BlockInspector.jsx'
 import FlowCanvas from './FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../FlowHeader/FlowHeader.jsx'
@@ -199,7 +199,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
           onPick={handlePick}
         >
           <TestBar
-            needsTicket={startsFromTicket(graph)}
+            startType={startTypeOf(graph)}
             test={testing.test}
             isBusy={testing.isBusy}
             error={testing.error}

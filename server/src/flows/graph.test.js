@@ -138,6 +138,14 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem(graph)).toBe('Fill in "Message" in "Tell the team".')
   })
 
+  it('names a block that works on a start the flow does not have', () => {
+    const reply = { id: 'r', type: 'gmail_reply', title: 'Answer', ref: 'reply', values: { how: 'draft', text: 'Hi' } }
+
+    expect(findFlowProblem({ blocks: [TICKETS, reply], lines: [] })).toBe(
+      '"Answer" works on what started the flow, so the flow has to start with New emails.'
+    )
+  })
+
   it('returns null for a flow that can run', () => {
     expect(findFlowProblem({ blocks: BLOCKS, lines: LINES })).toBeNull()
   })

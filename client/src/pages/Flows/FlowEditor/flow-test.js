@@ -2,7 +2,7 @@ import { formatValues, runStatus } from '../FlowRuns/run-summary.js'
 import { WAIT_TIMES } from './block-fields.js'
 import { isTestLive } from './hooks/useFlowTest/useFlowTest.js'
 
-const SENDER_TYPES = new Set(['slack_message', 'zendesk_note'])
+const SENDER_TYPES = new Set(['slack_message', 'zendesk_note', 'gmail_reply'])
 const IDLE = 'A test uses sample data and sends nothing.'
 const REACHED_END = 'The test reached the end. Pick a block to see what it gave.'
 

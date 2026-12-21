@@ -38,19 +38,35 @@ describe('dataFor', () => {
   })
 
   it('names what each kind of block gives', () => {
-    const types = ['schedule', 'question', 'approval', 'wait', 'slack_message', 'zendesk_note', 'agent']
+    const types = [
+      'gmail_emails',
+      'schedule',
+      'question',
+      'approval',
+      'wait',
+      'slack_message',
+      'zendesk_note',
+      'gmail_reply',
+      'agent',
+    ]
     const chain = types.map((type, index) => ({ id: `n${index}`, type, ref: type, values: {} }))
     const lines = chain
       .slice(1)
       .map((block, index) => ({ from: chain[index].id, port: 'out', to: block.id, max: null }))
 
     expect(dataFor(chain.at(-1), { blocks: chain, lines })).toEqual([
+      '@gmail_emails.id',
+      '@gmail_emails.url',
+      '@gmail_emails.subject',
+      '@gmail_emails.from',
+      '@gmail_emails.body',
       '@schedule.at',
       '@schedule.since',
       '@question.answer',
       '@approval.text',
       '@slack_message.link',
       '@zendesk_note.link',
+      '@gmail_reply.link',
     ])
   })
 

@@ -274,7 +274,11 @@ describe('flows routes', () => {
     const readManual = vi.fn()
 
     beforeEach(() => {
-      findTriggerSource.mockReturnValue({ needsTicket: true, readManual })
+      findTriggerSource.mockReturnValue({
+        needsTicket: true,
+        unreadable: 'Could not read that Zendesk ticket.',
+        readManual,
+      })
     })
 
     it('runs the flow on the ticket and answers before it ends', async () => {
@@ -287,13 +291,13 @@ describe('flows routes', () => {
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running' })
       expect(findTriggerSource).toHaveBeenCalledWith(READY_GRAPH)
-      expect(readManual).toHaveBeenCalledWith(1, '48213')
+      expect(readManual).toHaveBeenCalledWith(1, '48213', READY_GRAPH.blocks[0])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith({ ...FLOW, graph: READY_GRAPH }, { userId: 1, trigger: TRIGGER })
     })
 
     it('runs a flow that does not start from a ticket without one', async () => {
-      findTriggerSource.mockReturnValue({ needsTicket: false, readManual })
+      findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
       readManual.mockResolvedValue({ at: '2026-12-21T09:00:00.000Z', since: '' })
       startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
@@ -301,7 +305,7 @@ describe('flows routes', () => {
       const res = await request(app).post('/3/runs').send({})
 
       expect(res.status).toBe(202)
-      expect(readManual).toHaveBeenCalledWith(1, '')
+      expect(readManual).toHaveBeenCalledWith(1, '', READY_GRAPH.blocks[0])
     })
 
     it('rejects a ticket reference that is too long', async () => {
@@ -415,7 +419,7 @@ describe('flows routes', () => {
     const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
 
     beforeEach(() => {
-      findTriggerSource.mockReturnValue({ needsTicket: true, readSample })
+      findTriggerSource.mockReturnValue({ needsSample: true, readSample })
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
       stopWaitingFlowTests.mockResolvedValue([9])
       startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running', isTest: true }, finished: Promise.resolve() })
@@ -438,7 +442,7 @@ describe('flows routes', () => {
     })
 
     it('tests a flow that does not start from a ticket without a sample', async () => {
-      findTriggerSource.mockReturnValue({ needsTicket: false, readSample: () => ({ at: 'now', since: '' }) })
+      findTriggerSource.mockReturnValue({ needsSample: false, readSample: () => ({ at: 'now', since: '' }) })
 
       const res = await request(app).post('/3/tests').send({})
 
@@ -459,7 +463,7 @@ describe('flows routes', () => {
         .send({ sample: { body: 'x'.repeat(5001) } })
 
       expect(empty.status).toBe(400)
-      expect(empty.body.error).toBe('Write a sample ticket to test the flow with.')
+      expect(empty.body.error).toBe('Write a sample to test the flow with.')
       expect(long.status).toBe(400)
       expect(startFlowRun).not.toHaveBeenCalled()
     })

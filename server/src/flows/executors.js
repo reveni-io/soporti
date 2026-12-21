@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
 import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
+import { createDraft, sendEmail } from '../gmail/client.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
 import { FLOW_AGAIN_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
@@ -67,6 +68,14 @@ async function postZendeskNote(block, run) {
   const note = await postInternalNote(run.userId, run.trigger.id, run.fill(block.values.text))
 
   return { values: { link: note.url }, port: 'out' }
+}
+
+async function replyByEmail(block, run) {
+  const reply = { threadId: run.trigger.id, body: run.fill(block.values.text), replyAll: false }
+  const written =
+    block.values.how === 'send' ? await sendEmail(run.userId, reply) : await createDraft(run.userId, reply)
+
+  return { values: { link: written.url }, port: 'out' }
 }
 
 function unlessTesting(send) {
@@ -143,6 +152,7 @@ function startWithTrigger(_block, run) {
 
 const EXECUTORS = {
   zendesk_tickets: startWithTrigger,
+  gmail_emails: startWithTrigger,
   schedule: startWithTrigger,
   agent: runAgentBlock,
   condition: checkCondition,
@@ -151,6 +161,7 @@ const EXECUTORS = {
   wait: waitAWhile,
   slack_message: unlessTesting(postSlackMessage),
   zendesk_note: unlessTesting(postZendeskNote),
+  gmail_reply: unlessTesting(replyByEmail),
 }
 
 export function createExecutor({ userId, trigger, graph, isTest }) {

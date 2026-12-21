@@ -198,10 +198,24 @@ export function parseFlowGraph(graph) {
   return { value: { blocks: blocks.value, lines: lines.value } }
 }
 
-export function findFlowProblem(graph) {
-  if (!graph.blocks.some(isStart)) return 'Add a block that starts the flow.'
+function findWrongStart(graph, start) {
+  const block = graph.blocks.find(other => {
+    const needed = findBlock(other.type).startsWith
 
-  return graph.blocks.map(findMissingValue).find(Boolean) ?? null
+    return needed && needed.type !== start.type
+  })
+
+  if (!block) return null
+
+  return `"${block.title}" works on what started the flow, so the flow has to start with ${findBlock(block.type).startsWith.name}.`
+}
+
+export function findFlowProblem(graph) {
+  const start = graph.blocks.find(isStart)
+
+  if (!start) return 'Add a block that starts the flow.'
+
+  return graph.blocks.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
 }
 
 export function wholeReferenceOf(block) {

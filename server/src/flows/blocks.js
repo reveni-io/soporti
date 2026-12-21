@@ -22,6 +22,8 @@ const LONG_TEXT_MAX_LENGTH = 4000
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
 const ZENDESK_MODES = ['ticket', 'message']
+const GMAIL_MODES = ['thread', 'message']
+const GMAIL_ACTIONS = ['draft', 'send']
 const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
 
 function parseText(maxLength) {
@@ -136,6 +138,14 @@ const FLOW_BLOCKS = {
       mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
     },
   },
+  gmail_emails: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
+    },
+  },
   schedule: {
     kind: 'start',
     ports: ['out'],
@@ -192,8 +202,18 @@ const FLOW_BLOCKS = {
   zendesk_note: {
     kind: 'do',
     ports: ['out'],
+    startsWith: { type: 'zendesk_tickets', name: 'Zendesk tickets' },
     fields: {
       text: { label: 'Note', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  gmail_reply: {
+    kind: 'do',
+    ports: ['out'],
+    startsWith: { type: 'gmail_emails', name: 'New emails' },
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
+      text: { label: 'Email', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
     },
   },
 }

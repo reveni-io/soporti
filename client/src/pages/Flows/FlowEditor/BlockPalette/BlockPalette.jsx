@@ -1,4 +1,4 @@
-import Icon from '../../../../common/Icon/Icon.jsx'
+import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import { BLOCK_KINDS, BLOCK_TYPES, START_KIND } from '../../block-catalog.js'
 import './BlockPalette.css'
 
@@ -60,7 +60,7 @@ function PaletteItem({ definition, name, hint, isDisabled, onClick }) {
   return (
     <button type="button" className="block-palette__item" disabled={isDisabled} onClick={onClick}>
       <span className={`flow-tile flow-tile--${definition.kind}`}>
-        <Icon name={definition.icon} size={TILE_ICON_SIZE} />
+        <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
       </span>
       <span className="block-palette__text">
         <b>{name}</b>

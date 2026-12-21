@@ -78,6 +78,9 @@ describe('describeRunning', () => {
     expect(describeRunning({ enabled: false, graph: ticketGraph })).toBe('Off, it runs only when you run it')
     expect(describeRunning({ enabled: true, graph: ticketGraph })).toBe('On, looks for new tickets every 5 minutes')
     expect(describeRunning({ enabled: true, graph: scheduleGraph })).toBe('On, runs on its schedule')
+    expect(describeRunning({ enabled: true, graph: { blocks: [{ id: 'a', type: 'gmail_emails' }] } })).toBe(
+      'On, looks for new emails every 5 minutes'
+    )
   })
 })
 

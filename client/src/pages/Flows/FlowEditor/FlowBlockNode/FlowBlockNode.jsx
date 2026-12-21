@@ -1,5 +1,5 @@
 import { Handle, Position } from '@xyflow/react'
-import Icon from '../../../../common/Icon/Icon.jsx'
+import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import { BLOCK_TYPES, START_KIND } from '../../block-catalog.js'
 import './FlowBlockNode.css'
 
@@ -23,7 +23,7 @@ export default function FlowBlockNode({ data, selected }) {
     <div className={selected ? 'flow-block flow-block--selected' : 'flow-block'}>
       {definition.kind !== START_KIND && <Handle type="target" position={Position.Left} className="flow-block__in" />}
       <span className={`flow-tile flow-tile--${definition.kind}`}>
-        <Icon name={definition.icon} size={TILE_ICON_SIZE} />
+        <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
       </span>
       <span className="flow-block__text">
         <b className="flow-block__title">{block.title}</b>

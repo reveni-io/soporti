@@ -9,7 +9,7 @@ describe('TestBar', () => {
   it('tests the flow on the sample ticket, changed or not', async () => {
     const onStart = vi.fn()
 
-    render(<TestBar needsTicket test={null} isBusy={false} error={null} onStart={onStart} />)
+    render(<TestBar startType="zendesk_tickets" test={null} isBusy={false} error={null} onStart={onStart} />)
     const customer = screen.getByRole('textbox', { name: 'Customer' })
     await userEvent.clear(customer)
     await userEvent.type(customer, 'Marta')
@@ -24,10 +24,17 @@ describe('TestBar', () => {
     })
   })
 
+  it('asks for a sample email when the flow starts from Gmail', () => {
+    render(<TestBar startType="gmail_emails" test={null} isBusy={false} error={null} onStart={vi.fn()} />)
+
+    expect(screen.getByRole('group', { name: 'Sample email' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'From' })).toHaveValue('Alex Kim')
+  })
+
   it('tests a flow that needs no ticket without a sample', async () => {
     const onStart = vi.fn()
 
-    render(<TestBar needsTicket={false} test={null} isBusy={false} error="Failed." onStart={onStart} />)
+    render(<TestBar startType="schedule" test={null} isBusy={false} error="Failed." onStart={onStart} />)
     await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
 
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -37,12 +44,12 @@ describe('TestBar', () => {
 
   it('cannot start another test while one is going', () => {
     const { rerender } = render(
-      <TestBar needsTicket={false} test={{ run: { status: 'running' }, ask: null }} isBusy={false} onStart={vi.fn()} />
+      <TestBar startType="schedule" test={{ run: { status: 'running' }, ask: null }} isBusy={false} onStart={vi.fn()} />
     )
     expect(screen.getByRole('button', { name: 'Testing…' })).toBeDisabled()
 
     rerender(
-      <TestBar needsTicket={false} test={{ run: { status: 'waiting' }, ask: ASK }} isBusy={false} onStart={vi.fn()} />
+      <TestBar startType="schedule" test={{ run: { status: 'waiting' }, ask: ASK }} isBusy={false} onStart={vi.fn()} />
     )
     expect(screen.getByRole('button', { name: 'Waiting for you' })).toBeDisabled()
     expect(screen.getByText('Stopped at “You say yes”. Answer on the right to go on.')).toBeInTheDocument()

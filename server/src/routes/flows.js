@@ -9,7 +9,7 @@ import {
   stopWaitingFlowTests,
 } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
-import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
+import { findFlowProblem, isStart, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { findTriggerSource } from '../flows/triggers.js'
@@ -68,9 +68,9 @@ async function stopTests(flowId, userId) {
   await forgetFlowRuns(await stopWaitingFlowTests(flowId, userId))
 }
 
-async function readManualTrigger(source, userId, ticket) {
+async function readManualTrigger(source, { userId, ticket, start }) {
   try {
-    return await source.readManual(userId, ticket)
+    return await source.readManual(userId, ticket, start)
   } catch (err) {
     console.error('Failed to read the ticket of a flow run:', err)
     return null
@@ -89,14 +89,14 @@ async function findFlow(req, { mustRun }) {
   return { flow }
 }
 
-async function findFlowToStart(req, { hasTicket, missingTicket }) {
+async function findFlowToStart(req, { lacks, missing }) {
   const { flow, refusal } = await findFlow(req, { mustRun: true })
 
   if (refusal) return { refusal }
 
   const source = findTriggerSource(flow.graph)
 
-  if (source.needsTicket && !hasTicket) return { refusal: { status: 400, error: missingTicket } }
+  if (lacks(source)) return { refusal: { status: 400, error: missing } }
 
   return { flow, source }
 }
@@ -205,15 +205,16 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
 
   try {
     const { flow, source, refusal } = await findFlowToStart(req, {
-      hasTicket: Boolean(ticket),
-      missingTicket: 'Say which Zendesk ticket to run the flow on.',
+      lacks: source => source.needsTicket && !ticket,
+      missing: 'Say which Zendesk ticket to run the flow on.',
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
-    const trigger = await readManualTrigger(source, req.user.id, ticket)
+    const start = flow.graph.blocks.find(isStart)
+    const trigger = await readManualTrigger(source, { userId: req.user.id, ticket, start })
 
-    if (!trigger) return res.status(422).json({ error: 'Could not read that Zendesk ticket.' })
+    if (!trigger) return res.status(422).json({ error: source.unreadable })
 
     const { run } = await startFlowRun(flow, { userId: req.user.id, trigger })
 
@@ -260,8 +261,8 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
 
   try {
     const { flow, source, refusal } = await findFlowToStart(req, {
-      hasTicket: Object.values(sample).some(Boolean),
-      missingTicket: 'Write a sample ticket to test the flow with.',
+      lacks: source => source.needsSample && !Object.values(sample).some(Boolean),
+      missing: 'Write a sample to test the flow with.',
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })

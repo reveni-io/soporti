@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('./zendesk-trigger.js', () => ({ findTicketItems: vi.fn(), readTicketTrigger: vi.fn() }))
+vi.mock('./gmail-trigger.js', () => ({ findEmailItems: vi.fn(), readEmailTrigger: vi.fn(), readNewestEmail: vi.fn() }))
 
 const { readTicketTrigger } = await import('./zendesk-trigger.js')
+const { readEmailTrigger, readNewestEmail } = await import('./gmail-trigger.js')
 const { findTriggerSource } = await import('./triggers.js')
 
 function graphStartingWith(type) {
@@ -30,6 +32,26 @@ describe('findTriggerSource', () => {
       subject: 'Damaged',
       customer: 'Alex',
       body: 'It broke.',
+    })
+  })
+
+  it('reads the email thread of each item, and the newest email that matches when run by hand', async () => {
+    readEmailTrigger.mockImplementation(async (_userId, ref) => ({ id: ref }))
+    readNewestEmail.mockResolvedValue({ id: 'newest' })
+    const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
+    const source = findTriggerSource(graphStartingWith('gmail_emails'))
+
+    expect(source.needsTicket).toBe(false)
+    expect(source.needsSample).toBe(true)
+    expect(await source.readItem(7, { key: 'thread:t1', ref: 't1' })).toEqual({ id: 't1' })
+    expect(await source.readManual(7, '', start)).toEqual({ id: 'newest' })
+    expect(readNewestEmail).toHaveBeenCalledWith(7, start)
+    expect(source.readSample({ subject: 'Delete my data', customer: 'Alex', body: 'Please.' })).toEqual({
+      id: '',
+      url: '',
+      subject: 'Delete my data',
+      from: 'Alex',
+      body: 'Please.',
     })
   })
 

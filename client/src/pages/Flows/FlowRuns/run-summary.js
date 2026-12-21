@@ -1,5 +1,9 @@
-import { formatWhen, startsFromTicket } from '../block-catalog.js'
+import { formatWhen, startTypeOf } from '../block-catalog.js'
 
+const LOOKS_FOR = {
+  zendesk_tickets: 'On, looks for new tickets every 5 minutes',
+  gmail_emails: 'On, looks for new emails every 5 minutes',
+}
 const STATUSES = {
   running: { label: 'Running', tone: 'live' },
   waiting: { label: 'Waiting', tone: 'live' },
@@ -62,7 +66,7 @@ export function formatTook(ms) {
 export function describeRunning(flow) {
   if (!flow.enabled) return 'Off, it runs only when you run it'
 
-  return startsFromTicket(flow.graph) ? 'On, looks for new tickets every 5 minutes' : 'On, runs on its schedule'
+  return LOOKS_FOR[startTypeOf(flow.graph)] ?? 'On, runs on its schedule'
 }
 
 export function describeNotReached(run, blocks) {

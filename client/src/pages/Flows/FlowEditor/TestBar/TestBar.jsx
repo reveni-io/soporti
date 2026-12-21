@@ -8,11 +8,10 @@ const SAMPLE_TICKET = {
   customer: 'Alex Kim',
   body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
 }
-const SAMPLE_FIELDS = [
-  { name: 'subject', label: 'Subject' },
-  { name: 'customer', label: 'Customer' },
-  { name: 'body', label: 'Message' },
-]
+const SAMPLES = {
+  zendesk_tickets: { legend: 'Sample ticket', person: 'Customer' },
+  gmail_emails: { legend: 'Sample email', person: 'From' },
+}
 
 function buttonLabel(test) {
   if (!isTestLive(test)) return 'Test flow'
@@ -20,8 +19,14 @@ function buttonLabel(test) {
   return test.ask ? 'Waiting for you' : 'Testing…'
 }
 
-export default function TestBar({ needsTicket, test, isBusy, error, onStart }) {
+export default function TestBar({ startType, test, isBusy, error, onStart }) {
   const [sample, setSample] = useState(SAMPLE_TICKET)
+  const kind = SAMPLES[startType]
+  const fields = [
+    { name: 'subject', label: 'Subject' },
+    { name: 'customer', label: kind?.person },
+    { name: 'body', label: 'Message' },
+  ]
 
   function handleField(name, value) {
     setSample(current => ({ ...current, [name]: value }))
@@ -29,15 +34,15 @@ export default function TestBar({ needsTicket, test, isBusy, error, onStart }) {
 
   function handleSubmit(event) {
     event.preventDefault()
-    onStart(needsTicket ? sample : {})
+    onStart(kind ? sample : {})
   }
 
   return (
     <form className="card card--floating test-bar" aria-label="Test the flow" onSubmit={handleSubmit}>
-      {needsTicket && (
+      {kind && (
         <fieldset className="test-bar__sample">
-          <legend className="test-bar__legend">Sample ticket</legend>
-          {SAMPLE_FIELDS.map(field => (
+          <legend className="test-bar__legend">{kind.legend}</legend>
+          {fields.map(field => (
             <input
               key={field.name}
               className="input test-bar__input"

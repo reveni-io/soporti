@@ -21,6 +21,15 @@ export const BLOCK_TYPES = {
     ports: ['out'],
     ref: 'ticket',
   },
+  gmail_emails: {
+    kind: 'start',
+    name: 'New emails',
+    hint: 'Runs with each Gmail email that matches a search',
+    icon: 'gmail',
+    brand: true,
+    ports: ['out'],
+    ref: 'email',
+  },
   schedule: {
     kind: 'start',
     name: 'Schedule',
@@ -85,6 +94,15 @@ export const BLOCK_TYPES = {
     ports: ['out'],
     ref: 'note',
   },
+  gmail_reply: {
+    kind: 'do',
+    name: 'Gmail reply',
+    hint: 'Answers the email that started the flow, as a draft or sent',
+    icon: 'gmail',
+    brand: true,
+    ports: ['out'],
+    ref: 'reply',
+  },
 }
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
@@ -99,6 +117,7 @@ export const REPEATS = {
 
 const START_DESCRIPTIONS = {
   zendesk_tickets: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
+  gmail_emails: values => `Gmail, ${values.query || 'no search yet'}`,
   schedule: values => `${REPEATS[values.repeats] ?? REPEATS.hourly} at ${values.at || '--:--'}`,
 }
 
@@ -128,6 +147,10 @@ export function startsFromTicket(graph) {
 
 export function isStartBlock(block) {
   return BLOCK_TYPES[block.type]?.kind === START_KIND
+}
+
+export function startTypeOf(graph) {
+  return graph.blocks.find(isStartBlock)?.type ?? null
 }
 
 export function describeStart(graph) {
