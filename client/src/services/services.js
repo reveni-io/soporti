@@ -1666,3 +1666,20 @@ export function runFlow(token, id, ticket) {
     errorMessage: 'Failed to run the flow',
   })
 }
+
+export function listFlowAsks(token) {
+  return request('/api/flow-asks', { token, errorMessage: 'Failed to load what your flows ask you' })
+}
+
+export function getFlowAsk(token, id) {
+  return request(`/api/flow-asks/${id}`, { token, errorMessage: 'Failed to load the question' })
+}
+
+export function answerFlowAsk(token, id, answer) {
+  return request(`/api/flow-asks/${id}/answer`, {
+    token,
+    method: 'POST',
+    body: answer,
+    errorMessage: 'Failed to send your answer',
+  })
+}

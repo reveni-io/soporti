@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { createFlow, isUnauthorized } from '../../../services/services.js'
-import { describeStart, flowPath } from '../block-catalog.js'
+import { askHeadline, describeStart, flowAskPath, flowPath, formatWhen } from '../block-catalog.js'
 import { useFlows } from '../hooks/useFlows/useFlows.js'
+import { useFlowAsks } from './hooks/useFlowAsks/useFlowAsks.js'
 import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
@@ -13,6 +14,7 @@ const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
 export default function FlowList({ token, onLogout }) {
   const navigate = useNavigate()
   const { flows, loading, error } = useFlows(token, onLogout)
+  const { asks, error: asksError } = useFlowAsks(token, onLogout)
   const [createError, setCreateError] = useState(null)
 
   async function handleCreate() {
@@ -49,9 +51,33 @@ export default function FlowList({ token, onLogout }) {
 
       <main className="flow-list__body">
         {createError && <p className="alert alert--error">{createError}</p>}
+        <WaitingAsks asks={asks} error={asksError} />
         <FlowTable flows={flows} loading={loading} error={error} />
       </main>
     </div>
+  )
+}
+
+function WaitingAsks({ asks, error }) {
+  if (error) return <p className="alert alert--error">{error}</p>
+  if (asks.length === 0) return null
+
+  return (
+    <section className="flow-list__waiting" aria-label="Waiting for you">
+      <h2 className="flow-list__subtitle">Waiting for you</h2>
+      <ul className="flow-list__asks">
+        {asks.map(ask => (
+          <li key={ask.id} className="flow-list__ask">
+            <Link className="flow-list__name" to={flowAskPath(ask.id)}>
+              {askHeadline(ask)}
+            </Link>
+            <span className="flow-list__meta">
+              {ask.flowName}, {formatWhen(ask.createdAt)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

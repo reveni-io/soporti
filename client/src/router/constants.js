@@ -29,4 +29,5 @@ export const ROUTES = {
   FLOWS: '/flows',
   FLOW: '/flows/:flowId',
   FLOW_RUNS: '/flows/:flowId/runs',
+  FLOW_ASK: '/flows/asks/:askId',
 }

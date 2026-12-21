@@ -18,7 +18,8 @@ function respond(body, status = 200) {
 function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     const path = new URL(url, 'http://localhost').pathname
-    return Promise.resolve(routes[`${options.method ?? 'GET'} ${path}`] ?? respond({}, 404))
+    const all = { 'GET /api/flow-asks': respond({ asks: [] }), ...routes }
+    return Promise.resolve(all[`${options.method ?? 'GET'} ${path}`] ?? respond({}, 404))
   })
 }
 
@@ -28,7 +29,9 @@ beforeEach(() => {
 
 describe('FlowList', () => {
   it('lists the flows with what starts them and whether they are on', async () => {
-    mockApi({ 'GET /api/flows': respond({ flows: [FLOW, { ...FLOW, id: 4, name: 'Release notes', enabled: false }] }) })
+    mockApi({
+      'GET /api/flows': respond({ flows: [FLOW, { ...FLOW, id: 4, name: 'Release notes', enabled: false }] }),
+    })
 
     render(
       <MemoryRouter>
@@ -41,6 +44,38 @@ describe('FlowList', () => {
     expect(screen.getAllByText('Zendesk, Support inbox')).toHaveLength(2)
     expect(screen.getByText('On')).toBeInTheDocument()
     expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
+  })
+
+  it('links to what the flows are waiting for, and says when it cannot be loaded', async () => {
+    const createdAt = '2026-12-18T17:20:00.000Z'
+    mockApi({
+      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flow-asks': respond({
+        asks: [
+          { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
+          { id: 6, kind: 'question', title: 'Ask the team', text: 'Do we refund?', flowName: 'Refunds', createdAt },
+        ],
+      }),
+    })
+    const { unmount } = render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(screen.getByRole('region', { name: 'Waiting for you' })).toHaveTextContent('Refunds, ')
+    unmount()
+
+    mockApi({ 'GET /api/flows': respond({ flows: [] }), 'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500) })
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Failed asks.')).toBeInTheDocument()
   })
 
   it('says when there are no flows yet, and when they cannot be loaded', async () => {

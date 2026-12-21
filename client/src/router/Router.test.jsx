@@ -58,9 +58,10 @@ vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
 vi.mock('../pages/Flows/Flows.jsx', () => ({
-  default: ({ flowId, view }) => (
+  default: ({ flowId, askId, view }) => (
     <div data-testid="flows-page">
       {flowId}
+      {askId}
       {view}
     </div>
   ),
@@ -242,6 +243,11 @@ describe('Router', () => {
   it('renders the runs of the flow of the link', () => {
     renderAt('/flows/3/runs')
     expect(screen.getByTestId('flows-page')).toHaveTextContent('3runs')
+  })
+
+  it('renders the question a flow asks', () => {
+    renderAt('/flows/asks/5')
+    expect(screen.getByTestId('flows-page')).toHaveTextContent('5ask')
   })
 
   it('renders the list of flows at /flows and for an id that is not a number', () => {

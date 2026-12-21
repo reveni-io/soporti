@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { describeStep, formatValues, formatWhen, runStatus, runTitle } from './run-summary.js'
+import { formatWhen } from '../block-catalog.js'
+import { describeStep, formatValues, runStatus, runTitle } from './run-summary.js'
 
 const AT = '2026-12-18T09:00:00.000Z'
 

@@ -78,6 +78,8 @@ export const BLOCK_TYPES = {
   },
 }
 
+const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
+
 export const REPEATS = {
   hourly: 'Every hour',
   daily: 'Every day',
@@ -93,6 +95,18 @@ const START_DESCRIPTIONS = {
 
 export function flowPath(id) {
   return ROUTES.FLOW.replace(':flowId', id)
+}
+
+export function flowAskPath(id) {
+  return ROUTES.FLOW_ASK.replace(':askId', id)
+}
+
+export function formatWhen(iso) {
+  return new Date(iso).toLocaleString([], TIME_FORMAT)
+}
+
+export function askHeadline(ask) {
+  return ask.kind === 'approval' ? ask.title : ask.text
 }
 
 export function flowRunsPath(id) {

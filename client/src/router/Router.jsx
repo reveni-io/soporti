@@ -74,12 +74,16 @@ function AnalyticsRoute() {
   )
 }
 
+function parseFlowId(raw) {
+  return FLOW_ID_RE.test(raw ?? '') ? Number(raw) : null
+}
+
 function FlowsRoute({ view }) {
-  const { flowId } = useParams()
+  const { flowId, askId } = useParams()
 
   return (
     <AuthGate>
-      <Flows flowId={FLOW_ID_RE.test(flowId ?? '') ? Number(flowId) : null} view={view} />
+      <Flows flowId={parseFlowId(flowId)} askId={parseFlowId(askId)} view={view} />
     </AuthGate>
   )
 }
@@ -133,6 +137,7 @@ export default function Router() {
           <Route path={ROUTES.FLOWS} element={<FlowsRoute />} />
           <Route path={ROUTES.FLOW} element={<FlowsRoute />} />
           <Route path={ROUTES.FLOW_RUNS} element={<FlowsRoute view="runs" />} />
+          <Route path={ROUTES.FLOW_ASK} element={<FlowsRoute view="ask" />} />
           <Route path="*" element={<Landing />} />
         </Routes>
       </ScreenTransition>

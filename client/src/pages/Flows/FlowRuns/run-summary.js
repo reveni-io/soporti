@@ -1,3 +1,5 @@
+import { formatWhen } from '../block-catalog.js'
+
 const STATUSES = {
   running: { label: 'Running', tone: 'live' },
   waiting: { label: 'Waiting for an answer', tone: 'live' },
@@ -6,11 +8,6 @@ const STATUSES = {
   failed: { label: 'Failed', tone: 'bad' },
 }
 const PORT_NAMES = { yes: 'Went to Yes', no: 'Went to No', spent: 'Went out after its tries' }
-const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
-
-export function formatWhen(iso) {
-  return new Date(iso).toLocaleString([], TIME_FORMAT)
-}
 
 export function runTitle(run) {
   if (run.trigger.subject) return run.trigger.subject

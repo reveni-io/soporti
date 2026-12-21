@@ -29,6 +29,7 @@ describe('pageKey', () => {
     expect(pageKey('/flows')).toBe('flows')
     expect(pageKey('/flows/3')).toBe('flows')
     expect(pageKey('/flows/3/runs')).toBe('flows')
+    expect(pageKey('/flows/asks/5')).toBe('flows')
   })
 
   it('keeps every admin section on the same page', () => {

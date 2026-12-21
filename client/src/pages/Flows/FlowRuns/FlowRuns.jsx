@@ -3,7 +3,8 @@ import FlowHeader from '../FlowHeader/FlowHeader.jsx'
 import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useFlowRuns } from './hooks/useFlowRuns/useFlowRuns.js'
 import RunNow from './RunNow/RunNow.jsx'
-import { describeStep, formatValues, formatWhen, runStatus, runTitle } from './run-summary.js'
+import { formatWhen } from '../block-catalog.js'
+import { describeStep, formatValues, runStatus, runTitle } from './run-summary.js'
 import './FlowRuns.css'
 
 export default function FlowRuns({ flowId, token, onLogout }) {

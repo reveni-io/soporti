@@ -48,4 +48,17 @@ describe('Flows', () => {
 
     expect(await screen.findByRole('heading', { name: 'Triage' })).toBeInTheDocument()
   })
+
+  it('shows the question of the link', async () => {
+    const ask = { id: 5, kind: 'question', text: 'Do we refund?', flowName: 'Refunds', createdAt: '2026-12-18' }
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
+
+    render(
+      <MemoryRouter>
+        <Flows askId={5} view="ask" />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Do we refund?' })).toBeInTheDocument()
+  })
 })
