@@ -1,0 +1,80 @@
+import { claimFlowItem } from '../db/flow-items.js'
+import { failInterruptedFlowRuns } from '../db/flow-runs.js'
+import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
+import { isConfigured } from '../llm/model.js'
+import { isStart } from './graph.js'
+import { startFlowRun } from './run.js'
+import { findTriggerSource } from './triggers.js'
+
+const POLL_INTERVAL_MS = 5 * 60_000
+
+const pollingFlows = new Set()
+let intervalHandle = null
+
+async function runItem(flow, source, item) {
+  try {
+    if (!(await claimFlowItem(flow.id, item.key))) return
+
+    const trigger = await source.readItem(flow.userId, item)
+    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
+
+    await finished
+  } catch (err) {
+    console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
+  }
+}
+
+async function pollFlow(flow) {
+  const checkedAt = new Date()
+  const start = flow.graph.blocks.find(isStart)
+  const source = findTriggerSource(flow.graph)
+  const { items, checkedUntil } = await source.findItems(flow.userId, start, flow.triggerCheckedAt ?? checkedAt)
+
+  for (const item of items) await runItem(flow, source, item)
+
+  await setFlowCheckedAt(flow.id, checkedUntil ?? checkedAt)
+}
+
+async function pollFlowOnce(flow) {
+  if (pollingFlows.has(flow.id)) return
+
+  pollingFlows.add(flow.id)
+  try {
+    await pollFlow(flow)
+  } catch (err) {
+    console.error(`[flows] Failed to check what starts flow ${flow.id}:`, err.message)
+  } finally {
+    pollingFlows.delete(flow.id)
+  }
+}
+
+export async function runFlowPollOnce() {
+  if (!(await isConfigured())) return
+
+  const flows = await listEnabledFlows()
+
+  await Promise.all(flows.map(pollFlowOnce))
+}
+
+export async function startFlowPoller() {
+  if (intervalHandle) return
+
+  const failed = await failInterruptedFlowRuns()
+
+  if (failed > 0) console.log(`[flows] Marked ${failed} runs a restart interrupted as failed`)
+
+  const tick = () => {
+    runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))
+  }
+
+  intervalHandle = setInterval(tick, POLL_INTERVAL_MS)
+  intervalHandle.unref?.()
+  tick()
+}
+
+export function stopFlowPoller() {
+  if (!intervalHandle) return
+
+  clearInterval(intervalHandle)
+  intervalHandle = null
+}

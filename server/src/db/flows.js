@@ -43,9 +43,10 @@ export async function updateFlow(id, userId, { name, graph, isReady }) {
 }
 
 export async function setFlowEnabled(id, userId, enabled) {
+  const now = new Date()
   const [row] = await getDb()
     .update(flows)
-    .set({ enabled, updatedAt: new Date() })
+    .set({ enabled, triggerCheckedAt: enabled ? now : null, updatedAt: now })
     .where(ownedFlow(id, userId))
     .returning(flowColumns)
 
@@ -56,4 +57,16 @@ export async function deleteFlow(id, userId) {
   const [row] = await getDb().delete(flows).where(ownedFlow(id, userId)).returning({ id: flows.id })
 
   return Boolean(row)
+}
+
+export async function listEnabledFlows() {
+  return getDb()
+    .select({ id: flows.id, userId: flows.userId, graph: flows.graph, triggerCheckedAt: flows.triggerCheckedAt })
+    .from(flows)
+    .where(eq(flows.enabled, true))
+    .orderBy(flows.id)
+}
+
+export async function setFlowCheckedAt(id, checkedAt) {
+  await getDb().update(flows).set({ triggerCheckedAt: checkedAt }).where(eq(flows.id, id))
 }

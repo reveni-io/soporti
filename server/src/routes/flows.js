@@ -3,7 +3,7 @@ import { listFlowRuns } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { findFlowProblem, parseFlowGraph } from '../flows/graph.js'
 import { startFlowRun } from '../flows/run.js'
-import { readTicketTrigger } from '../flows/zendesk-trigger.js'
+import { findTriggerSource } from '../flows/triggers.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
@@ -34,14 +34,14 @@ function parseEnabled(body) {
 function parseTicketReference(body) {
   const ticket = ['string', 'number'].includes(typeof body?.ticket) ? String(body.ticket).trim() : ''
 
-  if (!ticket || ticket.length > TICKET_MAX_LENGTH) return { error: 'Say which Zendesk ticket to run the flow on.' }
+  if (ticket.length > TICKET_MAX_LENGTH) return { error: 'That Zendesk ticket reference is too long.' }
 
   return { value: ticket }
 }
 
-async function readTrigger(userId, ticket) {
+async function readManualTrigger(source, userId, ticket) {
   try {
-    return await readTicketTrigger(userId, ticket)
+    return await source.readManual(userId, ticket)
   } catch (err) {
     console.error('Failed to read the ticket of a flow run:', err)
     return null
@@ -164,11 +164,19 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
-    const trigger = await readTrigger(req.user.id, ticket)
+    const source = findTriggerSource(flow.graph)
+
+    if (source.needsTicket && !ticket) {
+      return res.status(400).json({ error: 'Say which Zendesk ticket to run the flow on.' })
+    }
+
+    const trigger = await readManualTrigger(source, req.user.id, ticket)
 
     if (!trigger) return res.status(422).json({ error: 'Could not read that Zendesk ticket.' })
 
-    res.status(202).json({ run: await startFlowRun(flow, { userId: req.user.id, trigger }) })
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger })
+
+    res.status(202).json({ run })
   } catch (err) {
     console.error('Failed to start a flow run:', err)
     res.status(500).json({ error: 'Failed to run the flow.' })

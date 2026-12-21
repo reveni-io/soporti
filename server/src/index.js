@@ -41,6 +41,7 @@ import {
 } from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
 import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
+import { startFlowPoller, stopFlowPoller } from './flows/poller.js'
 import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
 import { startImageRetention, stopImageRetention } from './documents/image-retention.js'
 import { setupReviewWebhook } from './review/index.js'
@@ -182,6 +183,13 @@ async function startBackgroundWork() {
   }
 
   startSchedulePoller(conversationStore)
+
+  try {
+    await startFlowPoller()
+  } catch (err) {
+    console.error('Failed to start the flow poller:', err.message)
+  }
+
   startImageRetention()
   startNotionIndexSync()
 }
@@ -189,6 +197,7 @@ async function startBackgroundWork() {
 async function shutdown() {
   stopVideoRunner()
   stopSchedulePoller()
+  stopFlowPoller()
   stopImageRetention()
   stopNotionIndexSync()
   await stopSlackBot()

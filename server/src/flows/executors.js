@@ -55,8 +55,13 @@ async function postZendeskNote(block, run) {
   return { values: { link: note.url }, port: 'out' }
 }
 
+function startWithTrigger(_block, run) {
+  return { values: run.trigger, port: 'out' }
+}
+
 const EXECUTORS = {
-  zendesk_tickets: (_block, run) => ({ values: run.trigger, port: 'out' }),
+  zendesk_tickets: startWithTrigger,
+  schedule: startWithTrigger,
   agent: runAgentBlock,
   condition: checkCondition,
   slack_message: postSlackMessage,

@@ -14,10 +14,6 @@ const FLOW = { id: 3, graph: { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
 const RUN = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
 const STEPS = [{ blockId: 'a', port: 'out', values: TRIGGER }]
 
-function waitForFinish() {
-  return vi.waitFor(() => expect(finishFlowRun).toHaveBeenCalledTimes(1))
-}
-
 describe('startFlowRun', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -29,8 +25,10 @@ describe('startFlowRun', () => {
   it('returns the running run and records how it ended', async () => {
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null })
 
-    expect(await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })).toEqual(RUN)
-    await waitForFinish()
+    const { run, finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
+
+    expect(run).toEqual(RUN)
 
     expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER })
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, refs: ['ticket'] })
@@ -41,8 +39,8 @@ describe('startFlowRun', () => {
   it('records why the flow stopped', async () => {
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: { status: 'stopped', blockId: 'd', reason: 'No tries.' } })
 
-    await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
-    await waitForFinish()
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
 
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'stopped', steps: STEPS, error: 'No tries.' })
   })
@@ -50,8 +48,8 @@ describe('startFlowRun', () => {
   it('records a failure when the flow cannot run', async () => {
     runFlowGraph.mockRejectedValue(new Error('Recursion limit reached'))
 
-    await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
-    await waitForFinish()
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
 
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: null, error: 'Recursion limit reached' })
   })
@@ -61,11 +59,10 @@ describe('startFlowRun', () => {
     runFlowGraph.mockRejectedValue(new Error('boom'))
     finishFlowRun.mockRejectedValue(new Error('DB down'))
 
-    await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
 
-    await vi.waitFor(() =>
-      expect(consoleError).toHaveBeenCalledWith('[flows] Failed to store run 11:', expect.any(Error))
-    )
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to store run 11:', expect.any(Error))
     consoleError.mockRestore()
   })
 })

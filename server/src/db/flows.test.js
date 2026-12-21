@@ -34,7 +34,8 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('./flows.js')
+const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow, listEnabledFlows, setFlowCheckedAt } =
+  await import('./flows.js')
 
 const GRAPH = { blocks: [], lines: [] }
 const ROW = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: GRAPH }
@@ -87,11 +88,15 @@ describe('updateFlow', () => {
 })
 
 describe('setFlowEnabled', () => {
-  it('turns the flow on', async () => {
+  it('turns the flow on and starts looking for what starts it from now', async () => {
     queue = [[{ ...ROW, enabled: true }]]
 
     expect(await setFlowEnabled(3, 7, true)).toEqual({ ...ROW, enabled: true })
-    expect(calls[0].steps.set).toEqual({ enabled: true, updatedAt: expect.any(Date) })
+    expect(calls[0].steps.set).toEqual({
+      enabled: true,
+      triggerCheckedAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    })
   })
 })
 
@@ -100,5 +105,23 @@ describe('deleteFlow', () => {
     queue = [[{ id: 3 }]]
 
     expect(await deleteFlow(3, 7)).toBe(true)
+  })
+})
+
+describe('listEnabledFlows', () => {
+  it('returns the rows from the DB', async () => {
+    queue = [[{ id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null }]]
+
+    expect(await listEnabledFlows()).toEqual([{ id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null }])
+  })
+})
+
+describe('setFlowCheckedAt', () => {
+  it('stores up to when the flow has checked what starts it', async () => {
+    const checkedAt = new Date('2026-12-21T09:00:00Z')
+
+    await setFlowCheckedAt(3, checkedAt)
+
+    expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
   })
 })

@@ -1,8 +1,10 @@
 import { and, desc, eq } from 'drizzle-orm'
+import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING } from '../constants.js'
 import { getDb } from './index.js'
 import { flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
+const INTERRUPTED_ERROR = 'The server restarted while this run was going.'
 
 const runColumns = {
   id: flowRuns.id,
@@ -33,4 +35,14 @@ export async function listFlowRuns(flowId, userId) {
     .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
+}
+
+export async function failInterruptedFlowRuns() {
+  const rows = await getDb()
+    .update(flowRuns)
+    .set({ status: FLOW_RUN_FAILED, error: INTERRUPTED_ERROR, finishedAt: new Date() })
+    .where(eq(flowRuns.status, FLOW_RUN_RUNNING))
+    .returning({ id: flowRuns.id })
+
+  return rows.length
 }

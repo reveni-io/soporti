@@ -47,6 +47,30 @@ describe('parseBlockValues', () => {
   })
 })
 
+describe('parseBlockValues on a schedule', () => {
+  const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
+
+  it('keeps a valid time, day and time zone', () => {
+    const values = { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' }
+
+    expect(parseBlockValues(SCHEDULE, values)).toEqual({ value: values })
+  })
+
+  it('fills the fields left out', () => {
+    expect(parseBlockValues(SCHEDULE, {})).toEqual({ value: { repeats: 'hourly', day: 1, at: '', timezone: '' } })
+  })
+
+  it.each([
+    [{ at: '9:00' }, '"At" in "Every Friday" must be a time like 09:00.'],
+    [{ day: 29 }, '"Day" in "Every Friday" must be a number from 0 to 28.'],
+    [{ timezone: 'Mars/Olympus' }, '"Time zone" in "Every Friday" must be a time zone like Europe/Madrid.'],
+    [{ repeats: 'weekly', day: 7 }, '"Day" in "Every Friday" must be a day of the week, from 0 (Sunday) to 6.'],
+    [{ repeats: 'monthly', day: 0 }, '"Day" in "Every Friday" must be a day of the month, from 1 to 28.'],
+  ])('rejects an invalid value (%#)', (values, message) => {
+    expect(parseBlockValues(SCHEDULE, values).error).toBe(message)
+  })
+})
+
 describe('findMissingValue', () => {
   it('names the first required field left empty', () => {
     const block = { ...AGENT, values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }

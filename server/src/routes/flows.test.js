@@ -13,12 +13,12 @@ vi.mock('../db/flows.js', () => ({
 
 vi.mock('../db/flow-runs.js', () => ({ listFlowRuns: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ startFlowRun: vi.fn() }))
-vi.mock('../flows/zendesk-trigger.js', () => ({ readTicketTrigger: vi.fn() }))
+vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
 const { listFlowRuns } = await import('../db/flow-runs.js')
 const { startFlowRun } = await import('../flows/run.js')
-const { readTicketTrigger } = await import('../flows/zendesk-trigger.js')
+const { findTriggerSource } = await import('../flows/triggers.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const EMPTY_GRAPH = { blocks: [], lines: [] }
@@ -255,26 +255,56 @@ describe('flows routes', () => {
 
   describe('POST /:id/runs', () => {
     const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
+    const readManual = vi.fn()
+
+    beforeEach(() => {
+      findTriggerSource.mockReturnValue({ needsTicket: true, readManual })
+    })
 
     it('runs the flow on the ticket and answers before it ends', async () => {
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      readTicketTrigger.mockResolvedValue(TRIGGER)
-      startFlowRun.mockResolvedValue({ id: 11, status: 'running' })
+      readManual.mockResolvedValue(TRIGGER)
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve() })
 
       const res = await request(app).post('/3/runs').send({ ticket: 48213 })
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running' })
-      expect(readTicketTrigger).toHaveBeenCalledWith(1, '48213')
+      expect(findTriggerSource).toHaveBeenCalledWith(READY_GRAPH)
+      expect(readManual).toHaveBeenCalledWith(1, '48213')
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith({ ...FLOW, graph: READY_GRAPH }, { userId: 1, trigger: TRIGGER })
     })
 
-    it('asks which ticket to run the flow on', async () => {
+    it('runs a flow that does not start from a ticket without one', async () => {
+      findTriggerSource.mockReturnValue({ needsTicket: false, readManual })
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      readManual.mockResolvedValue({ at: '2026-12-21T09:00:00.000Z', since: '' })
+      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
+
+      const res = await request(app).post('/3/runs').send({})
+
+      expect(res.status).toBe(202)
+      expect(readManual).toHaveBeenCalledWith(1, '')
+    })
+
+    it('rejects a ticket reference that is too long', async () => {
+      const res = await request(app)
+        .post('/3/runs')
+        .send({ ticket: 'x'.repeat(201) })
+
+      expect(res.status).toBe(400)
+      expect(getFlow).not.toHaveBeenCalled()
+    })
+
+    it('asks which ticket to run a flow that starts from tickets on', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+
       const res = await request(app).post('/3/runs').send({ ticket: ' ' })
 
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('Say which Zendesk ticket to run the flow on.')
+      expect(readManual).not.toHaveBeenCalled()
     })
 
     it('returns 404 when the flow does not exist or is not owned', async () => {
@@ -292,13 +322,13 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(422)
       expect(res.body.error).toBe('Add a block that starts the flow.')
-      expect(readTicketTrigger).not.toHaveBeenCalled()
+      expect(readManual).not.toHaveBeenCalled()
     })
 
     it('says when the ticket cannot be read', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      readTicketTrigger.mockRejectedValue(new Error('Zendesk API failed (404)'))
+      readManual.mockRejectedValue(new Error('Zendesk API failed (404)'))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
@@ -310,7 +340,7 @@ describe('flows routes', () => {
 
     it('returns 500 when the run cannot start', async () => {
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      readTicketTrigger.mockResolvedValue(TRIGGER)
+      readManual.mockResolvedValue(TRIGGER)
       startFlowRun.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })

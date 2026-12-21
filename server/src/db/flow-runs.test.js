@@ -34,7 +34,7 @@ vi.mock('./index.js', () => ({
   }),
 }))
 
-const { createFlowRun, finishFlowRun, listFlowRuns } = await import('./flow-runs.js')
+const { createFlowRun, finishFlowRun, listFlowRuns, failInterruptedFlowRuns } = await import('./flow-runs.js')
 
 const TRIGGER = { id: '48213' }
 const ROW = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
@@ -66,5 +66,18 @@ describe('listFlowRuns', () => {
     queue = [[ROW]]
 
     expect(await listFlowRuns(3, 7)).toEqual([ROW])
+  })
+})
+
+describe('failInterruptedFlowRuns', () => {
+  it('fails the runs still marked as running and counts them', async () => {
+    queue = [[{ id: 11 }, { id: 12 }]]
+
+    expect(await failInterruptedFlowRuns()).toBe(2)
+    expect(calls[0].steps.set).toEqual({
+      status: 'failed',
+      error: 'The server restarted while this run was going.',
+      finishedAt: expect.any(Date),
+    })
   })
 })

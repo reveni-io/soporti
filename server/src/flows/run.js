@@ -22,8 +22,9 @@ async function executeRun(flow, run, userId) {
 
 export async function startFlowRun(flow, { userId, trigger }) {
   const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger })
+  const finished = executeRun(flow, run, userId).catch(err => {
+    console.error(`[flows] Failed to store run ${run.id}:`, err)
+  })
 
-  executeRun(flow, run, userId).catch(err => console.error(`[flows] Failed to store run ${run.id}:`, err))
-
-  return run
+  return { run, finished }
 }

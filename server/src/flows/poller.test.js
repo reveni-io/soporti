@@ -1,0 +1,160 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn() }))
+vi.mock('../db/flow-runs.js', () => ({ failInterruptedFlowRuns: vi.fn() }))
+vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
+vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
+vi.mock('./run.js', () => ({ startFlowRun: vi.fn() }))
+vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
+
+const { claimFlowItem } = await import('../db/flow-items.js')
+const { failInterruptedFlowRuns } = await import('../db/flow-runs.js')
+const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
+const { isConfigured } = await import('../llm/model.js')
+const { startFlowRun } = await import('./run.js')
+const { findTriggerSource } = await import('./triggers.js')
+const { runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
+
+const START = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
+const FLOW = {
+  id: 3,
+  userId: 7,
+  graph: { blocks: [START, { id: 'b', type: 'agent' }], lines: [] },
+  triggerCheckedAt: CHECKED_AT,
+}
+const findItems = vi.fn()
+const readItem = vi.fn()
+const ITEMS = [
+  { key: 'ticket:48213', ref: '48213' },
+  { key: 'ticket:48217', ref: '48217' },
+]
+
+describe('runFlowPollOnce', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    isConfigured.mockResolvedValue(true)
+    listEnabledFlows.mockResolvedValue([FLOW])
+    findItems.mockResolvedValue({ items: ITEMS, checkedUntil: null })
+    claimFlowItem.mockResolvedValue(true)
+    readItem.mockImplementation(async (_userId, item) => ({ id: item.ref }))
+    findTriggerSource.mockReturnValue({ findItems: findItems, readItem: readItem })
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: Promise.resolve() })
+  })
+
+  it('runs the flow once on each new ticket and then moves on what it has checked', async () => {
+    await runFlowPollOnce()
+
+    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT)
+    expect(startFlowRun).toHaveBeenCalledTimes(2)
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date))
+    expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+  })
+
+  it('skips a ticket the flow already ran on', async () => {
+    claimFlowItem.mockResolvedValueOnce(false)
+
+    await runFlowPollOnce()
+
+    expect(readItem).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
+  })
+
+  it('goes on with the next ticket when one cannot be read', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    readItem.mockRejectedValueOnce(new Error('Zendesk is down'))
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3 on ticket:48213:', 'Zendesk is down')
+    consoleError.mockRestore()
+  })
+
+  it('checks again from the first ticket it could not check', async () => {
+    const uncheckedSince = new Date('2026-12-21T09:02:00Z')
+    findItems.mockResolvedValue({ items: [], checkedUntil: uncheckedSince })
+
+    await runFlowPollOnce()
+
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, uncheckedSince)
+  })
+
+  it('does not check a flow again while the last check is still going', async () => {
+    let release
+    findItems.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
+
+    const first = runFlowPollOnce()
+    await vi.waitFor(() => expect(findItems).toHaveBeenCalledTimes(1))
+    await runFlowPollOnce()
+    release({ items: [], checkedUntil: null })
+    await first
+
+    expect(findItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('logs when what starts a flow cannot be checked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    findItems.mockRejectedValue(new Error('Could not read the Zendesk view "Inbox"'))
+
+    await runFlowPollOnce()
+
+    expect(consoleError).toHaveBeenCalledWith(
+      '[flows] Failed to check what starts flow 3:',
+      'Could not read the Zendesk view "Inbox"'
+    )
+    expect(setFlowCheckedAt).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  it('does nothing while no model is configured', async () => {
+    isConfigured.mockResolvedValue(false)
+
+    await runFlowPollOnce()
+
+    expect(listEnabledFlows).not.toHaveBeenCalled()
+  })
+})
+
+describe('startFlowPoller', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    isConfigured.mockResolvedValue(false)
+  })
+
+  afterEach(() => {
+    stopFlowPoller()
+  })
+
+  it('fails the runs a restart interrupted, checks the flows and does not start twice', async () => {
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    failInterruptedFlowRuns.mockResolvedValue(2)
+
+    await startFlowPoller()
+    await startFlowPoller()
+
+    expect(failInterruptedFlowRuns).toHaveBeenCalledTimes(1)
+    expect(consoleLog).toHaveBeenCalledWith('[flows] Marked 2 runs a restart interrupted as failed')
+    await vi.waitFor(() => expect(isConfigured).toHaveBeenCalledTimes(1))
+    consoleLog.mockRestore()
+  })
+
+  it('logs when a check fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    failInterruptedFlowRuns.mockResolvedValue(0)
+    isConfigured.mockRejectedValue(new Error('DB down'))
+
+    await startFlowPoller()
+
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith('[flows] Poll failed:', 'DB down'))
+    consoleError.mockRestore()
+  })
+})
+
+describe('stopFlowPoller', () => {
+  it('does nothing when the poller is not running', () => {
+    expect(() => stopFlowPoller()).not.toThrow()
+  })
+})

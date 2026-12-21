@@ -161,6 +161,7 @@ export const flows = pgTable(
     name: text('name').notNull(),
     enabled: boolean('enabled').notNull().default(false),
     graph: jsonb('graph').notNull(),
+    triggerCheckedAt: timestamp('trigger_checked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -182,6 +183,19 @@ export const flowRuns = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   table => [index('flow_runs_flow_idx').on(table.flowId, table.startedAt)]
+)
+
+export const flowItems = pgTable(
+  'flow_items',
+  {
+    id: serial('id').primaryKey(),
+    flowId: integer('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    itemKey: text('item_key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('flow_items_flow_key_idx').on(table.flowId, table.itemKey)]
 )
 
 export const conversations = pgTable(

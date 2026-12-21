@@ -1,10 +1,20 @@
 import { isSourceList } from '../agent/sources.js'
-import { MAX_SOURCES } from '../constants.js'
+import {
+  MAX_SOURCES,
+  SCHEDULE_FREQUENCIES,
+  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_WEEKLY,
+} from '../constants.js'
+import { isValidTimezone } from '../schedules/next-run.js'
 
 export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
 
 const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
 const VIEW_ID_RE = /^\d{1,20}$/
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const LAST_WEEKDAY = 6
+const DEFAULT_DAY = 1
 const LONG_TEXT_MAX_LENGTH = 4000
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
@@ -69,6 +79,36 @@ function parseView(value) {
   return { value: { id, title } }
 }
 
+function parseTime(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !TIME_RE.test(value)) return { error: 'must be a time like 09:00' }
+
+  return { value }
+}
+
+function parseDay(value) {
+  if (value === undefined || value === null) return { value: DEFAULT_DAY }
+  if (!Number.isInteger(value) || value < 0 || value > SCHEDULE_MONTH_DAY_MAX) {
+    return { error: `must be a number from 0 to ${SCHEDULE_MONTH_DAY_MAX}` }
+  }
+
+  return { value }
+}
+
+function parseTimezone(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (!isValidTimezone(value)) return { error: 'must be a time zone like Europe/Madrid' }
+
+  return { value }
+}
+
+function checkScheduleDay({ repeats, day }) {
+  if (repeats === SCHEDULE_WEEKLY && day > LAST_WEEKDAY) return 'must be a day of the week, from 0 (Sunday) to 6'
+  if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
+
+  return null
+}
+
 const FLOW_BLOCKS = {
   zendesk_tickets: {
     kind: 'start',
@@ -76,6 +116,16 @@ const FLOW_BLOCKS = {
     fields: {
       view: { label: 'View', parse: parseView, required: true },
       mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
+    },
+  },
+  schedule: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      repeats: { label: 'Repeats', parse: parseChoice(SCHEDULE_FREQUENCIES) },
+      day: { label: 'Day', parse: parseDay, check: checkScheduleDay },
+      at: { label: 'At', parse: parseTime, required: true },
+      timezone: { label: 'Time zone', parse: parseTimezone, required: true },
     },
   },
   agent: {
@@ -131,6 +181,12 @@ export function parseBlockValues(block, values) {
     if (result.error) return { error: `"${field.label}" in "${block.title}" ${result.error}.` }
 
     parsed[key] = result.value
+  }
+
+  for (const field of Object.values(definition.fields)) {
+    const problem = field.check?.(parsed)
+
+    if (problem) return { error: `"${field.label}" in "${block.title}" ${problem}.` }
   }
 
   return { value: parsed }

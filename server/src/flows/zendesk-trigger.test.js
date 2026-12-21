@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../zendesk/client.js', () => ({ getTicket: vi.fn() }))
+vi.mock('../schedules/zendesk-input.js', () => ({ findCandidates: vi.fn() }))
 
 const { getTicket } = await import('../zendesk/client.js')
-const { readTicketTrigger } = await import('./zendesk-trigger.js')
+const { findCandidates } = await import('../schedules/zendesk-input.js')
+const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
 const TICKET = {
   id: 48213,
@@ -42,5 +44,33 @@ describe('readTicketTrigger', () => {
     })
 
     expect(await readTicketTrigger(7, '48213')).toMatchObject({ customer: '', body: 'Opened by phone.' })
+  })
+})
+
+describe('findTicketItems', () => {
+  const SINCE = new Date('2026-12-21T09:00:00Z')
+  const VIEW = { id: '360001', title: 'Support inbox' }
+  const CANDIDATES = [{ key: 'zendesk:48213:901', ref: '48213' }]
+
+  it('runs once per ticket by naming each item after its ticket', async () => {
+    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
+
+    const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+
+    expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213' }], checkedUntil: null })
+    expect(findCandidates).toHaveBeenCalledWith(
+      7,
+      { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
+      { since: SINCE }
+    )
+  })
+
+  it('runs on each customer message by naming each item after the message', async () => {
+    const uncheckedSince = new Date('2026-12-21T09:02:00Z')
+    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince })
+
+    const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
+
+    expect(result).toEqual({ items: [{ key: 'zendesk:48213:901', ref: '48213' }], checkedUntil: uncheckedSince })
   })
 })
