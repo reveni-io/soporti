@@ -1,6 +1,6 @@
 # Overridable so a build can pull the same image from a mirror instead of
 # Docker Hub, which rate-limits anonymous pulls.
-ARG NODE_IMAGE=node:22-bookworm-slim
+ARG NODE_IMAGE=node:22-trixie-slim
 FROM ${NODE_IMAGE}
 # The repo tools shell out to real GNU utilities (search_code relies on GNU
 # grep's --exclude-dir/--include). Debian packages fd as fd-find, whose binary
