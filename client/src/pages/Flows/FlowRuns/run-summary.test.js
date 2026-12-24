@@ -4,7 +4,7 @@ import {
   describeNotReached,
   describeRunning,
   describeStep,
-  formatTook,
+  describeTime,
   formatValues,
   runStatus,
   runTitle,
@@ -61,12 +61,17 @@ describe('describeStep', () => {
   })
 })
 
-describe('formatTook', () => {
+describe('describeTime', () => {
   it('says how long a block took, roughly', () => {
-    expect(formatTook(undefined)).toBe('')
-    expect(formatTook(400)).toBe('under 1 s')
-    expect(formatTook(12_400)).toBe('12 s')
-    expect(formatTook(150_000)).toBe('3 min')
+    expect(describeTime({})).toBe('')
+    expect(describeTime({ took: 400 })).toBe('Took under 1 s')
+    expect(describeTime({ took: 12_400 })).toBe('Took 12 s')
+    expect(describeTime({ took: 150_000 })).toBe('Took 3 min')
+  })
+
+  it('says how long a block that asks waited, instead of how long it took', () => {
+    expect(describeTime({ took: 30, waited: 9_000_000 })).toBe('Waited 3 h')
+    expect(describeTime({ took: 30, waited: 172_800_000 })).toBe('Waited 2 d')
   })
 })
 

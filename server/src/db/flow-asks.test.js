@@ -108,10 +108,12 @@ describe('answerLateFlowAsks', () => {
 })
 
 describe('takeFlowAnswers', () => {
-  it('marks the answers of a run as used and returns them by interrupt', async () => {
-    queue = [[{ interruptId: 'i1', answer: { port: 'yes' } }]]
+  it('marks the answers of a run as used and returns them by interrupt, with how long each waited', async () => {
+    const createdAt = new Date('2026-12-24T09:00:00Z')
+    const answeredAt = new Date('2026-12-24T11:30:00Z')
+    queue = [[{ interruptId: 'i1', answer: { port: 'yes' }, createdAt, answeredAt }]]
 
-    expect(await takeFlowAnswers(11)).toEqual({ i1: { port: 'yes' } })
+    expect(await takeFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 9_000_000 } })
     expect(calls[0].steps.set).toEqual({ resumedAt: expect.any(Date) })
   })
 })

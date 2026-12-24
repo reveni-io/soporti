@@ -88,12 +88,21 @@ export async function answerLateFlowAsks(now) {
   return [...new Set(rows.map(row => row.runId))]
 }
 
+function withWait(row) {
+  return { ...row.answer, waited: row.answeredAt.getTime() - row.createdAt.getTime() }
+}
+
 export async function takeFlowAnswers(runId) {
   const rows = await getDb()
     .update(flowAsks)
     .set({ resumedAt: new Date() })
     .where(and(eq(flowAsks.runId, runId), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
-    .returning({ interruptId: flowAsks.interruptId, answer: flowAsks.answer })
+    .returning({
+      interruptId: flowAsks.interruptId,
+      answer: flowAsks.answer,
+      createdAt: flowAsks.createdAt,
+      answeredAt: flowAsks.answeredAt,
+    })
 
-  return Object.fromEntries(rows.map(row => [row.interruptId, row.answer]))
+  return Object.fromEntries(rows.map(row => [row.interruptId, withWait(row)]))
 }

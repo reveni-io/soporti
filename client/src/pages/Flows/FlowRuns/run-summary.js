@@ -13,6 +13,8 @@ const STATUSES = {
 }
 const SECOND_MS = 1000
 const MINUTE_MS = 60_000
+const HOUR_MS = 3_600_000
+const DAY_MS = 86_400_000
 const ENDED = new Set(['done', 'stopped', 'failed'])
 const PORT_NAMES = {
   yes: 'Went to Yes',
@@ -57,12 +59,20 @@ export function describeStep(step, blocks) {
   }
 }
 
-export function formatTook(ms) {
-  if (typeof ms !== 'number') return ''
+function formatSpan(ms) {
   if (ms < SECOND_MS) return 'under 1 s'
   if (ms < MINUTE_MS) return `${Math.round(ms / SECOND_MS)} s`
+  if (ms < HOUR_MS) return `${Math.round(ms / MINUTE_MS)} min`
+  if (ms < DAY_MS) return `${Math.round(ms / HOUR_MS)} h`
 
-  return `${Math.round(ms / MINUTE_MS)} min`
+  return `${Math.round(ms / DAY_MS)} d`
+}
+
+export function describeTime(step) {
+  if (typeof step.waited === 'number') return `Waited ${formatSpan(step.waited)}`
+  if (typeof step.took === 'number') return `Took ${formatSpan(step.took)}`
+
+  return ''
 }
 
 export function describeRunning(flow) {

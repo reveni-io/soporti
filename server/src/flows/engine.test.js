@@ -110,11 +110,13 @@ describe('runFlowGraph', () => {
     })
   })
 
-  it('waits for the answers to the blocks that ask and goes on with them, keeping what ran before', async () => {
+  it('waits for the answers to the blocks that ask and goes on with them, keeping what ran and how long it waited', async () => {
     const checkpointer = new MemorySaver()
     const graph = { blocks: BLOCKS, lines: LINES }
     const execute = vi.fn(async block => {
-      if (block.id === 'c') return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out' }
+      if (block.id === 'c') {
+        return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out', waited: 90_000 }
+      }
       if (block.type === 'condition') return { values: {}, port: 'yes' }
 
       return { values: {}, port: 'out' }
@@ -127,7 +129,7 @@ describe('runFlowGraph', () => {
     expect(paused.asks).toEqual([{ blockId: 'c', text: 'Is it right?', interruptId: expect.any(String) }])
     expect(ranBlocks(paused)).toBe('ab')
     expect(ranBlocks(result)).toBe('abcde')
-    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' }, took: 0 })
+    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' }, took: 0, waited: 90_000 })
     expect(result.asks).toEqual([])
   })
 

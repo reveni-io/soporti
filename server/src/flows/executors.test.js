@@ -216,9 +216,9 @@ describe('createExecutor', () => {
 
   it('pauses a Wait block until its time is up, and goes straight on in a test', async () => {
     const wait = { id: 'w', type: 'wait', title: 'Wait a bit', values: { time: 'hour' } }
-    interrupt.mockReturnValue({ late: true })
+    interrupt.mockReturnValue({ late: true, waited: 3_600_000 })
 
-    expect(await createExecutor(RUN)(wait, OUTPUTS)).toEqual({ values: {}, port: 'out' })
+    expect(await createExecutor(RUN)(wait, OUTPUTS)).toEqual({ values: {}, port: 'out', waited: 3_600_000 })
     expect(interrupt).toHaveBeenCalledTimes(1)
     expect(interrupt).toHaveBeenCalledWith({ blockId: 'w', userId: 7, text: '', isEditable: false })
 
@@ -241,7 +241,7 @@ describe('createExecutor', () => {
     })
 
     it('lets the owner edit the field the approval shows and passes the edit on', async () => {
-      interrupt.mockReturnValue({ port: 'yes', text: 'Two items are missing, sorry.' })
+      interrupt.mockReturnValue({ port: 'yes', text: 'Two items are missing, sorry.', waited: 120_000 })
 
       const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
 
@@ -250,6 +250,7 @@ describe('createExecutor', () => {
         values: { text: 'Two items are missing, sorry.' },
         port: 'yes',
         updates: { triage: { urgency: ' High ', summary: 'Two items are missing, sorry.' } },
+        waited: 120_000,
       })
     })
 
@@ -286,9 +287,13 @@ describe('createExecutor', () => {
 
     it('gives back the answer to a question, or stops when it comes too late', async () => {
       const block = ask('question', { text: 'Do we refund @ticket.customer?' })
-      interrupt.mockReturnValueOnce({ text: 'Yes, in full.' }).mockReturnValueOnce({ late: true })
+      interrupt.mockReturnValueOnce({ text: 'Yes, in full.', waited: 60_000 }).mockReturnValueOnce({ late: true })
 
-      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({ values: { answer: 'Yes, in full.' }, port: 'out' })
+      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({
+        values: { answer: 'Yes, in full.' },
+        port: 'out',
+        waited: 60_000,
+      })
       expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({
         values: {},
         stop: '"You say yes" got no answer in time.',

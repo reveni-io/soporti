@@ -101,8 +101,8 @@ function followResult(block, result, { lines, tries }) {
   }
 }
 
-function timed(update, startedAt) {
-  return { ...update, steps: update.steps.map(step => ({ ...step, took: Date.now() - startedAt })) }
+function timed(update, { startedAt, waited }) {
+  return { ...update, steps: update.steps.map(step => ({ ...step, took: Date.now() - startedAt, waited })) }
 }
 
 function buildNode(block, { lines, execute }) {
@@ -112,13 +112,13 @@ function buildNode(block, { lines, execute }) {
     try {
       const result = await execute(block, state.outputs)
 
-      return timed(followResult(block, result, { lines, tries: state.tries }), startedAt)
+      return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, waited: result.waited })
     } catch (err) {
       if (isGraphInterrupt(err)) throw err
 
       const reason = `"${block.title}" failed: ${err.message}`
 
-      return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), startedAt)
+      return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), { startedAt })
     }
   }
 }

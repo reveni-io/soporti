@@ -10,7 +10,7 @@ import {
   describeNotReached,
   describeRunning,
   describeStep,
-  formatTook,
+  describeTime,
   formatValues,
   runStatus,
   runTitle,
@@ -102,7 +102,7 @@ function RunBody({ runs, run, blocks, stepIndex, nameOf, onPickRun, onPickStep, 
               key={`${ran.blockId}-${index}`}
               title={shown.title}
               told={shown.told}
-              took={formatTook(ran.took)}
+              time={describeTime(ran)}
               isPicked={ran === step}
               onPick={() => onPickStep(index)}
             />
@@ -115,12 +115,12 @@ function RunBody({ runs, run, blocks, stepIndex, nameOf, onPickRun, onPickStep, 
   )
 }
 
-function StepButton({ title, told, took, isPicked, onPick }) {
+function StepButton({ title, told, time, isPicked, onPick }) {
   return (
     <button type="button" className="flow-runs__step" aria-pressed={isPicked} onClick={onPick}>
       <b>{title}</b>
       {told && <span className="flow-runs__one flow-runs__told">{told}</span>}
-      {took && <span className="flow-runs__told">Took {took}</span>}
+      {time && <span className="flow-runs__told">{time}</span>}
     </button>
   )
 }

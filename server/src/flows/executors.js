@@ -178,6 +178,10 @@ async function askForYes(block, run) {
   const userId = await findWhoAnswers(block, run)
   const answer = interrupt({ blockId: block.id, userId, text, isEditable: Boolean(edited) })
 
+  return { ...readYes(block, run, { answer, text, edited }), waited: answer.waited }
+}
+
+function readYes(block, run, { answer, text, edited }) {
   if (answer.late) return { values: { text }, port: 'no' }
   if (answer.port === FLOW_AGAIN_PORT) return sendBack(block, run, { text, note: answer.note })
 
@@ -192,6 +196,10 @@ async function askQuestion(block, run) {
   const userId = await findWhoAnswers(block, run)
   const answer = interrupt({ blockId: block.id, userId, text, isEditable: true })
 
+  return { ...readAnswer(block, answer), waited: answer.waited }
+}
+
+function readAnswer(block, answer) {
   if (answer.late) return { values: {}, stop: `"${block.title}" got no answer in time.` }
   if (answer.stop) return { values: {}, stop: `You stopped the run at "${block.title}".` }
 
@@ -199,9 +207,11 @@ async function askQuestion(block, run) {
 }
 
 function waitAWhile(block, run) {
-  if (!run.isTest) interrupt({ blockId: block.id, userId: run.userId, text: '', isEditable: false })
+  if (run.isTest) return { values: {}, port: 'out' }
 
-  return { values: {}, port: 'out' }
+  const answer = interrupt({ blockId: block.id, userId: run.userId, text: '', isEditable: false })
+
+  return { values: {}, port: 'out', waited: answer.waited }
 }
 
 function startWithTrigger(_block, run) {
