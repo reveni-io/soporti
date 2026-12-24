@@ -1,1 +1,0 @@
-ALTER TABLE "flow_runs" ADD COLUMN "is_test" boolean DEFAULT false NOT NULL;
