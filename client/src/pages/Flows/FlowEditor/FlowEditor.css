@@ -1,0 +1,56 @@
+.flow-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg-app);
+}
+
+.flow-editor__name {
+  flex: 0 1 24rem;
+  font-family: var(--font-heading);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.flow-editor__status {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.flow-editor__switch[aria-checked='true'] {
+  color: var(--success-text);
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.flow-editor__notice {
+  margin: var(--sp3) var(--sp4) 0;
+}
+
+.flow-editor__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.flow-editor__muted {
+  padding: var(--sp6) var(--sp4);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 860px) {
+  .flow-editor {
+    height: auto;
+  }
+
+  .flow-editor__body {
+    flex-direction: column;
+  }
+
+  .flow-editor__body .flow-canvas {
+    flex: none;
+    height: 35rem;
+  }
+}

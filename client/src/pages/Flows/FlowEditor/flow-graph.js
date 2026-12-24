@@ -1,0 +1,140 @@
+import { BLOCK_TYPES, SPENT_PORT, isStartBlock } from '../block-catalog.js'
+import { initialValues } from './block-fields.js'
+
+const NODE_TYPE = 'block'
+const BLOCK_SPACING = 280
+const FIRST_X = 48
+const FIRST_Y = 200
+const DEFAULT_TRIES = 2
+const BLOCK_ID_BASE = 'b'
+const PORT_LABELS = { yes: 'Yes', no: 'No', pass: 'Passes', warn: 'Warns' }
+const PORT_ROWS = { yes: -1, no: 1, pass: -1, warn: 1, spent: 2 }
+const ROW_HEIGHT = 120
+
+function lineKey(line) {
+  return `${line.from} ${line.port} ${line.to}`
+}
+
+export function countTimes(count) {
+  return count === 1 ? '1 time' : `${count} times`
+}
+
+export function toNode(block) {
+  return { id: block.id, type: NODE_TYPE, position: { x: block.x, y: block.y }, data: { block } }
+}
+
+export function toEdge(line) {
+  return {
+    id: lineKey(line),
+    source: line.from,
+    sourceHandle: line.port,
+    target: line.to,
+    label: line.max ? `Back, up to ${countTimes(line.max)}` : '',
+    className: line.max ? 'flow-line flow-line--back' : 'flow-line',
+    data: { line },
+  }
+}
+
+export function toGraph(nodes, edges) {
+  return {
+    blocks: nodes.map(node => ({
+      ...node.data.block,
+      x: Math.round(node.position.x),
+      y: Math.round(node.position.y),
+    })),
+    lines: edges.map(edge => edge.data.line),
+  }
+}
+
+function nextFree(base, taken) {
+  let count = 1
+  let candidate = base
+
+  while (taken.has(candidate)) {
+    count += 1
+    candidate = `${base}${count}`
+  }
+
+  return candidate
+}
+
+function placeNew(blocks, after) {
+  const source = after && blocks.find(block => block.id === after.from)
+
+  if (source) return { x: source.x + BLOCK_SPACING, y: source.y + (PORT_ROWS[after.port] ?? 0) * ROW_HEIGHT }
+
+  return { x: Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x)) + BLOCK_SPACING, y: FIRST_Y }
+}
+
+export function createBlock(type, blocks, after = null) {
+  const definition = BLOCK_TYPES[type]
+
+  return {
+    id: nextFree(BLOCK_ID_BASE, new Set(blocks.map(block => block.id))),
+    type,
+    title: definition.name,
+    ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
+    ...placeNew(blocks, after),
+    values: initialValues(type),
+  }
+}
+
+function goesBack(lines, line) {
+  const forward = lines.filter(other => !other.max)
+  const visited = new Set([line.to])
+  const queue = [line.to]
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+
+    if (current === line.from) return true
+
+    const following = forward.filter(other => other.from === current && !visited.has(other.to))
+
+    following.forEach(other => visited.add(other.to))
+    queue.push(...following.map(other => other.to))
+  }
+
+  return false
+}
+
+export function connectLine(lines, { source, sourceHandle, target }) {
+  const line = { from: source, port: sourceHandle, to: target, max: null }
+
+  if (line.port === SPENT_PORT || !goesBack(lines, line)) return line
+
+  return { ...line, max: DEFAULT_TRIES }
+}
+
+export function canConnect(nodes, lines, { source, sourceHandle, target }) {
+  const targetNode = nodes.find(node => node.id === target)
+  const key = lineKey({ from: source, port: sourceHandle, to: target })
+
+  if (source === target || !targetNode || isStartBlock(targetNode.data.block)) return false
+
+  return !lines.some(line => lineKey(line) === key)
+}
+
+export function portsOf(block, { lines, isSelected }) {
+  const ports = BLOCK_TYPES[block.type].ports.map(port => ({ id: port, label: PORT_LABELS[port] ?? '' }))
+  const back = lines.find(line => line.from === block.id && line.max)
+  const hasSpentLine = lines.some(line => line.from === block.id && line.port === SPENT_PORT)
+
+  if (!back || !(isSelected || hasSpentLine)) return ports
+
+  return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+}
+
+export function dropLooseSpent(edges) {
+  const goingBack = new Set(edges.filter(edge => edge.data.line.max).map(edge => edge.source))
+
+  return edges.filter(edge => edge.sourceHandle !== SPENT_PORT || goingBack.has(edge.source))
+}
+
+export function withTries(edges, blockId, max) {
+  return edges.map(edge => {
+    if (edge.source !== blockId || !edge.data.line.max) return edge
+
+    return toEdge({ ...edge.data.line, max })
+  })
+}

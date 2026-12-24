@@ -1,0 +1,326 @@
+import { Router } from 'express'
+import { FLOW_RUN_WAITING } from '../constants.js'
+import { findOpenFlowAsk } from '../db/flow-asks.js'
+import {
+  getFlowRun,
+  listFlowRuns,
+  listLastFlowRuns,
+  listWaitingFlowRunIds,
+  stopWaitingFlowTests,
+} from '../db/flow-runs.js'
+import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
+import { findFlowProblem, isStart, parseFlowGraph } from '../flows/graph.js'
+import { findGoOnStart } from '../flows/go-on.js'
+import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
+import { findTriggerSource } from '../flows/triggers.js'
+import { refuseWhileImpersonating } from '../middleware/auth.js'
+
+const ID_RE = /^\d{1,9}$/
+const NAME_MAX_LENGTH = 80
+const TICKET_MAX_LENGTH = 200
+const SAMPLE_FIELDS = ['subject', 'customer', 'body']
+const SAMPLE_MAX_LENGTH = 5000
+const FLOW_NOT_FOUND = 'Flow not found.'
+
+function parseFlowInput(body) {
+  const name = typeof body?.name === 'string' ? body.name.trim() : ''
+
+  if (!name || name.length > NAME_MAX_LENGTH) {
+    return { error: `The flow needs a name of up to ${NAME_MAX_LENGTH} characters.` }
+  }
+
+  const graph = parseFlowGraph(body.graph)
+
+  if (graph.error) return graph
+
+  return { value: { name, graph: graph.value } }
+}
+
+function parseEnabled(body) {
+  if (typeof body?.enabled !== 'boolean') return { error: '"enabled" must be true or false.' }
+
+  return { value: body.enabled }
+}
+
+function parseTicketReference(body) {
+  const ticket = ['string', 'number'].includes(typeof body?.ticket) ? String(body.ticket).trim() : ''
+
+  if (ticket.length > TICKET_MAX_LENGTH) return { error: 'That Zendesk ticket reference is too long.' }
+
+  return { value: ticket }
+}
+
+function readSampleField(sample, field) {
+  return typeof sample?.[field] === 'string' ? sample[field].trim() : ''
+}
+
+function parseSample(body) {
+  const sample = Object.fromEntries(SAMPLE_FIELDS.map(field => [field, readSampleField(body?.sample, field)]))
+
+  if (Object.values(sample).some(value => value.length > SAMPLE_MAX_LENGTH)) {
+    return { error: `Each field of the sample can be up to ${SAMPLE_MAX_LENGTH} characters.` }
+  }
+
+  return { value: sample }
+}
+
+async function stopTests(flowId, userId) {
+  await forgetFlowRuns(await stopWaitingFlowTests(flowId, userId))
+}
+
+async function readManualTrigger(source, { userId, ticket, start }) {
+  try {
+    return await source.readManual(userId, ticket, start)
+  } catch (err) {
+    console.error('Failed to read the ticket of a flow run:', err)
+    return null
+  }
+}
+
+async function findFlow(req, { mustRun, testing = false }) {
+  const flow = await getFlow(req.flowId, req.user.id)
+
+  if (!flow) return { refusal: { status: 404, error: FLOW_NOT_FOUND } }
+
+  const problem = mustRun ? findFlowProblem(flow.graph, { testing }) : null
+
+  if (problem) return { refusal: { status: 422, error: problem } }
+
+  return { flow }
+}
+
+async function findFlowToStart(req, { lacks, missing, testing = false }) {
+  const { flow, refusal } = await findFlow(req, { mustRun: true, testing })
+
+  if (refusal) return { refusal }
+
+  const source = findTriggerSource(flow.graph)
+
+  if (lacks(source)) return { refusal: { status: 400, error: missing } }
+
+  return { flow, source }
+}
+
+function parseIdParam(req, res, next, raw) {
+  if (!ID_RE.test(raw)) return res.status(400).json({ error: 'Invalid flow ID.' })
+
+  req.flowId = Number(raw)
+  next()
+}
+
+const router = Router()
+
+router.param('id', parseIdParam)
+
+router.get('/', async (req, res) => {
+  try {
+    const [flows, lastRuns] = await Promise.all([listFlows(req.user.id), listLastFlowRuns(req.user.id)])
+    const lastRunOf = new Map(lastRuns.map(({ flowId, ...run }) => [flowId, run]))
+
+    res.json({ flows: flows.map(flow => ({ ...flow, lastRun: lastRunOf.get(flow.id) ?? null })) })
+  } catch (err) {
+    console.error('Failed to list flows:', err)
+    res.status(500).json({ error: 'Failed to list the flows.' })
+  }
+})
+
+router.get('/:id', async (req, res) => {
+  try {
+    const flow = await getFlow(req.flowId, req.user.id)
+
+    if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    res.json({ flow })
+  } catch (err) {
+    console.error('Failed to load a flow:', err)
+    res.status(500).json({ error: 'Failed to load the flow.' })
+  }
+})
+
+router.post('/', refuseWhileImpersonating, async (req, res) => {
+  const { error, value } = parseFlowInput(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    res.status(201).json({ flow: await createFlow(req.user.id, value) })
+  } catch (err) {
+    console.error('Failed to create a flow:', err)
+    res.status(500).json({ error: 'Failed to create the flow.' })
+  }
+})
+
+router.put('/:id', refuseWhileImpersonating, async (req, res) => {
+  const { error, value } = parseFlowInput(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const isReady = !findFlowProblem(value.graph)
+    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady })
+
+    if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    res.json({ flow })
+  } catch (err) {
+    console.error('Failed to update a flow:', err)
+    res.status(500).json({ error: 'Failed to update the flow.' })
+  }
+})
+
+router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: enabled } = parseEnabled(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { refusal } = await findFlow(req, { mustRun: enabled })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    const updated = await setFlowEnabled(req.flowId, req.user.id, enabled)
+
+    if (!updated) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    res.json({ flow: updated })
+  } catch (err) {
+    console.error('Failed to turn a flow on or off:', err)
+    res.status(500).json({ error: 'Failed to update the flow.' })
+  }
+})
+
+router.get('/:id/runs', async (req, res) => {
+  try {
+    res.json({ runs: await listFlowRuns(req.flowId, req.user.id) })
+  } catch (err) {
+    console.error('Failed to list the runs of a flow:', err)
+    res.status(500).json({ error: 'Failed to list the runs of the flow.' })
+  }
+})
+
+router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: ticket } = parseTicketReference(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { flow, source, refusal } = await findFlowToStart(req, {
+      lacks: source => source.needsTicket && !ticket,
+      missing: 'Say which Zendesk ticket to run the flow on.',
+    })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    const start = flow.graph.blocks.find(isStart)
+    const trigger = await readManualTrigger(source, { userId: req.user.id, ticket, start })
+
+    if (!trigger) return res.status(422).json({ error: source.unreadable })
+
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger })
+
+    res.status(202).json({ run })
+  } catch (err) {
+    console.error('Failed to start a flow run:', err)
+    res.status(500).json({ error: 'Failed to run the flow.' })
+  }
+})
+
+router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res) => {
+  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
+
+  try {
+    const { flow, refusal } = await findFlow(req, { mustRun: true })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    const failed = await getFlowRun(Number(req.params.runId), {
+      flowId: req.flowId,
+      userId: req.user.id,
+      isTest: false,
+    })
+
+    if (!failed) return res.status(404).json({ error: 'Run not found.' })
+
+    const start = findGoOnStart(flow.graph, failed)
+
+    if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
+
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: failed.trigger, start })
+
+    res.status(202).json({ run })
+  } catch (err) {
+    console.error('Failed to go on with a flow run:', err)
+    res.status(500).json({ error: 'Failed to go on with the run.' })
+  }
+})
+
+router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: sample } = parseSample(req.body)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const { flow, source, refusal } = await findFlowToStart(req, {
+      lacks: source => source.needsSample && !Object.values(sample).some(Boolean),
+      missing: 'Write a sample to test the flow with.',
+      testing: true,
+    })
+
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+
+    await stopTests(req.flowId, req.user.id)
+
+    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: source.readSample(sample), isTest: true })
+
+    res.status(202).json({ run })
+  } catch (err) {
+    console.error('Failed to start a flow test:', err)
+    res.status(500).json({ error: 'Failed to test the flow.' })
+  }
+})
+
+router.get('/:id/tests/:runId', async (req, res) => {
+  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid test ID.' })
+
+  try {
+    const run = await getFlowRun(Number(req.params.runId), { flowId: req.flowId, userId: req.user.id, isTest: true })
+
+    if (!run) return res.status(404).json({ error: 'Test not found.' })
+
+    const ask = run.status === FLOW_RUN_WAITING ? await findOpenFlowAsk(run.id) : null
+
+    res.json({ run, ask })
+  } catch (err) {
+    console.error('Failed to read a flow test:', err)
+    res.status(500).json({ error: 'Failed to read the test.' })
+  }
+})
+
+router.delete('/:id/tests', refuseWhileImpersonating, async (req, res) => {
+  try {
+    await stopTests(req.flowId, req.user.id)
+
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('Failed to stop the tests of a flow:', err)
+    res.status(500).json({ error: 'Failed to stop the test.' })
+  }
+})
+
+router.delete('/:id', refuseWhileImpersonating, async (req, res) => {
+  try {
+    const waiting = await listWaitingFlowRunIds(req.flowId, req.user.id)
+    const removed = await deleteFlow(req.flowId, req.user.id)
+
+    if (!removed) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    await forgetFlowRuns(waiting)
+
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('Failed to delete a flow:', err)
+    res.status(500).json({ error: 'Failed to delete the flow.' })
+  }
+})
+
+export default router

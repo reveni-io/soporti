@@ -1,0 +1,19 @@
+.send-back {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.send-back__label {
+  font-weight: 600;
+}
+
+.send-back__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp2);
+}
+
+.send-back__input {
+  flex: 1 1 16rem;
+}

@@ -1,0 +1,50 @@
+import { describe, it, expect, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { useGraphHistory } from './useGraphHistory.js'
+import { toEdge, toNode } from '../../flow-graph.js'
+
+const START = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
+const AGENT = { id: 'b2', type: 'agent', title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
+const LINE = { from: 'b1', port: 'out', to: 'b2', max: null }
+
+function setup(initial) {
+  const setNodes = vi.fn()
+  const setEdges = vi.fn()
+  const hook = renderHook(props => useGraphHistory({ ...props, setNodes, setEdges }), { initialProps: initial })
+
+  return { ...hook, setNodes, setEdges }
+}
+
+describe('useGraphHistory', () => {
+  it('puts the drawing back as it was before the last change', () => {
+    const { result, rerender, setNodes, setEdges } = setup({ nodes: [toNode(START)], edges: [] })
+
+    expect(result.current.canUndo).toBe(false)
+    act(() => result.current.remember())
+    rerender({ nodes: [toNode(START), toNode(AGENT)], edges: [toEdge(LINE)] })
+    act(() => result.current.remember())
+    act(() => result.current.undo())
+
+    expect(setNodes).toHaveBeenLastCalledWith([toNode(START), toNode(AGENT)])
+    expect(setEdges).toHaveBeenLastCalledWith([toEdge(LINE)])
+    expect(result.current.canUndo).toBe(true)
+
+    act(() => result.current.undo())
+    expect(setNodes).toHaveBeenLastCalledWith([toNode(START)])
+    expect(setEdges).toHaveBeenLastCalledWith([])
+    expect(result.current.canUndo).toBe(false)
+
+    act(() => result.current.undo())
+    expect(setNodes).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes several changes of the same kind in a row as one', () => {
+    const { result } = setup({ nodes: [toNode(START)], edges: [] })
+
+    act(() => result.current.remember('change:b1'))
+    act(() => result.current.remember('change:b1'))
+    act(() => result.current.undo())
+
+    expect(result.current.canUndo).toBe(false)
+  })
+})

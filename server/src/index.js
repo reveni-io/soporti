@@ -20,6 +20,8 @@ import statsRouter from './routes/stats.js'
 import shareRouter from './routes/share.js'
 import userRouter from './routes/user.js'
 import skillsRouter from './routes/skills.js'
+import flowsRouter from './routes/flows.js'
+import flowAsksRouter from './routes/flow-asks.js'
 import apiKeysRouter from './routes/api-keys.js'
 import schedulesRoute from './routes/schedules.js'
 import legalRouter from './routes/legal.js'
@@ -40,6 +42,8 @@ import {
 } from './constants.js'
 import { startSlackBot, stopSlackBot } from './slack/bot.js'
 import { startSchedulePoller, stopSchedulePoller } from './schedules/poller.js'
+import { setFlowConversationStore } from './flows/executors.js'
+import { startFlowPoller, stopFlowPoller } from './flows/poller.js'
 import { startNotionIndexSync, stopNotionIndexSync } from './notion/index-sync.js'
 import { startImageRetention, stopImageRetention } from './documents/image-retention.js'
 import { setupReviewWebhook } from './review/index.js'
@@ -77,6 +81,7 @@ app.get(AUTHORIZATION_SERVER_METADATA_PATH, (_req, res) => {
 app.use(requireAuth)
 
 const conversationStore = new ConversationStore()
+setFlowConversationStore(conversationStore)
 
 app.use('/api/auth', authRouter)
 app.use(PASSKEY_BASE_PATH, passkeysRouter)
@@ -94,6 +99,8 @@ app.use('/api/user', userRouter)
 app.use('/api/skills', skillsRouter)
 app.use('/api/api-keys', apiKeysRouter)
 app.use('/api/schedules', schedulesRoute(conversationStore))
+app.use('/api/flows', flowsRouter)
+app.use('/api/flow-asks', flowAsksRouter)
 app.use('/api/legal', legalRouter)
 app.use('/api/bots', botsRoute(conversationStore))
 app.use('/api/videos', videosRouter)
@@ -180,6 +187,13 @@ async function startBackgroundWork() {
   }
 
   startSchedulePoller(conversationStore)
+
+  try {
+    await startFlowPoller()
+  } catch (err) {
+    console.error('Failed to start the flow poller:', err.message)
+  }
+
   startImageRetention()
   startNotionIndexSync()
 }
@@ -187,6 +201,7 @@ async function startBackgroundWork() {
 async function shutdown() {
   stopVideoRunner()
   stopSchedulePoller()
+  stopFlowPoller()
   stopImageRetention()
   stopNotionIndexSync()
   await stopSlackBot()

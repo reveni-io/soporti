@@ -1,0 +1,14 @@
+.run-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.run-now__ticket {
+  width: 14rem;
+}
+
+.run-now__error {
+  flex-basis: 100%;
+}

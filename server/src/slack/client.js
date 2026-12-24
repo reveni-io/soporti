@@ -105,6 +105,14 @@ export async function postDirectMessage(recipient, text) {
   return { channel: posted.channel, ts: posted.ts }
 }
 
+export async function postDirectBlocks(recipient, { text, blocks }) {
+  const body = toMessageBody(text)
+  const channel = await resolveDirectChannel(recipient)
+  const posted = await callSlack('chat.postMessage', { channel, text: body, blocks: JSON.stringify(blocks) })
+
+  return { channel: posted.channel, ts: posted.ts }
+}
+
 export async function postMessage(channel, text) {
   const target = toChannelArgument(channel)
   const body = toMessageBody(text)

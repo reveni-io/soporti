@@ -1,0 +1,289 @@
+import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
+import {
+  getBots,
+  getIntegrations,
+  getShortcutTeams,
+  getUsableGuards,
+  getZendeskViews,
+} from '../../../../services/services.js'
+import { INTEGRATION_PREFIX } from '../../block-catalog.js'
+import './BlockField.css'
+
+const MAX_OUTPUTS = 3
+const OUTPUT_NAME_RE = /[^a-z0-9_]/g
+const TRAILING_SPACE_RE = /\s$/
+const AREA_ROWS = 5
+const FIRST_DAY = 1
+const MONTH_DAY_MAX = 28
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+function ChipGroup({ label, options, isOn, onPick }) {
+  return (
+    <div className="block-field__row" role="group" aria-label={label}>
+      {options.map(option => (
+        <button
+          key={option.value}
+          type="button"
+          className="chip chip--pill block-field__chip"
+          aria-pressed={isOn(option.value)}
+          onClick={() => onPick(option.value)}
+        >
+          {option.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function TextInput({ field, value, onChange }) {
+  return (
+    <input
+      className="input"
+      aria-label={field.label}
+      value={value ?? ''}
+      onChange={event => onChange(event.target.value)}
+    />
+  )
+}
+
+function TimeInput({ field, value, onChange }) {
+  return (
+    <input
+      type="time"
+      className="input"
+      aria-label={field.label}
+      value={value ?? ''}
+      onChange={event => onChange(event.target.value)}
+    />
+  )
+}
+
+function AreaInput({ field, value, data, onChange }) {
+  const text = value ?? ''
+
+  function handleInsert(reference) {
+    const gap = text && !TRAILING_SPACE_RE.test(text) ? ' ' : ''
+
+    onChange(`${text}${gap}${reference}`)
+  }
+
+  return (
+    <>
+      <textarea
+        className="textarea"
+        rows={AREA_ROWS}
+        aria-label={field.label}
+        value={text}
+        onChange={event => onChange(event.target.value)}
+      />
+      {data.length > 0 && (
+        <div className="block-field__row">
+          <span className="block-field__help">Insert</span>
+          {data.map(reference => (
+            <button key={reference} type="button" className="block-field__data" onClick={() => handleInsert(reference)}>
+              {reference}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function PickInput({ field, value, onChange }) {
+  const picked = value ?? field.options[0].value
+
+  return <ChipGroup label={field.label} options={field.options} isOn={option => option === picked} onPick={onChange} />
+}
+
+function RefInput({ field, value, data, onChange }) {
+  if (data.length === 0)
+    return <p className="block-field__help">Join a block before this one to look at what it gives.</p>
+
+  const options = data.map(reference => ({ value: reference, name: reference }))
+
+  return <ChipGroup label={field.label} options={options} isOn={option => option === value} onPick={onChange} />
+}
+
+function DayInput({ field, value, values, onChange }) {
+  const day = value ?? FIRST_DAY
+
+  if (values.repeats === 'weekly') {
+    return (
+      <select
+        className="input"
+        aria-label={field.label}
+        value={day}
+        onChange={event => onChange(Number(event.target.value))}
+      >
+        {WEEKDAYS.map((name, index) => (
+          <option key={name} value={index}>
+            {name}
+          </option>
+        ))}
+      </select>
+    )
+  }
+
+  return (
+    <input
+      type="number"
+      className="input"
+      aria-label={field.label}
+      min={FIRST_DAY}
+      max={MONTH_DAY_MAX}
+      value={day}
+      onChange={event => onChange(Number(event.target.value))}
+    />
+  )
+}
+
+const PICKS = {
+  view: {
+    load: getZendeskViews,
+    noun: 'view',
+    list: config => config.views.map(view => ({ id: String(view.id), title: view.title })),
+  },
+  bot: {
+    load: getBots,
+    noun: 'bot',
+    list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
+  },
+  guard: {
+    load: getUsableGuards,
+    noun: 'guard',
+    list: config => config.guards.map(guard => ({ id: guard.id, title: guard.name })),
+  },
+  team: {
+    load: getShortcutTeams,
+    noun: 'team',
+    list: config => config.teams.map(team => ({ id: team.id, title: team.name })),
+  },
+}
+
+function PickedInput({ field, value, token, onLogout, onChange }) {
+  const pick = PICKS[field.kind]
+  const { config, error } = useAuthedConfig(pick.load, token, onLogout)
+
+  if (error) return <p className="alert alert--error">{error}</p>
+  if (!config) return <p className="block-field__help">Loading your {pick.noun}s…</p>
+
+  const options = pick.list(config)
+
+  function handlePick(event) {
+    onChange(options.find(option => option.id === event.target.value))
+  }
+
+  return (
+    <select className="input" aria-label={field.label} value={value?.id ?? ''} onChange={handlePick}>
+      <option value="" disabled>
+        Pick a {pick.noun}
+      </option>
+      {options.map(option => (
+        <option key={option.id} value={option.id}>
+          {option.title}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function SourcesInput({ field, value, token, onLogout, onChange }) {
+  const { config, error } = useAuthedConfig(getIntegrations, token, onLogout)
+  const picked = value ?? []
+
+  if (error) return <p className="alert alert--error">{error}</p>
+  if (!config) return <p className="block-field__help">Loading your sources…</p>
+
+  const options = config.integrations
+    .filter(integration => integration.selectable)
+    .map(integration => ({ value: `${INTEGRATION_PREFIX}${integration.id}`, name: integration.name }))
+
+  function handleToggle(source) {
+    onChange(picked.includes(source) ? picked.filter(other => other !== source) : [...picked, source])
+  }
+
+  return (
+    <ChipGroup label={field.label} options={options} isOn={source => picked.includes(source)} onPick={handleToggle} />
+  )
+}
+
+function OutputsInput({ value, onChange }) {
+  const names = value ?? []
+
+  function handleRename(index, name) {
+    onChange(names.map((old, at) => (at === index ? name.toLowerCase().replace(OUTPUT_NAME_RE, '_') : old)))
+  }
+
+  return (
+    <div className="block-field__outputs">
+      {names.map((name, index) => (
+        <div key={index} className="block-field__output">
+          <input
+            className="input block-field__name"
+            aria-label="Field name"
+            value={name}
+            onChange={event => handleRename(index, event.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            aria-label={`Remove ${name}`}
+            onClick={() => onChange(names.filter((_, at) => at !== index))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="chip chip--pill block-field__add"
+        disabled={names.length >= MAX_OUTPUTS}
+        onClick={() => onChange([...names, `field_${names.length + 1}`])}
+      >
+        Add field
+      </button>
+    </div>
+  )
+}
+
+const FIELD_INPUTS = {
+  text: TextInput,
+  time: TimeInput,
+  area: AreaInput,
+  pick: PickInput,
+  ref: RefInput,
+  day: DayInput,
+  view: PickedInput,
+  bot: PickedInput,
+  team: PickedInput,
+  guard: PickedInput,
+  sources: SourcesInput,
+  outputs: OutputsInput,
+}
+
+export default function BlockField({ field, values, data, token, onLogout, onChange }) {
+  const FieldInput = FIELD_INPUTS[field.kind]
+
+  if (field.shown && !field.shown(values)) return null
+
+  function handleChange(value) {
+    onChange({ ...values, [field.key]: value })
+  }
+
+  return (
+    <div className="block-field">
+      <span className="block-field__label">{field.label}</span>
+      <FieldInput
+        field={field}
+        value={values[field.key]}
+        values={values}
+        data={data}
+        token={token}
+        onLogout={onLogout}
+        onChange={handleChange}
+      />
+      {field.help && <p className="block-field__help">{field.help}</p>}
+    </div>
+  )
+}

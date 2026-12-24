@@ -6,7 +6,7 @@ vi.mock('./settings.js', () => ({ getSlackBotToken }))
 const mockFetch = vi.fn()
 global.fetch = mockFetch
 
-const { callSlack, postDirectMessage, postMessage } = await import('./client.js')
+const { callSlack, postDirectBlocks, postDirectMessage, postMessage } = await import('./client.js')
 
 function slackResponse(data, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => data }
@@ -220,5 +220,18 @@ describe('callSlack', () => {
 
     await expect(callSlack('auth.test', {})).rejects.toThrow('Slack is not configured.')
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('postDirectBlocks', () => {
+  it('posts the blocks with the text as what Slack shows in notifications', async () => {
+    const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: 'Send it?' } }]
+    mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
+
+    const result = await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })
+
+    expect(result).toEqual({ channel: 'D0123ABCD', ts: '1730000000.000400' })
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(sentParams(0)).toEqual({ channel: 'U0123ABCD', text: 'Send it?', blocks: JSON.stringify(blocks) })
   })
 })

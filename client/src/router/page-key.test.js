@@ -25,6 +25,13 @@ describe('pageKey', () => {
     expect(pageKey('/analytics/0b9c7f5e-6a1d-4c2b-9e8f-3a4b5c6d7e8f')).toBe('analytics')
   })
 
+  it('keeps the list of flows and each flow on the same page', () => {
+    expect(pageKey('/flows')).toBe('flows')
+    expect(pageKey('/flows/3')).toBe('flows')
+    expect(pageKey('/flows/3/runs')).toBe('flows')
+    expect(pageKey('/flows/asks/5')).toBe('flows')
+  })
+
   it('keeps every admin section on the same page', () => {
     expect(pageKey('/admin')).toBe('admin')
     expect(pageKey('/admin/llm')).toBe('admin')

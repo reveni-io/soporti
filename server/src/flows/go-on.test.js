@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest'
+import { findGoOnStart } from './go-on.js'
+
+const GRAPH = {
+  blocks: [
+    { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
+    { id: 'b', type: 'agent', ref: 'draft', values: {} },
+    { id: 'q', type: 'approval', ref: 'yes', values: { text: '@draft.reply' } },
+    { id: 's', type: 'slack_message', ref: 'slack', values: {} },
+  ],
+  lines: [],
+}
+const STEPS = [
+  { blockId: 'a', port: 'out', values: { id: '7' } },
+  { blockId: 'b', port: 'out', values: { reply: 'Hi', tone: 'warm' } },
+  { blockId: 'q', port: 'yes', values: { text: 'Hello there' } },
+  { blockId: 's', error: 'not_in_channel' },
+]
+
+describe('findGoOnStart', () => {
+  it('starts at the block that failed with what the blocks before it gave, edits included', () => {
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps: STEPS })).toEqual({
+      blockId: 's',
+      steps: STEPS.slice(0, -1),
+      outputs: {
+        ticket: { id: '7' },
+        draft: { reply: 'Hello there', tone: 'warm' },
+        yes: { text: 'Hello there' },
+      },
+    })
+  })
+
+  it('finds nothing to go on from unless a block failed and is still in the flow', () => {
+    expect(findGoOnStart(GRAPH, { status: 'stopped', steps: STEPS })).toBeNull()
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps: null })).toBeNull()
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps: [{ blockId: 'gone', error: 'x' }] })).toBeNull()
+  })
+
+  it('skips steps of blocks that are gone and approvals whose field was never given', () => {
+    const steps = [{ blockId: 'gone', values: {} }, { blockId: 'q', port: 'no', values: { text: 'No' } }, STEPS[3]]
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps }).outputs).toEqual({ yes: { text: 'No' } })
+  })
+})

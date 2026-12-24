@@ -1,0 +1,47 @@
+.flow-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--sp8);
+  height: var(--sp8);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.flow-tile--start {
+  color: var(--green-bright);
+  background-color: var(--green-deep);
+}
+
+.flow-tile--think {
+  background-color: var(--bg-accent-subtle);
+}
+
+.flow-tile--decide {
+  background-color: var(--bg-subtle);
+}
+
+.flow-tile--pause {
+  color: var(--warning-text);
+  background-color: var(--warning-bg);
+}
+
+.flow-tile--do {
+  background-color: var(--bg-app);
+}
+
+.flow-text,
+.flow-values {
+  margin: 0;
+  padding: var(--sp3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flow-values {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}

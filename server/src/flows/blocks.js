@@ -1,0 +1,311 @@
+import { isSourceList } from '../agent/sources.js'
+import {
+  EMAIL_RE,
+  FLOW_ASK_WAITS,
+  FLOW_WAIT_TIMES,
+  MAX_SOURCES,
+  SCHEDULE_FREQUENCIES,
+  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_WEEKLY,
+} from '../constants.js'
+import { isGuardId } from '../jev/documents.js'
+import { isValidTimezone } from '../schedules/next-run.js'
+
+export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
+
+const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
+const NUMERIC_ID_RE = /^\d{1,20}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const LAST_WEEKDAY = 6
+const DEFAULT_DAY = 1
+const LONG_TEXT_MAX_LENGTH = 4000
+const SHORT_TEXT_MAX_LENGTH = 200
+const MAX_OUTPUTS = 3
+const ZENDESK_MODES = ['ticket', 'message']
+const GMAIL_MODES = ['thread', 'message']
+const GMAIL_ACTIONS = ['draft', 'send']
+const SHORTCUT_ACTIONS = ['bug', 'feature', 'comment']
+const SHORTCUT_COMMENT = 'comment'
+const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
+
+function parseText(maxLength) {
+  return value => {
+    if (value === undefined || value === null) return { value: '' }
+    if (typeof value !== 'string') return { error: 'must be text' }
+    if (value.length > maxLength) return { error: `is too long (max ${maxLength} characters)` }
+
+    return { value }
+  }
+}
+
+function parseChoice(options) {
+  return value => {
+    if (value === undefined || value === null) return { value: options[0] }
+    if (!options.includes(value)) return { error: `must be one of: ${options.join(', ')}` }
+
+    return { value }
+  }
+}
+
+function parseReference(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !FIELD_REFERENCE_RE.test(value)) return { error: 'must look like @block.field' }
+
+  return { value }
+}
+
+function parseSources(value) {
+  if (value === undefined || value === null) return { value: [] }
+  if (!isSourceList(value)) return { error: `must be a list of up to ${MAX_SOURCES} sources` }
+
+  return { value }
+}
+
+function parseOutputs(value) {
+  if (value === undefined || value === null) return { value: [] }
+  if (!Array.isArray(value) || value.length > MAX_OUTPUTS) {
+    return { error: `must be a list of up to ${MAX_OUTPUTS} names` }
+  }
+  if (!value.every(name => typeof name === 'string' && FLOW_NAME_RE.test(name))) {
+    return { error: 'must use lowercase letters, digits and underscores, starting with a letter' }
+  }
+  if (new Set(value).size !== value.length) return { error: 'cannot repeat a name' }
+
+  return { value }
+}
+
+function parseWho(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !EMAIL_RE.test(value.trim())) return { error: 'must be an email address' }
+
+  return { value: value.trim().toLowerCase() }
+}
+
+function pauseFields(textLabel) {
+  return {
+    who: { label: 'Who answers', parse: parseWho },
+    text: { label: textLabel, parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    wait: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_ASK_WAITS)) },
+  }
+}
+
+function isNumericId(id) {
+  return NUMERIC_ID_RE.test(id)
+}
+
+function isUuid(id) {
+  return UUID_RE.test(id)
+}
+
+function parsePicked(what, isId = isNumericId) {
+  return value => {
+    if (value === undefined || value === null) return { value: null }
+
+    const id = String(value.id ?? '')
+
+    if (!isId(id)) return { error: `needs the id of ${what}` }
+
+    const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
+
+    return { value: { id, title } }
+  }
+}
+
+function parseTime(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (typeof value !== 'string' || !TIME_RE.test(value)) return { error: 'must be a time like 09:00' }
+
+  return { value }
+}
+
+function parseDay(value) {
+  if (value === undefined || value === null) return { value: DEFAULT_DAY }
+  if (!Number.isInteger(value) || value < 0 || value > SCHEDULE_MONTH_DAY_MAX) {
+    return { error: `must be a number from 0 to ${SCHEDULE_MONTH_DAY_MAX}` }
+  }
+
+  return { value }
+}
+
+function parseTimezone(value) {
+  if (value === undefined || value === null || value === '') return { value: '' }
+  if (!isValidTimezone(value)) return { error: 'must be a time zone like Europe/Madrid' }
+
+  return { value }
+}
+
+function checkScheduleDay({ repeats, day }) {
+  if (repeats === SCHEDULE_WEEKLY && day > LAST_WEEKDAY) return 'must be a day of the week, from 0 (Sunday) to 6'
+  if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
+
+  return null
+}
+
+const FLOW_BLOCKS = {
+  zendesk_tickets: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
+    },
+  },
+  gmail_emails: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
+    },
+  },
+  schedule: {
+    kind: 'start',
+    ports: ['out'],
+    fields: {
+      repeats: { label: 'Repeats', parse: parseChoice(SCHEDULE_FREQUENCIES) },
+      day: { label: 'Day', parse: parseDay, check: checkScheduleDay },
+      at: { label: 'At', parse: parseTime, required: true },
+      timezone: { label: 'Time zone', parse: parseTimezone, required: true },
+    },
+  },
+  agent: {
+    kind: 'think',
+    ports: ['out'],
+    fields: {
+      prompt: { label: 'What it has to do', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+      sources: { label: 'Can read', parse: parseSources },
+      outputs: { label: 'Gives back', parse: parseOutputs, required: true },
+    },
+  },
+  bot: {
+    kind: 'think',
+    ports: ['out'],
+    fields: {
+      bot: { label: 'Bot', parse: parsePicked('one of your bots'), required: true },
+      prompt: { label: 'Request', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  condition: {
+    kind: 'decide',
+    ports: ['yes', 'no'],
+    fields: {
+      field: { label: 'Look at', parse: parseReference, required: true },
+      operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
+      value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
+    },
+  },
+  guard: {
+    kind: 'decide',
+    ports: ['pass', 'warn'],
+    fields: {
+      guard: { label: 'Guard', parse: parsePicked('a guard', isGuardId), required: true },
+      text: { label: 'Text to check', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  approval: {
+    kind: 'pause',
+    ports: ['yes', 'no'],
+    fields: pauseFields('What they see'),
+  },
+  question: {
+    kind: 'pause',
+    ports: ['out'],
+    fields: pauseFields('Question'),
+  },
+  wait: {
+    kind: 'pause',
+    ports: ['out'],
+    fields: {
+      time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
+    },
+  },
+  slack_message: {
+    kind: 'do',
+    ports: ['out'],
+    fields: {
+      channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      text: { label: 'Message', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  zendesk_note: {
+    kind: 'do',
+    ports: ['out'],
+    startsWith: { type: 'zendesk_tickets', name: 'Zendesk tickets' },
+    fields: {
+      text: { label: 'Note', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  shortcut_story: {
+    kind: 'do',
+    ports: ['out'],
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
+      team: {
+        label: 'Team',
+        parse: parsePicked('a Shortcut team', isUuid),
+        required: values => values.how !== SHORTCUT_COMMENT,
+      },
+      story: {
+        label: 'Story',
+        parse: parseText(SHORT_TEXT_MAX_LENGTH),
+        required: values => values.how === SHORTCUT_COMMENT,
+      },
+      text: { label: 'Text', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  gmail_reply: {
+    kind: 'do',
+    ports: ['out'],
+    startsWith: { type: 'gmail_emails', name: 'New emails' },
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
+      text: { label: 'Email', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+}
+
+function isEmpty(value) {
+  return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+}
+
+function isRequired(field, values) {
+  return typeof field.required === 'function' ? field.required(values) : Boolean(field.required)
+}
+
+export function findBlock(type) {
+  return Object.hasOwn(FLOW_BLOCKS, type) ? FLOW_BLOCKS[type] : null
+}
+
+export function parseBlockValues(block, values) {
+  const definition = findBlock(block.type)
+  const parsed = {}
+
+  for (const [key, field] of Object.entries(definition.fields)) {
+    const result = field.parse(values?.[key])
+
+    if (result.error) return { error: `"${field.label}" in "${block.title}" ${result.error}.` }
+
+    parsed[key] = result.value
+  }
+
+  for (const field of Object.values(definition.fields)) {
+    const problem = field.check?.(parsed)
+
+    if (problem) return { error: `"${field.label}" in "${block.title}" ${problem}.` }
+  }
+
+  return { value: parsed }
+}
+
+export function findMissingValue(block) {
+  const definition = findBlock(block.type)
+  const missing = Object.entries(definition.fields).find(([key, field]) => {
+    return isRequired(field, block.values) && isEmpty(block.values[key])
+  })
+
+  if (!missing) return null
+
+  return `Fill in "${missing[1].label}" in "${block.title}".`
+}

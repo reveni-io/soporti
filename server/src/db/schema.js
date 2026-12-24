@@ -151,6 +151,82 @@ export const scheduleShares = pgTable(
   ]
 )
 
+export const flows = pgTable(
+  'flows',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    graph: jsonb('graph').notNull(),
+    triggerCheckedAt: timestamp('trigger_checked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [index('flows_user_idx').on(table.userId)]
+)
+
+export const flowRuns = pgTable(
+  'flow_runs',
+  {
+    id: serial('id').primaryKey(),
+    flowId: integer('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    status: text('status').notNull(),
+    trigger: jsonb('trigger').notNull(),
+    isTest: boolean('is_test').notNull().default(false),
+    steps: jsonb('steps'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  table => [index('flow_runs_flow_idx').on(table.flowId, table.startedAt)]
+)
+
+export const flowAsks = pgTable(
+  'flow_asks',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id')
+      .notNull()
+      .references(() => flowRuns.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    interruptId: text('interrupt_id').notNull(),
+    blockId: text('block_id').notNull(),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    text: text('text').notNull(),
+    isEditable: boolean('is_editable').notNull().default(false),
+    answer: jsonb('answer'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    resumedAt: timestamp('resumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('flow_asks_run_interrupt_idx').on(table.runId, table.interruptId),
+    index('flow_asks_user_idx').on(table.userId, table.answeredAt),
+  ]
+)
+
+export const flowItems = pgTable(
+  'flow_items',
+  {
+    id: serial('id').primaryKey(),
+    flowId: integer('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    itemKey: text('item_key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('flow_items_flow_key_idx').on(table.flowId, table.itemKey)]
+)
+
 export const conversations = pgTable(
   'conversations',
   {

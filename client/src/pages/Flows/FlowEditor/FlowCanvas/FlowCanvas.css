@@ -1,0 +1,25 @@
+.flow-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.flow-canvas__empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--text-secondary);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.flow-canvas__add {
+  position: absolute;
+  top: var(--sp4);
+  left: var(--sp4);
+  z-index: 5;
+}
+
+.flow-line--back path {
+  stroke-dasharray: 6 6;
+}

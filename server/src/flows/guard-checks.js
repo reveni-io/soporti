@@ -1,0 +1,50 @@
+import { checkContent } from '../guards/check.js'
+import { listUsableGuards } from '../guards/registry.js'
+
+const GUARD_TYPE = 'guard'
+const PASS_PORT = 'pass'
+const DEFAULT_REQUEST = 'Check this text before it goes out.'
+
+function describeWarnings(result) {
+  if (!result.review) return `It could not check it: ${result.reason}.`
+
+  return result.review.rows
+    .filter(row => row.flagged || row.unsure)
+    .map(row => `${row.question}: ${row.answer ?? 'no answer'}`)
+    .join('\n')
+}
+
+export async function checkWithGuard(block, run) {
+  const text = run.fill(block.values.text)
+  const picked = block.values.guard
+  const guard = (await listUsableGuards()).find(candidate => candidate.id === picked.id)
+
+  if (!guard) {
+    throw new Error(
+      `The ${picked.title} guard cannot check anything: it is gone, it has no questions, or Jev is not set up.`
+    )
+  }
+
+  const result = await checkContent(guard, { request: run.trigger.body?.trim() || DEFAULT_REQUEST, content: text })
+  const passes = Boolean(result.review) && result.warnings === 0
+
+  return { values: { warnings: describeWarnings(result) }, port: passes ? PASS_PORT : 'warn', got: text }
+}
+
+export function summarizeGuardChecks(graph, steps) {
+  const guards = new Map(graph.blocks.filter(block => block.type === GUARD_TYPE).map(block => [block.id, block]))
+  const checks = (steps ?? []).filter(step => guards.has(step.blockId) && step.port)
+  const last = checks.at(-1)
+
+  if (!last) return null
+
+  const tries = checks.filter(step => step.blockId === last.blockId)
+  const warned = tries.findLast(step => step.port !== PASS_PORT)
+
+  return {
+    name: guards.get(last.blockId).values.guard?.title ?? '',
+    passed: last.port === PASS_PORT,
+    tries: tries.length,
+    warnings: warned?.values.warnings ?? '',
+  }
+}

@@ -1,0 +1,82 @@
+import { and, eq } from 'drizzle-orm'
+import { getDb } from './index.js'
+import { flows } from './schema.js'
+
+const flowColumns = {
+  id: flows.id,
+  name: flows.name,
+  enabled: flows.enabled,
+  graph: flows.graph,
+  updatedAt: flows.updatedAt,
+}
+
+function ownedFlow(id, userId) {
+  return and(eq(flows.id, id), eq(flows.userId, userId))
+}
+
+export async function listFlows(userId) {
+  return getDb().select(flowColumns).from(flows).where(eq(flows.userId, userId)).orderBy(flows.name, flows.id)
+}
+
+export async function getFlow(id, userId) {
+  const [row] = await getDb().select(flowColumns).from(flows).where(ownedFlow(id, userId)).limit(1)
+
+  return row ?? null
+}
+
+export async function createFlow(userId, { name, graph }) {
+  const [row] = await getDb().insert(flows).values({ userId, name, graph }).returning(flowColumns)
+
+  return row
+}
+
+export async function updateFlow(id, userId, { name, graph, isReady }) {
+  const changes = isReady ? { name, graph } : { name, graph, enabled: false }
+
+  const [row] = await getDb()
+    .update(flows)
+    .set({ ...changes, updatedAt: new Date() })
+    .where(ownedFlow(id, userId))
+    .returning(flowColumns)
+
+  return row ?? null
+}
+
+export async function setFlowEnabled(id, userId, enabled) {
+  const now = new Date()
+  const [row] = await getDb()
+    .update(flows)
+    .set({ enabled, triggerCheckedAt: enabled ? now : null, updatedAt: now })
+    .where(ownedFlow(id, userId))
+    .returning(flowColumns)
+
+  return row ?? null
+}
+
+export async function deleteFlow(id, userId) {
+  const [row] = await getDb().delete(flows).where(ownedFlow(id, userId)).returning({ id: flows.id })
+
+  return Boolean(row)
+}
+
+export async function listEnabledFlows() {
+  return getDb()
+    .select({ id: flows.id, userId: flows.userId, graph: flows.graph, triggerCheckedAt: flows.triggerCheckedAt })
+    .from(flows)
+    .where(eq(flows.enabled, true))
+    .orderBy(flows.id)
+}
+
+export async function setFlowCheckedAt(id, checkedAt) {
+  await getDb().update(flows).set({ triggerCheckedAt: checkedAt }).where(eq(flows.id, id))
+}
+
+export async function findFlowToRun(id) {
+  const [row] = await getDb()
+    .select({ ...flowColumns, userId: flows.userId })
+    .from(flows)
+    .where(eq(flows.id, id))
+    .limit(1)
+
+  return row ?? null
+}

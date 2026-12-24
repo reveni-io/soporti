@@ -49,6 +49,7 @@ vi.mock('./db/users.js', () => ({
   countAdmins: vi.fn().mockResolvedValue(1),
 }))
 
+vi.mock('./flows/poller.js', () => ({ startFlowPoller: vi.fn().mockResolvedValue(undefined), stopFlowPoller: vi.fn() }))
 vi.mock('./video/storyboard.js', () => {
   return { recoverInterruptedDrafts: vi.fn().mockResolvedValue(0) }
 })
@@ -231,6 +232,12 @@ describe('index.js app setup', () => {
       const { startVideoRunner } = await import('./video/runner.js')
 
       await vi.waitFor(() => expect(startVideoRunner).toHaveBeenCalledTimes(1))
+    })
+
+    it('starts the flow poller, which fails the runs a restart interrupted', async () => {
+      const { startFlowPoller } = await import('./flows/poller.js')
+
+      await vi.waitFor(() => expect(startFlowPoller).toHaveBeenCalledTimes(1))
     })
 
     it('fails the chart generations a restart interrupted', async () => {

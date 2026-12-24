@@ -1,0 +1,204 @@
+import { REPEATS } from '../block-catalog.js'
+
+const WAIT_OPTIONS = [
+  { value: 'day', name: '1 day' },
+  { value: 'hour', name: '1 hour' },
+  { value: 'none', name: 'No limit' },
+]
+export const WAIT_TIMES = [
+  { value: 'ten_minutes', name: '10 minutes' },
+  { value: 'hour', name: '1 hour' },
+  { value: 'day', name: '1 day' },
+  { value: 'week', name: '1 week' },
+]
+const MODE_OPTIONS = [
+  { value: 'ticket', name: 'Once per ticket' },
+  { value: 'message', name: 'Each time the customer writes' },
+]
+const GMAIL_MODE_OPTIONS = [
+  { value: 'thread', name: 'Once per conversation' },
+  { value: 'message', name: 'Each new email' },
+]
+const GMAIL_ACTION_OPTIONS = [
+  { value: 'draft', name: 'Save a draft' },
+  { value: 'send', name: 'Send it' },
+]
+const OPERATOR_OPTIONS = [
+  { value: 'is', name: 'is' },
+  { value: 'is_not', name: 'is not' },
+  { value: 'contains', name: 'contains' },
+]
+const SHORTCUT_OPTIONS = [
+  { value: 'bug', name: 'New bug' },
+  { value: 'feature', name: 'New feature' },
+  { value: 'comment', name: 'Comment on a story' },
+]
+const DAY_REPEATS = new Set(['weekly', 'monthly'])
+const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
+const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
+const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
+const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
+
+function pauseFields(textLabel, lateHelp) {
+  return [
+    { key: 'who', label: 'Who answers', kind: 'text', help: WHO_HELP },
+    { key: 'text', label: textLabel, kind: 'area' },
+    { key: 'wait', label: 'Wait for', kind: 'pick', options: WAIT_OPTIONS, help: lateHelp },
+  ]
+}
+
+const BLOCK_FIELDS = {
+  zendesk_tickets: [
+    { key: 'view', label: 'View', kind: 'view' },
+    {
+      key: 'mode',
+      label: 'Run the flow',
+      kind: 'pick',
+      options: MODE_OPTIONS,
+      help: 'Once per ticket: later replies in that ticket don’t start it again.',
+    },
+  ],
+  gmail_emails: [
+    {
+      key: 'query',
+      label: 'Gmail search',
+      kind: 'text',
+      help: 'Like label:legal. Every 5 minutes Soporti looks in your Gmail for new emails that match.',
+    },
+    {
+      key: 'mode',
+      label: 'Run the flow',
+      kind: 'pick',
+      options: GMAIL_MODE_OPTIONS,
+      help: 'Once per conversation: later emails in it don’t start the flow again.',
+    },
+  ],
+  schedule: [
+    { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS },
+    { key: 'day', label: 'Day', kind: 'day', shown: values => DAY_REPEATS.has(values.repeats) },
+    { key: 'at', label: 'At', kind: 'time' },
+    { key: 'timezone', label: 'Time zone', kind: 'text', help: 'Like Europe/Madrid.' },
+  ],
+  agent: [
+    { key: 'prompt', label: 'What it has to do', kind: 'area' },
+    { key: 'sources', label: 'Can read', kind: 'sources', help: 'Leave it empty and it can read every source.' },
+    { key: 'outputs', label: 'Gives back', kind: 'outputs', help: 'The blocks after this one can use these fields.' },
+  ],
+  bot: [
+    { key: 'bot', label: 'Bot', kind: 'bot', help: 'Its answer lands in its chat too, like any request.' },
+    { key: 'prompt', label: 'Request', kind: 'area' },
+  ],
+  condition: [
+    { key: 'field', label: 'Look at', kind: 'ref' },
+    { key: 'operator', label: 'Check', kind: 'pick', options: OPERATOR_OPTIONS },
+    { key: 'value', label: 'Value', kind: 'text', help: 'Compares text. It never calls a model.' },
+  ],
+  guard: [
+    { key: 'guard', label: 'Guard', kind: 'guard', help: 'The guards an admin set up in Jev.' },
+    {
+      key: 'text',
+      label: 'Text to check',
+      kind: 'area',
+      help: 'Warns goes where it should not go out yet, like back to the agent that wrote it.',
+    },
+  ],
+  approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
+  question: pauseFields('Question', 'With no answer in time, the run stops and tells you.'),
+  wait: [
+    {
+      key: 'time',
+      label: 'Wait for',
+      kind: 'pick',
+      options: WAIT_TIMES,
+      help: 'The run waits here, then goes on. Soporti checks every 5 minutes, so it can go on a few minutes later.',
+    },
+  ],
+  slack_message: [
+    { key: 'channel', label: 'Channel', kind: 'text', help: 'The Soporti bot has to be in the channel.' },
+    { key: 'text', label: 'Message', kind: 'area' },
+  ],
+  zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
+  shortcut_story: [
+    { key: 'how', label: 'What to do', kind: 'pick', options: SHORTCUT_OPTIONS },
+    { key: 'team', label: 'Team', kind: 'team', shown: values => values.how !== 'comment' },
+    {
+      key: 'story',
+      label: 'Story',
+      kind: 'text',
+      help: 'Its number or link, or a field like @triage.story.',
+      shown: values => values.how === 'comment',
+    },
+    {
+      key: 'text',
+      label: 'Text',
+      kind: 'area',
+      help: 'For a new story, the first line is its title and the rest its description.',
+    },
+  ],
+  gmail_reply: [
+    {
+      key: 'how',
+      label: 'What to do',
+      kind: 'pick',
+      options: GMAIL_ACTION_OPTIONS,
+      help: 'It answers the email that started the flow, from your Gmail.',
+    },
+    { key: 'text', label: 'Email', kind: 'area' },
+  ],
+}
+
+const GIVES = {
+  zendesk_tickets: () => TICKET_FIELDS,
+  gmail_emails: () => EMAIL_FIELDS,
+  schedule: () => ['at', 'since'],
+  agent: values => values.outputs ?? [],
+  bot: () => ['answer'],
+  condition: () => [],
+  guard: () => ['warnings'],
+  approval: () => ['text'],
+  question: () => ['answer'],
+  wait: () => [],
+  slack_message: () => ['link'],
+  zendesk_note: () => ['link'],
+  shortcut_story: () => ['id', 'link'],
+  gmail_reply: () => ['link'],
+}
+
+const INITIAL_VALUES = {
+  wait: () => ({ time: 'day' }),
+  schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+}
+
+export function fieldsOf(type) {
+  return BLOCK_FIELDS[type]
+}
+
+export function initialValues(type) {
+  return INITIAL_VALUES[type]?.() ?? {}
+}
+
+function reachedFrom(lines, id) {
+  const found = new Set()
+  let edge = [id]
+
+  while (edge.length > 0) {
+    const incoming = lines.filter(line => !line.max && edge.includes(line.to) && !found.has(line.from))
+
+    edge = [...new Set(incoming.map(line => line.from))]
+    edge.forEach(from => found.add(from))
+  }
+
+  return found
+}
+
+export function dataFor(block, graph) {
+  const earlier = reachedFrom(graph.lines, block.id)
+  const loopsIn = graph.lines.filter(line => line.max && (line.to === block.id || earlier.has(line.to)))
+
+  loopsIn.forEach(line => [line.from, ...reachedFrom(graph.lines, line.from)].forEach(id => earlier.add(id)))
+  earlier.delete(block.id)
+
+  return graph.blocks
+    .filter(other => earlier.has(other.id))
+    .flatMap(other => GIVES[other.type](other.values ?? {}).map(field => `@${other.ref}.${field}`))
+}

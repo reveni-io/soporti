@@ -1,0 +1,90 @@
+import { useId, useState } from 'react'
+import { formatWhen } from '../block-catalog.js'
+import { useAnswerAsk } from '../hooks/useAnswerAsk/useAnswerAsk.js'
+import './AnswerForm.css'
+
+const AREA_ROWS = 8
+const APPROVAL = 'approval'
+const LATE = { approval: 'it counts as a No', question: 'the run stops and tells you' }
+const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
+
+export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
+  const isApproval = ask.kind === APPROVAL
+  const canWrite = !isApproval || ask.isEditable
+  const [text, setText] = useState(isApproval ? ask.text : '')
+  const { answer: send, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })
+  const textId = useId()
+
+  function handleAnswer(answer) {
+    send(ask.id, canWrite ? { ...answer, text } : answer)
+  }
+
+  return (
+    <div className="answer-form">
+      {canWrite && (
+        <label className="answer-form__label" htmlFor={textId}>
+          {isApproval ? 'What goes on. You can change it.' : 'Your answer'}
+        </label>
+      )}
+      {canWrite && (
+        <textarea
+          id={textId}
+          className="textarea"
+          rows={AREA_ROWS}
+          value={text}
+          onChange={event => setText(event.target.value)}
+        />
+      )}
+      {!isApproval && <p className="answer-form__muted">{QUESTION_HELP}</p>}
+      {!canWrite && <p className="flow-text">{ask.text}</p>}
+      <div className="answer-form__actions">
+        {isApproval && (
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={isSending}
+            onClick={() => handleAnswer({ answer: 'yes' })}
+          >
+            Yes, go on
+          </button>
+        )}
+        {isApproval && (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={isSending}
+            onClick={() => handleAnswer({ answer: 'no' })}
+          >
+            No
+          </button>
+        )}
+        {!isApproval && (
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={isSending || !text.trim()}
+            onClick={() => handleAnswer({})}
+          >
+            Answer and go on
+          </button>
+        )}
+        {!isApproval && (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={isSending}
+            onClick={() => handleAnswer({ stop: true })}
+          >
+            Stop here
+          </button>
+        )}
+      </div>
+      {ask.expiresAt && (
+        <p className="answer-form__muted">
+          With no answer by {formatWhen(ask.expiresAt)}, {LATE[ask.kind]}.
+        </p>
+      )}
+      {error && <p className="alert alert--error">{error}</p>}
+    </div>
+  )
+}

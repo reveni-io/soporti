@@ -1,0 +1,352 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import FlowEditor from './FlowEditor.jsx'
+
+vi.mock('@xyflow/react', async importOriginal => ({
+  ...(await importOriginal()),
+  ReactFlow: ({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) => (
+    <div>
+      {nodes.map(node => (
+        <button
+          key={`move-${node.id}`}
+          type="button"
+          onClick={() =>
+            onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
+          }
+        >
+          Move {node.data.block.title}
+        </button>
+      ))}
+      {edges.map(edge => (
+        <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
+          Delete line {edge.id}
+        </button>
+      ))}
+      {nodes.map(node => (
+        <button
+          key={node.id}
+          type="button"
+          onClick={() =>
+            onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
+          }
+        >
+          {node.data.block.title}
+        </button>
+      ))}
+      <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
+        Draw a line
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
+        }
+      >
+        Drop a line
+      </button>
+    </div>
+  ),
+}))
+
+const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function mockApi(routes) {
+  global.fetch = vi.fn().mockImplementation((url, options = {}) => {
+    const path = new URL(url, 'http://localhost').pathname
+    const response = routes[`${options.method ?? 'GET'} ${path}`]
+    return Promise.resolve(typeof response === 'function' ? response(options) : (response ?? respond({}, 404)))
+  })
+}
+
+function callsTo(method) {
+  return global.fetch.mock.calls.filter(([, options]) => options?.method === method)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('FlowEditor', () => {
+  it('shows the flow and saves a new name on its own', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const name = await screen.findByRole('textbox', { name: 'Flow name' })
+    await userEvent.type(name, ' to Slack')
+
+    expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
+    expect(JSON.parse(callsTo('PUT').at(-1)[1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: FLOW.graph })
+  })
+
+  it('turns the flow on, and says why it cannot be turned on', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'PATCH /api/flows/3': respond({ flow: { ...FLOW, enabled: true } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
+
+    expect(await screen.findByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
+    expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
+
+    mockApi({ 'PATCH /api/flows/3': respond({ error: 'Add a block that starts the flow.' }, 422) })
+    await userEvent.click(screen.getByRole('switch', { name: 'On' }))
+    expect(await screen.findByText('Add a block that starts the flow.')).toBeInTheDocument()
+  })
+
+  it('logs out when the session is gone while turning it on', async () => {
+    const onLogout = vi.fn()
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'PATCH /api/flows/3': respond({}, 401) })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={onLogout} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+
+  it('says when the flow cannot be loaded', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ error: 'Flow not found.' }, 404) })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
+  })
+
+  it('saves the blocks added and the lines drawn', async () => {
+    const blocks = [
+      { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
+      { id: 'b', type: 'agent', title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks, lines: [] } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Draw a line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
+    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+
+    expect(screen.getByRole('textbox', { name: 'Block name' })).toHaveValue('Slack message')
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph).toEqual({
+      blocks: [
+        ...blocks,
+        { id: 'b2', type: 'slack_message', title: 'Slack message', ref: 'slack', x: 608, y: 200, values: {} },
+      ],
+      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+    })
+  })
+
+  it('saves what the inspector changes in the picked block and its lines', async () => {
+    const blocks = [
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['reply'] } },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', x: 0, y: 0, values: {} },
+      { id: 'e', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 0, y: 0, values: {} },
+    ]
+    const lines = [
+      { from: 'b', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'spent', to: 'e', max: null },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks, lines } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Does it hold?' }))
+    await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
+    await userEvent.click(screen.getByRole('button', { name: '5 times' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Write the reply' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tell the team' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
+
+    await waitFor(() => expect(callsTo('PUT').length).toBeGreaterThan(0))
+    expect(JSON.parse(callsTo('PUT').at(-1)[1].body).graph).toEqual({
+      blocks: [blocks[0], { ...blocks[1], values: { field: '@draft.reply' } }],
+      lines: [lines[0]],
+    })
+  })
+
+  it('deletes the flow once confirmed and goes back to the list', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'DELETE /api/flows/3': respond({ ok: true }) })
+
+    render(
+      <MemoryRouter initialEntries={['/flows/3']}>
+        <Routes>
+          <Route path="/flows/:flowId" element={<FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows" element={<p>The list</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect(await screen.findByText('The list')).toBeInTheDocument()
+    expect(callsTo('DELETE')).toHaveLength(1)
+    expect(callsTo('DELETE')[0][0]).toMatch(/\/api\/flows\/3$/)
+  })
+
+  it('says why the flow could not be deleted', async () => {
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'DELETE /api/flows/3': respond({ error: 'Failed.' }, 500) })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect(await screen.findByText('Failed.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeEnabled()
+  })
+
+  it('tests the flow on a sample ticket and shows what each block gave', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    const steps = [
+      { blockId: 'a', port: 'out', values: { subject: 'My order arrived damaged' } },
+      { blockId: 'b', port: 'out', values: { reply: 'Sorry about the mug.' } },
+    ]
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'POST /api/flows/3/tests': respond({ run: { id: 11, status: 'running', steps: null } }),
+      'GET /api/flows/3/tests/11': respond({ run: { id: 11, status: 'done', steps }, ask: null }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
+    await screen.findByText('The test reached the end. Pick a block to see what it gave.', {}, { timeout: 4000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
+
+    expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')
+    expect(JSON.parse(callsTo('POST')[0][1].body).sample.subject).toBe('My order arrived damaged')
+  })
+
+  it('undoes the last change to the drawing', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    expect(undo).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
+    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+    expect(screen.getByRole('button', { name: 'Zendesk tickets' })).toBeInTheDocument()
+
+    await userEvent.click(undo)
+
+    expect(screen.queryByRole('button', { name: 'Zendesk tickets' })).toBeNull()
+    expect(undo).toBeDisabled()
+  })
+
+  it('undoes moving a block and deleting a line', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Triage' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Delete line/ }))
+    expect(screen.queryByRole('button', { name: /^Delete line/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: /^Delete line/ })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('adds what comes next from a dropped line, or links a block already there', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: { ...FLOW, graph: { blocks: [start, agent], lines: [] } } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowEditor flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Drop a line' }))
+    expect(screen.queryByRole('region', { name: 'Starts' })).toBeNull()
+    await userEvent.click(within(screen.getByRole('region', { name: 'Already in this flow' })).getByRole('button'))
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
+
+    await userEvent.click(screen.getByRole('button', { name: 'New tickets' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Connect to another block' }))
+    expect(screen.queryByRole('region', { name: 'Already in this flow' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+
+    expect(screen.queryByRole('dialog', { name: 'What comes next?' })).toBeNull()
+    await waitFor(() => expect(callsTo('PUT')).toHaveLength(2))
+    expect(JSON.parse(callsTo('PUT')[1][1].body).graph).toMatchObject({
+      blocks: [start, agent, { id: 'b2', type: 'slack_message', x: 328, y: 200 }],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'a', port: 'out', to: 'b2', max: null },
+      ],
+    })
+  })
+})

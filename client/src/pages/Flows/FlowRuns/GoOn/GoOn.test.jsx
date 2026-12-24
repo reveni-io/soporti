@@ -1,0 +1,49 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import GoOn from './GoOn.jsx'
+
+const FLOW = { id: 3, graph: { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }] } }
+const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+describe('GoOn', () => {
+  it('starts a run from the block that failed', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+    const onStarted = vi.fn()
+
+    render(<GoOn flow={FLOW} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />)
+    expect(screen.getByRole('group', { name: 'It failed here' })).toHaveTextContent(
+      '“Slack message” failed. Slack said not_in_channel.'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+
+    expect(onStarted).toHaveBeenCalledTimes(1)
+    expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs\/9\/go-on$/)
+    expect(global.fetch.mock.calls[0][1].method).toBe('POST')
+  })
+
+  it('says why it could not go on, and logs out on 401', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(respond({ error: 'Only a run that failed at a block can go on from it.' }, 409))
+    const onLogout = vi.fn()
+
+    const { rerender } = render(<GoOn flow={FLOW} run={FAILED} token="tok" onLogout={onLogout} onStarted={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    expect(await screen.findByText('Only a run that failed at a block can go on from it.')).toBeInTheDocument()
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Expired.' }, 401))
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    expect(onLogout).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <GoOn flow={FLOW} run={{ ...FAILED, status: 'done' }} token="tok" onLogout={onLogout} onStarted={vi.fn()} />
+    )
+    expect(screen.queryByRole('group', { name: 'It failed here' })).toBeNull()
+  })
+})

@@ -1,0 +1,139 @@
+import { describe, it, expect } from 'vitest'
+import { findMissingValue, parseBlockValues } from './blocks.js'
+
+const AGENT = { type: 'agent', title: 'Triage' }
+const CONDITION = { type: 'condition', title: 'Is it urgent?' }
+const TICKETS = { type: 'zendesk_tickets', title: 'New tickets' }
+
+describe('parseBlockValues', () => {
+  it('fills the fields left out with empty values and the first option', () => {
+    expect(parseBlockValues(AGENT, undefined)).toEqual({ value: { prompt: '', sources: [], outputs: [] } })
+    expect(parseBlockValues(CONDITION, {})).toEqual({ value: { field: '', operator: 'is', value: '' } })
+    expect(parseBlockValues(TICKETS, {})).toEqual({ value: { view: null, mode: 'ticket' } })
+  })
+
+  it('keeps valid values and drops keys the block does not have', () => {
+    const values = { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'], extra: 1 }
+
+    expect(parseBlockValues(AGENT, values)).toEqual({
+      value: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+    })
+  })
+
+  it('keeps the id and the trimmed title of a Zendesk view', () => {
+    const result = parseBlockValues(TICKETS, { view: { id: 360001, title: '  Support inbox ' }, mode: 'message' })
+
+    expect(result).toEqual({ value: { view: { id: '360001', title: 'Support inbox' }, mode: 'message' } })
+  })
+
+  it('keeps a reference to a field of another block', () => {
+    const result = parseBlockValues(CONDITION, { field: '@triage.urgency', operator: 'is_not', value: 'high' })
+
+    expect(result).toEqual({ value: { field: '@triage.urgency', operator: 'is_not', value: 'high' } })
+  })
+
+  it.each([
+    [AGENT, { prompt: 42 }, '"What it has to do" in "Triage" must be text.'],
+    [AGENT, { prompt: 'x'.repeat(4001) }, '"What it has to do" in "Triage" is too long (max 4000 characters).'],
+    [AGENT, { sources: 'zendesk' }, '"Can read" in "Triage" must be a list of up to'],
+    [AGENT, { outputs: ['a', 'b', 'c', 'd'] }, '"Gives back" in "Triage" must be a list of up to 3 names.'],
+    [AGENT, { outputs: ['Summary'] }, '"Gives back" in "Triage" must use lowercase letters'],
+    [AGENT, { outputs: ['summary', 'summary'] }, '"Gives back" in "Triage" cannot repeat a name.'],
+    [CONDITION, { field: 'triage.urgency' }, '"Look at" in "Is it urgent?" must look like @block.field.'],
+    [CONDITION, { operator: 'equals' }, '"Check" in "Is it urgent?" must be one of: is, is_not, contains.'],
+    [TICKETS, { view: { id: 'inbox' } }, '"View" in "New tickets" needs the id of a Zendesk view.'],
+  ])('rejects an invalid value (%#)', (block, values, message) => {
+    expect(parseBlockValues(block, values).error).toContain(message)
+  })
+})
+
+describe('parseBlockValues on a schedule', () => {
+  const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
+
+  it('keeps a valid time, day and time zone', () => {
+    const values = { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' }
+
+    expect(parseBlockValues(SCHEDULE, values)).toEqual({ value: values })
+  })
+
+  it('fills the fields left out', () => {
+    expect(parseBlockValues(SCHEDULE, {})).toEqual({ value: { repeats: 'hourly', day: 1, at: '', timezone: '' } })
+  })
+
+  it.each([
+    [{ at: '9:00' }, '"At" in "Every Friday" must be a time like 09:00.'],
+    [{ day: 29 }, '"Day" in "Every Friday" must be a number from 0 to 28.'],
+    [{ timezone: 'Mars/Olympus' }, '"Time zone" in "Every Friday" must be a time zone like Europe/Madrid.'],
+    [{ repeats: 'weekly', day: 7 }, '"Day" in "Every Friday" must be a day of the week, from 0 (Sunday) to 6.'],
+    [{ repeats: 'monthly', day: 0 }, '"Day" in "Every Friday" must be a day of the month, from 1 to 28.'],
+  ])('rejects an invalid value (%#)', (values, message) => {
+    expect(parseBlockValues(SCHEDULE, values).error).toBe(message)
+  })
+})
+
+describe('parseBlockValues on a block that asks someone', () => {
+  const APPROVAL = { type: 'approval', title: 'You say yes' }
+
+  it('keeps the email of who answers in lowercase and waits a day unless told otherwise', () => {
+    expect(parseBlockValues(APPROVAL, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
+      value: { who: 'lead@example.com', text: '@draft.reply', wait: 'day' },
+    })
+  })
+
+  it('waits a day unless told how long, and only the times it offers', () => {
+    const block = { type: 'wait', title: 'Wait a bit' }
+
+    expect(parseBlockValues(block, {})).toEqual({ value: { time: 'day' } })
+    expect(parseBlockValues(block, { time: 'week' })).toEqual({ value: { time: 'week' } })
+    expect(parseBlockValues(block, { time: 'year' }).error).toBe(
+      '"Wait for" in "Wait a bit" must be one of: day, ten_minutes, hour, week.'
+    )
+  })
+
+  it('rejects who answers when it is not an email', () => {
+    expect(parseBlockValues(APPROVAL, { who: 'the lead' }).error).toBe(
+      '"Who answers" in "You say yes" must be an email address.'
+    )
+  })
+})
+
+describe('findMissingValue', () => {
+  it('names the first required field left empty', () => {
+    const block = { ...AGENT, values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }
+
+    expect(findMissingValue(block)).toBe('Fill in "Gives back" in "Triage".')
+  })
+
+  it('asks for the team of a new story, and for the story of a comment', () => {
+    const story = { type: 'shortcut_story', title: 'File it' }
+    const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
+
+    expect(findMissingValue({ ...story, values: { how: 'bug', team: null, story: '', text: 'Broken' } })).toBe(
+      'Fill in "Team" in "File it".'
+    )
+    expect(findMissingValue({ ...story, values: { how: 'comment', team: null, story: '', text: 'More' } })).toBe(
+      'Fill in "Story" in "File it".'
+    )
+    expect(findMissingValue({ ...story, values: { how: 'feature', team, story: '', text: 'Idea' } })).toBeNull()
+    expect(parseBlockValues(story, { team: { id: '12' } })).toEqual({
+      error: '"Team" in "File it" needs the id of a Shortcut team.',
+    })
+  })
+
+  it('only takes a guard that exists as the guard of a Guard block', () => {
+    const guard = { type: 'guard', title: 'Legal check' }
+
+    expect(parseBlockValues(guard, { guard: { id: 'legal', title: 'Legal' } })).toEqual({
+      value: { guard: { id: 'legal', title: 'Legal' }, text: '' },
+    })
+    expect(parseBlockValues(guard, { guard: { id: 'other' } })).toEqual({
+      error: '"Guard" in "Legal check" needs the id of a guard.',
+    })
+  })
+
+  it('returns null when every required field has a value', () => {
+    const block = { ...CONDITION, values: { field: '@triage.urgency', operator: 'is', value: '' } }
+
+    expect(findMissingValue(block)).toBeNull()
+  })
+})

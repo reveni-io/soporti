@@ -95,13 +95,14 @@ describe('Landing', () => {
     expect(screen.getAllByText(/signs up with an email that already exists/i).length).toBeGreaterThan(0)
   })
 
-  it('presents the answers, the deliverables, the integrations, the automations, MCP and security', () => {
+  it('presents the answers, the deliverables, the integrations, the automations, flows, MCP and security', () => {
     render(<Landing />)
 
     expect(screen.getByRole('heading', { level: 2, name: /charts, tables, diagrams and code/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /when the answer is a deliverable/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /plugged into the tools/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /it keeps working/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /follows them every time/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /your other agents can ask soporti/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /zero blast radius/i })).toBeInTheDocument()
   })

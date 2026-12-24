@@ -1,0 +1,202 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import FlowList from './FlowList.jsx'
+
+const FLOW = {
+  id: 3,
+  name: 'Urgent tickets to Slack',
+  enabled: true,
+  graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+}
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function mockApi(routes) {
+  global.fetch = vi.fn().mockImplementation((url, options = {}) => {
+    const path = new URL(url, 'http://localhost').pathname
+    const all = { 'GET /api/flow-asks': respond({ asks: [] }), ...routes }
+    return Promise.resolve(all[`${options.method ?? 'GET'} ${path}`] ?? respond({}, 404))
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('FlowList', () => {
+  it('lists the flows with what starts them and whether they are on', async () => {
+    mockApi({
+      'GET /api/flows': respond({ flows: [FLOW, { ...FLOW, id: 4, name: 'Release notes', enabled: false }] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('heading', { name: 'Flows' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', '/flows/3')
+    expect(screen.getAllByText('Zendesk, Support inbox')).toHaveLength(2)
+    expect(screen.getByText('On')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
+  })
+
+  it('says when each flow last ran and where to see it', async () => {
+    const startedAt = '2026-12-21T09:00:00.000Z'
+    const graph = { blocks: [...FLOW.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
+    mockApi({
+      'GET /api/flows': respond({
+        flows: [
+          { ...FLOW, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
+          {
+            ...FLOW,
+            id: 4,
+            name: 'Legal',
+            lastRun: { id: 12, status: 'waiting', startedAt, askId: 8, askKind: 'approval' },
+          },
+          { ...FLOW, id: 5, name: 'Release notes', lastRun: null },
+        ],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Failed at “Slack message”' })).toHaveAttribute(
+      'href',
+      '/flows/3/runs'
+    )
+    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', '/flows/asks/8')
+    expect(screen.getByText('Not run yet')).toBeInTheDocument()
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getAllByText('On')).toHaveLength(2)
+  })
+
+  it('links to what the flows are waiting for, and says when it cannot be loaded', async () => {
+    const createdAt = '2026-12-18T17:20:00.000Z'
+    mockApi({
+      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flow-asks': respond({
+        asks: [
+          { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
+          { id: 6, kind: 'question', title: 'Ask the team', text: 'Do we refund?', flowName: 'Refunds', createdAt },
+        ],
+      }),
+    })
+    const { unmount } = render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(screen.getByRole('region', { name: 'Waiting for you' })).toHaveTextContent('Refunds, ')
+    unmount()
+
+    mockApi({ 'GET /api/flows': respond({ flows: [] }), 'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500) })
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Failed asks.')).toBeInTheDocument()
+  })
+
+  it('says when there are no flows yet, and when they cannot be loaded', async () => {
+    mockApi({ 'GET /api/flows': respond({ flows: [] }) })
+    const { unmount } = render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
+    unmount()
+
+    mockApi({ 'GET /api/flows': respond({ error: 'Failed to load your flows.' }, 500) })
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Failed to load your flows.')).toBeInTheDocument()
+  })
+
+  it('creates a flow and opens it', async () => {
+    mockApi({
+      'GET /api/flows': respond({ flows: [] }),
+      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows']}>
+        <Routes>
+          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+
+    expect(await screen.findByText('Editor open')).toBeInTheDocument()
+    const created = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')
+    expect(JSON.parse(created[1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
+  })
+
+  it('creates a flow from a template, drawn and ready to fill in', async () => {
+    mockApi({
+      'GET /api/flows': respond({ flows: [] }),
+      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows']}>
+        <Routes>
+          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
+    expect(templates.getAllByRole('button')).toHaveLength(6)
+    await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
+
+    expect(await screen.findByText('Editor open')).toBeInTheDocument()
+    const created = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')[1].body)
+    expect(created.name).toBe('Triage and tell the team')
+    expect(created.graph.blocks.map(block => block.type)).toEqual([
+      'zendesk_tickets',
+      'agent',
+      'condition',
+      'slack_message',
+      'zendesk_note',
+    ])
+    expect(created.graph.lines).toContainEqual({ from: 'b3', port: 'yes', to: 'b4', max: null })
+  })
+
+  it('says why a flow could not be created, and logs out when the session is gone', async () => {
+    const onLogout = vi.fn()
+    mockApi({ 'GET /api/flows': respond({ flows: [] }), 'POST /api/flows': respond({ error: 'Failed.' }, 500) })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={onLogout} />
+      </MemoryRouter>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+    expect(await screen.findByText('Failed.')).toBeInTheDocument()
+
+    mockApi({ 'POST /api/flows': respond({ error: 'Unauthorized' }, 401) })
+    await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})

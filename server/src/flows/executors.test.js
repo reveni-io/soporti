@@ -1,0 +1,329 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../schedules/unattended-run.js', () => ({
+  loadCustomInstructions: vi.fn(),
+  runUnattended: vi.fn(),
+}))
+vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
+vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), sendEmail: vi.fn() }))
+vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ addComment: vi.fn(), createStory: vi.fn(), getMyMember: vi.fn() }))
+vi.mock('../shortcut/settings.js', () => ({ areShortcutWritesEnabled: vi.fn() }))
+vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
+vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
+vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
+
+const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
+const { postMessage } = await import('../slack/client.js')
+const { postInternalNote } = await import('../zendesk/client.js')
+const { createDraft, sendEmail } = await import('../gmail/client.js')
+const { askBot } = await import('../bots/bot-requests.js')
+const { addComment, createStory, getMyMember } = await import('../shortcut/client.js')
+const { areShortcutWritesEnabled } = await import('../shortcut/settings.js')
+const { findUserByEmail } = await import('../db/users.js')
+const { interrupt } = await import('@langchain/langgraph')
+const { createExecutor, setFlowConversationStore } = await import('./executors.js')
+
+const TRIGGER = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
+const TRIAGE = { id: 't', type: 'agent', ref: 'triage', title: 'Triage', values: {} }
+const RUN = { userId: 7, trigger: TRIGGER, graph: { blocks: [{ id: 'a', ref: 'ticket' }, TRIAGE], lines: [] } }
+const OUTPUTS = { ticket: TRIGGER, triage: { urgency: ' High ', summary: 'Two items missing.' } }
+
+function condition(operator, value) {
+  return { type: 'condition', title: 'Is it urgent?', values: { field: '@triage.urgency', operator, value } }
+}
+
+describe('createExecutor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('starts the flow with the item that triggered it', async () => {
+    const execute = createExecutor(RUN)
+
+    expect(await execute({ type: 'zendesk_tickets', values: {} }, {})).toEqual({ values: TRIGGER, port: 'out' })
+  })
+
+  it('runs a read-only agent on the filled prompt and gives back the fields it asks for', async () => {
+    loadCustomInstructions.mockResolvedValue('Be brief.')
+    runUnattended.mockResolvedValue({ result: { finalOutput: { urgency: 'high', summary: 'Two items missing.' } } })
+    const block = {
+      type: 'agent',
+      values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+    }
+
+    const result = await createExecutor(RUN)(block, OUTPUTS)
+
+    expect(result).toEqual({
+      values: { urgency: 'high', summary: 'Two items missing.' },
+      port: 'out',
+      got: 'Read Two items are missing.',
+    })
+    expect(runUnattended).toHaveBeenCalledTimes(1)
+    const [task] = runUnattended.mock.calls[0]
+    expect(task).toMatchObject({
+      sources: ['zendesk'],
+      profile: 'support',
+      userId: 7,
+      customInstructions: 'Be brief.',
+      input: 'Read Two items are missing.',
+      question: 'Read Two items are missing.',
+    })
+    expect(task.readOnlyOutputType.parse({ urgency: 'high', summary: 'x' })).toEqual({ urgency: 'high', summary: 'x' })
+
+    await createExecutor(RUN)({ ...block, ref: 'triage' }, { ...OUTPUTS, _notes: { triage: 'Shorter, please.' } })
+    expect(runUnattended.mock.calls[1][0].input).toBe(
+      'Read Two items are missing.\n\nA person read what you wrote last time and sent it back with this note: Shorter, please.'
+    )
+  })
+
+  it.each([
+    ['is', 'high', 'yes'],
+    ['is', 'low', 'no'],
+    ['is_not', 'low', 'yes'],
+    ['contains', 'HIG', 'yes'],
+  ])('compares the field without caring about case or spaces (%s %s)', async (operator, value, port) => {
+    const result = await createExecutor(RUN)(condition(operator, value), OUTPUTS)
+
+    expect(result).toEqual({ values: {}, port })
+  })
+
+  it('posts the filled message in the Slack channel', async () => {
+    postMessage.mockResolvedValue({ channel: 'C1', ts: '1.2', permalink: 'https://slack.com/archives/C1/p12' })
+    const block = { type: 'slack_message', values: { channel: '#support-urgent', text: '@triage.summary' } }
+
+    const result = await createExecutor(RUN)(block, OUTPUTS)
+
+    expect(result).toEqual({ values: { link: 'https://slack.com/archives/C1/p12' }, port: 'out' })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledWith('#support-urgent', 'Two items missing.')
+  })
+
+  it('leaves the filled note in the ticket that started the flow', async () => {
+    postInternalNote.mockResolvedValue({ ticketId: 48213, url: 'https://x.zendesk.com/agent/tickets/48213' })
+    const block = { type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }
+
+    const result = await createExecutor(RUN)(block, OUTPUTS)
+
+    expect(result).toEqual({ values: { link: 'https://x.zendesk.com/agent/tickets/48213' }, port: 'out' })
+    expect(postInternalNote).toHaveBeenCalledTimes(1)
+    expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
+  })
+
+  it('hands the filled request to one of your bots, and only shows it in a test', async () => {
+    const store = { resolveBot: vi.fn() }
+    setFlowConversationStore(store)
+    askBot.mockResolvedValue({ answer: 'Filed as a bug.' })
+    const block = { type: 'bot', values: { bot: { id: '4', title: 'Ops' }, prompt: 'Look at @triage.summary' } }
+
+    const asked = await createExecutor(RUN)(block, OUTPUTS)
+    const tested = await createExecutor({ ...RUN, isTest: true })(block, OUTPUTS)
+
+    expect(asked).toEqual({ values: { answer: 'Filed as a bug.' }, port: 'out', got: 'Look at Two items missing.' })
+    expect(askBot).toHaveBeenCalledTimes(1)
+    expect(askBot).toHaveBeenCalledWith(
+      { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.' },
+      store
+    )
+    expect(tested.values.answer).toBe('A test does not ask the bot. Its answer goes here when the flow runs for real.')
+  })
+
+  describe('writing in Shortcut', () => {
+    const TEAM = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
+
+    beforeEach(() => {
+      areShortcutWritesEnabled.mockResolvedValue(true)
+      getMyMember.mockResolvedValue({ member: { id: 'member-7', name: 'Ana' } })
+    })
+
+    it('files a story with the first line as its title, in the name of the owner of the flow', async () => {
+      createStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
+      const block = {
+        type: 'shortcut_story',
+        values: { how: 'bug', team: TEAM, text: 'Missing items\n@triage.summary' },
+      }
+
+      const result = await createExecutor(RUN)(block, OUTPUTS)
+
+      expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812' }, port: 'out' })
+      expect(createStory).toHaveBeenCalledTimes(1)
+      expect(createStory).toHaveBeenCalledWith({
+        name: 'Missing items',
+        description: 'Two items missing.',
+        storyType: 'bug',
+        teamId: TEAM.id,
+        requestedById: 'member-7',
+      })
+      expect(getMyMember).toHaveBeenCalledWith(7)
+    })
+
+    it('comments on the story it is given, by number or link', async () => {
+      addComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
+      const block = {
+        type: 'shortcut_story',
+        values: { how: 'comment', story: 'https://app.shortcut.com/x/story/812/missing', text: '@triage.summary' },
+      }
+
+      const result = await createExecutor(RUN)(block, OUTPUTS)
+
+      expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812#c1' }, port: 'out' })
+      expect(addComment).toHaveBeenCalledTimes(1)
+      expect(addComment).toHaveBeenCalledWith({ storyId: 812, text: 'Two items missing.', authorId: 'member-7' })
+    })
+
+    it('fails with why when the story is not one, or writing in Shortcut is off', async () => {
+      const block = { type: 'shortcut_story', values: { how: 'comment', story: 'the big one', text: 'More' } }
+
+      await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('"the big one" is not a Shortcut story')
+      areShortcutWritesEnabled.mockResolvedValue(false)
+      await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Writing in Shortcut is off.')
+      expect(addComment).not.toHaveBeenCalled()
+    })
+  })
+
+  it('answers the email that started the flow with a draft, or sends the answer', async () => {
+    const run = { ...RUN, trigger: { id: 't1', from: 'Alex', body: 'Delete my data.' } }
+    createDraft.mockResolvedValue({ url: 'https://mail.google.com/mail/#drafts/d1' })
+    sendEmail.mockResolvedValue({ url: 'https://mail.google.com/mail/#all/t1' })
+    const draft = { type: 'gmail_reply', values: { how: 'draft', text: 'Hello, @triage.summary' } }
+
+    const drafted = await createExecutor(run)(draft, OUTPUTS)
+    const sent = await createExecutor(run)({ ...draft, values: { ...draft.values, how: 'send' } }, OUTPUTS)
+
+    expect(drafted).toEqual({ values: { link: 'https://mail.google.com/mail/#drafts/d1' }, port: 'out' })
+    expect(sent).toEqual({ values: { link: 'https://mail.google.com/mail/#all/t1' }, port: 'out' })
+    const reply = { threadId: 't1', body: 'Hello, Two items missing.', replyAll: false }
+    expect(createDraft).toHaveBeenCalledTimes(1)
+    expect(createDraft).toHaveBeenCalledWith(7, reply)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+    expect(sendEmail).toHaveBeenCalledWith(7, reply)
+  })
+
+  it('shows what it would send in a test, without sending it', async () => {
+    const execute = createExecutor({ ...RUN, isTest: true })
+
+    const slack = await execute(
+      { type: 'slack_message', values: { channel: 'C1', text: 'New: @triage.summary' } },
+      OUTPUTS
+    )
+    const note = await execute({ type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }, OUTPUTS)
+
+    expect(slack).toEqual({ values: { text: 'New: Two items missing.' }, port: 'out' })
+    expect(note).toEqual({ values: { text: 'Triage: Two items missing.' }, port: 'out' })
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(postInternalNote).not.toHaveBeenCalled()
+  })
+
+  it('pauses a Wait block until its time is up, and goes straight on in a test', async () => {
+    const wait = { id: 'w', type: 'wait', title: 'Wait a bit', values: { time: 'hour' } }
+    interrupt.mockReturnValue({ late: true, waited: 3_600_000 })
+
+    expect(await createExecutor(RUN)(wait, OUTPUTS)).toEqual({ values: {}, port: 'out', waited: 3_600_000 })
+    expect(interrupt).toHaveBeenCalledTimes(1)
+    expect(interrupt).toHaveBeenCalledWith({ blockId: 'w', userId: 7, text: '', isEditable: false })
+
+    expect(await createExecutor({ ...RUN, isTest: true })(wait, OUTPUTS)).toEqual({ values: {}, port: 'out' })
+    expect(interrupt).toHaveBeenCalledTimes(1)
+  })
+
+  describe('asking someone', () => {
+    function ask(type, values) {
+      return { id: 'q', type, title: 'You say yes', values: { who: '', wait: 'day', ...values } }
+    }
+
+    it('asks whoever runs a test, not who the block names', async () => {
+      interrupt.mockReturnValue({ port: 'yes' })
+
+      await createExecutor({ ...RUN, isTest: true })(ask('approval', { who: 'lead@example.com', text: 'Go?' }), OUTPUTS)
+
+      expect(findUserByEmail).not.toHaveBeenCalled()
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Go?', isEditable: false })
+    })
+
+    it('lets the owner edit the field the approval shows and passes the edit on', async () => {
+      interrupt.mockReturnValue({ port: 'yes', text: 'Two items are missing, sorry.', waited: 120_000 })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Two items missing.', isEditable: true })
+      expect(result).toEqual({
+        values: { text: 'Two items are missing, sorry.' },
+        port: 'yes',
+        updates: { triage: { urgency: ' High ', summary: 'Two items are missing, sorry.' } },
+        waited: 120_000,
+      })
+    })
+
+    it('asks someone else for a yes on text they cannot change', async () => {
+      findUserByEmail.mockResolvedValue({ id: 9 })
+      interrupt.mockReturnValue({ port: 'no' })
+
+      const result = await createExecutor(RUN)(
+        ask('approval', { who: 'lead@example.com', text: 'Refund @ticket.customer?' }),
+        OUTPUTS
+      )
+
+      expect(findUserByEmail).toHaveBeenCalledWith('lead@example.com')
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 9, text: 'Refund Marta?', isEditable: false })
+      expect(result).toEqual({ values: { text: 'Refund Marta?' }, port: 'no', updates: {} })
+    })
+
+    it('takes no answer in time as a no', async () => {
+      interrupt.mockReturnValue({ late: true })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+
+      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no' })
+    })
+
+    it('fails when nobody in Soporti has the email of who answers', async () => {
+      findUserByEmail.mockResolvedValue(null)
+
+      await expect(
+        createExecutor(RUN)(ask('question', { who: 'gone@example.com', text: 'Why?' }), OUTPUTS)
+      ).rejects.toThrow('Nobody in Soporti signs in with gone@example.com.')
+      expect(interrupt).not.toHaveBeenCalled()
+    })
+
+    it('gives back the answer to a question, or stops when it comes too late', async () => {
+      const block = ask('question', { text: 'Do we refund @ticket.customer?' })
+      interrupt.mockReturnValueOnce({ text: 'Yes, in full.', waited: 60_000 }).mockReturnValueOnce({ late: true })
+
+      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({
+        values: { answer: 'Yes, in full.' },
+        port: 'out',
+        waited: 60_000,
+      })
+      expect(await createExecutor(RUN)(block, OUTPUTS)).toEqual({
+        values: {},
+        stop: '"You say yes" got no answer in time.',
+      })
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Do we refund Marta?', isEditable: true })
+    })
+
+    it('stops when whoever answers a question stops the run', async () => {
+      interrupt.mockReturnValue({ stop: true })
+
+      expect(await createExecutor(RUN)(ask('question', { text: 'Why?' }), OUTPUTS)).toEqual({
+        values: {},
+        stop: 'You stopped the run at "You say yes".',
+      })
+    })
+
+    it('sends a draft back to the agent that wrote it, with the note for its next try', async () => {
+      const approval = ask('approval', { text: '@triage.summary' })
+      const graph = { ...RUN.graph, blocks: [...RUN.graph.blocks, approval] }
+      interrupt.mockReturnValue({ port: 'again', note: 'Shorter.' })
+
+      expect(await createExecutor({ ...RUN, graph })(approval, OUTPUTS)).toEqual({
+        values: { text: 'Two items missing.', note: 'Shorter.' },
+        goTo: 't',
+        updates: { _notes: { triage: 'Shorter.' } },
+      })
+      expect(await createExecutor(RUN)(approval, OUTPUTS)).toEqual({
+        values: { text: 'Two items missing.' },
+        stop: 'The agent that wrote "You say yes" is no longer in the flow.',
+      })
+    })
+  })
+})

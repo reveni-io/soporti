@@ -375,6 +375,14 @@ export function getZendeskViews(token) {
   return request('/api/user/zendesk/views', { token, errorMessage: 'Failed to load the Zendesk views' })
 }
 
+export function getUsableGuards(token) {
+  return request('/api/user/guards', { token, errorMessage: 'Failed to load the guards' })
+}
+
+export function getShortcutTeams(token) {
+  return request('/api/user/shortcut/teams', { token, errorMessage: 'Failed to load the Shortcut teams' })
+}
+
 export function saveZendeskWrites(token, enabled) {
   return request('/api/user/zendesk/writes', {
     method: 'PUT',
@@ -1627,4 +1635,88 @@ export function deletePushSubscription(token, endpoint) {
 
 export function sendTestPush(token) {
   return request('/api/push/test', { method: 'POST', token, errorMessage: 'Failed to send the test notification' })
+}
+
+export function listFlows(token) {
+  return request('/api/flows', { token, errorMessage: 'Failed to load your flows' })
+}
+
+export function createFlow(token, flow) {
+  return request('/api/flows', { method: 'POST', token, body: flow, errorMessage: 'Failed to create the flow' })
+}
+
+export function getFlow(token, id) {
+  return request(`/api/flows/${id}`, { token, errorMessage: 'Failed to load the flow' })
+}
+
+export function updateFlow(token, id, flow) {
+  return request(`/api/flows/${id}`, { method: 'PUT', token, body: flow, errorMessage: 'Failed to save the flow' })
+}
+
+export function deleteFlow(token, id) {
+  return request(`/api/flows/${id}`, { method: 'DELETE', token, errorMessage: 'Failed to delete the flow' })
+}
+
+export function setFlowEnabled(token, id, enabled) {
+  return request(`/api/flows/${id}`, {
+    method: 'PATCH',
+    token,
+    body: { enabled },
+    errorMessage: 'Failed to turn the flow on or off',
+  })
+}
+
+export function listFlowRuns(token, id) {
+  return request(`/api/flows/${id}/runs`, { token, errorMessage: 'Failed to load the runs of the flow' })
+}
+
+export function goOnFlowRun(token, flowId, runId) {
+  return request(`/api/flows/${flowId}/runs/${runId}/go-on`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to go on with the run',
+  })
+}
+
+export function runFlow(token, id, ticket) {
+  return request(`/api/flows/${id}/runs`, {
+    token,
+    method: 'POST',
+    body: { ticket },
+    errorMessage: 'Failed to run the flow',
+  })
+}
+
+export function testFlow(token, id, sample) {
+  return request(`/api/flows/${id}/tests`, {
+    token,
+    method: 'POST',
+    body: { sample },
+    errorMessage: 'Failed to test the flow',
+  })
+}
+
+export function getFlowTest(token, id, runId) {
+  return request(`/api/flows/${id}/tests/${runId}`, { token, errorMessage: 'Failed to load the test' })
+}
+
+export function stopFlowTest(token, id) {
+  return request(`/api/flows/${id}/tests`, { token, method: 'DELETE', errorMessage: 'Failed to stop the test' })
+}
+
+export function listFlowAsks(token) {
+  return request('/api/flow-asks', { token, errorMessage: 'Failed to load what your flows ask you' })
+}
+
+export function getFlowAsk(token, id) {
+  return request(`/api/flow-asks/${id}`, { token, errorMessage: 'Failed to load the question' })
+}
+
+export function answerFlowAsk(token, id, answer) {
+  return request(`/api/flow-asks/${id}/answer`, {
+    token,
+    method: 'POST',
+    body: answer,
+    errorMessage: 'Failed to send your answer',
+  })
 }

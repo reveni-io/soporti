@@ -1,0 +1,111 @@
+import { describe, it, expect } from 'vitest'
+import { formatWhen } from '../block-catalog.js'
+import {
+  describeNotReached,
+  describeRunning,
+  describeStep,
+  describeTime,
+  formatValues,
+  runStatus,
+  runTitle,
+} from './run-summary.js'
+
+const AT = '2026-12-18T09:00:00.000Z'
+
+describe('runTitle', () => {
+  it('names a run after its ticket, its schedule or its number', () => {
+    expect(runTitle({ id: 1, trigger: { subject: 'My order arrived broken' } })).toBe('My order arrived broken')
+    expect(runTitle({ id: 2, trigger: { at: AT, since: '' } })).toBe(`Scheduled for ${formatWhen(AT)}`)
+    expect(runTitle({ id: 3, trigger: {} })).toBe('Run 3')
+  })
+})
+
+describe('runStatus', () => {
+  it('says how a run went, with why it stopped', () => {
+    expect(runStatus({ status: 'done', error: null })).toEqual({ label: 'Done', tone: 'good' })
+    expect(runStatus({ status: 'failed', error: 'Slack said not_in_channel.' })).toEqual({
+      label: 'Failed: Slack said not_in_channel.',
+      tone: 'bad',
+    })
+    expect(runStatus({ status: 'waiting', error: null })).toEqual({ label: 'Waiting', tone: 'live' })
+  })
+})
+
+describe('formatValues', () => {
+  it('lists what a block gave, one field a line', () => {
+    expect(formatValues({ urgency: 'high', tags: ['a'] })).toBe('urgency: high\ntags: ["a"]')
+    expect(formatValues({})).toBe('Nothing')
+    expect(formatValues(undefined)).toBe('Nothing')
+  })
+})
+
+describe('describeStep', () => {
+  const blocks = [{ id: 'c', title: 'Is it urgent?' }]
+
+  it('says which way a block went, or the first thing it gave', () => {
+    expect(describeStep({ blockId: 'c', port: 'yes', values: {} }, blocks)).toEqual({
+      title: 'Is it urgent?',
+      told: 'Went to Yes',
+    })
+    expect(describeStep({ blockId: 'c', port: 'out', values: { summary: 'Two items missing.' } }, blocks).told).toBe(
+      'Two items missing.'
+    )
+    expect(describeStep({ blockId: 'c', port: 'out', values: {} }, blocks).told).toBe('')
+  })
+
+  it('names a block that was removed from the flow after the run', () => {
+    expect(describeStep({ blockId: 'z', values: { count: 2 } }, blocks)).toEqual({
+      title: 'A block that is no longer in the flow (z)',
+      told: '2',
+    })
+  })
+})
+
+describe('describeTime', () => {
+  it('says how long a block took, roughly', () => {
+    expect(describeTime({})).toBe('')
+    expect(describeTime({ took: 400 })).toBe('Took under 1 s')
+    expect(describeTime({ took: 12_400 })).toBe('Took 12 s')
+    expect(describeTime({ took: 150_000 })).toBe('Took 3 min')
+  })
+
+  it('says how long a block that asks waited, instead of how long it took', () => {
+    expect(describeTime({ took: 30, waited: 9_000_000 })).toBe('Waited 3 h')
+    expect(describeTime({ took: 30, waited: 172_800_000 })).toBe('Waited 2 d')
+  })
+})
+
+describe('describeRunning', () => {
+  it('says whether the flow runs on its own and how', () => {
+    const ticketGraph = { blocks: [{ id: 'a', type: 'zendesk_tickets' }] }
+    const scheduleGraph = { blocks: [{ id: 'a', type: 'schedule' }] }
+
+    expect(describeRunning({ enabled: false, graph: ticketGraph })).toBe('Off, it runs only when you run it')
+    expect(describeRunning({ enabled: true, graph: ticketGraph })).toBe('On, looks for new tickets every 5 minutes')
+    expect(describeRunning({ enabled: true, graph: scheduleGraph })).toBe('On, runs on its schedule')
+    expect(describeRunning({ enabled: true, graph: { blocks: [{ id: 'a', type: 'gmail_emails' }] } })).toBe(
+      'On, looks for new emails every 5 minutes'
+    )
+  })
+})
+
+describe('describeNotReached', () => {
+  const blocks = [
+    { id: 'a', title: 'New tickets' },
+    { id: 'b', title: 'Slack message' },
+    { id: 'c', title: 'Zendesk note' },
+  ]
+
+  it('names the blocks an ended run never got to', () => {
+    const steps = [{ blockId: 'a' }, { blockId: 'c' }]
+
+    expect(describeNotReached({ status: 'done', steps }, blocks)).toBe(
+      'Not reached: “Slack message”. This run went the other way.'
+    )
+    expect(describeNotReached({ status: 'failed', steps: [{ blockId: 'a' }] }, blocks)).toBe(
+      'Not reached: “Slack message”, “Zendesk note”.'
+    )
+    expect(describeNotReached({ status: 'running', steps: null }, blocks)).toBe('')
+    expect(describeNotReached({ status: 'done', steps: [...steps, { blockId: 'b' }] }, blocks)).toBe('')
+  })
+})

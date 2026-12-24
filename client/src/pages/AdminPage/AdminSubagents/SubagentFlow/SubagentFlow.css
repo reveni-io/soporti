@@ -7,18 +7,6 @@
   border-radius: var(--radius-lg);
 }
 
-.subagent-flow .react-flow__attribution {
-  background: none;
-  font-size: var(--fs-2xs);
-}
-
-.subagent-flow .react-flow__controls-button {
-  color: var(--text-secondary);
-  background-color: var(--bg-surface);
-  border-bottom-color: var(--border-default);
-  fill: currentColor;
-}
-
 .subagent-flow__parent {
   display: flex;
   width: 22rem;
