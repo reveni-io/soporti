@@ -19,16 +19,16 @@
 }
 
 .flow-tile--decide {
-  background-color: var(--bg-cool);
+  background-color: var(--bg-subtle);
 }
 
 .flow-tile--pause {
-  color: var(--orange-700);
-  background-color: var(--orange-50);
+  color: var(--warning-text);
+  background-color: var(--warning-bg);
 }
 
 .flow-tile--do {
-  background-color: var(--bg-warm);
+  background-color: var(--bg-app);
 }
 
 .flow-text,

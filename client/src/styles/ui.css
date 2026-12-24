@@ -405,6 +405,18 @@
   border-color: var(--warning-border);
 }
 
+.react-flow .react-flow__attribution {
+  background: none;
+  font-size: var(--fs-2xs);
+}
+
+.react-flow .react-flow__controls-button {
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+  border-bottom-color: var(--border-default);
+  fill: currentColor;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

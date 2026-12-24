@@ -3,9 +3,9 @@
   flex-direction: column;
   gap: var(--sp2);
   padding: var(--sp4);
-  border: 1px solid var(--orange-50);
+  border: 1px solid var(--warning-border);
   border-radius: var(--radius-lg);
-  background: var(--bg-warm);
+  background: var(--warning-bg);
 }
 
 .waiting-asks__list {

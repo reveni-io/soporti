@@ -8,7 +8,7 @@ import { canConnect, portsOf } from '../flow-graph.js'
 import './FlowCanvas.css'
 
 const NODE_TYPES = { block: FlowBlockNode }
-const FIT_VIEW_OPTIONS = { padding: 0.2 }
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 }
 const ADD_ICON_SIZE = 16
 
 function isLit(edge, marks) {
@@ -72,7 +72,7 @@ export default function FlowCanvas({
         fitViewOptions={FIT_VIEW_OPTIONS}
       >
         <Background />
-        <Controls showInteractive={false} />
+        <Controls position="top-right" showInteractive={false} />
       </ReactFlow>
       {nodes.length === 0 && <p className="flow-canvas__empty">Add the block that starts the flow.</p>}
       <button

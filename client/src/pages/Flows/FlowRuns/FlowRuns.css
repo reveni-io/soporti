@@ -78,7 +78,7 @@
 }
 
 .flow-runs__state--bad {
-  color: var(--orange-700);
+  color: var(--warning-text);
 }
 
 .flow-runs__when {
