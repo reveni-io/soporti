@@ -3,14 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
-vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
+vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem } = await import('../db/flow-items.js')
 const { answerLateFlowAsks } = await import('../db/flow-asks.js')
 const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
-const { isConfigured } = await import('../llm/model.js')
+const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
@@ -33,7 +33,7 @@ const ITEMS = [
 describe('runFlowPollOnce', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    isConfigured.mockResolvedValue(true)
+    isChannelConfigured.mockResolvedValue(true)
     listEnabledFlows.mockResolvedValue([FLOW])
     findItems.mockResolvedValue({ items: ITEMS, checkedUntil: null })
     claimFlowItem.mockResolvedValue(true)
@@ -120,19 +120,28 @@ describe('runFlowPollOnce', () => {
     consoleError.mockRestore()
   })
 
-  it('does nothing while no model is configured', async () => {
-    isConfigured.mockResolvedValue(false)
+  it('without a model, goes on with late runs and checks only the flows that need no model', async () => {
+    const withoutModel = { ...FLOW, id: 4, graph: { blocks: [START, { id: 'b', type: 'slack_message' }], lines: [] } }
+    const withBot = { ...FLOW, id: 5, graph: { blocks: [START, { id: 'b', type: 'bot' }], lines: [] } }
+    isChannelConfigured.mockResolvedValue(false)
+    answerLateFlowAsks.mockResolvedValue([11])
+    listEnabledFlows.mockResolvedValue([FLOW, withoutModel, withBot])
+    findItems.mockResolvedValue({ items: [], checkedUntil: null })
 
     await runFlowPollOnce()
 
-    expect(listEnabledFlows).not.toHaveBeenCalled()
+    expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+    expect(continueFlowRun).toHaveBeenCalledWith(11)
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date))
   })
 })
 
 describe('startFlowPoller', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    isConfigured.mockResolvedValue(false)
+    answerLateFlowAsks.mockResolvedValue([])
+    listEnabledFlows.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -148,14 +157,14 @@ describe('startFlowPoller', () => {
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(consoleLog).toHaveBeenCalledWith('[flows] Went on with 2 runs a restart interrupted'))
-    await vi.waitFor(() => expect(isConfigured).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
     consoleLog.mockRestore()
   })
 
   it('logs when going on with interrupted runs or a check fails', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     resumeInterruptedFlowRuns.mockRejectedValue(new Error('No saved state'))
-    isConfigured.mockRejectedValue(new Error('DB down'))
+    answerLateFlowAsks.mockRejectedValue(new Error('DB down'))
 
     await startFlowPoller()
 

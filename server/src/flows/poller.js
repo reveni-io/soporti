@@ -1,8 +1,9 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem } from '../db/flow-items.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
-import { isConfigured } from '../llm/model.js'
-import { isStart } from './graph.js'
+import { LLM_CHANNEL_BOTS } from '../constants.js'
+import { isChannelConfigured } from '../llm/model.js'
+import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
 import { findTriggerSource } from './triggers.js'
 
@@ -54,12 +55,18 @@ async function continueLateRuns() {
   for (const runId of runIds) await continueFlowRun(runId)
 }
 
-export async function runFlowPollOnce() {
-  if (!(await isConfigured())) return
+async function listFlowsToCheck() {
+  const flows = await listEnabledFlows()
 
+  if (await isChannelConfigured(LLM_CHANNEL_BOTS)) return flows
+
+  return flows.filter(flow => !needsModel(flow.graph))
+}
+
+export async function runFlowPollOnce() {
   await continueLateRuns()
 
-  const flows = await listEnabledFlows()
+  const flows = await listFlowsToCheck()
 
   await Promise.all(flows.map(pollFlowOnce))
 }

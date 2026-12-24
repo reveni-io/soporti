@@ -7,6 +7,7 @@ const MAX_LINES = 60
 const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
 const AGENT_TYPE = 'agent'
+const MODEL_BLOCK_TYPES = new Set([AGENT_TYPE, 'bot'])
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -230,6 +231,10 @@ export function findDraftingAgent(graph, blockId) {
   if (!reference) return null
 
   return graph.blocks.find(candidate => candidate.ref === reference.ref && candidate.type === AGENT_TYPE) ?? null
+}
+
+export function needsModel(graph) {
+  return graph.blocks.some(block => MODEL_BLOCK_TYPES.has(block.type))
 }
 
 export function nextBlockTitles(graph, blockId) {
