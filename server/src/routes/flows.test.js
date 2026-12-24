@@ -454,6 +454,16 @@ describe('flows routes', () => {
       })
     })
 
+    it('tests a flow whose start is not filled in yet, since the sample stands in for it', async () => {
+      const start = { ...READY_GRAPH.blocks[0], values: { mode: 'ticket' } }
+      getFlow.mockResolvedValue({ ...FLOW, graph: { blocks: [start], lines: [] } })
+
+      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+
+      expect(res.status).toBe(202)
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+    })
+
     it('refuses an empty or too long sample ticket', async () => {
       const empty = await request(app)
         .post('/3/tests')

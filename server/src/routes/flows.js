@@ -77,20 +77,20 @@ async function readManualTrigger(source, { userId, ticket, start }) {
   }
 }
 
-async function findFlow(req, { mustRun }) {
+async function findFlow(req, { mustRun, testing = false }) {
   const flow = await getFlow(req.flowId, req.user.id)
 
   if (!flow) return { refusal: { status: 404, error: FLOW_NOT_FOUND } }
 
-  const problem = mustRun ? findFlowProblem(flow.graph) : null
+  const problem = mustRun ? findFlowProblem(flow.graph, { testing }) : null
 
   if (problem) return { refusal: { status: 422, error: problem } }
 
   return { flow }
 }
 
-async function findFlowToStart(req, { lacks, missing }) {
-  const { flow, refusal } = await findFlow(req, { mustRun: true })
+async function findFlowToStart(req, { lacks, missing, testing = false }) {
+  const { flow, refusal } = await findFlow(req, { mustRun: true, testing })
 
   if (refusal) return { refusal }
 
@@ -263,6 +263,7 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
     const { flow, source, refusal } = await findFlowToStart(req, {
       lacks: source => source.needsSample && !Object.values(sample).some(Boolean),
       missing: 'Write a sample to test the flow with.',
+      testing: true,
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })

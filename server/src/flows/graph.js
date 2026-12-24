@@ -211,12 +211,14 @@ function findWrongStart(graph, start) {
   return `"${block.title}" works on what started the flow, so the flow has to start with ${findBlock(block.type).startsWith.name}.`
 }
 
-export function findFlowProblem(graph) {
+export function findFlowProblem(graph, { testing = false } = {}) {
   const start = graph.blocks.find(isStart)
 
   if (!start) return 'Add a block that starts the flow.'
 
-  return graph.blocks.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
+  const checked = testing ? graph.blocks.filter(block => block !== start) : graph.blocks
+
+  return checked.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
 }
 
 export function wholeReferenceOf(block) {
