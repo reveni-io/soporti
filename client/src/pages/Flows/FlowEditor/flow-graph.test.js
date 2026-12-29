@@ -45,16 +45,16 @@ describe('toEdge', () => {
 
 describe('createBlock', () => {
   it('names a new block after its type, with a free id and reference, right of the others', () => {
-    expect(createBlock('agent', [START, AGENT])).toEqual({
+    expect(createBlock('agent', { blocks: [START, AGENT], lines: [] })).toEqual({
       id: 'b2',
       type: 'agent',
       title: 'Agent',
       ref: 'agent2',
       x: 608,
       y: 200,
-      values: {},
+      values: { prompt: '', outputs: ['answer'] },
     })
-    expect(createBlock('schedule', [])).toMatchObject({
+    expect(createBlock('schedule', { blocks: [], lines: [] })).toMatchObject({
       id: 'b',
       ref: 'run',
       x: 48,
@@ -63,9 +63,28 @@ describe('createBlock', () => {
   })
 
   it('puts a block added from a way out right of the block it comes from', () => {
-    expect(createBlock('slack_message', [START, CHECK], { from: 'c', port: 'yes' })).toMatchObject({ x: 888, y: 80 })
-    expect(createBlock('zendesk_note', [START, CHECK], { from: 'c', port: 'no' })).toMatchObject({ x: 888, y: 320 })
-    expect(createBlock('agent', [START], { from: 'a', port: 'out' })).toMatchObject({ x: 328, y: 200 })
+    const graph = { blocks: [START, CHECK], lines: [] }
+
+    expect(createBlock('slack_message', graph, { from: 'c', port: 'yes' })).toMatchObject({ x: 888, y: 80 })
+    expect(createBlock('zendesk_note', graph, { from: 'c', port: 'no' })).toMatchObject({ x: 888, y: 320 })
+    expect(createBlock('agent', graph, { from: 'a', port: 'out' })).toMatchObject({ x: 328, y: 200 })
+  })
+
+  it('starts an agent added after a block with the main field of the nearest block before that gives one', () => {
+    const triage = { ...AGENT, values: { outputs: ['urgency'] } }
+    const graph = {
+      blocks: [START, triage, CHECK],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'b', port: 'out', to: 'c', max: null },
+      ],
+    }
+
+    expect(createBlock('agent', graph, { from: 'a', port: 'out' }).values.prompt).toBe('@ticket.body')
+    expect(createBlock('agent', graph, { from: 'b', port: 'out' }).values.prompt).toBe('@agent.urgency')
+    expect(createBlock('agent', graph, { from: 'c', port: 'yes' }).values.prompt).toBe('@agent.urgency')
+    expect(createBlock('agent', { blocks: [CHECK], lines: [] }, { from: 'c', port: 'yes' }).values.prompt).toBe('')
   })
 })
 

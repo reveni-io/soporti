@@ -4,6 +4,29 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowRuns from './FlowRuns.jsx'
 
+vi.mock('@xyflow/react', () => ({
+  ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => (
+    <div>
+      {nodes.map(node => {
+        const NodeComponent = nodeTypes[node.type]
+
+        return (
+          <div key={node.id}>
+            <NodeComponent data={node.data} />
+            <button type="button" onClick={event => onNodeClick(event, node)}>
+              Open {node.id}
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  ),
+  Background: () => null,
+  Controls: () => null,
+  Handle: () => null,
+  Position: { Left: 'left', Right: 'right' },
+}))
+
 const FLOW = {
   id: 3,
   name: 'Urgent tickets to Slack',
@@ -13,6 +36,7 @@ const FLOW = {
       { id: 'b', type: 'agent', title: 'Triage' },
       { id: 'c', type: 'condition', title: 'Is it urgent?' },
     ],
+    lines: [],
   },
 }
 const BROKEN = {
@@ -106,6 +130,7 @@ describe('FlowRuns', () => {
         { ...FLOW.graph.blocks[1], values: { sources: ['integration:notion'] } },
         FLOW.graph.blocks[2],
       ],
+      lines: [],
     }
     const started = { ...DONE, id: 10, status: 'running', steps: failed.steps.slice(0, 1) }
     let runs = [failed]
@@ -164,6 +189,26 @@ describe('FlowRuns', () => {
 
     expect(await screen.findByRole('heading', { name: 'Size question' })).toBeInTheDocument()
     expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
+  })
+
+  it('shows the flow with where the run waits, and opens what a block gave from it', async () => {
+    const waiting = { ...DONE, id: 6, status: 'waiting', steps: DONE.steps.slice(0, 2), waitingAt: ['c'] }
+    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [waiting] }) })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const diagram = await screen.findByRole('region', { name: 'Flow' })
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    await userEvent.click(within(diagram).getByRole('button', { name: 'Open c' }))
+    expect(within(detail).getByRole('heading', { name: 'New tickets' })).toBeInTheDocument()
+    await userEvent.click(within(diagram).getByRole('button', { name: 'Open b' }))
+
+    expect(within(diagram).getAllByText('Done')).toHaveLength(2)
+    expect(within(diagram).getByText('Waiting')).toBeInTheDocument()
+    expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
   })
 
   it('says when the flow has not run yet, or its runs cannot be loaded', async () => {

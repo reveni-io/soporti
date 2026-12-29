@@ -5,6 +5,7 @@ import { useSourceNames } from '../hooks/useSourceNames/useSourceNames.js'
 import { useFlowRuns } from './hooks/useFlowRuns/useFlowRuns.js'
 import GoOn from './GoOn/GoOn.jsx'
 import RunNow from './RunNow/RunNow.jsx'
+import RunDiagram from './RunDiagram/RunDiagram.jsx'
 import { formatWhen } from '../block-catalog.js'
 import {
   describeNotReached,
@@ -12,6 +13,7 @@ import {
   describeStep,
   describeTime,
   formatValues,
+  markRun,
   runStatus,
   runTitle,
 } from './run-summary.js'
@@ -50,7 +52,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
       <RunBody
         runs={runs}
         run={run}
-        blocks={flow.graph.blocks}
+        graph={flow.graph}
         stepIndex={pickedStep}
         nameOf={nameOf}
         onPickRun={handlePickRun}
@@ -62,13 +64,20 @@ export default function FlowRuns({ flowId, token, onLogout }) {
   )
 }
 
-function RunBody({ runs, run, blocks, stepIndex, nameOf, onPickRun, onPickStep, children }) {
+function RunBody({ runs, run, graph, stepIndex, nameOf, onPickRun, onPickStep, children }) {
   if (!run) return <p className="flow-runs__muted">No runs yet. Run it now, or turn it on and it runs on its own.</p>
 
+  const { blocks } = graph
   const steps = run.steps ?? []
   const step = steps[Math.min(stepIndex, steps.length - 1)]
   const status = runStatus(run)
   const notReached = describeNotReached(run, blocks)
+
+  function handlePickBlock(blockId) {
+    const index = steps.findLastIndex(other => other.blockId === blockId)
+
+    if (index >= 0) onPickStep(index)
+  }
 
   return (
     <div className="flow-runs__body">
@@ -93,6 +102,7 @@ function RunBody({ runs, run, blocks, stepIndex, nameOf, onPickRun, onPickStep, 
         <h2 className="flow-runs__title">{runTitle(run)}</h2>
         <p className={`flow-runs__state flow-runs__state--${status.tone}`}>{status.label}</p>
         {children}
+        <RunDiagram graph={graph} marks={markRun(run)} onPickBlock={handlePickBlock} />
         {steps.length === 0 && <p className="flow-runs__muted">No block has finished yet.</p>}
         {steps.map((ran, index) => {
           const shown = describeStep(ran, blocks)

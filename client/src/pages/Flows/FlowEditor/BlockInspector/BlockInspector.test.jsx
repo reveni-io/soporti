@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockInspector from './BlockInspector.jsx'
 
@@ -32,6 +32,25 @@ describe('BlockInspector', () => {
     expect(screen.getByText('Chooses which line the flow follows.')).toBeInTheDocument()
     expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Holds?' })
     expect(onChange).toHaveBeenNthCalledWith(2, { ...HOLDS, values: { field: '@draft.reply' } })
+  })
+
+  it('keeps what an agent reads and gives back in its advanced options, and says what its prompt uses', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ integrations: [] }) })
+    const check = { id: 'f', type: 'agent', title: 'Check it', ref: 'check', values: { prompt: '@draft.reply Right?' } }
+    const graph = { blocks: [TRIAGE, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
+
+    render(<BlockInspector block={check} graph={graph} onChange={vi.fn()} />)
+    const advanced = screen.getByText('Advanced options').closest('details')
+    await userEvent.click(screen.getByText('Advanced options'))
+
+    expect(advanced).toHaveAttribute('open')
+    expect(advanced).toHaveTextContent('Can read')
+    expect(advanced).toHaveTextContent('Gives back')
+    expect(advanced).not.toHaveTextContent('What it has to do')
+    expect(screen.getByText(/gives back as reply\./)).toHaveTextContent(
+      '@draft.reply is what “Write the reply” gives back as reply.'
+    )
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
   })
 
   it('says where each way out goes and removes a line', async () => {

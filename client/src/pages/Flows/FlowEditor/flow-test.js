@@ -1,4 +1,4 @@
-import { formatValues, runStatus } from '../FlowRuns/run-summary.js'
+import { formatValues, markRun, runStatus } from '../FlowRuns/run-summary.js'
 import { WAIT_TIMES } from './block-fields.js'
 import { isTestLive } from './hooks/useFlowTest/useFlowTest.js'
 
@@ -9,13 +9,7 @@ const REACHED_END = 'The test reached the end. Pick a block to see what it gave.
 export function markTest(test) {
   if (!test) return null
 
-  const steps = test.run.steps ?? []
-  const blocks = Object.fromEntries(steps.map(step => [step.blockId, step.error ? 'failed' : 'done']))
-  const ports = new Set(steps.filter(step => step.port).map(step => `${step.blockId}:${step.port}`))
-
-  if (test.ask) blocks[test.ask.blockId] = 'waiting'
-
-  return { blocks, ports }
+  return markRun({ ...test.run, waitingAt: test.ask ? [test.ask.blockId] : [] })
 }
 
 export function lastStepOf(test, blockId) {

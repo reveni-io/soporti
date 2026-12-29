@@ -12,6 +12,7 @@ import './BlockField.css'
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
 const TRAILING_SPACE_RE = /\s$/
+const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
 const FIRST_DAY = 1
 const MONTH_DAY_MAX = 28
@@ -58,8 +59,9 @@ function TimeInput({ field, value, onChange }) {
   )
 }
 
-function AreaInput({ field, value, data, onChange }) {
+function AreaInput({ field, value, data, about, onChange }) {
   const text = value ?? ''
+  const used = [...new Set(text.match(REFERENCES_RE))].filter(reference => about[reference])
 
   function handleInsert(reference) {
     const gap = text && !TRAILING_SPACE_RE.test(text) ? ' ' : ''
@@ -80,12 +82,23 @@ function AreaInput({ field, value, data, onChange }) {
         <div className="block-field__row">
           <span className="block-field__help">Insert</span>
           {data.map(reference => (
-            <button key={reference} type="button" className="block-field__data" onClick={() => handleInsert(reference)}>
+            <button
+              key={reference}
+              type="button"
+              className="block-field__data"
+              title={about[reference]}
+              onClick={() => handleInsert(reference)}
+            >
               {reference}
             </button>
           ))}
         </div>
       )}
+      {used.map(reference => (
+        <p key={reference} className="block-field__help">
+          <code>{reference}</code> is {about[reference]}.
+        </p>
+      ))}
     </>
   )
 }
@@ -198,14 +211,18 @@ function SourcesInput({ field, value, token, onLogout, onChange }) {
   const options = config.integrations
     .filter(integration => integration.selectable)
     .map(integration => ({ value: `${INTEGRATION_PREFIX}${integration.id}`, name: integration.name }))
+  const allSources = options.map(option => option.value)
+  const on = picked.length > 0 ? picked : allSources
 
   function handleToggle(source) {
-    onChange(picked.includes(source) ? picked.filter(other => other !== source) : [...picked, source])
+    const next = on.includes(source) ? on.filter(other => other !== source) : [...on, source]
+
+    if (next.length === 0) return
+
+    onChange(next.length === allSources.length ? [] : next)
   }
 
-  return (
-    <ChipGroup label={field.label} options={options} isOn={source => picked.includes(source)} onPick={handleToggle} />
-  )
+  return <ChipGroup label={field.label} options={options} isOn={source => on.includes(source)} onPick={handleToggle} />
 }
 
 function OutputsInput({ value, onChange }) {
@@ -262,7 +279,7 @@ const FIELD_INPUTS = {
   outputs: OutputsInput,
 }
 
-export default function BlockField({ field, values, data, token, onLogout, onChange }) {
+export default function BlockField({ field, values, data, about = {}, token, onLogout, onChange }) {
   const FieldInput = FIELD_INPUTS[field.kind]
 
   if (field.shown && !field.shown(values)) return null
@@ -279,6 +296,7 @@ export default function BlockField({ field, values, data, token, onLogout, onCha
         value={values[field.key]}
         values={values}
         data={data}
+        about={about}
         token={token}
         onLogout={onLogout}
         onChange={handleChange}

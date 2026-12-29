@@ -35,6 +35,17 @@
   border-top: 1px solid var(--border-default);
 }
 
+.block-inspector__summary {
+  cursor: pointer;
+}
+
+.block-inspector__advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp5);
+  margin-top: var(--sp5);
+}
+
 .block-inspector__line {
   display: flex;
   align-items: center;

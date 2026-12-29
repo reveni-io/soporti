@@ -38,6 +38,34 @@ const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, 
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
 const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
+const AGENT_OUTPUT = 'answer'
+const MAIN_FIELDS = { zendesk_tickets: 'body', gmail_emails: 'body', schedule: 'since' }
+const REFERENCE_RE = /^@([a-z0-9_]+)\.([a-z0-9_]+)$/
+const DATA_ABOUT = {
+  zendesk_tickets: {
+    id: 'the ticket number',
+    url: 'the link to the ticket',
+    subject: 'the ticket subject',
+    customer: 'the name of the customer',
+    body: 'the last message of the customer',
+  },
+  gmail_emails: {
+    id: 'the id of the conversation',
+    url: 'the link to the conversation',
+    subject: 'the subject of the conversation',
+    from: 'who sent the newest email',
+    body: 'the newest email',
+  },
+  schedule: { at: 'when this run was due', since: 'when the run before was due, empty the first time' },
+  bot: { answer: 'the answer of the bot' },
+  guard: { warnings: 'what the guard warned about' },
+  approval: { text: 'the text they said yes to, with their changes' },
+  question: { answer: 'their answer' },
+  slack_message: { link: 'the link to the message' },
+  zendesk_note: { link: 'the link to the note' },
+  shortcut_story: { id: 'the story number', link: 'the link to the story' },
+  gmail_reply: { link: 'the link to the email' },
+}
 
 function pauseFields(textLabel, lateHelp) {
   return [
@@ -81,8 +109,20 @@ const BLOCK_FIELDS = {
   ],
   agent: [
     { key: 'prompt', label: 'What it has to do', kind: 'area' },
-    { key: 'sources', label: 'Can read', kind: 'sources', help: 'Leave it empty and it can read every source.' },
-    { key: 'outputs', label: 'Gives back', kind: 'outputs', help: 'The blocks after this one can use these fields.' },
+    {
+      key: 'sources',
+      label: 'Can read',
+      kind: 'sources',
+      help: 'It can read every source. Turn off the ones it does not need.',
+      isAdvanced: true,
+    },
+    {
+      key: 'outputs',
+      label: 'Gives back',
+      kind: 'outputs',
+      help: 'The blocks after this one can use these fields.',
+      isAdvanced: true,
+    },
   ],
   bot: [
     { key: 'bot', label: 'Bot', kind: 'bot', help: 'Its answer lands in its chat too, like any request.' },
@@ -164,7 +204,33 @@ const GIVES = {
   gmail_reply: () => ['link'],
 }
 
+function mainReference(block) {
+  const field = MAIN_FIELDS[block.type] ?? GIVES[block.type](block.values ?? {})[0]
+
+  return field ? `@${block.ref}.${field}` : ''
+}
+
+export function dataBefore(blockId, graph) {
+  const seen = new Set()
+  let current = graph.blocks.find(block => block.id === blockId)
+
+  while (current && !seen.has(current.id)) {
+    const reference = mainReference(current)
+
+    if (reference) return reference
+
+    seen.add(current.id)
+
+    const incoming = graph.lines.find(line => line.to === current.id && !line.max)
+
+    current = incoming ? graph.blocks.find(block => block.id === incoming.from) : null
+  }
+
+  return ''
+}
+
 const INITIAL_VALUES = {
+  agent: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
   wait: () => ({ time: 'day' }),
   schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
@@ -173,8 +239,17 @@ export function fieldsOf(type) {
   return BLOCK_FIELDS[type]
 }
 
-export function initialValues(type) {
-  return INITIAL_VALUES[type]?.() ?? {}
+export function initialValues(type, previousData = '') {
+  return INITIAL_VALUES[type]?.(previousData) ?? {}
+}
+
+export function describeData(reference, blocks) {
+  const [, ref, field] = reference.match(REFERENCE_RE) ?? []
+  const block = blocks.find(other => other.ref === ref)
+
+  if (!block) return ''
+
+  return DATA_ABOUT[block.type]?.[field] ?? `what “${block.title}” gives back as ${field}`
 }
 
 function reachedFrom(lines, id) {

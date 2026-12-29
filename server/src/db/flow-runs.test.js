@@ -84,10 +84,22 @@ describe('finishFlowRun', () => {
 })
 
 describe('listFlowRuns', () => {
-  it('returns the runs from the DB', async () => {
+  it('returns the runs from the DB, each with the blocks it waits on', async () => {
+    const waiting = { ...ROW, id: 12, status: 'waiting' }
+    queue = [[ROW, waiting], [{ runId: 12, blockId: 'q' }]]
+
+    expect(await listFlowRuns(3, 7)).toEqual([
+      { ...ROW, waitingAt: [] },
+      { ...waiting, waitingAt: ['q'] },
+    ])
+    expect(calls).toHaveLength(2)
+  })
+
+  it('looks for no blocks when no run waits', async () => {
     queue = [[ROW]]
 
-    expect(await listFlowRuns(3, 7)).toEqual([ROW])
+    expect(await listFlowRuns(3, 7)).toEqual([{ ...ROW, waitingAt: [] }])
+    expect(calls).toHaveLength(1)
   })
 })
 

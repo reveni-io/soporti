@@ -5,6 +5,7 @@ import {
   describeRunning,
   describeStep,
   describeTime,
+  markRun,
   formatValues,
   runStatus,
   runTitle,
@@ -72,6 +73,27 @@ describe('describeTime', () => {
   it('says how long a block that asks waited, instead of how long it took', () => {
     expect(describeTime({ took: 30, waited: 9_000_000 })).toBe('Waited 3 h')
     expect(describeTime({ took: 30, waited: 172_800_000 })).toBe('Waited 2 d')
+  })
+})
+
+describe('markRun', () => {
+  it('marks the block a run stopped at and the blocks it waits on', () => {
+    const steps = [
+      { blockId: 'a', port: 'out', values: {} },
+      { blockId: 'b', values: {} },
+    ]
+
+    expect(markRun({ status: 'stopped', steps })).toEqual({
+      blocks: { a: 'done', b: 'stopped' },
+      ports: new Set(['a:out']),
+    })
+    expect(markRun({ status: 'waiting', steps, waitingAt: ['c', 'd'] }).blocks).toEqual({
+      a: 'done',
+      b: 'done',
+      c: 'waiting',
+      d: 'waiting',
+    })
+    expect(markRun({ status: 'stopped', steps: [] })).toEqual({ blocks: {}, ports: new Set() })
   })
 })
 

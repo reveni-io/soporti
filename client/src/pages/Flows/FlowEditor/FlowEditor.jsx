@@ -98,7 +98,7 @@ function FlowWorkbench({ flow, token, onLogout }) {
     history.remember()
 
     const from = palette?.from ? palette : null
-    const block = createBlock(type, graph.blocks, from)
+    const block = createBlock(type, graph, from)
 
     setNodes(current => [...current.map(node => ({ ...node, selected: false })), { ...toNode(block), selected: true }])
     if (from) addLine({ source: from.from, sourceHandle: from.port, target: block.id })

@@ -24,7 +24,7 @@ const POINTS = [
   {
     icon: 'clock',
     title: 'Every run, step by step',
-    text: 'Test it on a sample ticket first: it sends nothing and you answer its pauses right there. Then run it by hand or turn it on. Each run shows what every block got, read and gave and why it stopped, goes on from the block that failed once you fix it, and the list tells you which flow last failed.',
+    text: 'Test it on a sample ticket first: it sends nothing and you answer its pauses right there. Then run it by hand or turn it on. Each run shows on the drawing where it waits, stopped or failed, what every block got, read and gave, goes on from the block that failed once you fix it, and the list tells you which flow last failed.',
   },
 ]
 

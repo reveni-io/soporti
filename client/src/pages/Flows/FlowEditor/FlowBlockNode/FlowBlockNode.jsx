@@ -9,6 +9,7 @@ const MARKS = {
   done: { label: 'Done', className: 'badge badge--success' },
   waiting: { label: 'Waiting', className: 'badge' },
   failed: { label: 'Failed', className: 'badge badge--warning' },
+  stopped: { label: 'Stopped', className: 'badge badge--warning' },
 }
 
 function portTop(index, count) {

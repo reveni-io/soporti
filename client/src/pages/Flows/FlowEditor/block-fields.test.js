@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dataFor, fieldsOf, initialValues } from './block-fields.js'
+import { dataBefore, dataFor, describeData, fieldsOf, initialValues } from './block-fields.js'
 
 const TICKET = { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} }
 const DRAFT = { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }
@@ -87,12 +87,52 @@ describe('fieldsOf', () => {
     expect(fieldsOf('approval').map(field => field.label)).toEqual(['Who answers', 'What they see', 'Wait for'])
     expect(fieldsOf('question').map(field => field.label)).toEqual(['Who answers', 'Question', 'Wait for'])
   })
+
+  it('leaves what an agent reads and gives back to the advanced options', () => {
+    expect(
+      fieldsOf('agent')
+        .filter(field => field.isAdvanced)
+        .map(field => field.label)
+    ).toEqual(['Can read', 'Gives back'])
+  })
 })
 
 describe('initialValues', () => {
   it('starts a schedule in the time zone of the browser, and other blocks empty', () => {
     expect(initialValues('schedule')).toEqual({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-    expect(initialValues('agent')).toEqual({})
     expect(initialValues('wait')).toEqual({ time: 'day' })
+    expect(initialValues('condition')).toEqual({})
+  })
+
+  it('starts an agent that gives back an answer, with the field it is given in its prompt', () => {
+    expect(initialValues('agent')).toEqual({ prompt: '', outputs: ['answer'] })
+    expect(initialValues('agent', '@ticket.body')).toEqual({ prompt: '@ticket.body', outputs: ['answer'] })
+  })
+})
+
+describe('dataBefore', () => {
+  it('names the main field a block gives, or that of the blocks before it when it gives none', () => {
+    const schedule = { id: 's', type: 'schedule', ref: 'run', values: {} }
+    const graph = {
+      blocks: [schedule, DRAFT, HOLDS],
+      lines: [
+        { from: 's', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'd', max: null },
+      ],
+    }
+
+    expect(dataBefore('s', graph)).toBe('@run.since')
+    expect(dataBefore('d', graph)).toBe('@draft.reply')
+    expect(dataBefore('d', { blocks: [HOLDS], lines: [] })).toBe('')
+  })
+})
+
+describe('describeData', () => {
+  const blocks = [TICKET, { ...DRAFT, title: 'Draft' }]
+
+  it('says what a field holds, in words for the fixed ones and by its name for those of an agent', () => {
+    expect(describeData('@ticket.body', blocks)).toBe('the last message of the customer')
+    expect(describeData('@draft.reply', blocks)).toBe('what “Draft” gives back as reply')
+    expect(describeData('@gone.text', blocks)).toBe('')
   })
 })

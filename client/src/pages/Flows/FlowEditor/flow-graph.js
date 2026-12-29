@@ -1,5 +1,5 @@
 import { BLOCK_TYPES, SPENT_PORT, isStartBlock } from '../block-catalog.js'
-import { initialValues } from './block-fields.js'
+import { dataBefore, initialValues } from './block-fields.js'
 
 const NODE_TYPE = 'block'
 const BLOCK_SPACING = 280
@@ -58,24 +58,24 @@ function nextFree(base, taken) {
   return candidate
 }
 
-function placeNew(blocks, after) {
-  const source = after && blocks.find(block => block.id === after.from)
-
-  if (source) return { x: source.x + BLOCK_SPACING, y: source.y + (PORT_ROWS[after.port] ?? 0) * ROW_HEIGHT }
+function placeNew(blocks, { source, port }) {
+  if (source) return { x: source.x + BLOCK_SPACING, y: source.y + (PORT_ROWS[port] ?? 0) * ROW_HEIGHT }
 
   return { x: Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x)) + BLOCK_SPACING, y: FIRST_Y }
 }
 
-export function createBlock(type, blocks, after = null) {
+export function createBlock(type, graph, after = null) {
   const definition = BLOCK_TYPES[type]
+  const { blocks } = graph
+  const source = (after && blocks.find(block => block.id === after.from)) ?? null
 
   return {
     id: nextFree(BLOCK_ID_BASE, new Set(blocks.map(block => block.id))),
     type,
     title: definition.name,
     ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
-    ...placeNew(blocks, after),
-    values: initialValues(type),
+    ...placeNew(blocks, { source, port: after?.port }),
+    values: initialValues(type, source ? dataBefore(source.id, graph) : ''),
   }
 }
 
@@ -123,6 +123,21 @@ export function portsOf(block, { lines, isSelected }) {
   if (!back || !(isSelected || hasSpentLine)) return ports
 
   return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+}
+
+export function markNodes(nodes, { lines, marks }) {
+  return nodes.map(node => ({
+    ...node,
+    data: {
+      ...node.data,
+      ports: portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) }),
+      mark: marks?.blocks[node.id] ?? null,
+    },
+  }))
+}
+
+export function markEdges(edges, marks) {
+  return edges.map(edge => ({ ...edge, animated: Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`)) }))
 }
 
 export function dropLooseSpent(edges) {

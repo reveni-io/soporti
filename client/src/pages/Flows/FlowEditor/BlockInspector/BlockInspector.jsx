@@ -2,7 +2,7 @@ import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { askHeadline, BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
-import { dataFor, fieldsOf } from '../block-fields.js'
+import { dataFor, describeData, fieldsOf } from '../block-fields.js'
 import { countTimes, portsOf } from '../flow-graph.js'
 import './BlockInspector.css'
 
@@ -43,6 +43,24 @@ export default function BlockInspector({
 
   const definition = BLOCK_TYPES[block.type]
   const data = dataFor(block, graph)
+  const about = Object.fromEntries(data.map(reference => [reference, describeData(reference, graph.blocks)]))
+  const fields = fieldsOf(block.type)
+  const advanced = fields.filter(field => field.isAdvanced)
+
+  function renderField(field) {
+    return (
+      <BlockField
+        key={field.key}
+        field={field}
+        values={block.values}
+        data={data}
+        about={about}
+        token={token}
+        onLogout={onLogout}
+        onChange={values => onChange({ ...block, values })}
+      />
+    )
+  }
 
   return (
     <aside className="block-inspector" aria-label="Block">
@@ -59,17 +77,13 @@ export default function BlockInspector({
         />
       </div>
       <p className="block-inspector__muted">{ABOUT[definition.kind]}</p>
-      {fieldsOf(block.type).map(field => (
-        <BlockField
-          key={field.key}
-          field={field}
-          values={block.values}
-          data={data}
-          token={token}
-          onLogout={onLogout}
-          onChange={values => onChange({ ...block, values })}
-        />
-      ))}
+      {fields.filter(field => !field.isAdvanced).map(renderField)}
+      {advanced.length > 0 && (
+        <details>
+          <summary className="block-field__label block-inspector__summary">Advanced options</summary>
+          <div className="block-inspector__advanced">{advanced.map(renderField)}</div>
+        </details>
+      )}
       <BlockLines
         block={block}
         graph={graph}

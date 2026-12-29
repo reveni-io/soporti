@@ -4,16 +4,12 @@ import Icon from '../../../../common/Icon/Icon.jsx'
 import { isStartBlock } from '../../block-catalog.js'
 import BlockPalette from '../BlockPalette/BlockPalette.jsx'
 import FlowBlockNode from '../FlowBlockNode/FlowBlockNode.jsx'
-import { canConnect, portsOf } from '../flow-graph.js'
+import { canConnect, markEdges, markNodes } from '../flow-graph.js'
 import './FlowCanvas.css'
 
 const NODE_TYPES = { block: FlowBlockNode }
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 }
 const ADD_ICON_SIZE = 16
-
-function isLit(edge, marks) {
-  return Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`))
-}
 
 function nextTargets(nodes, lines, palette) {
   if (!palette?.from) return []
@@ -37,15 +33,8 @@ export default function FlowCanvas({
   children,
 }) {
   const lines = edges.map(edge => edge.data.line)
-  const shownNodes = nodes.map(node => ({
-    ...node,
-    data: {
-      ...node.data,
-      ports: portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) }),
-      mark: marks?.blocks[node.id] ?? null,
-    },
-  }))
-  const shownEdges = edges.map(edge => ({ ...edge, animated: isLit(edge, marks) }))
+  const shownNodes = markNodes(nodes, { lines, marks })
+  const shownEdges = markEdges(edges, marks)
 
   function handleConnectEnd(_event, connection) {
     if (connection.toNode || connection.fromHandle?.type !== 'source') return

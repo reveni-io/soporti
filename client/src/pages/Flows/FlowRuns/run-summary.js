@@ -15,7 +15,8 @@ const SECOND_MS = 1000
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
-const ENDED = new Set(['done', 'stopped', 'failed'])
+const STOPPED = 'stopped'
+const ENDED = new Set(['done', STOPPED, 'failed'])
 const PORT_NAMES = {
   yes: 'Went to Yes',
   no: 'Went to No',
@@ -79,6 +80,17 @@ export function describeRunning(flow) {
   if (!flow.enabled) return 'Off, it runs only when you run it'
 
   return LOOKS_FOR[startTypeOf(flow.graph)] ?? 'On, runs on its schedule'
+}
+
+export function markRun(run) {
+  const steps = run.steps ?? []
+  const last = steps.at(-1)
+  const reached = Object.fromEntries(steps.map(step => [step.blockId, step.error ? 'failed' : 'done']))
+  const stopped = run.status === STOPPED && last ? { [last.blockId]: STOPPED } : {}
+  const waiting = Object.fromEntries((run.waitingAt ?? []).map(blockId => [blockId, 'waiting']))
+  const ports = new Set(steps.filter(step => step.port).map(step => `${step.blockId}:${step.port}`))
+
+  return { blocks: { ...reached, ...stopped, ...waiting }, ports }
 }
 
 export function describeNotReached(run, blocks) {

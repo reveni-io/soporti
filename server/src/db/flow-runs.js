@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -61,14 +61,29 @@ export async function listLastFlowRuns(userId) {
   return rows.map(toLastRun)
 }
 
-export async function listFlowRuns(flowId, userId) {
+async function listWaitingBlocks(runIds) {
+  if (runIds.length === 0) return []
+
   return getDb()
+    .select({ runId: flowAsks.runId, blockId: flowAsks.blockId })
+    .from(flowAsks)
+    .where(and(inArray(flowAsks.runId, runIds), isNull(flowAsks.resumedAt)))
+}
+
+export async function listFlowRuns(flowId, userId) {
+  const runs = await getDb()
     .select(runColumns)
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, false)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
+  const waiting = await listWaitingBlocks(runs.filter(run => run.status === FLOW_RUN_WAITING).map(run => run.id))
+
+  return runs.map(run => ({
+    ...run,
+    waitingAt: waiting.filter(ask => ask.runId === run.id).map(ask => ask.blockId),
+  }))
 }
 
 export async function getFlowRun(id, { flowId, userId, isTest }) {

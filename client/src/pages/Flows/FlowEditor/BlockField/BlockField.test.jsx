@@ -35,6 +35,24 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenNthCalledWith(2, { text: 'Hi' })
   })
 
+  it('says what each field a text uses holds', () => {
+    render(
+      <BlockField
+        field={fieldOf('agent', 'prompt')}
+        values={{ prompt: '@ticket.body Is it urgent? @ticket.body @gone.text' }}
+        data={['@ticket.body', '@ticket.subject']}
+        about={{ '@ticket.body': 'the last message of the customer', '@ticket.subject': 'the ticket subject' }}
+        onChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: '@ticket.subject' })).toHaveAttribute('title', 'the ticket subject')
+    expect(screen.getAllByText(/^is /)).toHaveLength(1)
+    expect(screen.getByText(/is the last message of the customer\./)).toHaveTextContent(
+      '@ticket.body is the last message of the customer.'
+    )
+  })
+
   it('says who answers', () => {
     const onChange = vi.fn()
 
@@ -163,7 +181,7 @@ describe('BlockField', () => {
     expect(await screen.findByText('Zendesk is not connected.')).toBeInTheDocument()
   })
 
-  it('lets the agent read the sources picked, and only the ones a person can pick', async () => {
+  it('lets the agent read every source a person can pick until some are turned off', async () => {
     const onChange = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(
       respond({
@@ -175,21 +193,30 @@ describe('BlockField', () => {
       })
     )
 
-    render(
+    const field = fieldOf('agent', 'sources')
+
+    const { rerender } = render(<BlockField field={field} values={{}} data={[]} token="tok" onChange={onChange} />)
+    expect(screen.getByText('Loading your sources…')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Shopify' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Web' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
+
+    rerender(
       <BlockField
-        field={fieldOf('agent', 'sources')}
+        field={field}
         values={{ sources: ['integration:shopify'] }}
         data={[]}
         token="tok"
         onChange={onChange}
       />
     )
-    expect(screen.getByText('Loading your sources…')).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: 'Notion' }))
+    expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(screen.getByRole('button', { name: 'Shopify' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
 
-    expect(screen.queryByRole('button', { name: 'Web' })).toBeNull()
-    expect(onChange).toHaveBeenNthCalledWith(1, { sources: ['integration:shopify', 'integration:notion'] })
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenNthCalledWith(1, { sources: ['integration:shopify'] })
     expect(onChange).toHaveBeenNthCalledWith(2, { sources: [] })
   })
 
