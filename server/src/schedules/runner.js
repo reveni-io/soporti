@@ -30,10 +30,14 @@ async function askQuestion(schedule, task, options) {
   return { lastResponseId: wrappedUp ? null : result?.lastResponseId, text, notification: answer }
 }
 
-function buildInputNote(schedule, collected) {
-  const { many, origin } = SCHEDULE_INPUT_NOUNS[schedule.input.source]
+function describeInputRun(collected, { many, origin }) {
+  if (collected.items.length === 0) return `[This run could not read any new ${many} from ${origin}.]`
 
-  return `${schedule.question}\n\n[This run worked on ${collected.items.length} new ${many} from ${origin}.]`
+  return `[This run worked on ${collected.items.length} new ${many} from ${origin}.]`
+}
+
+function buildInputNote(schedule, collected) {
+  return `${schedule.question}\n\n${describeInputRun(collected, SCHEDULE_INPUT_NOUNS[schedule.input.source])}`
 }
 
 function workThroughInput(schedule, collected) {

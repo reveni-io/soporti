@@ -439,10 +439,14 @@ describe('runSchedule with an input', () => {
     expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE, unread, expect.any(Function))
     expect(run).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[1].parts[0]).toEqual({
       type: 'text',
       content: '**2 tickets · could not be read**',
     })
+    expect(store.saveTurn.mock.calls[0][1].unpersistedItems[0].content).toBe(
+      'Leave an internal note with the next step.\n\n[This run could not read any new tickets from Zendesk.]'
+    )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser.mock.calls[0][1].body).toBe('2 tickets · could not be read')
   })

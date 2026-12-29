@@ -176,13 +176,19 @@ function failedWritesOutcome(text, { items, nouns, pending, failures }) {
   return { body: [text, notice], summary: summary.filter(Boolean).join(' · '), isNothingToDo: false }
 }
 
+function retryNotice(givenUp, { items, nouns }) {
+  if (givenUp.length === items.length) return []
+  if (givenUp.length > 0) return [`_The other ${nouns.many} it did not get to are tried again in the next run._`]
+
+  return [`_The ${nouns.many} it did not get to are tried again in the next run._`]
+}
+
 function batchOutcome({ answer, text, wrappedUp }, { items, nouns, unfinished, givenUp }) {
   if (unfinished.pending.length > 0) return failedWritesOutcome(text, { items, nouns, ...unfinished })
 
   const isNothingToDo = isNothingToReport(answer)
   const count = countLabel(items.length, nouns)
-  const isRetried = wrappedUp && givenUp.length < items.length
-  const retryLine = isRetried ? [`_The ${nouns.many} it did not get to are tried again in the next run._`] : []
+  const retryLine = wrappedUp ? retryNotice(givenUp, { items, nouns }) : []
 
   if (isNothingToDo)
     return { body: ['Nothing to do on any of them.'], summary: `${count} · nothing to do`, isNothingToDo }

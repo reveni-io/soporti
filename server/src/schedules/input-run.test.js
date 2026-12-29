@@ -152,6 +152,7 @@ describe('runInputItems', () => {
 
     const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: ['A notice.'] }, runAgent)
 
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
     expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9'])
     expect(
       outcome.report.endsWith(
@@ -262,6 +263,17 @@ describe('runInputItems', () => {
     expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
     expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
     expect(outcome.report).not.toContain('tried again in the next run')
+    expect(outcome.report).toContain('_Given up after 3 tries, and not tried again: ')
+  })
+
+  it('promises the next run only to the other items when some of a batch at the turn limit were given up', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue({ answer: 'Left a note.', text: 'Left a note.', wrappedUp: true })
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(outcome.report).toContain('_The other tickets it did not get to are tried again in the next run._')
     expect(outcome.report).toContain('_Given up after 3 tries, and not tried again: ')
   })
 

@@ -69,7 +69,10 @@ async function recheckPending(source, schedule) {
   await spendAttempt(schedule.id, keysOf(failed))
   await retireItems(schedule.id, keysOf(changed))
 
-  return results.filter(isUnchanged).map(result => result.candidate)
+  return {
+    candidates: results.filter(isUnchanged).map(result => result.candidate),
+    failed: failed.map(result => ({ key: result.row.itemKey, ref: result.row.ref })),
+  }
 }
 
 async function readCandidate(source, schedule, candidate) {
@@ -125,11 +128,25 @@ async function linkCandidate(source, schedule, candidate) {
   return { label: `${one} ${candidate.ref}`, url: await linkRef(source, schedule, candidate.ref) }
 }
 
-async function findGivenUpReads(source, schedule, { chosen, failedKeys }) {
-  const givenUpKeys = await findGivenUpKeys(schedule.id, failedKeys)
-  const givenUp = chosen.filter(candidate => givenUpKeys.has(candidate.key))
+async function collectUnread(source, schedule, { chosen, reads, recheckFailed, keepsLedger }) {
+  const failedKeys = new Set(reads.filter(read => read.failedKey).map(read => read.failedKey))
+  const unread = chosen.filter(candidate => failedKeys.has(candidate.key))
+  const chosenKeys = new Set(chosen.map(candidate => candidate.key))
+  const unchecked = recheckFailed.filter(candidate => !chosenKeys.has(candidate.key))
 
-  return Promise.all(givenUp.map(candidate => linkCandidate(source, schedule, candidate)))
+  if (!keepsLedger) return { failedReads: unread.length, givenUp: [] }
+
+  const givenUpKeys = await findGivenUpKeys(
+    schedule.id,
+    [...unread, ...unchecked].map(candidate => candidate.key)
+  )
+  const isGivenUp = candidate => givenUpKeys.has(candidate.key)
+  const givenUp = [...unread, ...unchecked].filter(isGivenUp)
+
+  return {
+    failedReads: unread.length + unchecked.filter(isGivenUp).length,
+    givenUp: await Promise.all(givenUp.map(candidate => linkCandidate(source, schedule, candidate))),
+  }
 }
 
 export function hasInputToReport(collected) {
@@ -168,11 +185,11 @@ export async function collectInputItems(schedule, now = new Date()) {
   const keepsLedger = schedule.frequency !== SCHEDULE_ONCE
   const since = inputWindowStart(schedule, now)
 
-  const [found, retried] = await Promise.all([
+  const [found, rechecked] = await Promise.all([
     source.findCandidates(schedule.userId, schedule.input, { since, timezone: schedule.timezone }),
     recheckPending(source, schedule),
   ])
-  const fresh = await pickFresh(schedule, [...retried, ...found.candidates])
+  const fresh = await pickFresh(schedule, [...rechecked.candidates, ...found.candidates])
   const chosen = fresh.slice(0, SCHEDULE_INPUT_MAX_ITEMS)
   const overflow = fresh.slice(SCHEDULE_INPUT_MAX_ITEMS)
 
@@ -184,18 +201,20 @@ export async function collectInputItems(schedule, now = new Date()) {
   const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
     return readCandidate(source, schedule, candidate)
   })
-  const failedKeys = reads.filter(read => read.failedKey).map(read => read.failedKey)
-  if (keepsLedger) await recordProgress(schedule, { found, reads, now })
-  const givenUp = keepsLedger ? await findGivenUpReads(source, schedule, { chosen, failedKeys }) : []
 
+  if (keepsLedger) await recordProgress(schedule, { found, reads, now })
+
+  const recheckFailed = rechecked.failed
+  const { failedReads, givenUp } = await collectUnread(source, schedule, { chosen, reads, recheckFailed, keepsLedger })
   const notices = buildNotices(found, {
     overflow: overflow.length,
-    failedReads: failedKeys.length,
+    failedReads,
     givenUp,
     source: sourceId,
     keepsLedger,
   })
-  return { items: reads.filter(read => read.item).map(read => read.item), notices, failedReads: failedKeys.length }
+
+  return { items: reads.filter(read => read.item).map(read => read.item), notices, failedReads }
 }
 
 export function describeInputItem(schedule, item, budget) {

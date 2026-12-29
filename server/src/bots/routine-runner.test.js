@@ -385,6 +385,7 @@ describe('runBotRoutine with an input', () => {
     expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, unread, expect.any(Function))
     expect(runUnattended).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1]).toEqual({
       type: 'text',
       content: '**1 email thread · could not be read**',

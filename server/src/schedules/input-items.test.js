@@ -271,6 +271,27 @@ describe('collectInputItems', () => {
     ])
   })
 
+  it('lists a pending ticket given up on because it could not be checked again, without counting it twice', async () => {
+    ledger.listRetryItems.mockResolvedValue([
+      { itemKey: 'zendesk:101:1', ref: '101' },
+      { itemKey: 'zendesk:102:2', ref: '102' },
+    ])
+    zendeskInput.recheckCandidate.mockRejectedValue(new Error('Zendesk answered 500.'))
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(102, 2)]))
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:1']))
+    zendeskInput.linkRef.mockResolvedValue('https://acme.zendesk.com/agent/tickets/101')
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected.items).toEqual([item(102, 2)])
+    expect(collected.failedReads).toBe(1)
+    expect(collected.notices).toEqual([
+      'Given up after 3 tries, and not tried again: [ticket 101](https://acme.zendesk.com/agent/tickets/101).',
+    ])
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:1'])
+  })
+
   it('moves the window only up to the earliest ticket it could not check', async () => {
     zendeskInput.findCandidates.mockResolvedValue(found([], { uncheckedSince: new Date('2026-12-15T09:20:00Z') }))
 
