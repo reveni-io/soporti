@@ -15,17 +15,17 @@ const TRIAGE = {
   name: 'Ticket Triage',
   description: 'Watches the new Zendesk tickets',
   seed: 'ticket-triage',
-  avatarStyle: { shape: 'cloud', hue: 195, tone: 'mid', mood: 'happy' },
+  avatarStyle: { shape: 'cloud', color: 'teal', mood: 'happy' },
 }
 const PAYMENTS = {
   name: 'Payments',
   description: 'Looks into failed payments',
   seed: 'payments-desk',
-  avatarStyle: { shape: 'sun', hue: 40, tone: 'mid', mood: 'wink' },
+  avatarStyle: { shape: 'flower', color: 'tangerine', eyes: 'big' },
 }
 const OTHER_BOTS = [
-  { seed: 'release-notes', avatarStyle: { shape: 'capsule', hue: 270, tone: 'deep', mood: 'neutral' } },
-  { seed: 'merchant-pulse', avatarStyle: { shape: 'round', hue: 140, tone: 'pastel', mood: 'sleepy' } },
+  { seed: 'release-notes', avatarStyle: { shape: 'bunny', color: 'cobalt', finish: 'pearl' } },
+  { seed: 'merchant-pulse', avatarStyle: { shape: 'cat', color: 'lime', mood: 'sleeping' } },
 ]
 const REQUEST = 'Every weekday at 17:00, tell me which new tickets are urgent'
 const ROUTINE = { title: 'Daily ticket sweep', schedule: 'Weekdays · 17:00' }

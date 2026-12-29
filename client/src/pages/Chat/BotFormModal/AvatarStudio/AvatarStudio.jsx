@@ -1,34 +1,26 @@
 import { useId } from 'react'
-import { palette, traits } from 'blobatar'
+import { COLORS } from 'botijo'
 import BotAvatar from '../../../../common/BotAvatar/BotAvatar.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { BOT_AVATAR_COLORS, BOT_AVATAR_MOODS, BOT_AVATAR_SHAPES, BOT_AVATAR_TONES } from '../../../../constants.js'
+import {
+  BOT_AVATAR_COLORS,
+  BOT_AVATAR_EYES,
+  BOT_AVATAR_FINISHES,
+  BOT_AVATAR_MOODS,
+  BOT_AVATAR_SHAPES,
+  DEFAULT_BOT_AVATAR_MOOD,
+} from '../../../../constants.js'
 import './AvatarStudio.css'
 
-const STAGE_SIZE = 88
-const SHAPE_SWATCH_SIZE = 28
-const MOOD_SWATCH_SIZE = 30
+const STAGE_SIZE = 112
+const SWATCH_SIZE = 30
 const SHUFFLE_ICON_SIZE = 14
 const SHUFFLE_LABEL = 'Shuffle avatar'
-const FULL_TURN_DEGREES = 360
-const COLOR_SWATCH_TONE = 'mid'
-
-function bodyColor(hue, toneId) {
-  const tone = BOT_AVATAR_TONES.find(option => option.id === toneId)
-
-  return palette(hue, true, tone.position).head
-}
-
-function seedHue(seed) {
-  return traits(seed).num('hue', 0, FULL_TURN_DEGREES)
-}
-
-function selectedColorId(hue) {
-  return BOT_AVATAR_COLORS.find(color => color.hue === hue)?.id
-}
 
 export default function AvatarStudio({ seed, avatarStyle, isThinking, onPick, onShuffle }) {
-  const hue = avatarStyle.hue ?? seedHue(seed)
+  function renderFace(traits) {
+    return <BotAvatar seed={seed} avatarStyle={{ ...avatarStyle, ...traits }} size={SWATCH_SIZE} animate="hover" />
+  }
 
   return (
     <div className="avatar-studio">
@@ -52,42 +44,35 @@ export default function AvatarStudio({ seed, avatarStyle, isThinking, onPick, on
           options={BOT_AVATAR_SHAPES}
           selectedId={avatarStyle.shape}
           onSelect={shape => onPick('shape', shape.id)}
-          renderSwatch={shape => (
-            <BotAvatar
-              seed={seed}
-              avatarStyle={{ ...avatarStyle, shape: shape.id }}
-              size={SHAPE_SWATCH_SIZE}
-              animate="hover"
-            />
-          )}
+          renderSwatch={shape => renderFace({ shape: shape.id })}
         />
         <SwatchPicker
           legend="Color"
           options={BOT_AVATAR_COLORS}
-          selectedId={selectedColorId(avatarStyle.hue)}
-          onSelect={color => onPick('hue', color.hue)}
-          renderSwatch={color => <ColorDot color={bodyColor(color.hue, COLOR_SWATCH_TONE)} />}
+          selectedId={avatarStyle.color}
+          onSelect={color => onPick('color', color.id)}
+          renderSwatch={color => <ColorDot color={COLORS[color.id]} />}
         />
         <SwatchPicker
-          legend="Tone"
-          options={BOT_AVATAR_TONES}
-          selectedId={avatarStyle.tone}
-          onSelect={option => onPick('tone', option.id)}
-          renderSwatch={option => <ColorDot color={bodyColor(hue, option.id)} />}
+          legend="Eyes"
+          options={BOT_AVATAR_EYES}
+          selectedId={avatarStyle.eyes}
+          onSelect={eyes => onPick('eyes', eyes.id)}
+          renderSwatch={eyes => renderFace({ eyes: eyes.id, mood: DEFAULT_BOT_AVATAR_MOOD })}
+        />
+        <SwatchPicker
+          legend="Finish"
+          options={BOT_AVATAR_FINISHES}
+          selectedId={avatarStyle.finish}
+          onSelect={finish => onPick('finish', finish.id)}
+          renderSwatch={finish => renderFace({ finish: finish.id })}
         />
         <SwatchPicker
           legend="Mood"
           options={BOT_AVATAR_MOODS}
           selectedId={avatarStyle.mood}
           onSelect={mood => onPick('mood', mood.id)}
-          renderSwatch={mood => (
-            <BotAvatar
-              seed={seed}
-              avatarStyle={{ ...avatarStyle, mood: mood.id }}
-              size={MOOD_SWATCH_SIZE}
-              animate="hover"
-            />
-          )}
+          renderSwatch={mood => renderFace({ mood: mood.id })}
         />
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { faceOf } from '../../../__tests__/bot-face.js'
 import BotsTile from './BotsTile.jsx'
 
 describe('BotsTile', () => {
@@ -43,11 +44,11 @@ describe('BotsTile', () => {
       disconnect() {}
     }
 
-    function intersect() {
+    function intersect(tile) {
       act(() => {
-        observers.forEach(observer =>
-          observer.elements.forEach(element => observer.callback([{ isIntersecting: true, target: element }]))
-        )
+        observers
+          .filter(observer => observer.elements.includes(tile))
+          .forEach(observer => observer.callback([{ isIntersecting: true, target: tile }]))
       })
     }
 
@@ -71,15 +72,8 @@ describe('BotsTile', () => {
 
     it('creates the routine, runs it, reports, hands the work to another bot, then starts over', async () => {
       const { container } = render(<BotsTile />)
-      const openBotFace = () => {
-        const declarations = container.querySelector('svg.bot-avatar').getAttribute('style').split(';')
-        return declarations
-          .map(declaration => declaration.trim())
-          .filter(Boolean)
-          .sort()
-      }
-      const restingFace = openBotFace()
-      intersect()
+      const restingFace = faceOf(container)
+      intersect(container.querySelector('.lp-bots-tile'))
 
       expect(screen.queryByText('Daily ticket sweep')).not.toBeInTheDocument()
 
@@ -89,13 +83,13 @@ describe('BotsTile', () => {
 
       await advance(2200)
       expect(screen.getByText('Running now')).toBeInTheDocument()
-      expect(openBotFace()).not.toEqual(restingFace)
+      expect(faceOf(container)).not.toBe(restingFace)
 
       await advance(2400)
       expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
       expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
       expect(screen.getByText('@Payments')).toBeInTheDocument()
-      expect(openBotFace()).toEqual(restingFace)
+      expect(faceOf(container)).toBe(restingFace)
 
       await advance(3000)
       expect(screen.getByText('Payments')).toBeInTheDocument()

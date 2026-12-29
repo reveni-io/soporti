@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { traitsOf } from 'botijo'
 import { useBotForm } from './useBotForm.js'
 
 const TRIAGER = {
@@ -8,11 +9,14 @@ const TRIAGER = {
   description: 'Tickets',
   profile: 'tech',
   avatarSeed: 'seed-3',
-  avatarStyle: { shape: 'cloud', hue: 195, tone: 'deep', mood: 'smug' },
+  avatarStyle: { shape: 'cloud', color: 'teal', eyes: 'dot', finish: 'pearl', mood: 'confused' },
 }
-const SHAPE_IDS = ['round', 'organic', 'boxy', 'capsule', 'nub', 'cloud', 'droplet', 'hexagon', 'sun', 'triangle']
-const HUES = [25, 55, 90, 135, 160, 195, 235, 270, 305, 345]
-const SHUFFLE_TONE_IDS = ['pastel', 'mid', 'deep', 'bright']
+
+function lookOf(seed) {
+  const { shape, color, eyes } = traitsOf(seed)
+
+  return { shape, color, eyes }
+}
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -33,20 +37,17 @@ describe('useBotForm', () => {
     expect(result.current.canSave).toBe(false)
   })
 
-  it('starts a new bot with a random shape, color and colorful tone and a neutral mood', () => {
+  it('gives a new bot the look of its random seed, glossy and in a neutral mood', () => {
     const { result } = renderHook(() => useBotForm({ bot: null, token: 'tok' }))
 
-    const { shape, hue, tone, mood } = result.current.avatarStyle
-    expect(SHAPE_IDS).toContain(shape)
-    expect(HUES).toContain(hue)
-    expect(SHUFFLE_TONE_IDS).toContain(tone)
-    expect(mood).toBe('neutral')
+    const { avatarSeed, avatarStyle } = result.current
+    expect(avatarStyle).toEqual({ ...lookOf(avatarSeed), finish: 'gloss', mood: 'idle' })
   })
 
-  it('leaves every trait unpinned for a bot created before avatars could be styled', () => {
+  it('starts a bot whose avatar was never styled from the look of its seed', () => {
     const { result } = renderHook(() => useBotForm({ bot: { ...TRIAGER, avatarStyle: null }, token: 'tok' }))
 
-    expect(result.current.avatarStyle).toEqual({})
+    expect(result.current.avatarStyle).toEqual({ ...lookOf('seed-3'), finish: 'gloss', mood: 'idle' })
   })
 
   it('starts from the bot it edits', () => {
@@ -60,33 +61,26 @@ describe('useBotForm', () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it('picks a different face on shuffle and keeps the mood', () => {
+  it('takes the look of a new seed on shuffle and keeps the finish and the mood', () => {
     const { result } = renderHook(() => useBotForm({ bot: TRIAGER, token: 'tok' }))
 
     act(() => result.current.shuffleAvatar())
 
-    expect(result.current.avatarSeed).not.toBe('seed-3')
-    expect(SHAPE_IDS).toContain(result.current.avatarStyle.shape)
-    expect(HUES).toContain(result.current.avatarStyle.hue)
-    expect(SHUFFLE_TONE_IDS).toContain(result.current.avatarStyle.tone)
-    expect(result.current.avatarStyle.mood).toBe('smug')
-  })
-
-  it('gives a neutral mood to a shuffled bot that had none', () => {
-    const { result } = renderHook(() => useBotForm({ bot: { ...TRIAGER, avatarStyle: null }, token: 'tok' }))
-
-    act(() => result.current.shuffleAvatar())
-
-    expect(result.current.avatarStyle.mood).toBe('neutral')
+    expect(result.current.avatarSeed).toMatch(/^[0-9a-f]{32}$/)
+    expect(result.current.avatarStyle).toEqual({
+      ...lookOf(result.current.avatarSeed),
+      finish: 'pearl',
+      mood: 'confused',
+    })
   })
 
   it('pins one trait at a time and keeps the others', () => {
     const { result } = renderHook(() => useBotForm({ bot: TRIAGER, token: 'tok' }))
 
-    act(() => result.current.pickAvatarTrait('shape', 'sun'))
-    act(() => result.current.pickAvatarTrait('hue', 345))
+    act(() => result.current.pickAvatarTrait('shape', 'flower'))
+    act(() => result.current.pickAvatarTrait('color', 'rose'))
 
-    expect(result.current.avatarStyle).toEqual({ shape: 'sun', hue: 345, tone: 'deep', mood: 'smug' })
+    expect(result.current.avatarStyle).toEqual({ ...TRIAGER.avatarStyle, shape: 'flower', color: 'rose' })
     expect(result.current.avatarSeed).toBe('seed-3')
   })
 

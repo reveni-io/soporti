@@ -1,8 +1,8 @@
 import { useState } from 'react'
+import { traitsOf } from 'botijo'
 import {
-  BOT_AVATAR_COLORS,
-  BOT_AVATAR_SHAPES,
   BROWSER_TIMEZONE,
+  DEFAULT_BOT_AVATAR_FINISH,
   DEFAULT_BOT_AVATAR_MOOD,
   DEFAULT_PROFILE,
 } from '../../../../constants.js'
@@ -12,7 +12,6 @@ import { createBot, deleteBot, updateBot } from '../../../../services/services.j
 const AVATAR_SEED_BYTES = 16
 const HEX_RADIX = 16
 const HEX_BYTE_LENGTH = 2
-const SHUFFLE_TONE_IDS = ['pastel', 'mid', 'deep', 'bright']
 
 function newAvatarSeed() {
   const bytes = crypto.getRandomValues(new Uint8Array(AVATAR_SEED_BYTES))
@@ -20,23 +19,10 @@ function newAvatarSeed() {
   return Array.from(bytes, byte => byte.toString(HEX_RADIX).padStart(HEX_BYTE_LENGTH, '0')).join('')
 }
 
-function pickAtRandom(options) {
-  return options[Math.floor(Math.random() * options.length)]
-}
+function resolveAvatarStyle(seed, picked) {
+  const { shape, color, eyes } = traitsOf(seed)
 
-function randomAvatarStyle(mood) {
-  return {
-    shape: pickAtRandom(BOT_AVATAR_SHAPES).id,
-    hue: pickAtRandom(BOT_AVATAR_COLORS).hue,
-    tone: pickAtRandom(SHUFFLE_TONE_IDS),
-    mood,
-  }
-}
-
-function initialAvatarStyle(bot) {
-  if (!bot) return randomAvatarStyle(DEFAULT_BOT_AVATAR_MOOD)
-
-  return bot.avatarStyle ?? {}
+  return { shape, color, eyes, finish: DEFAULT_BOT_AVATAR_FINISH, mood: DEFAULT_BOT_AVATAR_MOOD, ...picked }
 }
 
 export function useBotForm({ bot, token, onLogout, onCreated, onUpdated, onDeleted }) {
@@ -44,7 +30,7 @@ export function useBotForm({ bot, token, onLogout, onCreated, onUpdated, onDelet
   const [description, setDescription] = useState(bot?.description ?? '')
   const [profile, setProfile] = useState(bot?.profile ?? DEFAULT_PROFILE)
   const [avatarSeed, setAvatarSeed] = useState(() => bot?.avatarSeed ?? newAvatarSeed())
-  const [avatarStyle, setAvatarStyle] = useState(() => initialAvatarStyle(bot))
+  const [avatarStyle, setAvatarStyle] = useState(() => resolveAvatarStyle(avatarSeed, bot?.avatarStyle))
   const submission = useSaveField(onLogout)
   const removal = useSaveField(onLogout)
 
@@ -52,8 +38,10 @@ export function useBotForm({ bot, token, onLogout, onCreated, onUpdated, onDelet
   const canSave = name.trim().length > 0 && description.trim().length > 0 && !submission.saving
 
   function shuffleAvatar() {
-    setAvatarSeed(newAvatarSeed())
-    setAvatarStyle(current => randomAvatarStyle(current.mood ?? DEFAULT_BOT_AVATAR_MOOD))
+    const seed = newAvatarSeed()
+
+    setAvatarSeed(seed)
+    setAvatarStyle(({ finish, mood }) => resolveAvatarStyle(seed, { finish, mood }))
   }
 
   function pickAvatarTrait(trait, value) {
