@@ -227,6 +227,7 @@ async function settleBatch(schedule, items, { runAgent, breakpoint, nouns }) {
 
 async function failedBatchOutcome(schedule, items, { err, nouns }) {
   const givenUp = await givenUpAmong(schedule, items)
+
   if (givenUp.length === 0) throw err
 
   console.error(`[schedules] Failed to process the items of schedule ${schedule.id}:`, err)

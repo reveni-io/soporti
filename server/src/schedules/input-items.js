@@ -106,6 +106,7 @@ function failedReadsNotice(count, { source, keepsLedger }) {
 function buildNotices(found, { overflow, failedReads, givenUp, source, keepsLedger }) {
   const notices = [...found.notices]
   const retried = failedReads - givenUp.length
+
   if (overflow > 0) notices.push(overflowNotice(overflow, { source, keepsLedger }))
   if (retried > 0) notices.push(failedReadsNotice(retried, { source, keepsLedger }))
   if (givenUp.length > 0) notices.push(givenUpNotice(givenUp, source))
