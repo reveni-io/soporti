@@ -210,6 +210,10 @@
   --border-strong: var(--border-high);
   --border-hover: var(--green-mid);
 
+  --flow-block-bg: var(--white);
+  --flow-block-border: #7d8d7d;
+  --flow-line: #7d8d7d;
+
   --warning-text: var(--orange-900);
   --warning-bg: var(--orange-50);
   --warning-border: var(--orange-300);
@@ -266,6 +270,10 @@
   --border-default: #213021;
   --border-strong: #324632;
   --border-hover: #557055;
+
+  --flow-block-bg: #203020;
+  --flow-block-border: #5f7a5f;
+  --flow-line: #6a856a;
 
   --warning-text: #f5ab72;
   --warning-bg: rgba(var(--orange-500-rgb), 0.12);

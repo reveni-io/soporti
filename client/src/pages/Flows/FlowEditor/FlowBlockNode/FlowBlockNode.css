@@ -5,9 +5,9 @@
   width: 13rem;
   min-height: var(--sp16);
   padding: var(--sp3);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--flow-block-border);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--flow-block-bg);
   box-shadow: var(--shadow-card);
 }
 
@@ -45,8 +45,8 @@
 .flow-block .flow-block__port {
   width: var(--sp3);
   height: var(--sp3);
-  border: 2px solid var(--bg-surface);
-  background: var(--border-strong);
+  border: 2px solid var(--flow-block-bg);
+  background: var(--flow-line);
 }
 
 .flow-block__port-label {

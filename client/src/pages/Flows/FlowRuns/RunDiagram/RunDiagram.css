@@ -7,6 +7,10 @@
   background: var(--bg-surface);
 }
 
+.run-diagram .react-flow {
+  --xy-edge-stroke-default: var(--flow-line);
+}
+
 .run-diagram .react-flow__node {
   cursor: pointer;
 }
