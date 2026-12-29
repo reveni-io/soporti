@@ -78,14 +78,15 @@ describe('pendingAfterWrites', () => {
     expect(pendingAfterWrites(items, writes).pending).toEqual([email('t2'), email('t3')])
   })
 
-  it('treats a failure on a thread outside the run like one that names no thread', () => {
+  it('leaves no email pending when the only failed write was on a thread outside the run', () => {
     const items = [email('t1'), email('t2')]
     const writes = [
-      { action: 'label', threadId: 't1', ok: true },
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: 't2', ok: true },
       { action: 'label', threadId: 't9', ok: false },
     ]
 
-    expect(pendingAfterWrites(items, writes).pending).toEqual([email('t2')])
+    expect(pendingAfterWrites(items, writes).pending).toEqual([])
   })
 })
 

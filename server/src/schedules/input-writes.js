@@ -19,9 +19,9 @@ function wentThrough(writes, { action, threadId }) {
   return writes.some(write => write.ok && write.action === action && write.threadId === threadId)
 }
 
-function isLeftPending(item, { writes, failures, threadIds }) {
+function isLeftPending(item, { writes, failures }) {
   return failures.some(failure => {
-    if (threadIds.has(failure.threadId)) return failure.threadId === item.ref
+    if (failure.threadId !== null) return failure.threadId === item.ref
 
     return !wentThrough(writes, { action: failure.action, threadId: item.ref })
   })
@@ -29,9 +29,8 @@ function isLeftPending(item, { writes, failures, threadIds }) {
 
 export function pendingAfterWrites(items, writes) {
   const failures = unresolvedGmailWrites(writes)
-  const threadIds = new Set(items.map(item => item.ref))
 
-  return { pending: items.filter(item => isLeftPending(item, { writes, failures, threadIds })), failures }
+  return { pending: items.filter(item => isLeftPending(item, { writes, failures })), failures }
 }
 
 export function failedWriteVerbs(failures) {

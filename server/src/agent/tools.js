@@ -1162,6 +1162,7 @@ Returns the draftId, the recipients and subject actually used and a url that ope
       onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_DRAFT),
       execute: async input => {
         const target = { action: GMAIL_WRITE_DRAFT, threadId: input.threadId }
+
         const draft = await trackGmailWrite(gmailWrites, target, () => gmail.createDraft(userId, input))
         return JSON.stringify(draft)
       },
