@@ -5,10 +5,11 @@ vi.mock('../zendesk/client.js', () => ({
   getTicket: vi.fn(),
   listViewTickets: vi.fn(),
   searchTickets: vi.fn(),
+  ticketLink: vi.fn(),
 }))
 
-const { getLatestComment, getTicket, listViewTickets, searchTickets } = await import('../zendesk/client.js')
-const { describeItem, findCandidates, readItem, recheckCandidate } = await import('./zendesk-input.js')
+const { getLatestComment, getTicket, listViewTickets, searchTickets, ticketLink } = await import('../zendesk/client.js')
+const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./zendesk-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
 const BUDGET = 30_000
@@ -230,5 +231,15 @@ describe('zendesk input', () => {
       'Left out: this run handles many tickets at once, so there was no room for the other tickets of this customer.'
     )
     expect(searchTickets).not.toHaveBeenCalled()
+  })
+})
+
+describe('linkRef', () => {
+  it('links a ticket to where its agents open it', async () => {
+    ticketLink.mockResolvedValue('https://acme.zendesk.com/agent/tickets/101')
+
+    expect(await linkRef(7, '101')).toBe('https://acme.zendesk.com/agent/tickets/101')
+    expect(ticketLink).toHaveBeenCalledTimes(1)
+    expect(ticketLink).toHaveBeenCalledWith(7, '101')
   })
 })

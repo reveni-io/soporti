@@ -1,5 +1,5 @@
 import { SCHEDULE_INPUT_GMAIL } from '../constants.js'
-import { MAX_LIST_RESULTS, getThread, listMessageRefs } from '../gmail/client.js'
+import { MAX_LIST_RESULTS, getThread, listMessageRefs, threadLink } from '../gmail/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
 const MAX_LIST_PAGES = 10
@@ -44,7 +44,7 @@ export function recheckCandidate(_userId, row) {
 
 export async function readItem(userId, candidate, { timezone }) {
   const thread = await getThread(userId, candidate.ref, { timeZone: timezone, isBulk: true })
-  const message = thread.messages.at(-1)
+  const message = thread.messages.findLast(threadMessage => !threadMessage.draft)
   if (message?.id !== messageIdOf(candidate.key)) return null
 
   return {
@@ -53,6 +53,10 @@ export async function readItem(userId, candidate, { timezone }) {
     url: thread.url,
     data: thread,
   }
+}
+
+export function linkRef(userId, ref) {
+  return threadLink(userId, ref)
 }
 
 export function describeItem(item) {

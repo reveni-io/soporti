@@ -30,6 +30,7 @@ const {
   sendEmail,
   sendDraft,
   labelThreads,
+  threadLink,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -286,6 +287,25 @@ describe('getThread', () => {
       ],
       truncated: false,
     })
+  })
+
+  it('marks a draft that was not sent yet', async () => {
+    routeFetch({
+      '/threads/thread-1?': {
+        id: 'thread-1',
+        messages: [
+          { ...threadMessage('m1', { body: 'Where is my order?' }), labelIds: ['INBOX'] },
+          { ...threadMessage('m2', { body: 'It ships today.', from: 'me@soporti.dev' }), labelIds: ['DRAFT'] },
+        ],
+      },
+    })
+
+    const { messages } = await getThread(7, 'thread-1')
+
+    expect(messages.map(message => [message.id, message.draft])).toEqual([
+      ['m1', undefined],
+      ['m2', true],
+    ])
   })
 
   it('prefers the plain-text part and lists attachments by part without downloading them', async () => {
@@ -1024,6 +1044,21 @@ describe('labelThreads', () => {
     ])
   })
 
+  it('says which failed threads are worth labeling again later', async () => {
+    routeLabels(LABELS, { busy: 503, gone: 404 })
+
+    const result = await labelThreads(7, { threadIds: ['busy', 'gone'], add: ['Customs'], remove: [] })
+
+    expect(result.threads).toStrictEqual([
+      { threadId: 'busy', error: 'Gmail request failed (503).', isTemporary: true },
+      {
+        threadId: 'gone',
+        error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.',
+        isTemporary: undefined,
+      },
+    ])
+  })
+
   it('changes nothing and lists the labels of the mailbox when a name does not exist', async () => {
     routeLabels(LABELS)
 
@@ -1212,5 +1247,21 @@ describe('isConfigured', () => {
 
     expect(await isConfigured(7)).toBe(true)
     expect(isGmailConfigured).toHaveBeenCalledWith(7)
+  })
+})
+
+describe('threadLink', () => {
+  it('links a thread in the mailbox of the connected account', async () => {
+    expect(await threadLink(7, 'thread-1')).toBe(
+      'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/thread-1'
+    )
+    expect(describeGoogleConnection).toHaveBeenCalledTimes(1)
+    expect(describeGoogleConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('links a thread in the default mailbox when the account has no address', async () => {
+    describeGoogleConnection.mockResolvedValue(null)
+
+    expect(await threadLink(7, 'thread-1')).toBe('https://mail.google.com/mail/#all/thread-1')
   })
 })

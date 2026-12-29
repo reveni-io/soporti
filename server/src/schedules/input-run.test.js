@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../db/schedule-input-items.js', () => ({ finishItems: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({
+  findGivenUpKeys: vi.fn(),
+  finishItems: vi.fn(),
+  settleTemporaryFailures: vi.fn(),
+}))
 vi.mock('../llm/model.js', () => ({ cacheBreakpoint: vi.fn() }))
 vi.mock('./input-items.js', () => ({ describeInputItem: vi.fn() }))
 
-const { finishItems } = await import('../db/schedule-input-items.js')
+const { findGivenUpKeys, finishItems, settleTemporaryFailures } = await import('../db/schedule-input-items.js')
 const { cacheBreakpoint } = await import('../llm/model.js')
 const { describeInputItem } = await import('./input-items.js')
 const { runInputItems } = await import('./input-run.js')
@@ -22,7 +26,20 @@ function item(id, label = `#${id} · Refund [urgent]`) {
 }
 
 function answered(answer, text = answer) {
-  return { answer, text }
+  return { answer, text, gmailWrites: [] }
+}
+
+function email(threadId, label = `Order ${threadId} · Ana`) {
+  return {
+    key: `gmail:${threadId}:m-${threadId}`,
+    ref: threadId,
+    label,
+    url: `https://mail.google.com/mail/#all/${threadId}`,
+  }
+}
+
+function wrote(text, gmailWrites) {
+  return { answer: text, text, gmailWrites }
 }
 
 function itemsTextOf(input) {
@@ -33,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   cacheBreakpoint.mockResolvedValue(BREAKPOINT)
+  findGivenUpKeys.mockResolvedValue(new Set())
   describeInputItem.mockImplementation(async (_, entry) => `{"ticket":${entry.ref}}`)
 })
 
@@ -108,6 +126,54 @@ describe('runInputItems', () => {
       'No ticket could be processed. The first error: The model is overloaded'
     )
     expect(finishItems).not.toHaveBeenCalled()
+  })
+
+  it('reports every failure instead of failing the run when one of the items was given up', async () => {
+    const runAgent = vi.fn().mockRejectedValue(new Error('The model is overloaded'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:102:9']))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
+    expect(outcome.summary).toBe('2 tickets · 2 failed')
+    expect(outcome.report).toContain('Could not finish: The model is overloaded')
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries, and not tried again: [#102 · Refund urgent](https://acme.zendesk.com/agent/tickets/102)._'
+    )
+  })
+
+  it('lists the items given up on after a run where others went through', async () => {
+    const runAgent = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The model is overloaded'))
+      .mockResolvedValueOnce(answered('Note left.'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: ['A notice.'] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9'])
+    expect(
+      outcome.report.endsWith(
+        '_A notice._\n\n_Given up after 3 tries, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+      )
+    ).toBe(true)
+  })
+
+  it('posts what could not be read without calling the model when no item could be read', async () => {
+    const runAgent = vi.fn()
+    const collected = { items: [], notices: ['2 tickets could not be read: the next run tries again.'], failedReads: 2 }
+
+    const outcome = await runInputItems(SCHEDULE, collected, runAgent)
+
+    expect(runAgent).not.toHaveBeenCalled()
+    expect(cacheBreakpoint).not.toHaveBeenCalled()
+    expect(outcome).toEqual({
+      report: '**2 tickets · could not be read**\n\n_2 tickets could not be read: the next run tries again._',
+      summary: '2 tickets · could not be read',
+      isNothingToDo: false,
+    })
   })
 
   it('cuts an item that does not fit and says so', async () => {
@@ -187,6 +253,30 @@ describe('runInputItems', () => {
     expect(outcome.summary).toBe('2 tickets · stopped at the turn limit')
   })
 
+  it('does not promise the next run to the items of a batch that were all given up at the turn limit', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue({ answer: 'Left a note.', text: 'Left a note.', wrappedUp: true })
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9', 'zendesk:102:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
+    expect(outcome.report).not.toContain('tried again in the next run')
+    expect(outcome.report).toContain('_Given up after 3 tries, and not tried again: ')
+  })
+
+  it('promises the next run only to the other items when some of a batch at the turn limit were given up', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue({ answer: 'Left a note.', text: 'Left a note.', wrappedUp: true })
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(outcome.report).toContain('_The other tickets it did not get to are tried again in the next run._')
+    expect(outcome.report).toContain('_Given up after 3 tries, and not tried again: ')
+  })
+
   it('counts an item whose run hit its turn limit as failed, so it is tried again', async () => {
     const runAgent = vi
       .fn()
@@ -209,5 +299,254 @@ describe('runInputItems', () => {
       'The model is overloaded'
     )
     expect(finishItems).not.toHaveBeenCalled()
+  })
+
+  it('reports a batch that failed outright instead of failing the run when its items were given up', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockRejectedValue(new Error('The model is overloaded'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(outcome.summary).toBe('1 ticket · failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toContain('Could not finish: The model is overloaded')
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+    )
+  })
+})
+
+describe('runInputItems with gmail writes', () => {
+  const EACH = {
+    ...SCHEDULE,
+    question: 'Answer the customer and label the thread.',
+    input: { source: 'gmail', mode: 'each' },
+  }
+  const ALL = { ...EACH, input: { source: 'gmail', mode: 'all' } }
+
+  it('keeps an email whose send failed pending and reports it as failed instead of done', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('I could not send the reply.', [{ action: 'send', threadId: 't1', ok: false }]))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.summary).toBe('1 email thread · 1 failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toBe(
+      [
+        '**1 email thread · 1 failed**',
+        '### [Order t1 · Ana](https://mail.google.com/mail/#all/t1)\n\nI could not send the reply.\n\n_Not marked as done: Gmail could not send an email._',
+      ].join('\n\n')
+    )
+  })
+
+  it('gives the attempt back to an email whose only failed writes were temporary', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValueOnce(
+        wrote('Gmail was busy.', [{ action: 'send', threadId: 't1', ok: false, isTemporary: true }])
+      )
+      .mockResolvedValueOnce(
+        wrote('Busy, and the label does not exist.', [
+          { action: 'send', threadId: 't2', ok: false, isTemporary: true },
+          { action: 'label', threadId: 't2', ok: false, isTemporary: false },
+        ])
+      )
+      .mockResolvedValueOnce(
+        wrote('Gmail was busy sending the draft.', [{ action: 'send', threadId: null, ok: false, isTemporary: true }])
+      )
+
+    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('3 email threads · 3 failed')
+  })
+
+  it('marks the email done when a send that failed went through on a later try in the same thread', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied on the second try.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('1 email thread · 1 done')
+  })
+
+  it('keeps the email pending when the reply went out but its label failed', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't1', ok: false },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied. The label failed.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not label a thread._')
+  })
+
+  it('marks done an email that a routine only labeled, without asking for a send', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Labeled as Customs.', [{ action: 'label', threadId: 't1', ok: true }]))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('1 email thread · 1 done')
+  })
+
+  it('keeps the email pending for a failed write that names no thread, even after a reply went out', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValueOnce(
+        wrote('The new email failed, the reply went out.', [
+          { action: 'send', threadId: null, ok: false },
+          { action: 'send', threadId: 't1', ok: true },
+        ])
+      )
+      .mockResolvedValueOnce(
+        wrote('Fixed the arguments and sent the reply.', [
+          { action: 'send', threadId: null, ok: false, isUntried: true },
+          { action: 'send', threadId: 't2', ok: true },
+        ])
+      )
+
+    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t2:m-t2'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not send an email._')
+  })
+
+  it('does not take a draft saved after a failed send as the reply', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'draft', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Left a draft.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not send an email._')
+  })
+
+  it('leaves pending only the threads with a failed write when they are handled together', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'label', threadId: 't3', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Answered t1, t2 failed, labeled t3.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t3:m-t3'])
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, [])
+    expect(outcome.summary).toBe('3 email threads · 2 done · 1 failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toContain(
+      '_Gmail could not send an email during this run, so these were not marked as done: [Order t2 · Ana](https://mail.google.com/mail/#all/t2)._'
+    )
+  })
+
+  it('leaves pending every thread it cannot rule out when a failed write names no thread', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: null, ok: false },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('One draft could not be sent.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
+  it('marks done the thread a draft went out on while a failed send that names no thread keeps the others pending', async () => {
+    const writes = [
+      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('One of the two drafts went out.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
+  it('gives the attempt back only to the threads handled together whose failed writes were all temporary', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false, isTemporary: true },
+      { action: 'send', threadId: 't2', ok: false, isTemporary: false },
+      { action: 'label', threadId: 't3', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Two sends failed.', writes))
+
+    await runInputItems(ALL, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t3:m-t3'])
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+  })
+
+  it('lists an email given up on after its write failed once more', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Could not send.', [{ action: 'send', threadId: 't1', ok: false }]))
+    findGivenUpKeys.mockResolvedValue(new Set(['gmail:t1:m-t1']))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries or 24 hours of failures, and not tried again: [Order t1 · Ana](https://mail.google.com/mail/#all/t1)._'
+    )
+  })
+
+  it('reports every thread as failed when no write went through on any of them', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Labels failed.', [{ action: 'label', threadId: null, ok: false }]))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, [])
+    expect(outcome.summary).toBe('2 email threads · 2 failed')
+    expect(outcome.report).toContain(
+      '_Gmail could not label a thread during this run, so these were not marked as done:'
+    )
+  })
+
+  it('finishes a ticket of a zendesk input as before even when a gmail write of its run failed', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Replied by email.', [{ action: 'label', threadId: 't1', ok: false }]))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['zendesk:101:9'])
+    expect(outcome.summary).toBe('1 ticket · 1 done')
   })
 })

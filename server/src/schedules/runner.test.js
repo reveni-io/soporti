@@ -11,7 +11,7 @@ vi.mock('../db/users.js', () => ({ getCustomInstructions: vi.fn() }))
 vi.mock('../db/agent-runs.js', () => ({ recordAgentRun: vi.fn() }))
 vi.mock('../db/legal-cases.js', () => ({ deleteLegalCases: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
-vi.mock('./input-items.js', () => ({ collectInputItems: vi.fn() }))
+vi.mock('./input-items.js', () => ({ collectInputItems: vi.fn(), hasInputToReport: vi.fn() }))
 vi.mock('./input-run.js', () => ({ runInputItems: vi.fn() }))
 
 const { run } = await import('@openai/agents')
@@ -21,7 +21,7 @@ const { getCustomInstructions } = await import('../db/users.js')
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { deleteLegalCases } = await import('../db/legal-cases.js')
 const { conversationTarget, notifyUser } = await import('../push/notify.js')
-const { collectInputItems } = await import('./input-items.js')
+const { collectInputItems, hasInputToReport } = await import('./input-items.js')
 const { runInputItems } = await import('./input-run.js')
 const { runSchedule } = await import('./runner.js')
 
@@ -130,6 +130,7 @@ describe('runSchedule', () => {
       askBot: null,
       handlingRequest: null,
       botRoutines: null,
+      gmailWrites: [],
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Failed payments in the last 24h', {
       maxTurns: 42,
@@ -208,6 +209,7 @@ describe('runSchedule', () => {
       askBot: null,
       handlingRequest: null,
       botRoutines: null,
+      gmailWrites: [],
     })
   })
 
@@ -397,6 +399,7 @@ describe('runSchedule with an input', () => {
 
   beforeEach(() => {
     collectInputItems.mockResolvedValue(COLLECTED)
+    hasInputToReport.mockReturnValue(true)
     runInputItems.mockImplementation(async (_schedule, _collected, runAgent) => {
       await runAgent(AGENT_INPUT)
       return OUTCOME
@@ -404,16 +407,48 @@ describe('runSchedule with an input', () => {
   })
 
   it('does nothing when the input has no new items', async () => {
-    collectInputItems.mockResolvedValue({ items: [], notices: [] })
+    const empty = { items: [], notices: [], failedReads: 0 }
+    collectInputItems.mockResolvedValue(empty)
+    hasInputToReport.mockReturnValue(false)
     const store = makeStore()
 
     const result = await runSchedule(INPUT_SCHEDULE, store)
 
     expect(result).toEqual({ conversationId: null })
     expect(collectInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE)
+    expect(hasInputToReport).toHaveBeenCalledTimes(1)
+    expect(hasInputToReport).toHaveBeenCalledWith(empty)
     expect(store.createScheduled).not.toHaveBeenCalled()
     expect(run).not.toHaveBeenCalled()
     expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('posts and notifies what could not be read, without the model, when no item could be read', async () => {
+    const unread = { items: [], notices: ['2 tickets could not be read: the next run tries again.'], failedReads: 2 }
+    collectInputItems.mockResolvedValue(unread)
+    runInputItems.mockResolvedValue({
+      report: '**2 tickets · could not be read**',
+      summary: '2 tickets · could not be read',
+      isNothingToDo: false,
+    })
+    const store = makeStore()
+
+    const result = await runSchedule(INPUT_SCHEDULE, store)
+
+    expect(result).toEqual({ conversationId: CONVERSATION_ID })
+    expect(runInputItems).toHaveBeenCalledTimes(1)
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE, unread, expect.any(Function))
+    expect(run).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[1].parts[0]).toEqual({
+      type: 'text',
+      content: '**2 tickets · could not be read**',
+    })
+    expect(store.saveTurn.mock.calls[0][1].unpersistedItems[0].content).toBe(
+      'Leave an internal note with the next step.\n\n[This run could not read any new tickets from Zendesk.]'
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser.mock.calls[0][1].body).toBe('2 tickets · could not be read')
   })
 
   it('works through the items without the conversation session, so each run starts clean', async () => {

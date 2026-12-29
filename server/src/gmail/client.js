@@ -123,6 +123,10 @@ function threadUrl(threadId, email) {
   return `${MAIL_WEB_URL}/u/?authuser=${encodeURIComponent(email)}#all/${threadId}`
 }
 
+export async function threadLink(userId, threadId) {
+  return threadUrl(threadId, await resolveAccountEmail(userId))
+}
+
 function readHeaders(headers) {
   return Object.fromEntries((headers || []).map(header => [header.name.toLowerCase(), header.value]))
 }
@@ -254,6 +258,7 @@ function toThreadMessage(message, { timeZone, keepQuotes }) {
     date: toZonedTime(Number(message.internalDate), timeZone),
     body,
     attachments: attachments.length > 0 ? attachments : undefined,
+    draft: (message.labelIds || []).includes(DRAFT_LABEL) || undefined,
   }
 }
 
@@ -623,7 +628,7 @@ async function modifyThread(userId, threadId, { addLabelIds, removeLabelIds, ema
     })
     return { threadId, url: threadUrl(threadId, email) }
   } catch (err) {
-    return { threadId, error: err.message }
+    return { threadId, error: err.message, isTemporary: err.isTemporary || undefined }
   }
 }
 

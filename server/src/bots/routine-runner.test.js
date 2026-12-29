@@ -7,7 +7,7 @@ vi.mock('../schedules/unattended-run.js', async importOriginal => ({
   loadCustomInstructions: vi.fn(),
   runUnattended: vi.fn(),
 }))
-vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn() }))
+vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn(), hasInputToReport: vi.fn() }))
 vi.mock('../schedules/input-run.js', () => ({ runInputItems: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 vi.mock('./bot-requests.js', () => ({ bindBotRequests: vi.fn() }))
@@ -19,7 +19,7 @@ const { loadCustomInstructions, runUnattended } = await import('../schedules/una
 const { notifyUser } = await import('../push/notify.js')
 const { bindBotRequests } = await import('./bot-requests.js')
 const { bindRoutineLaunches } = await import('./routine-launches.js')
-const { collectInputItems } = await import('../schedules/input-items.js')
+const { collectInputItems, hasInputToReport } = await import('../schedules/input-items.js')
 const { runInputItems } = await import('../schedules/input-run.js')
 const { runBotRoutine } = await import('./routine-runner.js')
 
@@ -338,6 +338,7 @@ describe('runBotRoutine with an input', () => {
 
   beforeEach(() => {
     collectInputItems.mockResolvedValue(COLLECTED)
+    hasInputToReport.mockReturnValue(true)
     runInputItems.mockImplementation(async (_routine, _collected, runAgent) => {
       await runAgent(AGENT_INPUT)
       return {
@@ -349,16 +350,53 @@ describe('runBotRoutine with an input', () => {
   })
 
   it('stays silent without loading anything when the input has no new items', async () => {
-    collectInputItems.mockResolvedValue({ items: [], notices: [] })
+    const empty = { items: [], notices: [], failedReads: 0 }
+    collectInputItems.mockResolvedValue(empty)
+    hasInputToReport.mockReturnValue(false)
     const store = makeStore()
 
     expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: false })
 
     expect(collectInputItems).toHaveBeenCalledWith(INPUT_ROUTINE)
+    expect(hasInputToReport).toHaveBeenCalledTimes(1)
+    expect(hasInputToReport).toHaveBeenCalledWith(empty)
     expect(loadCustomInstructions).not.toHaveBeenCalled()
     expect(runUnattended).not.toHaveBeenCalled()
     expect(store.saveTurn).not.toHaveBeenCalled()
     expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('posts in the bot chat what could not be read, without the model, when no email could be read', async () => {
+    const unread = {
+      items: [],
+      notices: ['Given up after 3 tries or 24 hours of failures, and not tried again: x.'],
+      failedReads: 1,
+    }
+    collectInputItems.mockResolvedValue(unread)
+    runInputItems.mockResolvedValue({
+      report: '**1 email thread · could not be read**',
+      summary: '1 email thread · could not be read',
+      isNothingToDo: false,
+    })
+    const store = makeStore()
+
+    expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: true })
+
+    expect(runInputItems).toHaveBeenCalledTimes(1)
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, unread, expect.any(Function))
+    expect(runUnattended).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1]).toEqual({
+      type: 'text',
+      content: '**1 email thread · could not be read**',
+    })
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Ticket triager',
+      body: '1 email thread · could not be read',
+      url: '/bots/4',
+      tag: 'bot-4',
+    })
   })
 
   it('works through the items as the bot and posts the report with the counts in the notification', async () => {
