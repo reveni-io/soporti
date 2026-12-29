@@ -82,6 +82,8 @@ beforeEach(() => {
 
 describe('inputWindowStart', () => {
   it.each([
+    ['every_15_minutes', '2026-12-15T09:45:00.000Z'],
+    ['every_30_minutes', '2026-12-15T09:30:00.000Z'],
     ['hourly', '2026-12-15T09:00:00.000Z'],
     ['daily', '2026-12-14T10:00:00.000Z'],
     ['weekdays', '2026-12-14T10:00:00.000Z'],

@@ -77,7 +77,7 @@ const {
   deleteSchedule,
   claimDueSchedules,
   markScheduleRun,
-  markManualScheduleRun,
+  markScheduleStarted,
   markInputChecked,
 } = await import('./schedules.js')
 
@@ -389,7 +389,7 @@ describe('claimDueSchedules', () => {
     expect(updates).toHaveLength(2)
     expect(updates[0].steps.set.nextRunAt).toEqual(nextRuns[1])
     expect(updates[1].steps.set.nextRunAt).toEqual(nextRuns[2])
-    expect(updates[0].steps.set.lastRunAt).toBeInstanceOf(Date)
+    expect(updates[0].steps.set).not.toHaveProperty('lastRunAt')
   })
 
   it('leaves paused routines out of the claim', async () => {
@@ -452,26 +452,16 @@ describe('markScheduleRun', () => {
   })
 })
 
-describe('markManualScheduleRun', () => {
-  it('stores the outcome and stamps the run time without touching the next run', async () => {
+describe('markScheduleStarted', () => {
+  it('stamps the run time without touching the outcome or the next run', async () => {
     queue = [[]]
 
-    await markManualScheduleRun(1, { status: 'error', error: 'boom' })
+    await markScheduleStarted(1)
 
     const update = calls.find(call => call.op === 'update')
-    expect(update.steps.set).toMatchObject({ lastStatus: 'error', lastError: 'boom' })
+    expect(Object.keys(update.steps.set).sort()).toEqual(['lastRunAt', 'updatedAt'])
     expect(update.steps.set.lastRunAt).toBeInstanceOf(Date)
-    expect(update.steps.set).not.toHaveProperty('nextRunAt')
     expect(update.steps.where).toEqual({ op: 'eq', col: schedules.id, val: 1 })
-  })
-
-  it('clears the previous error after a successful run', async () => {
-    queue = [[]]
-
-    await markManualScheduleRun(1, { status: 'ok' })
-
-    const update = calls.find(call => call.op === 'update')
-    expect(update.steps.set).toMatchObject({ lastStatus: 'ok', lastError: null })
   })
 })
 

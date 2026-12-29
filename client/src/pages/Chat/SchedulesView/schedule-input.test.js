@@ -73,6 +73,8 @@ describe('schedule input', () => {
     expect(limitNote(ZENDESK_INPUT, 'hourly')).toBe(
       'Up to 200 tickets a run. The first run looks back one hour, its cadence.'
     )
+    expect(limitNote(ZENDESK_INPUT, 'every_15_minutes')).toContain('looks back 15 minutes')
+    expect(limitNote(ZENDESK_INPUT, 'every_30_minutes')).toContain('looks back 30 minutes')
     expect(limitNote(GMAIL_INPUT, 'weekly')).toBe(
       'Up to 200 threads a run. The first run looks back one week, its cadence.'
     )

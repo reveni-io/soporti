@@ -38,6 +38,7 @@ describe('AutomationsSection', () => {
     expect(screen.getByRole('tab', { name: /runs on a schedule/i })).toHaveTextContent(
       'Share one with the people you pick so it keeps working while you are away.'
     )
+    expect(screen.getByRole('tab', { name: /runs on a schedule/i })).toHaveTextContent('from every 15 minutes')
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Scheduled queries')
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'lp-automations-tab-schedule')
 

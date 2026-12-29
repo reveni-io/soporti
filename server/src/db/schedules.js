@@ -173,7 +173,7 @@ async function advanceClaimedSchedule(tx, schedule, nextRunFor) {
 
   await tx
     .update(schedules)
-    .set({ nextRunAt: nextRunFor(schedule), lastRunAt: new Date(), updatedAt: new Date() })
+    .set({ nextRunAt: nextRunFor(schedule), updatedAt: new Date() })
     .where(eq(schedules.id, schedule.id))
 }
 
@@ -195,19 +195,16 @@ export async function claimDueSchedules(limit, nextRunFor) {
   })
 }
 
+export async function markScheduleStarted(id) {
+  const now = new Date()
+
+  await getDb().update(schedules).set({ lastRunAt: now, updatedAt: now }).where(eq(schedules.id, id))
+}
+
 export async function markScheduleRun(id, { status, error = null }) {
   await getDb()
     .update(schedules)
     .set({ lastStatus: status, lastError: error, updatedAt: new Date() })
-    .where(eq(schedules.id, id))
-}
-
-export async function markManualScheduleRun(id, { status, error = null }) {
-  const now = new Date()
-
-  await getDb()
-    .update(schedules)
-    .set({ lastStatus: status, lastError: error, lastRunAt: now, updatedAt: now })
     .where(eq(schedules.id, id))
 }
 

@@ -26,7 +26,7 @@ vi.mock('../db/bot-memories.js', () => ({
 }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
-vi.mock('../db/schedules.js', () => ({ markManualScheduleRun: vi.fn() }))
+vi.mock('../db/schedules.js', () => ({ markScheduleRun: vi.fn(), markScheduleStarted: vi.fn() }))
 vi.mock('../bots/greeting.js', () => ({ generateGreeting: vi.fn() }))
 
 const { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } = await import('../db/bots.js')

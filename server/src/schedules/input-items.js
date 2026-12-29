@@ -1,5 +1,7 @@
 import {
   SCHEDULE_DAILY,
+  SCHEDULE_EVERY_15_MINUTES,
+  SCHEDULE_EVERY_30_MINUTES,
   SCHEDULE_HOURLY,
   SCHEDULE_INPUT_GMAIL,
   SCHEDULE_INPUT_MAX_ITEMS,
@@ -27,12 +29,15 @@ import * as gmailInput from './gmail-input.js'
 import { givenUpNotice } from './input-links.js'
 import * as zendeskInput from './zendesk-input.js'
 
-const HOUR_MS = 60 * 60_000
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 const LEDGER_RETENTION_MS = 30 * DAY_MS
 const RECHECK_CONCURRENCY = 3
 const READ_CONCURRENCY = 3
 const FIRST_WINDOW_MS = {
+  [SCHEDULE_EVERY_15_MINUTES]: 15 * MINUTE_MS,
+  [SCHEDULE_EVERY_30_MINUTES]: 30 * MINUTE_MS,
   [SCHEDULE_HOURLY]: HOUR_MS,
   [SCHEDULE_DAILY]: DAY_MS,
   [SCHEDULE_WEEKDAYS]: DAY_MS,
@@ -40,7 +45,7 @@ const FIRST_WINDOW_MS = {
   [SCHEDULE_MONTHLY]: 31 * DAY_MS,
   [SCHEDULE_ONCE]: DAY_MS,
 }
-const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * 60_000, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
+const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * MINUTE_MS, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
 const INPUT_SOURCES = { [SCHEDULE_INPUT_ZENDESK]: zendeskInput, [SCHEDULE_INPUT_GMAIL]: gmailInput }
 
 export function inputWindowStart(schedule, now) {

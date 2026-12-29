@@ -1,6 +1,6 @@
 import {
   BROWSER_TIMEZONE,
-  SCHEDULE_HOURLY,
+  SCHEDULE_INTERVAL_MINUTES,
   SCHEDULE_MONTHLY,
   SCHEDULE_ONCE,
   SCHEDULE_WEEKDAYS,
@@ -11,6 +11,7 @@ import { formatClock } from '../describe-schedule.js'
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
+const MINUTES_PER_HOUR = 60
 const SEARCH_DAYS = 100
 const SOON_MINUTES = 60
 const WEEK_DAYS = 7
@@ -77,11 +78,15 @@ function matchesDay(draft, wallMs) {
   return true
 }
 
-function hourlyRuns(draft, wallNow, count) {
-  const sameHour = wallNow - (wallNow % HOUR_MS) + draft.minute * MINUTE_MS
-  const first = sameHour > wallNow ? sameHour : sameHour + HOUR_MS
+function intervalRuns(draft, now, count) {
+  const interval = SCHEDULE_INTERVAL_MINUTES[draft.frequency]
+  const localMinute = new Date(toWallClock(now, draft.timezone)).getUTCMinutes()
+  const elapsed = (localMinute - draft.minute + MINUTES_PER_HOUR) % interval
+  const first = Math.floor(now.getTime() / MINUTE_MS) + interval - elapsed
 
-  return Array.from({ length: count }, (_, index) => first + index * HOUR_MS)
+  return Array.from({ length: count }, (_, index) => {
+    return toWallClock(new Date((first + index * interval) * MINUTE_MS), draft.timezone)
+  })
 }
 
 function dailyRuns(draft, wallNow, count) {
@@ -103,8 +108,10 @@ function onceRuns(draft, wallNow) {
   return run > wallNow ? [run] : []
 }
 
-function runsFor(draft, wallNow, count) {
-  if (draft.frequency === SCHEDULE_HOURLY) return hourlyRuns(draft, wallNow, count)
+function runsFor(draft, now, count) {
+  if (SCHEDULE_INTERVAL_MINUTES[draft.frequency]) return intervalRuns(draft, now, count)
+
+  const wallNow = toWallClock(now, draft.timezone)
   if (draft.frequency === SCHEDULE_ONCE) return onceRuns(draft, wallNow)
 
   return dailyRuns(draft, wallNow, count)
@@ -116,7 +123,7 @@ export function todayIn(timezone, now = new Date()) {
 
 export function upcomingRuns(draft, { count = DEFAULT_RUN_COUNT, now = new Date() } = {}) {
   const wallNow = toWallClock(now, draft.timezone)
-  const runs = runsFor(draft, wallNow, count)
+  const runs = runsFor(draft, now, count)
 
   return runs.map(run => `${describeDay(run, wallNow)} ${wallTime(run)}`)
 }

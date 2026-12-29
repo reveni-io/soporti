@@ -14,10 +14,13 @@ import {
   buildBotGreetingPrompt,
   buildRoutineRunTurn,
 } from './system-prompt.js'
+import { ROUTINE_FREQUENCIES } from '../constants.js'
 import { buildSourcePolicy, INTEGRATION_WRITE_TOOL_NAMES } from './sources.js'
 import { INTEGRATIONS } from './integrations.js'
 import { TIME_TOOL_NAMES } from './time-tools.js'
 import { normalizeHubspotPermissions } from '../hubspot/permissions.js'
+
+const GREETING_FREQUENCIES_PATTERN = /The only frequencies are (.+?)\. When .+?, such as (.+?), create no/
 
 const ALL_CONFIGURED = {
   shortcutConfigured: true,
@@ -1367,6 +1370,14 @@ describe('buildBotGreetingPrompt', () => {
     expect(prompt).toContain('Never approximate a cadence')
     expect(prompt).toContain('create no routine')
     expect(prompt).toContain('in the language of the description')
+  })
+
+  it('offers every frequency the routine tool takes, and refuses none of them', () => {
+    const prompt = buildBotGreetingPrompt({ name: 'Triager', description: 'Triage.' }, { datePrompt: '' })
+    const [, offered, refused] = prompt.match(GREETING_FREQUENCIES_PATTERN)
+
+    expect(offered.split(', ')).toEqual(ROUTINE_FREQUENCIES)
+    expect(refused).not.toMatch(/every (15|30) minutes/)
   })
 })
 
