@@ -206,6 +206,7 @@ describe('runPollOnce', () => {
 
     expect(await runPollOnce(STORE)).toEqual({ ran: 0 })
     expect(runSchedule).toHaveBeenCalledTimes(1)
+    expect(runSchedule).toHaveBeenCalledWith(DAILY, STORE)
   })
 })
 

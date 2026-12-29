@@ -257,6 +257,7 @@ describe('schedules routes', () => {
         .send({ ...DAILY_BODY, frequency: 'every_15_minutes', minute: 50 })
 
       expect(res.status).toBe(201)
+      expect(createSchedule).toHaveBeenCalledTimes(1)
       const [, stored] = createSchedule.mock.calls[0]
       expect(stored).toMatchObject({ frequency: 'every_15_minutes', minute: 5, hour: null })
       expect(stored.nextRunAt.getUTCMinutes() % 15).toBe(5)

@@ -101,6 +101,7 @@ describe('CadencePicker', () => {
 
       await userEvent.selectOptions(screen.getByLabelText('Starting at'), '7')
 
+      expect(onChange).toHaveBeenCalledTimes(1)
       expect(onChange).toHaveBeenCalledWith({ minute: 7 })
     }
   )

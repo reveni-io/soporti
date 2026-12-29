@@ -3,6 +3,7 @@ import { computeNextRun, isValidTimezone, parseTimezone } from './next-run.js'
 
 const MADRID = 'Europe/Madrid'
 const KOLKATA = 'Asia/Kolkata'
+const MINUTE_MS = 60_000
 
 function madridSchedule(overrides) {
   return { timezone: MADRID, minute: 0, hour: null, weekday: null, monthDay: null, ...overrides }
@@ -77,13 +78,13 @@ describe('computeNextRun', () => {
       ]) {
         for (const day of ['2026-03-08T05:00:07Z', '2026-03-29T00:00:07Z', '2026-10-25T00:00:07Z']) {
           for (let step = 0; step < 180; step += 7) {
-            const from = new Date(new Date(day).getTime() + step * 60_000)
+            const from = new Date(new Date(day).getTime() + step * MINUTE_MS)
             const minute = step % 60
             const next = computeNextRun({ frequency, minute, timezone }, from)
             const localMinute = (next.getUTCMinutes() + offsetMinute) % 60
 
             expect(next.getTime()).toBeGreaterThan(from.getTime())
-            expect(next.getTime() - from.getTime()).toBeLessThanOrEqual(interval * 60_000)
+            expect(next.getTime() - from.getTime()).toBeLessThanOrEqual(interval * MINUTE_MS)
             expect(localMinute % interval).toBe(minute % interval)
           }
         }

@@ -20,6 +20,8 @@ import { INTEGRATIONS } from './integrations.js'
 import { TIME_TOOL_NAMES } from './time-tools.js'
 import { normalizeHubspotPermissions } from '../hubspot/permissions.js'
 
+const GREETING_FREQUENCIES_PATTERN = /The only frequencies are (.+?)\. When .+?, such as (.+?), create no/
+
 const ALL_CONFIGURED = {
   shortcutConfigured: true,
   sentryConfigured: true,
@@ -1372,7 +1374,7 @@ describe('buildBotGreetingPrompt', () => {
 
   it('offers every frequency the routine tool takes, and refuses none of them', () => {
     const prompt = buildBotGreetingPrompt({ name: 'Triager', description: 'Triage.' }, { datePrompt: '' })
-    const [, offered, refused] = prompt.match(/The only frequencies are (.+?)\. When .+?, such as (.+?), create no/)
+    const [, offered, refused] = prompt.match(GREETING_FREQUENCIES_PATTERN)
 
     expect(offered.split(', ')).toEqual(ROUTINE_FREQUENCIES)
     expect(refused).not.toMatch(/every (15|30) minutes/)

@@ -136,6 +136,7 @@ describe('buildRoutineTools', () => {
 
       const result = await execute('create_routine', input)
 
+      expect(createRoutine).toHaveBeenCalledTimes(1)
       expect(createRoutine.mock.calls[0][1]).toMatchObject({
         frequency,
         minute: 5,
@@ -187,6 +188,7 @@ describe('buildRoutineTools', () => {
 
       const result = await execute('update_routine', input)
 
+      expect(updateRoutine).toHaveBeenCalledTimes(1)
       expect(updateRoutine.mock.calls[0][2]).toMatchObject({ frequency: 'every_15_minutes', minute: 0, hour: null })
       expect(result.schedule).toBe('every 15 minutes from :00 (Europe/Madrid)')
     })
