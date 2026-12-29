@@ -40,7 +40,7 @@ describe('BentoSection', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
-    expect(card).toHaveTextContent(/mention another bot with @ to hand it the work/i)
+    expect(card).toHaveTextContent(/mention another bot with @ to hand it the work or run one of its routines/i)
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
   })
 

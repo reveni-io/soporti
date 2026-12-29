@@ -129,6 +129,7 @@ describe('runSchedule', () => {
       channel: 'bots',
       askBot: null,
       handlingRequest: null,
+      botRoutines: null,
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Failed payments in the last 24h', {
       maxTurns: 42,
@@ -206,6 +207,7 @@ describe('runSchedule', () => {
       channel: 'bots',
       askBot: null,
       handlingRequest: null,
+      botRoutines: null,
     })
   })
 

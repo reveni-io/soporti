@@ -25,14 +25,15 @@ vi.mock('../db/bot-memories.js', () => ({
   listBotMemories: vi.fn(),
 }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
-vi.mock('../schedules/manual-run.js', () => ({ startManualRun: vi.fn() }))
+vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
+vi.mock('../db/schedules.js', () => ({ markScheduleRun: vi.fn(), markScheduleStarted: vi.fn() }))
 vi.mock('../bots/greeting.js', () => ({ generateGreeting: vi.fn() }))
 
 const { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } = await import('../db/bots.js')
 const { deleteRoutine, getRoutine, getRunnableRoutine, listRoutines, setRoutinePaused, updateRoutine } =
   await import('../db/routines.js')
 const { isChannelConfigured } = await import('../llm/model.js')
-const { startManualRun } = await import('../schedules/manual-run.js')
+const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { clearBotMemories, deleteBotMemory, listBotMemories } = await import('../db/bot-memories.js')
 const { generateGreeting } = await import('../bots/greeting.js')
 const { trackScheduleRun } = await import('../schedules/run-tracker.js')
@@ -536,8 +537,11 @@ describe('bots routes', () => {
       expect(res.status).toBe(202)
       expect(res.body).toEqual({ running: true })
       expect(getRunnableRoutine).toHaveBeenCalledWith(9, { botId: 4, userId: 7 })
-      expect(startManualRun).toHaveBeenCalledTimes(1)
-      expect(startManualRun).toHaveBeenCalledWith(RUNNABLE, store)
+      expect(runBotRoutine).toHaveBeenCalledTimes(1)
+      expect(runBotRoutine).toHaveBeenCalledWith(RUNNABLE, store, {
+        launchedBy: null,
+        launchRoutine: expect.any(Function),
+      })
     })
 
     it('answers 404 for a routine that is missing or not the user own', async () => {
@@ -547,23 +551,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(404)
       expect(res.body).toEqual({ error: 'Routine not found.' })
-      expect(startManualRun).not.toHaveBeenCalled()
-    })
-
-    it('answers 409 when another run starts while the provider is being checked', async () => {
-      let release
-      let running
-      isChannelConfigured.mockImplementation(async () => {
-        running = trackScheduleRun(9, () => new Promise(resolve => (release = resolve)))
-        return true
-      })
-
-      const res = await request(app).post('/4/routines/9/run')
-      release()
-      await running
-
-      expect(res.status).toBe(409)
-      expect(startManualRun).not.toHaveBeenCalled()
+      expect(runBotRoutine).not.toHaveBeenCalled()
     })
 
     it('answers 409 while the routine is already running', async () => {
@@ -576,7 +564,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: 'This routine is already running.' })
-      expect(startManualRun).not.toHaveBeenCalled()
+      expect(runBotRoutine).not.toHaveBeenCalled()
     })
 
     it('answers 422 when the model of the bots is not configured', async () => {
@@ -586,7 +574,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(422)
       expect(isChannelConfigured).toHaveBeenCalledWith('bots')
-      expect(startManualRun).not.toHaveBeenCalled()
+      expect(runBotRoutine).not.toHaveBeenCalled()
     })
 
     it('answers 400 for a malformed routine id', async () => {

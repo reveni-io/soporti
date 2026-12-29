@@ -60,6 +60,10 @@ export const NOTHING_TO_REPORT = 'NOTHING_TO_REPORT'
 export const BOT_HISTORY_MAX_CHARS = 300_000
 export const MAX_BOT_REQUESTS_PER_RUN = 5
 export const BOT_REQUEST_MAX_LENGTH = 4000
+export const SOPORTI_NAME = 'Soporti'
+export const ROUTINE_LAUNCH_NOT_FOUND = 'not_found'
+export const ROUTINE_LAUNCH_RUNNING = 'running'
+export const ROUTINE_LAUNCH_NOT_CONFIGURED = 'not_configured'
 
 export const DEFAULT_SENTRY_ISSUE_LIMIT = 10
 export const MAX_SENTRY_ISSUE_LIMIT = 100
