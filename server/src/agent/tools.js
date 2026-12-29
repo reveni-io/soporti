@@ -26,6 +26,7 @@ import * as shopify from '../shopify/client.js'
 import * as googleDrive from '../google-drive/client.js'
 import * as granola from '../granola/client.js'
 import * as gmail from '../gmail/client.js'
+import { recordUntriedGmailWrite, trackGmailLabels, trackGmailWrite } from '../gmail/write-log.js'
 import * as googleCalendar from '../google-calendar/client.js'
 import * as figma from '../figma/client.js'
 import * as zendesk from '../zendesk/client.js'
@@ -43,6 +44,9 @@ import {
   GMAIL_LABEL_TOOL_NAME,
   GMAIL_SEND_DRAFT_TOOL_NAME,
   GMAIL_SEND_TOOL_NAME,
+  GMAIL_WRITE_DRAFT,
+  GMAIL_WRITE_LABEL,
+  GMAIL_WRITE_SEND,
   MAX_ATTACHMENT_CHARS,
   MAX_ATTACHMENT_MB,
   MAX_COMMIT_FILES,
@@ -1090,7 +1094,7 @@ Plain words match anywhere in the message, so start with the distinctive term (a
     }),
     defineTool({
       name: 'get_gmail_thread',
-      description: `Read a whole Gmail conversation of the user by its threadId: the subject, a url to cite, and every message oldest first with from, to, cc, date (in the user's time zone), the plain-text body and its attachments with their partId, name, type and size — open one with read_gmail_attachment, passing the message id and its partId. After the first message, quoted lines (starting with ">") are removed because they repeat the messages above. Bodies are capped at ${gmail.MAX_MESSAGE_CHARS} characters per message and ${gmail.MAX_THREAD_CHARS} per thread, keeping the newest messages whole; a message with \`truncated: true\` was cut, so say so instead of presenting it as complete.`,
+      description: `Read a whole Gmail conversation of the user by its threadId: the subject, a url to cite, and every message oldest first with from, to, cc, date (in the user's time zone), the plain-text body and its attachments with their partId, name, type and size — open one with read_gmail_attachment, passing the message id and its partId. A draft that was not sent yet has \`draft: true\`. After the first message, quoted lines (starting with ">") are removed because they repeat the messages above. Bodies are capped at ${gmail.MAX_MESSAGE_CHARS} characters per message and ${gmail.MAX_THREAD_CHARS} per thread, keeping the newest messages whole; a message with \`truncated: true\` was cut, so say so instead of presenting it as complete.`,
       parameters: z.object({
         threadId: z.string().describe('The threadId of a search_gmail_messages hit, e.g. "18c2f4a9b0e1d3c7".'),
       }),
@@ -1147,7 +1151,7 @@ const GMAIL_EMAIL_PARAMS = z.object({
 
 const GMAIL_ADDRESSING_GUIDE = `For a reply, pass the threadId (from search_gmail_messages or get_gmail_thread): the email joins that conversation, the subject becomes "Re: …" of the thread and \`subject\` is ignored. Leave \`to\` and \`cc\` null to answer the last sender (or, when the user wrote last, the same recipients again); set \`replyAll\` to copy everyone else on the last message. For a new email, leave threadId null and pass \`to\` and \`subject\`.`
 
-export function buildGmailDraftTools(userId) {
+export function buildGmailDraftTools(userId, { gmailWrites = [] } = {}) {
   return [
     defineTool({
       name: GMAIL_DRAFT_TOOL_NAME,
@@ -1155,15 +1159,18 @@ export function buildGmailDraftTools(userId) {
 ${GMAIL_ADDRESSING_GUIDE}
 Returns the draftId, the recipients and subject actually used and a url that opens the draft in Gmail — give the user that url.`,
       parameters: GMAIL_EMAIL_PARAMS,
+      onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_DRAFT),
       execute: async input => {
-        const draft = await gmail.createDraft(userId, input)
+        const target = { action: GMAIL_WRITE_DRAFT, threadId: input.threadId }
+
+        const draft = await trackGmailWrite(gmailWrites, target, () => gmail.createDraft(userId, input))
         return JSON.stringify(draft)
       },
     }),
   ]
 }
 
-export function buildGmailSendTools(userId, { stopSignal = null } = {}) {
+export function buildGmailSendTools(userId, { stopSignal = null, gmailWrites = [] } = {}) {
   return [
     defineTool({
       name: GMAIL_SEND_TOOL_NAME,
@@ -1171,8 +1178,13 @@ export function buildGmailSendTools(userId, { stopSignal = null } = {}) {
 ${GMAIL_ADDRESSING_GUIDE}
 Returns the recipients and subject actually used and the url of the conversation in Gmail — give the user that url.`,
       parameters: GMAIL_EMAIL_PARAMS,
+      onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_SEND),
       execute: async input => {
-        const sent = await gmail.sendEmail(userId, input, { signal: stopSignal })
+        const target = { action: GMAIL_WRITE_SEND, threadId: input.threadId }
+
+        const sent = await trackGmailWrite(gmailWrites, target, () => {
+          return gmail.sendEmail(userId, input, { signal: stopSignal })
+        })
         return JSON.stringify(sent)
       },
     }),
@@ -1186,8 +1198,11 @@ Returns the recipients and subject it was sent with and the url of the conversat
           .string()
           .describe('The draftId from create_gmail_draft, or the message id of a draft from search_gmail_messages.'),
       }),
+      onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_SEND),
       execute: async input => {
-        const sent = await gmail.sendDraft(userId, input.draftId, { signal: stopSignal })
+        const sent = await trackGmailWrite(gmailWrites, { action: GMAIL_WRITE_SEND, threadId: null }, () => {
+          return gmail.sendDraft(userId, input.draftId, { signal: stopSignal })
+        })
         return JSON.stringify(sent)
       },
     }),
@@ -1196,7 +1211,7 @@ Returns the recipients and subject it was sent with and the url of the conversat
 
 const GMAIL_LABEL_NAMES_PARAM = z.array(z.string())
 
-export function buildGmailLabelTools(userId) {
+export function buildGmailLabelTools(userId, { gmailWrites = [] } = {}) {
   return [
     defineTool({
       name: GMAIL_LABEL_TOOL_NAME,
@@ -1212,18 +1227,24 @@ Returns the labels added and removed and one entry per thread: its url when it w
         add: GMAIL_LABEL_NAMES_PARAM.describe('Names of existing labels to add. Empty to only remove.'),
         remove: GMAIL_LABEL_NAMES_PARAM.describe('Names of existing labels to take off. Empty to only add.'),
       }),
+      onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_LABEL),
       execute: async input => {
-        const result = await gmail.labelThreads(userId, input)
+        const result = await trackGmailLabels(gmailWrites, input, () => gmail.labelThreads(userId, input))
         return JSON.stringify(result)
       },
     }),
   ]
 }
 
-function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels, stopSignal }) {
+function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels, stopSignal, gmailWrites }) {
   const tools = buildGmailTools(userId, timezone)
-  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId), ...buildGmailSendTools(userId, { stopSignal }))
-  if (gmailLabels) tools.push(...buildGmailLabelTools(userId))
+  if (gmailDrafts) {
+    tools.push(
+      ...buildGmailDraftTools(userId, { gmailWrites }),
+      ...buildGmailSendTools(userId, { stopSignal, gmailWrites })
+    )
+  }
+  if (gmailLabels) tools.push(...buildGmailLabelTools(userId, { gmailWrites }))
 
   return tools
 }

@@ -52,6 +52,7 @@ describe('runUnattended', () => {
       askBot: null,
       handlingRequest: null,
       botRoutines: null,
+      gmailWrites: [],
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -63,6 +64,20 @@ describe('runUnattended', () => {
     expect(withTrace).toHaveBeenCalledWith('Agent workflow', expect.any(Function), {
       metadata: { sessionId: 'bot-conversation', userId: '7', question: 'Review the new tickets.' },
     })
+  })
+
+  it('returns what the gmail write tools of this run recorded, subagents included', async () => {
+    createAgent.mockImplementation(async (_sources, _profile, options) => {
+      options.gmailWrites.push({ action: 'send', threadId: 't1', ok: false })
+      return { name: 'agent', clone: vi.fn() }
+    })
+
+    const outcome = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+    const next = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+
+    expect(outcome.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+    expect(next.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+    expect(next.gmailWrites).not.toBe(outcome.gmailWrites)
   })
 
   it('hands the agent the way to ask other bots, to run their routines and the request it handles', async () => {

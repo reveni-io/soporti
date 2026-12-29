@@ -118,6 +118,7 @@ export async function createAgent(
     canWriteMemory = true,
     requestText = null,
     stopSignal = null,
+    gmailWrites = [],
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
@@ -233,6 +234,7 @@ export async function createAgent(
     codeChanges: resolveCodeChanges(githubWrites, conversationId),
     requestText,
     stopSignal,
+    gmailWrites,
   })
   const allowed = mainAgentTools ? restrictToolsByName(registered, mainAgentTools) : registered
   const subagentTools = await buildSubagentTools(subagents, registered, {

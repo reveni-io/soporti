@@ -22,7 +22,20 @@ function item(id, label = `#${id} · Refund [urgent]`) {
 }
 
 function answered(answer, text = answer) {
-  return { answer, text }
+  return { answer, text, gmailWrites: [] }
+}
+
+function email(threadId, label = `Order ${threadId} · Ana`) {
+  return {
+    key: `gmail:${threadId}:m-${threadId}`,
+    ref: threadId,
+    label,
+    url: `https://mail.google.com/mail/#all/${threadId}`,
+  }
+}
+
+function wrote(text, gmailWrites) {
+  return { answer: text, text, gmailWrites }
 }
 
 function itemsTextOf(input) {
@@ -209,5 +222,182 @@ describe('runInputItems', () => {
       'The model is overloaded'
     )
     expect(finishItems).not.toHaveBeenCalled()
+  })
+})
+
+describe('runInputItems with gmail writes', () => {
+  const EACH = {
+    ...SCHEDULE,
+    question: 'Answer the customer and label the thread.',
+    input: { source: 'gmail', mode: 'each' },
+  }
+  const ALL = { ...EACH, input: { source: 'gmail', mode: 'all' } }
+
+  it('keeps an email whose send failed pending and reports it as failed instead of done', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('I could not send the reply.', [{ action: 'send', threadId: 't1', ok: false }]))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.summary).toBe('1 email thread · 1 failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toBe(
+      [
+        '**1 email thread · 1 failed**',
+        '### [Order t1 · Ana](https://mail.google.com/mail/#all/t1)\n\nI could not send the reply.\n\n_Not marked as done: Gmail could not send an email._',
+      ].join('\n\n')
+    )
+  })
+
+  it('marks the email done when a send that failed went through on a later try in the same thread', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied on the second try.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('1 email thread · 1 done')
+  })
+
+  it('keeps the email pending when the reply went out but its label failed', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't1', ok: false },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied. The label failed.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not label a thread._')
+  })
+
+  it('marks done an email that a routine only labeled, without asking for a send', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Labeled as Customs.', [{ action: 'label', threadId: 't1', ok: true }]))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('1 email thread · 1 done')
+  })
+
+  it('keeps the email pending for a failed write that names no thread, even after a reply went out', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValueOnce(
+        wrote('The new email failed, the reply went out.', [
+          { action: 'send', threadId: null, ok: false },
+          { action: 'send', threadId: 't1', ok: true },
+        ])
+      )
+      .mockResolvedValueOnce(
+        wrote('Fixed the arguments and sent the reply.', [
+          { action: 'send', threadId: null, ok: false, isUntried: true },
+          { action: 'send', threadId: 't2', ok: true },
+        ])
+      )
+
+    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t2:m-t2'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not send an email._')
+  })
+
+  it('does not take a draft saved after a failed send as the reply', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'draft', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Left a draft.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not send an email._')
+  })
+
+  it('leaves pending only the threads with a failed write when they are handled together', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'label', threadId: 't3', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Answered t1, t2 failed, labeled t3.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t3:m-t3'])
+    expect(outcome.summary).toBe('3 email threads · 2 done · 1 failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toContain(
+      '_Gmail could not send an email during this run, so these were not marked as done: [Order t2 · Ana](https://mail.google.com/mail/#all/t2)._'
+    )
+  })
+
+  it('leaves pending every thread it cannot rule out when a failed write names no thread', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: null, ok: false },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('One draft could not be sent.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
+  it('marks done the thread a draft went out on while a failed send that names no thread keeps the others pending', async () => {
+    const writes = [
+      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('One of the two drafts went out.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
+  it('reports every thread as failed when no write went through on any of them', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Labels failed.', [{ action: 'label', threadId: null, ok: false }]))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, [])
+    expect(outcome.summary).toBe('2 email threads · 2 failed')
+    expect(outcome.report).toContain(
+      '_Gmail could not label a thread during this run, so these were not marked as done:'
+    )
+  })
+
+  it('finishes a ticket of a zendesk input as before even when a gmail write of its run failed', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Replied by email.', [{ action: 'label', threadId: 't1', ok: false }]))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['zendesk:101:9'])
+    expect(outcome.summary).toBe('1 ticket · 1 done')
   })
 })
