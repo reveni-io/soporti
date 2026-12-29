@@ -6,10 +6,11 @@ import {
   SCHEDULE_INPUT_GMAIL,
   SCHEDULE_INPUT_NOUNS,
 } from '../constants.js'
-import { finishItems, settleTemporaryFailures } from '../db/schedule-input-items.js'
+import { findGivenUpKeys, finishItems, settleTemporaryFailures } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { describeInputItem } from './input-items.js'
+import { givenUpNotice, linkTo } from './input-links.js'
 import { failedWritesOfOne, failedWriteVerbs, isRetryable, pendingAfterWrites } from './input-writes.js'
 import { isNothingToReport } from './unattended-run.js'
 
@@ -20,7 +21,6 @@ const BATCH_MAX_CHARS = 300_000
 const ERROR_MAX_CHARS = 300
 const CUT_NOTICE = `\n…${SCHEDULE_INPUT_CUT_MARKER}`
 const TURN_LIMIT_ERROR = 'The run hit its turn limit before it finished.'
-const LINK_LABEL_RE = /[[\]]/g
 
 function fitContent(content, budget) {
   if (content.length <= budget) return content
@@ -51,12 +51,21 @@ function countLabel(count, nouns) {
   return `${count} ${count === 1 ? nouns.one : nouns.many}`
 }
 
-function linkTo(item) {
-  return `[${item.label.replace(LINK_LABEL_RE, '')}](${item.url})`
-}
-
 function noticeLines(notices) {
   return notices.map(notice => `_${notice}_`)
+}
+
+async function givenUpAmong(schedule, items) {
+  const givenUpKeys = await findGivenUpKeys(
+    schedule.id,
+    items.map(item => item.key)
+  )
+
+  return items.filter(item => givenUpKeys.has(item.key))
+}
+
+function withGivenUp(notices, { givenUp, source }) {
+  return givenUp.length > 0 ? [...notices, givenUpNotice(givenUp, source)] : notices
 }
 
 function gmailWritesOf(schedule, gmailWrites) {
@@ -92,16 +101,24 @@ async function runEach(schedule, items, options) {
   const leader = await runItem(schedule, first, options)
   const followers = await mapWithConcurrency(rest, EACH_CONCURRENCY, item => runItem(schedule, item, options))
   const results = [leader, ...followers]
+  const givenUp = await givenUpAmong(
+    schedule,
+    results.filter(isFailed).map(result => result.item)
+  )
 
-  if (results.every(result => result.error)) {
+  if (givenUp.length === 0 && results.every(result => result.error)) {
     throw new Error(`No ${options.nouns.one} could be processed. The first error: ${leader.error}`)
   }
 
-  return results
+  return { results, givenUp }
+}
+
+function isFailed(result) {
+  return Boolean(result.error || result.failedWrites)
 }
 
 function summarizeEach(results, nouns) {
-  const failed = results.filter(result => result.error || result.failedWrites).length
+  const failed = results.filter(isFailed).length
   const idle = results.filter(result => result.isNothingToDo).length
   const done = results.length - failed - idle
   const parts = [
@@ -136,11 +153,14 @@ function buildEachReport(results, { summary, notices }) {
 }
 
 async function reportEach(schedule, { items, notices }, options) {
-  const results = await runEach(schedule, items, options)
+  const { results, givenUp } = await runEach(schedule, items, options)
   const summary = summarizeEach(results, options.nouns)
 
   return {
-    report: buildEachReport(results, { summary, notices }),
+    report: buildEachReport(results, {
+      summary,
+      notices: withGivenUp(notices, { givenUp, source: schedule.input.source }),
+    }),
     summary,
     isNothingToDo: results.every(result => result.isNothingToDo),
   }
@@ -156,12 +176,19 @@ function failedWritesOutcome(text, { items, nouns, pending, failures }) {
   return { body: [text, notice], summary: summary.filter(Boolean).join(' · '), isNothingToDo: false }
 }
 
-function batchOutcome({ answer, text, wrappedUp }, { items, nouns, unfinished }) {
+function retryNotice(givenUp, { items, nouns }) {
+  if (givenUp.length === items.length) return []
+  if (givenUp.length > 0) return [`_The other ${nouns.many} it did not get to are tried again in the next run._`]
+
+  return [`_The ${nouns.many} it did not get to are tried again in the next run._`]
+}
+
+function batchOutcome({ answer, text, wrappedUp }, { items, nouns, unfinished, givenUp }) {
   if (unfinished.pending.length > 0) return failedWritesOutcome(text, { items, nouns, ...unfinished })
 
   const isNothingToDo = isNothingToReport(answer)
   const count = countLabel(items.length, nouns)
-  const retryLine = wrappedUp ? [`_The ${nouns.many} it did not get to are tried again in the next run._`] : []
+  const retryLine = wrappedUp ? retryNotice(givenUp, { items, nouns }) : []
 
   if (isNothingToDo)
     return { body: ['Nothing to do on any of them.'], summary: `${count} · nothing to do`, isNothingToDo }
@@ -188,22 +215,52 @@ async function finishBatch(schedule, items, { wrappedUp, gmailWrites }) {
   return unfinished
 }
 
-async function reportBatch(schedule, { items, notices }, { runAgent, breakpoint, nouns }) {
+async function settleBatch(schedule, items, { runAgent, breakpoint, nouns }) {
   const budget = Math.min(ITEM_MAX_CHARS, Math.floor(BATCH_MAX_CHARS / items.length))
   const described = await mapWithConcurrency(items, DESCRIBE_CONCURRENCY, item => withContent(schedule, item, budget))
   const result = await runAgent(buildAgentInput(schedule, described, breakpoint))
   const unfinished = await finishBatch(schedule, items, result)
+  const givenUp = await givenUpAmong(schedule, result.wrappedUp ? items : unfinished.pending)
 
-  const { body, summary, isNothingToDo } = batchOutcome(result, { items, nouns, unfinished })
-  const handled = `Handled together: ${items.map(linkTo).join(', ')}.`
+  return { ...batchOutcome(result, { items, nouns, unfinished, givenUp }), givenUp }
+}
+
+async function failedBatchOutcome(schedule, items, { err, nouns }) {
+  const givenUp = await givenUpAmong(schedule, items)
+
+  if (givenUp.length === 0) throw err
+
+  console.error(`[schedules] Failed to process the items of schedule ${schedule.id}:`, err)
   return {
-    report: [`**${countLabel(items.length, nouns)}**`, ...body, handled, ...noticeLines(notices)].join('\n\n'),
+    body: [`Could not finish: ${err.message.slice(0, ERROR_MAX_CHARS)}`],
+    summary: `${countLabel(items.length, nouns)} · failed`,
+    isNothingToDo: false,
+    givenUp,
+  }
+}
+
+async function reportBatch(schedule, { items, notices }, options) {
+  const { body, summary, isNothingToDo, givenUp } = await settleBatch(schedule, items, options).catch(err => {
+    return failedBatchOutcome(schedule, items, { err, nouns: options.nouns })
+  })
+  const handled = `Handled together: ${items.map(linkTo).join(', ')}.`
+  const lines = noticeLines(withGivenUp(notices, { givenUp, source: schedule.input.source }))
+  return {
+    report: [`**${countLabel(items.length, options.nouns)}**`, ...body, handled, ...lines].join('\n\n'),
     summary,
     isNothingToDo,
   }
 }
 
+function reportUnread({ notices, failedReads }, nouns) {
+  const summary = `${countLabel(failedReads, nouns)} · could not be read`
+
+  return { report: [`**${summary}**`, ...noticeLines(notices)].join('\n\n'), summary, isNothingToDo: false }
+}
+
 export async function runInputItems(schedule, collected, runAgent) {
+  if (collected.items.length === 0) return reportUnread(collected, SCHEDULE_INPUT_NOUNS[schedule.input.source])
+
   const breakpoint = await cacheBreakpoint({ channel: LLM_CHANNEL_BOTS })
   const options = { runAgent, breakpoint, nouns: SCHEDULE_INPUT_NOUNS[schedule.input.source] }
 

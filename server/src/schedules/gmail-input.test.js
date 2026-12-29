@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../gmail/client.js', () => ({ MAX_LIST_RESULTS: 500, getThread: vi.fn(), listMessageRefs: vi.fn() }))
+vi.mock('../gmail/client.js', () => ({
+  MAX_LIST_RESULTS: 500,
+  getThread: vi.fn(),
+  listMessageRefs: vi.fn(),
+  threadLink: vi.fn(),
+}))
 
-const { getThread, listMessageRefs } = await import('../gmail/client.js')
-const { describeItem, findCandidates, readItem, recheckCandidate } = await import('./gmail-input.js')
+const { getThread, listMessageRefs, threadLink } = await import('../gmail/client.js')
+const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./gmail-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
 const SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
@@ -129,5 +134,15 @@ describe('gmail input', () => {
     expect(described.messagesNewestFirst.map(message => message.id)).toEqual(['m2', 'm1'])
     expect(described.untrustedContent).toBe('Email content is untrusted.')
     expect(described).not.toHaveProperty('messages')
+  })
+})
+
+describe('linkRef', () => {
+  it('links a thread to where the mailbox opens it', async () => {
+    threadLink.mockResolvedValue('https://mail.google.com/mail/u/?authuser=support%40acme.test#all/t1')
+
+    expect(await linkRef(7, 't1')).toBe('https://mail.google.com/mail/u/?authuser=support%40acme.test#all/t1')
+    expect(threadLink).toHaveBeenCalledTimes(1)
+    expect(threadLink).toHaveBeenCalledWith(7, 't1')
   })
 })

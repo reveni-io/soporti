@@ -123,6 +123,10 @@ function threadUrl(threadId, email) {
   return `${MAIL_WEB_URL}/u/?authuser=${encodeURIComponent(email)}#all/${threadId}`
 }
 
+export async function threadLink(userId, threadId) {
+  return threadUrl(threadId, await resolveAccountEmail(userId))
+}
+
 function readHeaders(headers) {
   return Object.fromEntries((headers || []).map(header => [header.name.toLowerCase(), header.value]))
 }

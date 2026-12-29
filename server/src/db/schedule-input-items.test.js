@@ -55,6 +55,7 @@ vi.mock('./index.js', () => ({ getDb: () => db }))
 const { scheduleInputItems: table, schedules } = await import('./schema.js')
 const {
   deferItems,
+  findGivenUpKeys,
   findSettledKeys,
   finishItems,
   listRetryItems,
@@ -109,8 +110,22 @@ describe('schedule input items', () => {
     })
   })
 
+  it('finds the keys still pending that used up their attempts, which no run picks up again', async () => {
+    queue.push([{ itemKey: 'zendesk:102:9002' }])
+
+    const givenUp = await findGivenUpKeys(4, ['zendesk:101:9001', 'zendesk:102:9002'])
+
+    expect([...givenUp]).toEqual(['zendesk:102:9002'])
+    expect(calls).toHaveLength(1)
+    expect(calls[0].steps.where.preds.slice(1)).toEqual([
+      { op: 'eq', col: table.status, val: 'pending' },
+      { op: 'gte', col: table.attempts, val: 3 },
+    ])
+  })
+
   it('skips the queries when there is nothing to look up or write', async () => {
     expect(await findSettledKeys(4, [])).toEqual(new Set())
+    expect(await findGivenUpKeys(4, [])).toEqual(new Set())
     await startItems(4, 'zendesk', [])
     await deferItems(4, 'zendesk', [])
     await finishItems(4, [])

@@ -12,6 +12,7 @@ const {
   searchTickets,
   postInternalNote,
   postPublicReply,
+  ticketLink,
   isConfigured,
 } = await import('./client.js')
 
@@ -506,5 +507,19 @@ describe('isConfigured', () => {
 
     expect(await isConfigured(7)).toBe(true)
     expect(isZendeskConfigured).toHaveBeenCalledWith(7)
+  })
+})
+
+describe('ticketLink', () => {
+  it('links a ticket in the agent view of the connected account', async () => {
+    expect(await ticketLink(7, '101')).toBe('https://acme.zendesk.com/agent/tickets/101')
+    expect(getZendeskConnection).toHaveBeenCalledTimes(1)
+    expect(getZendeskConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('has no link once zendesk is disconnected', async () => {
+    getZendeskConnection.mockResolvedValue(null)
+
+    expect(await ticketLink(7, '101')).toBeNull()
   })
 })
