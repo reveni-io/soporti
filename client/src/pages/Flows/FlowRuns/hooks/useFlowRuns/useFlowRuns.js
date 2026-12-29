@@ -1,12 +1,12 @@
 import { useCallback } from 'react'
+import { FLOW_LIVE_RUN_STATUSES } from '../../../../../constants.js'
 import { listFlowRuns } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
-import { LIVE_RUN_STATUSES } from '../../../block-catalog.js'
 
 const POLL_MS = 3000
 
 function hasLiveRun(data) {
-  return data.runs.some(run => LIVE_RUN_STATUSES.has(run.status))
+  return data.runs.some(run => FLOW_LIVE_RUN_STATUSES.has(run.status))
 }
 
 export function useFlowRuns(token, flowId, onLogout) {

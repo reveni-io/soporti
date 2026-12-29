@@ -1,10 +1,24 @@
+import { FLOW_INTEGRATION_PREFIX } from '../../../../constants.js'
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import { getIntegrations } from '../../../../services/services.js'
-import { INTEGRATION_PREFIX } from '../../block-catalog.js'
+
+const EVERY_SOURCE = 'Every source'
 
 export function useSourceNames(token, onLogout) {
   const { config } = useAuthedConfig(getIntegrations, token, onLogout)
-  const names = new Map((config?.integrations ?? []).map(item => [`${INTEGRATION_PREFIX}${item.id}`, item.name]))
+  const integrations = config?.integrations ?? []
+  const names = new Map(integrations.map(item => [`${FLOW_INTEGRATION_PREFIX}${item.id}`, item.name]))
+  const selectable = integrations.filter(item => item.selectable).map(item => item.name)
 
-  return { nameOf: source => names.get(source) ?? source.replace(INTEGRATION_PREFIX, '') }
+  function nameOf(source) {
+    return names.get(source) ?? source.replace(FLOW_INTEGRATION_PREFIX, '')
+  }
+
+  function describeSources(sources) {
+    if (sources.length > 0) return sources.map(nameOf).join(', ')
+
+    return selectable.length > 0 ? selectable.join(', ') : EVERY_SOURCE
+  }
+
+  return { describeSources }
 }

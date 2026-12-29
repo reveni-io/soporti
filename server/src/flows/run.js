@@ -103,8 +103,14 @@ async function advanceRun(flow, run, { answers, start } = {}) {
   }
 }
 
+async function findFlowAsStarted(run) {
+  const flow = await findFlowToRun(run.flowId)
+
+  return { ...flow, graph: run.graph ?? flow.graph }
+}
+
 export async function startFlowRun(flow, { userId, trigger, isTest = false, start = null }) {
-  const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, isTest })
+  const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, graph: flow.graph, isTest })
   const finished = advanceRun({ ...flow, userId }, run, { start }).catch(err => {
     console.error(`[flows] Failed to store run ${run.id}:`, err)
   })
@@ -117,7 +123,7 @@ export async function continueFlowRun(runId) {
 
   if (!run) return
 
-  const flow = await findFlowToRun(run.flowId)
+  const flow = await findFlowAsStarted(run)
   const answers = await takeFlowAnswers(run.id)
 
   await advanceRun(flow, run, { answers })
@@ -126,5 +132,5 @@ export async function continueFlowRun(runId) {
 export async function resumeInterruptedFlowRuns() {
   const runs = await listInterruptedFlowRuns()
 
-  for (const run of runs) await advanceRun(await findFlowToRun(run.flowId), run)
+  for (const run of runs) await advanceRun(await findFlowAsStarted(run), run)
 }

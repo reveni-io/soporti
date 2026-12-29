@@ -12,6 +12,8 @@ const PERSONAL_VALUES = {
   question: { who: '' },
 }
 
+let lastChange = Promise.resolve()
+
 function withoutPersonalValues(block) {
   const cleared = PERSONAL_VALUES[block.type]
 
@@ -32,21 +34,32 @@ export async function listFlowTemplates() {
   return templates.map(toTemplate)
 }
 
-export async function addFlowTemplate({ name, about, graph }) {
-  const template = toTemplate({ id: randomBytes(TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
+function oneChangeAtATime(change) {
+  const result = lastChange.then(change)
+  lastChange = result.catch(() => {})
 
-  await setConfigValue(TEMPLATES_KEY, [...(await listFlowTemplates()), template])
-
-  return template
+  return result
 }
 
-export async function removeFlowTemplate(id) {
-  const templates = await listFlowTemplates()
-  const kept = templates.filter(template => template.id !== id)
+export function addFlowTemplate({ name, about, graph }) {
+  return oneChangeAtATime(async () => {
+    const template = toTemplate({ id: randomBytes(TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
 
-  if (kept.length === templates.length) return false
+    await setConfigValue(TEMPLATES_KEY, [...(await listFlowTemplates()), template])
 
-  await setConfigValue(TEMPLATES_KEY, kept)
+    return template
+  })
+}
 
-  return true
+export function removeFlowTemplate(id) {
+  return oneChangeAtATime(async () => {
+    const templates = await listFlowTemplates()
+    const kept = templates.filter(template => template.id !== id)
+
+    if (kept.length === templates.length) return false
+
+    await setConfigValue(TEMPLATES_KEY, kept)
+
+    return true
+  })
 }

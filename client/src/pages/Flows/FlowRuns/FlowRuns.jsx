@@ -1,3 +1,4 @@
+import { FLOW_VIEW_RUNS } from '../../../constants.js'
 import FlowHeader from '../FlowHeader/FlowHeader.jsx'
 import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useSourceNames } from '../hooks/useSourceNames/useSourceNames.js'
@@ -22,7 +23,7 @@ import './FlowRuns.css'
 export default function FlowRuns({ flowId, token, onLogout }) {
   const { flow, loading, error } = useFlow(token, flowId, onLogout)
   const { runs, error: runsError, reload } = useFlowRuns(token, flowId, onLogout)
-  const { nameOf } = useSourceNames(token, onLogout)
+  const { describeSources } = useSourceNames(token, onLogout)
   const selection = useRunSelection({ runs, reload })
   const { run } = selection
 
@@ -31,7 +32,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
 
   return (
     <div className="flow-runs">
-      <FlowHeader flowId={flow.id} current="runs" token={token} onLogout={onLogout}>
+      <FlowHeader flowId={flow.id} current={FLOW_VIEW_RUNS} token={token} onLogout={onLogout}>
         <h1 className="flow-runs__name">{flow.name}</h1>
         <span className="flow-runs__muted">{describeRunning(flow)}</span>
         <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.takeStarted} />
@@ -42,7 +43,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         run={run}
         step={selection.step}
         graph={flow.graph}
-        nameOf={nameOf}
+        describeSources={describeSources}
         onPickRun={selection.pickRun}
         onPickStep={selection.pickStep}
         onPickBlock={selection.pickBlock}
@@ -62,7 +63,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
   )
 }
 
-function RunBody({ runs, run, step, graph, nameOf, onPickRun, onPickStep, onPickBlock, children }) {
+function RunBody({ runs, run, step, graph, describeSources, onPickRun, onPickStep, onPickBlock, children }) {
   if (!run) return <p className="flow-runs__muted">No runs yet. Run it now, or turn it on and it runs on its own.</p>
 
   const { blocks } = graph
@@ -111,7 +112,7 @@ function RunBody({ runs, run, step, graph, nameOf, onPickRun, onPickStep, onPick
         })}
         {notReached && <p className="flow-runs__muted">{notReached}</p>}
       </section>
-      {step && <StepDetail step={step} blocks={blocks} nameOf={nameOf} />}
+      {step && <StepDetail step={step} blocks={blocks} describeSources={describeSources} />}
     </div>
   )
 }
@@ -126,17 +127,17 @@ function StepButton({ title, told, time, isPicked, onPick }) {
   )
 }
 
-function StepDetail({ step, blocks, nameOf }) {
+function StepDetail({ step, blocks, describeSources }) {
   const block = blocks.find(other => other.id === step.blockId)
-  const sources = block?.type === 'agent' ? (block.values?.sources ?? []) : []
+  const isAgent = block?.type === 'agent'
 
   return (
     <aside className="flow-runs__values" aria-label="What the block got and gave">
       <h2 className="flow-runs__title">{describeStep(step, blocks).title}</h2>
       {step.got && <p className="flow-runs__label">Got</p>}
       {step.got && <pre className="flow-values">{step.got}</pre>}
-      {sources.length > 0 && <p className="flow-runs__label">Looked at</p>}
-      {sources.length > 0 && <p>{sources.map(nameOf).join(', ')}</p>}
+      {isAgent && <p className="flow-runs__label">Looked at</p>}
+      {isAgent && <p>{describeSources(block.values?.sources ?? [])}</p>}
       <p className="flow-runs__label">{step.error ? 'Error' : 'Gave'}</p>
       <pre className="flow-values">{step.error ?? formatValues(step.values)}</pre>
     </aside>

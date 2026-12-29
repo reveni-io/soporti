@@ -18,7 +18,7 @@ import ScreenTransition from '../common/ScreenTransition/ScreenTransition.jsx'
 import UpdateToast from '../common/UpdateToast/UpdateToast.jsx'
 import ImpersonationBanner from '../common/ImpersonationBanner/ImpersonationBanner.jsx'
 import { useServiceWorkerNavigation } from '../hooks/useServiceWorkerNavigation/useServiceWorkerNavigation.js'
-import { FLOW_ID_RE, QUESTION_PARAM, SHARE_ID_RE, UUID_RE } from '../constants.js'
+import { FLOW_ID_RE, FLOW_VIEW_ASK, FLOW_VIEW_RUNS, QUESTION_PARAM, SHARE_ID_RE, UUID_RE } from '../constants.js'
 import { ROUTES } from './constants.js'
 import { pageKey } from './page-key.js'
 
@@ -136,8 +136,8 @@ export default function Router() {
           />
           <Route path={ROUTES.FLOWS} element={<FlowsRoute />} />
           <Route path={ROUTES.FLOW} element={<FlowsRoute />} />
-          <Route path={ROUTES.FLOW_RUNS} element={<FlowsRoute view="runs" />} />
-          <Route path={ROUTES.FLOW_ASK} element={<FlowsRoute view="ask" />} />
+          <Route path={ROUTES.FLOW_RUNS} element={<FlowsRoute view={FLOW_VIEW_RUNS} />} />
+          <Route path={ROUTES.FLOW_ASK} element={<FlowsRoute view={FLOW_VIEW_ASK} />} />
           <Route path="*" element={<Landing />} />
         </Routes>
       </ScreenTransition>

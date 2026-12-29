@@ -3,7 +3,7 @@ import {
   canConnect,
   connectLine,
   createBlock,
-  dropLooseSpent,
+  dropLooseLines,
   linesOutOf,
   nextTargets,
   portsOf,
@@ -178,13 +178,31 @@ describe('portsOf', () => {
   })
 })
 
-describe('dropLooseSpent', () => {
+describe('dropLooseLines', () => {
   it('drops the way out after the tries once nothing goes back from that block', () => {
+    const forward = toEdge(FORWARD[1])
     const spent = toEdge({ from: 'c', port: 'spent', to: 'a', max: null })
     const back = toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })
 
-    expect(dropLooseSpent([back, spent])).toEqual([back, spent])
-    expect(dropLooseSpent([spent])).toEqual([])
+    expect(dropLooseLines([forward, back, spent])).toEqual([forward, back, spent])
+    expect(dropLooseLines([forward, spent])).toEqual([forward])
+  })
+
+  it('drops a line back, and its way out, once the line it closed a loop with is gone', () => {
+    const first = toEdge(FORWARD[0])
+    const spent = toEdge({ from: 'c', port: 'spent', to: 'a', max: null })
+    const back = toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })
+
+    expect(dropLooseLines([first, back, spent])).toEqual([first])
+  })
+
+  it('drops a line back whose loop only closed through a way out it drops too', () => {
+    const first = toEdge(FORWARD[0])
+    const back = toEdge({ from: 'c', port: 'no', to: 'b', max: 2 })
+    const spent = toEdge({ from: 'c', port: 'spent', to: 'd', max: null })
+    const backFromD = toEdge({ from: 'd', port: 'out', to: 'c', max: 2 })
+
+    expect(dropLooseLines([first, back, spent, backFromD])).toEqual([first])
   })
 })
 

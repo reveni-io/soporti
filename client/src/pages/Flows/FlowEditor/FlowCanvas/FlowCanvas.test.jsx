@@ -84,6 +84,7 @@ describe('FlowCanvas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
 
     expect(screen.getByText('Add the block that starts the flow.')).toBeInTheDocument()
+    expect(onPalette).toHaveBeenCalledTimes(1)
     expect(onPalette).toHaveBeenLastCalledWith({})
 
     rerender(<FlowCanvas nodes={[]} edges={[]} palette={{}} onPalette={onPalette} onAdd={onAdd} />)
@@ -91,6 +92,7 @@ describe('FlowCanvas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd).toHaveBeenCalledWith('zendesk_tickets')
+    expect(onPalette).toHaveBeenCalledTimes(2)
     expect(onPalette).toHaveBeenLastCalledWith(null)
 
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))

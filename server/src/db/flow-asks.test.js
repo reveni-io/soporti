@@ -4,8 +4,8 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 let queue = []
 let calls = []
 
-function makeChain(op) {
-  const call = { op, steps: {} }
+function makeChain(op, columns) {
+  const call = { op, columns, steps: {} }
   calls.push(call)
   const chain = {
     from: () => chain,
@@ -33,7 +33,7 @@ function makeChain(op) {
 
 vi.mock('./index.js', () => ({
   getDb: () => ({
-    select: () => makeChain('select'),
+    select: columns => makeChain('select', columns),
     insert: () => makeChain('insert'),
     update: () => makeChain('update'),
   }),
@@ -90,6 +90,16 @@ describe('getFlowAsk', () => {
 
     expect(await getFlowAsk(21, 9)).toEqual(ASK)
     expect(await getFlowAsk(21, 8)).toBeNull()
+  })
+
+  it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
+    queue = [[ASK]]
+
+    await getFlowAsk(21, 9)
+
+    expect(new PgDialect().sqlToQuery(calls[0].columns.graph).sql).toBe(
+      'coalesce("flow_runs"."graph", "flows"."graph")'
+    )
   })
 })
 

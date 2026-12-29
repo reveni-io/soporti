@@ -1,9 +1,11 @@
 import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
-import { askHeadline, BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
+import { FLOW_SPENT_PORT } from '../../../../constants.js'
+import { askHeadline, BLOCK_TYPES } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
-import { dataFor, describeData, fieldsOf } from '../block-fields.js'
-import { countTimes, linesOutOf } from '../flow-graph.js'
+import { fieldsOf } from '../block-fields.js'
+import { countTimes } from '../flow-graph.js'
+import { useBlockInspectorView } from '../hooks/useBlockInspectorView/useBlockInspectorView.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
@@ -29,6 +31,8 @@ export default function BlockInspector({
   onConnectFrom,
   test,
 }) {
+  const { data, about, lines } = useBlockInspectorView(block, graph)
+
   if (test?.ask) return <TestAsk test={test} token={token} onLogout={onLogout} />
 
   if (!block) {
@@ -42,8 +46,6 @@ export default function BlockInspector({
   }
 
   const definition = BLOCK_TYPES[block.type]
-  const data = dataFor(block, graph)
-  const about = Object.fromEntries(data.map(reference => [reference, describeData(reference, graph.blocks)]))
   const fields = fieldsOf(block.type)
   const advanced = fields.filter(field => field.isAdvanced)
 
@@ -86,7 +88,7 @@ export default function BlockInspector({
       )}
       <BlockLines
         block={block}
-        graph={graph}
+        lines={lines}
         onRemoveLine={onRemoveLine}
         onSetTries={onSetTries}
         onConnect={port => onConnectFrom(block.id, port)}
@@ -130,8 +132,8 @@ function TestAsk({ test, token, onLogout }) {
   )
 }
 
-function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
-  const { ports, back, spent } = linesOutOf(block, graph)
+function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
+  const { ports, back, spent } = lines
 
   return (
     <>
@@ -170,7 +172,7 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
 
 function PortLines({ port, onRemoveLine, onConnect }) {
   const prefix = port.label ? `${port.label}: ` : ''
-  const ending = port.id === SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
+  const ending = port.id === FLOW_SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
 
   return (
     <>

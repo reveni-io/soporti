@@ -1,4 +1,7 @@
 import {
+  FLOW_GMAIL_SEND,
+  FLOW_INTEGRATION_PREFIX,
+  FLOW_SHORTCUT_COMMENT,
   FLOW_TIME_DAY,
   FLOW_TIME_HOUR,
   FLOW_TIME_NONE,
@@ -30,7 +33,7 @@ const GMAIL_MODE_OPTIONS = [
 ]
 const GMAIL_ACTION_OPTIONS = [
   { value: 'draft', name: 'Save a draft' },
-  { value: 'send', name: 'Send it' },
+  { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
 const OPERATOR_OPTIONS = [
   { value: 'is', name: 'is' },
@@ -40,7 +43,7 @@ const OPERATOR_OPTIONS = [
 const SHORTCUT_OPTIONS = [
   { value: 'bug', name: 'New bug' },
   { value: 'feature', name: 'New feature' },
-  { value: 'comment', name: 'Comment on a story' },
+  { value: FLOW_SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
 const FIRST_DAY = 1
@@ -50,6 +53,8 @@ const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answ
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
 const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
 const AGENT_OUTPUT = 'answer'
+const MAX_OUTPUTS = 3
+const OUTPUT_NAME_BASE = 'field_'
 const MAIN_FIELDS = { zendesk_tickets: 'body', gmail_emails: 'body', schedule: 'since' }
 const REFERENCE_RE = /^@([a-z0-9_]+)\.([a-z0-9_]+)$/
 const DATA_ABOUT = {
@@ -78,21 +83,6 @@ const DATA_ABOUT = {
   gmail_reply: { link: 'the link to the email' },
   gmail_label: { link: 'the link to the email' },
 }
-
-function pickRepeats(values, repeats) {
-  const isOutOfRange = repeats === SCHEDULE_WEEKLY ? values.day > LAST_WEEKDAY : values.day < FIRST_DAY
-
-  return isOutOfRange ? { ...values, repeats, day: FIRST_DAY } : { ...values, repeats }
-}
-
-function pauseFields(textLabel, lateHelp) {
-  return [
-    { key: 'who', label: 'Who answers', kind: 'text', help: WHO_HELP },
-    { key: 'text', label: textLabel, kind: 'area' },
-    { key: 'wait', label: 'Wait for', kind: 'pick', options: WAIT_OPTIONS, help: lateHelp },
-  ]
-}
-
 const BLOCK_FIELDS = {
   zendesk_tickets: [
     { key: 'view', label: 'View', kind: 'view' },
@@ -178,13 +168,13 @@ const BLOCK_FIELDS = {
   zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
   shortcut_story: [
     { key: 'how', label: 'What to do', kind: 'pick', options: SHORTCUT_OPTIONS },
-    { key: 'team', label: 'Team', kind: 'team', shown: values => values.how !== 'comment' },
+    { key: 'team', label: 'Team', kind: 'team', shown: values => values.how !== FLOW_SHORTCUT_COMMENT },
     {
       key: 'story',
       label: 'Story',
       kind: 'text',
       help: 'Its number or link, or a field like @triage.story.',
-      shown: values => values.how === 'comment',
+      shown: values => values.how === FLOW_SHORTCUT_COMMENT,
     },
     {
       key: 'text',
@@ -218,7 +208,6 @@ const BLOCK_FIELDS = {
     },
   ],
 }
-
 const GIVES = {
   zendesk_tickets: () => TICKET_FIELDS,
   gmail_emails: () => EMAIL_FIELDS,
@@ -236,11 +225,47 @@ const GIVES = {
   gmail_reply: () => ['link'],
   gmail_label: () => ['link'],
 }
+const INITIAL_VALUES = {
+  agent: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
+  wait: () => ({ time: FLOW_TIME_DAY }),
+  schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+}
+
+function pickRepeats(values, repeats) {
+  const isOutOfRange = repeats === SCHEDULE_WEEKLY ? values.day > LAST_WEEKDAY : values.day < FIRST_DAY
+
+  return isOutOfRange ? { ...values, repeats, day: FIRST_DAY } : { ...values, repeats }
+}
+
+function pauseFields(textLabel, lateHelp) {
+  return [
+    { key: 'who', label: 'Who answers', kind: 'text', help: WHO_HELP },
+    { key: 'text', label: textLabel, kind: 'area' },
+    { key: 'wait', label: 'Wait for', kind: 'pick', options: WAIT_OPTIONS, help: lateHelp },
+  ]
+}
 
 function mainReference(block) {
   const field = MAIN_FIELDS[block.type] ?? GIVES[block.type](block.values ?? {})[0]
 
   return field ? `@${block.ref}.${field}` : ''
+}
+
+export function sourceChoices(integrations, picked) {
+  const options = integrations
+    .filter(integration => integration.selectable)
+    .map(integration => ({ value: `${FLOW_INTEGRATION_PREFIX}${integration.id}`, name: integration.name }))
+  const allSources = options.map(option => option.value)
+
+  return { options, allSources, on: picked.length > 0 ? picked : allSources }
+}
+
+export function nextOutputName(names) {
+  if (names.length >= MAX_OUTPUTS) return null
+
+  const candidates = Array.from({ length: MAX_OUTPUTS + 1 }, (_, at) => `${OUTPUT_NAME_BASE}${at + 1}`)
+
+  return candidates.find(name => !names.includes(name))
 }
 
 export function toggleSource(on, { source, allSources }) {
@@ -268,12 +293,6 @@ export function dataBefore(blockId, graph) {
   }
 
   return ''
-}
-
-const INITIAL_VALUES = {
-  agent: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
-  wait: () => ({ time: FLOW_TIME_DAY }),
-  schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 
 export function fieldsOf(type) {

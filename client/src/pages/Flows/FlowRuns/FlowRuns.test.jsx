@@ -62,6 +62,8 @@ const DONE = {
   startedAt: '2026-12-18T11:00:00.000Z',
 }
 
+const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -191,6 +193,36 @@ describe('FlowRuns', () => {
 
     expect(await screen.findByRole('heading', { name: 'Size question' })).toBeInTheDocument()
     expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(posts[0][0]).toMatch(RUNS_URL_RE)
+    expect(JSON.parse(posts[0][1].body)).toEqual({ ticket: '48209' })
+  })
+
+  it('names every source an agent that was given none could read', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ runs: [DONE] }),
+      'GET /api/integrations': respond({
+        integrations: [
+          { id: 'notion', name: 'Notion', selectable: true },
+          { id: 'shopify', name: 'Shopify', selectable: true },
+          { id: 'web', name: 'Web', selectable: false },
+        ],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const steps = await screen.findByRole('region', { name: 'Steps' })
+    await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
+
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    expect(within(detail).getByText('Looked at')).toBeInTheDocument()
+    expect(await within(detail).findByText('Notion, Shopify')).toBeInTheDocument()
   })
 
   it('shows the flow with where the run waits, and opens what a block gave from it', async () => {

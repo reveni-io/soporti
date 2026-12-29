@@ -42,22 +42,3 @@
   font-size: var(--fs-xs);
   cursor: pointer;
 }
-
-.block-field__outputs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp1);
-}
-
-.block-field__output {
-  display: flex;
-  gap: var(--sp1);
-}
-
-.block-field__name {
-  font-family: var(--font-mono);
-}
-
-.block-field__add {
-  align-self: flex-start;
-}

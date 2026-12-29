@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or } from 'drizzle-orm'
+import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { FLOW_ASK_CLOSED, FLOW_ASK_TOO_LATE, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -59,7 +59,7 @@ export async function getFlowAsk(id, userId) {
   const [row] = await selectAsks({
     flowId: flows.id,
     ownerId: flows.userId,
-    graph: flows.graph,
+    graph: sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph),
     trigger: flowRuns.trigger,
     steps: flowRuns.steps,
   })

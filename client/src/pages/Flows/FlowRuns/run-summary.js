@@ -1,3 +1,10 @@
+import {
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
+  FLOW_RUN_WAITING,
+} from '../../../constants.js'
 import { formatWhen, startTypeOf } from '../block-catalog.js'
 
 const LOOKS_FOR = {
@@ -5,18 +12,17 @@ const LOOKS_FOR = {
   gmail_emails: 'On, looks for new emails every 5 minutes',
 }
 const STATUSES = {
-  running: { label: 'Running', tone: 'live' },
-  waiting: { label: 'Waiting', tone: 'live' },
-  done: { label: 'Done', tone: 'good' },
-  stopped: { label: 'Stopped', tone: 'bad' },
-  failed: { label: 'Failed', tone: 'bad' },
+  [FLOW_RUN_RUNNING]: { label: 'Running', tone: 'live' },
+  [FLOW_RUN_WAITING]: { label: 'Waiting', tone: 'live' },
+  [FLOW_RUN_DONE]: { label: 'Done', tone: 'good' },
+  [FLOW_RUN_STOPPED]: { label: 'Stopped', tone: 'bad' },
+  [FLOW_RUN_FAILED]: { label: 'Failed', tone: 'bad' },
 }
 const SECOND_MS = 1000
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
-const STOPPED = 'stopped'
-const ENDED = new Set(['done', STOPPED, 'failed'])
+const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
 const PORT_NAMES = {
   yes: 'Went to Yes',
   no: 'Went to No',
@@ -85,9 +91,9 @@ export function describeRunning(flow) {
 export function markRun(run) {
   const steps = run.steps ?? []
   const last = steps.at(-1)
-  const reached = Object.fromEntries(steps.map(step => [step.blockId, step.error ? 'failed' : 'done']))
-  const stopped = run.status === STOPPED && last ? { [last.blockId]: STOPPED } : {}
-  const waiting = Object.fromEntries((run.waitingAt ?? []).map(blockId => [blockId, 'waiting']))
+  const reached = Object.fromEntries(steps.map(step => [step.blockId, step.error ? FLOW_RUN_FAILED : FLOW_RUN_DONE]))
+  const stopped = run.status === FLOW_RUN_STOPPED && last ? { [last.blockId]: FLOW_RUN_STOPPED } : {}
+  const waiting = Object.fromEntries((run.waitingAt ?? []).map(blockId => [blockId, FLOW_RUN_WAITING]))
   const ports = new Set(steps.filter(step => step.port).map(step => `${step.blockId}:${step.port}`))
 
   return { blocks: { ...reached, ...stopped, ...waiting }, ports }
@@ -99,5 +105,5 @@ export function describeNotReached(run, blocks) {
 
   if (!ENDED.has(run.status) || missed.length === 0) return ''
 
-  return `Not reached: ${missed.join(', ')}.${run.status === 'done' ? ' This run went the other way.' : ''}`
+  return `Not reached: ${missed.join(', ')}.${run.status === FLOW_RUN_DONE ? ' This run went the other way.' : ''}`
 }

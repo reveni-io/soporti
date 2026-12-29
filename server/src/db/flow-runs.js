@@ -18,8 +18,10 @@ const runColumns = {
   finishedAt: flowRuns.finishedAt,
 }
 
-export async function createFlowRun(flowId, { status, trigger, isTest = false }) {
-  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, isTest }).returning(runColumns)
+const resumeColumns = { ...runColumns, graph: flowRuns.graph }
+
+export async function createFlowRun(flowId, { status, trigger, graph, isTest = false }) {
+  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, graph, isTest }).returning(runColumns)
 
   return row
 }
@@ -135,7 +137,7 @@ export async function claimAnsweredFlowRun(id) {
     .update(flowRuns)
     .set({ status: FLOW_RUN_RUNNING })
     .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_WAITING), exists(answered)))
-    .returning(runColumns)
+    .returning(resumeColumns)
 
   return row ?? null
 }
@@ -151,5 +153,5 @@ export async function listWaitingFlowRunIds(flowId, userId) {
 }
 
 export async function listInterruptedFlowRuns() {
-  return getDb().select(runColumns).from(flowRuns).where(eq(flowRuns.status, FLOW_RUN_RUNNING)).orderBy(flowRuns.id)
+  return getDb().select(resumeColumns).from(flowRuns).where(eq(flowRuns.status, FLOW_RUN_RUNNING)).orderBy(flowRuns.id)
 }

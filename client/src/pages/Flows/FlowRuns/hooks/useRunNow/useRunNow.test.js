@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useRunNow } from './useRunNow.js'
 
+const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const FROM_TICKET = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: {} }], lines: [] } }
 const ON_SCHEDULE = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule', values: {} }], lines: [] } }
 
@@ -23,7 +24,7 @@ describe('useRunNow', () => {
     await act(() => result.current.start())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '123' })
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 8 })

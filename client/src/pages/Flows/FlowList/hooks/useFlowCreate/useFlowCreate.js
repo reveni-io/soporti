@@ -17,6 +17,7 @@ export function useFlowCreate({ token, onLogout }) {
         onLogout?.()
         return
       }
+
       setError(err.message)
     }
   }

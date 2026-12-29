@@ -1,5 +1,4 @@
-import { SCHEDULE_WEEKDAYS } from '../../../constants.js'
-import { SPENT_PORT } from '../block-catalog.js'
+import { FLOW_GMAIL_SEND, FLOW_SPENT_PORT, SCHEDULE_WEEKDAYS } from '../../../constants.js'
 import { initialValues } from '../FlowEditor/block-fields.js'
 
 const COLUMN_WIDTH = 280
@@ -142,7 +141,7 @@ function writeThenAttack() {
       line('b3', 'out', 'b4'),
       line('b4', 'yes', 'b5'),
       line('b4', 'no', 'b2', 2),
-      line('b4', SPENT_PORT, 'b6'),
+      line('b4', FLOW_SPENT_PORT, 'b6'),
     ],
   }
 }
@@ -335,7 +334,7 @@ function legalReply() {
         ref: 'reply',
         column: 4,
         row: -1,
-        values: { how: 'send', text: '@draft.reply' },
+        values: { how: FLOW_GMAIL_SEND, text: '@draft.reply' },
       }),
     ],
     lines: [

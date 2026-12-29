@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { FLOW_ASK_QUESTION } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import AnswerForm from '../AnswerForm/AnswerForm.jsx'
 import { askHeadline, flowRunsPath, formatWhen } from '../block-catalog.js'
@@ -43,7 +44,7 @@ export default function FlowAsk({ askId, token, onLogout }) {
       <div className="flow-ask__context">
         {ask.guard && <GuardPanel guard={ask.guard} />}
         <WrotePanel ask={ask} />
-        {ask.kind === 'question' && <NextPanel next={ask.next} />}
+        {ask.kind === FLOW_ASK_QUESTION && <NextPanel next={ask.next} />}
       </div>
     </main>
   )

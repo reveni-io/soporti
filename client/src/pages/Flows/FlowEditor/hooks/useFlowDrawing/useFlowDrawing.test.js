@@ -38,6 +38,36 @@ describe('useFlowDrawing', () => {
     expect(result.current.canUndo).toBe(true)
   })
 
+  it('undoes a block deleted on the canvas, with its lines, in one step', () => {
+    const lines = [{ from: 'a', port: 'out', to: 'b', max: null }]
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines }))
+    const [edge] = result.current.edges
+
+    act(() => {
+      result.current.changeNodes([{ type: 'remove', id: 'b' }])
+      result.current.changeEdges([{ type: 'remove', id: edge.id }])
+    })
+    expect(result.current.graph).toEqual({ blocks: [START], lines: [] })
+
+    act(() => result.current.undo())
+    expect(result.current.graph).toEqual({ blocks: [START, SLACK], lines })
+    expect(result.current.canUndo).toBe(false)
+  })
+
+  it('drops a line back when the line it closed a loop with is deleted', () => {
+    const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'no', to: 'b', max: 2 },
+    ]
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK, check], lines }))
+
+    act(() => result.current.removeLine(result.current.graph.lines[1]))
+
+    expect(result.current.graph.lines).toEqual(lines.slice(0, 1))
+  })
+
   it('changes, links and removes blocks, and undoes the last change', () => {
     const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines: [] }))
 

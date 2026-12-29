@@ -1,4 +1,6 @@
 import {
+  FLOW_ASK_APPROVAL,
+  FLOW_START_KIND,
   SCHEDULE_DAILY,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
@@ -6,11 +8,6 @@ import {
   SCHEDULE_WEEKLY,
 } from '../../constants.js'
 import { ROUTES } from '../../router/constants.js'
-
-export const START_KIND = 'start'
-export const SPENT_PORT = 'spent'
-export const INTEGRATION_PREFIX = 'integration:'
-export const LIVE_RUN_STATUSES = new Set(['running', 'waiting'])
 
 export const BLOCK_KINDS = [
   { kind: 'start', name: 'Starts' },
@@ -176,7 +173,7 @@ export function formatWhen(iso) {
 }
 
 export function askHeadline(ask) {
-  return ask.kind === 'approval' ? ask.title : ask.text
+  return ask.kind === FLOW_ASK_APPROVAL ? ask.title : ask.text
 }
 
 export function flowRunsPath(id) {
@@ -188,7 +185,7 @@ export function startsFromTicket(graph) {
 }
 
 export function isStartBlock(block) {
-  return BLOCK_TYPES[block.type]?.kind === START_KIND
+  return BLOCK_TYPES[block.type]?.kind === FLOW_START_KIND
 }
 
 export function startTypeOf(graph) {

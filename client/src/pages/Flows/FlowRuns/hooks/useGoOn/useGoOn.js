@@ -1,10 +1,9 @@
 import { useState } from 'react'
+import { FLOW_RUN_FAILED } from '../../../../../constants.js'
 import { goOnFlowRun, isUnauthorized } from '../../../../../services/services.js'
 
-const FAILED_STATUS = 'failed'
-
 function findFailedStep(run) {
-  if (run.status !== FAILED_STATUS) return null
+  if (run.status !== FLOW_RUN_FAILED) return null
 
   return run.steps?.findLast(step => step.error) ?? null
 }

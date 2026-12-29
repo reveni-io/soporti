@@ -113,14 +113,14 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
   })
 
-  it('starts at most three runs of a flow at once and checks the rest again from the same time', async () => {
-    let endRuns
-    const runsEnd = new Promise(resolve => {
-      endRuns = resolve
+  it('starts at most three runs of a flow at once, each counted until it ends or stops to wait for someone', async () => {
+    let settleRuns
+    const runsSettle = new Promise(resolve => {
+      settleRuns = resolve
     })
     const items = ['1', '2', '3', '4', '5'].map(ref => ({ key: `ticket:${ref}`, ref }))
     findItems.mockResolvedValue({ items, checkedUntil: null })
-    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: runsEnd })
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: runsSettle })
 
     await runFlowPollOnce()
 
@@ -129,8 +129,8 @@ describe('runFlowPollOnce', () => {
     expect(claimFlowItem).toHaveBeenCalledTimes(3)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
 
-    endRuns()
-    await runsEnd
+    settleRuns()
+    await runsSettle
     claimFlowItem.mockImplementation(async (_flowId, key) => ['ticket:4', 'ticket:5'].includes(key))
     await runFlowPollOnce()
 

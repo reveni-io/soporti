@@ -50,7 +50,12 @@ describe('flow runs', () => {
     await finished
 
     expect(run).toEqual(RUN)
-    expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: false })
+    expect(createFlowRun).toHaveBeenCalledWith(3, {
+      status: 'running',
+      trigger: TRIGGER,
+      graph: FLOW.graph,
+      isTest: false,
+    })
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: false })
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, {
       execute: 'execute',
@@ -178,6 +183,32 @@ describe('flow runs', () => {
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
   })
 
+  it('goes on with the graph the run started with, even when the flow changed since', async () => {
+    const edited = { ...FLOW.graph, blocks: [{ id: 'a', ref: 'ticket' }] }
+    claimAnsweredFlowRun.mockResolvedValue({ ...RUN, graph: FLOW.graph })
+    findFlowToRun.mockResolvedValue({ ...FLOW, graph: edited, userId: 7 })
+    takeFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
+
+    await continueFlowRun(11)
+
+    expect(runFlowGraph).toHaveBeenCalledTimes(1)
+    expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ answers: { i1: { port: 'yes' } } }))
+    expect(createExecutor).toHaveBeenCalledTimes(1)
+    expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: false })
+  })
+
+  it('goes on with the graph of the flow for a run stored without one', async () => {
+    listInterruptedFlowRuns.mockResolvedValue([{ ...RUN, graph: null }])
+    findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
+
+    await resumeInterruptedFlowRuns()
+
+    expect(runFlowGraph).toHaveBeenCalledTimes(1)
+    expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-11' }))
+  })
+
   it('leaves a run alone when there is no answer to go on with or another process took it', async () => {
     await continueFlowRun(11)
 
@@ -236,7 +267,12 @@ describe('flow runs', () => {
     takeFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
     await continueFlowRun(11)
 
-    expect(createFlowRun).toHaveBeenCalledWith(3, { status: 'running', trigger: TRIGGER, isTest: true })
+    expect(createFlowRun).toHaveBeenCalledWith(3, {
+      status: 'running',
+      trigger: TRIGGER,
+      graph: FLOW.graph,
+      isTest: true,
+    })
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: true })
     expect(createFlowAsks).toHaveBeenCalledWith([
       expect.objectContaining({ runId: 11, expiresAt: new Date('2026-12-21T10:00:00Z') }),

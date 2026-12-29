@@ -1,5 +1,6 @@
 import BlockIcon from '../BlockIcon/BlockIcon.jsx'
-import { BLOCK_KINDS, BLOCK_TYPES, START_KIND } from '../../block-catalog.js'
+import { FLOW_START_KIND } from '../../../../constants.js'
+import { BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import './BlockPalette.css'
 
 const TILE_ICON_SIZE = 16
@@ -7,7 +8,7 @@ const TYPES = Object.entries(BLOCK_TYPES)
 
 export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
   const title = isNext ? 'What comes next?' : 'Add block'
-  const groups = isNext ? BLOCK_KINDS.filter(group => group.kind !== START_KIND) : BLOCK_KINDS
+  const groups = isNext ? BLOCK_KINDS.filter(group => group.kind !== FLOW_START_KIND) : BLOCK_KINDS
 
   return (
     <div className="block-palette card" role="dialog" aria-label={title}>
@@ -18,7 +19,12 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
         </button>
       </div>
       {groups.map(group => (
-        <PaletteGroup key={group.kind} group={group} isTaken={group.kind === START_KIND && hasStart} onAdd={onAdd} />
+        <PaletteGroup
+          key={group.kind}
+          group={group}
+          isTaken={group.kind === FLOW_START_KIND && hasStart}
+          onAdd={onAdd}
+        />
       ))}
       {isNext && targets.length > 0 && (
         <section className="block-palette__group" aria-label="Already in this flow">

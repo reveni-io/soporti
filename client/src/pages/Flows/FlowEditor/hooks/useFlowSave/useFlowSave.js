@@ -57,6 +57,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
     const timer = setTimeout(async () => {
       try {
         const flow = await flush()
+
         if (!active || !mountedRef.current) return
 
         if (flow) callbacksRef.current.onSaved(flow)

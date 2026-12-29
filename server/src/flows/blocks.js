@@ -150,6 +150,7 @@ function checkScheduleDay({ repeats, day }) {
 const FLOW_BLOCKS = {
   zendesk_tickets: {
     kind: 'start',
+    fromOutside: true,
     ports: [FLOW_OUT_PORT],
     fields: {
       view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
@@ -158,6 +159,7 @@ const FLOW_BLOCKS = {
   },
   gmail_emails: {
     kind: 'start',
+    fromOutside: true,
     ports: [FLOW_OUT_PORT],
     fields: {
       query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../../../common/Icon/Icon.jsx'
+import { FLOW_VIEW_RUNS } from '../../../../constants.js'
 import { useEscapeKey } from '../../../../hooks/useEscapeKey/useEscapeKey.js'
 import { describeStart, flowPath, flowRunsPath } from '../../block-catalog.js'
 import { useFlows } from '../../hooks/useFlows/useFlows.js'
@@ -39,7 +40,7 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
             <li key={flow.id}>
               <Link
                 className="flow-switcher__item"
-                to={current === 'runs' ? flowRunsPath(flow.id) : flowPath(flow.id)}
+                to={current === FLOW_VIEW_RUNS ? flowRunsPath(flow.id) : flowPath(flow.id)}
                 onClick={close}
               >
                 <b>{flow.name}</b>

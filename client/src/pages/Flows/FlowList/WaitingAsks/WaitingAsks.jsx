@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FLOW_ASK_APPROVAL } from '../../../../constants.js'
 import { askHeadline, flowAskPath, formatWhen } from '../../block-catalog.js'
 import { useAnswerAsk } from '../../hooks/useAnswerAsk/useAnswerAsk.js'
 import './WaitingAsks.css'
@@ -29,7 +30,7 @@ function WaitingAsk({ ask, token, onLogout }) {
     onLogout,
     onAnswered: answered => setSaid(SAID[answered.answer.port]),
   })
-  const isApproval = ask.kind === 'approval'
+  const isApproval = ask.kind === FLOW_ASK_APPROVAL
 
   function handleAnswer(port) {
     answer(ask.id, ask.isEditable ? { answer: port, text: ask.text } : { answer: port })

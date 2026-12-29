@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
+import { FLOW_VIEW_RUNS } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import { flowPath, flowRunsPath } from '../block-catalog.js'
 import FlowSwitcher from './FlowSwitcher/FlowSwitcher.jsx'
@@ -27,7 +28,7 @@ export default function FlowHeader({ flowId, current, token, onLogout, children 
         <Link
           className="flow-header__tab"
           to={flowRunsPath(flowId)}
-          aria-current={current === 'runs' ? 'page' : undefined}
+          aria-current={current === FLOW_VIEW_RUNS ? 'page' : undefined}
         >
           Runs
         </Link>

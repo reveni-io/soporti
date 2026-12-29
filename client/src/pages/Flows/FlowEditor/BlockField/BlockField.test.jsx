@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import BlockField from './BlockField.jsx'
 import { fieldsOf } from '../block-fields.js'
 
+const TEAMS_URL_RE = /\/api\/user\/shortcut\/teams$/
+
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
 }
@@ -139,44 +141,6 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledWith({ at: '09:30' })
   })
 
-  it('picks a Zendesk view by name and keeps its id', async () => {
-    const onChange = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
-
-    render(
-      <BlockField field={fieldOf('zendesk_tickets', 'view')} values={{}} data={[]} token="tok" onChange={onChange} />
-    )
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'View' }), 'Escalations')
-
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/zendesk\/views$/)
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ view: { id: '360001', title: 'Escalations' } })
-  })
-
-  it('picks one of the guards that can check a text', async () => {
-    const onChange = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))
-
-    render(<BlockField field={fieldOf('guard', 'guard')} values={{}} data={[]} token="tok" onChange={onChange} />)
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
-
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/guards$/)
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ guard: { id: 'legal', title: 'Legal' } })
-  })
-
-  it('picks one of your bots', async () => {
-    const onChange = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
-
-    render(<BlockField field={fieldOf('bot', 'bot')} values={{}} data={[]} token="tok" onChange={onChange} />)
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
-
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/bots$/)
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ bot: { id: '4', title: 'Ops' } })
-  })
-
   it('picks the Shortcut team of a new story, and asks for the story only to comment on one', async () => {
     const onChange = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ teams: [{ id: 'team-1', name: 'Support' }] }))
@@ -185,7 +149,8 @@ describe('BlockField', () => {
       <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} token="tok" onChange={onChange} />
     )
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/shortcut\/teams$/)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(TEAMS_URL_RE)
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()
@@ -200,104 +165,5 @@ describe('BlockField', () => {
     )
     expect(screen.getByRole('textbox', { name: 'Story' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
-  })
-
-  it('says why the views or the sources cannot be loaded', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
-
-    render(
-      <BlockField field={fieldOf('zendesk_tickets', 'view')} values={{}} data={[]} token="tok" onChange={vi.fn()} />
-    )
-    expect(screen.getByText('Loading your views…')).toBeInTheDocument()
-    expect(await screen.findByText('Zendesk is not connected.')).toBeInTheDocument()
-  })
-
-  it('lets the agent read every source a person can pick until some are turned off', async () => {
-    const onChange = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(
-      respond({
-        integrations: [
-          { id: 'shopify', name: 'Shopify', selectable: true },
-          { id: 'notion', name: 'Notion', selectable: true },
-          { id: 'web', name: 'Web', selectable: false },
-        ],
-      })
-    )
-
-    const field = fieldOf('agent', 'sources')
-
-    const { rerender } = render(<BlockField field={field} values={{}} data={[]} token="tok" onChange={onChange} />)
-    expect(screen.getByText('Loading your sources…')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Shopify' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: 'Web' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
-
-    rerender(
-      <BlockField
-        field={field}
-        values={{ sources: ['integration:shopify'] }}
-        data={[]}
-        token="tok"
-        onChange={onChange}
-      />
-    )
-    expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'false')
-    await userEvent.click(screen.getByRole('button', { name: 'Shopify' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
-
-    expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, { sources: ['integration:shopify'] })
-    expect(onChange).toHaveBeenNthCalledWith(2, { sources: [] })
-  })
-
-  it('says why the sources cannot be loaded', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Failed to load the integrations.' }, 500))
-
-    render(<BlockField field={fieldOf('agent', 'sources')} values={{}} data={[]} token="tok" onChange={vi.fn()} />)
-
-    expect(await screen.findByText('Failed to load the integrations.')).toBeInTheDocument()
-  })
-
-  it('names up to three fields the agent gives back', async () => {
-    const onChange = vi.fn()
-    const field = fieldOf('agent', 'outputs')
-
-    const { rerender } = render(<BlockField field={field} values={{}} data={[]} onChange={onChange} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenLastCalledWith({ outputs: ['field_1'] })
-
-    rerender(<BlockField field={field} values={{ outputs: ['field_2'] }} data={[]} onChange={onChange} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
-    expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenLastCalledWith({ outputs: ['field_2', 'field_1'] })
-
-    rerender(<BlockField field={field} values={{ outputs: ['a', 'b', 'c'] }} data={[]} onChange={onChange} />)
-    fireEvent.change(screen.getAllByRole('textbox', { name: 'Field name' })[1], { target: { value: 'Next Step' } })
-    expect(onChange).toHaveBeenCalledTimes(3)
-    expect(onChange).toHaveBeenLastCalledWith({ outputs: ['a', 'next_step', 'c'] })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove a' }))
-    expect(onChange).toHaveBeenCalledTimes(4)
-    expect(onChange).toHaveBeenLastCalledWith({ outputs: ['b', 'c'] })
-    expect(screen.getByRole('button', { name: 'Add field' })).toBeDisabled()
-  })
-
-  it('keeps a field name the server would refuse out of the flow and says why', () => {
-    const onChange = vi.fn()
-
-    render(
-      <BlockField field={fieldOf('agent', 'outputs')} values={{ outputs: ['a', 'b'] }} data={[]} onChange={onChange} />
-    )
-    const second = screen.getAllByRole('textbox', { name: 'Field name' })[1]
-    fireEvent.change(second, { target: { value: '2nd' } })
-    fireEvent.change(second, { target: { value: '' } })
-    fireEvent.change(second, { target: { value: 'a' } })
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(second).toHaveValue('a')
-    expect(second).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
   })
 })

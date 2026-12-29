@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { applyEdgeChanges, useEdgesState, useNodesState } from '@xyflow/react'
-import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, withTries } from '../../flow-graph.js'
+import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, withTries } from '../../flow-graph.js'
 import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
 
@@ -41,12 +41,12 @@ export function useFlowDrawing(initialGraph) {
   function removeBlock(id) {
     history.remember()
     setNodes(current => current.filter(node => node.id !== id))
-    setEdges(current => dropLooseSpent(current.filter(edge => edge.source !== id && edge.target !== id)))
+    setEdges(current => dropLooseLines(current.filter(edge => edge.source !== id && edge.target !== id)))
   }
 
   function removeLine(line) {
     history.remember()
-    setEdges(current => dropLooseSpent(current.filter(edge => edge.data.line !== line)))
+    setEdges(current => dropLooseLines(current.filter(edge => edge.data.line !== line)))
   }
 
   function setTries(blockId, max) {
@@ -71,7 +71,7 @@ export function useFlowDrawing(initialGraph) {
   function changeEdges(changes) {
     if (changes.some(change => change.type === 'remove')) history.remember()
 
-    setEdges(current => dropLooseSpent(applyEdgeChanges(changes, current)))
+    setEdges(current => dropLooseLines(applyEdgeChanges(changes, current)))
   }
 
   return {

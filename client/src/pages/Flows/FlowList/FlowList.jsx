@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
+import { FLOW_RUN_FAILED } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { describeStart, flowPath } from '../block-catalog.js'
@@ -121,7 +122,7 @@ function LastRun({ flow }) {
 }
 
 function FlowState({ flow }) {
-  if (flow.lastRun?.status === 'failed') return <span className="badge badge--warning">Failed</span>
+  if (flow.lastRun?.status === FLOW_RUN_FAILED) return <span className="badge badge--warning">Failed</span>
 
   return <span className={flow.enabled ? 'badge badge--success' : 'badge'}>{flow.enabled ? 'On' : 'Off'}</span>
 }

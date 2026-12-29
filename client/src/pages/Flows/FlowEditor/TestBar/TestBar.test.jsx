@@ -53,6 +53,7 @@ describe('TestBar', () => {
     rerender(
       <TestBar startType="schedule" test={{ run: { status: 'waiting' }, ask: ASK }} isBusy={false} onStart={vi.fn()} />
     )
+
     expect(screen.getByRole('button', { name: 'Waiting for you' })).toBeDisabled()
     expect(screen.getByText('Stopped at “You say yes”. Answer on the right to go on.')).toBeInTheDocument()
   })

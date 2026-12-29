@@ -36,6 +36,34 @@ describe('flow templates', () => {
     expect(setConfigValue).toHaveBeenCalledWith('flow_templates', [STORED, added])
   })
 
+  it('keeps every template when two admins share one at the same time', async () => {
+    let stored = [STORED]
+    getConfigValue.mockImplementation(async () => stored)
+    setConfigValue.mockImplementation(async (key, value) => {
+      await new Promise(resolve => setTimeout(resolve, 5))
+      stored = value
+    })
+
+    const added = await Promise.all([
+      addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph: GRAPH }),
+      addFlowTemplate({ name: 'Refund check', about: 'Checks a refund.', graph: GRAPH }),
+    ])
+
+    expect(setConfigValue).toHaveBeenCalledTimes(2)
+    expect(stored).toEqual([STORED, ...added])
+  })
+
+  it('goes on with the next change when one fails', async () => {
+    getConfigValue.mockResolvedValue([STORED])
+    setConfigValue.mockRejectedValueOnce(new Error('Database is down')).mockResolvedValueOnce()
+
+    const results = await Promise.allSettled([removeFlowTemplate('a1b2c3d4'), removeFlowTemplate('a1b2c3d4')])
+
+    expect(results.map(result => result.status)).toEqual(['rejected', 'fulfilled'])
+    expect(setConfigValue).toHaveBeenCalledTimes(2)
+    expect(setConfigValue).toHaveBeenLastCalledWith('flow_templates', [])
+  })
+
   it('removes a template and says when there was none with that id', async () => {
     getConfigValue.mockResolvedValue([STORED])
 

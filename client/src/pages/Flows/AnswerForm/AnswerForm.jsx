@@ -1,15 +1,15 @@
 import { useId, useState } from 'react'
+import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../constants.js'
 import { formatWhen } from '../block-catalog.js'
 import { useAnswerAsk } from '../hooks/useAnswerAsk/useAnswerAsk.js'
 import './AnswerForm.css'
 
 const AREA_ROWS = 8
-const APPROVAL = 'approval'
-const LATE = { approval: 'it counts as a No', question: 'the run stops and tells you' }
+const LATE = { [FLOW_ASK_APPROVAL]: 'it counts as a No', [FLOW_ASK_QUESTION]: 'the run stops and tells you' }
 const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
 
 export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
-  const isApproval = ask.kind === APPROVAL
+  const isApproval = ask.kind === FLOW_ASK_APPROVAL
   const canWrite = !isApproval || ask.isEditable
   const [text, setText] = useState(isApproval ? ask.text : '')
   const { answer: send, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })

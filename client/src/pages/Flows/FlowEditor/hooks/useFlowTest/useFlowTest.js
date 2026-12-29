@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
+import { FLOW_LIVE_RUN_STATUSES, FLOW_RUN_RUNNING } from '../../../../../constants.js'
 import { getFlowTest, isUnauthorized, stopFlowTest, testFlow } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
-import { LIVE_RUN_STATUSES } from '../../../block-catalog.js'
 import { describeTestStep, lastStepOf, markTest } from '../../flow-test.js'
 
 const POLL_MS = 1500
 
 export function isTestLive(test) {
-  return Boolean(test?.run) && LIVE_RUN_STATUSES.has(test.run.status)
+  return Boolean(test?.run) && FLOW_LIVE_RUN_STATUSES.has(test.run.status)
 }
 
 export function useFlowTest({ token, flowId, onLogout }) {
@@ -63,7 +63,7 @@ export function useFlowTest({ token, flowId, onLogout }) {
   }
 
   function markAnswered() {
-    setData(current => ({ run: { ...current.run, status: 'running' }, ask: null }))
+    setData(current => ({ run: { ...current.run, status: FLOW_RUN_RUNNING }, ask: null }))
   }
 
   function forBlock(block) {

@@ -1,18 +1,10 @@
 import { SCHEDULE_WEEKLY } from '../../../../constants.js'
-import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import {
-  getBots,
-  getIntegrations,
-  getShortcutTeams,
-  getUsableGuards,
-  getZendeskViews,
-} from '../../../../services/services.js'
-import { INTEGRATION_PREFIX } from '../../block-catalog.js'
-import { toggleSource } from '../block-fields.js'
-import { useOutputName } from '../hooks/useOutputName/useOutputName.js'
+import ChipGroup from './ChipGroup/ChipGroup.jsx'
+import OutputsInput from './OutputsInput/OutputsInput.jsx'
+import PickedInput from './PickedInput/PickedInput.jsx'
+import SourcesInput from './SourcesInput/SourcesInput.jsx'
 import './BlockField.css'
 
-const MAX_OUTPUTS = 3
 const TRAILING_SPACE_RE = /\s$/
 const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
@@ -23,24 +15,6 @@ const WEEKDAY_OPTIONS = WEEKDAYS.map((name, index) => ({ value: index, name }))
 const MONTH_DAY_OPTIONS = Array.from({ length: MONTH_DAY_MAX }, (_, index) => {
   return { value: index + FIRST_DAY, name: String(index + FIRST_DAY) }
 })
-
-function ChipGroup({ label, options, isOn, onPick }) {
-  return (
-    <div className="block-field__row" role="group" aria-label={label}>
-      {options.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          className="chip chip--pill block-field__chip"
-          aria-pressed={isOn(option.value)}
-          onClick={() => onPick(option.value)}
-        >
-          {option.name}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 function TextInput({ field, value, onChange }) {
   return (
@@ -140,148 +114,6 @@ function DayInput({ field, value, values, onChange }) {
         </option>
       ))}
     </select>
-  )
-}
-
-const PICKS = {
-  view: {
-    load: getZendeskViews,
-    noun: 'view',
-    list: config => config.views.map(view => ({ id: String(view.id), title: view.title })),
-  },
-  bot: {
-    load: getBots,
-    noun: 'bot',
-    list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
-  },
-  guard: {
-    load: getUsableGuards,
-    noun: 'guard',
-    list: config => config.guards.map(guard => ({ id: guard.id, title: guard.name })),
-  },
-  team: {
-    load: getShortcutTeams,
-    noun: 'team',
-    list: config => config.teams.map(team => ({ id: team.id, title: team.name })),
-  },
-}
-
-function PickedInput({ field, value, token, onLogout, onChange }) {
-  const pick = PICKS[field.kind]
-  const { config, error } = useAuthedConfig(pick.load, token, onLogout)
-
-  if (error) return <p className="alert alert--error">{error}</p>
-  if (!config) return <p className="block-field__help">Loading your {pick.noun}s…</p>
-
-  const options = pick.list(config)
-
-  function handlePick(event) {
-    onChange(options.find(option => option.id === event.target.value))
-  }
-
-  return (
-    <select className="input" aria-label={field.label} value={value?.id ?? ''} onChange={handlePick}>
-      <option value="" disabled>
-        Pick a {pick.noun}
-      </option>
-      {options.map(option => (
-        <option key={option.id} value={option.id}>
-          {option.title}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-function SourcesInput({ field, value, token, onLogout, onChange }) {
-  const { config, error } = useAuthedConfig(getIntegrations, token, onLogout)
-  const picked = value ?? []
-
-  if (error) return <p className="alert alert--error">{error}</p>
-  if (!config) return <p className="block-field__help">Loading your sources…</p>
-
-  const options = config.integrations
-    .filter(integration => integration.selectable)
-    .map(integration => ({ value: `${INTEGRATION_PREFIX}${integration.id}`, name: integration.name }))
-  const allSources = options.map(option => option.value)
-  const on = picked.length > 0 ? picked : allSources
-
-  function handleToggle(source) {
-    const next = toggleSource(on, { source, allSources })
-
-    if (next) onChange(next)
-  }
-
-  return <ChipGroup label={field.label} options={options} isOn={source => on.includes(source)} onPick={handleToggle} />
-}
-
-function OutputName({ name, isTaken, onRename, onRemove }) {
-  const { text, isInvalid, change } = useOutputName({ name, isTaken, onRename })
-
-  return (
-    <div>
-      <div className="block-field__output">
-        <input
-          className="input block-field__name"
-          aria-label="Field name"
-          aria-invalid={isInvalid}
-          value={text}
-          onChange={event => change(event.target.value)}
-        />
-        <button type="button" className="btn btn--secondary btn--sm" aria-label={`Remove ${name}`} onClick={onRemove}>
-          ×
-        </button>
-      </div>
-      {isInvalid && (
-        <p className="block-field__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
-      )}
-    </div>
-  )
-}
-
-function OutputsInput({ value, onChange }) {
-  const names = value ?? []
-
-  function handleRename(index, name) {
-    onChange(names.map((old, at) => (at === index ? name : old)))
-  }
-
-  function isTakenBy(index, candidate) {
-    return names.some((other, at) => at !== index && other === candidate)
-  }
-
-  function handleRemove(index) {
-    onChange(names.filter((_, at) => at !== index))
-  }
-
-  function handleAdd() {
-    const free = Array.from({ length: MAX_OUTPUTS + 1 }, (_, at) => `field_${at + 1}`).find(
-      name => !names.includes(name)
-    )
-
-    onChange([...names, free])
-  }
-
-  return (
-    <div className="block-field__outputs">
-      {names.map((name, index) => (
-        <OutputName
-          key={index}
-          name={name}
-          isTaken={candidate => isTakenBy(index, candidate)}
-          onRename={next => handleRename(index, next)}
-          onRemove={() => handleRemove(index)}
-        />
-      ))}
-      <button
-        type="button"
-        className="chip chip--pill block-field__add"
-        disabled={names.length >= MAX_OUTPUTS}
-        onClick={handleAdd}
-      >
-        Add field
-      </button>
-    </div>
   )
 }
 

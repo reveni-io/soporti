@@ -1,11 +1,23 @@
+import {
+  FLOW_ASK_APPROVAL,
+  FLOW_ASK_QUESTION,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
+} from '../../../constants.js'
 import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
-const ASK_LABELS = { approval: 'Waiting for your yes', question: 'Waiting for your answer' }
-const LIVE_LABELS = { running: 'Running now', waiting: 'Waiting', done: 'See what it did' }
+const ASK_LABELS = { [FLOW_ASK_APPROVAL]: 'Waiting for your yes', [FLOW_ASK_QUESTION]: 'Waiting for your answer' }
+const LIVE_LABELS = {
+  [FLOW_RUN_RUNNING]: 'Running now',
+  [FLOW_RUN_WAITING]: 'Waiting',
+  [FLOW_RUN_DONE]: 'See what it did',
+}
 
 function outcomeLabel(flow) {
   const run = flow.lastRun
-  const verb = run.status === 'failed' ? 'Failed' : 'Stopped'
+  const verb = run.status === FLOW_RUN_FAILED ? 'Failed' : 'Stopped'
   const title = flow.graph.blocks.find(block => block.id === run.blockId)?.title
 
   if (LIVE_LABELS[run.status]) return LIVE_LABELS[run.status]

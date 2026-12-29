@@ -46,5 +46,29 @@ describe('useGraphHistory', () => {
 
     expect(result.current.canUndo).toBe(false)
     expect(setNodes).toHaveBeenCalledTimes(1)
+    expect(setNodes).toHaveBeenCalledWith([toNode(START)])
+  })
+
+  it('takes one gesture that changes blocks and lines as one step, and two gestures as two', () => {
+    const setNodes = vi.fn()
+    const setEdges = vi.fn()
+    const { result, rerender } = renderHook(props => useGraphHistory({ ...props, setNodes, setEdges }), {
+      initialProps: { nodes: [toNode(START), toNode(AGENT)], edges: [toEdge(LINE)] },
+    })
+
+    act(() => {
+      result.current.remember()
+      result.current.remember()
+    })
+    rerender({ nodes: [toNode(START)], edges: [] })
+    act(() => result.current.remember())
+    act(() => result.current.undo())
+    act(() => result.current.undo())
+
+    expect(result.current.canUndo).toBe(false)
+    expect(setNodes).toHaveBeenCalledTimes(2)
+    expect(setNodes).toHaveBeenLastCalledWith([toNode(START), toNode(AGENT)])
+    expect(setEdges).toHaveBeenCalledTimes(2)
+    expect(setEdges).toHaveBeenLastCalledWith([toEdge(LINE)])
   })
 })

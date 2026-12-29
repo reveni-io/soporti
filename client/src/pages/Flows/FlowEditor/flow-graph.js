@@ -1,4 +1,5 @@
-import { BLOCK_TYPES, SPENT_PORT, isStartBlock } from '../block-catalog.js'
+import { FLOW_SPENT_PORT } from '../../../constants.js'
+import { BLOCK_TYPES, isStartBlock } from '../block-catalog.js'
 import { dataBefore, initialValues } from './block-fields.js'
 
 const NODE_TYPE = 'block'
@@ -8,7 +9,7 @@ const FIRST_Y = 200
 const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
 const PORT_LABELS = { yes: 'Yes', no: 'No', pass: 'Passes', warn: 'Warns' }
-const PORT_ROWS = { yes: -1, no: 1, pass: -1, warn: 1, spent: 2 }
+const PORT_ROWS = { yes: -1, no: 1, pass: -1, warn: 1, [FLOW_SPENT_PORT]: 2 }
 const ROW_HEIGHT = 120
 
 function lineKey(line) {
@@ -101,7 +102,7 @@ function goesBack(lines, line) {
 export function connectLine(lines, { source, sourceHandle, target }) {
   const line = { from: source, port: sourceHandle, to: target, max: null }
 
-  if (line.port === SPENT_PORT || !goesBack(lines, line)) return line
+  if (line.port === FLOW_SPENT_PORT || !goesBack(lines, line)) return line
 
   return { ...line, max: DEFAULT_TRIES }
 }
@@ -111,7 +112,7 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
   const key = lineKey({ from: source, port: sourceHandle, to: target })
 
   if (source === target || !targetNode || isStartBlock(targetNode.data.block)) return false
-  if (sourceHandle === SPENT_PORT && goesBack(lines, { from: source, to: target })) return false
+  if (sourceHandle === FLOW_SPENT_PORT && goesBack(lines, { from: source, to: target })) return false
 
   return !lines.some(line => lineKey(line) === key)
 }
@@ -127,11 +128,11 @@ export function nextTargets(nodes, lines, palette) {
 export function portsOf(block, { lines, isSelected }) {
   const ports = BLOCK_TYPES[block.type].ports.map(port => ({ id: port, label: PORT_LABELS[port] ?? '' }))
   const back = lines.find(line => line.from === block.id && line.max)
-  const hasSpentLine = lines.some(line => line.from === block.id && line.port === SPENT_PORT)
+  const hasSpentLine = lines.some(line => line.from === block.id && line.port === FLOW_SPENT_PORT)
 
   if (!back || !(isSelected || hasSpentLine)) return ports
 
-  return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+  return [...ports, { id: FLOW_SPENT_PORT, label: `After ${back.max}` }]
 }
 
 function withTitles(lines, blocks) {
@@ -148,9 +149,9 @@ export function linesOutOf(block, graph) {
   })
 
   return {
-    ports: ports.filter(port => port.id !== SPENT_PORT),
+    ports: ports.filter(port => port.id !== FLOW_SPENT_PORT),
     back: leaving.find(({ line }) => line.max)?.line ?? null,
-    spent: ports.find(port => port.id === SPENT_PORT) ?? null,
+    spent: ports.find(port => port.id === FLOW_SPENT_PORT) ?? null,
   }
 }
 
@@ -169,10 +170,18 @@ export function markEdges(edges, marks) {
   return edges.map(edge => ({ ...edge, animated: Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`)) }))
 }
 
-export function dropLooseSpent(edges) {
-  const goingBack = new Set(edges.filter(edge => edge.data.line.max).map(edge => edge.source))
+function dropLooseOnce(edges) {
+  const lines = edges.map(edge => edge.data.line)
+  const kept = edges.filter(edge => !edge.data.line.max || goesBack(lines, edge.data.line))
+  const goingBack = new Set(kept.filter(edge => edge.data.line.max).map(edge => edge.source))
 
-  return edges.filter(edge => edge.sourceHandle !== SPENT_PORT || goingBack.has(edge.source))
+  return kept.filter(edge => edge.sourceHandle !== FLOW_SPENT_PORT || goingBack.has(edge.source))
+}
+
+export function dropLooseLines(edges) {
+  const kept = dropLooseOnce(edges)
+
+  return kept.length === edges.length ? kept : dropLooseLines(kept)
 }
 
 export function withTries(edges, blockId, max) {

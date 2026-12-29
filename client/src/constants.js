@@ -75,6 +75,21 @@ export const FLOW_TIME_HOUR = 'hour'
 export const FLOW_TIME_DAY = 'day'
 export const FLOW_TIME_WEEK = 'week'
 export const FLOW_TIME_NONE = 'none'
+export const FLOW_START_KIND = 'start'
+export const FLOW_SPENT_PORT = 'spent'
+export const FLOW_INTEGRATION_PREFIX = 'integration:'
+export const FLOW_GMAIL_SEND = 'send'
+export const FLOW_SHORTCUT_COMMENT = 'comment'
+export const FLOW_RUN_RUNNING = 'running'
+export const FLOW_RUN_WAITING = 'waiting'
+export const FLOW_RUN_DONE = 'done'
+export const FLOW_RUN_STOPPED = 'stopped'
+export const FLOW_RUN_FAILED = 'failed'
+export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
+export const FLOW_ASK_APPROVAL = 'approval'
+export const FLOW_ASK_QUESTION = 'question'
+export const FLOW_VIEW_RUNS = 'runs'
+export const FLOW_VIEW_ASK = 'ask'
 
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,

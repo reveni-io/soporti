@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowSwitcher from './FlowSwitcher.jsx'
 
+const FLOWS_URL_RE = /\/api\/flows$/
 const EMPTY = { blocks: [], lines: [] }
 const FLOWS = [
   { id: 3, name: 'Triage', enabled: true, graph: EMPTY },
@@ -12,6 +13,10 @@ const FLOWS = [
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
+}
+
+function settle() {
+  return act(() => new Promise(resolve => setTimeout(resolve, 0)))
 }
 
 describe('FlowSwitcher', () => {
@@ -23,6 +28,7 @@ describe('FlowSwitcher', () => {
         <FlowSwitcher flowId={3} current="runs" token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
 
     expect(screen.getByRole('link', { name: /Release notes/ })).toHaveAttribute('href', '/flows/4/runs')
@@ -45,7 +51,10 @@ describe('FlowSwitcher', () => {
       </MemoryRouter>
     )
 
-    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    await settle()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
     expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
   })
 })

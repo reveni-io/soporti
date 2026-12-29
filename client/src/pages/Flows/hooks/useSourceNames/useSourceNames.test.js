@@ -2,20 +2,51 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useSourceNames } from './useSourceNames.js'
 
+const INTEGRATIONS_URL_RE = /\/api\/integrations$/
+
 describe('useSourceNames', () => {
-  it('names a source after its integration, or after its id while they load or when it is gone', async () => {
+  it('names the sources after their integration, or after their id while they load or when one is gone', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ integrations: [{ id: 'notion', name: 'Notion' }] }),
+      json: async () => ({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
     })
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
 
-    expect(result.current.nameOf('integration:notion')).toBe('notion')
-    await waitFor(() => expect(result.current.nameOf('integration:notion')).toBe('Notion'))
-    expect(result.current.nameOf('integration:gone')).toBe('gone')
+    expect(result.current.describeSources(['integration:notion'])).toBe('notion')
+    await waitFor(() => expect(result.current.describeSources(['integration:notion'])).toBe('Notion'))
+    expect(result.current.describeSources(['integration:notion', 'integration:gone'])).toBe('Notion, gone')
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(INTEGRATIONS_URL_RE),
+      expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    )
+  })
+
+  it('names every source a person can pick when none was picked, which means the agent reads them all', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        integrations: [
+          { id: 'notion', name: 'Notion', selectable: true },
+          { id: 'shopify', name: 'Shopify', selectable: true },
+          { id: 'web', name: 'Web', selectable: false },
+        ],
+      }),
+    })
+    const onLogout = vi.fn()
+
+    const { result } = renderHook(() => useSourceNames('tok', onLogout))
+
+    expect(result.current.describeSources([])).toBe('Every source')
+    await waitFor(() => expect(result.current.describeSources([])).toBe('Notion, Shopify'))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(INTEGRATIONS_URL_RE),
+      expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    )
   })
 })
