@@ -10,6 +10,7 @@ const FIRST_RETRY_DELAY_MS = 1_000
 const MAX_RETRY_JITTER_MS = 1_000
 const MS_PER_SECOND = 1000
 const RETRY_AFTER_SECONDS_RE = /^[1-9]\d*$/
+const SERVER_ERROR_STATUS = 500
 
 async function readFailure(res) {
   try {
@@ -33,6 +34,14 @@ function readRetryAfterMs(headers) {
 
 function isRateLimited({ status, reason }) {
   return status === 429 || (status === 403 && RATE_LIMIT_REASONS.has(reason))
+}
+
+function isTemporaryFailure(failure) {
+  return isRateLimited(failure) || failure.status >= SERVER_ERROR_STATUS
+}
+
+function requestError(message, { isTemporary, cause = undefined }) {
+  return Object.assign(new Error(message, { cause }), { isTemporary })
 }
 
 function describeFailure(service, failure) {
@@ -64,9 +73,12 @@ async function send(url, token, { method, body, service }) {
 
     return { ok: false, status: res.status, retryAfterMs: readRetryAfterMs(res.headers), ...(await readFailure(res)) }
   } catch (err) {
-    if (err?.name !== 'AbortError') throw err
+    if (err?.name !== 'AbortError') throw requestError(err.message, { isTemporary: true, cause: err })
 
-    throw new Error(`${service} did not answer in time. Try again with a narrower request.`, { cause: err })
+    throw requestError(`${service} did not answer in time. Try again with a narrower request.`, {
+      isTemporary: true,
+      cause: err,
+    })
   } finally {
     clearTimeout(timer)
   }
@@ -132,7 +144,7 @@ export async function googleRequest(
     result = await sendAuthorized(userId, url, options)
   }
 
-  if (!result.ok) throw new Error(describeFailure(service, result))
+  if (!result.ok) throw requestError(describeFailure(service, result), { isTemporary: isTemporaryFailure(result) })
 
   return result.data
 }

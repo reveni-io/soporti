@@ -624,7 +624,7 @@ async function modifyThread(userId, threadId, { addLabelIds, removeLabelIds, ema
     })
     return { threadId, url: threadUrl(threadId, email) }
   } catch (err) {
-    return { threadId, error: err.message }
+    return { threadId, error: err.message, isTemporary: err.isTemporary || undefined }
   }
 }
 

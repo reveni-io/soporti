@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failedWritesOfOne, failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
+import { failedWritesOfOne, failedWriteVerbs, isTemporaryOnly, pendingAfterWrites } from './input-writes.js'
 
 function email(threadId) {
   return { key: `gmail:${threadId}:m-${threadId}`, ref: threadId }
@@ -37,6 +37,7 @@ describe('pendingAfterWrites', () => {
 
     expect(pendingAfterWrites(items, [{ action: 'label', threadId: 't1', ok: true }])).toEqual({
       pending: [],
+      retryable: [],
       failures: [],
     })
   })
@@ -51,6 +52,7 @@ describe('pendingAfterWrites', () => {
 
     expect(pendingAfterWrites(items, writes)).toEqual({
       pending: [email('t2')],
+      retryable: [],
       failures: [{ action: 'send', threadId: 't2', ok: false }],
     })
   })
@@ -99,6 +101,30 @@ describe('pendingAfterWrites', () => {
     ]
 
     expect(pendingAfterWrites(items, writes).pending).toEqual([])
+  })
+})
+
+describe('pendingAfterWrites with temporary failures', () => {
+  it('can retry a thread without spending an attempt only when every failure that keeps it pending was temporary', () => {
+    const items = [email('t1'), email('t2'), email('t3')]
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false, isTemporary: true },
+      { action: 'send', threadId: 't2', ok: false, isTemporary: true },
+      { action: 'label', threadId: null, ok: false, isTemporary: false },
+      { action: 'label', threadId: 't1', ok: true },
+    ]
+
+    const { pending, retryable } = pendingAfterWrites(items, writes)
+
+    expect(pending).toEqual([email('t1'), email('t2'), email('t3')])
+    expect(retryable).toEqual([email('t1')])
+  })
+})
+
+describe('isTemporaryOnly', () => {
+  it('is true only when every failure is worth trying again later', () => {
+    expect(isTemporaryOnly([{ isTemporary: true }, { isTemporary: true }])).toBe(true)
+    expect(isTemporaryOnly([{ isTemporary: true }, { isTemporary: false }])).toBe(false)
   })
 })
 

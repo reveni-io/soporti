@@ -25,12 +25,21 @@ function holdsBack(item, failure, writes) {
   return !wentThrough(writes, { action: failure.action, threadId: item.ref })
 }
 
+export function isTemporaryOnly(failures) {
+  return failures.every(failure => failure.isTemporary)
+}
+
 export function pendingAfterWrites(items, writes) {
   const unresolved = unresolvedGmailWrites(writes)
-  const pending = items.filter(item => unresolved.some(failure => holdsBack(item, failure, writes)))
-  const failures = unresolved.filter(failure => pending.some(item => holdsBack(item, failure, writes)))
+  const pending = items
+    .map(item => ({ item, failures: unresolved.filter(failure => holdsBack(item, failure, writes)) }))
+    .filter(entry => entry.failures.length > 0)
 
-  return { pending, failures }
+  return {
+    pending: pending.map(entry => entry.item),
+    retryable: pending.filter(entry => isTemporaryOnly(entry.failures)).map(entry => entry.item),
+    failures: unresolved.filter(failure => pending.some(entry => entry.failures.includes(failure))),
+  }
 }
 
 export function failedWriteVerbs(failures) {

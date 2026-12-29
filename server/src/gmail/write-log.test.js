@@ -28,23 +28,45 @@ describe('trackGmailWrite', () => {
       })
     ).rejects.toThrow('A new email needs a subject.')
 
-    expect(writes).toEqual([{ action: 'draft', threadId: null, ok: false }])
+    expect(writes).toEqual([{ action: 'draft', threadId: null, ok: false, isTemporary: false }])
+  })
+
+  it('logs whether the failure is worth trying again later', async () => {
+    const writes = []
+    const busy = Object.assign(new Error('Gmail is rate-limiting requests. Try again shortly.'), { isTemporary: true })
+
+    await expect(
+      trackGmailWrite(writes, { action: 'send', threadId: 't1' }, async () => {
+        throw busy
+      })
+    ).rejects.toBe(busy)
+
+    expect(writes).toEqual([{ action: 'send', threadId: 't1', ok: false, isTemporary: true }])
   })
 })
 
 describe('trackGmailLabels', () => {
   it('logs each thread of a successful answer by its own outcome', async () => {
     const writes = []
-    const answer = { added: ['Customs'], removed: [], threads: [{ threadId: 't1' }, { threadId: 't2', error: '404' }] }
+    const answer = {
+      added: ['Customs'],
+      removed: [],
+      threads: [
+        { threadId: 't1' },
+        { threadId: 't2', error: '404' },
+        { threadId: 't3', error: '503', isTemporary: true },
+      ],
+    }
 
-    const change = { threadIds: ['t1', 't2'], add: ['Customs'], remove: ['Pending'] }
+    const change = { threadIds: ['t1', 't2', 't3'], add: ['Customs'], remove: ['Pending'] }
 
     const result = await trackGmailLabels(writes, change, async () => answer)
 
     expect(result).toBe(answer)
     expect(writes).toEqual([
       { action: 'label', threadId: 't1', ok: true, changes: ['+Customs', '-Pending'] },
-      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs', '-Pending'] },
+      { action: 'label', threadId: 't2', ok: false, isTemporary: false, changes: ['+Customs', '-Pending'] },
+      { action: 'label', threadId: 't3', ok: false, isTemporary: true, changes: ['+Customs', '-Pending'] },
     ])
   })
 
@@ -58,8 +80,8 @@ describe('trackGmailLabels', () => {
     ).rejects.toThrow('No label named "Custom"')
 
     expect(writes).toEqual([
-      { action: 'label', threadId: 't1', ok: false, changes: ['+Custom'] },
-      { action: 'label', threadId: 't2', ok: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't1', ok: false, isTemporary: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't2', ok: false, isTemporary: false, changes: ['+Custom'] },
     ])
   })
 })
@@ -70,7 +92,7 @@ describe('recordUntriedGmailWrite', () => {
 
     recordUntriedGmailWrite(writes, 'label')
 
-    expect(writes).toEqual([{ action: 'label', threadId: null, ok: false, isUntried: true }])
+    expect(writes).toEqual([{ action: 'label', threadId: null, ok: false, isUntried: true, isTemporary: false }])
   })
 })
 
