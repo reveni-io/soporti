@@ -28,8 +28,8 @@ vi.mock('../agent/repo-catalog.js', () => ({ buildRepoCatalogPrompt: vi.fn(async
 vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn(), describeInputItem: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 
-const { run } = await import('@openai/agents')
-const { getBot } = await import('../db/bots.js')
+const { run, RunContext } = await import('@openai/agents')
+const { getBot, listBots } = await import('../db/bots.js')
 const { listBotMemories } = await import('../db/bot-memories.js')
 const { collectInputItems, describeInputItem } = await import('../schedules/input-items.js')
 const { runBotRoutine } = await import('./routine-runner.js')
@@ -50,6 +50,10 @@ const ROUTINE = {
   lastResult: null,
 }
 
+function memoryToolsOf(agent) {
+  return agent.tools.map(tool => tool.name).filter(name => MEMORY_TOOL_NAMES.includes(name))
+}
+
 async function runAndReadAgent(routine) {
   await runBotRoutine(routine, {
     resolveBot: vi.fn().mockResolvedValue({ conversationId: 'bot-conversation', session: {} }),
@@ -57,9 +61,8 @@ async function runAndReadAgent(routine) {
   })
 
   const [agent] = run.mock.calls[0]
-  const memoryTools = agent.tools.map(tool => tool.name).filter(name => MEMORY_TOOL_NAMES.includes(name))
 
-  return { instructions: agent.instructions, memoryTools }
+  return { instructions: agent.instructions, memoryTools: memoryToolsOf(agent) }
 }
 
 beforeEach(() => {
@@ -98,9 +101,27 @@ describe('the memory of a bot in its routine runs', () => {
     await runAndReadAgent({ ...ROUTINE, input: { source: 'gmail', mode } })
 
     const texts = run.mock.calls.map(([, input]) => input[0].content[1].text).join('\n')
-    expect(texts.match(/This is a retry/g)).toHaveLength(1)
-    expect(texts.indexOf('content of 1')).toBeLessThan(texts.indexOf('This is a retry'))
-    expect(texts.indexOf('This is a retry')).toBeLessThan(texts.indexOf('content of 2'))
+    expect(texts.match(/without finishing/g)).toHaveLength(1)
+    expect(texts.indexOf('content of 1')).toBeLessThan(texts.indexOf('without finishing'))
+    expect(texts.indexOf('without finishing')).toBeLessThan(texts.indexOf('content of 2'))
+  })
+
+  it.each([
+    ['cannot be written when the run asking has an input', { source: 'gmail', mode: 'each' }, []],
+    ['can be written when the run asking has no input', null, MEMORY_TOOL_NAMES],
+  ])('of a bot asked for help %s', async (_case, input, expected) => {
+    listBots.mockResolvedValue([{ id: 5, name: 'Legal', description: 'Answer the disputes.' }])
+    run.mockImplementationOnce(async agent => {
+      const askBot = agent.tools.find(tool => tool.name === 'ask_bot')
+      await askBot.invoke(new RunContext({}), JSON.stringify({ botId: 5, message: 'Draft a reply.' }))
+
+      return { finalOutput: 'Asked Legal.', newItems: [] }
+    })
+
+    await runAndReadAgent({ ...ROUTINE, input })
+
+    expect(run).toHaveBeenCalledTimes(2)
+    expect(memoryToolsOf(run.mock.calls[1][0])).toEqual(expected)
   })
 
   it('can be read and written by a run without an input', async () => {

@@ -100,7 +100,12 @@ describe('runBotRoutine', () => {
     await runBotRoutine(ROUTINE, store)
 
     expect(bindBotRequests).toHaveBeenCalledTimes(1)
-    expect(bindBotRequests).toHaveBeenCalledWith(store, { userId: 7, timezone: 'Europe/Madrid', from: BOT })
+    expect(bindBotRequests).toHaveBeenCalledWith(store, {
+      userId: 7,
+      timezone: 'Europe/Madrid',
+      from: BOT,
+      canWriteMemory: true,
+    })
     expect(runUnattended.mock.calls[0][0].askBot).toBe(askBot)
   })
 

@@ -987,7 +987,7 @@ ${instruction}
 function describeInputContent(item, one) {
   if (!item.isRetry) return item.content
 
-  return `**This is a retry.** An earlier run started on this ${one} and did not finish, so part of the work may already be done. Before you send, post or write anything for it, look where it would show, such as the sent emails, the channel or the record, and do only what is missing.\n\n${item.content}`
+  return `**An earlier run may have worked on this ${one} without finishing.** Part of the work may already be done. Before you send, post or write anything for it, look where it would show, such as the sent emails, the channel or the record, and do only what is missing.\n\n${item.content}`
 }
 
 export function buildInputItemsPrompt({ source, items }) {

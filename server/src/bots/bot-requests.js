@@ -121,7 +121,7 @@ function recordInBackground(conversationStore, request, outcome) {
 }
 
 async function runRequestAgent(request) {
-  const { bot, userId, timezone, requester, message, conversation, changes } = request
+  const { bot, userId, timezone, requester, message, conversation, changes, canWriteMemory } = request
   const customInstructions = await loadCustomInstructions(userId)
 
   return runUnattended(
@@ -135,12 +135,13 @@ async function runRequestAgent(request) {
       input: buildBotRequestTurn({ requester, message }),
       question: message,
       handlingRequest: { onRoutineChanged: change => changes.push(change) },
+      canWriteMemory,
     },
     { conversationId: conversation.conversationId }
   )
 }
 
-export async function askBot({ userId, timezone, from, botId, message }, conversationStore) {
+export async function askBot({ userId, timezone, from, canWriteMemory, botId, message }, conversationStore) {
   const bot = await getBot(botId, userId)
   if (!bot) throw new Error(`Bot ${botId} was not found.`)
 
@@ -151,6 +152,7 @@ export async function askBot({ userId, timezone, from, botId, message }, convers
     timezone,
     message,
     conversation,
+    canWriteMemory,
     requester: describeRequester(from),
     startedAt: new Date(),
     changes: [],
@@ -167,6 +169,6 @@ export async function askBot({ userId, timezone, from, botId, message }, convers
   }
 }
 
-export function bindBotRequests(conversationStore, { userId, timezone, from }) {
-  return ({ botId, message }) => askBot({ userId, timezone, from, botId, message }, conversationStore)
+export function bindBotRequests(conversationStore, { userId, timezone, from, canWriteMemory }) {
+  return ({ botId, message }) => askBot({ userId, timezone, from, canWriteMemory, botId, message }, conversationStore)
 }
