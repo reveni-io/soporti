@@ -2001,6 +2001,7 @@ function buildBotRoutineTools(context) {
 }
 
 export function buildAgentTools(policy, configured, context = {}) {
+  const { canWriteMemory = true } = context
   const integrationTools = resolveAvailableIntegrations(policy, configured).flatMap(id => {
     const entry = INTEGRATION_TOOLS[id]
     if (!entry) return []
@@ -2016,9 +2017,10 @@ export function buildAgentTools(policy, configured, context = {}) {
     context.askBot && context.otherBots?.length > 0
       ? [buildAskBotTool({ bots: context.otherBots, ask: context.askBot })]
       : []
-  const memoryTools = context.memoryBotId
-    ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
-    : []
+  const memoryTools =
+    context.memoryBotId && canWriteMemory
+      ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
+      : []
   const guardTools = context.guards?.length > 0 ? buildGuardTools(context) : []
   const sharedTools = [
     ...integrationTools,

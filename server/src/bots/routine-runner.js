@@ -64,7 +64,7 @@ async function runRoutineAgent(schedule, { conversationId, task }) {
 
 async function runRoutineOnInput(schedule, collected, { conversationId, task }) {
   const outcome = await runInputItems(schedule, collected, input =>
-    runUnattended({ ...task, input }, { conversationId })
+    runUnattended({ ...task, input, canWriteMemory: false }, { conversationId })
   )
 
   return {
