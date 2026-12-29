@@ -112,6 +112,7 @@ describe('ChatTopbar', () => {
 
       const { container: happy } = render(<BotAvatar seed="seed-3" avatarStyle={styled.avatarStyle} />)
       const { container: thinking } = render(<BotAvatar seed="seed-3" avatarStyle={styled.avatarStyle} isThinking />)
+
       expect(faceOf(idle)).toBe(faceOf(happy))
       expect(faceOf(busy)).toBe(faceOf(thinking))
     })

@@ -6,6 +6,7 @@ import { faceOf, holdAvatarsStill } from '../../../__tests__/bot-face.js'
 import BotAvatar from '../../../common/BotAvatar/BotAvatar.jsx'
 import BotFormModal from './BotFormModal.jsx'
 
+const STAGE_SIZE = 112
 const TRIAGER = {
   id: 3,
   name: 'Ticket triager',
@@ -94,7 +95,7 @@ describe('BotFormModal', () => {
 
     const { avatarSeed, avatarStyle } = JSON.parse(global.fetch.mock.calls[0][1].body)
     expect(avatarStyle).toEqual({ shape: 'flower', color: 'teal', eyes: 'oval', finish: 'matte', mood: 'happy' })
-    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={112} />)
+    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={STAGE_SIZE} />)
     expect(stageFace(container)).toBe(faceOf(sent))
   })
 
@@ -110,7 +111,7 @@ describe('BotFormModal', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Triager is writing its greeting…')
     expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
     const { avatarSeed } = JSON.parse(global.fetch.mock.calls[0][1].body)
-    const { container: thinking } = render(<BotAvatar seed={avatarSeed} size={112} isThinking />)
+    const { container: thinking } = render(<BotAvatar seed={avatarSeed} size={STAGE_SIZE} isThinking />)
     expect(stageFace(container)).toBe(faceOf(thinking))
   })
 
@@ -137,7 +138,7 @@ describe('BotFormModal', () => {
     await user.click(screen.getByRole('button', { name: 'Create bot' }))
 
     const { avatarSeed, avatarStyle } = JSON.parse(global.fetch.mock.calls[0][1].body)
-    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={112} />)
+    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={STAGE_SIZE} />)
     expect(after).not.toBe(before)
     expect(faceOf(sent)).toBe(after)
   })
