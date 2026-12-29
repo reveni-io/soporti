@@ -3,6 +3,7 @@ import { GMAIL_WRITE_LABEL } from '../constants.js'
 export async function trackGmailWrite(writes, { action, threadId }, write) {
   try {
     const result = await write()
+
     writes.push({ action, threadId: threadId ?? result.threadId ?? null, ok: true })
 
     return result
@@ -21,6 +22,7 @@ export async function trackGmailLabels(writes, { threadIds, add, remove }, label
 
   try {
     const result = await label()
+
     for (const thread of result.threads) {
       writes.push({ action: GMAIL_WRITE_LABEL, threadId: thread.threadId, ok: !thread.error, changes })
     }
@@ -42,7 +44,6 @@ function coversChanges(later, failure) {
 
 function settles(later, failure) {
   if (!later.ok || later.action !== failure.action) return false
-  if (failure.isUntried) return true
 
   return failure.threadId !== null && later.threadId === failure.threadId && coversChanges(later, failure)
 }

@@ -1,9 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
+import { failedWritesOfOne, failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
 
 function email(threadId) {
   return { key: `gmail:${threadId}:m-${threadId}`, ref: threadId }
 }
+
+describe('failedWritesOfOne', () => {
+  it('settles a call that never ran with a later one of the same action, which is the retry the model sent', () => {
+    const writes = [
+      { action: 'label', threadId: null, ok: false, isUntried: true },
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
+      { action: 'send', threadId: null, ok: false, isUntried: true },
+      { action: 'draft', threadId: 't1', ok: true },
+    ]
+
+    expect(failedWritesOfOne(writes)).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true }])
+  })
+
+  it('keeps every other failure of the run, on any thread or on none', () => {
+    const writes = [
+      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't9', ok: false },
+    ]
+
+    expect(failedWritesOfOne(writes)).toEqual([
+      { action: 'send', threadId: null, ok: false },
+      { action: 'label', threadId: 't9', ok: false },
+    ])
+  })
+})
 
 describe('pendingAfterWrites', () => {
   it('leaves nothing pending when no write failed', () => {
@@ -38,6 +64,16 @@ describe('pendingAfterWrites', () => {
     ]
 
     expect(pendingAfterWrites(items, writes).pending).toEqual([email('t2'), email('t3')])
+  })
+
+  it('keeps pending an email a call that never ran may have been for, even after a send on another thread', () => {
+    const items = [email('t1'), email('t2')]
+    const writes = [
+      { action: 'send', threadId: null, ok: false, isUntried: true },
+      { action: 'send', threadId: 't2', ok: true },
+    ]
+
+    expect(pendingAfterWrites(items, writes).pending).toEqual([email('t1')])
   })
 
   it('returns only the failures that hold back an email, so the report names the right cause', () => {

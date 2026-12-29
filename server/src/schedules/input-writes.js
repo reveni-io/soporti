@@ -7,6 +7,14 @@ const WRITE_VERBS = {
   [GMAIL_WRITE_LABEL]: 'label a thread',
 }
 
+function isRetriedLater(writes, untried) {
+  return writes.slice(writes.indexOf(untried) + 1).some(write => write.ok && write.action === untried.action)
+}
+
+export function failedWritesOfOne(writes) {
+  return unresolvedGmailWrites(writes).filter(failure => !failure.isUntried || !isRetriedLater(writes, failure))
+}
+
 function wentThrough(writes, { action, threadId }) {
   return writes.some(write => write.ok && write.action === action && write.threadId === threadId)
 }

@@ -125,17 +125,6 @@ describe('unresolvedGmailWrites', () => {
     expect(unresolvedGmailWrites(writes)).toEqual([{ action: 'label', threadId: 't1', ok: false }])
   })
 
-  it('settles a write that never ran with a later one of the same action, which is the retry the model sent', () => {
-    const writes = [
-      { action: 'label', threadId: null, ok: false, isUntried: true },
-      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
-      { action: 'send', threadId: null, ok: false, isUntried: true },
-      { action: 'draft', threadId: 't1', ok: true },
-    ]
-
-    expect(unresolvedGmailWrites(writes)).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true }])
-  })
-
   it('never settles a failure that names no thread, since no later write can be tied to it', () => {
     const writes = [
       { action: 'send', threadId: null, ok: false },
