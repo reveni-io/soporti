@@ -79,10 +79,10 @@ async function loadOtherBots(askBot, { userId, bot }) {
   }
 }
 
-function composeBotPrompt(bot, { canManageRoutines, memories, zone }) {
+function composeBotPrompt(bot, options) {
   if (!bot) return ''
 
-  return buildBotPrompt(bot, { canManageRoutines, memories, zone })
+  return buildBotPrompt(bot, options)
 }
 
 function resolveCodeChanges(githubWrites, conversationId) {
@@ -115,6 +115,7 @@ export async function createAgent(
     askBot = null,
     botRoutines = null,
     handlingRequest = null,
+    canWriteMemory = true,
     requestText = null,
     stopSignal = null,
     gmailWrites = [],
@@ -185,7 +186,7 @@ export async function createAgent(
     loadBotMemories(memoryBotId, userId),
     loadOtherBots(askBot, { userId, bot }),
   ])
-  const botPrompt = composeBotPrompt(bot, { canManageRoutines, memories, zone })
+  const botPrompt = composeBotPrompt(bot, { canManageRoutines, canWriteMemory, memories, zone })
   const configured = {
     shortcutConfigured,
     sentryConfigured,
@@ -222,6 +223,7 @@ export async function createAgent(
     hubspot: hubspotAccess,
     botId,
     memoryBotId,
+    canWriteMemory,
     onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
     otherBots,
     askBot,

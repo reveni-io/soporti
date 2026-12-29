@@ -70,7 +70,7 @@ function asReadOnly(agent, outputType) {
 
 export async function runUnattended(task, { session = undefined, conversationId = null, guardCases = null } = {}) {
   const { sources, profile, userId, timezone, bot, customInstructions, input, question, readOnlyOutputType } = task
-  const { askBot = null, handlingRequest = null, botRoutines = null } = task
+  const { askBot = null, handlingRequest = null, botRoutines = null, canWriteMemory } = task
   const nestedToolCalls = []
   const nestedUsage = []
   const gmailWrites = []
@@ -88,6 +88,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     askBot,
     handlingRequest,
     botRoutines,
+    canWriteMemory,
     gmailWrites,
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created

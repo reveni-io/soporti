@@ -32,7 +32,7 @@ const ROUTINE = { title: 'Daily ticket sweep', schedule: 'Weekdays · 17:00' }
 const REPORT = {
   summary: '2 urgent out of 14 new tickets',
   detail: '#4821 · refunds fail since 15:10',
-  remembered: 'Skipped #4790, reported yesterday',
+  remembered: 'Skipped #4790, as you asked',
   handedOff: 'Sent #4821 to',
 }
 const HANDOFF = {

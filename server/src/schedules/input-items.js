@@ -185,6 +185,16 @@ async function recordProgress(schedule, { found, reads, now }) {
   await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
 
+async function startChosen(schedule, { chosen, overflow }) {
+  await deferItems(schedule.id, schedule.input.source, overflow)
+
+  return startItems(schedule.id, schedule.input.source, chosen)
+}
+
+function markRetry(item, retriedKeys) {
+  return retriedKeys.includes(item.key) ? { ...item, isRetry: true } : item
+}
+
 export async function collectInputItems(schedule, now = new Date()) {
   const { source: sourceId } = schedule.input
   const source = INPUT_SOURCES[sourceId]
@@ -198,11 +208,7 @@ export async function collectInputItems(schedule, now = new Date()) {
   const fresh = await pickFresh(schedule, [...rechecked.candidates, ...found.candidates])
   const chosen = fresh.slice(0, SCHEDULE_INPUT_MAX_ITEMS)
   const overflow = fresh.slice(SCHEDULE_INPUT_MAX_ITEMS)
-
-  if (keepsLedger) {
-    await deferItems(schedule.id, sourceId, overflow)
-    await startItems(schedule.id, sourceId, chosen)
-  }
+  const retriedKeys = keepsLedger ? await startChosen(schedule, { chosen, overflow }) : []
 
   const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
     return readCandidate(source, schedule, candidate)
@@ -220,7 +226,11 @@ export async function collectInputItems(schedule, now = new Date()) {
     keepsLedger,
   })
 
-  return { items: reads.filter(read => read.item).map(read => read.item), notices, failedReads }
+  return {
+    items: reads.filter(read => read.item).map(read => markRetry(read.item, retriedKeys)),
+    notices,
+    failedReads,
+  }
 }
 
 export function describeInputItem(schedule, item, budget) {
