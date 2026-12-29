@@ -1181,6 +1181,7 @@ Returns the recipients and subject actually used and the url of the conversation
       onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_SEND),
       execute: async input => {
         const target = { action: GMAIL_WRITE_SEND, threadId: input.threadId }
+
         const sent = await trackGmailWrite(gmailWrites, target, () => {
           return gmail.sendEmail(userId, input, { signal: stopSignal })
         })

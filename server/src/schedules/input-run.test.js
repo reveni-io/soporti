@@ -290,22 +290,28 @@ describe('runInputItems with gmail writes', () => {
     expect(outcome.summary).toBe('1 email thread · 1 done')
   })
 
-  it('takes a failed write that names no thread as one on the email in progress', async () => {
+  it('keeps the email pending for a failed write that names no thread, even after a reply went out', async () => {
     const runAgent = vi
       .fn()
       .mockResolvedValueOnce(
-        wrote('Sent the reply instead of the draft.', [
+        wrote('The new email failed, the reply went out.', [
           { action: 'send', threadId: null, ok: false },
           { action: 'send', threadId: 't1', ok: true },
         ])
       )
-      .mockResolvedValueOnce(wrote('The draft could not be sent.', [{ action: 'send', threadId: null, ok: false }]))
+      .mockResolvedValueOnce(
+        wrote('Fixed the arguments and sent the reply.', [
+          { action: 'send', threadId: null, ok: false, isUntried: true },
+          { action: 'send', threadId: 't2', ok: true },
+        ])
+      )
 
     const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
 
     expect(finishItems).toHaveBeenCalledTimes(1)
-    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t2:m-t2'])
     expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not send an email._')
   })
 
   it('does not take a draft saved after a failed send as the reply', async () => {

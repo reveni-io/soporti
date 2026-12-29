@@ -2044,7 +2044,7 @@ describe('buildGmailSendTools', () => {
     sendDraft.errorFunction({}, new Error('Gmail request failed (500).'))
 
     expect(output).toContain('The arguments do not match the parameters of send_gmail_message')
-    expect(gmailWrites).toEqual([{ action: 'send', threadId: null, ok: false }])
+    expect(gmailWrites).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true }])
   })
 
   it('tells the model that sending cannot be undone', () => {

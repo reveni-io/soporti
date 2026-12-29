@@ -33,7 +33,7 @@ export async function trackGmailLabels(writes, { threadIds, add, remove }, label
 }
 
 export function recordUntriedGmailWrite(writes, action) {
-  writes.push({ action, threadId: null, ok: false })
+  writes.push({ action, threadId: null, ok: false, isUntried: true })
 }
 
 function coversChanges(later, failure) {
@@ -41,10 +41,10 @@ function coversChanges(later, failure) {
 }
 
 function settles(later, failure) {
-  const isSameTarget =
-    later.action === failure.action && failure.threadId !== null && later.threadId === failure.threadId
+  if (!later.ok || later.action !== failure.action) return false
+  if (failure.isUntried) return true
 
-  return later.ok && isSameTarget && coversChanges(later, failure)
+  return failure.threadId !== null && later.threadId === failure.threadId && coversChanges(later, failure)
 }
 
 export function unresolvedGmailWrites(writes) {

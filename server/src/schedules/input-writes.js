@@ -7,30 +7,22 @@ const WRITE_VERBS = {
   [GMAIL_WRITE_LABEL]: 'label a thread',
 }
 
-function aimedAt(write, threadId) {
-  return write.ok || write.threadId !== null ? write : { ...write, threadId }
-}
-
-export function failedWritesOn(item, writes) {
-  return unresolvedGmailWrites(writes.map(write => aimedAt(write, item.ref)))
-}
-
 function wentThrough(writes, { action, threadId }) {
   return writes.some(write => write.ok && write.action === action && write.threadId === threadId)
 }
 
-function isLeftPending(item, { writes, failures }) {
-  return failures.some(failure => {
-    if (failure.threadId !== null) return failure.threadId === item.ref
+function holdsBack(item, failure, writes) {
+  if (failure.threadId !== null) return failure.threadId === item.ref
 
-    return !wentThrough(writes, { action: failure.action, threadId: item.ref })
-  })
+  return !wentThrough(writes, { action: failure.action, threadId: item.ref })
 }
 
 export function pendingAfterWrites(items, writes) {
-  const failures = unresolvedGmailWrites(writes)
+  const unresolved = unresolvedGmailWrites(writes)
+  const pending = items.filter(item => unresolved.some(failure => holdsBack(item, failure, writes)))
+  const failures = unresolved.filter(failure => pending.some(item => holdsBack(item, failure, writes)))
 
-  return { pending: items.filter(item => isLeftPending(item, { writes, failures })), failures }
+  return { pending, failures }
 }
 
 export function failedWriteVerbs(failures) {

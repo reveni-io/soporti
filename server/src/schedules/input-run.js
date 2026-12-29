@@ -10,7 +10,8 @@ import { finishItems } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { describeInputItem } from './input-items.js'
-import { failedWritesOn, failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
+import { unresolvedGmailWrites } from '../gmail/write-log.js'
+import { failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
 import { isNothingToReport } from './unattended-run.js'
 
 const EACH_CONCURRENCY = 3
@@ -69,7 +70,7 @@ async function runItem(schedule, item, { runAgent, breakpoint }) {
     const { answer, text, wrappedUp, gmailWrites } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
     if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
 
-    const failedWrites = failedWritesOn(item, gmailWritesOf(schedule, gmailWrites))
+    const failedWrites = unresolvedGmailWrites(gmailWritesOf(schedule, gmailWrites))
     if (failedWrites.length > 0) return { item, text, failedWrites }
 
     await finishItems(schedule.id, [item.key])
