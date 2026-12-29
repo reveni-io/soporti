@@ -201,17 +201,63 @@ describe('googleRequest over the rate limit', () => {
   })
 
   it('varies each wait so requests limited together do not retry together', async () => {
-    Math.random.mockReturnValue(0.5)
+    Math.random.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9)
+    const limited = new Set()
+    global.fetch.mockImplementation(async url => {
+      if (limited.has(url)) return jsonResponse({ url })
+
+      limited.add(url)
+      return googleError(429, 'RESOURCE_EXHAUSTED', 'Quota exceeded')
+    })
+
+    const first = googleRequest(7, `${URL}?q=a`, { service: 'Gmail' })
+    const second = googleRequest(7, `${URL}?q=b`, { service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(1_100)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([`${URL}?q=a`, `${URL}?q=b`, `${URL}?q=a`])
+    await vi.advanceTimersByTimeAsync(800)
+
+    await expect(Promise.all([first, second])).resolves.toEqual([{ url: `${URL}?q=a` }, { url: `${URL}?q=b` }])
+    expect(global.fetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps its own waits when Retry-After is zero or not a number of seconds', async () => {
     global.fetch
-      .mockResolvedValueOnce(googleError(429, 'RESOURCE_EXHAUSTED', 'Quota exceeded'))
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests', { 'Retry-After': '0' }))
+      .mockResolvedValueOnce(
+        googleError(429, 'rateLimitExceeded', 'Too many requests', { 'Retry-After': 'Wed, 30 Dec 2026 08:00:00 GMT' })
+      )
       .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
 
     const pending = googleRequest(7, URL, { service: 'Gmail' })
-    await vi.advanceTimersByTimeAsync(1_499)
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(2_000)
 
     await expect(pending).resolves.toEqual({ ok: 1 })
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('refreshes the token when it expires between two retries', async () => {
+    getGoogleAccessToken
+      .mockResolvedValueOnce('ya29.first')
+      .mockResolvedValueOnce('ya29.stale')
+      .mockResolvedValueOnce('ya29.fresh')
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests'))
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const pending = googleRequest(7, URL, { service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    await expect(pending).resolves.toEqual({ ok: 1 })
+    expect(invalidateGoogleAccessToken).toHaveBeenCalledTimes(1)
+    expect(invalidateGoogleAccessToken).toHaveBeenCalledWith(7)
+    expect(global.fetch.mock.calls.map(([, options]) => options.headers.Authorization)).toEqual([
+      'Bearer ya29.first',
+      'Bearer ya29.stale',
+      'Bearer ya29.fresh',
+    ])
   })
 
   it('waits as long as Retry-After asks', async () => {
