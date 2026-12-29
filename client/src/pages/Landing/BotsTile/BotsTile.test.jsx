@@ -96,6 +96,8 @@ describe('BotsTile', () => {
       expect(screen.getByText('Looks into failed payments')).toBeInTheDocument()
       expect(screen.getByText('Request from Ticket Triage')).toBeInTheDocument()
       expect(screen.getByText('Why do refunds fail since 15:10? See #4821')).toBeInTheDocument()
+      expect(screen.getByText('Routine · Refund retries · started by Ticket Triage')).toBeInTheDocument()
+      expect(screen.getByText('Retried the 3 failed refunds, all went out.')).toBeInTheDocument()
       expect(screen.queryByText('2 urgent out of 14 new tickets')).not.toBeInTheDocument()
       expect(screen.queryByText('1')).not.toBeInTheDocument()
 
@@ -103,6 +105,7 @@ describe('BotsTile', () => {
       expect(screen.getByText('Ticket Triage')).toBeInTheDocument()
       expect(screen.queryByText('Daily ticket sweep')).not.toBeInTheDocument()
       expect(screen.queryByText('Request from Ticket Triage')).not.toBeInTheDocument()
+      expect(screen.queryByText('Routine · Refund retries · started by Ticket Triage')).not.toBeInTheDocument()
     })
   })
 })

@@ -959,6 +959,22 @@ describe('buildAgentTools', () => {
     expect(names(buildAgentTools(RESTRICTED, {}, { askBot: vi.fn(), otherBots: [] }))).not.toContain('ask_bot')
   })
 
+  it('registers the tools to list and run the routines of the other bots next to ask_bot when it can reach them', () => {
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
+    const tools = buildAgentTools(RESTRICTED, {}, { askBot: vi.fn(), otherBots: OTHER_BOTS, botRoutines })
+
+    expect(names(tools)).toEqual([...TIME_TOOL_NAMES, 'ask_bot', 'list_bot_routines', 'run_bot_routine'])
+    expect(['list_bot_routines', 'run_bot_routine'].some(name => SELECTABLE_TOOL_NAMES.has(name))).toBe(false)
+  })
+
+  it('never registers the routine tools without the way to send requests, as in Slack, the MCP or a request', () => {
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
+    const tools = buildAgentTools(RESTRICTED, {}, { askBot: null, otherBots: OTHER_BOTS, botRoutines })
+
+    expect(names(tools)).not.toContain('run_bot_routine')
+    expect(names(tools)).not.toContain('list_bot_routines')
+  })
+
   it('lets a bot handling a request list and update its routines, but not create or delete them', () => {
     const tools = buildAgentTools(RESTRICTED, {}, { memoryBotId: 4, userId: 7, onRoutineChanged: vi.fn() })
 

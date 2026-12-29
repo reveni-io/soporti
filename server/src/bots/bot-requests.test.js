@@ -94,6 +94,7 @@ describe('askBot', () => {
       handlingRequest: { onRoutineChanged: expect.any(Function) },
     })
     expect(task.askBot).toBeUndefined()
+    expect(task.botRoutines).toBeUndefined()
     expect(task.input).toContain('## Request from Ticket triager')
     expect(task.input).toContain("Ticket triager, another of the user's bots, sends you this request.")
     expect(task.input).toContain(`<request>\n${MESSAGE}\n</request>`)
