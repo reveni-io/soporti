@@ -4,18 +4,22 @@ import { buildRoutineRunTurn } from '../agent/system-prompt.js'
 import { getBot, incrementBotUnread } from '../db/bots.js'
 import { storeRoutineResult } from '../db/routines.js'
 import { botTarget, notifyUser } from '../push/notify.js'
-import { collectInputItems } from '../schedules/input-items.js'
+import { collectInputItems, hasInputToReport } from '../schedules/input-items.js'
 import { runInputItems } from '../schedules/input-run.js'
 import { isNothingToReport, loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
 import { bindBotRequests } from './bot-requests.js'
+import { bindRoutineLaunches } from './routine-launches.js'
 import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
 const RETRYING_FAILURE = 'I could not run this routine. I will try again at its next scheduled time.'
 const ONE_OFF_FAILURE = 'I could not run this routine.'
 
-function routinePart(schedule) {
-  return { type: 'routine', routineId: schedule.id, title: schedule.title }
+function routinePart(schedule, launchedBy) {
+  const part = { type: 'routine', routineId: schedule.id, title: schedule.title }
+  if (!launchedBy) return part
+
+  return { ...part, launchedBy }
 }
 
 function describePreviousRunTime(schedule) {
@@ -37,13 +41,20 @@ function buildRoutineInput(schedule) {
   })
 }
 
-function buildRoutineNote(schedule, startedAt) {
+function buildRoutineNote(schedule, { startedAt, launchedBy }) {
   const ranAt = describeRunTime(startedAt, schedule.timezone)
+  const starter = launchedBy ? `, started by ${launchedBy}` : ''
 
-  return `[Routine "${schedule.title}" ran at ${ranAt}. Its instruction: ${schedule.question}]`
+  return `[Routine "${schedule.title}" ran at ${ranAt}${starter}. Its instruction: ${schedule.question}]`
 }
 
-function routineTask(schedule, bot, { conversationStore, customInstructions }) {
+function bindLaunches(schedule, bot, { conversationStore, launch }) {
+  if (schedule.input || launch.launchedBy || !launch.launchRoutine) return null
+
+  return bindRoutineLaunches(launch.launchRoutine, { conversationStore, userId: schedule.userId, from: bot })
+}
+
+function routineTask(schedule, bot, { conversationStore, customInstructions, launch }) {
   return {
     sources: [YOLO_SOURCE],
     profile: bot.profile,
@@ -53,6 +64,7 @@ function routineTask(schedule, bot, { conversationStore, customInstructions }) {
     customInstructions,
     question: schedule.question,
     askBot: bindBotRequests(conversationStore, { userId: schedule.userId, timezone: schedule.timezone, from: bot }),
+    botRoutines: bindLaunches(schedule, bot, { conversationStore, launch }),
   }
 }
 
@@ -74,36 +86,41 @@ async function runRoutineOnInput(schedule, collected, { conversationId, task }) 
   }
 }
 
-async function buildRunContext(schedule, bot, { conversationId, conversationStore }) {
+async function buildRunContext(schedule, bot, { conversationId, conversationStore, launch }) {
   const customInstructions = await loadCustomInstructions(schedule.userId)
 
-  return { conversationId, task: routineTask(schedule, bot, { conversationStore, customInstructions }) }
+  return { conversationId, task: routineTask(schedule, bot, { conversationStore, customInstructions, launch }) }
 }
 
 async function runRoutine(schedule, bot, scope) {
   if (!schedule.input) return runRoutineAgent(schedule, await buildRunContext(schedule, bot, scope))
 
   const collected = await collectInputItems(schedule)
-  if (collected.items.length === 0) return null
+  if (!hasInputToReport(collected)) return null
 
   return runRoutineOnInput(schedule, collected, await buildRunContext(schedule, bot, scope))
 }
 
-async function reportFailure(conversationStore, conversation, schedule) {
-  const content = schedule.frequency === SCHEDULE_ONCE ? ONE_OFF_FAILURE : RETRYING_FAILURE
+function describeFailure(schedule) {
+  if (schedule.frequency === SCHEDULE_ONCE || schedule.paused) return ONE_OFF_FAILURE
 
+  return RETRYING_FAILURE
+}
+
+async function reportFailure(conversationStore, conversation, { schedule, launch }) {
   await appendToBotChat(conversationStore, conversation, {
-    parts: [routinePart(schedule), { type: 'error', content }],
+    parts: [routinePart(schedule, launch.launchedBy), { type: 'error', content: describeFailure(schedule) }],
   })
   await incrementBotUnread(schedule.botId)
 }
 
-async function postAnswer(conversationStore, conversation, { schedule, outcome, startedAt }) {
+async function postAnswer(conversationStore, conversation, { schedule, outcome, startedAt, launch }) {
   const report = outcome.answer.slice(0, ROUTINE_RESULT_MAX_LENGTH)
+  const { launchedBy } = launch
 
   await appendToBotChat(conversationStore, conversation, {
-    parts: [routinePart(schedule), { type: 'text', content: outcome.text }],
-    items: buildBotTurnItems(buildRoutineNote(schedule, startedAt), report),
+    parts: [routinePart(schedule, launchedBy), { type: 'text', content: outcome.text }],
+    items: buildBotTurnItems(buildRoutineNote(schedule, { startedAt, launchedBy }), report),
   })
   await Promise.all([incrementBotUnread(schedule.botId), storeRoutineResult(schedule.id, report)])
 }
@@ -112,11 +129,11 @@ function notifyOwner(schedule, bot, body) {
   return notifyUser(schedule.userId, { title: bot.name, body, ...botTarget(bot.id) })
 }
 
-async function runOrReportFailure(conversationStore, conversation, { schedule, bot }) {
+async function runOrReportFailure(conversationStore, conversation, { schedule, bot, launch }) {
   try {
-    return await runRoutine(schedule, bot, { conversationId: conversation.conversationId, conversationStore })
+    return await runRoutine(schedule, bot, { conversationId: conversation.conversationId, conversationStore, launch })
   } catch (err) {
-    await reportFailure(conversationStore, conversation, schedule).catch(reportErr => {
+    await reportFailure(conversationStore, conversation, { schedule, launch }).catch(reportErr => {
       console.error('[bots] Failed to report a failed routine run in the chat:', reportErr)
     })
     await notifyOwner(schedule, bot, `The routine "${schedule.title}" could not run.`)
@@ -124,16 +141,17 @@ async function runOrReportFailure(conversationStore, conversation, { schedule, b
   }
 }
 
-export async function runBotRoutine(schedule, conversationStore) {
+export async function runBotRoutine(schedule, conversationStore, { launchedBy = null, launchRoutine = null } = {}) {
   const bot = await getBot(schedule.botId, schedule.userId)
   if (!bot) throw new Error(`Bot ${schedule.botId} was not found.`)
 
+  const launch = { launchedBy, launchRoutine }
   const startedAt = new Date()
   const conversation = await conversationStore.resolveBot(bot.id, schedule.userId)
-  const outcome = await runOrReportFailure(conversationStore, conversation, { schedule, bot })
+  const outcome = await runOrReportFailure(conversationStore, conversation, { schedule, bot, launch })
   if (!outcome || isNothingToReport(outcome.answer)) return { posted: false }
 
-  await postAnswer(conversationStore, conversation, { schedule, outcome, startedAt })
+  await postAnswer(conversationStore, conversation, { schedule, outcome, startedAt, launch })
   await notifyOwner(schedule, bot, outcome.notification)
 
   return { posted: true }

@@ -3,12 +3,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('./runner.js', () => ({ runSchedule: vi.fn() }))
 vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
 vi.mock('../db/schedules.js', () => ({ markManualScheduleRun: vi.fn() }))
+vi.mock('../db/routines.js', () => ({ getRunnableRoutine: vi.fn() }))
+vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 
 const { runSchedule } = await import('./runner.js')
 const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { markManualScheduleRun } = await import('../db/schedules.js')
-const { isScheduleRunning } = await import('./run-tracker.js')
-const { startManualRun } = await import('./manual-run.js')
+const { getRunnableRoutine } = await import('../db/routines.js')
+const { isChannelConfigured } = await import('../llm/model.js')
+const { isScheduleRunning, trackScheduleRun } = await import('./run-tracker.js')
+const { launchRoutine, startManualRun } = await import('./manual-run.js')
 
 const SCHEDULE = { id: 8, userId: 1, question: 'Failed payments' }
 const CONVERSATION_STORE = { name: 'store' }
@@ -59,7 +63,7 @@ describe('startManualRun', () => {
     await startManualRun(routine, CONVERSATION_STORE)
 
     expect(runBotRoutine).toHaveBeenCalledTimes(1)
-    expect(runBotRoutine).toHaveBeenCalledWith(routine, CONVERSATION_STORE)
+    expect(runBotRoutine).toHaveBeenCalledWith(routine, CONVERSATION_STORE, { launchedBy: null, launchRoutine })
     expect(runSchedule).not.toHaveBeenCalled()
     expect(markManualScheduleRun).toHaveBeenCalledWith(9, { status: 'ok' })
   })
@@ -70,5 +74,88 @@ describe('startManualRun', () => {
     await startManualRun({ ...SCHEDULE, id: 9, botId: 4 }, CONVERSATION_STORE)
 
     expect(markManualScheduleRun).toHaveBeenCalledWith(9, { status: 'error', error: 'model down' })
+  })
+})
+
+describe('launchRoutine', () => {
+  const ROUTINE = {
+    id: 9,
+    userId: 7,
+    botId: 4,
+    title: 'Disputes sweep',
+    question: 'Answer the disputes.',
+    paused: true,
+  }
+  const SCOPE = { botId: 4, userId: 7 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getRunnableRoutine.mockResolvedValue(ROUTINE)
+    isChannelConfigured.mockResolvedValue(true)
+    markManualScheduleRun.mockResolvedValue()
+  })
+
+  it('starts a paused routine as it is, on behalf of who launched it, without waiting for the run', async () => {
+    let finishRun
+    runBotRoutine.mockReturnValue(new Promise(resolve => (finishRun = resolve)))
+
+    const launched = await launchRoutine(9, SCOPE, { conversationStore: CONVERSATION_STORE, launchedBy: 'Legal' })
+
+    expect(launched).toEqual({ routine: ROUTINE, refusal: null })
+    expect(isScheduleRunning(9)).toBe(true)
+    expect(getRunnableRoutine).toHaveBeenCalledWith(9, SCOPE)
+    expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+    expect(runBotRoutine).toHaveBeenCalledTimes(1)
+    expect(runBotRoutine).toHaveBeenCalledWith(ROUTINE, CONVERSATION_STORE, { launchedBy: 'Legal', launchRoutine })
+
+    finishRun({ posted: true })
+    await vi.waitFor(() => expect(isScheduleRunning(9)).toBe(false))
+    expect(markManualScheduleRun).toHaveBeenCalledWith(9, { status: 'ok' })
+  })
+
+  it('refuses a routine that is missing or belongs to another user or bot', async () => {
+    getRunnableRoutine.mockResolvedValue(null)
+
+    const launched = await launchRoutine(9, { botId: 4, userId: 8 }, { conversationStore: CONVERSATION_STORE })
+
+    expect(launched).toEqual({ routine: null, refusal: 'not_found' })
+    expect(getRunnableRoutine).toHaveBeenCalledWith(9, { botId: 4, userId: 8 })
+    expect(runBotRoutine).not.toHaveBeenCalled()
+  })
+
+  it('refuses a routine that is already running and leaves that run alone', async () => {
+    let release
+    const running = trackScheduleRun(9, () => new Promise(resolve => (release = resolve)))
+
+    const launched = await launchRoutine(9, SCOPE, { conversationStore: CONVERSATION_STORE })
+    release()
+    await running
+
+    expect(launched).toEqual({ routine: ROUTINE, refusal: 'running' })
+    expect(runBotRoutine).not.toHaveBeenCalled()
+  })
+
+  it('starts one run when the same routine is launched twice at once', async () => {
+    let finishRun
+    runBotRoutine.mockReturnValue(new Promise(resolve => (finishRun = resolve)))
+
+    const launches = await Promise.all([
+      launchRoutine(9, SCOPE, { conversationStore: CONVERSATION_STORE }),
+      launchRoutine(9, SCOPE, { conversationStore: CONVERSATION_STORE }),
+    ])
+    finishRun({ posted: false })
+
+    expect(launches.map(launched => launched.refusal)).toEqual([null, 'running'])
+    expect(runBotRoutine).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(isScheduleRunning(9)).toBe(false))
+  })
+
+  it('refuses every routine while the model of the bots is not configured', async () => {
+    isChannelConfigured.mockResolvedValue(false)
+
+    const launched = await launchRoutine(9, SCOPE, { conversationStore: CONVERSATION_STORE })
+
+    expect(launched).toEqual({ routine: ROUTINE, refusal: 'not_configured' })
+    expect(runBotRoutine).not.toHaveBeenCalled()
   })
 })

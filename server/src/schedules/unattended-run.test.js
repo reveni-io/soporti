@@ -52,6 +52,8 @@ describe('runUnattended', () => {
       channel: 'bots',
       askBot: null,
       handlingRequest: null,
+      botRoutines: null,
+      gmailWrites: [],
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -65,14 +67,33 @@ describe('runUnattended', () => {
     })
   })
 
-  it('hands the agent the way to ask other bots and the request it handles', async () => {
+  it('returns what the gmail write tools of this run recorded, subagents included', async () => {
+    createAgent.mockImplementation(async (_sources, _profile, options) => {
+      options.gmailWrites.push({ action: 'send', threadId: 't1', ok: false })
+      return { name: 'agent', clone: vi.fn() }
+    })
+
+    const outcome = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+    const next = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+
+    expect(outcome.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+    expect(next.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+    expect(next.gmailWrites).not.toBe(outcome.gmailWrites)
+  })
+
+  it('hands the agent the way to ask other bots, to run their routines and the request it handles', async () => {
     const askBot = vi.fn()
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
     const handlingRequest = { onRoutineChanged: vi.fn() }
 
-    await runUnattended({ ...TASK, askBot, handlingRequest }, { conversationId: 'bot-conversation' })
+    await runUnattended({ ...TASK, askBot, botRoutines, handlingRequest }, { conversationId: 'bot-conversation' })
 
     expect(createAgent).toHaveBeenCalledTimes(1)
-    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'tech', expect.objectContaining({ askBot, handlingRequest }))
+    expect(createAgent).toHaveBeenCalledWith(
+      ['yolo'],
+      'tech',
+      expect.objectContaining({ askBot, botRoutines, handlingRequest })
+    )
   })
 
   it('runs a copy of the agent without write tools or subagents when a structured output is asked for', async () => {

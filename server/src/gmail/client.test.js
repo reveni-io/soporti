@@ -11,6 +11,9 @@ vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured,
 }))
 
+const reserveGmailUnits = vi.fn()
+vi.mock('./quota.js', () => ({ reserveGmailUnits }))
+
 vi.mock('../documents/isolated-parse.js', async importOriginal => ({
   ...(await importOriginal()),
   parseIsolated: vi.fn(),
@@ -27,6 +30,7 @@ const {
   sendEmail,
   sendDraft,
   labelThreads,
+  threadLink,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -37,7 +41,13 @@ const {
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
 function jsonResponse(body, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers(),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  }
 }
 
 function encode(text) {
@@ -73,6 +83,7 @@ function routeFetch(routes) {
 beforeEach(() => {
   vi.clearAllMocks()
   getGoogleAccessToken.mockResolvedValue('ya29.token')
+  reserveGmailUnits.mockResolvedValue()
   describeGoogleConnection.mockResolvedValue({ email: 'me@soporti.dev' })
   global.fetch = vi.fn()
 })
@@ -276,6 +287,25 @@ describe('getThread', () => {
       ],
       truncated: false,
     })
+  })
+
+  it('marks a draft that was not sent yet', async () => {
+    routeFetch({
+      '/threads/thread-1?': {
+        id: 'thread-1',
+        messages: [
+          { ...threadMessage('m1', { body: 'Where is my order?' }), labelIds: ['INBOX'] },
+          { ...threadMessage('m2', { body: 'It ships today.', from: 'me@soporti.dev' }), labelIds: ['DRAFT'] },
+        ],
+      },
+    })
+
+    const { messages } = await getThread(7, 'thread-1')
+
+    expect(messages.map(message => [message.id, message.draft])).toEqual([
+      ['m1', undefined],
+      ['m2', true],
+    ])
   })
 
   it('prefers the plain-text part and lists attachments by part without downloading them', async () => {
@@ -1014,6 +1044,21 @@ describe('labelThreads', () => {
     ])
   })
 
+  it('says which failed threads are worth labeling again later', async () => {
+    routeLabels(LABELS, { busy: 503, gone: 404 })
+
+    const result = await labelThreads(7, { threadIds: ['busy', 'gone'], add: ['Customs'], remove: [] })
+
+    expect(result.threads).toStrictEqual([
+      { threadId: 'busy', error: 'Gmail request failed (503).', isTemporary: true },
+      {
+        threadId: 'gone',
+        error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.',
+        isTemporary: undefined,
+      },
+    ])
+  })
+
   it('changes nothing and lists the labels of the mailbox when a name does not exist', async () => {
     routeLabels(LABELS)
 
@@ -1058,11 +1103,165 @@ describe('labelThreads', () => {
   })
 })
 
+describe('Gmail quota', () => {
+  const REPLY_THREAD = {
+    id: 't1',
+    messages: [{ id: 'm1', labelIds: ['INBOX'], payload: { headers: headers({ From: 'Ana <ana@acme.com>' }) } }],
+  }
+  const PDF = {
+    partId: '1',
+    mimeType: 'application/pdf',
+    filename: 'invoice.pdf',
+    body: { attachmentId: 'att-1', size: 2048 },
+  }
+
+  function reservations() {
+    return reserveGmailUnits.mock.calls.map(([userId, { units, isBulk }]) => ({ userId, units, isBulk }))
+  }
+
+  it('reserves what each read costs in the quota of its mailbox, as a bulk read when a routine collects its input', async () => {
+    routeFetch({
+      '/messages?': { messages: [{ id: 'm1', threadId: 't-m1' }] },
+      '/messages/m1/attachments/att-1': { size: 2048, data: encode('pdf-bytes') },
+      '/messages/m1?': { id: 'm1', threadId: 't1', payload: { mimeType: 'multipart/mixed', parts: [PDF] } },
+      '/threads/t1?': { id: 't1', messages: [threadMessage('m1', { body: 'Hello' })] },
+    })
+    parseIsolated.mockResolvedValue('Invoice 1042')
+
+    await searchMessages(7, { query: 'from:ana' })
+    await getThread(7, 't1')
+    await getAttachment(7, 'm1', '1')
+    await listMessageRefs(7, { query: 'label:legal', isBulk: true })
+    await getThread(7, 't1', { isBulk: true })
+
+    expect(reservations()).toEqual([
+      { userId: 7, units: 5, isBulk: false },
+      { userId: 7, units: 20, isBulk: false },
+      { userId: 7, units: 120, isBulk: false },
+      { userId: 7, units: 60, isBulk: false },
+      { userId: 7, units: 20, isBulk: false },
+      { userId: 7, units: 5, isBulk: true },
+      { userId: 7, units: 120, isBulk: true },
+    ])
+  })
+
+  it('reserves what replying, sending, drafting and labelling cost, as urgent calls', async () => {
+    routeFetch({
+      '/threads/t1/modify': { id: 't1' },
+      '/threads/t1?': REPLY_THREAD,
+      '/messages/send': { id: 'm-10', threadId: 't1' },
+      '/drafts/send': { id: 'm-9', threadId: 't1' },
+      '/drafts/r-1?': { id: 'r-1', message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } } },
+      '/drafts?': { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] },
+      '/drafts': { id: 'r-2', message: { id: 'm-11', threadId: 't2' } },
+      '/labels': { labels: [{ id: 'Label_1', name: 'Customs', type: 'user' }] },
+    })
+    const email = { threadId: null, to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    await sendEmail(9, { ...email, threadId: 't1' })
+    await createDraft(9, { ...email, to: ['ana@acme.com'], subject: 'Order 1042' })
+    await sendDraft(9, 'r-1')
+    await labelThreads(9, { threadIds: ['t1'], add: ['Customs'], remove: [] })
+
+    expect(reservations()).toEqual([
+      { userId: 9, units: 40, isBulk: false },
+      { userId: 9, units: 100, isBulk: false },
+      { userId: 9, units: 10, isBulk: false },
+      { userId: 9, units: 5, isBulk: false },
+      { userId: 9, units: 20, isBulk: false },
+      { userId: 9, units: 100, isBulk: false },
+      { userId: 9, units: 1, isBulk: false },
+      { userId: 9, units: 10, isBulk: false },
+    ])
+  })
+
+  it('hands the stop of the chat to every call of a send, so none of them waits for a stopped chat', async () => {
+    routeFetch({
+      '/threads/t1?': REPLY_THREAD,
+      '/messages/send': { id: 'm-10', threadId: 't1' },
+      '/drafts/send': { id: 'm-9', threadId: 't1' },
+      '/drafts/r-1?': { id: 'r-1', message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } } },
+      '/drafts?': { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] },
+    })
+    const { signal } = new AbortController()
+    const email = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    await sendEmail(9, email, { signal })
+    await sendDraft(9, 'r-1', { signal })
+
+    expect(reserveGmailUnits.mock.calls.map(([, reservation]) => [reservation.units, reservation.signal])).toEqual([
+      [40, signal],
+      [100, signal],
+      [5, signal],
+      [20, signal],
+      [100, signal],
+    ])
+  })
+
+  it('hands the stop of the chat to every page of the draft lookup', async () => {
+    global.fetch.mockImplementation(async url => {
+      if (url.startsWith(`${BASE_URL}/drafts?`)) {
+        const isSecondPage = new URL(url).searchParams.has('pageToken')
+        return jsonResponse(
+          isSecondPage ? { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] } : { nextPageToken: 'p2' }
+        )
+      }
+      if (url.startsWith(`${BASE_URL}/drafts/r-1?`)) {
+        return jsonResponse({
+          id: 'r-1',
+          message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } },
+        })
+      }
+      return jsonResponse({ id: 'm-9', threadId: 't1' })
+    })
+    const { signal } = new AbortController()
+
+    await sendDraft(9, 'r-1', { signal })
+
+    expect(reserveGmailUnits.mock.calls.map(([, reservation]) => [reservation.units, reservation.signal])).toEqual([
+      [5, signal],
+      [5, signal],
+      [20, signal],
+      [100, signal],
+    ])
+  })
+
+  it('calls Gmail only once its mailbox has room for the request', async () => {
+    let grant
+    reserveGmailUnits.mockReturnValueOnce(new Promise(resolve => (grant = resolve)))
+    routeFetch({ '/threads/t1?': { id: 't1', messages: [] } })
+
+    const reading = getThread(7, 't1')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(global.fetch).not.toHaveBeenCalled()
+    grant()
+
+    await expect(reading).resolves.toEqual(expect.objectContaining({ threadId: 't1' }))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('isConfigured', () => {
   it('delegates to the stored Google connection of the user', async () => {
     isGmailConfigured.mockResolvedValue(true)
 
     expect(await isConfigured(7)).toBe(true)
     expect(isGmailConfigured).toHaveBeenCalledWith(7)
+  })
+})
+
+describe('threadLink', () => {
+  it('links a thread in the mailbox of the connected account', async () => {
+    expect(await threadLink(7, 'thread-1')).toBe(
+      'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/thread-1'
+    )
+    expect(describeGoogleConnection).toHaveBeenCalledTimes(1)
+    expect(describeGoogleConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('links a thread in the default mailbox when the account has no address', async () => {
+    describeGoogleConnection.mockResolvedValue(null)
+
+    expect(await threadLink(7, 'thread-1')).toBe('https://mail.google.com/mail/#all/thread-1')
   })
 })

@@ -4,31 +4,37 @@ import { BOT_GREETING_TURN, VALID_PROFILES } from '../agent/system-prompt.js'
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
-  LLM_CHANNEL_BOTS,
   LLM_NOT_CONFIGURED_ERROR,
   MAX_BOTS_PER_USER,
+  ROUTINE_LAUNCH_NOT_CONFIGURED,
+  ROUTINE_LAUNCH_NOT_FOUND,
+  ROUTINE_LAUNCH_RUNNING,
 } from '../constants.js'
 import { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } from '../db/bots.js'
 import { clearBotMemories, deleteBotMemory, listBotMemories } from '../db/bot-memories.js'
-import { deleteRoutine, getRoutine, getRunnableRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
+import { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
 import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
 import { changeRoutine } from '../bots/routines.js'
-import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { parseInputSettings } from '../schedules/input-settings.js'
-import { startManualRun } from '../schedules/manual-run.js'
+import { launchRoutine } from '../schedules/manual-run.js'
 import { parsePaused, resumedRunAt } from '../schedules/pause.js'
 import { isValidTimezone, parseTimezone } from '../schedules/next-run.js'
-import { isScheduleRunning, withRunning } from '../schedules/run-tracker.js'
+import { withRunning } from '../schedules/run-tracker.js'
 
 const ID_RE = /^\d{1,9}$/
 const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
 const BOT_NOT_FOUND = 'Bot not found.'
 const ROUTINE_NOT_FOUND = 'Routine not found.'
 const MEMORY_NOT_FOUND = 'Memory not found.'
+const LAUNCH_REFUSALS = {
+  [ROUTINE_LAUNCH_NOT_FOUND]: { status: 404, error: ROUTINE_NOT_FOUND },
+  [ROUTINE_LAUNCH_RUNNING]: { status: 409, error: 'This routine is already running.' },
+  [ROUTINE_LAUNCH_NOT_CONFIGURED]: { status: 422, error: LLM_NOT_CONFIGURED_ERROR },
+}
 
 function parseAvatarSeed(avatarSeed) {
   if (avatarSeed === undefined || avatarSeed === null) return { value: null }
@@ -254,14 +260,9 @@ export default function botsRoute(conversationStore) {
 
   router.post('/:id/routines/:routineId/run', async (req, res) => {
     try {
-      const routine = await getRunnableRoutine(req.routineId, botScope(req))
-      if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
-      if (isScheduleRunning(routine.id)) return res.status(409).json({ error: 'This routine is already running.' })
-      if (!(await isChannelConfigured(LLM_CHANNEL_BOTS))) {
-        return res.status(422).json({ error: LLM_NOT_CONFIGURED_ERROR })
-      }
+      const { refusal } = await launchRoutine(req.routineId, botScope(req), { conversationStore })
+      if (refusal) return res.status(LAUNCH_REFUSALS[refusal].status).json({ error: LAUNCH_REFUSALS[refusal].error })
 
-      startManualRun(routine, conversationStore)
       res.status(202).json({ running: true })
     } catch (err) {
       console.error('Failed to start a routine run:', err)

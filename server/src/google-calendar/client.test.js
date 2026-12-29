@@ -12,7 +12,13 @@ vi.mock('../google-workspace/settings.js', () => ({
 const { listEvents, queryFreeBusy, isConfigured } = await import('./client.js')
 
 function jsonResponse(body, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers(),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  }
 }
 
 function requestedUrl(index = 0) {

@@ -62,6 +62,12 @@ async function request(connection, path, { method = 'GET', body } = {}) {
   }
 }
 
+export async function ticketLink(userId, ticketId) {
+  const connection = await getZendeskConnection(userId)
+
+  return connection ? ticketUrl(connection.subdomain, ticketId) : null
+}
+
 async function requireConnection(userId) {
   const connection = await getZendeskConnection(userId)
   if (!connection) throw new Error(NOT_CONNECTED_MESSAGE)

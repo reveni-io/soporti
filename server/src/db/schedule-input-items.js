@@ -1,11 +1,12 @@
 import { and, asc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
-import { SCHEDULE_INPUT_MAX_ITEMS } from '../constants.js'
+import { SCHEDULE_INPUT_MAX_ATTEMPTS, SCHEDULE_INPUT_MAX_ITEMS, SCHEDULE_INPUT_RETRY_HOURS } from '../constants.js'
 import { getDb } from './index.js'
 import { scheduleInputItems, schedules } from './schema.js'
 
 const STATUS_PENDING = 'pending'
 const STATUS_DONE = 'done'
-const MAX_ATTEMPTS = 3
+const MAX_ATTEMPTS = SCHEDULE_INPUT_MAX_ATTEMPTS
+const RETRY_WINDOW_MS = SCHEDULE_INPUT_RETRY_HOURS * 60 * 60_000
 
 function ofSchedule(scheduleId) {
   return eq(scheduleInputItems.scheduleId, scheduleId)
@@ -58,6 +59,23 @@ export async function findSettledKeys(scheduleId, keys) {
   return new Set(rows.map(row => row.itemKey))
 }
 
+export async function findGivenUpKeys(scheduleId, keys) {
+  if (keys.length === 0) return new Set()
+
+  const rows = await getDb()
+    .select({ itemKey: scheduleInputItems.itemKey })
+    .from(scheduleInputItems)
+    .where(
+      and(
+        withKeys(scheduleId, keys),
+        eq(scheduleInputItems.status, STATUS_PENDING),
+        gte(scheduleInputItems.attempts, MAX_ATTEMPTS)
+      )
+    )
+
+  return new Set(rows.map(row => row.itemKey))
+}
+
 export async function startItems(scheduleId, source, items) {
   if (items.length === 0) return
 
@@ -95,6 +113,21 @@ export async function spendAttempt(scheduleId, keys) {
     .update(scheduleInputItems)
     .set({ attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() })
     .where(withKeys(scheduleId, keys))
+}
+
+export async function settleTemporaryFailures(scheduleId, keys, now = new Date()) {
+  if (keys.length === 0) return
+
+  const firstSeenSince = new Date(now.getTime() - RETRY_WINDOW_MS)
+
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: sql`greatest(${scheduleInputItems.attempts} - 1, 0)`, updatedAt: now })
+    .where(and(withKeys(scheduleId, keys), gte(scheduleInputItems.createdAt, firstSeenSince)))
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: MAX_ATTEMPTS, updatedAt: now })
+    .where(and(withKeys(scheduleId, keys), lt(scheduleInputItems.createdAt, firstSeenSince)))
 }
 
 export async function retireItems(scheduleId, keys) {

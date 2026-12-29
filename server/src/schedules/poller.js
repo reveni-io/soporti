@@ -5,6 +5,7 @@ import { computeNextRun } from './next-run.js'
 import { runSchedule } from './runner.js'
 import { isScheduleRunning, trackScheduleRun } from './run-tracker.js'
 import { runBotRoutine } from '../bots/routine-runner.js'
+import { launchRoutine } from './manual-run.js'
 
 const POLL_INTERVAL_MS = 60_000
 const MAX_RUNS_PER_TICK = 5
@@ -18,7 +19,7 @@ let intervalHandle = null
 
 async function runDueSchedule(schedule, conversationStore) {
   if (schedule.botId) {
-    const { posted } = await runBotRoutine(schedule, conversationStore)
+    const { posted } = await runBotRoutine(schedule, conversationStore, { launchRoutine })
     log(
       '✅',
       `Routine ${schedule.id} of bot ${schedule.botId} ${posted ? 'posted its report' : 'had nothing to report'}`

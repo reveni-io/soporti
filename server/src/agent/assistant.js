@@ -119,8 +119,11 @@ export async function createAgent(
     channel = null,
     voice = false,
     askBot = null,
+    botRoutines = null,
     handlingRequest = null,
     requestText = null,
+    stopSignal = null,
+    gmailWrites = [],
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
@@ -228,11 +231,14 @@ export async function createAgent(
     onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
     otherBots,
     askBot,
+    botRoutines,
     profile,
     guards,
     guardCases,
     codeChanges: resolveCodeChanges(githubWrites, conversationId),
     requestText,
+    stopSignal,
+    gmailWrites,
   })
   const allowed = mainAgentTools ? restrictToolsByName(registered, mainAgentTools) : registered
   const subagentTools = await buildSubagentTools(subagents, registered, {
@@ -274,7 +280,9 @@ export async function createAgent(
     }),
   ]
   if (botPrompt) parts.push(botPrompt)
-  if (askBot && otherBots.length > 0) parts.push(buildBotDirectoryPrompt(otherBots))
+  if (askBot && otherBots.length > 0) {
+    parts.push(buildBotDirectoryPrompt(otherBots, { canRunRoutines: Boolean(botRoutines) }))
+  }
   const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
   parts.push(profileInstructions, `## Current context\n\n${datePrompt}\n\n${sourceInstructions}`)
   if (catalogPrompt && hasRepoTools) parts.push(catalogPrompt)

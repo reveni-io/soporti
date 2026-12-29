@@ -53,6 +53,8 @@ export const SCHEDULE_INPUT_GMAIL = 'gmail'
 export const SCHEDULE_INPUT_EACH = 'each'
 export const SCHEDULE_INPUT_ALL = 'all'
 export const SCHEDULE_INPUT_MAX_ITEMS = 200
+export const SCHEDULE_INPUT_MAX_ATTEMPTS = 3
+export const SCHEDULE_INPUT_RETRY_HOURS = 24
 export const SCHEDULE_INPUT_CUT_MARKER = '[cut here: the rest did not fit in this run]'
 export const SCHEDULE_INPUT_NOUNS = {
   [SCHEDULE_INPUT_ZENDESK]: { one: 'ticket', many: 'tickets', origin: 'Zendesk' },
@@ -72,6 +74,10 @@ export const NOTHING_TO_REPORT = 'NOTHING_TO_REPORT'
 export const BOT_HISTORY_MAX_CHARS = 300_000
 export const MAX_BOT_REQUESTS_PER_RUN = 5
 export const BOT_REQUEST_MAX_LENGTH = 4000
+export const SOPORTI_NAME = 'Soporti'
+export const ROUTINE_LAUNCH_NOT_FOUND = 'not_found'
+export const ROUTINE_LAUNCH_RUNNING = 'running'
+export const ROUTINE_LAUNCH_NOT_CONFIGURED = 'not_configured'
 
 export const DEFAULT_SENTRY_ISSUE_LIMIT = 10
 export const MAX_SENTRY_ISSUE_LIMIT = 100
@@ -141,6 +147,9 @@ export const GMAIL_DRAFT_TOOL_NAME = 'create_gmail_draft'
 export const GMAIL_LABEL_TOOL_NAME = 'label_gmail_threads'
 export const GMAIL_SEND_TOOL_NAME = 'send_gmail_message'
 export const GMAIL_SEND_DRAFT_TOOL_NAME = 'send_gmail_draft'
+export const GMAIL_WRITE_SEND = 'send'
+export const GMAIL_WRITE_DRAFT = 'draft'
+export const GMAIL_WRITE_LABEL = 'label'
 
 export const MAX_API_KEY_NAME_LENGTH = 80
 export const MAX_API_KEYS_PER_USER = 20

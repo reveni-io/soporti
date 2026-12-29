@@ -541,6 +541,27 @@ describe('createAgent', () => {
     expect(buildAgentTools.mock.calls[1][2]).toMatchObject({ requestText: null })
   })
 
+  it('hands the tools the stop of the chat, so a send that waits its turn can be dropped', async () => {
+    const { signal } = new AbortController()
+
+    await createAgent([], 'support', { stopSignal: signal })
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(1)
+    expect(buildAgentTools.mock.calls[0][2].stopSignal).toBe(signal)
+  })
+
+  it('hands the tools the log their gmail writes go to, a new one when the caller passes none', async () => {
+    const gmailWrites = []
+
+    await createAgent([], 'support', { gmailWrites })
+    await createAgent([], 'support')
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(2)
+    expect(buildAgentTools.mock.calls[0][2].gmailWrites).toBe(gmailWrites)
+    expect(buildAgentTools.mock.calls[1][2].gmailWrites).toEqual([])
+    expect(buildAgentTools.mock.calls[1][2].gmailWrites).not.toBe(gmailWrites)
+  })
+
   it('ties the code change session to the web conversation, so follow-ups reach the same pull request', async () => {
     areGithubWritesEnabled.mockResolvedValue(true)
 
@@ -751,11 +772,14 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
+        gmailWrites: [],
       }
     )
   })
@@ -787,11 +811,14 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
+        gmailWrites: [],
       }
     )
   })
@@ -823,11 +850,14 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
+        gmailWrites: [],
       }
     )
   })
@@ -1510,6 +1540,34 @@ describe('createAgent for a bot', () => {
       askBot,
       otherBots: [expect.objectContaining({ id: 5, name: 'Legal' })],
     })
+  })
+
+  it('hands the tools the way to run the routines of the other bots and tells the model when to use it', async () => {
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
+    listBots.mockResolvedValue([
+      { ...BOT, profile: 'tech' },
+      { id: 5, name: 'Legal', description: 'Answer the disputes.', profile: 'support' },
+    ])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn(), botRoutines })
+
+    expect(buildAgentTools.mock.calls[0][2].botRoutines).toBe(botRoutines)
+    expect(agent.instructions).toContain('You can also start one of their routines with run_bot_routine.')
+    expect(agent.instructions).toContain('- **Running a routine is not a request.**')
+    expect(agent.instructions).toContain(
+      '- **Send at most 5 requests and routine runs between them in one turn or run.**'
+    )
+  })
+
+  it('leaves the routines of the other bots out of the prompt when it cannot run them', async () => {
+    listBots.mockResolvedValue([{ id: 5, name: 'Legal', description: 'Answer the disputes.', profile: 'support' }])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn() })
+
+    expect(buildAgentTools.mock.calls[0][2].botRoutines).toBeNull()
+    expect(agent.instructions).toContain("## The user's bots")
+    expect(agent.instructions).not.toContain('run_bot_routine')
+    expect(agent.instructions).toContain('- **Send at most 5 requests in one turn or run.**')
   })
 
   it('lists every bot of the user in a chat that is not a bot', async () => {

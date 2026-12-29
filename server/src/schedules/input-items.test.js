@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../db/schedule-input-items.js', () => ({
   deferItems: vi.fn(),
+  findGivenUpKeys: vi.fn(),
   findSettledKeys: vi.fn(),
   listRetryItems: vi.fn(),
   pruneItems: vi.fn(),
   retireItems: vi.fn(),
+  settleTemporaryFailures: vi.fn(),
   spendAttempt: vi.fn(),
   startItems: vi.fn(),
 }))
@@ -14,12 +16,14 @@ vi.mock('./zendesk-input.js', () => ({
   findCandidates: vi.fn(),
   recheckCandidate: vi.fn(),
   readItem: vi.fn(),
+  linkRef: vi.fn(),
   describeItem: vi.fn(),
 }))
 vi.mock('./gmail-input.js', () => ({
   findCandidates: vi.fn(),
   recheckCandidate: vi.fn(),
   readItem: vi.fn(),
+  linkRef: vi.fn(),
   describeItem: vi.fn(),
 }))
 
@@ -27,10 +31,11 @@ const ledger = await import('../db/schedule-input-items.js')
 const { markInputChecked } = await import('../db/schedules.js')
 const zendeskInput = await import('./zendesk-input.js')
 const gmailInput = await import('./gmail-input.js')
-const { collectInputItems, describeInputItem, inputWindowStart } = await import('./input-items.js')
+const { collectInputItems, describeInputItem, hasInputToReport, inputWindowStart } = await import('./input-items.js')
 
 const NOW = new Date('2026-12-15T10:00:00Z')
 const ZENDESK_SETTINGS = { source: 'zendesk', mode: 'each', views: [{ id: '1', title: 'Legal' }], statuses: ['open'] }
+const GMAIL_SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
 const SCHEDULE = {
   id: 4,
   userId: 7,
@@ -52,13 +57,27 @@ function found(candidates, extra = {}) {
   return { candidates, notices: [], uncheckedSince: null, ...extra }
 }
 
+function email(threadId, arrivedAt) {
+  return { key: `gmail:${threadId}:m-${threadId}`, ref: threadId, arrivedAt: new Date(arrivedAt) }
+}
+
+function gmailSearchAfter(labelled) {
+  return async (_userId, _settings, { since }) => {
+    const matching = labelled.filter(entry => entry.arrivedAt >= since)
+
+    return found(matching.map(({ key, ref }) => ({ key, ref })))
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   ledger.listRetryItems.mockResolvedValue([])
   ledger.findSettledKeys.mockResolvedValue(new Set())
+  ledger.findGivenUpKeys.mockResolvedValue(new Set())
   zendeskInput.findCandidates.mockResolvedValue(found([]))
   zendeskInput.readItem.mockImplementation(async (_, picked) => item(picked.ref, picked.key.split(':').at(-1)))
+  gmailInput.readItem.mockImplementation(async (_, picked) => ({ ...picked, label: picked.ref, url: 'u', data: {} }))
 })
 
 describe('inputWindowStart', () => {
@@ -73,10 +92,16 @@ describe('inputWindowStart', () => {
     expect(inputWindowStart({ frequency, inputCheckedAt: null }, NOW).toISOString()).toBe(expected)
   })
 
-  it('starts ten minutes before the last time the input was read', () => {
-    const start = inputWindowStart({ frequency: 'daily', inputCheckedAt: '2026-12-15T09:00:00Z' }, NOW)
+  it('starts ten minutes before the last time a zendesk input was read', () => {
+    const schedule = { frequency: 'daily', inputCheckedAt: '2026-12-15T09:00:00Z', input: ZENDESK_SETTINGS }
 
-    expect(start.toISOString()).toBe('2026-12-15T08:50:00.000Z')
+    expect(inputWindowStart(schedule, NOW).toISOString()).toBe('2026-12-15T08:50:00.000Z')
+  })
+
+  it('starts six hours before the last time a gmail input was read, so a label put late still matches', () => {
+    const schedule = { frequency: 'daily', inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
+
+    expect(inputWindowStart(schedule, NOW).toISOString()).toBe('2026-12-15T03:00:00.000Z')
   })
 })
 
@@ -92,7 +117,7 @@ describe('collectInputItems', () => {
       since: new Date('2026-12-15T09:00:00Z'),
       timezone: 'Europe/Madrid',
     })
-    expect(collected).toEqual({ items: [item(101, 1), item(102, 2)], notices: ['A notice.'] })
+    expect(collected).toEqual({ items: [item(101, 1), item(102, 2)], notices: ['A notice.'], failedReads: 0 })
     expect(ledger.startItems).toHaveBeenCalledWith(4, 'zendesk', [candidate(101, 1), candidate(102, 2)])
     expect(zendeskInput.readItem).toHaveBeenCalledTimes(2)
     expect(zendeskInput.readItem).toHaveBeenCalledWith(7, candidate(101, 1), { timezone: 'Europe/Madrid' })
@@ -168,6 +193,7 @@ describe('collectInputItems', () => {
     expect(collected).toEqual({
       items: [item(101, 1)],
       notices: ['1 ticket could not be read: the next run tries again.'],
+      failedReads: 1,
     })
     expect(ledger.startItems).toHaveBeenCalledWith(4, 'zendesk', [
       candidate(101, 1),
@@ -175,6 +201,95 @@ describe('collectInputItems', () => {
       candidate(103, 3),
     ])
     expect(ledger.retireItems).toHaveBeenLastCalledWith(4, ['zendesk:103:3'])
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledWith(4, [], NOW)
+  })
+
+  it('gives the attempt back to an email gmail could not read for the moment, and only to that one', async () => {
+    const schedule = { ...SCHEDULE, input: GMAIL_SETTINGS }
+    const busy = Object.assign(new Error('Gmail is rate-limiting requests. Try again shortly.'), { isTemporary: true })
+    gmailInput.findCandidates.mockResolvedValue(found([email('t1', NOW), email('t2', NOW), email('t3', NOW)]))
+    gmailInput.readItem.mockImplementation(async (_, picked) => {
+      if (picked.ref === 't1') throw busy
+      if (picked.ref === 't2') throw new Error('Gmail found nothing with that id.')
+      return { ...picked, label: picked.ref, url: 'u', data: {} }
+    })
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.items.map(entry => entry.ref)).toEqual(['t3'])
+    expect(collected.notices).toEqual(['2 email threads could not be read: the next run tries again.'])
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'], NOW)
+  })
+
+  it('lists with its link an email given up on instead of promising the next run tries it again', async () => {
+    const schedule = { ...SCHEDULE, input: GMAIL_SETTINGS }
+    gmailInput.findCandidates.mockResolvedValue(found([email('t1', NOW), email('t2', NOW), email('t3', NOW)]))
+    gmailInput.readItem.mockImplementation(async (_, picked) => {
+      if (picked.ref === 't3') return { ...picked, label: picked.ref, url: 'u', data: {} }
+      throw new Error('Gmail found nothing with that id.')
+    })
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['gmail:t2:m-t2']))
+    gmailInput.linkRef.mockResolvedValue('https://mail.google.com/mail/u/?authuser=support%40acme.test#all/t2')
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.failedReads).toBe(2)
+    expect(collected.notices).toEqual([
+      '1 email thread could not be read: the next run tries again.',
+      'Given up after 3 tries or 24 hours of failures, and not tried again: [email thread t2](https://mail.google.com/mail/u/?authuser=support%40acme.test#all/t2).',
+    ])
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t2:m-t2'])
+    expect(gmailInput.linkRef).toHaveBeenCalledTimes(1)
+    expect(gmailInput.linkRef).toHaveBeenCalledWith(7, 't2')
+  })
+
+  it('names a given-up ticket without a link when zendesk cannot say where it is', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1)]))
+    zendeskInput.readItem.mockRejectedValue(new Error('Zendesk is not connected for this user.'))
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:1']))
+    zendeskInput.linkRef.mockResolvedValue(null)
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected.notices).toEqual(['Given up after 3 tries, and not tried again: ticket 101.'])
+  })
+
+  it('still lists a given-up email when its link cannot be looked up', async () => {
+    const schedule = { ...SCHEDULE, input: GMAIL_SETTINGS }
+    gmailInput.findCandidates.mockResolvedValue(found([email('t1', NOW)]))
+    gmailInput.readItem.mockRejectedValue(new Error('Gmail found nothing with that id.'))
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['gmail:t1:m-t1']))
+    gmailInput.linkRef.mockRejectedValue(new Error('database unavailable'))
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.notices).toEqual([
+      'Given up after 3 tries or 24 hours of failures, and not tried again: email thread t1.',
+    ])
+  })
+
+  it('lists a pending ticket given up on because it could not be checked again, without counting it twice', async () => {
+    ledger.listRetryItems.mockResolvedValue([
+      { itemKey: 'zendesk:101:1', ref: '101' },
+      { itemKey: 'zendesk:102:2', ref: '102' },
+    ])
+    zendeskInput.recheckCandidate.mockRejectedValue(new Error('Zendesk answered 500.'))
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(102, 2)]))
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:1']))
+    zendeskInput.linkRef.mockResolvedValue('https://acme.zendesk.com/agent/tickets/101')
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected.items).toEqual([item(102, 2)])
+    expect(collected.failedReads).toBe(1)
+    expect(collected.notices).toEqual([
+      'Given up after 3 tries, and not tried again: [ticket 101](https://acme.zendesk.com/agent/tickets/101).',
+    ])
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(ledger.findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:1'])
   })
 
   it('moves the window only up to the earliest ticket it could not check', async () => {
@@ -194,9 +309,20 @@ describe('collectInputItems', () => {
     expect(collected.items).toHaveLength(200)
     expect(collected.notices).toEqual(['1 more tickets were left out: a run handles up to 200.'])
     expect(ledger.startItems).not.toHaveBeenCalled()
+    expect(ledger.findGivenUpKeys).not.toHaveBeenCalled()
     expect(ledger.deferItems).not.toHaveBeenCalled()
     expect(markInputChecked).not.toHaveBeenCalled()
     expect(ledger.pruneItems).not.toHaveBeenCalled()
+  })
+
+  it('does not promise a next run to a one-off routine whose ticket could not be read', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1)]))
+    zendeskInput.readItem.mockRejectedValue(new Error('Zendesk answered 500.'))
+
+    const collected = await collectInputItems({ ...SCHEDULE, frequency: 'once' }, NOW)
+
+    expect(collected.notices).toEqual(['1 ticket could not be read.'])
+    expect(ledger.findGivenUpKeys).not.toHaveBeenCalled()
   })
 
   it('lists gmail threads for a gmail input', async () => {
@@ -209,6 +335,60 @@ describe('collectInputItems', () => {
     expect(collected.items.map(entry => entry.key)).toEqual(['gmail:t1:m1'])
     expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [{ key: 'gmail:t1:m1', ref: 't1' }])
     expect(zendeskInput.findCandidates).not.toHaveBeenCalled()
+  })
+
+  it('retires a pending email whose reply went out after all, instead of answering it again', async () => {
+    const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
+    ledger.listRetryItems.mockResolvedValue([{ itemKey: 'gmail:t1:m-t1', ref: 't1' }])
+    gmailInput.recheckCandidate.mockImplementation((_, row) => ({ key: row.itemKey, ref: row.ref }))
+    gmailInput.findCandidates.mockResolvedValue(found([]))
+    gmailInput.readItem.mockResolvedValue(null)
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(gmailInput.readItem).toHaveBeenCalledTimes(1)
+    expect(gmailInput.readItem).toHaveBeenCalledWith(
+      7,
+      { key: 'gmail:t1:m-t1', ref: 't1' },
+      { timezone: 'Europe/Madrid' }
+    )
+    expect(collected.items).toEqual([])
+    expect(ledger.retireItems).toHaveBeenCalledTimes(2)
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, [])
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(2, 4, ['gmail:t1:m-t1'])
+  })
+
+  it('takes an email labelled after the last run when it arrived up to six hours before it', async () => {
+    const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
+    gmailInput.findCandidates.mockImplementation(
+      gmailSearchAfter([email('t1', '2026-12-15T08:30:00Z'), email('t2', '2026-12-15T02:50:00Z')])
+    )
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.items.map(entry => entry.ref)).toEqual(['t1'])
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [{ key: 'gmail:t1:m-t1', ref: 't1' }])
+    expect(markInputChecked).toHaveBeenCalledWith(4, NOW)
+  })
+
+  it('does not read again an email already done that is still inside the gmail window', async () => {
+    const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
+    gmailInput.findCandidates.mockImplementation(
+      gmailSearchAfter([email('t1', '2026-12-15T08:30:00Z'), email('t2', '2026-12-15T07:00:00Z')])
+    )
+    ledger.findSettledKeys.mockResolvedValue(new Set(['gmail:t2:m-t2']))
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(ledger.findSettledKeys).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t2:m-t2'])
+    expect(collected.items.map(entry => entry.ref)).toEqual(['t1'])
+    expect(gmailInput.readItem).toHaveBeenCalledTimes(1)
+    expect(gmailInput.readItem).toHaveBeenCalledWith(
+      7,
+      { key: 'gmail:t1:m-t1', ref: 't1' },
+      { timezone: 'Europe/Madrid' }
+    )
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [{ key: 'gmail:t1:m-t1', ref: 't1' }])
   })
 
   it('does not mark the input as read when the source cannot be listed', async () => {
@@ -230,5 +410,13 @@ describe('describeInputItem', () => {
       settings: ZENDESK_SETTINGS,
       budget: 30_000,
     })
+  })
+})
+
+describe('hasInputToReport', () => {
+  it('reports a run that read an item or could not read one, and nothing else', () => {
+    expect(hasInputToReport({ items: [item(101, 1)], notices: [], failedReads: 0 })).toBe(true)
+    expect(hasInputToReport({ items: [], notices: [], failedReads: 2 })).toBe(true)
+    expect(hasInputToReport({ items: [], notices: [], failedReads: 0 })).toBe(false)
   })
 })
