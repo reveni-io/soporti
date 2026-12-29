@@ -1,5 +1,11 @@
 import { buildInputItemsPrompt, buildInputTaskPrompt } from '../agent/system-prompt.js'
-import { LLM_CHANNEL_BOTS, SCHEDULE_INPUT_ALL, SCHEDULE_INPUT_CUT_MARKER, SCHEDULE_INPUT_NOUNS } from '../constants.js'
+import {
+  LLM_CHANNEL_BOTS,
+  SCHEDULE_INPUT_ALL,
+  SCHEDULE_INPUT_CUT_MARKER,
+  SCHEDULE_INPUT_GMAIL,
+  SCHEDULE_INPUT_NOUNS,
+} from '../constants.js'
 import { finishItems } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
@@ -53,13 +59,17 @@ function noticeLines(notices) {
   return notices.map(notice => `_${notice}_`)
 }
 
+function gmailWritesOf(schedule, gmailWrites) {
+  return schedule.input.source === SCHEDULE_INPUT_GMAIL ? gmailWrites : []
+}
+
 async function runItem(schedule, item, { runAgent, breakpoint }) {
   try {
     const described = await withContent(schedule, item, ITEM_MAX_CHARS)
     const { answer, text, wrappedUp, gmailWrites } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
     if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
 
-    const failedWrites = failedWritesOn(item, gmailWrites)
+    const failedWrites = failedWritesOn(item, gmailWritesOf(schedule, gmailWrites))
     if (failedWrites.length > 0) return { item, text, failedWrites }
 
     await finishItems(schedule.id, [item.key])
@@ -132,7 +142,8 @@ async function reportEach(schedule, { items, notices }, options) {
 
 function failedWritesOutcome(text, { items, nouns, pending, failures }) {
   const verbs = failedWriteVerbs(failures).join(' or ')
-  const notice = `_Not marked as done because Gmail could not ${verbs}: ${pending.map(linkTo).join(', ')}._`
+  const links = pending.map(linkTo).join(', ')
+  const notice = `_Gmail could not ${verbs} during this run, so these were not marked as done: ${links}._`
   const done = items.length - pending.length
   const summary = [countLabel(items.length, nouns), done > 0 && `${done} done`, `${pending.length} failed`]
 
@@ -157,7 +168,7 @@ function batchOutcome({ answer, text, wrappedUp }, { items, nouns, unfinished })
 async function finishBatch(schedule, items, { wrappedUp, gmailWrites }) {
   if (wrappedUp) return { pending: [], failures: [] }
 
-  const unfinished = pendingAfterWrites(items, gmailWrites)
+  const unfinished = pendingAfterWrites(items, gmailWritesOf(schedule, gmailWrites))
   const finished = items.filter(item => !unfinished.pending.includes(item))
   await finishItems(
     schedule.id,

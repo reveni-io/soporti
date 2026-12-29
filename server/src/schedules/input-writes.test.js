@@ -24,6 +24,15 @@ describe('failedWritesOn', () => {
     expect(failedWritesOn(email('t1'), writes)).toEqual([])
   })
 
+  it('does not settle that failure with a later write that names no thread either', () => {
+    const writes = [
+      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: null, ok: true },
+    ]
+
+    expect(failedWritesOn(email('t1'), writes)).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+  })
+
   it('keeps a failure on another thread, which also belongs to the email in progress', () => {
     const writes = [
       { action: 'send', threadId: 't1', ok: true },

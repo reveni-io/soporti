@@ -124,6 +124,9 @@ export const GMAIL_DRAFT_TOOL_NAME = 'create_gmail_draft'
 export const GMAIL_LABEL_TOOL_NAME = 'label_gmail_threads'
 export const GMAIL_SEND_TOOL_NAME = 'send_gmail_message'
 export const GMAIL_SEND_DRAFT_TOOL_NAME = 'send_gmail_draft'
+export const GMAIL_WRITE_SEND = 'send'
+export const GMAIL_WRITE_DRAFT = 'draft'
+export const GMAIL_WRITE_LABEL = 'label'
 
 export const MAX_API_KEY_NAME_LENGTH = 80
 export const MAX_API_KEYS_PER_USER = 20

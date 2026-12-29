@@ -11,6 +11,14 @@ describe('trackGmailWrite', () => {
     expect(writes).toEqual([{ action: 'send', threadId: 't1', ok: true }])
   })
 
+  it('logs a write that names no thread under the thread Gmail put it in', async () => {
+    const writes = []
+
+    await trackGmailWrite(writes, { action: 'send', threadId: null }, async () => ({ threadId: 't7', sent: true }))
+
+    expect(writes).toEqual([{ action: 'send', threadId: 't7', ok: true }])
+  })
+
   it('logs a write that failed and lets the error reach the model', async () => {
     const writes = []
 
@@ -102,7 +110,7 @@ describe('unresolvedGmailWrites', () => {
     expect(unresolvedGmailWrites(writes)).toEqual([{ action: 'label', threadId: 't1', ok: false }])
   })
 
-  it('pairs writes without a thread only with each other', () => {
+  it('never settles a failure that names no thread, since no later write can be tied to it', () => {
     const writes = [
       { action: 'send', threadId: null, ok: false },
       { action: 'send', threadId: 't1', ok: true },
@@ -110,6 +118,9 @@ describe('unresolvedGmailWrites', () => {
       { action: 'label', threadId: null, ok: true },
     ]
 
-    expect(unresolvedGmailWrites(writes)).toEqual([{ action: 'send', threadId: null, ok: false }])
+    expect(unresolvedGmailWrites(writes)).toEqual([
+      { action: 'send', threadId: null, ok: false },
+      { action: 'label', threadId: null, ok: false },
+    ])
   })
 })

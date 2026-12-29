@@ -1,11 +1,9 @@
-export const GMAIL_WRITE_SEND = 'send'
-export const GMAIL_WRITE_DRAFT = 'draft'
-export const GMAIL_WRITE_LABEL = 'label'
+import { GMAIL_WRITE_LABEL } from '../constants.js'
 
 export async function trackGmailWrite(writes, { action, threadId }, write) {
   try {
     const result = await write()
-    writes.push({ action, threadId, ok: true })
+    writes.push({ action, threadId: threadId ?? result.threadId ?? null, ok: true })
 
     return result
   } catch (err) {
@@ -32,8 +30,12 @@ export function recordUntriedGmailWrite(writes, action) {
   writes.push({ action, threadId: null, ok: false })
 }
 
-export function unresolvedGmailWrites(writes) {
-  const latest = new Map(writes.map(write => [`${write.action}:${write.threadId}`, write]))
+function settles(later, failure) {
+  return later.ok && later.action === failure.action && failure.threadId !== null && later.threadId === failure.threadId
+}
 
-  return [...latest.values()].filter(write => !write.ok)
+export function unresolvedGmailWrites(writes) {
+  return writes.filter((write, index) => {
+    return !write.ok && !writes.slice(index + 1).some(later => settles(later, write))
+  })
 }

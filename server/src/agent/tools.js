@@ -26,14 +26,7 @@ import * as shopify from '../shopify/client.js'
 import * as googleDrive from '../google-drive/client.js'
 import * as granola from '../granola/client.js'
 import * as gmail from '../gmail/client.js'
-import {
-  GMAIL_WRITE_DRAFT,
-  GMAIL_WRITE_LABEL,
-  GMAIL_WRITE_SEND,
-  recordUntriedGmailWrite,
-  trackGmailLabels,
-  trackGmailWrite,
-} from '../gmail/write-log.js'
+import { recordUntriedGmailWrite, trackGmailLabels, trackGmailWrite } from '../gmail/write-log.js'
 import * as googleCalendar from '../google-calendar/client.js'
 import * as figma from '../figma/client.js'
 import * as zendesk from '../zendesk/client.js'
@@ -51,6 +44,9 @@ import {
   GMAIL_LABEL_TOOL_NAME,
   GMAIL_SEND_DRAFT_TOOL_NAME,
   GMAIL_SEND_TOOL_NAME,
+  GMAIL_WRITE_DRAFT,
+  GMAIL_WRITE_LABEL,
+  GMAIL_WRITE_SEND,
   MAX_ATTACHMENT_CHARS,
   MAX_ATTACHMENT_MB,
   MAX_COMMIT_FILES,

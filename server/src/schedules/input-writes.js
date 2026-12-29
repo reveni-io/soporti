@@ -1,4 +1,5 @@
-import { GMAIL_WRITE_DRAFT, GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND, unresolvedGmailWrites } from '../gmail/write-log.js'
+import { GMAIL_WRITE_DRAFT, GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
+import { unresolvedGmailWrites } from '../gmail/write-log.js'
 
 const WRITE_VERBS = {
   [GMAIL_WRITE_SEND]: 'send an email',
@@ -7,7 +8,7 @@ const WRITE_VERBS = {
 }
 
 function aimedAt(write, threadId) {
-  return write.threadId === null ? { ...write, threadId } : write
+  return write.ok || write.threadId !== null ? write : { ...write, threadId }
 }
 
 export function failedWritesOn(item, writes) {

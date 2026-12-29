@@ -2018,7 +2018,7 @@ describe('buildGmailSendTools', () => {
     expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1', { signal: null })
   })
 
-  it('logs a send that fails in the thread it was given and a draft sent by its id without a thread', async () => {
+  it('logs a send that fails in the thread it was given and a draft sent by its id in the thread gmail sent it to', async () => {
     const gmailMod = await import('../gmail/client.js')
     gmailMod.sendEmail.mockRejectedValueOnce(new Error('Gmail did not answer in time.'))
     gmailMod.sendDraft.mockResolvedValueOnce({ draftId: 'r-1', threadId: 't1', sent: true })
@@ -2031,7 +2031,7 @@ describe('buildGmailSendTools', () => {
 
     expect(gmailWrites).toEqual([
       { action: 'send', threadId: 't1', ok: false },
-      { action: 'send', threadId: null, ok: true },
+      { action: 'send', threadId: 't1', ok: true },
     ])
   })
 

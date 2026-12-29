@@ -285,6 +285,7 @@ describe('runInputItems with gmail writes', () => {
 
     const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
 
+    expect(finishItems).toHaveBeenCalledTimes(1)
     expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
     expect(outcome.summary).toBe('1 email thread · 1 done')
   })
@@ -335,7 +336,7 @@ describe('runInputItems with gmail writes', () => {
     expect(outcome.summary).toBe('3 email threads · 2 done · 1 failed')
     expect(outcome.isNothingToDo).toBe(false)
     expect(outcome.report).toContain(
-      '_Not marked as done because Gmail could not send an email: [Order t2 · Ana](https://mail.google.com/mail/#all/t2)._'
+      '_Gmail could not send an email during this run, so these were not marked as done: [Order t2 · Ana](https://mail.google.com/mail/#all/t2)._'
     )
   })
 
@@ -353,6 +354,20 @@ describe('runInputItems with gmail writes', () => {
     expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
   })
 
+  it('keeps pending a thread whose draft send failed even when another draft send went through', async () => {
+    const writes = [
+      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('One of the two drafts went out.', writes))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
   it('reports every thread as failed when no write went through on any of them', async () => {
     const runAgent = vi
       .fn()
@@ -360,8 +375,23 @@ describe('runInputItems with gmail writes', () => {
 
     const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
 
+    expect(finishItems).toHaveBeenCalledTimes(1)
     expect(finishItems).toHaveBeenCalledWith(4, [])
     expect(outcome.summary).toBe('2 email threads · 2 failed')
-    expect(outcome.report).toContain('_Not marked as done because Gmail could not label a thread:')
+    expect(outcome.report).toContain(
+      '_Gmail could not label a thread during this run, so these were not marked as done:'
+    )
+  })
+
+  it('finishes a ticket of a zendesk input as before even when a gmail write of its run failed', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Replied by email.', [{ action: 'label', threadId: 't1', ok: false }]))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['zendesk:101:9'])
+    expect(outcome.summary).toBe('1 ticket · 1 done')
   })
 })
