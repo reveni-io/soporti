@@ -1957,6 +1957,7 @@ describe('buildGmailDraftTools', () => {
     const gmailWrites = []
 
     const [create] = buildGmailDraftTools(7, { gmailWrites })
+
     await create.execute(input)
     await expect(create.execute({ ...input, threadId: null, to: ['ana@acme.com'], subject: 'Hi' })).rejects.toThrow(
       'Gmail request failed (500).'
@@ -2026,6 +2027,7 @@ describe('buildGmailSendTools', () => {
     const gmailWrites = []
 
     const [send, sendDraft] = buildGmailSendTools(7, { gmailWrites })
+
     await expect(send.execute(input)).rejects.toThrow('Gmail did not answer in time.')
     await sendDraft.execute({ draftId: 'r-1' })
 
@@ -2040,6 +2042,7 @@ describe('buildGmailSendTools', () => {
     const invalid = Object.assign(new Error('Invalid JSON input for tool'), { name: 'InvalidToolInputError' })
 
     const [send, sendDraft] = buildGmailSendTools(7, { gmailWrites })
+
     const output = send.errorFunction({}, invalid)
     sendDraft.errorFunction({}, new Error('Gmail request failed (500).'))
 
@@ -2302,6 +2305,7 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     )
     const send = tools.find(candidate => candidate.name === 'send_gmail_message')
     const label = tools.find(candidate => candidate.name === 'label_gmail_threads')
+
     await send.execute({ threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false })
     await label.execute({ threadIds: ['t1'], add: ['Customs'], remove: [] })
 
