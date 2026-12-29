@@ -6,6 +6,7 @@ import {
   trackGmailLabels,
   trackGmailWrite,
   unresolvedGmailWrites,
+  waitForGmailWrites,
 } from './write-log.js'
 
 describe('trackGmailWrite', () => {
@@ -237,5 +238,44 @@ describe('threadsWithUnsentReply', () => {
     ]
 
     expect(threadsWithUnsentReply(writes, ['t1', 't2'])).toEqual(['t2'])
+  })
+})
+
+describe('waitForGmailWrites', () => {
+  it('returns once every write still running has gone through or failed, with each one logged', async () => {
+    const writes = []
+    let deliver
+    let fail
+    const sent = trackGmailWrite(
+      writes,
+      { action: 'send', threadId: 't1' },
+      () => new Promise(resolve => (deliver = resolve))
+    )
+    const drafted = trackGmailWrite(
+      writes,
+      { action: 'draft', threadId: 't2' },
+      () => new Promise((_r, reject) => (fail = reject))
+    )
+    drafted.catch(() => {})
+
+    const waiting = waitForGmailWrites(writes)
+    deliver({ sent: true })
+    fail(new Error('Gmail request failed (500).'))
+    await waiting
+
+    expect(writes).toEqual([
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'draft', threadId: 't2', ok: false },
+    ])
+    await expect(sent).resolves.toEqual({ sent: true })
+  })
+
+  it('returns right away when no write is running', async () => {
+    const writes = [{ action: 'send', threadId: 't1', ok: false }]
+
+    await waitForGmailWrites(writes)
+    await waitForGmailWrites([])
+
+    expect(writes).toEqual([{ action: 'send', threadId: 't1', ok: false }])
   })
 })

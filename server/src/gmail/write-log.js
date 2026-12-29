@@ -1,10 +1,18 @@
 import { GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
 
+const IN_FLIGHT = new WeakMap()
+
+function inFlightOf(writes) {
+  if (!IN_FLIGHT.has(writes)) IN_FLIGHT.set(writes, new Set())
+
+  return IN_FLIGHT.get(writes)
+}
+
 function failedWrite(action, threadId, failure) {
   return { action, threadId, ok: false, isTemporary: failure?.isTemporary === true }
 }
 
-export async function trackGmailWrite(writes, { action, threadId }, write) {
+async function logGmailWrite(writes, { action, threadId }, write) {
   try {
     const result = await write()
 
@@ -15,6 +23,21 @@ export async function trackGmailWrite(writes, { action, threadId }, write) {
     writes.push(failedWrite(action, threadId, err))
     throw err
   }
+}
+
+export function trackGmailWrite(writes, target, write) {
+  const running = logGmailWrite(writes, target, write)
+  const inFlight = inFlightOf(writes)
+  const settle = () => inFlight.delete(running)
+
+  inFlight.add(running)
+  running.then(settle, settle)
+
+  return running
+}
+
+export async function waitForGmailWrites(writes) {
+  await Promise.allSettled(inFlightOf(writes))
 }
 
 function labelChanges({ add = [], remove = [] }) {

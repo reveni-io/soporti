@@ -31,6 +31,7 @@ import {
   threadsWithUnsentReply,
   trackGmailLabels,
   trackGmailWrite,
+  waitForGmailWrites,
 } from '../gmail/write-log.js'
 import * as googleCalendar from '../google-calendar/client.js'
 import * as figma from '../figma/client.js'
@@ -1230,10 +1231,13 @@ const UNSENT_REPLY_ERROR =
   'Left as it was: an email failed to send in this run and none has reached this conversation since, so its reply has not gone out. It stays in the inbox, and unread if it was, so nobody takes it for answered: tell the user.'
 
 async function archiveGmailThreads(userId, input, gmailWrites) {
+  await waitForGmailWrites(gmailWrites)
+
   const threadIds = [...new Set(input.threadIds)]
   const held = threadsWithUnsentReply(gmailWrites, threadIds)
   const refused = held.map(threadId => ({ threadId, error: UNSENT_REPLY_ERROR }))
   const allowed = threadIds.filter(threadId => !held.includes(threadId))
+
   if (allowed.length === 0) return { threads: refused }
 
   const flags = GMAIL_ARCHIVE_FLAGS.filter(flag => input[flag])

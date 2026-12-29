@@ -1156,7 +1156,18 @@ describe('archiveThreads', () => {
 
     const result = await archiveThreads(7, { threadIds: ['gone', 't1'], archive: true, markRead: true })
 
-    expect(modifyCalls()).toHaveLength(2)
+    expect(modifyCalls()).toEqual([
+      {
+        url: `${BASE_URL}/threads/gone/modify`,
+        method: 'POST',
+        body: { addLabelIds: [], removeLabelIds: ['INBOX', 'UNREAD'] },
+      },
+      {
+        url: `${BASE_URL}/threads/t1/modify`,
+        method: 'POST',
+        body: { addLabelIds: [], removeLabelIds: ['INBOX', 'UNREAD'] },
+      },
+    ])
     expect(result.threads).toEqual([
       { threadId: 'gone', error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.' },
       { threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' },

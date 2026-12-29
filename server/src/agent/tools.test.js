@@ -2233,6 +2233,46 @@ describe('archive_gmail_threads', () => {
     ])
   })
 
+  it('waits for a send still in flight in the same turn, so its failure still holds the thread back', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    let failSend
+    gmailMod.sendEmail.mockReturnValueOnce(new Promise((_resolve, reject) => (failSend = reject)))
+    const gmailWrites = []
+    const [send] = buildGmailSendTools(7, { gmailWrites })
+    const archive = archiveTool(gmailWrites)
+    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    const sending = send.execute(reply)
+    const archiving = archive.execute({ threadIds: ['t1'], archive: true, markRead: true })
+    failSend(new Error('Gmail did not answer in time.'))
+
+    await expect(sending).rejects.toThrow('Gmail did not answer in time.')
+    expect(JSON.parse(await archiving).threads).toEqual([
+      { threadId: 't1', error: expect.stringContaining('its reply has not gone out') },
+    ])
+    expect(gmailMod.archiveThreads).not.toHaveBeenCalled()
+  })
+
+  it('archives a thread once the send still in flight for it goes through', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    let deliver
+    gmailMod.sendEmail.mockReturnValueOnce(new Promise(resolve => (deliver = resolve)))
+    gmailMod.archiveThreads.mockImplementation(async (_userId, { threadIds }) => changedThreads(threadIds))
+    const gmailWrites = []
+    const [send] = buildGmailSendTools(7, { gmailWrites })
+    const archive = archiveTool(gmailWrites)
+    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    const sending = send.execute(reply)
+    const archiving = archive.execute({ threadIds: ['t1'], archive: true, markRead: false })
+    deliver({ threadId: 't1', sent: true })
+    await sending
+
+    expect(JSON.parse(await archiving).threads).toEqual([{ threadId: 't1', url: `${ARCHIVED}/t1` }])
+    expect(gmailMod.archiveThreads).toHaveBeenCalledTimes(1)
+    expect(gmailMod.archiveThreads).toHaveBeenCalledWith(7, { threadIds: ['t1'], archive: true, markRead: false })
+  })
+
   it('marks a thread as read once the retried send to it went through', async () => {
     const gmailMod = await import('../gmail/client.js')
     gmailMod.archiveThreads.mockImplementation(async (_userId, { threadIds }) => changedThreads(threadIds))

@@ -383,11 +383,13 @@ describe('collectInputItems', () => {
     const collected = await collectInputItems(schedule, NOW)
 
     expect(collected.items.map(entry => entry.ref)).toEqual(['t1', 't2'])
+    expect(gmailInput.readItem).toHaveBeenCalledTimes(2)
     expect(gmailInput.readItem).toHaveBeenCalledWith(
       7,
       { key: 'gmail:t1:m-t1', ref: 't1' },
       { timezone: 'Europe/Madrid' }
     )
+    expect(ledger.startItems).toHaveBeenCalledTimes(1)
     expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [
       { key: 'gmail:t1:m-t1', ref: 't1' },
       { key: 'gmail:t2:m-t2', ref: 't2' },
