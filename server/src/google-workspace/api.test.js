@@ -72,6 +72,19 @@ describe('googleRequest', () => {
     expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer ya29.fresh')
   })
 
+  it('waits its turn again before resending with a fresh token, since the rejected request counted too', async () => {
+    const awaitTurn = vi.fn().mockResolvedValue()
+    getGoogleAccessToken.mockResolvedValueOnce('ya29.stale').mockResolvedValueOnce('ya29.fresh')
+    global.fetch.mockResolvedValueOnce(jsonResponse({}, 401)).mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const data = await googleRequest(7, URL, { service: 'Gmail', awaitTurn })
+
+    expect(data).toEqual({ ok: 1 })
+    expect(awaitTurn).toHaveBeenCalledTimes(2)
+    expect(awaitTurn).toHaveBeenCalledWith()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('asks to reconnect when the fresh token is rejected too', async () => {
     global.fetch.mockResolvedValue(jsonResponse({}, 401))
 
