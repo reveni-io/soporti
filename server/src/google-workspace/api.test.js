@@ -161,7 +161,7 @@ describe('googleRequest', () => {
 
     const pending = expect(
       googleRequest(7, SEND_URL, { method: 'POST', body: { raw: 'abc' }, service: 'Gmail' })
-    ).rejects.toThrow('Gmail did not answer in time')
+    ).rejects.toMatchObject({ message: expect.stringContaining('Gmail did not answer in time'), isTemporary: true })
     await vi.advanceTimersByTimeAsync(120_000)
 
     await pending
@@ -171,7 +171,40 @@ describe('googleRequest', () => {
   it('passes a network failure through without retrying it', async () => {
     global.fetch.mockRejectedValue(new Error('ECONNRESET'))
 
-    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow('ECONNRESET')
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({
+      message: 'ECONNRESET',
+      isTemporary: true,
+    })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not take an answer it cannot read as a network failure, since asking again gets the same answer', async () => {
+    const unreadable = new SyntaxError('Unexpected token < in JSON')
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => {
+        throw unreadable
+      },
+    })
+
+    const failure = await googleRequest(7, URL, { service: 'Gmail' }).catch(err => err)
+
+    expect(failure).toBe(unreadable)
+    expect(failure.isTemporary).toBeUndefined()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a server error', googleError(503, 'backendError', 'Backend Error'), true],
+    ['a refused request', googleError(400, 'invalidArgument', 'Invalid To header'), false],
+    ['a missing scope', googleError(403, 'insufficientPermissions', 'Insufficient Permission'), false],
+    ['an unknown id', googleError(404, 'notFound', 'Requested entity was not found.'), false],
+  ])('tells whether %s is worth trying again later', async (_case, response, isTemporary) => {
+    global.fetch.mockResolvedValue(response)
+
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({ isTemporary })
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })
@@ -296,7 +329,10 @@ describe('googleRequest over the rate limit', () => {
   it('gives up with the rate-limit message after about a minute of waiting', async () => {
     global.fetch.mockResolvedValue(googleError(403, 'userRateLimitExceeded', 'User rate limit exceeded'))
 
-    const pending = expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(RATE_LIMIT_MESSAGE)
+    const pending = expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({
+      message: RATE_LIMIT_MESSAGE,
+      isTemporary: true,
+    })
     await vi.advanceTimersByTimeAsync(59_999)
     expect(global.fetch).toHaveBeenCalledTimes(6)
     await vi.advanceTimersByTimeAsync(1)

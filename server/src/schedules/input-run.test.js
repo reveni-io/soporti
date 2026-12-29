@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../db/schedule-input-items.js', () => ({ finishItems: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({ finishItems: vi.fn(), settleTemporaryFailures: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ cacheBreakpoint: vi.fn() }))
 vi.mock('./input-items.js', () => ({ describeInputItem: vi.fn() }))
 
-const { finishItems } = await import('../db/schedule-input-items.js')
+const { finishItems, settleTemporaryFailures } = await import('../db/schedule-input-items.js')
 const { cacheBreakpoint } = await import('../llm/model.js')
 const { describeInputItem } = await import('./input-items.js')
 const { runInputItems } = await import('./input-run.js')
@@ -251,6 +251,30 @@ describe('runInputItems with gmail writes', () => {
     )
   })
 
+  it('gives the attempt back to an email whose only failed writes were temporary', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValueOnce(
+        wrote('Gmail was busy.', [{ action: 'send', threadId: 't1', ok: false, isTemporary: true }])
+      )
+      .mockResolvedValueOnce(
+        wrote('Busy, and the label does not exist.', [
+          { action: 'send', threadId: 't2', ok: false, isTemporary: true },
+          { action: 'label', threadId: 't2', ok: false, isTemporary: false },
+        ])
+      )
+      .mockResolvedValueOnce(
+        wrote('Gmail was busy sending the draft.', [{ action: 'send', threadId: null, ok: false, isTemporary: true }])
+      )
+
+    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('3 email threads · 3 failed')
+  })
+
   it('marks the email done when a send that failed went through on a later try in the same thread', async () => {
     const writes = [
       { action: 'send', threadId: 't1', ok: false },
@@ -339,6 +363,8 @@ describe('runInputItems with gmail writes', () => {
 
     expect(finishItems).toHaveBeenCalledTimes(1)
     expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t3:m-t3'])
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, [])
     expect(outcome.summary).toBe('3 email threads · 2 done · 1 failed')
     expect(outcome.isNothingToDo).toBe(false)
     expect(outcome.report).toContain(
@@ -372,6 +398,22 @@ describe('runInputItems with gmail writes', () => {
     expect(finishItems).toHaveBeenCalledTimes(1)
     expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
     expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
+  })
+
+  it('gives the attempt back only to the threads handled together whose failed writes were all temporary', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: false, isTemporary: true },
+      { action: 'send', threadId: 't2', ok: false, isTemporary: false },
+      { action: 'label', threadId: 't3', ok: true },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Two sends failed.', writes))
+
+    await runInputItems(ALL, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t3:m-t3'])
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
   })
 
   it('reports every thread as failed when no write went through on any of them', async () => {

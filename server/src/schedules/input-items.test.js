@@ -6,6 +6,7 @@ vi.mock('../db/schedule-input-items.js', () => ({
   listRetryItems: vi.fn(),
   pruneItems: vi.fn(),
   retireItems: vi.fn(),
+  settleTemporaryFailures: vi.fn(),
   spendAttempt: vi.fn(),
   startItems: vi.fn(),
 }))
@@ -195,6 +196,26 @@ describe('collectInputItems', () => {
       candidate(103, 3),
     ])
     expect(ledger.retireItems).toHaveBeenLastCalledWith(4, ['zendesk:103:3'])
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledWith(4, [], NOW)
+  })
+
+  it('gives the attempt back to an email gmail could not read for the moment, and only to that one', async () => {
+    const schedule = { ...SCHEDULE, input: GMAIL_SETTINGS }
+    const busy = Object.assign(new Error('Gmail is rate-limiting requests. Try again shortly.'), { isTemporary: true })
+    gmailInput.findCandidates.mockResolvedValue(found([email('t1', NOW), email('t2', NOW), email('t3', NOW)]))
+    gmailInput.readItem.mockImplementation(async (_, picked) => {
+      if (picked.ref === 't1') throw busy
+      if (picked.ref === 't2') throw new Error('Gmail found nothing with that id.')
+      return { ...picked, label: picked.ref, url: 'u', data: {} }
+    })
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.items.map(entry => entry.ref)).toEqual(['t3'])
+    expect(collected.notices).toEqual(['2 email threads could not be read: the next run tries again.'])
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledTimes(1)
+    expect(ledger.settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'], NOW)
   })
 
   it('moves the window only up to the earliest ticket it could not check', async () => {

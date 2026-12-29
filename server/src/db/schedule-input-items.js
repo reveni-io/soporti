@@ -6,6 +6,7 @@ import { scheduleInputItems, schedules } from './schema.js'
 const STATUS_PENDING = 'pending'
 const STATUS_DONE = 'done'
 const MAX_ATTEMPTS = 3
+const RETRY_WINDOW_MS = 24 * 60 * 60_000
 
 function ofSchedule(scheduleId) {
   return eq(scheduleInputItems.scheduleId, scheduleId)
@@ -95,6 +96,21 @@ export async function spendAttempt(scheduleId, keys) {
     .update(scheduleInputItems)
     .set({ attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() })
     .where(withKeys(scheduleId, keys))
+}
+
+export async function settleTemporaryFailures(scheduleId, keys, now = new Date()) {
+  if (keys.length === 0) return
+
+  const firstSeenSince = new Date(now.getTime() - RETRY_WINDOW_MS)
+
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: sql`greatest(${scheduleInputItems.attempts} - 1, 0)`, updatedAt: now })
+    .where(and(withKeys(scheduleId, keys), gte(scheduleInputItems.createdAt, firstSeenSince)))
+  await getDb()
+    .update(scheduleInputItems)
+    .set({ attempts: MAX_ATTEMPTS, updatedAt: now })
+    .where(and(withKeys(scheduleId, keys), lt(scheduleInputItems.createdAt, firstSeenSince)))
 }
 
 export async function retireItems(scheduleId, keys) {

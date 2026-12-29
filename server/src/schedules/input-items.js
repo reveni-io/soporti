@@ -16,6 +16,7 @@ import {
   listRetryItems,
   pruneItems,
   retireItems,
+  settleTemporaryFailures,
   spendAttempt,
   startItems,
 } from '../db/schedule-input-items.js'
@@ -75,7 +76,7 @@ async function readCandidate(source, schedule, candidate) {
     return item ? { item } : { goneKey: candidate.key }
   } catch (err) {
     console.error(`[schedules] Failed to read ${candidate.key} of schedule ${schedule.id}:`, err.message)
-    return { isFailed: true }
+    return { failedKey: candidate.key, isTemporary: err.isTemporary === true }
   }
 }
 
@@ -120,8 +121,12 @@ async function pickFresh(schedule, candidatesFound) {
   return candidates.filter(candidate => !settled.has(candidate.key))
 }
 
-async function recordProgress(schedule, { found, goneKeys, now }) {
+async function recordProgress(schedule, { found, reads, now }) {
+  const goneKeys = reads.filter(read => read.goneKey).map(read => read.goneKey)
+  const busyKeys = reads.filter(read => read.isTemporary).map(read => read.failedKey)
+
   await retireItems(schedule.id, goneKeys)
+  await settleTemporaryFailures(schedule.id, busyKeys, now)
   await markInputChecked(schedule.id, checkedAt(found, now))
   await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
@@ -148,12 +153,11 @@ export async function collectInputItems(schedule, now = new Date()) {
   const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
     return readCandidate(source, schedule, candidate)
   })
-  const goneKeys = reads.filter(read => read.goneKey).map(read => read.goneKey)
-  if (keepsLedger) await recordProgress(schedule, { found, goneKeys, now })
+  if (keepsLedger) await recordProgress(schedule, { found, reads, now })
 
   const notices = buildNotices(found, {
     overflow: overflow.length,
-    failedReads: reads.filter(read => read.isFailed).length,
+    failedReads: reads.filter(read => read.failedKey).length,
     source: sourceId,
     keepsLedger,
   })

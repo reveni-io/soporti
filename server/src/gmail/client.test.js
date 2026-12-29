@@ -1043,6 +1043,21 @@ describe('labelThreads', () => {
     ])
   })
 
+  it('says which failed threads are worth labeling again later', async () => {
+    routeLabels(LABELS, { busy: 503, gone: 404 })
+
+    const result = await labelThreads(7, { threadIds: ['busy', 'gone'], add: ['Customs'], remove: [] })
+
+    expect(result.threads).toStrictEqual([
+      { threadId: 'busy', error: 'Gmail request failed (503).', isTemporary: true },
+      {
+        threadId: 'gone',
+        error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.',
+        isTemporary: undefined,
+      },
+    ])
+  })
+
   it('changes nothing and lists the labels of the mailbox when a name does not exist', async () => {
     routeLabels(LABELS)
 

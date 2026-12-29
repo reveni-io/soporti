@@ -6,11 +6,11 @@ import {
   SCHEDULE_INPUT_GMAIL,
   SCHEDULE_INPUT_NOUNS,
 } from '../constants.js'
-import { finishItems } from '../db/schedule-input-items.js'
+import { finishItems, settleTemporaryFailures } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { describeInputItem } from './input-items.js'
-import { failedWritesOfOne, failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
+import { failedWritesOfOne, failedWriteVerbs, isRetryable, pendingAfterWrites } from './input-writes.js'
 import { isNothingToReport } from './unattended-run.js'
 
 const EACH_CONCURRENCY = 3
@@ -63,6 +63,12 @@ function gmailWritesOf(schedule, gmailWrites) {
   return schedule.input.source === SCHEDULE_INPUT_GMAIL ? gmailWrites : []
 }
 
+async function holdBack(schedule, item, { text, failedWrites }) {
+  if (isRetryable({ item, failures: failedWrites })) await settleTemporaryFailures(schedule.id, [item.key])
+
+  return { item, text, failedWrites }
+}
+
 async function runItem(schedule, item, { runAgent, breakpoint }) {
   try {
     const described = await withContent(schedule, item, ITEM_MAX_CHARS)
@@ -70,7 +76,7 @@ async function runItem(schedule, item, { runAgent, breakpoint }) {
     if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
 
     const failedWrites = failedWritesOfOne(gmailWritesOf(schedule, gmailWrites))
-    if (failedWrites.length > 0) return { item, text, failedWrites }
+    if (failedWrites.length > 0) return holdBack(schedule, item, { text, failedWrites })
 
     await finishItems(schedule.id, [item.key])
 
@@ -173,6 +179,10 @@ async function finishBatch(schedule, items, { wrappedUp, gmailWrites }) {
   await finishItems(
     schedule.id,
     finished.map(item => item.key)
+  )
+  await settleTemporaryFailures(
+    schedule.id,
+    unfinished.retryable.map(item => item.key)
   )
 
   return unfinished

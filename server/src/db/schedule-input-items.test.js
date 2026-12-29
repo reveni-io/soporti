@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { asc } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 vi.mock('drizzle-orm', async importOriginal => ({
   ...(await importOriginal()),
@@ -60,6 +61,7 @@ const {
   pruneItems,
   resetInputProgress,
   retireItems,
+  settleTemporaryFailures,
   spendAttempt,
   startItems,
 } = await import('./schedule-input-items.js')
@@ -166,6 +168,42 @@ describe('schedule input items', () => {
         { op: 'inArray', col: table.itemKey, val: ['zendesk:101:9001'] },
       ],
     })
+  })
+
+  it('gives the attempt back after a temporary failure, but stops retrying items first seen over 24 hours ago', async () => {
+    const now = new Date('2026-12-29T10:00:00Z')
+    const dayBefore = new Date('2026-12-28T10:00:00Z')
+    const keys = ['gmail:t1:m1', 'gmail:t2:m2']
+
+    await settleTemporaryFailures(4, keys, now)
+
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
+    expect(calls[0].steps.set).toEqual({ attempts: expect.anything(), updatedAt: now })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.set.attempts)).toEqual({
+      sql: 'greatest("schedule_input_items"."attempts" - 1, 0)',
+      params: [],
+    })
+    expect(calls[0].steps.where).toEqual({
+      op: 'and',
+      preds: [
+        {
+          op: 'and',
+          preds: [
+            { op: 'eq', col: table.scheduleId, val: 4 },
+            { op: 'inArray', col: table.itemKey, val: keys },
+          ],
+        },
+        { op: 'gte', col: table.createdAt, val: dayBefore },
+      ],
+    })
+    expect(calls[1].steps.set).toEqual({ attempts: 3, updatedAt: now })
+    expect(calls[1].steps.where.preds[1]).toEqual({ op: 'lt', col: table.createdAt, val: dayBefore })
+  })
+
+  it('settles no temporary failure when there is none', async () => {
+    await settleTemporaryFailures(4, [])
+
+    expect(calls).toEqual([])
   })
 
   it('retires items by spending all their attempts', async () => {

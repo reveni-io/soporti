@@ -1,5 +1,9 @@
 import { GMAIL_WRITE_LABEL } from '../constants.js'
 
+function failedWrite(action, threadId, failure) {
+  return { action, threadId, ok: false, isTemporary: failure?.isTemporary === true }
+}
+
 export async function trackGmailWrite(writes, { action, threadId }, write) {
   try {
     const result = await write()
@@ -8,7 +12,7 @@ export async function trackGmailWrite(writes, { action, threadId }, write) {
 
     return result
   } catch (err) {
-    writes.push({ action, threadId, ok: false })
+    writes.push(failedWrite(action, threadId, err))
     throw err
   }
 }
@@ -17,25 +21,29 @@ function labelChanges({ add = [], remove = [] }) {
   return [...add.map(name => `+${name}`), ...remove.map(name => `-${name}`)]
 }
 
+function labelOutcome(thread, changes) {
+  if (thread.error) return { ...failedWrite(GMAIL_WRITE_LABEL, thread.threadId, thread), changes }
+
+  return { action: GMAIL_WRITE_LABEL, threadId: thread.threadId, ok: true, changes }
+}
+
 export async function trackGmailLabels(writes, { threadIds, add, remove }, label) {
   const changes = labelChanges({ add, remove })
 
   try {
     const result = await label()
 
-    for (const thread of result.threads) {
-      writes.push({ action: GMAIL_WRITE_LABEL, threadId: thread.threadId, ok: !thread.error, changes })
-    }
+    writes.push(...result.threads.map(thread => labelOutcome(thread, changes)))
 
     return result
   } catch (err) {
-    for (const threadId of threadIds) writes.push({ action: GMAIL_WRITE_LABEL, threadId, ok: false, changes })
+    writes.push(...threadIds.map(threadId => ({ ...failedWrite(GMAIL_WRITE_LABEL, threadId, err), changes })))
     throw err
   }
 }
 
 export function recordUntriedGmailWrite(writes, action) {
-  writes.push({ action, threadId: null, ok: false, isUntried: true })
+  writes.push({ ...failedWrite(action, null, null), isUntried: true })
 }
 
 function coversChanges(later, failure) {
