@@ -39,6 +39,7 @@ describe('TestBar', () => {
 
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByText('Failed.')).toBeInTheDocument()
+    expect(onStart).toHaveBeenCalledTimes(1)
     expect(onStart).toHaveBeenCalledWith({})
   })
 
@@ -46,6 +47,7 @@ describe('TestBar', () => {
     const { rerender } = render(
       <TestBar startType="schedule" test={{ run: { status: 'running' }, ask: null }} isBusy={false} onStart={vi.fn()} />
     )
+
     expect(screen.getByRole('button', { name: 'Testing…' })).toBeDisabled()
 
     rerender(

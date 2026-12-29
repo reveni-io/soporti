@@ -419,7 +419,7 @@ describe('flows routes', () => {
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
         { ...FLOW, graph: READY_GRAPH },
-        { userId: 1, trigger: TRIGGER, start: { blockId: 'a', steps: [EARLIER], outputs: { ticket: TRIGGER } } }
+        { userId: 1, trigger: TRIGGER, start: { blockIds: ['a'], steps: [EARLIER], outputs: { ticket: TRIGGER } } }
       )
     })
 

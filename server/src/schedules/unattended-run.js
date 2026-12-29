@@ -80,6 +80,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     onNestedToolCall: call => nestedToolCalls.push(call),
     onNestedUsage: usage => nestedUsage.push(usage),
     unattended: true,
+    readOnly: Boolean(readOnlyOutputType),
     timezone,
     bot,
     guardCases,

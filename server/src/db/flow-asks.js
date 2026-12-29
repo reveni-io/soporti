@@ -1,9 +1,10 @@
 import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or } from 'drizzle-orm'
-import { FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { FLOW_ASK_CLOSED, FLOW_ASK_TOO_LATE, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
 const LATE_ANSWER = { late: true }
+const CLOSED_ANSWER = { closed: true }
 
 const askColumns = {
   id: flowAsks.id,
@@ -68,8 +69,30 @@ export async function getFlowAsk(id, userId) {
   return row ?? null
 }
 
-export function isFlowAskLate(ask, now = new Date()) {
-  return Boolean(ask.expiresAt) && ask.expiresAt <= now
+function isAnsweredInTime(ask) {
+  return Boolean(ask.answeredAt) && ask.answeredAt < ask.expiresAt
+}
+
+function isFlowAskLate(ask) {
+  if (!ask.expiresAt || isAnsweredInTime(ask)) return false
+
+  return ask.expiresAt <= new Date()
+}
+
+export function findAnswerRefusal(ask) {
+  if (ask.answer?.closed) return FLOW_ASK_CLOSED
+  if (isFlowAskLate(ask)) return FLOW_ASK_TOO_LATE
+
+  return null
+}
+
+export async function closeFlowAsks(runId) {
+  const now = new Date()
+
+  await getDb()
+    .update(flowAsks)
+    .set({ answer: CLOSED_ANSWER, answeredAt: now, resumedAt: now })
+    .where(and(eq(flowAsks.runId, runId), isNull(flowAsks.answeredAt)))
 }
 
 export async function answerFlowAsk(id, userId, answer) {

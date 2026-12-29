@@ -1,35 +1,19 @@
-import { useState } from 'react'
-import { isUnauthorized, runFlow } from '../../../../services/services.js'
-import { startsFromTicket } from '../../block-catalog.js'
+import { useRunNow } from '../hooks/useRunNow/useRunNow.js'
 import './RunNow.css'
 
 const TICKET_MAX_LENGTH = 200
 
 export default function RunNow({ flow, token, onLogout, onStarted }) {
-  const [ticket, setTicket] = useState('')
-  const [isStarting, setIsStarting] = useState(false)
-  const [error, setError] = useState(null)
-  const needsTicket = startsFromTicket(flow.graph)
+  const { needsTicket, ticket, setTicket, isStarting, canStart, error, start } = useRunNow({
+    flow,
+    token,
+    onLogout,
+    onStarted,
+  })
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault()
-    setIsStarting(true)
-
-    try {
-      const { run } = await runFlow(token, flow.id, ticket.trim())
-
-      setError(null)
-      setTicket('')
-      onStarted(run)
-    } catch (err) {
-      if (isUnauthorized(err)) {
-        onLogout?.()
-        return
-      }
-      setError(err.message)
-    } finally {
-      setIsStarting(false)
-    }
+    start()
   }
 
   return (
@@ -44,11 +28,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
           onChange={event => setTicket(event.target.value)}
         />
       )}
-      <button
-        type="submit"
-        className="btn btn--primary btn--sm"
-        disabled={isStarting || (needsTicket && !ticket.trim())}
-      >
+      <button type="submit" className="btn btn--primary btn--sm" disabled={!canStart}>
         {isStarting ? 'Starting…' : 'Run now'}
       </button>
       {error && <p className="alert alert--error run-now__error">{error}</p>}

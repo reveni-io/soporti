@@ -4,20 +4,12 @@ import Icon from '../../../../common/Icon/Icon.jsx'
 import { isStartBlock } from '../../block-catalog.js'
 import BlockPalette from '../BlockPalette/BlockPalette.jsx'
 import FlowBlockNode from '../FlowBlockNode/FlowBlockNode.jsx'
-import { canConnect, markEdges, markNodes } from '../flow-graph.js'
+import { canConnect, markEdges, markNodes, nextTargets } from '../flow-graph.js'
 import './FlowCanvas.css'
 
 const NODE_TYPES = { block: FlowBlockNode }
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 }
 const ADD_ICON_SIZE = 16
-
-function nextTargets(nodes, lines, palette) {
-  if (!palette?.from) return []
-
-  return nodes
-    .filter(node => canConnect(nodes, lines, { source: palette.from, sourceHandle: palette.port, target: node.id }))
-    .map(node => node.data.block)
-}
 
 export default function FlowCanvas({
   nodes,

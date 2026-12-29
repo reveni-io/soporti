@@ -46,7 +46,8 @@ const {
   getFlowAsk,
   answerFlowAsk,
   answerLateFlowAsks,
-  isFlowAskLate,
+  findAnswerRefusal,
+  closeFlowAsks,
   takeFlowAnswers,
 } = await import('./flow-asks.js')
 
@@ -112,13 +113,46 @@ describe('answerFlowAsk', () => {
   })
 })
 
-describe('isFlowAskLate', () => {
-  it('says a question is late only once its deadline has passed', () => {
-    const now = new Date('2026-12-29T12:00:00Z')
+describe('findAnswerRefusal', () => {
+  const past = new Date(Date.now() - 60_000)
 
-    expect(isFlowAskLate({ expiresAt: null }, now)).toBe(false)
-    expect(isFlowAskLate({ expiresAt: new Date('2026-12-29T12:00:01Z') }, now)).toBe(false)
-    expect(isFlowAskLate({ expiresAt: now }, now)).toBe(true)
+  it('says the time ran out only once the deadline has passed', () => {
+    expect(findAnswerRefusal({ expiresAt: null })).toBeNull()
+    expect(findAnswerRefusal({ expiresAt: new Date(Date.now() + 60_000) })).toBeNull()
+    expect(findAnswerRefusal({ expiresAt: past })).toBe('Its time ran out, so your answer no longer counts.')
+  })
+
+  it('leaves a question answered before its deadline to the caller, and says when the deadline answered it', () => {
+    const answeredBefore = new Date(past.getTime() - 60_000)
+    const answeredAfter = new Date(past.getTime() + 1000)
+
+    expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredBefore })).toBeNull()
+    expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredAfter })).toBe(
+      'Its time ran out, so your answer no longer counts.'
+    )
+  })
+
+  it('says the run ended before anyone answered', () => {
+    expect(findAnswerRefusal({ expiresAt: null, answeredAt: past, answer: { closed: true } })).toBe(
+      'The run ended before anyone answered, so your answer no longer counts.'
+    )
+  })
+})
+
+describe('closeFlowAsks', () => {
+  it('closes the questions of the run nobody answered, so none of them takes an answer or waits', async () => {
+    await closeFlowAsks(11)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].op).toBe('update')
+    expect(calls[0].steps.set).toEqual({
+      answer: { closed: true },
+      answeredAt: expect.any(Date),
+      resumedAt: calls[0].steps.set.answeredAt,
+    })
+    const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+    expect(sql).toContain('"answered_at" is null')
+    expect(params).toEqual([11])
   })
 })
 

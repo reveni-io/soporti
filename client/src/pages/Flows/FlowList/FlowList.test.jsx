@@ -210,7 +210,7 @@ describe('FlowList', () => {
     const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
     const shared = await templates.findByRole('button', { name: /Legal replies/ })
     expect(templates.getAllByRole('button')[0]).toBe(shared)
-    expect(shared).toHaveTextContent('Answers legal emails.2 blocks · Shared in Soporti')
+    expect(shared).toHaveTextContent('Answers legal emails.Shared in Soporti')
     await userEvent.click(shared)
 
     const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')

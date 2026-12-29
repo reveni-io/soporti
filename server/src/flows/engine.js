@@ -2,7 +2,8 @@ import { Annotation, Command, END, START, StateGraph, isGraphInterrupt } from '@
 import { FLOW_AGAIN_PORT, FLOW_RUN_FAILED, FLOW_RUN_STOPPED, FLOW_SPENT_PORT } from '../constants.js'
 import { isStart } from './graph.js'
 
-const RECURSION_LIMIT = 200
+const RECURSION_MARGIN = 2
+const QUEUED_BEFORE_START = -1
 const NODE_PREFIX = 'block-'
 
 function merge(current, update) {
@@ -49,7 +50,7 @@ function chooseNext(lines, { blockId, port, tries }) {
   const nextTries = Object.fromEntries(open.map(line => [lineKey(line), triesOf(tries, line) + 1]))
   const forward = taken.filter(line => !line.max)
 
-  if (isSpent && spentTargets.length === 0 && forward.length === 0) {
+  if (isSpent && open.length === 0 && spentTargets.length === 0 && forward.length === 0) {
     return { targets: [], tries: nextTries, isStopped: true }
   }
 
@@ -76,7 +77,7 @@ function stopAt(block, { status, step, reason }) {
 
 function startFrom(startId) {
   return function route(state) {
-    return nodeName(state.from ?? startId)
+    return (state.from ?? [startId]).map(nodeName)
   }
 }
 
@@ -143,6 +144,7 @@ function buildNode(block, { lines, execute, upstream }) {
   return async function runBlock(state, config) {
     const step = stepOf(config)
 
+    if (state.ending) return { next: { [block.id]: [] } }
     if (upstream.some(blockId => isPending(state, blockId))) {
       return { next: { [block.id]: [block.id] }, queuedAt: { [block.id]: step } }
     }
@@ -155,7 +157,7 @@ function pickTargets(blockId) {
   return function route(state) {
     const targets = state.next[blockId] ?? []
 
-    if (targets.length === 0) return END
+    if (state.ending || targets.length === 0) return END
 
     return targets.map(nodeName)
   }
@@ -218,7 +220,13 @@ function triesBefore(lines, steps) {
 function startInput(lines, start) {
   if (!start) return {}
 
-  return { from: start.blockId, outputs: start.outputs, steps: start.steps, tries: triesBefore(lines, start.steps) }
+  return {
+    from: start.blockIds,
+    queuedAt: Object.fromEntries(start.blockIds.map(blockId => [blockId, QUEUED_BEFORE_START])),
+    outputs: start.outputs,
+    steps: start.steps,
+    tries: triesBefore(lines, start.steps),
+  }
 }
 
 async function chooseInput(app, config, { answers, start, lines }) {
@@ -231,11 +239,30 @@ async function chooseInput(app, config, { answers, start, lines }) {
   return startInput(lines, start)
 }
 
+function withPending(state, graph) {
+  const { ending, steps } = state
+
+  if (ending?.status !== FLOW_RUN_FAILED) return steps
+
+  const pending = graph.blocks.map(block => block.id).filter(id => id !== ending.blockId && isPending(state, id))
+  const failed = steps.findLast(step => step.blockId === ending.blockId && step.error)
+
+  if (pending.length === 0 || !failed) return steps
+
+  return steps.map(step => (step === failed ? { ...step, pending } : step))
+}
+
+function recursionLimitOf(graph) {
+  const tries = graph.lines.reduce((sum, line) => sum + (line.max ?? 0), 0)
+
+  return graph.blocks.length * (tries + 1) + RECURSION_MARGIN
+}
+
 export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers, start }) {
   const app = buildFlowGraph(graph, { execute, checkpointer })
-  const config = { configurable: { thread_id: threadId }, recursionLimit: RECURSION_LIMIT }
+  const config = { configurable: { thread_id: threadId }, recursionLimit: recursionLimitOf(graph) }
   const state = await app.invoke(await chooseInput(app, config, { answers, start, lines: graph.lines }), config)
   const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
 
-  return { steps: state.steps, ending: state.ending, asks }
+  return { steps: withPending(state, graph), ending: state.ending, asks }
 }

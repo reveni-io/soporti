@@ -1,0 +1,51 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import FlowSwitcher from './FlowSwitcher.jsx'
+
+const EMPTY = { blocks: [], lines: [] }
+const FLOWS = [
+  { id: 3, name: 'Triage', enabled: true, graph: EMPTY },
+  { id: 4, name: 'Release notes', enabled: false, graph: EMPTY },
+]
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+describe('FlowSwitcher', () => {
+  it('opens another flow in the same view, and closes the list with Escape', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ flows: FLOWS }))
+
+    render(
+      <MemoryRouter>
+        <FlowSwitcher flowId={3} current="runs" token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
+
+    expect(screen.getByRole('link', { name: /Release notes/ })).toHaveAttribute('href', '/flows/4/runs')
+    expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Other flows' }))
+    await userEvent.click(screen.getByRole('link', { name: /Release notes/ }))
+    expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
+  })
+
+  it('shows nothing when there is no other flow', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ flows: [FLOWS[0]] }))
+
+    render(
+      <MemoryRouter>
+        <FlowSwitcher flowId={3} current="editor" token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
+  })
+})

@@ -4,25 +4,27 @@ import userEvent from '@testing-library/user-event'
 import RunDiagram from './RunDiagram.jsx'
 
 vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick }) => (
-    <div>
-      {edges.map(edge => (
-        <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
-      ))}
-      {nodes.map(node => {
-        const NodeComponent = nodeTypes[node.type]
+  ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick }) => {
+    return (
+      <div>
+        {edges.map(edge => (
+          <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+        ))}
+        {nodes.map(node => {
+          const NodeComponent = nodeTypes[node.type]
 
-        return (
-          <div key={node.id}>
-            <NodeComponent data={node.data} />
-            <button type="button" onClick={event => onNodeClick(event, node)}>
-              Open {node.id}
-            </button>
-          </div>
-        )
-      })}
-    </div>
-  ),
+          return (
+            <div key={node.id}>
+              <NodeComponent data={node.data} />
+              <button type="button" onClick={event => onNodeClick(event, node)}>
+                Open {node.id}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    )
+  },
   Background: () => null,
   Controls: () => null,
   Handle: () => null,

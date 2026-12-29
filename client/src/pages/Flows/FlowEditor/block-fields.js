@@ -1,16 +1,24 @@
-import { SCHEDULE_MONTHLY, SCHEDULE_WEEKLY } from '../../../constants.js'
+import {
+  FLOW_TIME_DAY,
+  FLOW_TIME_HOUR,
+  FLOW_TIME_NONE,
+  FLOW_TIME_TEN_MINUTES,
+  FLOW_TIME_WEEK,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_WEEKLY,
+} from '../../../constants.js'
 import { REPEATS } from '../block-catalog.js'
 
 const WAIT_OPTIONS = [
-  { value: 'day', name: '1 day' },
-  { value: 'hour', name: '1 hour' },
-  { value: 'none', name: 'No limit' },
+  { value: FLOW_TIME_DAY, name: '1 day' },
+  { value: FLOW_TIME_HOUR, name: '1 hour' },
+  { value: FLOW_TIME_NONE, name: 'No limit' },
 ]
 export const WAIT_TIMES = [
-  { value: 'ten_minutes', name: '10 minutes' },
-  { value: 'hour', name: '1 hour' },
-  { value: 'day', name: '1 day' },
-  { value: 'week', name: '1 week' },
+  { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },
+  { value: FLOW_TIME_HOUR, name: '1 hour' },
+  { value: FLOW_TIME_DAY, name: '1 day' },
+  { value: FLOW_TIME_WEEK, name: '1 week' },
 ]
 const MODE_OPTIONS = [
   { value: 'ticket', name: 'Once per ticket' },
@@ -264,7 +272,7 @@ export function dataBefore(blockId, graph) {
 
 const INITIAL_VALUES = {
   agent: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
-  wait: () => ({ time: 'day' }),
+  wait: () => ({ time: FLOW_TIME_DAY }),
   schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 

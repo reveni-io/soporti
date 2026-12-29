@@ -58,13 +58,15 @@ vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
 vi.mock('../pages/Flows/Flows.jsx', () => ({
-  default: ({ flowId, askId, view }) => (
-    <div data-testid="flows-page">
-      {flowId}
-      {askId}
-      {view}
-    </div>
-  ),
+  default: ({ flowId, askId, view }) => {
+    return (
+      <div data-testid="flows-page">
+        {flowId}
+        {askId}
+        {view}
+      </div>
+    )
+  },
 }))
 vi.mock('../pages/Wrapped/Wrapped.jsx', () => ({
   default: () => <div data-testid="wrapped-page" />,

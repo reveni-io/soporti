@@ -10,7 +10,7 @@ function isFromCustomer(comment) {
 }
 
 function findCustomerMessage(comments) {
-  return comments.findLast(isFromCustomer) ?? comments[0] ?? null
+  return comments.findLast(isFromCustomer) ?? comments.find(comment => comment.public) ?? null
 }
 
 async function readCustomerMessage(userId, ticket) {

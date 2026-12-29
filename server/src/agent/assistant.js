@@ -52,12 +52,17 @@ import { getCodeChangeSession } from '../code-changes/index.js'
 import { listUsableGuards } from '../guards/registry.js'
 import * as shopify from '../shopify/client.js'
 
-function resolveBotRole(bot, { unattended }) {
-  if (!bot) return { botId: null, memoryBotId: null, canManageRoutines: false }
+function resolveBotRole(bot, { unattended, readOnly }) {
+  if (!bot) return { botId: null, memoryBotId: null, canManageRoutines: false, canKeepMemories: false }
 
   const canManageRoutines = Boolean(bot.id) && !unattended
 
-  return { botId: canManageRoutines ? bot.id : null, memoryBotId: bot.id ?? null, canManageRoutines }
+  return {
+    botId: canManageRoutines ? bot.id : null,
+    memoryBotId: bot.id ?? null,
+    canManageRoutines,
+    canKeepMemories: !readOnly,
+  }
 }
 
 async function loadBotMemories(memoryBotId, userId) {
@@ -79,10 +84,10 @@ async function loadOtherBots(askBot, { userId, bot }) {
   }
 }
 
-function composeBotPrompt(bot, { canManageRoutines, memories, zone }) {
+function composeBotPrompt(bot, { canManageRoutines, canKeepMemories, memories, zone }) {
   if (!bot) return ''
 
-  return buildBotPrompt(bot, { canManageRoutines, memories, zone })
+  return buildBotPrompt(bot, { canManageRoutines, canKeepMemories, memories, zone })
 }
 
 function resolveCodeChanges(githubWrites, conversationId) {
@@ -105,6 +110,7 @@ export async function createAgent(
     onNestedToolResult = null,
     onNestedUsage = null,
     unattended = false,
+    readOnly = false,
     delegated = false,
     timezone = null,
     bot = null,
@@ -119,7 +125,7 @@ export async function createAgent(
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
   const policy = buildSourcePolicy(selectedSources)
-  const { botId, memoryBotId, canManageRoutines } = resolveBotRole(bot, { unattended })
+  const { botId, memoryBotId, canManageRoutines, canKeepMemories } = resolveBotRole(bot, { unattended, readOnly })
 
   const [
     shortcutConfigured,
@@ -182,7 +188,7 @@ export async function createAgent(
     loadBotMemories(memoryBotId, userId),
     loadOtherBots(askBot, { userId, bot }),
   ])
-  const botPrompt = composeBotPrompt(bot, { canManageRoutines, memories, zone })
+  const botPrompt = composeBotPrompt(bot, { canManageRoutines, canKeepMemories, memories, zone })
   const configured = {
     shortcutConfigured,
     sentryConfigured,
@@ -218,7 +224,7 @@ export async function createAgent(
     slackChannelId,
     hubspot: hubspotAccess,
     botId,
-    memoryBotId,
+    memoryBotId: canKeepMemories ? memoryBotId : null,
     onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
     otherBots,
     askBot,

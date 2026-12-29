@@ -9,9 +9,12 @@ import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
+const MAX_RUNNING_PER_FLOW = 3
+const RUN_SLOT_MS = 30 * 60_000
 
 const pollingFlows = new Set()
 const itemFailures = new Map()
+const runningByFlow = new Map()
 let intervalHandle = null
 
 function failureKey(flow, item) {
@@ -35,13 +38,43 @@ async function countFailure(flow, item) {
   return true
 }
 
+function hasRoom(flow) {
+  return (runningByFlow.get(flow.id) ?? 0) < MAX_RUNNING_PER_FLOW
+}
+
+function countRunning(flowId, change) {
+  const running = (runningByFlow.get(flowId) ?? 0) + change
+
+  if (running > 0) runningByFlow.set(flowId, running)
+  else runningByFlow.delete(flowId)
+}
+
+function slotFreed(finished) {
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, RUN_SLOT_MS)
+
+    timer.unref()
+    finished.finally(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+function trackRun(flow, finished) {
+  countRunning(flow.id, 1)
+  slotFreed(finished).then(() => countRunning(flow.id, -1))
+}
+
 async function startItem(flow, source, item) {
   if (!(await claimFlowItem(flow.id, item.key))) return true
 
   try {
     const trigger = await source.readItem(flow.userId, item)
 
-    await startFlowRun(flow, { userId: flow.userId, trigger })
+    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
+
+    trackRun(flow, finished)
     itemFailures.delete(failureKey(flow, item))
 
     return true
@@ -53,6 +86,8 @@ async function startItem(flow, source, item) {
 }
 
 async function runItem(flow, source, item) {
+  if (!hasRoom(flow)) return false
+
   try {
     return await startItem(flow, source, item)
   } catch (err) {
@@ -134,6 +169,7 @@ export async function startFlowPoller() {
 
 export function _resetFlowPollerForTests() {
   itemFailures.clear()
+  runningByFlow.clear()
 }
 
 export function stopFlowPoller() {

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useFlowSave } from './useFlowSave.js'
 
+const SAVE_DELAY_MS = 700
 const GRAPH = { blocks: [], lines: [] }
 
 function respond(body, status = 200) {
@@ -30,7 +31,7 @@ describe('useFlowSave', () => {
     expect(result.current).toMatchObject({ isSaving: false, error: null })
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
     expect(result.current.isSaving).toBe(true)
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({
@@ -51,7 +52,7 @@ describe('useFlowSave', () => {
 
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
     rerender(FIRST.initialProps)
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(result.current.isSaving).toBe(false)
     expect(global.fetch).not.toHaveBeenCalled()
@@ -70,9 +71,9 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: 'Second', graph: GRAPH } })
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     rerender(FIRST.initialProps)
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     expect(global.fetch).toHaveBeenCalledTimes(1)
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
     await act(() => vi.advanceTimersByTimeAsync(0))
@@ -93,12 +94,12 @@ describe('useFlowSave', () => {
     const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), FIRST)
 
     rerender({ draft: { name: 'Second', graph: GRAPH } })
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     rerender({ draft: { name: 'Third', graph: GRAPH } })
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
 
     expect(result.current.isSaving).toBe(true)
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     expect(result.current.isSaving).toBe(false)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Third'])
   })
@@ -129,11 +130,11 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: '', graph: GRAPH } })
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     expect(result.current.error).toBe('The flow needs a name of up to 80 characters.')
 
     rerender({ draft: { name: 'T', graph: GRAPH } })
-    await act(() => vi.advanceTimersByTimeAsync(700))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
 

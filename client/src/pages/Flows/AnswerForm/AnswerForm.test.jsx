@@ -44,10 +44,13 @@ describe('AnswerForm', () => {
     render(<AnswerForm ask={QUESTION} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Yes')
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
+
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
 
     global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
+
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 })

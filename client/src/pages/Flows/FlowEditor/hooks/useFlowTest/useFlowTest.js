@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { getFlowTest, isUnauthorized, stopFlowTest, testFlow } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { LIVE_RUN_STATUSES } from '../../../block-catalog.js'
-import { describeTestStep, lastStepOf } from '../../flow-test.js'
+import { describeTestStep, lastStepOf, markTest } from '../../flow-test.js'
 
 const POLL_MS = 1500
 
@@ -77,5 +77,14 @@ export function useFlowTest({ token, flowId, onLogout }) {
     }
   }
 
-  return { test: data, error: actionError ?? error, isBusy, start, stop, markAnswered, forBlock }
+  return {
+    test: data,
+    marks: markTest(data),
+    error: actionError ?? error,
+    isBusy,
+    start,
+    stop,
+    markAnswered,
+    forBlock,
+  }
 }

@@ -24,8 +24,14 @@ export async function createFlowRun(flowId, { status, trigger, isTest = false })
   return row
 }
 
-export async function finishFlowRun(id, { status, steps, error }) {
-  await getDb().update(flowRuns).set({ status, steps, error, finishedAt: new Date() }).where(eq(flowRuns.id, id))
+function endValues({ status, steps, error }) {
+  const ended = { status, error, finishedAt: new Date() }
+
+  return steps === undefined ? ended : { ...ended, steps }
+}
+
+export async function finishFlowRun(id, end) {
+  await getDb().update(flowRuns).set(endValues(end)).where(eq(flowRuns.id, id))
 }
 
 function toLastRun({ steps, ...run }) {

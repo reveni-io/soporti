@@ -70,9 +70,12 @@ describe('AdminFlowTemplates', () => {
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
     expect(screen.getByText('Stop sharing “Legal replies”?')).toBeInTheDocument()
+
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
     await waitFor(() => expect(callsTo('GET', '/api/flows/templates')).toHaveLength(2))
+
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))

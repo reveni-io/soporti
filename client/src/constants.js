@@ -68,6 +68,11 @@ export const SCHEDULE_WEEKLY = 'weekly'
 export const SCHEDULE_MONTHLY = 'monthly'
 export const SCHEDULE_WEEKDAYS = 'weekdays'
 export const SCHEDULE_ONCE = 'once'
+export const FLOW_TIME_TEN_MINUTES = 'ten_minutes'
+export const FLOW_TIME_HOUR = 'hour'
+export const FLOW_TIME_DAY = 'day'
+export const FLOW_TIME_WEEK = 'week'
+export const FLOW_TIME_NONE = 'none'
 
 export const SCHEDULE_FREQUENCY_OPTIONS = [
   { value: SCHEDULE_HOURLY, label: 'Hourly' },

@@ -25,13 +25,14 @@ function applyStep(outputs, { step, blocks }) {
 
 export function findGoOnStart(graph, run) {
   const steps = run.steps ?? []
-  const failed = steps.at(-1)
+  const failed = run.status === FLOW_RUN_FAILED ? steps.findLast(step => step.error) : null
+  const exists = blockId => graph.blocks.some(block => block.id === blockId)
 
-  if (run.status !== FLOW_RUN_FAILED || !failed?.error) return null
-  if (!graph.blocks.some(block => block.id === failed.blockId)) return null
+  if (!failed || !exists(failed.blockId)) return null
 
-  const earlier = steps.slice(0, -1)
+  const earlier = steps.filter(step => step !== failed)
   const outputs = earlier.reduce((given, step) => applyStep(given, { step, blocks: graph.blocks }), {})
+  const blockIds = [failed.blockId, ...(failed.pending ?? []).filter(exists)]
 
-  return { blockId: failed.blockId, steps: earlier, outputs }
+  return { blockIds, steps: earlier, outputs }
 }

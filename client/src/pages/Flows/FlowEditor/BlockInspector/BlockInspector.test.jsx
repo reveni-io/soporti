@@ -30,6 +30,7 @@ describe('BlockInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
 
     expect(screen.getByText('Chooses which line the flow follows.')).toBeInTheDocument()
+    expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Holds?' })
     expect(onChange).toHaveBeenNthCalledWith(2, { ...HOLDS, values: { field: '@draft.reply' } })
   })
@@ -124,6 +125,7 @@ describe('BlockInspector', () => {
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)

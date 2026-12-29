@@ -46,6 +46,7 @@ describe('runUnattended', () => {
       onNestedUsage: expect.any(Function),
       guardCases: null,
       unattended: true,
+      readOnly: false,
       timezone: 'Europe/Madrid',
       bot: { name: 'Ticket triager', description: 'Triage tickets.' },
       channel: 'bots',
@@ -92,6 +93,8 @@ describe('runUnattended', () => {
 
     const { result } = await runUnattended({ ...TASK, readOnlyOutputType: schema })
 
+    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'tech', expect.objectContaining({ readOnly: true }))
+    expect(clone).toHaveBeenCalledTimes(1)
     expect(clone).toHaveBeenCalledWith({ tools: [{ name: 'zendesk_get_ticket' }], outputType: schema })
     expect(run.mock.calls[0][0]).toBe(readOnly)
     expect(result.finalOutput).toEqual({ tickets: [] })

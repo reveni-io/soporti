@@ -1281,6 +1281,19 @@ describe('buildBotPrompt', () => {
     expect(prompt).toContain("Answer in the language of the user's latest message")
   })
 
+  it('lets a bot read its memories without telling it to save or forget one when it cannot write', () => {
+    const memories = [{ id: 12, content: 'Warned about CHK-123', createdAt: new Date('2026-12-10T14:00:00Z') }]
+
+    const prompt = buildBotPrompt(BOT, { memories, canKeepMemories: false, zone: 'UTC' })
+
+    expect(prompt).toContain('## Your memory')
+    expect(prompt).toContain('cannot save or forget one')
+    expect(prompt).toContain('- [#12 · 2026-12-10 14:00] Warned about CHK-123')
+    expect(prompt).not.toContain('save_memory')
+    expect(prompt).not.toContain('forget_memory')
+    expect(buildBotPrompt(BOT, { memories, zone: 'UTC' })).toContain('save_memory')
+  })
+
   it('leaves the routines out unless the bot can manage them', () => {
     expect(buildBotPrompt(BOT)).not.toContain('## Routines')
     expect(buildBotPrompt(BOT, { canManageRoutines: false })).not.toContain('create_routine')

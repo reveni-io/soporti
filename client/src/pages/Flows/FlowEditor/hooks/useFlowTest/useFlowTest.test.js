@@ -59,7 +59,10 @@ describe('useFlowTest', () => {
     const agent = { id: 'b', type: 'agent', values: {} }
 
     expect(result.current.forBlock(null)).toMatchObject({ ask: null, note: null })
+    expect(result.current.marks).toBeNull()
     await act(() => result.current.start(SAMPLE))
+
+    expect(result.current.marks.blocks).toEqual({ n: 'done' })
 
     expect(result.current.forBlock(note)).toEqual({
       ask: null,
@@ -99,5 +102,6 @@ describe('useFlowTest', () => {
     mockApi({ 'POST /api/flows/3/tests': respond({}, 401) })
     await act(() => result.current.start(SAMPLE))
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 })

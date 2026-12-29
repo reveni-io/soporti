@@ -11,12 +11,14 @@ const ANSWERED = {
   no: 'You said no. The flow goes on through No.',
   text: 'The flow goes on with your answer.',
   late: 'Nobody answered in time.',
+  closed: 'The run ended before anyone answered.',
   again: 'Back with the agent. It writes another draft with your note, and you get a new notice.',
   stop: 'You stopped the run here. Nothing was written, and the run stays in Runs.',
 }
 
 function describeAnswer(answer) {
   if (answer.late) return ANSWERED.late
+  if (answer.closed) return ANSWERED.closed
   if (answer.stop) return ANSWERED.stop
 
   return ANSWERED[answer.port] ?? ANSWERED.text

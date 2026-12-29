@@ -32,6 +32,7 @@ describe('useFlowAsks', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toMatch(/\/api\/flow-asks$/)
     expect(result.current.asks).toEqual([{ id: 6 }])
   })
 })

@@ -4,9 +4,9 @@ import { goOnFlowRun, isUnauthorized } from '../../../../../services/services.js
 const FAILED_STATUS = 'failed'
 
 function findFailedStep(run) {
-  const last = run.status === FAILED_STATUS ? run.steps?.at(-1) : null
+  if (run.status !== FAILED_STATUS) return null
 
-  return last?.error ? last : null
+  return run.steps?.findLast(step => step.error) ?? null
 }
 
 export function useGoOn({ flow, run, token, onLogout, onStarted }) {

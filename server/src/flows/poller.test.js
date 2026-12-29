@@ -113,6 +113,51 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
   })
 
+  it('starts at most three runs of a flow at once and checks the rest again from the same time', async () => {
+    let endRuns
+    const runsEnd = new Promise(resolve => {
+      endRuns = resolve
+    })
+    const items = ['1', '2', '3', '4', '5'].map(ref => ({ key: `ticket:${ref}`, ref }))
+    findItems.mockResolvedValue({ items, checkedUntil: null })
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: runsEnd })
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(3)
+    expect(startFlowRun.mock.calls.map(([, { trigger }]) => trigger.id)).toEqual(['1', '2', '3'])
+    expect(claimFlowItem).toHaveBeenCalledTimes(3)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+
+    endRuns()
+    await runsEnd
+    claimFlowItem.mockImplementation(async (_flowId, key) => ['ticket:4', 'ticket:5'].includes(key))
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(5)
+    expect(startFlowRun.mock.calls.slice(3).map(([, { trigger }]) => trigger.id)).toEqual(['4', '5'])
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(2)
+    expect(setFlowCheckedAt.mock.calls[1][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+  })
+
+  it('frees the place of a run that has not ended after half an hour, so a stuck run does not hold the flow', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const items = ['1', '2', '3', '4'].map(ref => ({ key: `ticket:${ref}`, ref }))
+    findItems.mockResolvedValue({ items, checkedUntil: null })
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
+
+    await runFlowPollOnce()
+    expect(startFlowRun).toHaveBeenCalledTimes(3)
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    claimFlowItem.mockImplementation(async (_flowId, key) => key === 'ticket:4')
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(4)
+    expect(startFlowRun.mock.calls[3][1].trigger.id).toBe('4')
+    vi.useRealTimers()
+  })
+
   it('skips a ticket that keeps failing after three tries, so the check time moves on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     readItem.mockImplementation(async (_userId, item) => {

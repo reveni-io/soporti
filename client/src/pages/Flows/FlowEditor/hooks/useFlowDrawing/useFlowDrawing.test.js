@@ -12,11 +12,30 @@ describe('useFlowDrawing', () => {
     act(() => result.current.setPalette({ from: 'a', port: 'out' }))
     act(() => result.current.add('slack_message'))
 
+    expect(result.current.startType).toBe('zendesk_tickets')
     const [, added] = result.current.graph.blocks
     expect(added.type).toBe('slack_message')
     expect(result.current.selected).toEqual(added)
     expect(result.current.graph.lines).toEqual([{ from: 'a', port: 'out', to: added.id, max: null }])
     expect(result.current.palette).toBeNull()
+  })
+
+  it('drops the way out after the tries when the line that goes back is deleted on the canvas', () => {
+    const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'no', to: 'b', max: 2 },
+      { from: 'c', port: 'spent', to: 'd', max: null },
+    ]
+    const slack = { ...SLACK, id: 'd' }
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK, check, slack], lines }))
+    const back = result.current.edges.find(edge => edge.data.line.max)
+
+    act(() => result.current.changeEdges([{ type: 'remove', id: back.id }]))
+
+    expect(result.current.graph.lines).toEqual(lines.slice(0, 2))
+    expect(result.current.canUndo).toBe(true)
   })
 
   it('changes, links and removes blocks, and undoes the last change', () => {

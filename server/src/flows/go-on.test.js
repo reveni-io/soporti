@@ -20,13 +20,23 @@ const STEPS = [
 describe('findGoOnStart', () => {
   it('starts at the block that failed with what the blocks before it gave, edits included', () => {
     expect(findGoOnStart(GRAPH, { status: 'failed', steps: STEPS })).toEqual({
-      blockId: 's',
+      blockIds: ['s'],
       steps: STEPS.slice(0, -1),
       outputs: {
         ticket: { id: '7' },
         draft: { reply: 'Hello there', tone: 'warm' },
         yes: { text: 'Hello there' },
       },
+    })
+  })
+
+  it('also starts the blocks the failure left to run that are still in the flow, wherever its step was saved', () => {
+    const steps = [STEPS[0], { blockId: 's', error: 'not_in_channel', pending: ['q', 'gone'] }, STEPS[1]]
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps })).toEqual({
+      blockIds: ['s', 'q'],
+      steps: [STEPS[0], STEPS[1]],
+      outputs: { ticket: { id: '7' }, draft: { reply: 'Hi', tone: 'warm' } },
     })
   })
 

@@ -36,9 +36,9 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   pendingRef.current = serialized
 
   const flush = useCallback(() => {
-    const write = queueRef.current.then(() =>
-      writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, writtenRef })
-    )
+    const write = queueRef.current.then(() => {
+      return writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, writtenRef })
+    })
 
     queueRef.current = write.catch(() => null)
     return write

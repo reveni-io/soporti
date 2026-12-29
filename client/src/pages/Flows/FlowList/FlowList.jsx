@@ -1,52 +1,23 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
-import { createFlow, getFlowTemplates, isUnauthorized } from '../../../services/services.js'
-import { useAuthedResource } from '../../../hooks/useAuthedResource/useAuthedResource.js'
 import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { describeStart, flowPath } from '../block-catalog.js'
 import { useFlows } from '../hooks/useFlows/useFlows.js'
-import { FLOW_TEMPLATES } from './flow-templates.js'
 import { describeLastRun } from './last-run.js'
+import { useFlowCreate } from './hooks/useFlowCreate/useFlowCreate.js'
+import { useFlowTemplates } from './hooks/useFlowTemplates/useFlowTemplates.js'
 import ImportFlow from './ImportFlow/ImportFlow.jsx'
 import WaitingAsks from './WaitingAsks/WaitingAsks.jsx'
 import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
 const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
-const NO_TEMPLATES = []
-
-function toCard(template) {
-  return {
-    key: template.id,
-    name: template.name,
-    about: template.about,
-    uses: `${template.graph.blocks.length} blocks · Shared in Soporti`,
-    build: () => template.graph,
-  }
-}
-
 export default function FlowList({ token, onLogout }) {
-  const navigate = useNavigate()
   const { flows, loading, error } = useFlows(token, onLogout)
   const { asks, error: asksError } = useFlowAsks(token, onLogout)
-  const [createError, setCreateError] = useState(null)
-  const shared = useAuthedResource(getFlowTemplates, { key: 'templates', token, initialValue: NO_TEMPLATES })
-  const templates = [...shared.map(toCard), ...FLOW_TEMPLATES]
-
-  async function handleCreate(draft) {
-    try {
-      const { flow } = await createFlow(token, draft)
-      navigate(flowPath(flow.id))
-    } catch (err) {
-      if (isUnauthorized(err)) {
-        onLogout?.()
-        return
-      }
-      setCreateError(err.message)
-    }
-  }
+  const creator = useFlowCreate({ token, onLogout })
+  const { templates } = useFlowTemplates(token)
 
   return (
     <div className="flow-list">
@@ -63,15 +34,15 @@ export default function FlowList({ token, onLogout }) {
           </p>
         </div>
         <div className="flow-list__actions">
-          <ImportFlow onImport={handleCreate} />
-          <button type="button" className="btn btn--primary" onClick={() => handleCreate(NEW_FLOW)}>
+          <ImportFlow onImport={creator.create} />
+          <button type="button" className="btn btn--primary" onClick={() => creator.create(NEW_FLOW)}>
             New flow
           </button>
         </div>
       </header>
 
       <main className="flow-list__body">
-        {createError && <p className="alert alert--error">{createError}</p>}
+        {creator.error && <p className="alert alert--error">{creator.error}</p>}
         <WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />
         <FlowTable flows={flows} loading={loading} error={error} />
         <section aria-label="Start from one that works">
@@ -82,7 +53,7 @@ export default function FlowList({ token, onLogout }) {
                 <button
                   type="button"
                   className="card flow-list__template"
-                  onClick={() => handleCreate({ name: template.name, graph: template.build() })}
+                  onClick={() => creator.create({ name: template.name, graph: template.build() })}
                 >
                   <b>{template.name}</b>
                   <span className="flow-list__meta">{template.about}</span>

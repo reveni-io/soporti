@@ -69,7 +69,7 @@ export default function FlowsSection() {
         </div>
 
         <div className="lp-flows__visual lp-rise" style={staggerStyle(2)} aria-hidden="true">
-          <PreviewWindow title="Flows · Urgent tickets to Slack" badge="On">
+          <PreviewWindow title="Urgent tickets to Slack" badge="On">
             <ol className="lp-flows__blocks">
               {BLOCKS.map(block => (
                 <li key={block.title} className="lp-flows__block">

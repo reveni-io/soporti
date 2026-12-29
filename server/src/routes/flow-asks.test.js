@@ -249,6 +249,33 @@ describe('flow asks routes', () => {
       expect(continueFlowRun).not.toHaveBeenCalled()
     })
 
+    it('returns 409 and says it already has an answer when it is answered again after the deadline', async () => {
+      const expiresAt = new Date(Date.now() - 1000)
+      getFlowAsk.mockResolvedValue({
+        ...QUESTION,
+        ...STORED,
+        expiresAt,
+        answeredAt: new Date(expiresAt.getTime() - 60_000),
+      })
+      answerFlowAsk.mockResolvedValue(null)
+
+      const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'This question already has an answer.' })
+    })
+
+    it('returns 409 and says the run ended when it ended before anyone answered', async () => {
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, answeredAt: new Date(), answer: { closed: true } })
+      answerFlowAsk.mockResolvedValue(null)
+
+      const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'The run ended before anyone answered, so your answer no longer counts.' })
+      expect(continueFlowRun).not.toHaveBeenCalled()
+    })
+
     it('returns 409 and says the time ran out when the answer comes after the deadline', async () => {
       getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, expiresAt: new Date(Date.now() - 1000) })
       answerFlowAsk.mockResolvedValue(null)

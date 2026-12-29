@@ -1,6 +1,6 @@
 import { Router } from 'express'
-import { answerFlowAsk, getFlowAsk, isFlowAskLate, listOpenFlowAsks } from '../db/flow-asks.js'
-import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_ASK_TOO_LATE, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
+import { answerFlowAsk, findAnswerRefusal, getFlowAsk, listOpenFlowAsks } from '../db/flow-asks.js'
+import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueFlowRun } from '../flows/run.js'
@@ -123,7 +123,7 @@ router.post('/:id/answer', refuseWhileImpersonating, async (req, res) => {
 
     const answered = await answerFlowAsk(ask.id, req.user.id, value)
 
-    if (!answered) return res.status(409).json({ error: isFlowAskLate(ask) ? FLOW_ASK_TOO_LATE : ALREADY_ANSWERED })
+    if (!answered) return res.status(409).json({ error: findAnswerRefusal(ask) ?? ALREADY_ANSWERED })
 
     goOn(ask.runId)
     res.json({ ask: toAskView({ ...ask, ...answered }, req.user.id) })

@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import FlowHeader from '../FlowHeader/FlowHeader.jsx'
 import { useFlow } from '../hooks/useFlow/useFlow.js'
 import { useSourceNames } from '../hooks/useSourceNames/useSourceNames.js'
 import { useFlowRuns } from './hooks/useFlowRuns/useFlowRuns.js'
+import { useRunSelection } from './hooks/useRunSelection/useRunSelection.js'
 import GoOn from './GoOn/GoOn.jsx'
 import RunNow from './RunNow/RunNow.jsx'
 import RunDiagram from './RunDiagram/RunDiagram.jsx'
@@ -23,61 +23,52 @@ export default function FlowRuns({ flowId, token, onLogout }) {
   const { flow, loading, error } = useFlow(token, flowId, onLogout)
   const { runs, error: runsError, reload } = useFlowRuns(token, flowId, onLogout)
   const { nameOf } = useSourceNames(token, onLogout)
-  const [pickedRunId, setPickedRunId] = useState(null)
-  const [pickedStep, setPickedStep] = useState(0)
+  const selection = useRunSelection({ runs, reload })
+  const { run } = selection
 
   if (loading) return <p className="flow-runs__muted">Loading...</p>
   if (error) return <p className="alert alert--error flow-runs__muted">{error}</p>
-
-  const run = runs.find(other => other.id === pickedRunId) ?? runs[0] ?? null
-
-  function handlePickRun(id) {
-    setPickedRunId(id)
-    setPickedStep(0)
-  }
-
-  async function handleStarted(started) {
-    await reload()
-    handlePickRun(started.id)
-  }
 
   return (
     <div className="flow-runs">
       <FlowHeader flowId={flow.id} current="runs" token={token} onLogout={onLogout}>
         <h1 className="flow-runs__name">{flow.name}</h1>
         <span className="flow-runs__muted">{describeRunning(flow)}</span>
-        <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={handleStarted} />
+        <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.takeStarted} />
       </FlowHeader>
       {runsError && <p className="alert alert--error flow-runs__notice">{runsError}</p>}
       <RunBody
         runs={runs}
         run={run}
+        step={selection.step}
         graph={flow.graph}
-        stepIndex={pickedStep}
         nameOf={nameOf}
-        onPickRun={handlePickRun}
-        onPickStep={setPickedStep}
+        onPickRun={selection.pickRun}
+        onPickStep={selection.pickStep}
+        onPickBlock={selection.pickBlock}
       >
-        {run && <GoOn key={run.id} flow={flow} run={run} token={token} onLogout={onLogout} onStarted={handleStarted} />}
+        {run && (
+          <GoOn
+            key={run.id}
+            flow={flow}
+            run={run}
+            token={token}
+            onLogout={onLogout}
+            onStarted={selection.takeStarted}
+          />
+        )}
       </RunBody>
     </div>
   )
 }
 
-function RunBody({ runs, run, graph, stepIndex, nameOf, onPickRun, onPickStep, children }) {
+function RunBody({ runs, run, step, graph, nameOf, onPickRun, onPickStep, onPickBlock, children }) {
   if (!run) return <p className="flow-runs__muted">No runs yet. Run it now, or turn it on and it runs on its own.</p>
 
   const { blocks } = graph
   const steps = run.steps ?? []
-  const step = steps[Math.min(stepIndex, steps.length - 1)]
   const status = runStatus(run)
   const notReached = describeNotReached(run, blocks)
-
-  function handlePickBlock(blockId) {
-    const index = steps.findLastIndex(other => other.blockId === blockId)
-
-    if (index >= 0) onPickStep(index)
-  }
 
   return (
     <div className="flow-runs__body">
@@ -102,7 +93,7 @@ function RunBody({ runs, run, graph, stepIndex, nameOf, onPickRun, onPickStep, c
         <h2 className="flow-runs__title">{runTitle(run)}</h2>
         <p className={`flow-runs__state flow-runs__state--${status.tone}`}>{status.label}</p>
         {children}
-        <RunDiagram graph={graph} marks={markRun(run)} onPickBlock={handlePickBlock} />
+        <RunDiagram graph={graph} marks={markRun(run)} onPickBlock={onPickBlock} />
         {steps.length === 0 && <p className="flow-runs__muted">No block has finished yet.</p>}
         {steps.map((ran, index) => {
           const shown = describeStep(ran, blocks)

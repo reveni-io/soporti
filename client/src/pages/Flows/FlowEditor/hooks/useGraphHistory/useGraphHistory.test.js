@@ -7,17 +7,13 @@ const START = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', 
 const AGENT = { id: 'b2', type: 'agent', title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
 const LINE = { from: 'b1', port: 'out', to: 'b2', max: null }
 
-function setup(initial) {
-  const setNodes = vi.fn()
-  const setEdges = vi.fn()
-  const hook = renderHook(props => useGraphHistory({ ...props, setNodes, setEdges }), { initialProps: initial })
-
-  return { ...hook, setNodes, setEdges }
-}
-
 describe('useGraphHistory', () => {
   it('puts the drawing back as it was before the last change', () => {
-    const { result, rerender, setNodes, setEdges } = setup({ nodes: [toNode(START)], edges: [] })
+    const setNodes = vi.fn()
+    const setEdges = vi.fn()
+    const { result, rerender } = renderHook(props => useGraphHistory({ ...props, setNodes, setEdges }), {
+      initialProps: { nodes: [toNode(START)], edges: [] },
+    })
 
     expect(result.current.canUndo).toBe(false)
     act(() => result.current.remember())
@@ -39,12 +35,16 @@ describe('useGraphHistory', () => {
   })
 
   it('takes several changes of the same kind in a row as one', () => {
-    const { result } = setup({ nodes: [toNode(START)], edges: [] })
+    const setNodes = vi.fn()
+    const { result } = renderHook(() => {
+      return useGraphHistory({ nodes: [toNode(START)], edges: [], setNodes, setEdges: vi.fn() })
+    })
 
     act(() => result.current.remember('change:b1'))
     act(() => result.current.remember('change:b1'))
     act(() => result.current.undo())
 
     expect(result.current.canUndo).toBe(false)
+    expect(setNodes).toHaveBeenCalledTimes(1)
   })
 })

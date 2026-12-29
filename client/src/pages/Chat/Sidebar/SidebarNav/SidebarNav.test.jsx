@@ -152,6 +152,7 @@ describe('SidebarNav', () => {
         <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(screen.queryByLabelText(/waiting for you/)).toBeNull()
   })
 })

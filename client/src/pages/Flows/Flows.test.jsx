@@ -23,14 +23,16 @@ describe('Flows', () => {
         <Flows flowId={null} />
       </MemoryRouter>
     )
-    expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
-    unmount()
 
+    expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
+
+    unmount()
     render(
       <MemoryRouter>
         <Flows flowId={3} />
       </MemoryRouter>
     )
+
     expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Triage')
   })
 

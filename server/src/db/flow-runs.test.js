@@ -81,6 +81,16 @@ describe('finishFlowRun', () => {
 
     expect(calls[0].steps.set).toEqual({ status: 'done', steps: [], error: null, finishedAt: expect.any(Date) })
   })
+
+  it('keeps the steps already stored when the end brings none', async () => {
+    await finishFlowRun(11, { status: 'failed', error: 'Recursion limit reached' })
+
+    expect(calls[0].steps.set).toEqual({
+      status: 'failed',
+      error: 'Recursion limit reached',
+      finishedAt: expect.any(Date),
+    })
+  })
 })
 
 describe('listFlowRuns', () => {

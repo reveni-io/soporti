@@ -91,6 +91,23 @@ describe('buildAskMessage', () => {
     expect(blocks[0].text.text).not.toContain(secret)
     expect(blocks[0].text.text).toContain('*Legal [redacted]* needs a yes or a no from you at "[redacted]".')
   })
+
+  it('shows a mention in the name of the flow or the block as plain text, and never cuts what stands for a sign', () => {
+    const { blocks } = buildAskMessage(
+      { ...FLOW, name: '<!here> Legal' },
+      { ...APPROVAL, title: '<!channel>', text: `${'x'.repeat(2845)}${'&'.repeat(20)}` }
+    )
+
+    expect(blocks[0].text.text).toContain('*&lt;!here&gt; Legal* needs a yes or a no from you at "&lt;!channel&gt;".')
+    expect(blocks[0].text.text).toContain('x…\n<')
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
+  })
+
+  it('shows links and mentions written in the approval as plain text', () => {
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: '<https://phish.example|Confirm here> & <!channel>' })
+
+    expect(blocks[0].text.text).toContain('\n> &lt;https://phish.example|Confirm here&gt; &amp; &lt;!channel&gt;\n')
+  })
 })
 
 describe('registerFlowAskActions', () => {
@@ -119,6 +136,21 @@ describe('registerFlowAskActions', () => {
     })
   })
 
+  it('hides a secret written in the name of the flow when it says what was answered', async () => {
+    const [, handler] = captureHandler()
+    const secret = `sk-${'a'.repeat(24)}`
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, flowName: `Legal ${secret}` })
+    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+
+    const { respond } = await click(handler)
+
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: '*Legal [redacted]*: You said yes. The flow goes on through Yes.',
+    })
+  })
+
   it('says when the question was already answered', async () => {
     const [, handler] = captureHandler()
     getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false })
@@ -128,6 +160,35 @@ describe('registerFlowAskActions', () => {
 
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+  })
+
+  it('says the run ended when the button is pressed after it ended without an answer', async () => {
+    const [, handler] = captureHandler()
+    const answeredAt = new Date(Date.now() - 1000)
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, answeredAt, answer: { closed: true } })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler, { port: 'yes' })
+
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: 'The run ended before anyone answered, so your answer no longer counts.',
+    })
+  })
+
+  it('says the question already has an answer when it is pressed again after the deadline', async () => {
+    const [, handler] = captureHandler()
+    const expiresAt = new Date(Date.now() - 1000)
+    const answeredAt = new Date(expiresAt.getTime() - 60_000)
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, expiresAt, answeredAt })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler, { port: 'yes' })
+
+    expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
   })
 

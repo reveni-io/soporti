@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { useEdgesState, useNodesState } from '@xyflow/react'
+import { applyEdgeChanges, useEdgesState, useNodesState } from '@xyflow/react'
 import { connectLine, createBlock, dropLooseSpent, toEdge, toGraph, toNode, withTries } from '../../flow-graph.js'
+import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
 
 export function useFlowDrawing(initialGraph) {
   const [palette, setPalette] = useState(null)
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.blocks.map(toNode))
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialGraph.lines.map(toEdge))
+  const [edges, setEdges] = useEdgesState(initialGraph.lines.map(toEdge))
   const graph = toGraph(nodes, edges)
   const selected = nodes.find(node => node.selected)?.data.block ?? null
   const history = useGraphHistory({ nodes, edges, setNodes, setEdges })
@@ -70,13 +71,14 @@ export function useFlowDrawing(initialGraph) {
   function changeEdges(changes) {
     if (changes.some(change => change.type === 'remove')) history.remember()
 
-    onEdgesChange(changes)
+    setEdges(current => dropLooseSpent(applyEdgeChanges(changes, current)))
   }
 
   return {
     nodes,
     edges,
     graph,
+    startType: startTypeOf(graph),
     selected,
     palette,
     setPalette,

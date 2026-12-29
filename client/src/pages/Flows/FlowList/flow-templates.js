@@ -1,3 +1,5 @@
+import { SCHEDULE_WEEKDAYS } from '../../../constants.js'
+import { SPENT_PORT } from '../block-catalog.js'
 import { initialValues } from '../FlowEditor/block-fields.js'
 
 const COLUMN_WIDTH = 280
@@ -140,7 +142,7 @@ function writeThenAttack() {
       line('b3', 'out', 'b4'),
       line('b4', 'yes', 'b5'),
       line('b4', 'no', 'b2', 2),
-      line('b4', 'spent', 'b6'),
+      line('b4', SPENT_PORT, 'b6'),
     ],
   }
 }
@@ -153,7 +155,7 @@ function twoLooks() {
         title: 'Every weekday',
         ref: 'morning',
         column: 0,
-        values: { repeats: 'weekdays', at: '09:00' },
+        values: { repeats: SCHEDULE_WEEKDAYS, at: '09:00' },
       }),
       place('agent', {
         id: 'b2',
@@ -350,38 +352,38 @@ export const FLOW_TEMPLATES = [
   {
     name: 'Triage and tell the team',
     about: 'New tickets go through an agent. The urgent ones reach Slack and the rest get a note.',
-    uses: '5 blocks · Zendesk, Slack',
+    uses: 'Zendesk and Slack',
     build: triageAndTell,
   },
   {
     name: 'Write it, then attack it',
     about: 'One agent writes the reply and another tries to prove it wrong. If they never agree, it tells the team.',
-    uses: '6 blocks · Zendesk, Slack, two agents',
+    uses: 'Zendesk, Slack and two agents',
     build: writeThenAttack,
   },
   {
     name: 'Two looks, one message',
     about: 'Every weekday two agents look at different things at the same time and a third one joins what they found.',
-    uses: '5 blocks · a schedule, Slack, three agents',
+    uses: 'A schedule, Slack and three agents',
     build: twoLooks,
   },
   {
     name: 'Two drafts, keep the best',
     about:
       'Two agents answer the same ticket, each in its own way. A third one keeps the best of both and you say yes.',
-    uses: '6 blocks · Zendesk, three agents',
+    uses: 'Zendesk and three agents',
     build: keepTheBest,
   },
   {
     name: 'Look it up, or ask me',
     about: 'The agent answers with your docs. If they do not say, it asks you and goes on with your answer.',
-    uses: '6 blocks · Zendesk, a question',
+    uses: 'Zendesk and a question for you',
     build: lookItUp,
   },
   {
     name: 'Legal reply, checked',
     about: 'An agent answers a legal email, a guard sends it back until it passes, and you say yes before it goes.',
-    uses: '5 blocks · Gmail, a guard, a yes',
+    uses: 'Gmail, a guard and your yes',
     build: legalReply,
   },
 ]

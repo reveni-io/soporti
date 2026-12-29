@@ -6,7 +6,7 @@ import {
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
 } from '../constants.js'
-import { createFlowAsks, takeFlowAnswers } from '../db/flow-asks.js'
+import { closeFlowAsks, createFlowAsks, takeFlowAnswers } from '../db/flow-asks.js'
 import {
   claimAnsweredFlowRun,
   createFlowRun,
@@ -71,6 +71,7 @@ async function forgetRunState(runId) {
 
 async function endRun(flow, run, { status, steps, error }) {
   await finishFlowRun(run.id, { status, steps, error })
+  await closeFlowAsks(run.id)
   await forgetRunState(run.id)
 
   if (status !== FLOW_RUN_DONE && !run.isTest) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
@@ -86,7 +87,7 @@ async function runGraph(flow, run, { answers, start }) {
   const threadId = threadOf(run.id)
   const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
 
-  if (asks.length > 0) return waitForAnswers(flow, run, { steps, asks })
+  if (asks.length > 0 && !ending) return waitForAnswers(flow, run, { steps, asks })
 
   const error = ending ? ending.reason.slice(0, ERROR_MAX_LENGTH) : null
 
@@ -98,7 +99,7 @@ async function advanceRun(flow, run, { answers, start } = {}) {
     await runGraph(flow, run, { answers, start })
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id}:`, err)
-    await endRun(flow, run, { status: FLOW_RUN_FAILED, steps: null, error: err.message.slice(0, ERROR_MAX_LENGTH) })
+    await endRun(flow, run, { status: FLOW_RUN_FAILED, error: err.message.slice(0, ERROR_MAX_LENGTH) })
   }
 }
 

@@ -40,6 +40,7 @@ export const FLOW_ASKS_PATH = '/flows/asks'
 export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
 export const FLOW_ASK_TOO_LATE = 'Its time ran out, so your answer no longer counts.'
+export const FLOW_ASK_CLOSED = 'The run ended before anyone answered, so your answer no longer counts.'
 export const FLOW_WHOLE_REFERENCE_RE = /^@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})$/
 export const MAX_SCHEDULES_PER_USER = 20
 export const MAX_SCHEDULE_SHARES = 100

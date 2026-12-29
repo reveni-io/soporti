@@ -161,6 +161,19 @@ describe('FlowAsk', () => {
     expect(screen.queryByRole('region', { name: 'What started it' })).toBeNull()
   })
 
+  it('says when the run ended before anyone answered', async () => {
+    mockApi({ ...QUESTION, answer: { closed: true } })
+
+    render(
+      <MemoryRouter>
+        <FlowAsk askId={6} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The run ended before anyone answered.')
+    expect(screen.queryByRole('button', { name: /answer/i })).toBeNull()
+  })
+
   it('says when the question cannot be loaded', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Question not found.' }, 404))
 

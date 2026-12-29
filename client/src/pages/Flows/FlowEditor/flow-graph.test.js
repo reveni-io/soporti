@@ -5,6 +5,7 @@ import {
   createBlock,
   dropLooseSpent,
   linesOutOf,
+  nextTargets,
   portsOf,
   toEdge,
   toGraph,
@@ -122,6 +123,16 @@ describe('canConnect', () => {
 
     expect(canConnect(withNext, lines, { source: 'c', sourceHandle: 'spent', target: 'b' })).toBe(false)
     expect(canConnect(withNext, lines, { source: 'c', sourceHandle: 'spent', target: 'd' })).toBe(true)
+  })
+})
+
+describe('nextTargets', () => {
+  it('offers the blocks a new line from the chosen port can go to, and none without a port', () => {
+    const nodes = [START, AGENT, CHECK].map(toNode)
+
+    expect(nextTargets(nodes, FORWARD, { from: 'c', port: 'yes' })).toEqual([AGENT])
+    expect(nextTargets(nodes, FORWARD, { from: null, port: null })).toEqual([])
+    expect(nextTargets(nodes, FORWARD, null)).toEqual([])
   })
 })
 

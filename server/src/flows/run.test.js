@@ -7,7 +7,7 @@ vi.mock('../db/flow-runs.js', () => ({
   listInterruptedFlowRuns: vi.fn(),
   waitFlowRun: vi.fn(),
 }))
-vi.mock('../db/flow-asks.js', () => ({ createFlowAsks: vi.fn(), takeFlowAnswers: vi.fn() }))
+vi.mock('../db/flow-asks.js', () => ({ closeFlowAsks: vi.fn(), createFlowAsks: vi.fn(), takeFlowAnswers: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ findFlowToRun: vi.fn() }))
 vi.mock('./checkpointer.js', () => ({ getFlowCheckpointer: vi.fn(), threadOf: runId => `flow-run-${runId}` }))
 vi.mock('./engine.js', () => ({ runFlowGraph: vi.fn() }))
@@ -16,7 +16,7 @@ vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn()
 
 const { claimAnsweredFlowRun, createFlowRun, finishFlowRun, listInterruptedFlowRuns, waitFlowRun } =
   await import('../db/flow-runs.js')
-const { createFlowAsks, takeFlowAnswers } = await import('../db/flow-asks.js')
+const { closeFlowAsks, createFlowAsks, takeFlowAnswers } = await import('../db/flow-asks.js')
 const { findFlowToRun } = await import('../db/flows.js')
 const { getFlowCheckpointer } = await import('./checkpointer.js')
 const { runFlowGraph } = await import('./engine.js')
@@ -86,13 +86,29 @@ describe('flow runs', () => {
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
     await finished
 
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: null, error: 'Recursion limit reached' })
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', error: 'Recursion limit reached' })
     expect(notifyFlowEnded).toHaveBeenCalledWith(
       { ...FLOW, userId: 7 },
       { runId: 11, status: 'failed', reason: 'Recursion limit reached' }
     )
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to clear the saved state of run 11:', 'DB down')
     consoleError.mockRestore()
+  })
+
+  it('records a failed run as failed even when another way of it asks someone', async () => {
+    const ending = { status: 'failed', blockId: 'a', reason: '"New tickets" failed: Zendesk is down' }
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending, asks: [ASK] })
+
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
+
+    expect(createFlowAsks).not.toHaveBeenCalled()
+    expect(waitFlowRun).not.toHaveBeenCalled()
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: STEPS, error: ending.reason })
+    expect(closeFlowAsks).toHaveBeenCalledTimes(1)
+    expect(closeFlowAsks).toHaveBeenCalledWith(11)
   })
 
   it('logs when the end of the run cannot be stored', async () => {
@@ -109,7 +125,7 @@ describe('flow runs', () => {
   })
 
   it('starts a run at the block it is given, with what earlier blocks gave', async () => {
-    const start = { blockId: 'q', steps: STEPS, outputs: { ticket: TRIGGER } }
+    const start = { blockIds: ['q'], steps: STEPS, outputs: { ticket: TRIGGER } }
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
 
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER, start })

@@ -5,22 +5,24 @@ import { MemoryRouter } from 'react-router-dom'
 import FlowRuns from './FlowRuns.jsx'
 
 vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => (
-    <div>
-      {nodes.map(node => {
-        const NodeComponent = nodeTypes[node.type]
+  ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => {
+    return (
+      <div>
+        {nodes.map(node => {
+          const NodeComponent = nodeTypes[node.type]
 
-        return (
-          <div key={node.id}>
-            <NodeComponent data={node.data} />
-            <button type="button" onClick={event => onNodeClick(event, node)}>
-              Open {node.id}
-            </button>
-          </div>
-        )
-      })}
-    </div>
-  ),
+          return (
+            <div key={node.id}>
+              <NodeComponent data={node.data} />
+              <button type="button" onClick={event => onNodeClick(event, node)}>
+                Open {node.id}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    )
+  },
   Background: () => null,
   Controls: () => null,
   Handle: () => null,

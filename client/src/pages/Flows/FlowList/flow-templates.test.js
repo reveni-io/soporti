@@ -12,7 +12,6 @@ describe('FLOW_TEMPLATES', () => {
       )
       expect(new Set(blocks.map(block => block.ref)).size).toBe(blocks.length)
       expect(lines.every(line => ids.has(line.from) && ids.has(line.to))).toBe(true)
-      expect(template.uses).toMatch(new RegExp(`^${blocks.length} blocks`))
     }
   })
 

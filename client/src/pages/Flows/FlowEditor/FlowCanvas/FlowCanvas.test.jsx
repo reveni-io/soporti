@@ -71,6 +71,7 @@ describe('FlowCanvas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Drop a line on a block' }))
     await userEvent.click(screen.getByRole('button', { name: 'Drop a line from an entry' }))
 
+    expect(onConnect).toHaveBeenCalledTimes(1)
     expect(onConnect).toHaveBeenCalledWith({ source: 'b', sourceHandle: 'out', target: 'c' })
     expect(onPalette).not.toHaveBeenCalled()
   })
@@ -88,6 +89,7 @@ describe('FlowCanvas', () => {
     rerender(<FlowCanvas nodes={[]} edges={[]} palette={{}} onPalette={onPalette} onAdd={onAdd} />)
     await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd).toHaveBeenCalledWith('zendesk_tickets')
     expect(onPalette).toHaveBeenLastCalledWith(null)
 

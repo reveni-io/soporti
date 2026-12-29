@@ -23,6 +23,9 @@ describe('useGoOn', () => {
 
     rerender({ run: { ...FAILED, steps: [{ blockId: 'gone', error: 'Failed.' }] } })
     expect(result.current.block).toBeNull()
+
+    rerender({ run: { ...FAILED, steps: [...FAILED.steps, { blockId: 'b', port: 'out', values: {} }] } })
+    expect(result.current.failed).toEqual(FAILED.steps[0])
   })
 
   it('can go on again after a run it started fails once more', async () => {

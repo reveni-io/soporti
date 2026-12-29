@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemorySaver, interrupt } from '@langchain/langgraph'
 import { runFlowGraph } from './engine.js'
+import { findGoOnStart } from './go-on.js'
 
 const BLOCKS = [
   { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
@@ -136,7 +137,7 @@ describe('runFlowGraph', () => {
       port: blockId === 'd' ? 'no' : 'out',
       values: { done: blockId, index },
     }))
-    const start = { blockId: 'c', steps: earlier, outputs: { ticket: { done: 'a' }, draft: { done: 'b' } } }
+    const start = { blockIds: ['c'], steps: earlier, outputs: { ticket: { done: 'a' }, draft: { done: 'b' } } }
     const execute = executeWith(false)
 
     const result = await runFlowGraph(
@@ -189,6 +190,119 @@ describe('runFlowGraph', () => {
       blockId: 'c',
       reason: '"Try to break it" failed: Shopify is down',
     })
+  })
+
+  it('finishes the largest flow allowed, with loops that go back the most times', async () => {
+    const trigger = { id: 'a0', type: 'zendesk_tickets', title: 'New tickets' }
+    const agents = Array.from({ length: 24 }, (_, index) => ({
+      id: `a${index + 1}`,
+      type: 'agent',
+      title: `Agent ${index}`,
+    }))
+    const checks = Array.from({ length: 5 }, (_, index) => ({
+      id: `c${index}`,
+      type: 'condition',
+      title: `Check ${index}`,
+    }))
+    const chain = [trigger, ...agents, checks[0]]
+    const forward = chain
+      .slice(1)
+      .map((block, index) => ({ from: chain[index].id, port: 'out', to: block.id, max: null }))
+    const back = checks.map(check => ({ from: check.id, port: 'no', to: 'a1', max: 5 }))
+    const spent = checks
+      .slice(1)
+      .map((check, index) => ({ from: checks[index].id, port: 'spent', to: check.id, max: null }))
+    const lines = [...forward, ...back, ...spent]
+    const execute = vi.fn(async block => ({ values: {}, port: block.type === 'condition' ? 'no' : 'out' }))
+
+    const result = await run({ blocks: [trigger, ...agents, ...checks], lines }, execute)
+
+    expect(result.steps.length).toBeGreaterThan(200)
+    expect(result.ending).toMatchObject({ status: 'stopped', blockId: 'c4' })
+  })
+
+  it('ends the whole run when one of two ways side by side fails', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'a', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'e', max: null },
+    ]
+    const execute = vi.fn(async block => {
+      if (block.id === 'b') throw new Error('Shopify is down')
+
+      return { values: {}, port: 'out' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(ranBlocks(result)).toBe('abc')
+    expect(execute.mock.calls.map(([block]) => block.id)).toEqual(['a', 'b', 'c'])
+    expect(result.ending).toEqual({
+      status: 'failed',
+      blockId: 'b',
+      reason: '"Write the reply" failed: Shopify is down',
+    })
+    expect(result.steps.find(step => step.error).pending).toEqual(['e'])
+  })
+
+  it('goes on from the block that failed and from what the failure left to run on the other way', async () => {
+    const graph = {
+      blocks: BLOCKS,
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'f', max: null },
+        { from: 'a', port: 'out', to: 'e', max: null },
+        { from: 'e', port: 'out', to: 'f', max: null },
+      ],
+    }
+    const failing = vi.fn(async block => {
+      if (block.id === 'e') throw new Error('Zendesk is down')
+
+      return { values: { done: block.id }, port: 'out' }
+    })
+    const failed = await run(graph, failing)
+    const start = findGoOnStart(graph, { status: 'failed', steps: failed.steps })
+    const execute = executeWith(true)
+
+    const result = await runFlowGraph(graph, {
+      execute,
+      checkpointer: new MemorySaver(),
+      threadId: `t${++threads}`,
+      start,
+    })
+
+    expect(ranBlocks(failed)).toBe('abe')
+    expect(start.blockIds).toEqual(['e', 'c'])
+    expect(execute.mock.calls.map(([block]) => block.id).sort()).toEqual(['c', 'e', 'f'])
+    expect(execute.mock.calls.at(-1)[0].id).toBe('f')
+    expect(execute.mock.calls.at(-1)[1]).toMatchObject({
+      draft: { done: 'b' },
+      review: { done: 'c' },
+      note: { done: 'e' },
+    })
+    expect(result.ending).toBeNull()
+  })
+
+  it('keeps going back through a line that still has tries when another one from the same way out ran out', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'no', to: 'c', max: 1 },
+    ]
+    const execute = vi.fn(async block => {
+      if (block.type === 'condition') return { values: {}, port: 'no' }
+
+      return { values: {}, port: 'out' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(ranBlocks(result)).toBe('abcdbccdbd')
+    expect(result.steps.filter(step => step.blockId === 'b')).toHaveLength(3)
+    expect(result.ending).toMatchObject({ status: 'stopped', blockId: 'd' })
   })
 
   it('waits for the answers to the blocks that ask and goes on with them, keeping what ran and how long it waited', async () => {
@@ -280,7 +394,7 @@ describe('runFlowGraph', () => {
 
       return { values: { seen: outputs.ticket.id }, port: 'out', got: `Read ${outputs.ticket.id}` }
     })
-    const start = { blockId: 'c', outputs: { ticket: { id: '7' } }, steps: earlier }
+    const start = { blockIds: ['c'], outputs: { ticket: { id: '7' } }, steps: earlier }
 
     const result = await runFlowGraph(
       { blocks: BLOCKS, lines: LINES },

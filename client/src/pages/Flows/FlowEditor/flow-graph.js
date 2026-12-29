@@ -116,6 +116,14 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
   return !lines.some(line => lineKey(line) === key)
 }
 
+export function nextTargets(nodes, lines, palette) {
+  if (!palette?.from) return []
+
+  return nodes
+    .filter(node => canConnect(nodes, lines, { source: palette.from, sourceHandle: palette.port, target: node.id }))
+    .map(node => node.data.block)
+}
+
 export function portsOf(block, { lines, isSelected }) {
   const ports = BLOCK_TYPES[block.type].ports.map(port => ({ id: port, label: PORT_LABELS[port] ?? '' }))
   const back = lines.find(line => line.from === block.id && line.max)

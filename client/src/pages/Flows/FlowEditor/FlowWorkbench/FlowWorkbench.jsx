@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import DeleteControl from '../../../../common/DeleteControl/DeleteControl.jsx'
-import { startTypeOf } from '../../block-catalog.js'
 import BlockInspector from '../BlockInspector/BlockInspector.jsx'
 import FlowCanvas from '../FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../../FlowHeader/FlowHeader.jsx'
 import TestBar from '../TestBar/TestBar.jsx'
-import { markTest } from '../flow-test.js'
 import { useFlowActions } from '../hooks/useFlowActions/useFlowActions.js'
 import { useFlowDrawing } from '../hooks/useFlowDrawing/useFlowDrawing.js'
 import { useFlowSave } from '../hooks/useFlowSave/useFlowSave.js'
@@ -73,7 +71,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           edges={drawing.edges}
           onNodesChange={drawing.changeNodes}
           onEdgesChange={drawing.changeEdges}
-          marks={markTest(testing.test)}
+          marks={testing.marks}
           palette={drawing.palette}
           onConnect={drawing.connect}
           onPalette={drawing.setPalette}
@@ -81,7 +79,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           onPick={drawing.pick}
         >
           <TestBar
-            startType={startTypeOf(drawing.graph)}
+            startType={drawing.startType}
             test={testing.test}
             isBusy={testing.isBusy}
             error={testing.error}
