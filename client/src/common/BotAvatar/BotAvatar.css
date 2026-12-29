@@ -1,5 +1,4 @@
 .bot-avatar {
   display: block;
   flex-shrink: 0;
-  border-radius: var(--radius-pill);
 }

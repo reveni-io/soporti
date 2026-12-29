@@ -110,7 +110,7 @@ describe('Landing', () => {
   describe('intro', () => {
     beforeEach(() => {
       sessionStorage.clear()
-      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     })
 
     it('plays the intro on the first visit of the session and then hands over to the page', async () => {

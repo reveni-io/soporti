@@ -23,10 +23,9 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@blobatar/react": "^2.7.0",
     "@react-oauth/google": "^0.13.5",
     "@xyflow/react": "^12.12.0",
-    "blobatar": "^2.7.0",
+    "botijo": "^0.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

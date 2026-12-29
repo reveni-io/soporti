@@ -8,13 +8,13 @@ describe('parseAvatarStyle', () => {
   })
 
   it('keeps every known trait the user picked', () => {
-    const input = { shape: 'triangle', hue: 0, tone: 'ink', mood: 'sleepy' }
+    const input = { shape: 'bunny', color: 'ink', eyes: 'tall', finish: 'glass', mood: 'sleeping' }
 
     expect(parseAvatarStyle(input)).toEqual({ value: input })
   })
 
   it('accepts a partial style and drops unknown keys', () => {
-    expect(parseAvatarStyle({ hue: 359, sparkle: true })).toEqual({ value: { hue: 359 } })
+    expect(parseAvatarStyle({ color: 'mint', hue: 195 })).toEqual({ value: { color: 'mint' } })
     expect(parseAvatarStyle({})).toEqual({ value: {} })
   })
 
@@ -23,19 +23,25 @@ describe('parseAvatarStyle', () => {
     ['an array', ['cloud'], 'The avatar style must be an object.'],
     [
       'an unknown shape',
-      { shape: 'star' },
-      'The avatar shape must be one of: round, organic, boxy, capsule, nub, cloud, droplet, hexagon, sun, triangle.',
+      { shape: 'sun' },
+      'The avatar shape must be one of: circle, squircle, pebble, pill, egg, drop, triangle, diamond, hexagon, star, flower, clover, heart, cloud, ghost, cat, bear, bunny.',
     ],
-    ['an unknown tone', { tone: 'neon' }, 'The avatar tone must be one of: pastel, pale, mid, deep, bright, ink.'],
+    [
+      'an unknown color',
+      { color: '#ff5a1f' },
+      'The avatar color must be one of: cherry, rose, tangerine, peach, honey, lime, leaf, mint, teal, sky, cobalt, grape, lilac, bubblegum, milk, ink.',
+    ],
+    ['unknown eyes', { eyes: 'heart' }, 'The avatar eyes must be one of: pill, oval, dot, tall, block, big.'],
+    [
+      'an unknown finish',
+      { finish: 'wood' },
+      'The avatar finish must be one of: gloss, matte, pearl, glass, flat, line.',
+    ],
     [
       'an unknown mood',
-      { mood: 'mad' },
-      'The avatar mood must be one of: neutral, happy, wink, smug, sleepy, surprised.',
+      { mood: 'angry' },
+      'The avatar mood must be one of: idle, happy, excited, laughing, love, confused, surprised, sleeping.',
     ],
-    ['a negative hue', { hue: -1 }, 'The avatar hue must be a whole number from 0 to 359.'],
-    ['a hue past the circle', { hue: 360 }, 'The avatar hue must be a whole number from 0 to 359.'],
-    ['a fractional hue', { hue: 12.5 }, 'The avatar hue must be a whole number from 0 to 359.'],
-    ['a hue as text', { hue: '120' }, 'The avatar hue must be a whole number from 0 to 359.'],
   ])('rejects %s', (_label, input, error) => {
     expect(parseAvatarStyle(input)).toEqual({ error })
   })
