@@ -1949,6 +1949,26 @@ describe('buildGmailDraftTools', () => {
     expect(gmailMod.createDraft).toHaveBeenCalledWith(7, input)
   })
 
+  it('logs each draft it saves or fails to save in the thread it was given', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.createDraft.mockResolvedValueOnce({ draftId: 'r-1', threadId: 't1' })
+    gmailMod.createDraft.mockRejectedValueOnce(new Error('Gmail request failed (500).'))
+    const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
+    const gmailWrites = []
+
+    const [create] = buildGmailDraftTools(7, { gmailWrites })
+
+    await create.execute(input)
+    await expect(create.execute({ ...input, threadId: null, to: ['ana@acme.com'], subject: 'Hi' })).rejects.toThrow(
+      'Gmail request failed (500).'
+    )
+
+    expect(gmailWrites).toEqual([
+      { action: 'draft', threadId: 't1', ok: true },
+      { action: 'draft', threadId: null, ok: false },
+    ])
+  })
+
   it('tells the model the draft is not sent and is for replies the user did not ask to send', () => {
     const [create] = buildGmailDraftTools(7)
 
@@ -1999,6 +2019,37 @@ describe('buildGmailSendTools', () => {
     expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1', { signal: null })
   })
 
+  it('logs a send that fails in the thread it was given and a draft sent by its id in the thread gmail sent it to', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.sendEmail.mockRejectedValueOnce(new Error('Gmail did not answer in time.'))
+    gmailMod.sendDraft.mockResolvedValueOnce({ draftId: 'r-1', threadId: 't1', sent: true })
+    const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
+    const gmailWrites = []
+
+    const [send, sendDraft] = buildGmailSendTools(7, { gmailWrites })
+
+    await expect(send.execute(input)).rejects.toThrow('Gmail did not answer in time.')
+    await sendDraft.execute({ draftId: 'r-1' })
+
+    expect(gmailWrites).toEqual([
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't1', ok: true },
+    ])
+  })
+
+  it('logs a send whose arguments did not match as a send that was never tried', () => {
+    const gmailWrites = []
+    const invalid = Object.assign(new Error('Invalid JSON input for tool'), { name: 'InvalidToolInputError' })
+
+    const [send, sendDraft] = buildGmailSendTools(7, { gmailWrites })
+
+    const output = send.errorFunction({}, invalid)
+    sendDraft.errorFunction({}, new Error('Gmail request failed (500).'))
+
+    expect(output).toContain('The arguments do not match the parameters of send_gmail_message')
+    expect(gmailWrites).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true }])
+  })
+
   it('tells the model that sending cannot be undone', () => {
     const [send, sendDraft] = buildGmailSendTools(7)
 
@@ -2028,6 +2079,33 @@ describe('buildGmailLabelTools', () => {
     expect(JSON.parse(result)).toEqual(outcome)
     expect(gmailMod.labelThreads).toHaveBeenCalledTimes(1)
     expect(gmailMod.labelThreads).toHaveBeenCalledWith(7, input)
+  })
+
+  it('logs every thread it labels, with the threads that failed inside a successful answer', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.labelThreads.mockResolvedValueOnce({
+      added: ['Customs'],
+      removed: [],
+      threads: [
+        { threadId: 't1', url: 'https://mail.google.com/x' },
+        { threadId: 't2', error: 'Gmail found nothing with that id.' },
+      ],
+    })
+    gmailMod.labelThreads.mockRejectedValueOnce(new Error('No label named "Custom" in this Gmail.'))
+    const gmailWrites = []
+
+    const [label] = buildGmailLabelTools(7, { gmailWrites })
+    await label.execute({ threadIds: ['t1', 't2'], add: ['Customs'], remove: [] })
+    await expect(label.execute({ threadIds: ['t3', 't4'], add: ['Custom'], remove: [] })).rejects.toThrow(
+      'No label named "Custom"'
+    )
+
+    expect(gmailWrites).toEqual([
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs'] },
+      { action: 'label', threadId: 't3', ok: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't4', ok: false, changes: ['+Custom'] },
+    ])
   })
 
   it('caps the threads of one call and tells the model only existing labels work', () => {
@@ -2211,6 +2289,30 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     expect(names(buildAgentTools(selection, configured, { userId: 7, gmailLabels: false }))).not.toContain(
       'label_gmail_threads'
     )
+  })
+
+  it('hands every gmail write tool the write log of the run', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.sendEmail.mockResolvedValueOnce({ messageId: 'm-9', threadId: 't1', sent: true })
+    gmailMod.labelThreads.mockResolvedValueOnce({ added: ['Customs'], removed: [], threads: [{ threadId: 't1' }] })
+    const selection = { unrestricted: false, repos: [], integrations: ['gmail'] }
+    const gmailWrites = []
+
+    const tools = buildAgentTools(
+      selection,
+      { gmailConfigured: true },
+      { userId: 7, gmailDrafts: true, gmailLabels: true, gmailWrites }
+    )
+    const send = tools.find(candidate => candidate.name === 'send_gmail_message')
+    const label = tools.find(candidate => candidate.name === 'label_gmail_threads')
+
+    await send.execute({ threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false })
+    await label.execute({ threadIds: ['t1'], add: ['Customs'], remove: [] })
+
+    expect(gmailWrites).toEqual([
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
+    ])
   })
 
   it('binds the tools to the user and the time zone of the context', async () => {

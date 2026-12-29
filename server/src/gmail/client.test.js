@@ -288,6 +288,25 @@ describe('getThread', () => {
     })
   })
 
+  it('marks a draft that was not sent yet', async () => {
+    routeFetch({
+      '/threads/thread-1?': {
+        id: 'thread-1',
+        messages: [
+          { ...threadMessage('m1', { body: 'Where is my order?' }), labelIds: ['INBOX'] },
+          { ...threadMessage('m2', { body: 'It ships today.', from: 'me@soporti.dev' }), labelIds: ['DRAFT'] },
+        ],
+      },
+    })
+
+    const { messages } = await getThread(7, 'thread-1')
+
+    expect(messages.map(message => [message.id, message.draft])).toEqual([
+      ['m1', undefined],
+      ['m2', true],
+    ])
+  })
+
   it('prefers the plain-text part and lists attachments by part without downloading them', async () => {
     const parts = [
       {

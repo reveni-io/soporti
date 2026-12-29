@@ -73,6 +73,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
   const { askBot = null, handlingRequest = null, botRoutines = null } = task
   const nestedToolCalls = []
   const nestedUsage = []
+  const gmailWrites = []
 
   const created = await createAgent(sources, profile, {
     customInstructions: customInstructions ?? '',
@@ -87,6 +88,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     askBot,
     handlingRequest,
     botRoutines,
+    gmailWrites,
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
 
@@ -118,5 +120,5 @@ export async function runUnattended(task, { session = undefined, conversationId 
   const footer = isYoloMode(sources) ? buildSourcesFooter([...toolCallsFromResult(result), ...nestedToolCalls]) : ''
   const notice = state.wrappedUp ? buildTurnLimitNotice(maxTurns) : ''
 
-  return { result, answer, text: `${answer}${notice}${footer}`, wrappedUp: state.wrappedUp }
+  return { result, answer, text: `${answer}${notice}${footer}`, wrappedUp: state.wrappedUp, gmailWrites }
 }
