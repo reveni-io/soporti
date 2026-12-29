@@ -2497,9 +2497,9 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     )
     const send = tools.find(candidate => candidate.name === 'send_gmail_message')
     const label = tools.find(candidate => candidate.name === 'label_gmail_threads')
+    const archive = tools.find(candidate => candidate.name === 'archive_gmail_threads')
 
     await send.execute({ threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false })
-    const archive = tools.find(candidate => candidate.name === 'archive_gmail_threads')
     await label.execute({ threadIds: ['t1'], add: ['Customs'], remove: [] })
     await archive.execute({ threadIds: ['t1'], archive: true, markRead: false })
 
