@@ -39,7 +39,9 @@ function windowStart(since, watchedSince) {
 
 export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
   const window = { since: windowStart(since, watchedSince) }
-  const { candidates } = await findCandidates(userId, { query: start.values.query }, window)
+  const { candidates, notices } = await findCandidates(userId, { query: start.values.query }, window)
+
+  for (const notice of notices) console.error(`[flows] Gmail search of user ${userId}:`, notice)
 
   return { items: candidates.map(candidate => toItem(candidate, start.values.mode)), checkedUntil: null }
 }

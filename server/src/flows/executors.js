@@ -9,7 +9,15 @@ import { addComment, createStory, getMyMember } from '../shortcut/client.js'
 import { areShortcutWritesEnabled } from '../shortcut/settings.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
-import { FLOW_AGAIN_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
+import {
+  FLOW_AGAIN_PORT,
+  FLOW_GMAIL_SEND,
+  FLOW_NO_PORT,
+  FLOW_NOTES_KEY,
+  FLOW_OUT_PORT,
+  FLOW_WHOLE_REFERENCE_RE,
+  FLOW_YES_PORT,
+} from '../constants.js'
 import { findDraftingAgent } from './graph.js'
 import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
@@ -22,7 +30,6 @@ const COMPARISONS = {
   contains: (actual, expected) => actual.includes(expected),
 }
 
-const NOTES_KEY = '_notes'
 const TEST_BOT_ANSWER = 'A test does not ask the bot. Its answer goes here when the flow runs for real.'
 
 let conversationStore = null
@@ -38,7 +45,7 @@ function buildOutputType(names) {
 
 function buildPrompt(block, run) {
   const prompt = run.fill(block.values.prompt)
-  const note = run.outputs[NOTES_KEY]?.[block.ref]
+  const note = run.outputs[FLOW_NOTES_KEY]?.[block.ref]
 
   return note ? `${prompt}\n\n${SENT_BACK} ${note}` : prompt
 }
@@ -57,37 +64,38 @@ async function runAgentBlock(block, run) {
     readOnlyOutputType: buildOutputType(outputs),
   })
 
-  return { values: result.finalOutput, port: 'out', got: question }
+  return { values: result.finalOutput, port: FLOW_OUT_PORT, got: question }
 }
 
 async function askABot(block, run) {
   const message = run.fill(block.values.prompt)
 
-  if (run.isTest) return { values: { answer: TEST_BOT_ANSWER }, port: 'out', got: message }
+  if (run.isTest) return { values: { answer: TEST_BOT_ANSWER }, port: FLOW_OUT_PORT, got: message }
 
-  const request = { userId: run.userId, timezone: null, from: null, botId: Number(block.values.bot.id), message }
+  const botId = Number(block.values.bot.id)
+  const request = { userId: run.userId, timezone: null, from: null, botId, message, readOnly: true }
   const { answer } = await askBot(request, conversationStore)
 
-  return { values: { answer }, port: 'out', got: message }
+  return { values: { answer }, port: FLOW_OUT_PORT, got: message }
 }
 
 function checkCondition(block, run) {
   const { field, operator, value } = block.values
   const passes = COMPARISONS[operator](normalize(run.fill(field)), normalize(value))
 
-  return { values: {}, port: passes ? 'yes' : 'no' }
+  return { values: {}, port: passes ? FLOW_YES_PORT : FLOW_NO_PORT }
 }
 
 async function postSlackMessage(block, run) {
   const posted = await postMessage(block.values.channel, run.fill(block.values.text))
 
-  return { values: { link: posted.permalink ?? '' }, port: 'out' }
+  return { values: { link: posted.permalink ?? '' }, port: FLOW_OUT_PORT }
 }
 
 async function postZendeskNote(block, run) {
   const note = await postInternalNote(run.userId, run.trigger.id, run.fill(block.values.text))
 
-  return { values: { link: note.url }, port: 'out' }
+  return { values: { link: note.url }, port: FLOW_OUT_PORT }
 }
 
 function readLabelChange(block, run) {
@@ -111,7 +119,7 @@ async function labelEmail(block, run) {
   const change = readLabelChange(block, run)
 
   if (!change.label) throw new Error('The label came out empty, so the email was left as it was.')
-  if (run.isTest) return { values: { text: describeLabelChange(change) }, port: 'out' }
+  if (run.isTest) return { values: { text: describeLabelChange(change) }, port: FLOW_OUT_PORT }
 
   const { threads } = await labelThreads(run.userId, {
     threadIds: [run.trigger.id],
@@ -122,15 +130,15 @@ async function labelEmail(block, run) {
 
   if (thread.error) throw new Error(thread.error)
 
-  return { values: { link: thread.url }, port: 'out' }
+  return { values: { link: thread.url }, port: FLOW_OUT_PORT }
 }
 
 async function replyByEmail(block, run) {
   const reply = { threadId: run.trigger.id, body: run.fill(block.values.text), replyAll: false }
   const written =
-    block.values.how === 'send' ? await sendEmail(run.userId, reply) : await createDraft(run.userId, reply)
+    block.values.how === FLOW_GMAIL_SEND ? await sendEmail(run.userId, reply) : await createDraft(run.userId, reply)
 
-  return { values: { link: written.url }, port: 'out' }
+  return { values: { link: written.url }, port: FLOW_OUT_PORT }
 }
 
 function readStoryId(text) {
@@ -145,7 +153,7 @@ async function commentOnStory(block, run, authorId) {
   const storyId = readStoryId(run.fill(block.values.story))
   const comment = await addComment({ storyId, text: run.fill(block.values.text), authorId })
 
-  return { values: { id: String(storyId), link: comment.app_url ?? '' }, port: 'out' }
+  return { values: { id: String(storyId), link: comment.app_url ?? '' }, port: FLOW_OUT_PORT }
 }
 
 async function fileStory(block, run, requestedById) {
@@ -158,7 +166,7 @@ async function fileStory(block, run, requestedById) {
     requestedById,
   })
 
-  return { values: { id: String(story.id), link: story.app_url ?? '' }, port: 'out' }
+  return { values: { id: String(story.id), link: story.app_url ?? '' }, port: FLOW_OUT_PORT }
 }
 
 async function writeInShortcut(block, run) {
@@ -175,7 +183,7 @@ function unlessTesting(send) {
   return function sendOrShow(block, run) {
     if (!run.isTest) return send(block, run)
 
-    return { values: { text: run.fill(block.values.text) }, port: 'out' }
+    return { values: { text: run.fill(block.values.text) }, port: FLOW_OUT_PORT }
   }
 }
 
@@ -202,9 +210,9 @@ function sendBack(block, run, { text, note }) {
 
   if (!agent) return { values: { text }, stop: `The agent that wrote "${block.title}" is no longer in the flow.` }
 
-  const notes = { ...run.outputs[NOTES_KEY], [agent.ref]: note }
+  const notes = { ...run.outputs[FLOW_NOTES_KEY], [agent.ref]: note }
 
-  return { values: { text, note }, goTo: agent.id, updates: { [NOTES_KEY]: notes } }
+  return { values: { text, note }, goTo: agent.id, updates: { [FLOW_NOTES_KEY]: notes } }
 }
 
 async function askForYes(block, run) {
@@ -217,7 +225,7 @@ async function askForYes(block, run) {
 }
 
 function readYes(block, run, { answer, text, edited }) {
-  if (answer.late) return { values: { text }, port: 'no' }
+  if (answer.late) return { values: { text }, port: FLOW_NO_PORT }
   if (answer.port === FLOW_AGAIN_PORT) return sendBack(block, run, { text, note: answer.note })
 
   const said = edited ? answer.text : text
@@ -238,19 +246,19 @@ function readAnswer(block, answer) {
   if (answer.late) return { values: {}, stop: `"${block.title}" got no answer in time.` }
   if (answer.stop) return { values: {}, stop: `You stopped the run at "${block.title}".` }
 
-  return { values: { answer: answer.text }, port: 'out' }
+  return { values: { answer: answer.text }, port: FLOW_OUT_PORT }
 }
 
 function waitAWhile(block, run) {
-  if (run.isTest) return { values: {}, port: 'out' }
+  if (run.isTest) return { values: {}, port: FLOW_OUT_PORT }
 
   const answer = interrupt({ blockId: block.id, userId: run.userId, text: '', isEditable: false })
 
-  return { values: {}, port: 'out', waited: answer.waited }
+  return { values: {}, port: FLOW_OUT_PORT, waited: answer.waited }
 }
 
 function startWithTrigger(_block, run) {
-  return { values: run.trigger, port: 'out' }
+  return { values: run.trigger, port: FLOW_OUT_PORT }
 }
 
 const EXECUTORS = {

@@ -1,3 +1,4 @@
+import { SCHEDULE_MONTHLY, SCHEDULE_WEEKLY } from '../../../constants.js'
 import { REPEATS } from '../block-catalog.js'
 
 const WAIT_OPTIONS = [
@@ -33,7 +34,9 @@ const SHORTCUT_OPTIONS = [
   { value: 'feature', name: 'New feature' },
   { value: 'comment', name: 'Comment on a story' },
 ]
-const DAY_REPEATS = new Set(['weekly', 'monthly'])
+const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
+const FIRST_DAY = 1
+const LAST_WEEKDAY = 6
 const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
@@ -66,6 +69,12 @@ const DATA_ABOUT = {
   shortcut_story: { id: 'the story number', link: 'the link to the story' },
   gmail_reply: { link: 'the link to the email' },
   gmail_label: { link: 'the link to the email' },
+}
+
+function pickRepeats(values, repeats) {
+  const isOutOfRange = repeats === SCHEDULE_WEEKLY ? values.day > LAST_WEEKDAY : values.day < FIRST_DAY
+
+  return isOutOfRange ? { ...values, repeats, day: FIRST_DAY } : { ...values, repeats }
 }
 
 function pauseFields(textLabel, lateHelp) {
@@ -103,7 +112,7 @@ const BLOCK_FIELDS = {
     },
   ],
   schedule: [
-    { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS },
+    { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS, update: pickRepeats },
     { key: 'day', label: 'Day', kind: 'day', shown: values => DAY_REPEATS.has(values.repeats) },
     { key: 'at', label: 'At', kind: 'time' },
     { key: 'timezone', label: 'Time zone', kind: 'text', help: 'Like Europe/Madrid.' },
@@ -182,7 +191,7 @@ const BLOCK_FIELDS = {
       label: 'What to do',
       kind: 'pick',
       options: GMAIL_ACTION_OPTIONS,
-      help: 'It answers the email that started the flow, from your Gmail.',
+      help: 'It answers the email that started the flow, from your Gmail. To send what an earlier block wrote, put an Ask for a yes before it.',
     },
     { key: 'text', label: 'Email', kind: 'area' },
   ],

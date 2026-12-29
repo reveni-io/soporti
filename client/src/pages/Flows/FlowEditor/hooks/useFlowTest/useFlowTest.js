@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react'
 import { getFlowTest, isUnauthorized, stopFlowTest, testFlow } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
+import { LIVE_RUN_STATUSES } from '../../../block-catalog.js'
 
 const POLL_MS = 1500
-const LIVE_STATUSES = new Set(['running', 'waiting'])
 
 export function isTestLive(test) {
-  return Boolean(test?.run) && LIVE_STATUSES.has(test.run.status)
+  return Boolean(test?.run) && LIVE_RUN_STATUSES.has(test.run.status)
 }
 
 export function useFlowTest({ token, flowId, onLogout }) {

@@ -6,6 +6,7 @@ vi.mock('./settings.js', () => ({ getZendeskConnection, isZendeskConfigured }))
 
 const {
   getLatestComment,
+  getNewestComments,
   getTicket,
   listViews,
   listViewTickets,
@@ -113,6 +114,23 @@ describe('getLatestComment', () => {
     routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
 
     expect(await getLatestComment(7, 123)).toBeNull()
+  })
+})
+
+describe('getNewestComments', () => {
+  it('asks for a page of comments, newest first, with their author roles', async () => {
+    routeFetch({
+      '/tickets/123/comments.json': jsonResponse({ comments: [comment(9, 11, 'Still waiting')], users: [REQUESTER] }),
+    })
+
+    const newest = await getNewestComments(7, 123)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`
+    )
+    expect(newest).toHaveLength(1)
+    expect(newest[0]).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', body: 'Still waiting' })
   })
 })
 

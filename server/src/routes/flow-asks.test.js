@@ -123,6 +123,17 @@ describe('flow asks routes', () => {
       expect(res.body.ask).toMatchObject({ flowId: null, wrote: null, next: [], canDraftAgain: false })
     })
 
+    it('does not show what the customer wrote to someone answering for the owner', async () => {
+      const trigger = { customer: 'Marta', body: 'Please delete my data.' }
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, ownerId: 4, trigger })
+
+      const res = await request(app).get('/22')
+
+      expect(res.status).toBe(200)
+      expect(res.body.ask.wrote).toBeNull()
+      expect(res.body.ask.flowId).toBeNull()
+    })
+
     it('rejects an invalid id and returns 404 when it is not for the user', async () => {
       getFlowAsk.mockResolvedValue(null)
 

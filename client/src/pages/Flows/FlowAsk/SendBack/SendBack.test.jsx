@@ -23,6 +23,7 @@ describe('SendBack', () => {
 
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(answered)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'again', note: 'Shorter.' })
   })

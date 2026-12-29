@@ -1,0 +1,79 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { useFlowActions } from './useFlowActions.js'
+
+const FLOW = { id: 3, enabled: false }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function withRouter({ children }) {
+  return (
+    <MemoryRouter initialEntries={['/flows/3']}>
+      <Routes>
+        <Route path="*" element={children} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+function useActionsAndPath(options) {
+  return { ...useFlowActions(options), path: useLocation().pathname }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('useFlowActions', () => {
+  it('saves what is pending, then turns the flow on', async () => {
+    const order = []
+    const flush = vi.fn(async () => order.push('flush'))
+    global.fetch = vi.fn(async () => {
+      order.push('patch')
+      return respond({ flow: { ...FLOW, enabled: true } })
+    })
+    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok' }), { wrapper: withRouter })
+
+    await act(() => result.current.toggle(flush))
+
+    expect(order).toEqual(['flush', 'patch'])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ enabled: true })
+    expect(result.current.enabled).toBe(true)
+    expect(result.current.notice).toBeNull()
+  })
+
+  it('says why the flow cannot be turned on, and logs out when the session is gone', async () => {
+    const onLogout = vi.fn()
+    const flush = vi.fn().mockResolvedValue(null)
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: 'Add a block that starts the flow.' }, 422))
+      .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
+    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok', onLogout }), {
+      wrapper: withRouter,
+    })
+
+    await act(() => result.current.toggle(flush))
+    expect(result.current.notice).toBe('Add a block that starts the flow.')
+    await act(() => result.current.toggle(flush))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(result.current.enabled).toBe(false)
+  })
+
+  it('deletes the flow and goes back to the list', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
+    const { result } = renderHook(() => useActionsAndPath({ flow: FLOW, token: 'tok' }), { wrapper: withRouter })
+
+    await act(() => result.current.remove())
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'DELETE' })
+    expect(result.current.path).toBe('/flows')
+    expect(result.current.isDeleting).toBe(false)
+  })
+})

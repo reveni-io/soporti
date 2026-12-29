@@ -2,7 +2,11 @@ import { isSourceList } from '../agent/sources.js'
 import {
   EMAIL_RE,
   FLOW_ASK_WAITS,
+  FLOW_GMAIL_SEND,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
   FLOW_WAIT_TIMES,
+  FLOW_YES_PORT,
   MAX_SOURCES,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MONTH_DAY_MAX,
@@ -25,7 +29,7 @@ const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
 const ZENDESK_MODES = ['ticket', 'message']
 const GMAIL_MODES = ['thread', 'message']
-const GMAIL_ACTIONS = ['draft', 'send']
+const GMAIL_ACTIONS = ['draft', FLOW_GMAIL_SEND]
 const SHORTCUT_ACTIONS = ['bug', 'feature', 'comment']
 const SHORTCUT_COMMENT = 'comment'
 const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
@@ -146,7 +150,7 @@ function checkScheduleDay({ repeats, day }) {
 const FLOW_BLOCKS = {
   zendesk_tickets: {
     kind: 'start',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
       mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
@@ -154,7 +158,7 @@ const FLOW_BLOCKS = {
   },
   gmail_emails: {
     kind: 'start',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
       mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
@@ -162,7 +166,7 @@ const FLOW_BLOCKS = {
   },
   schedule: {
     kind: 'start',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       repeats: { label: 'Repeats', parse: parseChoice(SCHEDULE_FREQUENCIES) },
       day: { label: 'Day', parse: parseDay, check: checkScheduleDay },
@@ -172,7 +176,7 @@ const FLOW_BLOCKS = {
   },
   agent: {
     kind: 'think',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       prompt: { label: 'What it has to do', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
       sources: { label: 'Can read', parse: parseSources },
@@ -181,7 +185,7 @@ const FLOW_BLOCKS = {
   },
   bot: {
     kind: 'think',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       bot: { label: 'Bot', parse: parsePicked('one of your bots'), required: true },
       prompt: { label: 'Request', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
@@ -189,7 +193,7 @@ const FLOW_BLOCKS = {
   },
   condition: {
     kind: 'decide',
-    ports: ['yes', 'no'],
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     fields: {
       field: { label: 'Look at', parse: parseReference, required: true },
       operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
@@ -206,24 +210,24 @@ const FLOW_BLOCKS = {
   },
   approval: {
     kind: 'pause',
-    ports: ['yes', 'no'],
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     fields: pauseFields('What they see'),
   },
   question: {
     kind: 'pause',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: pauseFields('Question'),
   },
   wait: {
     kind: 'pause',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
     },
   },
   slack_message: {
     kind: 'do',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
       text: { label: 'Message', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
@@ -231,7 +235,7 @@ const FLOW_BLOCKS = {
   },
   zendesk_note: {
     kind: 'do',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     startsWith: { type: 'zendesk_tickets', name: 'Zendesk tickets' },
     fields: {
       text: { label: 'Note', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
@@ -239,7 +243,7 @@ const FLOW_BLOCKS = {
   },
   shortcut_story: {
     kind: 'do',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     fields: {
       how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
       team: {
@@ -257,7 +261,7 @@ const FLOW_BLOCKS = {
   },
   gmail_reply: {
     kind: 'do',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     startsWith: { type: 'gmail_emails', name: 'New emails' },
     fields: {
       how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
@@ -266,7 +270,7 @@ const FLOW_BLOCKS = {
   },
   gmail_label: {
     kind: 'do',
-    ports: ['out'],
+    ports: [FLOW_OUT_PORT],
     startsWith: { type: 'gmail_emails', name: 'New emails' },
     fields: {
       label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },

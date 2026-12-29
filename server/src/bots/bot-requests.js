@@ -9,6 +9,7 @@ import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
 const SOPORTI_NAME = 'Soporti'
 const FAILURE_CONTENT = 'I could not handle this request.'
+const READ_ONLY_OUTPUT = 'text'
 
 const ROUTINE_FIELDS = [
   { label: 'Title', read: routine => routine.title },
@@ -122,7 +123,7 @@ function recordInBackground(conversationStore, request, outcome) {
 }
 
 async function runRequestAgent(request) {
-  const { bot, userId, timezone, requester, message, conversation, changes } = request
+  const { bot, userId, timezone, requester, message, conversation, changes, readOnly } = request
   const customInstructions = await loadCustomInstructions(userId)
 
   return runUnattended(
@@ -135,13 +136,14 @@ async function runRequestAgent(request) {
       customInstructions,
       input: buildBotRequestTurn({ requester, message }),
       question: message,
-      handlingRequest: { onRoutineChanged: change => changes.push(change) },
+      handlingRequest: readOnly ? null : { onRoutineChanged: change => changes.push(change) },
+      readOnlyOutputType: readOnly ? READ_ONLY_OUTPUT : null,
     },
     { conversationId: conversation.conversationId }
   )
 }
 
-export async function askBot({ userId, timezone, from, botId, message }, conversationStore) {
+export async function askBot({ userId, timezone, from, botId, message, readOnly = false }, conversationStore) {
   const bot = await getBot(botId, userId)
   if (!bot) throw new Error(`Bot ${botId} was not found.`)
 
@@ -155,6 +157,7 @@ export async function askBot({ userId, timezone, from, botId, message }, convers
     requester: describeRequester(from),
     startedAt: new Date(),
     changes: [],
+    readOnly,
   }
 
   try {

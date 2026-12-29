@@ -1,15 +1,22 @@
-import { FLOW_RUN_FAILED } from '../constants.js'
-import { wholeReferenceOf } from './graph.js'
+import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_NOTES_KEY, FLOW_RUN_FAILED } from '../constants.js'
+import { findDraftingAgent, wholeReferenceOf } from './graph.js'
 
-const APPROVAL_TYPE = 'approval'
+function withNote(outputs, { step, block, blocks }) {
+  const note = step.port === FLOW_AGAIN_PORT ? step.values?.note : null
+  const agent = note ? findDraftingAgent({ blocks }, block.id) : null
+
+  if (!agent) return outputs
+
+  return { ...outputs, [FLOW_NOTES_KEY]: { ...outputs[FLOW_NOTES_KEY], [agent.ref]: note } }
+}
 
 function applyStep(outputs, { step, blocks }) {
   const block = blocks.find(candidate => candidate.id === step.blockId)
 
   if (!block || step.error) return outputs
 
-  const given = { ...outputs, [block.ref]: step.values }
-  const edited = block.type === APPROVAL_TYPE ? wholeReferenceOf(block) : null
+  const given = withNote({ ...outputs, [block.ref]: step.values }, { step, block, blocks })
+  const edited = block.type === FLOW_APPROVAL_BLOCK ? wholeReferenceOf(block) : null
 
   if (!edited || !given[edited.ref]) return given
 

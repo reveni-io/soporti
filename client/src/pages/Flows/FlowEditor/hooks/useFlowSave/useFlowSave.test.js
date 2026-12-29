@@ -27,7 +27,7 @@ describe('useFlowSave', () => {
       FIRST
     )
 
-    expect(result.current).toEqual({ isSaving: false, error: null })
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
     expect(result.current.isSaving).toBe(true)
     await act(() => vi.advanceTimersByTimeAsync(700))
@@ -37,8 +37,65 @@ describe('useFlowSave', () => {
       method: 'PUT',
       body: JSON.stringify({ name: 'Triage tickets', graph: GRAPH }),
     })
+    expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false })
-    expect(result.current).toEqual({ isSaving: false, error: null })
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
+  })
+
+  it('says saved again when a change is undone before the pause ends, without saving', async () => {
+    global.fetch = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      FIRST
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+    rerender(FIRST.initialProps)
+    await act(() => vi.advanceTimersByTimeAsync(700))
+
+    expect(result.current.isSaving).toBe(false)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('saves one change at a time and ends with the last one, also when it goes back to what was saved', async () => {
+    let release
+    const onSaved = vi.fn()
+    global.fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+      .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
+    const { result, rerender } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }),
+      FIRST
+    )
+
+    rerender({ draft: { name: 'Second', graph: GRAPH } })
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    rerender(FIRST.initialProps)
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Triage'])
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' })
+    expect(result.current.isSaving).toBe(false)
+  })
+
+  it('saves the change right away when asked, before the pause ends', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+    const { result, rerender } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      FIRST
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+    await act(() => result.current.flush())
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1].body).toBe(JSON.stringify({ name: 'Triage tickets', graph: GRAPH }))
   })
 
   it('says why a change was not saved, and logs out when the session is gone', async () => {
@@ -71,7 +128,22 @@ describe('useFlowSave', () => {
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
     unmount()
 
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
     expect(global.fetch.mock.calls[0][1].body).toBe(JSON.stringify({ name: 'Triage tickets', graph: GRAPH }))
+  })
+
+  it('logs out when the session is gone on the save made as the editor closes', async () => {
+    const onLogout = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
+    const { rerender, unmount } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      FIRST
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+    unmount()
+
+    await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })

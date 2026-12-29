@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('../zendesk/client.js', () => ({ getTicket: vi.fn() }))
+vi.mock('../zendesk/client.js', () => ({ getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', () => ({ findCandidates: vi.fn() }))
 
-const { getTicket } = await import('../zendesk/client.js')
+const { getNewestComments, getTicket } = await import('../zendesk/client.js')
 const { findCandidates } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
@@ -44,6 +44,23 @@ describe('readTicketTrigger', () => {
     })
 
     expect(await readTicketTrigger(7, '48213')).toMatchObject({ customer: '', body: 'Opened by phone.' })
+  })
+
+  it('reads the newest comments when the ticket has more than it could read in order', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [{ public: true, authorRole: 'end-user', body: 'The box was open.' }],
+      notice: 'Only the first 500 comments are included.',
+    })
+    getNewestComments.mockResolvedValue([
+      { public: false, authorRole: 'agent', body: 'Internal: carrier issue.' },
+      { public: true, authorRole: 'end-user', body: 'Where is my refund?' },
+      { public: true, authorRole: 'end-user', body: 'I wrote before.' },
+    ])
+
+    expect(await readTicketTrigger(7, '48213')).toMatchObject({ body: 'Where is my refund?' })
+    expect(getNewestComments).toHaveBeenCalledTimes(1)
+    expect(getNewestComments).toHaveBeenCalledWith(7, 48213)
   })
 })
 

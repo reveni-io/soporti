@@ -173,7 +173,8 @@ describe('flow runs', () => {
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
 
-    expect(await resumeInterruptedFlowRuns()).toBe(1)
+    await resumeInterruptedFlowRuns()
+
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-11' }))
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
   })

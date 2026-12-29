@@ -36,6 +36,22 @@ describe('findGoOnStart', () => {
     expect(findGoOnStart(GRAPH, { status: 'failed', steps: [{ blockId: 'gone', error: 'x' }] })).toBeNull()
   })
 
+  it('keeps the note of a draft that was sent back, for the agent that writes it again', () => {
+    const steps = [
+      STEPS[0],
+      STEPS[1],
+      { blockId: 'q', port: 'again', values: { text: 'Hello there', note: 'Say sorry first.' } },
+      { blockId: 'b', error: 'Model is down' },
+    ]
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps }).outputs).toEqual({
+      ticket: { id: '7' },
+      draft: { reply: 'Hello there', tone: 'warm' },
+      yes: { text: 'Hello there', note: 'Say sorry first.' },
+      _notes: { draft: 'Say sorry first.' },
+    })
+  })
+
   it('skips steps of blocks that are gone and approvals whose field was never given', () => {
     const steps = [{ blockId: 'gone', values: {} }, { blockId: 'q', port: 'no', values: { text: 'No' } }, STEPS[3]]
 

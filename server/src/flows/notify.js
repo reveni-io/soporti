@@ -1,11 +1,10 @@
 import config from '../config.js'
+import { FLOW_ASKS_PATH } from '../constants.js'
 import { findUserById } from '../db/users.js'
 import { notifyUser } from '../push/notify.js'
 import { postDirectBlocks, postDirectMessage } from '../slack/client.js'
 import { isSlackConfigured } from '../slack/settings.js'
 import { buildAskMessage } from './slack-asks.js'
-
-const ASKS_PATH = '/flows/asks'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -25,7 +24,7 @@ async function messageOnSlack(userId, { send, about }) {
 }
 
 export async function notifyFlowAsk(flow, ask) {
-  const path = `${ASKS_PATH}/${ask.id}`
+  const path = `${FLOW_ASKS_PATH}/${ask.id}`
   const message = buildAskMessage(flow, ask)
 
   await Promise.all([

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { SCHEDULE_WEEKLY } from '../../../../constants.js'
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import {
   getBots,
@@ -11,12 +13,17 @@ import './BlockField.css'
 
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
+const VALID_OUTPUT_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
 const TRAILING_SPACE_RE = /\s$/
 const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
 const FIRST_DAY = 1
 const MONTH_DAY_MAX = 28
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const WEEKDAY_OPTIONS = WEEKDAYS.map((name, index) => ({ value: index, name }))
+const MONTH_DAY_OPTIONS = Array.from({ length: MONTH_DAY_MAX }, (_, index) => {
+  return { value: index + FIRST_DAY, name: String(index + FIRST_DAY) }
+})
 
 function ChipGroup({ label, options, isOn, onPick }) {
   return (
@@ -119,35 +126,21 @@ function RefInput({ field, value, data, onChange }) {
 }
 
 function DayInput({ field, value, values, onChange }) {
-  const day = value ?? FIRST_DAY
-
-  if (values.repeats === 'weekly') {
-    return (
-      <select
-        className="input"
-        aria-label={field.label}
-        value={day}
-        onChange={event => onChange(Number(event.target.value))}
-      >
-        {WEEKDAYS.map((name, index) => (
-          <option key={name} value={index}>
-            {name}
-          </option>
-        ))}
-      </select>
-    )
-  }
+  const options = values.repeats === SCHEDULE_WEEKLY ? WEEKDAY_OPTIONS : MONTH_DAY_OPTIONS
 
   return (
-    <input
-      type="number"
+    <select
       className="input"
       aria-label={field.label}
-      min={FIRST_DAY}
-      max={MONTH_DAY_MAX}
-      value={day}
+      value={value ?? FIRST_DAY}
       onChange={event => onChange(Number(event.target.value))}
-    />
+    >
+      {options.map(option => (
+        <option key={option.value} value={option.value}>
+          {option.name}
+        </option>
+      ))}
+    </select>
   )
 }
 
@@ -225,38 +218,85 @@ function SourcesInput({ field, value, token, onLogout, onChange }) {
   return <ChipGroup label={field.label} options={options} isOn={source => on.includes(source)} onPick={handleToggle} />
 }
 
+function OutputName({ name, isTaken, onRename, onRemove }) {
+  const [text, setText] = useState(name)
+  const [saved, setSaved] = useState(name)
+
+  if (name !== saved) {
+    setSaved(name)
+    setText(name)
+  }
+
+  function handleChange(event) {
+    const next = event.target.value.toLowerCase().replace(OUTPUT_NAME_RE, '_')
+
+    setText(next)
+    if (!VALID_OUTPUT_NAME_RE.test(next) || isTaken(next)) return
+
+    setSaved(next)
+    onRename(next)
+  }
+
+  return (
+    <div>
+      <div className="block-field__output">
+        <input
+          className="input block-field__name"
+          aria-label="Field name"
+          aria-invalid={text !== name}
+          value={text}
+          onChange={handleChange}
+        />
+        <button type="button" className="btn btn--secondary btn--sm" aria-label={`Remove ${name}`} onClick={onRemove}>
+          ×
+        </button>
+      </div>
+      {text !== name && (
+        <p className="block-field__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
+      )}
+    </div>
+  )
+}
+
 function OutputsInput({ value, onChange }) {
   const names = value ?? []
 
   function handleRename(index, name) {
-    onChange(names.map((old, at) => (at === index ? name.toLowerCase().replace(OUTPUT_NAME_RE, '_') : old)))
+    onChange(names.map((old, at) => (at === index ? name : old)))
+  }
+
+  function isTakenBy(index, candidate) {
+    return names.some((other, at) => at !== index && other === candidate)
+  }
+
+  function handleRemove(index) {
+    onChange(names.filter((_, at) => at !== index))
+  }
+
+  function handleAdd() {
+    const free = Array.from({ length: MAX_OUTPUTS + 1 }, (_, at) => `field_${at + 1}`).find(
+      name => !names.includes(name)
+    )
+
+    onChange([...names, free])
   }
 
   return (
     <div className="block-field__outputs">
       {names.map((name, index) => (
-        <div key={index} className="block-field__output">
-          <input
-            className="input block-field__name"
-            aria-label="Field name"
-            value={name}
-            onChange={event => handleRename(index, event.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            aria-label={`Remove ${name}`}
-            onClick={() => onChange(names.filter((_, at) => at !== index))}
-          >
-            ×
-          </button>
-        </div>
+        <OutputName
+          key={index}
+          name={name}
+          isTaken={candidate => isTakenBy(index, candidate)}
+          onRename={next => handleRename(index, next)}
+          onRemove={() => handleRemove(index)}
+        />
       ))}
       <button
         type="button"
         className="chip chip--pill block-field__add"
         disabled={names.length >= MAX_OUTPUTS}
-        onClick={() => onChange([...names, `field_${names.length + 1}`])}
+        onClick={handleAdd}
       >
         Add field
       </button>
@@ -285,7 +325,7 @@ export default function BlockField({ field, values, data, about = {}, token, onL
   if (field.shown && !field.shown(values)) return null
 
   function handleChange(value) {
-    onChange({ ...values, [field.key]: value })
+    onChange(field.update ? field.update(values, value) : { ...values, [field.key]: value })
   }
 
   return (

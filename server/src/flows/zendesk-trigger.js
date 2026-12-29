@@ -1,25 +1,36 @@
 import { findCandidates } from '../schedules/zendesk-input.js'
-import { getTicket } from '../zendesk/client.js'
+import { getNewestComments, getTicket } from '../zendesk/client.js'
 
 const CUSTOMER_ROLE = 'end-user'
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 const EACH_MESSAGE_MODE = 'message'
 
-function findCustomerMessage(comments) {
-  const fromCustomer = comments.filter(comment => comment.public && comment.authorRole === CUSTOMER_ROLE)
+function isFromCustomer(comment) {
+  return comment.public && comment.authorRole === CUSTOMER_ROLE
+}
 
-  return fromCustomer.at(-1) ?? comments[0] ?? null
+function findCustomerMessage(comments) {
+  return comments.findLast(isFromCustomer) ?? comments[0] ?? null
+}
+
+async function readCustomerMessage(userId, ticket) {
+  if (!ticket.notice) return findCustomerMessage(ticket.comments)
+
+  const newest = await getNewestComments(userId, ticket.id)
+
+  return newest.find(isFromCustomer) ?? findCustomerMessage(ticket.comments)
 }
 
 export async function readTicketTrigger(userId, reference) {
   const ticket = await getTicket(userId, reference)
+  const message = await readCustomerMessage(userId, ticket)
 
   return {
     id: String(ticket.id),
     url: ticket.url,
     subject: ticket.subject,
     customer: ticket.requester?.name ?? '',
-    body: findCustomerMessage(ticket.comments)?.body ?? '',
+    body: message?.body ?? '',
   }
 }
 

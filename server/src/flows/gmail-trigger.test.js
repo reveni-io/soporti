@@ -87,4 +87,17 @@ describe('findEmailItems', () => {
       '2026-12-21T09:00:00.000Z',
     ])
   })
+
+  it('logs when the search matched more emails than it could check', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const notice = 'More than 5,000 emails match the search since the last run: only the newest ones were checked.'
+    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [notice], uncheckedSince: null })
+
+    const found = await findEmailItems(7, START, SINCE)
+
+    expect(found.items).toEqual([{ key: 'thread:t1', ref: 't1' }])
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Gmail search of user 7:', notice)
+    consoleError.mockRestore()
+  })
 })

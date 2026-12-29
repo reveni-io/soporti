@@ -1,8 +1,19 @@
 import { listFlowAsks } from '../../services/services.js'
-import { useAuthedConfig } from '../useAuthedConfig/useAuthedConfig.js'
+import { usePolledResource } from '../usePolledResource/usePolledResource.js'
+
+const POLL_MS = 60_000
+
+function always() {
+  return true
+}
 
 export function useFlowAsks(token, onLogout) {
-  const { config, error, reload } = useAuthedConfig(listFlowAsks, token, onLogout)
+  const { data, error, reload } = usePolledResource(listFlowAsks, {
+    token,
+    intervalMs: POLL_MS,
+    shouldPoll: always,
+    onLogout,
+  })
 
-  return { asks: config?.asks ?? [], error, reload }
+  return { asks: data?.asks ?? [], error, reload }
 }

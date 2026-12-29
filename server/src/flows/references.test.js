@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fillReferences } from './references.js'
+import { fillReferences, usesReferences } from './references.js'
 
 const CONTEXT = { refs: ['ticket', 'review'], outputs: { ticket: { id: '48213', customer: 'Marta' } } }
 
@@ -18,5 +18,13 @@ describe('fillReferences', () => {
     expect(fillReferences('Ask @legal.team or write to help@reveni.io', CONTEXT)).toBe(
       'Ask @legal.team or write to help@reveni.io'
     )
+  })
+})
+
+describe('usesReferences', () => {
+  it('says whether a text inserts what an earlier block gave', () => {
+    expect(usesReferences('Hi @email.from, thanks')).toBe(true)
+    expect(usesReferences('Write to help@acme.test')).toBe(false)
+    expect(usesReferences('We got your email.')).toBe(false)
   })
 })

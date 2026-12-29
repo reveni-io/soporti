@@ -126,6 +126,4 @@ export async function resumeInterruptedFlowRuns() {
   const runs = await listInterruptedFlowRuns()
 
   for (const run of runs) await advanceRun(await findFlowToRun(run.flowId), run)
-
-  return runs.length
 }

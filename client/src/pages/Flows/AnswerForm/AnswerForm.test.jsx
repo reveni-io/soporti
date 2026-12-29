@@ -33,6 +33,7 @@ describe('AnswerForm', () => {
     expect(screen.getByText('We will confirm the deletion within 30 days.')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
+    expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith({ ...APPROVAL, answer: { port: 'no' } })
   })
 

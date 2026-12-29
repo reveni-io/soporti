@@ -43,10 +43,10 @@ function mockApi(ask, answerResponse) {
   })
 }
 
-function postedBody() {
-  const post = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')
+function postedBodies() {
+  const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
 
-  return JSON.parse(post[1].body)
+  return posts.map(([, options]) => JSON.parse(options.body))
 }
 
 beforeEach(() => {
@@ -70,7 +70,7 @@ describe('FlowAsk', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
-    expect(postedBody()).toEqual({ answer: 'yes', text: 'Done within 30 days.' })
+    expect(postedBodies()).toEqual([{ answer: 'yes', text: 'Done within 30 days.' }])
     expect(global.fetch.mock.calls.at(-1)[0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
     expect(screen.getByRole('status')).toHaveTextContent('Done within 30 days.')
@@ -91,7 +91,7 @@ describe('FlowAsk', () => {
 
     expect(screen.getByRole('heading', { name: 'Do we refund without the box?' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Legal reply, checked' })).toHaveAttribute('href', '/flows')
-    expect(postedBody()).toEqual({ text: 'Yes, if unused.' })
+    expect(postedBodies()).toEqual([{ text: 'Yes, if unused.' }])
     expect(await screen.findByRole('status')).toHaveTextContent('The flow goes on with your answer.')
   })
 
@@ -112,7 +112,7 @@ describe('FlowAsk', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
     await userEvent.click(screen.getByRole('button', { name: 'Draft it again' }))
 
-    expect(postedBody()).toEqual({ answer: 'again', note: 'Shorter.' })
+    expect(postedBodies()).toEqual([{ answer: 'again', note: 'Shorter.' }])
     expect(await screen.findByRole('status')).toHaveTextContent('Back with the agent.')
     expect(screen.getByRole('status')).toHaveTextContent('Shorter.')
     expect(screen.queryByRole('form', { name: 'Ask for another draft' })).toBeNull()
@@ -140,7 +140,7 @@ describe('FlowAsk', () => {
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Stop here' }))
 
-    expect(postedBody()).toEqual({ stop: true, text: '' })
+    expect(postedBodies()).toEqual([{ stop: true, text: '' }])
     expect(await screen.findByRole('status')).toHaveTextContent('You stopped the run here.')
   })
 

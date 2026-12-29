@@ -1,8 +1,16 @@
+import {
+  SCHEDULE_DAILY,
+  SCHEDULE_HOURLY,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_WEEKDAYS,
+  SCHEDULE_WEEKLY,
+} from '../../constants.js'
 import { ROUTES } from '../../router/constants.js'
 
 export const START_KIND = 'start'
 export const SPENT_PORT = 'spent'
 export const INTEGRATION_PREFIX = 'integration:'
+export const LIVE_RUN_STATUSES = new Set(['running', 'waiting'])
 
 export const BLOCK_KINDS = [
   { kind: 'start', name: 'Starts' },
@@ -142,11 +150,11 @@ export const BLOCK_TYPES = {
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 
 export const REPEATS = {
-  hourly: 'Every hour',
-  daily: 'Every day',
-  weekdays: 'Weekdays',
-  weekly: 'Every week',
-  monthly: 'Every month',
+  [SCHEDULE_HOURLY]: 'Every hour',
+  [SCHEDULE_DAILY]: 'Every day',
+  [SCHEDULE_WEEKDAYS]: 'Weekdays',
+  [SCHEDULE_WEEKLY]: 'Every week',
+  [SCHEDULE_MONTHLY]: 'Every month',
 }
 
 const START_DESCRIPTIONS = {

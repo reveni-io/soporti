@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { answerFlowAsk, getFlowAsk, listOpenFlowAsks } from '../db/flow-asks.js'
-import { FLOW_AGAIN_PORT } from '../constants.js'
+import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueFlowRun } from '../flows/run.js'
@@ -21,7 +21,7 @@ function parseText(body) {
 }
 
 function canDraftAgain(ask) {
-  return ask.kind === 'approval' && ask.isEditable && Boolean(findDraftingAgent(ask.graph, ask.blockId))
+  return ask.kind === FLOW_APPROVAL_BLOCK && ask.isEditable && Boolean(findDraftingAgent(ask.graph, ask.blockId))
 }
 
 function parseSendBack(ask, body) {
@@ -47,7 +47,7 @@ function parseApproval(ask, body) {
 }
 
 function parseAnswer(ask, body) {
-  if (ask.kind === 'approval') return parseApproval(ask, body)
+  if (ask.kind === FLOW_APPROVAL_BLOCK) return parseApproval(ask, body)
   if (body?.stop === true) return { value: { stop: true } }
 
   const text = parseText(body)
@@ -69,11 +69,12 @@ async function findAsk(req) {
 
 function toAskView(ask, userId) {
   const { graph, ownerId, flowId, trigger, steps, ...view } = ask
-  const wrote = trigger?.body ? { who: trigger.customer ?? '', text: trigger.body } : null
+  const isOwner = ownerId === userId
+  const wrote = isOwner && trigger?.body ? { who: trigger.customer ?? '', text: trigger.body } : null
 
   return {
     ...view,
-    flowId: ownerId === userId ? flowId : null,
+    flowId: isOwner ? flowId : null,
     wrote,
     next: nextBlockTitles(graph, ask.blockId),
     canDraftAgain: canDraftAgain(ask),

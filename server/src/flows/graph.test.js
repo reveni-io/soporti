@@ -153,4 +153,43 @@ describe('findFlowProblem', () => {
   it('returns null for a flow that can run', () => {
     expect(findFlowProblem({ blocks: BLOCKS, lines: LINES })).toBeNull()
   })
+
+  it('asks for a yes before an email that sends what an earlier block wrote', () => {
+    const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }
+    const yes = { id: 'y', type: 'approval', title: 'Check it', ref: 'check', values: { text: '@draft.answer' } }
+    const send = {
+      id: 's',
+      type: 'gmail_reply',
+      title: 'Send it',
+      ref: 'sent',
+      values: { how: 'send', text: '@draft.answer' },
+    }
+    const thanks = { ...send, values: { how: 'send', text: 'We got your email.' } }
+    const blocks = [emails, agent, yes, send]
+    const straight = [
+      { from: 'm', port: 'out', to: 'a', max: null },
+      { from: 'a', port: 'out', to: 's', max: null },
+    ]
+    const throughYes = [
+      { from: 'm', port: 'out', to: 'a', max: null },
+      { from: 'a', port: 'out', to: 'y', max: null },
+      { from: 'y', port: 'yes', to: 's', max: null },
+    ]
+    const throughNo = [...throughYes.slice(0, 2), { from: 'y', port: 'no', to: 's', max: null }]
+    const problem =
+      '"Send it" sends an email with what earlier blocks wrote, so it needs an Ask for a yes before it, or to leave a draft.'
+
+    expect(findFlowProblem({ blocks, lines: straight })).toBe(problem)
+    expect(findFlowProblem({ blocks, lines: throughNo })).toBe(problem)
+    expect(findFlowProblem({ blocks, lines: straight }, { testing: true })).toBeNull()
+    expect(findFlowProblem({ blocks, lines: throughYes })).toBeNull()
+    expect(findFlowProblem({ blocks: [emails, agent, thanks], lines: straight })).toBeNull()
+    expect(
+      findFlowProblem({
+        blocks: [emails, agent, { ...send, values: { how: 'draft', text: '@draft.answer' } }],
+        lines: straight,
+      })
+    ).toBeNull()
+  })
 })

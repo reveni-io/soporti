@@ -31,6 +31,7 @@ describe('BlockField', () => {
     await userEvent.click(screen.getByRole('button', { name: '@triage.summary' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Hi' } })
 
+    expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, { text: 'Urgent: @triage.summary' })
     expect(onChange).toHaveBeenNthCalledWith(2, { text: 'Hi' })
   })
@@ -59,6 +60,7 @@ describe('BlockField', () => {
     render(<BlockField field={fieldOf('question', 'who')} values={{}} data={[]} onChange={onChange} />)
     fireEvent.change(screen.getByRole('textbox', { name: 'Who answers' }), { target: { value: 'ana@example.com' } })
 
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ who: 'ana@example.com' })
   })
 
@@ -69,6 +71,7 @@ describe('BlockField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'No limit' }))
 
     expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ wait: 'none' })
     expect(screen.getByText('With no answer in time, it counts as a No.')).toBeInTheDocument()
   })
@@ -79,6 +82,7 @@ describe('BlockField', () => {
 
     const { rerender } = render(<BlockField field={field} values={{}} data={['@triage.urgency']} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: '@triage.urgency' }))
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ field: '@triage.urgency' })
 
     rerender(<BlockField field={field} values={{}} data={[]} onChange={onChange} />)
@@ -96,11 +100,33 @@ describe('BlockField', () => {
 
     rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 1 }} data={[]} onChange={onChange} />)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith({ repeats: 'weekly', day: 5 })
 
     rerender(<BlockField field={field} values={{ repeats: 'monthly' }} data={[]} onChange={onChange} />)
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Day' }), { target: { value: '15' } })
+    expect(screen.getAllByRole('option')).toHaveLength(28)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '15')
+    expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenLastCalledWith({ repeats: 'monthly', day: 15 })
+  })
+
+  it('moves the day to the first one when it does not fit the new cadence', async () => {
+    const onChange = vi.fn()
+    const field = fieldOf('schedule', 'repeats')
+
+    const { rerender } = render(
+      <BlockField field={field} values={{ repeats: 'monthly', day: 28 }} data={[]} onChange={onChange} />
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+    rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
+    rerender(<BlockField field={field} values={{ repeats: 'daily', day: 3 }} data={[]} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+
+    expect(onChange).toHaveBeenCalledTimes(3)
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: 'weekly', day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 3 })
   })
 
   it('sets the time a schedule runs at', () => {
@@ -109,6 +135,7 @@ describe('BlockField', () => {
     render(<BlockField field={fieldOf('schedule', 'at')} values={{}} data={[]} onChange={onChange} />)
     fireEvent.change(screen.getByLabelText('At'), { target: { value: '09:30' } })
 
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ at: '09:30' })
   })
 
@@ -122,6 +149,7 @@ describe('BlockField', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'View' }), 'Escalations')
 
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/zendesk\/views$/)
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ view: { id: '360001', title: 'Escalations' } })
   })
 
@@ -133,6 +161,7 @@ describe('BlockField', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
 
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/guards$/)
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ guard: { id: 'legal', title: 'Legal' } })
   })
 
@@ -144,6 +173,7 @@ describe('BlockField', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
 
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/bots$/)
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ bot: { id: '4', title: 'Ops' } })
   })
 
@@ -156,6 +186,7 @@ describe('BlockField', () => {
     )
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/user\/shortcut\/teams$/)
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()
 
@@ -234,14 +265,39 @@ describe('BlockField', () => {
 
     const { rerender } = render(<BlockField field={field} values={{}} data={[]} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith({ outputs: ['field_1'] })
+
+    rerender(<BlockField field={field} values={{ outputs: ['field_2'] }} data={[]} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenLastCalledWith({ outputs: ['field_2', 'field_1'] })
 
     rerender(<BlockField field={field} values={{ outputs: ['a', 'b', 'c'] }} data={[]} onChange={onChange} />)
     fireEvent.change(screen.getAllByRole('textbox', { name: 'Field name' })[1], { target: { value: 'Next Step' } })
+    expect(onChange).toHaveBeenCalledTimes(3)
     expect(onChange).toHaveBeenLastCalledWith({ outputs: ['a', 'next_step', 'c'] })
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove a' }))
+    expect(onChange).toHaveBeenCalledTimes(4)
     expect(onChange).toHaveBeenLastCalledWith({ outputs: ['b', 'c'] })
     expect(screen.getByRole('button', { name: 'Add field' })).toBeDisabled()
+  })
+
+  it('keeps a field name the server would refuse out of the flow and says why', () => {
+    const onChange = vi.fn()
+
+    render(
+      <BlockField field={fieldOf('agent', 'outputs')} values={{ outputs: ['a', 'b'] }} data={[]} onChange={onChange} />
+    )
+    const second = screen.getAllByRole('textbox', { name: 'Field name' })[1]
+    fireEvent.change(second, { target: { value: '2nd' } })
+    fireEvent.change(second, { target: { value: '' } })
+    fireEvent.change(second, { target: { value: 'a' } })
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(second).toHaveValue('a')
+    expect(second).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
   })
 })

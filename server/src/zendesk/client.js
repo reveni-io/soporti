@@ -159,16 +159,25 @@ async function fetchComments(connection, ticketId) {
   return { comments, users, capped }
 }
 
-export async function getLatestComment(userId, ticketId) {
+async function fetchNewestComments(userId, ticketId, count) {
   const connection = await requireConnection(userId)
   const data = await request(
     connection,
-    `/tickets/${ticketId}/comments.json?include=users&sort=-created_at&page[size]=1`
+    `/tickets/${ticketId}/comments.json?include=users&sort=-created_at&page[size]=${count}`
   )
-  const [comment] = data.comments || []
-  if (!comment) return null
+  const users = indexUsers(data.users)
 
-  return toComment(comment, indexUsers(data.users))
+  return (data.comments || []).map(comment => toComment(comment, users))
+}
+
+export async function getLatestComment(userId, ticketId) {
+  const [comment] = await fetchNewestComments(userId, ticketId, 1)
+
+  return comment ?? null
+}
+
+export function getNewestComments(userId, ticketId) {
+  return fetchNewestComments(userId, ticketId, PAGE_SIZE)
 }
 
 export async function getTicket(userId, reference) {

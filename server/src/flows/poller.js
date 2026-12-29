@@ -1,5 +1,5 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
-import { claimFlowItem } from '../db/flow-items.js'
+import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
 import { LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
@@ -12,16 +12,28 @@ const POLL_INTERVAL_MS = 5 * 60_000
 const pollingFlows = new Set()
 let intervalHandle = null
 
-async function runItem(flow, source, item) {
-  try {
-    if (!(await claimFlowItem(flow.id, item.key))) return
+async function startItem(flow, source, item) {
+  if (!(await claimFlowItem(flow.id, item.key))) return null
 
+  try {
     const trigger = await source.readItem(flow.userId, item)
     const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
 
-    await finished
+    return finished
+  } catch (err) {
+    await releaseFlowItem(flow.id, item.key)
+    throw err
+  }
+}
+
+async function runItem(flow, source, item) {
+  try {
+    await startItem(flow, source, item)
+
+    return true
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
+    return false
   }
 }
 
@@ -31,10 +43,11 @@ async function pollFlow(flow) {
   const source = findTriggerSource(flow.graph)
   const since = flow.triggerCheckedAt ?? checkedAt
   const { items, checkedUntil } = await source.findItems(flow.userId, start, since, { watchedSince: flow.updatedAt })
+  const results = []
 
-  for (const item of items) await runItem(flow, source, item)
+  for (const item of items) results.push(await runItem(flow, source, item))
 
-  await setFlowCheckedAt(flow.id, checkedUntil ?? checkedAt)
+  await setFlowCheckedAt(flow.id, results.every(Boolean) ? (checkedUntil ?? checkedAt) : since)
 }
 
 async function pollFlowOnce(flow) {
@@ -50,10 +63,18 @@ async function pollFlowOnce(flow) {
   }
 }
 
+async function continueLateRun(runId) {
+  try {
+    await continueFlowRun(runId)
+  } catch (err) {
+    console.error(`[flows] Failed to go on with run ${runId} after its question timed out:`, err.message)
+  }
+}
+
 async function continueLateRuns() {
   const runIds = await answerLateFlowAsks(new Date())
 
-  for (const runId of runIds) await continueFlowRun(runId)
+  for (const runId of runIds) await continueLateRun(runId)
 }
 
 async function listFlowsToCheck() {
@@ -72,16 +93,10 @@ export async function runFlowPollOnce() {
   await Promise.all(flows.map(pollFlowOnce))
 }
 
-async function resumeRuns() {
-  const resumed = await resumeInterruptedFlowRuns()
-
-  if (resumed > 0) console.log(`[flows] Went on with ${resumed} runs a restart interrupted`)
-}
-
 export async function startFlowPoller() {
   if (intervalHandle) return
 
-  resumeRuns().catch(err => console.error('[flows] Failed to go on with interrupted runs:', err.message))
+  resumeInterruptedFlowRuns().catch(err => console.error('[flows] Failed to go on with interrupted runs:', err.message))
 
   const tick = () => {
     runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))

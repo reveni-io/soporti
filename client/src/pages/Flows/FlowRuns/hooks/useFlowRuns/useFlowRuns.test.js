@@ -27,4 +27,19 @@ describe('useFlowRuns', () => {
     await act(() => vi.advanceTimersByTimeAsync(9000))
     expect(global.fetch).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps checking while a run waits for an answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ runs: [{ id: 1, status: 'waiting' }] }))
+      .mockResolvedValue(respond({ runs: [{ id: 1, status: 'done' }] }))
+
+    const { result } = renderHook(() => useFlowRuns('tok', 3, vi.fn()))
+    await waitFor(() => expect(result.current.runs).toEqual([{ id: 1, status: 'waiting' }]))
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+
+    expect(result.current.runs).toEqual([{ id: 1, status: 'done' }])
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
 })

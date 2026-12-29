@@ -110,7 +110,7 @@ describe('createExecutor', () => {
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
   })
 
-  it('hands the filled request to one of your bots, and only shows it in a test', async () => {
+  it('hands the filled request to one of your bots without its write tools, and only shows it in a test', async () => {
     const store = { resolveBot: vi.fn() }
     setFlowConversationStore(store)
     askBot.mockResolvedValue({ answer: 'Filed as a bug.' })
@@ -122,7 +122,7 @@ describe('createExecutor', () => {
     expect(asked).toEqual({ values: { answer: 'Filed as a bug.' }, port: 'out', got: 'Look at Two items missing.' })
     expect(askBot).toHaveBeenCalledTimes(1)
     expect(askBot).toHaveBeenCalledWith(
-      { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.' },
+      { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.', readOnly: true },
       store
     )
     expect(tested.values.answer).toBe('A test does not ask the bot. Its answer goes here when the flow runs for real.')

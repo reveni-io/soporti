@@ -1,5 +1,12 @@
-import { FLOW_SPENT_PORT, FLOW_WHOLE_REFERENCE_RE } from '../constants.js'
+import {
+  FLOW_APPROVAL_BLOCK,
+  FLOW_GMAIL_SEND,
+  FLOW_SPENT_PORT,
+  FLOW_WHOLE_REFERENCE_RE,
+  FLOW_YES_PORT,
+} from '../constants.js'
 import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
+import { usesReferences } from './references.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
 const MAX_BLOCKS = 30
@@ -8,6 +15,7 @@ const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
 const AGENT_TYPE = 'agent'
 const MODEL_BLOCK_TYPES = new Set([AGENT_TYPE, 'bot'])
+const GMAIL_REPLY_TYPE = 'gmail_reply'
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -211,14 +219,52 @@ function findWrongStart(graph, start) {
   return `"${block.title}" works on what started the flow, so the flow has to start with ${findBlock(block.type).startsWith.name}.`
 }
 
+function sendsWrittenText(block) {
+  return block.type === GMAIL_REPLY_TYPE && block.values.how === FLOW_GMAIL_SEND && usesReferences(block.values.text)
+}
+
+function isUnapproved(line, blocksById) {
+  return blocksById.get(line.from).type !== FLOW_APPROVAL_BLOCK || line.port !== FLOW_YES_PORT
+}
+
+function reachWithoutYes(graph, start) {
+  const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
+  const reached = new Set([start.id])
+  const queue = [start.id]
+
+  while (queue.length > 0) {
+    const from = queue.shift()
+    const leaving = graph.lines.filter(line => line.from === from && isUnapproved(line, blocksById))
+
+    for (const line of leaving.filter(candidate => !reached.has(candidate.to))) {
+      reached.add(line.to)
+      queue.push(line.to)
+    }
+  }
+
+  return reached
+}
+
+function findUnapprovedSend(graph, start) {
+  const reached = reachWithoutYes(graph, start)
+  const block = graph.blocks.find(candidate => sendsWrittenText(candidate) && reached.has(candidate.id))
+
+  if (!block) return null
+
+  return `"${block.title}" sends an email with what earlier blocks wrote, so it needs an Ask for a yes before it, or to leave a draft.`
+}
+
 export function findFlowProblem(graph, { testing = false } = {}) {
   const start = graph.blocks.find(isStart)
 
   if (!start) return 'Add a block that starts the flow.'
 
   const checked = testing ? graph.blocks.filter(block => block !== start) : graph.blocks
+  const problem = checked.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
 
-  return checked.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
+  if (problem || testing) return problem
+
+  return findUnapprovedSend(graph, start)
 }
 
 export function wholeReferenceOf(block) {

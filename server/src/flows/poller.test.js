@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn() }))
+vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
-const { claimFlowItem } = await import('../db/flow-items.js')
+const { claimFlowItem, releaseFlowItem } = await import('../db/flow-items.js')
 const { answerLateFlowAsks } = await import('../db/flow-asks.js')
 const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
@@ -74,14 +74,46 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
   })
 
-  it('goes on with the next ticket when one cannot be read', async () => {
+  it('goes on with the next ticket when one cannot be read, gives it back and checks again from the same time', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     readItem.mockRejectedValueOnce(new Error('Zendesk is down'))
 
     await runFlowPollOnce()
 
     expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(releaseFlowItem).toHaveBeenCalledTimes(1)
+    expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3 on ticket:48213:', 'Zendesk is down')
+    consoleError.mockRestore()
+  })
+
+  it('gives a ticket back when its run cannot start', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    startFlowRun.mockRejectedValueOnce(new Error('DB down'))
+
+    await runFlowPollOnce()
+
+    expect(releaseFlowItem).toHaveBeenCalledTimes(1)
+    expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    consoleError.mockRestore()
+  })
+
+  it('goes on with the other late runs when one cannot go on', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    answerLateFlowAsks.mockResolvedValue([11, 12])
+    continueFlowRun.mockRejectedValueOnce(new Error('No saved state'))
+
+    await runFlowPollOnce()
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(2)
+    expect(continueFlowRun).toHaveBeenLastCalledWith(12)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[flows] Failed to go on with run 11 after its question timed out:',
+      'No saved state'
+    )
     consoleError.mockRestore()
   })
 
@@ -150,16 +182,13 @@ describe('startFlowPoller', () => {
   })
 
   it('goes on with the runs a restart interrupted, checks the flows and does not start twice', async () => {
-    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
-    resumeInterruptedFlowRuns.mockResolvedValue(2)
+    resumeInterruptedFlowRuns.mockResolvedValue()
 
     await startFlowPoller()
     await startFlowPoller()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() => expect(consoleLog).toHaveBeenCalledWith('[flows] Went on with 2 runs a restart interrupted'))
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
-    consoleLog.mockRestore()
   })
 
   it('logs when going on with interrupted runs or a check fails', async () => {

@@ -92,6 +92,15 @@ describe('runFlowGraph', () => {
     })
   })
 
+  it('keeps following a line that goes forward from the same way out once the tries run out', async () => {
+    const lines = [...LINES, { from: 'd', port: 'no', to: 'f', max: null }]
+
+    const result = await run({ blocks: BLOCKS, lines }, executeWith(false))
+
+    expect(ranBlocks(result)).toBe('abcdbfcdbfcdf')
+    expect(result.ending).toBeNull()
+  })
+
   it('stops at a block that fails and keeps what ran before', async () => {
     const execute = vi.fn(async block => {
       if (block.id === 'c') throw new Error('Shopify is down')

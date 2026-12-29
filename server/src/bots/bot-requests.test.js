@@ -92,12 +92,20 @@ describe('askBot', () => {
       customInstructions: 'Be brief.',
       question: MESSAGE,
       handlingRequest: { onRoutineChanged: expect.any(Function) },
+      readOnlyOutputType: null,
     })
     expect(task.askBot).toBeUndefined()
     expect(task.input).toContain('## Request from Ticket triager')
     expect(task.input).toContain("Ticket triager, another of the user's bots, sends you this request.")
     expect(task.input).toContain(`<request>\n${MESSAGE}\n</request>`)
     expect(options).toEqual({ conversationId: 'legal-conversation' })
+  })
+
+  it('runs the bot without write tools or routine changes when the request comes from a flow', async () => {
+    await askBot({ ...REQUEST, readOnly: true }, makeStore())
+
+    expect(runUnattended).toHaveBeenCalledTimes(1)
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({ handlingRequest: null, readOnlyOutputType: 'text' })
   })
 
   it('keeps the request and its answer in the chat of the bot as unread, without a push', async () => {

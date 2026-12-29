@@ -64,8 +64,28 @@ describe('buildAskMessage', () => {
     const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'x'.repeat(3000) })
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0].text.text).toContain(`> ${'x'.repeat(2900)}…\n<`)
+    expect(blocks[0].text.text).toHaveLength(3000)
+    expect(blocks[0].text.text).toContain('x…\n<')
     expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
+  })
+
+  it('keeps a long text of many short lines within what Slack takes, quote marks included', () => {
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: 'ok\n'.repeat(1333) })
+
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
+    expect(blocks[0].text.text).toMatch(/\|Read it or change it in Soporti>$/)
+  })
+
+  it('hides a secret written in the name of the flow or the block', () => {
+    const secret = `sk-${'a'.repeat(24)}`
+
+    const { text, blocks } = buildAskMessage({ ...FLOW, name: `Legal ${secret}` }, { ...APPROVAL, title: secret })
+
+    expect(text).toBe(
+      '*Legal [redacted]* needs a yes or a no from you at "[redacted]".\nhttps://soporti.example.com/flows/asks/21'
+    )
+    expect(blocks[0].text.text).not.toContain(secret)
+    expect(blocks[0].text.text).toContain('*Legal [redacted]* needs a yes or a no from you at "[redacted]".')
   })
 })
 
