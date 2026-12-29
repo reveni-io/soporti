@@ -161,11 +161,11 @@ function withSearchLabels(query) {
   return query.replace(LABEL_OPERATOR_RE, (operator, quoted, bare) => `label:${toSearchLabel(quoted ?? bare)}`)
 }
 
-export async function listMessageRefs(userId, { query, cursor = null }) {
+export async function listMessageRefs(userId, { query, cursor = null, isBulk = false }) {
   const params = new URLSearchParams({ maxResults: String(MAX_LIST_RESULTS), q: withSearchLabels(query) })
   if (cursor) params.set('pageToken', cursor)
 
-  const list = await gmailRequest(userId, `/messages?${params}`, { units: QUOTA_UNITS.messagesList, isBulk: true })
+  const list = await gmailRequest(userId, `/messages?${params}`, { units: QUOTA_UNITS.messagesList, isBulk })
   const refs = (list.messages || []).map(ref => ({ id: ref.id, threadId: ref.threadId }))
 
   return { refs, nextCursor: list.nextPageToken || null }

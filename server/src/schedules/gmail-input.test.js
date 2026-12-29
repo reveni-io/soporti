@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('gmail input', () => {
-  it('lists the window without my own emails and keeps the newest email of each thread, without reading them', async () => {
+  it('lists the window as a bulk read without my own emails and keeps the newest email of each thread, without reading them', async () => {
     listMessageRefs.mockResolvedValue({
       refs: [
         { id: 'm3', threadId: 't1' },
@@ -49,6 +49,7 @@ describe('gmail input', () => {
     expect(listMessageRefs).toHaveBeenCalledWith(7, {
       query: '(label:legal) after:1797321600 -from:me',
       cursor: null,
+      isBulk: true,
     })
     expect(getThread).not.toHaveBeenCalled()
   })

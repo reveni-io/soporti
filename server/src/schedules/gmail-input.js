@@ -19,7 +19,7 @@ async function newestMessagePerThread(userId, query) {
   let cursor = null
 
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const data = await listMessageRefs(userId, { query, cursor })
+    const data = await listMessageRefs(userId, { query, cursor, isBulk: true })
     for (const ref of data.refs) {
       if (!newest.has(ref.threadId)) newest.set(ref.threadId, ref.id)
     }

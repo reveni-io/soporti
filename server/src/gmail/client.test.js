@@ -1096,7 +1096,7 @@ describe('Gmail quota', () => {
     await searchMessages(7, { query: 'from:ana' })
     await getThread(7, 't1')
     await getAttachment(7, 'm1', '1')
-    await listMessageRefs(7, { query: 'label:legal' })
+    await listMessageRefs(7, { query: 'label:legal', isBulk: true })
     await getThread(7, 't1', { isBulk: true })
 
     expect(reservations()).toEqual([
