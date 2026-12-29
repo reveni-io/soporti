@@ -67,6 +67,7 @@ describe('bindRoutineLaunches', () => {
 
     await routines.launch({ botId: 5, routineId: 31 })
 
+    expect(launchRoutine).toHaveBeenCalledTimes(1)
     expect(launchRoutine).toHaveBeenCalledWith(
       31,
       { botId: 5, userId: 7 },

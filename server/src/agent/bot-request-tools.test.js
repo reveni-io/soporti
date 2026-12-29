@@ -147,6 +147,7 @@ describe('ask_bot', () => {
     const result = await execute(tool, { botId: 5, message: 'Draft a reply.' })
 
     expect(result).toEqual({ error: 'Legal could not handle the request. Do not send it again in this run.' })
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[bots] Failed to run a request for bot 5:', expect.any(Error))
     consoleError.mockRestore()
   })
@@ -187,6 +188,7 @@ describe('list_bot_routines', () => {
     const result = await execute(tool, { botId: 5 })
 
     expect(result).toEqual({ error: 'The routines of Legal could not be listed.' })
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[bots] Failed to list the routines of bot 5:', expect.any(Error))
     consoleError.mockRestore()
   })
@@ -249,6 +251,7 @@ describe('run_bot_routine', () => {
     const result = await execute(tool, { botId: 5, routineId: 31 })
 
     expect(result).toEqual({ error: 'The routine could not be started. Do not try it again in this run.' })
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[bots] Failed to start routine 31 of bot 5:', expect.any(Error))
     consoleError.mockRestore()
   })
