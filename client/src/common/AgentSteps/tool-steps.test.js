@@ -28,6 +28,9 @@ describe('describeToolCall', () => {
     expect(describeToolCall({ tool: 'send_gmail_message', input: {} }).label).toBe('Sending email')
     expect(describeToolCall({ tool: 'send_gmail_draft', input: {} }).label).toBe('Sending Gmail draft')
     expect(describeToolCall({ tool: 'label_gmail_threads', input: {} }).label).toBe('Labeling email')
+    expect(describeToolCall({ tool: 'archive_gmail_threads', input: {} }).label).toBe(
+      'Archiving or marking email as read'
+    )
     expect(describeToolCall({ tool: 'list_calendar_events', input: {} }).label).toBe('Reading calendar')
     expect(describeToolCall({ tool: 'query_calendar_free_busy', input: {} }).label).toBe('Checking availability')
   })

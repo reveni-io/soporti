@@ -1,4 +1,5 @@
 import {
+  GMAIL_ARCHIVE_TOOL_NAME,
   GMAIL_DRAFT_TOOL_NAME,
   GMAIL_LABEL_TOOL_NAME,
   GMAIL_SEND_DRAFT_TOOL_NAME,
@@ -49,7 +50,13 @@ export const INTEGRATION_WRITE_TOOL_NAMES = {
     'add_shortcut_comment',
   ],
   figma: ['post_figma_comment'],
-  gmail: [GMAIL_DRAFT_TOOL_NAME, GMAIL_SEND_TOOL_NAME, GMAIL_SEND_DRAFT_TOOL_NAME, GMAIL_LABEL_TOOL_NAME],
+  gmail: [
+    GMAIL_DRAFT_TOOL_NAME,
+    GMAIL_SEND_TOOL_NAME,
+    GMAIL_SEND_DRAFT_TOOL_NAME,
+    GMAIL_LABEL_TOOL_NAME,
+    GMAIL_ARCHIVE_TOOL_NAME,
+  ],
   zendesk: ['zendesk_post_internal_note'],
   hubspot: [
     'create_hubspot_record',

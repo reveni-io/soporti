@@ -19,6 +19,7 @@ export const QUESTION_ROWS = [
     { icon: 'gmail', text: 'Draft a reply to Ana’s email about the late parcel.' },
     { icon: 'gmail', text: 'Tell the carrier the parcel is ready for pickup, and send it.' },
     { icon: 'gmail', text: 'Label this week’s customs emails as Customs.' },
+    { icon: 'gmail', text: 'Archive the carrier emails you already answered.' },
     { icon: 'google-calendar', text: 'When is the whole team free on Thursday afternoon?' },
     { icon: 'zendesk', text: 'Which of my open tickets mention a double charge?' },
   ],

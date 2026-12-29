@@ -31,6 +31,7 @@ const {
   sendDraft,
   labelThreads,
   threadLink,
+  archiveThreads,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -1059,11 +1060,11 @@ describe('labelThreads', () => {
     ])
   })
 
-  it('changes nothing and lists the labels of the mailbox when a name does not exist', async () => {
+  it('changes nothing, points archiving to its own tool and lists the labels of the mailbox when a name does not exist', async () => {
     routeLabels(LABELS)
 
     await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs', 'Invoices'], remove: [] })).rejects.toThrow(
-      'No label named "Invoices" in this Gmail, so nothing was changed. Only labels that already exist can be used, and system labels like INBOX, UNREAD or TRASH cannot be changed. The labels of this mailbox are "Customs", "Legal/Contracts".'
+      'No label named "Invoices" in this Gmail, so nothing was changed. Only labels that already exist can be used, and system labels like INBOX, UNREAD or TRASH cannot be changed here: to archive or mark as read, use archive_gmail_threads. The labels of this mailbox are "Customs", "Legal/Contracts".'
     )
     expect(modifyCalls()).toEqual([])
   })
@@ -1098,6 +1099,73 @@ describe('labelThreads', () => {
     )
     await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: ['customs'] })).rejects.toThrow(
       '"Customs" cannot be added and removed in the same call.'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('archiveThreads', () => {
+  function routeModify(failedThreads = {}) {
+    global.fetch.mockImplementation(async url => {
+      const threadId = decodeURIComponent(url.slice(`${BASE_URL}/threads/`.length).replace('/modify', ''))
+      if (failedThreads[threadId]) return jsonResponse({ error: { message: 'Not Found' } }, failedThreads[threadId])
+
+      return jsonResponse({ id: threadId })
+    })
+  }
+
+  function modifyCalls() {
+    return global.fetch.mock.calls.map(([url, options]) => ({
+      url,
+      method: options.method,
+      body: JSON.parse(options.body),
+    }))
+  }
+
+  it('archives each thread once by taking it out of the inbox, and nothing else', async () => {
+    routeModify()
+
+    const result = await archiveThreads(7, { threadIds: ['t1', 't/2', 't1'], archive: true, markRead: false })
+
+    expect(modifyCalls()).toEqual([
+      { url: `${BASE_URL}/threads/t1/modify`, method: 'POST', body: { addLabelIds: [], removeLabelIds: ['INBOX'] } },
+      { url: `${BASE_URL}/threads/t%2F2/modify`, method: 'POST', body: { addLabelIds: [], removeLabelIds: ['INBOX'] } },
+    ])
+    expect(result).toEqual({
+      threads: [
+        { threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' },
+        { threadId: 't/2', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t/2' },
+      ],
+    })
+  })
+
+  it('marks a thread as read by taking UNREAD off, and archives and marks it read in one call', async () => {
+    routeModify()
+
+    await archiveThreads(7, { threadIds: ['t1'], archive: false, markRead: true })
+    await archiveThreads(7, { threadIds: ['t2'], archive: true, markRead: true })
+
+    expect(modifyCalls().map(call => call.body)).toEqual([
+      { addLabelIds: [], removeLabelIds: ['UNREAD'] },
+      { addLabelIds: [], removeLabelIds: ['INBOX', 'UNREAD'] },
+    ])
+  })
+
+  it('reports a thread that failed and still archives the others', async () => {
+    routeModify({ gone: 404 })
+
+    const result = await archiveThreads(7, { threadIds: ['gone', 't1'], archive: true, markRead: true })
+
+    expect(modifyCalls()).toHaveLength(2)
+    expect(result.threads).toEqual([
+      { threadId: 'gone', error: 'Gmail found nothing with that id. It may have been deleted, or the id is wrong.' },
+      { threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' },
+    ])
+  })
+
+  it('rejects a call that neither archives nor marks as read before calling Gmail', async () => {
+    await expect(archiveThreads(7, { threadIds: ['t1'], archive: false, markRead: false })).rejects.toThrow(
+      'Set archive, markRead or both to true: with both false there is nothing to change, so nothing was changed.'
     )
     expect(global.fetch).not.toHaveBeenCalled()
   })
