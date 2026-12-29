@@ -105,11 +105,51 @@ describe('FlowWorkbench', () => {
     await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
 
     expect(await screen.findByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
+    expect(callsTo('PATCH')).toHaveLength(1)
     expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
 
     mockApi({ 'PATCH /api/flows/3': respond({ error: 'Add a block that starts the flow.' }, 422) })
     await userEvent.click(screen.getByRole('switch', { name: 'On' }))
     expect(await screen.findByText('Add a block that starts the flow.')).toBeInTheDocument()
+  })
+
+  it('shows each block its own field names when you pick another block', async () => {
+    const blocks = [
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
+    ]
+    mockApi({ 'GET /api/integrations': respond({ integrations: [] }) })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Field name' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Field name' }), '2')
+    expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveValue('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Try to break it' }))
+
+    expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveValue('answer')
+    expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('says when an edit left a running flow incomplete and turned it off', async () => {
+    mockApi({
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body), enabled: false } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...FLOW, enabled: true }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
+
+    expect(await screen.findByText(/The flow is off: this change left it incomplete/)).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
+    expect(callsTo('PUT')).toHaveLength(1)
   })
 
   it('saves the last change before turning the flow on', async () => {
@@ -266,6 +306,7 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
 
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')
+    expect(callsTo('POST')).toHaveLength(1)
     expect(JSON.parse(callsTo('POST')[0][1].body).sample.subject).toBe('My order arrived damaged')
   })
 

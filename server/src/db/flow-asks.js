@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm'
+import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or } from 'drizzle-orm'
 import { FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -68,11 +68,17 @@ export async function getFlowAsk(id, userId) {
   return row ?? null
 }
 
+export function isFlowAskLate(ask, now = new Date()) {
+  return Boolean(ask.expiresAt) && ask.expiresAt <= now
+}
+
 export async function answerFlowAsk(id, userId, answer) {
+  const now = new Date()
+  const isOpen = or(isNull(flowAsks.expiresAt), gt(flowAsks.expiresAt, now))
   const [row] = await getDb()
     .update(flowAsks)
-    .set({ answer, answeredAt: new Date() })
-    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt)))
+    .set({ answer, answeredAt: now })
+    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), isOpen))
     .returning(askColumns)
 
   return row ?? null

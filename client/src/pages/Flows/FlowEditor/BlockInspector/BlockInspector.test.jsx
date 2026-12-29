@@ -62,6 +62,7 @@ describe('BlockInspector', () => {
     const goesTo = screen.getByRole('region', { name: 'Goes to' })
     expect(goesTo).toHaveTextContent('Yes: Leave the reply')
     expect(goesTo).toHaveTextContent('No: Write the reply (back, up to 2 times)')
+    expect(onRemoveLine).toHaveBeenCalledTimes(1)
     expect(onRemoveLine).toHaveBeenCalledWith(YES)
   })
 
@@ -72,6 +73,7 @@ describe('BlockInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: '3 times' }))
 
     expect(screen.getByRole('button', { name: '2 times' })).toHaveAttribute('aria-pressed', 'true')
+    expect(onSetTries).toHaveBeenCalledTimes(1)
     expect(onSetTries).toHaveBeenCalledWith('d', 3)
     expect(screen.getByText('After 2: the run stops and tells you')).toBeInTheDocument()
 
@@ -90,6 +92,7 @@ describe('BlockInspector', () => {
 
     expect(screen.getByText('the flow ends here')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'It can go back' })).toBeNull()
+    expect(onRemove).toHaveBeenCalledTimes(1)
     expect(onRemove).toHaveBeenCalledWith('e')
   })
 
@@ -122,6 +125,7 @@ describe('BlockInspector', () => {
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
+    expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)
     expect(onStop).toHaveBeenCalledTimes(1)
   })

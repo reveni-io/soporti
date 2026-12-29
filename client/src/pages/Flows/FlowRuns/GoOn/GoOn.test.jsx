@@ -23,6 +23,7 @@ describe('GoOn', () => {
 
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs\/9\/go-on$/)
     expect(global.fetch.mock.calls[0][1].method).toBe('POST')
   })
@@ -45,5 +46,19 @@ describe('GoOn', () => {
       <GoOn flow={FLOW} run={{ ...FAILED, status: 'done' }} token="tok" onLogout={onLogout} onStarted={vi.fn()} />
     )
     expect(screen.queryByRole('group', { name: 'It failed here' })).toBeNull()
+  })
+
+  it('lets you go on again when the run it started fails at the same block', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+    const onStarted = vi.fn()
+
+    const { rerender } = render(<GoOn flow={FLOW} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    rerender(<GoOn flow={FLOW} run={{ ...FAILED, id: 10 }} token="tok" onLogout={vi.fn()} onStarted={onStarted} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toMatch(/\/api\/flows\/3\/runs\/10\/go-on$/)
+    expect(onStarted).toHaveBeenCalledTimes(2)
   })
 })

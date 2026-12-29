@@ -9,6 +9,7 @@ import {
   stopWaitingFlowTests,
 } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
+import { NoEmailMatchError } from '../flows/gmail-trigger.js'
 import { findFlowProblem, isStart, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
@@ -71,10 +72,12 @@ async function stopTests(flowId, userId) {
 
 async function readManualTrigger(source, { userId, ticket, start }) {
   try {
-    return await source.readManual(userId, ticket, start)
+    return { trigger: await source.readManual(userId, ticket, start) }
   } catch (err) {
-    console.error('Failed to read the ticket of a flow run:', err)
-    return null
+    if (err instanceof NoEmailMatchError) return { unreadable: err.message }
+
+    console.error('Failed to read what starts a flow run:', err)
+    return { unreadable: source.unreadable }
   }
 }
 
@@ -222,9 +225,9 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
     const start = flow.graph.blocks.find(isStart)
-    const trigger = await readManualTrigger(source, { userId: req.user.id, ticket, start })
+    const { trigger, unreadable } = await readManualTrigger(source, { userId: req.user.id, ticket, start })
 
-    if (!trigger) return res.status(422).json({ error: source.unreadable })
+    if (unreadable) return res.status(422).json({ error: unreadable })
 
     const { run } = await startFlowRun(flow, { userId: req.user.id, trigger })
 

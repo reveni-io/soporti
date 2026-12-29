@@ -84,6 +84,25 @@ describe('useFlowSave', () => {
     expect(result.current.isSaving).toBe(false)
   })
 
+  it('keeps saying it is saving when a change comes in while a save is on its way', async () => {
+    let release
+    global.fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+      .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), FIRST)
+
+    rerender({ draft: { name: 'Second', graph: GRAPH } })
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    rerender({ draft: { name: 'Third', graph: GRAPH } })
+    await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
+
+    expect(result.current.isSaving).toBe(true)
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    expect(result.current.isSaving).toBe(false)
+    expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Third'])
+  })
+
   it('saves the change right away when asked, before the pause ends', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
     const { result, rerender } = renderHook(

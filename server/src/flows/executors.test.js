@@ -10,12 +10,14 @@ vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
 vi.mock('../shortcut/client.js', () => ({ addComment: vi.fn(), createStory: vi.fn(), getMyMember: vi.fn() }))
 vi.mock('../shortcut/settings.js', () => ({ areShortcutWritesEnabled: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
+vi.mock('../zendesk/settings.js', () => ({ getZendeskConnection: vi.fn() }))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
 
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
+const { getZendeskConnection } = await import('../zendesk/settings.js')
 const { createDraft, labelThreads, sendEmail } = await import('../gmail/client.js')
 const { askBot } = await import('../bots/bot-requests.js')
 const { addComment, createStory, getMyMember } = await import('../shortcut/client.js')
@@ -100,6 +102,7 @@ describe('createExecutor', () => {
   })
 
   it('leaves the filled note in the ticket that started the flow', async () => {
+    getZendeskConnection.mockResolvedValue({ writesEnabled: true })
     postInternalNote.mockResolvedValue({ ticketId: 48213, url: 'https://x.zendesk.com/agent/tickets/48213' })
     const block = { type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }
 
@@ -108,6 +111,18 @@ describe('createExecutor', () => {
     expect(result).toEqual({ values: { link: 'https://x.zendesk.com/agent/tickets/48213' }, port: 'out' })
     expect(postInternalNote).toHaveBeenCalledTimes(1)
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
+    expect(getZendeskConnection).toHaveBeenCalledTimes(1)
+    expect(getZendeskConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('posts no note when Zendesk writes are off, and says how to turn them on', async () => {
+    getZendeskConnection.mockResolvedValue({ writesEnabled: false })
+    const block = { type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }
+
+    await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Posting notes in Zendesk is off.')
+    getZendeskConnection.mockResolvedValue(null)
+    await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Settings → Connections')
+    expect(postInternalNote).not.toHaveBeenCalled()
   })
 
   it('hands the filled request to one of your bots without its write tools, and only shows it in a test', async () => {
@@ -173,8 +188,12 @@ describe('createExecutor', () => {
 
     it('fails with why when the story is not one, or writing in Shortcut is off', async () => {
       const block = { type: 'shortcut_story', values: { how: 'comment', story: 'the big one', text: 'More' } }
+      const startsWithDigits = { ...block, values: { ...block.values, story: '2 open questions' } }
 
       await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('"the big one" is not a Shortcut story')
+      await expect(createExecutor(RUN)(startsWithDigits, OUTPUTS)).rejects.toThrow(
+        '"2 open questions" is not a Shortcut story'
+      )
       areShortcutWritesEnabled.mockResolvedValue(false)
       await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Writing in Shortcut is off.')
       expect(addComment).not.toHaveBeenCalled()
@@ -328,12 +347,14 @@ describe('createExecutor', () => {
       expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no' })
     })
 
-    it('fails when nobody in Soporti has the email of who answers', async () => {
+    it('fails without saying the email when nobody in Soporti has the email of who answers', async () => {
       findUserByEmail.mockResolvedValue(null)
+      const run = createExecutor(RUN)(ask('question', { who: 'gone@example.com', text: 'Why?' }), OUTPUTS)
 
-      await expect(
-        createExecutor(RUN)(ask('question', { who: 'gone@example.com', text: 'Why?' }), OUTPUTS)
-      ).rejects.toThrow('Nobody in Soporti signs in with gone@example.com.')
+      await expect(run).rejects.toThrow('the email in “Who answers” is not one Soporti knows')
+      await expect(run).rejects.not.toThrow('gone@example.com')
+      expect(findUserByEmail).toHaveBeenCalledTimes(1)
+      expect(findUserByEmail).toHaveBeenCalledWith('gone@example.com')
       expect(interrupt).not.toHaveBeenCalled()
     })
 

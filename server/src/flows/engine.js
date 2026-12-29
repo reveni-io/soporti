@@ -21,6 +21,8 @@ const FlowState = Annotation.Root({
   outputs: Annotation({ reducer: merge, default: () => ({}) }),
   tries: Annotation({ reducer: merge, default: () => ({}) }),
   next: Annotation({ reducer: merge, default: () => ({}) }),
+  queuedAt: Annotation({ reducer: merge, default: () => ({}) }),
+  ranAt: Annotation({ reducer: merge, default: () => ({}) }),
   steps: Annotation({ reducer: append, default: () => [] }),
   ending: Annotation({ reducer: keepFirst, default: () => null }),
   from: Annotation({ reducer: keepFirst, default: () => null }),
@@ -107,21 +109,45 @@ function timed(update, { startedAt, waited }) {
   return { ...update, steps: update.steps.map(step => ({ ...step, took: Date.now() - startedAt, waited })) }
 }
 
-function buildNode(block, { lines, execute }) {
-  return async function runBlock(state) {
-    const startedAt = Date.now()
+function isPending({ queuedAt, ranAt }, blockId) {
+  return blockId in queuedAt && queuedAt[blockId] >= (ranAt[blockId] ?? -1)
+}
 
-    try {
-      const result = await execute(block, state.outputs)
+function stepOf(config) {
+  return config?.metadata?.langgraph_step ?? 0
+}
 
-      return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, waited: result.waited })
-    } catch (err) {
-      if (isGraphInterrupt(err)) throw err
+function withQueue(update, { block, step }) {
+  const queued = Object.fromEntries(update.next[block.id].map(target => [target, step]))
 
-      const reason = `"${block.title}" failed: ${err.message}`
+  return { ...update, queuedAt: queued, ranAt: { [block.id]: step } }
+}
 
-      return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), { startedAt })
+async function runOnce(block, { state, lines, execute }) {
+  const startedAt = Date.now()
+
+  try {
+    const result = await execute(block, state.outputs)
+
+    return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, waited: result.waited })
+  } catch (err) {
+    if (isGraphInterrupt(err)) throw err
+
+    const reason = `"${block.title}" failed: ${err.message}`
+
+    return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), { startedAt })
+  }
+}
+
+function buildNode(block, { lines, execute, upstream }) {
+  return async function runBlock(state, config) {
+    const step = stepOf(config)
+
+    if (upstream.some(blockId => isPending(state, blockId))) {
+      return { next: { [block.id]: [block.id] }, queuedAt: { [block.id]: step } }
     }
+
+    return withQueue(await runOnce(block, { state, lines, execute }), { block, step })
   }
 }
 
@@ -135,12 +161,38 @@ function pickTargets(blockId) {
   }
 }
 
+function findUpstream(forward, blockId) {
+  const found = new Set()
+  const queue = [blockId]
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+
+    for (const line of forward) {
+      if (line.to !== current || line.from === blockId || found.has(line.from)) continue
+      found.add(line.from)
+      queue.push(line.from)
+    }
+  }
+
+  return [...found]
+}
+
+function joinUpstream(forward, blockId) {
+  const arriving = forward.filter(line => line.to === blockId)
+
+  return arriving.length > 1 ? findUpstream(forward, blockId) : []
+}
+
 function buildFlowGraph(graph, { execute, checkpointer }) {
   const stateGraph = new StateGraph(FlowState)
   const names = graph.blocks.map(block => nodeName(block.id))
+  const forward = graph.lines.filter(line => !line.max)
 
   for (const block of graph.blocks) {
-    stateGraph.addNode(nodeName(block.id), buildNode(block, { lines: graph.lines, execute }))
+    const upstream = joinUpstream(forward, block.id)
+
+    stateGraph.addNode(nodeName(block.id), buildNode(block, { lines: graph.lines, execute, upstream }))
   }
 
   stateGraph.addConditionalEdges(START, startFrom(graph.blocks.find(isStart).id), names)
@@ -151,20 +203,38 @@ function buildFlowGraph(graph, { execute, checkpointer }) {
   return stateGraph.compile({ checkpointer })
 }
 
-async function chooseInput(app, config, { answers, start }) {
+function countTries(line, steps) {
+  const taken = steps.filter(step => step.blockId === line.from && step.port === line.port).length
+
+  return Math.min(taken, line.max)
+}
+
+function triesBefore(lines, steps) {
+  const back = lines.filter(line => line.max && countTries(line, steps) > 0)
+
+  return Object.fromEntries(back.map(line => [lineKey(line), countTries(line, steps)]))
+}
+
+function startInput(lines, start) {
+  if (!start) return {}
+
+  return { from: start.blockId, outputs: start.outputs, steps: start.steps, tries: triesBefore(lines, start.steps) }
+}
+
+async function chooseInput(app, config, { answers, start, lines }) {
   if (answers) return new Command({ resume: answers })
 
   const saved = await app.getState(config)
 
   if (saved.createdAt) return null
 
-  return start ? { from: start.blockId, outputs: start.outputs, steps: start.steps } : {}
+  return startInput(lines, start)
 }
 
 export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers, start }) {
   const app = buildFlowGraph(graph, { execute, checkpointer })
   const config = { configurable: { thread_id: threadId }, recursionLimit: RECURSION_LIMIT }
-  const state = await app.invoke(await chooseInput(app, config, { answers, start }), config)
+  const state = await app.invoke(await chooseInput(app, config, { answers, start, lines: graph.lines }), config)
   const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
 
   return { steps: state.steps, ending: state.ending, asks }

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { SCHEDULE_WEEKLY } from '../../../../constants.js'
 import { useAuthedConfig } from '../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import {
@@ -9,11 +8,11 @@ import {
   getZendeskViews,
 } from '../../../../services/services.js'
 import { INTEGRATION_PREFIX } from '../../block-catalog.js'
+import { toggleSource } from '../block-fields.js'
+import { useOutputName } from '../hooks/useOutputName/useOutputName.js'
 import './BlockField.css'
 
 const MAX_OUTPUTS = 3
-const OUTPUT_NAME_RE = /[^a-z0-9_]/g
-const VALID_OUTPUT_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
 const TRAILING_SPACE_RE = /\s$/
 const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
@@ -208,34 +207,16 @@ function SourcesInput({ field, value, token, onLogout, onChange }) {
   const on = picked.length > 0 ? picked : allSources
 
   function handleToggle(source) {
-    const next = on.includes(source) ? on.filter(other => other !== source) : [...on, source]
+    const next = toggleSource(on, { source, allSources })
 
-    if (next.length === 0) return
-
-    onChange(next.length === allSources.length ? [] : next)
+    if (next) onChange(next)
   }
 
   return <ChipGroup label={field.label} options={options} isOn={source => on.includes(source)} onPick={handleToggle} />
 }
 
 function OutputName({ name, isTaken, onRename, onRemove }) {
-  const [text, setText] = useState(name)
-  const [saved, setSaved] = useState(name)
-
-  if (name !== saved) {
-    setSaved(name)
-    setText(name)
-  }
-
-  function handleChange(event) {
-    const next = event.target.value.toLowerCase().replace(OUTPUT_NAME_RE, '_')
-
-    setText(next)
-    if (!VALID_OUTPUT_NAME_RE.test(next) || isTaken(next)) return
-
-    setSaved(next)
-    onRename(next)
-  }
+  const { text, isInvalid, change } = useOutputName({ name, isTaken, onRename })
 
   return (
     <div>
@@ -243,15 +224,15 @@ function OutputName({ name, isTaken, onRename, onRemove }) {
         <input
           className="input block-field__name"
           aria-label="Field name"
-          aria-invalid={text !== name}
+          aria-invalid={isInvalid}
           value={text}
-          onChange={handleChange}
+          onChange={event => change(event.target.value)}
         />
         <button type="button" className="btn btn--secondary btn--sm" aria-label={`Remove ${name}`} onClick={onRemove}>
           ×
         </button>
       </div>
-      {text !== name && (
+      {isInvalid && (
         <p className="block-field__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
       )}
     </div>

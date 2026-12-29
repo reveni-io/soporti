@@ -8,31 +8,56 @@ import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
+const MAX_ITEM_TRIES = 3
 
 const pollingFlows = new Set()
+const itemFailures = new Map()
 let intervalHandle = null
 
+function failureKey(flow, item) {
+  return `${flow.id}:${item.key}`
+}
+
+async function countFailure(flow, item) {
+  const key = failureKey(flow, item)
+  const failures = (itemFailures.get(key) ?? 0) + 1
+
+  if (failures < MAX_ITEM_TRIES) {
+    itemFailures.set(key, failures)
+    await releaseFlowItem(flow.id, item.key)
+
+    return false
+  }
+
+  itemFailures.delete(key)
+  console.error(`[flows] Flow ${flow.id} skips ${item.key} after ${failures} failed tries.`)
+
+  return true
+}
+
 async function startItem(flow, source, item) {
-  if (!(await claimFlowItem(flow.id, item.key))) return null
+  if (!(await claimFlowItem(flow.id, item.key))) return true
 
   try {
     const trigger = await source.readItem(flow.userId, item)
-    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
 
-    return finished
+    await startFlowRun(flow, { userId: flow.userId, trigger })
+    itemFailures.delete(failureKey(flow, item))
+
+    return true
   } catch (err) {
-    await releaseFlowItem(flow.id, item.key)
-    throw err
+    console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
+
+    return countFailure(flow, item)
   }
 }
 
 async function runItem(flow, source, item) {
   try {
-    await startItem(flow, source, item)
-
-    return true
+    return await startItem(flow, source, item)
   } catch (err) {
-    console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
+    console.error(`[flows] Failed to check ${item.key} of flow ${flow.id}:`, err.message)
+
     return false
   }
 }
@@ -105,6 +130,10 @@ export async function startFlowPoller() {
   intervalHandle = setInterval(tick, POLL_INTERVAL_MS)
   intervalHandle.unref?.()
   tick()
+}
+
+export function _resetFlowPollerForTests() {
+  itemFailures.clear()
 }
 
 export function stopFlowPoller() {

@@ -5,7 +5,7 @@ vi.mock('../schedules/gmail-input.js', () => ({ findCandidates: vi.fn() }))
 
 const { getThread, searchMessages } = await import('../gmail/client.js')
 const { findCandidates } = await import('../schedules/gmail-input.js')
-const { findEmailItems, readEmailTrigger, readNewestEmail } = await import('./gmail-trigger.js')
+const { NoEmailMatchError, findEmailItems, readEmailTrigger, readNewestEmail } = await import('./gmail-trigger.js')
 
 const THREAD = {
   threadId: 't1',
@@ -52,6 +52,7 @@ describe('readNewestEmail', () => {
     searchMessages.mockResolvedValue({ messages: [] })
 
     await expect(readNewestEmail(7, START)).rejects.toThrow('No email matches "label:legal".')
+    await expect(readNewestEmail(7, START)).rejects.toBeInstanceOf(NoEmailMatchError)
   })
 })
 
@@ -74,7 +75,7 @@ describe('findEmailItems', () => {
     expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
   })
 
-  it('looks back six hours for emails that got their label late, never before the flow was turned on or changed', async () => {
+  it('looks back up to six hours, but not before the flow was turned on or changed, and always covers what came since the last check', async () => {
     findCandidates.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
     await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })

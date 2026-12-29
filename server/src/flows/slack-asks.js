@@ -1,6 +1,6 @@
 import config from '../config.js'
-import { FLOW_APPROVAL_BLOCK, FLOW_ASKS_PATH, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
-import { answerFlowAsk, getFlowAsk } from '../db/flow-asks.js'
+import { FLOW_APPROVAL_BLOCK, FLOW_ASK_TOO_LATE, FLOW_ASKS_PATH, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
+import { answerFlowAsk, getFlowAsk, isFlowAskLate } from '../db/flow-asks.js'
 import { findUserByEmail } from '../db/users.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { continueFlowRun } from './run.js'
@@ -70,7 +70,7 @@ async function findAskOf(client, { askId, slackUserId }) {
 async function saveAnswer(ask, port) {
   const answered = await answerFlowAsk(ask.id, ask.userId, ask.isEditable ? { port, text: ask.text } : { port })
 
-  if (!answered) return ALREADY_ANSWERED
+  if (!answered) return isFlowAskLate(ask) ? FLOW_ASK_TOO_LATE : ALREADY_ANSWERED
 
   continueFlowRun(ask.runId).catch(err => console.error(`[flows] Failed to go on with run ${ask.runId}:`, err))
 

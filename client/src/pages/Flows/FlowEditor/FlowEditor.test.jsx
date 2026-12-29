@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
@@ -29,7 +29,11 @@ describe('FlowEditor', () => {
 
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Urgent tickets')
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3$/)
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
+    expect(global.fetch.mock.calls.map(([url]) => new URL(url, 'http://localhost').pathname)).toEqual([
+      '/api/flows/3',
+      '/api/flows',
+    ])
   })
 
   it('says when the flow cannot be loaded', async () => {

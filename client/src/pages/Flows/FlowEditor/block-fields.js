@@ -235,6 +235,14 @@ function mainReference(block) {
   return field ? `@${block.ref}.${field}` : ''
 }
 
+export function toggleSource(on, { source, allSources }) {
+  const next = on.includes(source) ? on.filter(other => other !== source) : [...on, source]
+
+  if (next.length === 0) return null
+
+  return next.length === allSources.length ? [] : next
+}
+
 export function dataBefore(blockId, graph) {
   const seen = new Set()
   let current = graph.blocks.find(block => block.id === blockId)

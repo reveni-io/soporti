@@ -9,12 +9,14 @@ import { addComment, createStory, getMyMember } from '../shortcut/client.js'
 import { areShortcutWritesEnabled } from '../shortcut/settings.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
+import { getZendeskConnection } from '../zendesk/settings.js'
 import {
   FLOW_AGAIN_PORT,
   FLOW_GMAIL_SEND,
   FLOW_NO_PORT,
   FLOW_NOTES_KEY,
   FLOW_OUT_PORT,
+  FLOW_SHORTCUT_COMMENT,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
 } from '../constants.js'
@@ -22,7 +24,10 @@ import { findDraftingAgent } from './graph.js'
 import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
 
-const STORY_ID_RE = /(?:^|story\/|sc-)(\d+)/i
+const STORY_ID_RE = /^(?:sc-)?(\d+)$|\/story\/(\d+)(?:[/?#]|$)/i
+const ZENDESK_WRITES_OFF =
+  'Posting notes in Zendesk is off. Turn on “Let Soporti post internal notes on my tickets” in Settings → Connections.'
+const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
 
 const COMPARISONS = {
   is: (actual, expected) => actual === expected,
@@ -93,6 +98,10 @@ async function postSlackMessage(block, run) {
 }
 
 async function postZendeskNote(block, run) {
+  const connection = await getZendeskConnection(run.userId)
+
+  if (!connection?.writesEnabled) throw new Error(ZENDESK_WRITES_OFF)
+
   const note = await postInternalNote(run.userId, run.trigger.id, run.fill(block.values.text))
 
   return { values: { link: note.url }, port: FLOW_OUT_PORT }
@@ -146,7 +155,7 @@ function readStoryId(text) {
 
   if (!match) throw new Error(`"${text}" is not a Shortcut story: write its number, like 12345.`)
 
-  return Number(match[1])
+  return Number(match[1] ?? match[2])
 }
 
 async function commentOnStory(block, run, authorId) {
@@ -174,7 +183,7 @@ async function writeInShortcut(block, run) {
     throw new Error('Writing in Shortcut is off. An admin can turn it on in /admin.')
 
   const { member } = await getMyMember(run.userId)
-  const write = block.values.how === 'comment' ? commentOnStory : fileStory
+  const write = block.values.how === FLOW_SHORTCUT_COMMENT ? commentOnStory : fileStory
 
   return write(block, run, member?.id ?? null)
 }
@@ -192,7 +201,7 @@ async function findWhoAnswers(block, run) {
 
   const user = await findUserByEmail(block.values.who)
 
-  if (!user) throw new Error(`Nobody in Soporti signs in with ${block.values.who}.`)
+  if (!user) throw new Error(WHO_ANSWERS_UNKNOWN)
 
   return user.id
 }

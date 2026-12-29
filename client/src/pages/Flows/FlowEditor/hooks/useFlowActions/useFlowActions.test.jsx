@@ -65,6 +65,21 @@ describe('useFlowActions', () => {
     expect(result.current.enabled).toBe(false)
   })
 
+  it('says when a save turned the flow off', () => {
+    const { result } = renderHook(() => useFlowActions({ flow: { ...FLOW, enabled: true }, token: 'tok' }), {
+      wrapper: withRouter,
+    })
+
+    act(() => result.current.takeSaved({ ...FLOW, enabled: true }))
+    expect(result.current.notice).toBeNull()
+    act(() => result.current.takeSaved({ ...FLOW, enabled: false }))
+
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.notice).toBe(
+      'The flow is off: this change left it incomplete. Turn it on again to see what is missing.'
+    )
+  })
+
   it('deletes the flow and goes back to the list', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
     const { result } = renderHook(() => useActionsAndPath({ flow: FLOW, token: 'tok' }), { wrapper: withRouter })

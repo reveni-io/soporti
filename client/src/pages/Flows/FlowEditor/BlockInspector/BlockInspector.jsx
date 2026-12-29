@@ -3,7 +3,7 @@ import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { askHeadline, BLOCK_TYPES, SPENT_PORT } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
 import { dataFor, describeData, fieldsOf } from '../block-fields.js'
-import { countTimes, portsOf } from '../flow-graph.js'
+import { countTimes, linesOutOf } from '../flow-graph.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
@@ -131,30 +131,15 @@ function TestAsk({ test, token, onLogout }) {
 }
 
 function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
-  const lines = graph.lines.filter(line => line.from === block.id)
-  const back = lines.find(line => line.max)
-  const ports = portsOf(block, { lines: graph.lines, isSelected: true })
-
-  function titleOf(id) {
-    return graph.blocks.find(other => other.id === id)?.title ?? id
-  }
+  const { ports, back, spent } = linesOutOf(block, graph)
 
   return (
     <>
       <section className="block-inspector__section" aria-label="Goes to">
         <span className="block-field__label">Goes to</span>
-        {ports
-          .filter(port => port.id !== SPENT_PORT)
-          .map(port => (
-            <PortLines
-              key={port.id}
-              port={port}
-              lines={lines}
-              titleOf={titleOf}
-              onRemoveLine={onRemoveLine}
-              onConnect={onConnect}
-            />
-          ))}
+        {ports.map(port => (
+          <PortLines key={port.id} port={port} onRemoveLine={onRemoveLine} onConnect={onConnect} />
+        ))}
       </section>
       {back && (
         <section className="block-inspector__section" aria-label="It can go back">
@@ -172,13 +157,7 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
               </button>
             ))}
           </div>
-          <PortLines
-            port={ports.find(port => port.id === SPENT_PORT)}
-            lines={lines}
-            titleOf={titleOf}
-            onRemoveLine={onRemoveLine}
-            onConnect={onConnect}
-          />
+          <PortLines port={spent} onRemoveLine={onRemoveLine} onConnect={onConnect} />
           <p className="block-field__help">
             Drag from “After {back.max}” on the block to choose what happens then: a Slack message, a Zendesk note,
             another agent.
@@ -189,18 +168,17 @@ function BlockLines({ block, graph, onRemoveLine, onSetTries, onConnect }) {
   )
 }
 
-function PortLines({ port, lines, titleOf, onRemoveLine, onConnect }) {
+function PortLines({ port, onRemoveLine, onConnect }) {
   const prefix = port.label ? `${port.label}: ` : ''
-  const leaving = lines.filter(line => line.port === port.id)
   const ending = port.id === SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
 
   return (
     <>
-      {leaving.map(line => (
-        <LeavingLine key={line.to} line={line} prefix={prefix} titleOf={titleOf} onRemoveLine={onRemoveLine} />
+      {port.leaving.map(({ line, title }) => (
+        <LeavingLine key={line.to} line={line} title={title} prefix={prefix} onRemoveLine={onRemoveLine} />
       ))}
       <div className="block-inspector__line">
-        <span>{`${prefix}${leaving.length > 0 ? 'another at the same time' : ending}`}</span>
+        <span>{`${prefix}${port.leaving.length > 0 ? 'another at the same time' : ending}`}</span>
         <button
           type="button"
           className="chip chip--pill block-field__chip"
@@ -214,14 +192,14 @@ function PortLines({ port, lines, titleOf, onRemoveLine, onConnect }) {
   )
 }
 
-function LeavingLine({ line, prefix, titleOf, onRemoveLine }) {
+function LeavingLine({ line, title, prefix, onRemoveLine }) {
   return (
     <div className="block-inspector__line">
-      <span>{`${prefix}${titleOf(line.to)}${line.max ? ` (back, up to ${countTimes(line.max)})` : ''}`}</span>
+      <span>{`${prefix}${title}${line.max ? ` (back, up to ${countTimes(line.max)})` : ''}`}</span>
       <button
         type="button"
         className="chip chip--pill block-field__chip"
-        aria-label={`Remove the line to ${titleOf(line.to)}`}
+        aria-label={`Remove the line to ${title}`}
         onClick={() => onRemoveLine(line)}
       >
         Remove

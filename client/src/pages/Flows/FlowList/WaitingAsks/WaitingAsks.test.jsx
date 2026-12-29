@@ -57,6 +57,7 @@ describe('WaitingAsks', () => {
     await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
     expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled()
   })

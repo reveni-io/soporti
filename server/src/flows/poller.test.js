@@ -13,7 +13,7 @@ const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { findTriggerSource } = await import('./triggers.js')
-const { runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
+const { _resetFlowPollerForTests, runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
 
 const START = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
 const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
@@ -34,6 +34,7 @@ const ITEMS = [
 describe('runFlowPollOnce', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    _resetFlowPollerForTests()
     isChannelConfigured.mockResolvedValue(true)
     listEnabledFlows.mockResolvedValue([FLOW])
     findItems.mockResolvedValue({ items: ITEMS, checkedUntil: null })
@@ -98,6 +99,39 @@ describe('runFlowPollOnce', () => {
     expect(releaseFlowItem).toHaveBeenCalledTimes(1)
     expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    consoleError.mockRestore()
+  })
+
+  it('starts the next ticket and moves on what it has checked without waiting for a run to end', async () => {
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(2)
+    expect(startFlowRun).toHaveBeenLastCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
+    expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+  })
+
+  it('skips a ticket that keeps failing after three tries, so the check time moves on', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    readItem.mockImplementation(async (_userId, item) => {
+      if (item.ref === '48213') throw new Error('Ticket deleted')
+      return { id: item.ref }
+    })
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(releaseFlowItem).toHaveBeenCalledTimes(2)
+    expect(releaseFlowItem.mock.calls).toEqual([
+      [3, 'ticket:48213'],
+      [3, 'ticket:48213'],
+    ])
+    expect(setFlowCheckedAt.mock.calls.map(([, at]) => at === CHECKED_AT)).toEqual([true, true, false])
+    expect(setFlowCheckedAt.mock.calls[2][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+    expect(consoleError).toHaveBeenCalledWith('[flows] Flow 3 skips ticket:48213 after 3 failed tries.')
     consoleError.mockRestore()
   })
 

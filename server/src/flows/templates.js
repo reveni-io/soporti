@@ -3,13 +3,37 @@ import { getConfigValue, setConfigValue } from '../db/app-config.js'
 
 const TEMPLATES_KEY = 'flow_templates'
 const TEMPLATE_ID_BYTES = 4
+const PERSONAL_VALUES = {
+  zendesk_tickets: { view: null },
+  bot: { bot: null },
+  guard: { guard: null },
+  shortcut_story: { team: null },
+  approval: { who: '' },
+  question: { who: '' },
+}
+
+function withoutPersonalValues(block) {
+  const cleared = PERSONAL_VALUES[block.type]
+
+  if (!cleared) return block
+
+  return { ...block, values: { ...block.values, ...cleared } }
+}
+
+function toTemplate(template) {
+  const { graph } = template
+
+  return { ...template, graph: { ...graph, blocks: graph.blocks.map(withoutPersonalValues) } }
+}
 
 export async function listFlowTemplates() {
-  return (await getConfigValue(TEMPLATES_KEY)) ?? []
+  const templates = (await getConfigValue(TEMPLATES_KEY)) ?? []
+
+  return templates.map(toTemplate)
 }
 
 export async function addFlowTemplate({ name, about, graph }) {
-  const template = { id: randomBytes(TEMPLATE_ID_BYTES).toString('hex'), name, about, graph }
+  const template = toTemplate({ id: randomBytes(TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
 
   await setConfigValue(TEMPLATES_KEY, [...(await listFlowTemplates()), template])
 

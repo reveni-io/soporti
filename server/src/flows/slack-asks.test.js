@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
-vi.mock('../db/flow-asks.js', () => ({ answerFlowAsk: vi.fn(), getFlowAsk: vi.fn() }))
+vi.mock('../db/flow-asks.js', async importOriginal => ({
+  ...(await importOriginal()),
+  answerFlowAsk: vi.fn(),
+  getFlowAsk: vi.fn(),
+}))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn() }))
 
@@ -125,6 +129,23 @@ describe('registerFlowAskActions', () => {
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     expect(continueFlowRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+  })
+
+  it('says the time ran out when the button is pressed after the deadline', async () => {
+    const [, handler] = captureHandler()
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, expiresAt: new Date(Date.now() - 1000) })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler, { port: 'yes' })
+
+    expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes' })
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: 'Its time ran out, so your answer no longer counts.',
+    })
   })
 
   it('refuses someone who was not asked, and says so when the answer cannot be saved', async () => {

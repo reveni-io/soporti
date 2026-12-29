@@ -42,6 +42,10 @@ export default function FlowCanvas({
     onPalette({ from: connection.fromNode.id, port: connection.fromHandle.id })
   }
 
+  function handleTogglePalette() {
+    onPalette(palette ? null : {})
+  }
+
   function isValidConnection(connection) {
     return canConnect(nodes, lines, connection)
   }
@@ -68,7 +72,7 @@ export default function FlowCanvas({
         type="button"
         className="btn btn--secondary flow-canvas__add"
         aria-expanded={Boolean(palette)}
-        onClick={() => onPalette(palette ? null : {})}
+        onClick={handleTogglePalette}
       >
         <Icon name="plus" size={ADD_ICON_SIZE} />
         Add block

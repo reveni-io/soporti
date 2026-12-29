@@ -74,11 +74,83 @@ describe('runFlowGraph', () => {
     expect(ranBlocks(result)).toBe('abce')
   })
 
+  it('runs a block that joins two ways of different lengths once, after both arrive', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'a', port: 'out', to: 'c', max: null },
+      { from: 'b', port: 'out', to: 'e', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+    ]
+    const execute = executeWith(true)
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(ranBlocks(result)).toBe('abcde')
+    expect(execute.mock.calls.filter(([block]) => block.id === 'e')).toHaveLength(1)
+    expect(execute).toHaveBeenLastCalledWith(BLOCKS[4], expect.objectContaining({ draft: { done: 'b' }, holds: {} }))
+  })
+
+  it('runs a join that waits for another join once', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'a', port: 'out', to: 'c', max: null },
+      { from: 'a', port: 'out', to: 'd', max: null },
+      { from: 'b', port: 'out', to: 'e', max: null },
+      { from: 'c', port: 'out', to: 'e', max: null },
+      { from: 'd', port: 'yes', to: 'f', max: null },
+      { from: 'e', port: 'out', to: 'f', max: null },
+    ]
+    const execute = executeWith(true)
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(ranBlocks(result)).toBe('abcdef')
+    expect(execute).toHaveBeenCalledTimes(6)
+  })
+
+  it('does not make a join wait for a way the flow did not take', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'e', max: null },
+    ]
+
+    const result = await run({ blocks: BLOCKS, lines }, executeWith(true))
+
+    expect(ranBlocks(result)).toBe('ade')
+    expect(result.ending).toBeNull()
+  })
+
   it('goes back as many times as the line allows and then takes the way out after the tries', async () => {
     const result = await run({ blocks: BLOCKS, lines: [...LINES, SPENT_LINE] }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcdf')
     expect(result.ending).toBeNull()
+  })
+
+  it('goes on from a failed block with the tries its loops already used', async () => {
+    const earlier = ['a', 'b', 'c', 'd', 'b', 'c', 'd', 'b'].map((blockId, index) => ({
+      blockId,
+      port: blockId === 'd' ? 'no' : 'out',
+      values: { done: blockId, index },
+    }))
+    const start = { blockId: 'c', steps: earlier, outputs: { ticket: { done: 'a' }, draft: { done: 'b' } } }
+    const execute = executeWith(false)
+
+    const result = await runFlowGraph(
+      { blocks: BLOCKS, lines: LINES },
+      { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, start }
+    )
+
+    expect(ranBlocks(result)).toBe('abcdbcdbcd')
+    expect(execute).toHaveBeenCalledTimes(2)
+    expect(result.ending).toEqual({
+      status: 'stopped',
+      blockId: 'd',
+      reason: '"Does it hold?" used all its tries and nothing comes after.',
+    })
   })
 
   it('stops and says why when the tries run out and nothing comes after', async () => {

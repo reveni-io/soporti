@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
-vi.mock('../db/flow-asks.js', () => ({ answerFlowAsk: vi.fn(), getFlowAsk: vi.fn(), listOpenFlowAsks: vi.fn() }))
+vi.mock('../db/flow-asks.js', async importOriginal => ({
+  ...(await importOriginal()),
+  answerFlowAsk: vi.fn(),
+  getFlowAsk: vi.fn(),
+  listOpenFlowAsks: vi.fn(),
+}))
 vi.mock('../flows/run.js', () => ({ continueFlowRun: vi.fn() }))
 
 const { answerFlowAsk, getFlowAsk, listOpenFlowAsks } = await import('../db/flow-asks.js')
@@ -240,6 +245,20 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
 
       expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'This question already has an answer.' })
+      expect(continueFlowRun).not.toHaveBeenCalled()
+    })
+
+    it('returns 409 and says the time ran out when the answer comes after the deadline', async () => {
+      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, expiresAt: new Date(Date.now() - 1000) })
+      answerFlowAsk.mockResolvedValue(null)
+
+      const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'Its time ran out, so your answer no longer counts.' })
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+      expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
       expect(continueFlowRun).not.toHaveBeenCalled()
     })
 

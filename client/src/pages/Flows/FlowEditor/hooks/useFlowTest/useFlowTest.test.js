@@ -51,6 +51,25 @@ describe('useFlowTest', () => {
     expect(result.current.test).toEqual({ run: { ...RUN, status: 'running' }, ask: null })
   })
 
+  it('gives each block what the test asks and what it did there', async () => {
+    const steps = [{ blockId: 'n', values: { text: 'Thanks, Alex.' } }]
+    mockApi({ 'POST /api/flows/3/tests': respond({ run: { ...RUN, status: 'waiting', steps } }) })
+    const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, onLogout }))
+    const note = { id: 'n', type: 'zendesk_note', values: {} }
+    const agent = { id: 'b', type: 'agent', values: {} }
+
+    expect(result.current.forBlock(null)).toMatchObject({ ask: null, note: null })
+    await act(() => result.current.start(SAMPLE))
+
+    expect(result.current.forBlock(note)).toEqual({
+      ask: null,
+      note: 'Not sent, this is a test.\n\nThanks, Alex.',
+      onAnswered: result.current.markAnswered,
+      onStop: result.current.stop,
+    })
+    expect(result.current.forBlock(agent).note).toBeNull()
+  })
+
   it('stops the test and shows how it ended', async () => {
     mockApi({
       'POST /api/flows/3/tests': respond({ run: { ...RUN, status: 'waiting' } }),

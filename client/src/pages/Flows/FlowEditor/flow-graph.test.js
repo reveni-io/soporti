@@ -4,6 +4,7 @@ import {
   connectLine,
   createBlock,
   dropLooseSpent,
+  linesOutOf,
   portsOf,
   toEdge,
   toGraph,
@@ -113,6 +114,35 @@ describe('canConnect', () => {
     expect(canConnect(nodes, FORWARD, { source: 'b', sourceHandle: 'out', target: 'b' })).toBe(false)
     expect(canConnect(nodes, FORWARD, { source: 'c', sourceHandle: 'no', target: 'a' })).toBe(false)
     expect(canConnect(nodes, FORWARD, { source: 'c', sourceHandle: 'no', target: 'z' })).toBe(false)
+  })
+
+  it('lets the way out after the tries go only forward, as the server asks', () => {
+    const lines = [...FORWARD, { from: 'c', port: 'no', to: 'b', max: 3 }]
+    const withNext = [...nodes, toNode({ ...AGENT, id: 'd' })]
+
+    expect(canConnect(withNext, lines, { source: 'c', sourceHandle: 'spent', target: 'b' })).toBe(false)
+    expect(canConnect(withNext, lines, { source: 'c', sourceHandle: 'spent', target: 'd' })).toBe(true)
+  })
+})
+
+describe('linesOutOf', () => {
+  it('groups the lines a block leaves by, with the title of where each goes', () => {
+    const back = { from: 'c', port: 'no', to: 'b', max: 3 }
+    const graph = { blocks: [START, AGENT, CHECK], lines: [...FORWARD, back] }
+
+    expect(linesOutOf(CHECK, graph)).toEqual({
+      ports: [
+        { id: 'yes', label: 'Yes', leaving: [] },
+        { id: 'no', label: 'No', leaving: [{ line: back, title: 'Agent' }] },
+      ],
+      back,
+      spent: { id: 'spent', label: 'After 3', leaving: [] },
+    })
+    expect(linesOutOf(AGENT, graph)).toEqual({
+      ports: [{ id: 'out', label: '', leaving: [{ line: FORWARD[1], title: 'Holds?' }] }],
+      back: null,
+      spent: null,
+    })
   })
 })
 

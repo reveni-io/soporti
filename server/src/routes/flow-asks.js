@@ -1,6 +1,6 @@
 import { Router } from 'express'
-import { answerFlowAsk, getFlowAsk, listOpenFlowAsks } from '../db/flow-asks.js'
-import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK } from '../constants.js'
+import { answerFlowAsk, getFlowAsk, isFlowAskLate, listOpenFlowAsks } from '../db/flow-asks.js'
+import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_ASK_TOO_LATE, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueFlowRun } from '../flows/run.js'
@@ -9,7 +9,8 @@ import { refuseWhileImpersonating } from '../middleware/auth.js'
 const ID_RE = /^\d{1,9}$/
 const TEXT_MAX_LENGTH = 4000
 const NOTE_MAX_LENGTH = 1000
-const APPROVAL_PORTS = ['yes', 'no']
+const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
+const ALREADY_ANSWERED = 'This question already has an answer.'
 
 function parseText(body) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
@@ -122,7 +123,7 @@ router.post('/:id/answer', refuseWhileImpersonating, async (req, res) => {
 
     const answered = await answerFlowAsk(ask.id, req.user.id, value)
 
-    if (!answered) return res.status(409).json({ error: 'This question already has an answer.' })
+    if (!answered) return res.status(409).json({ error: isFlowAskLate(ask) ? FLOW_ASK_TOO_LATE : ALREADY_ANSWERED })
 
     goOn(ask.runId)
     res.json({ ask: toAskView({ ...ask, ...answered }, req.user.id) })

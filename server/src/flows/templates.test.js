@@ -44,4 +44,35 @@ describe('flow templates', () => {
     expect(setConfigValue).toHaveBeenCalledTimes(1)
     expect(setConfigValue).toHaveBeenCalledWith('flow_templates', [])
   })
+
+  it('keeps out the picks and the people that belong to whoever shared the flow', async () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '360001', title: 'Urgent' }, mode: 'ticket' } },
+        { id: 'b', type: 'bot', values: { bot: { id: '7', title: 'Legal bot' }, prompt: 'Check it' } },
+        { id: 'c', type: 'guard', values: { guard: { id: 'pii', title: 'PII' }, text: '@b.answer' } },
+        { id: 'd', type: 'shortcut_story', values: { how: 'file', team: { id: 'uuid', title: 'Ops' }, text: 'x' } },
+        { id: 'e', type: 'approval', values: { who: 'lead@example.com', text: 'Send it?' } },
+        { id: 'f', type: 'slack_message', values: { channel: 'support', text: 'Done' } },
+      ],
+      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+    }
+    getConfigValue.mockResolvedValue([{ ...STORED, graph }])
+
+    const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph })
+    const [listed] = await listFlowTemplates()
+
+    expect(added.graph.blocks.map(block => block.values)).toEqual([
+      { view: null, mode: 'ticket' },
+      { bot: null, prompt: 'Check it' },
+      { guard: null, text: '@b.answer' },
+      { how: 'file', team: null, text: 'x' },
+      { who: '', text: 'Send it?' },
+      { channel: 'support', text: 'Done' },
+    ])
+    expect(added.graph.lines).toEqual(graph.lines)
+    expect(listed.graph).toEqual(added.graph)
+    expect(setConfigValue).toHaveBeenCalledTimes(1)
+    expect(setConfigValue.mock.calls[0][1][1].graph).toEqual(added.graph)
+  })
 })

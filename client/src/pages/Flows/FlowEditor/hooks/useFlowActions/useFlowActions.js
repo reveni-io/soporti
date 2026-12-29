@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../../../router/constants.js'
 import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../../../services/services.js'
 
+const TURNED_OFF_NOTICE = 'The flow is off: this change left it incomplete. Turn it on again to see what is missing.'
+
 export function useFlowActions({ flow, token, onLogout }) {
   const [enabled, setEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
@@ -31,6 +33,12 @@ export function useFlowActions({ flow, token, onLogout }) {
     })
   }
 
+  function takeSaved(saved) {
+    if (enabled && !saved.enabled) setNotice(TURNED_OFF_NOTICE)
+
+    setEnabled(saved.enabled)
+  }
+
   async function remove() {
     setIsDeleting(true)
     await tryAction(async () => {
@@ -40,5 +48,5 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsDeleting(false)
   }
 
-  return { enabled, setEnabled, notice, isDeleting, toggle, remove }
+  return { enabled, notice, isDeleting, toggle, remove, takeSaved }
 }

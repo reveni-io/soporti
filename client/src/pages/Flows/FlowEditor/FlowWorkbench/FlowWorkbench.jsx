@@ -5,7 +5,7 @@ import BlockInspector from '../BlockInspector/BlockInspector.jsx'
 import FlowCanvas from '../FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../../FlowHeader/FlowHeader.jsx'
 import TestBar from '../TestBar/TestBar.jsx'
-import { describeTestStep, lastStepOf, markTest } from '../flow-test.js'
+import { markTest } from '../flow-test.js'
 import { useFlowActions } from '../hooks/useFlowActions/useFlowActions.js'
 import { useFlowDrawing } from '../hooks/useFlowDrawing/useFlowDrawing.js'
 import { useFlowSave } from '../hooks/useFlowSave/useFlowSave.js'
@@ -28,12 +28,11 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     token,
     flowId: flow.id,
     draft: { name, graph: drawing.graph },
-    onSaved: saved => actions.setEnabled(saved.enabled),
+    onSaved: actions.takeSaved,
     onLogout,
   })
   const testing = useFlowTest({ token, flowId: flow.id, onLogout })
   const { selected } = drawing
-  const lastStep = selected ? lastStepOf(testing.test, selected.id) : null
 
   return (
     <div className="flow-workbench">
@@ -90,6 +89,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           />
         </FlowCanvas>
         <BlockInspector
+          key={selected?.id}
           block={selected}
           graph={drawing.graph}
           token={token}
@@ -99,12 +99,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           onRemoveLine={drawing.removeLine}
           onSetTries={drawing.setTries}
           onConnectFrom={(from, port) => drawing.setPalette({ from, port })}
-          test={{
-            ask: testing.test?.ask ?? null,
-            note: lastStep ? describeTestStep(lastStep, selected) : null,
-            onAnswered: testing.markAnswered,
-            onStop: testing.stop,
-          }}
+          test={testing.forBlock(selected)}
         />
       </div>
     </div>

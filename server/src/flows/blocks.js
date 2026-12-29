@@ -5,6 +5,7 @@ import {
   FLOW_GMAIL_SEND,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
+  FLOW_SHORTCUT_COMMENT,
   FLOW_WAIT_TIMES,
   FLOW_YES_PORT,
   MAX_SOURCES,
@@ -30,8 +31,7 @@ const MAX_OUTPUTS = 3
 const ZENDESK_MODES = ['ticket', 'message']
 const GMAIL_MODES = ['thread', 'message']
 const GMAIL_ACTIONS = ['draft', FLOW_GMAIL_SEND]
-const SHORTCUT_ACTIONS = ['bug', 'feature', 'comment']
-const SHORTCUT_COMMENT = 'comment'
+const SHORTCUT_ACTIONS = ['bug', 'feature', FLOW_SHORTCUT_COMMENT]
 const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
 
 function parseText(maxLength) {
@@ -249,12 +249,12 @@ const FLOW_BLOCKS = {
       team: {
         label: 'Team',
         parse: parsePicked('a Shortcut team', isUuid),
-        required: values => values.how !== SHORTCUT_COMMENT,
+        required: values => values.how !== FLOW_SHORTCUT_COMMENT,
       },
       story: {
         label: 'Story',
         parse: parseText(SHORT_TEXT_MAX_LENGTH),
-        required: values => values.how === SHORTCUT_COMMENT,
+        required: values => values.how === FLOW_SHORTCUT_COMMENT,
       },
       text: { label: 'Text', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
     },

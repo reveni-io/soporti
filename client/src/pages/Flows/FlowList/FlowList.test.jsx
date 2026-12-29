@@ -148,8 +148,9 @@ describe('FlowList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
-    const created = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')
-    expect(JSON.parse(created[1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(posts[0][1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
   })
 
   it('creates a flow from a template, drawn and ready to fill in', async () => {
@@ -171,7 +172,9 @@ describe('FlowList', () => {
     await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
-    const created = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')[1].body)
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(posts).toHaveLength(1)
+    const created = JSON.parse(posts[0][1].body)
     expect(created.name).toBe('Triage and tell the team')
     expect(created.graph.blocks.map(block => block.type)).toEqual([
       'zendesk_tickets',
@@ -210,7 +213,9 @@ describe('FlowList', () => {
     expect(shared).toHaveTextContent('Answers legal emails.2 blocks · Shared in Soporti')
     await userEvent.click(shared)
 
-    const created = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')[1].body)
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(posts).toHaveLength(1)
+    const created = JSON.parse(posts[0][1].body)
     expect(created).toEqual({ name: 'Legal replies', graph })
   })
 

@@ -4,6 +4,8 @@ import { findCandidates } from '../schedules/gmail-input.js'
 const EACH_MESSAGE_MODE = 'message'
 const LOOK_BACK_MS = 6 * 60 * 60_000
 
+export class NoEmailMatchError extends Error {}
+
 export async function readEmailTrigger(userId, threadId) {
   const thread = await getThread(userId, threadId)
   const newest = thread.messages.at(-1)
@@ -20,7 +22,7 @@ export async function readEmailTrigger(userId, threadId) {
 export async function readNewestEmail(userId, start) {
   const { messages } = await searchMessages(userId, { query: start.values.query, maxResults: 1 })
 
-  if (messages.length === 0) throw new Error(`No email matches "${start.values.query}".`)
+  if (messages.length === 0) throw new NoEmailMatchError(`No email matches "${start.values.query}".`)
 
   return readEmailTrigger(userId, messages[0].threadId)
 }

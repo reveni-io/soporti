@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -9,7 +10,10 @@ function makeChain(op) {
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
-    where: () => chain,
+    where: condition => {
+      call.steps.where = condition
+      return chain
+    },
     orderBy: () => chain,
     limit: () => chain,
     onConflictDoNothing: () => chain,
@@ -42,6 +46,7 @@ const {
   getFlowAsk,
   answerFlowAsk,
   answerLateFlowAsks,
+  isFlowAskLate,
   takeFlowAnswers,
 } = await import('./flow-asks.js')
 
@@ -94,6 +99,26 @@ describe('answerFlowAsk', () => {
     expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({ ...ASK, answer: { port: 'yes' } })
     expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
     expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
+  })
+
+  it('takes the answer only while the question has no deadline or it has not passed', async () => {
+    queue = [[]]
+
+    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toBeNull()
+
+    const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+    expect(sql).toContain('("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3)')
+    expect(params[2]).toBe(calls[0].steps.set.answeredAt.toISOString())
+  })
+})
+
+describe('isFlowAskLate', () => {
+  it('says a question is late only once its deadline has passed', () => {
+    const now = new Date('2026-12-29T12:00:00Z')
+
+    expect(isFlowAskLate({ expiresAt: null }, now)).toBe(false)
+    expect(isFlowAskLate({ expiresAt: new Date('2026-12-29T12:00:01Z') }, now)).toBe(false)
+    expect(isFlowAskLate({ expiresAt: now }, now)).toBe(true)
   })
 })
 

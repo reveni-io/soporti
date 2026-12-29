@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dataBefore, dataFor, describeData, fieldsOf, initialValues } from './block-fields.js'
+import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
 
 const TICKET = { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} }
 const DRAFT = { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }
@@ -136,5 +136,23 @@ describe('describeData', () => {
     expect(describeData('@ticket.body', blocks)).toBe('the last message of the customer')
     expect(describeData('@draft.reply', blocks)).toBe('what “Draft” gives back as reply')
     expect(describeData('@gone.text', blocks)).toBe('')
+  })
+})
+
+describe('toggleSource', () => {
+  const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+
+  it('turns a source off or on, and saves every source picked as no limit', () => {
+    expect(toggleSource(allSources, { source: 'integration:sentry', allSources })).toEqual([
+      'integration:notion',
+      'integration:zendesk',
+    ])
+    expect(
+      toggleSource(['integration:notion', 'integration:zendesk'], { source: 'integration:sentry', allSources })
+    ).toEqual([])
+  })
+
+  it('keeps at least one source on', () => {
+    expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources })).toBeNull()
   })
 })

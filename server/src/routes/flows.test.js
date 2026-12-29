@@ -30,6 +30,7 @@ const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
 const { listFlowTemplates } = await import('../flows/templates.js')
+const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const EMPTY_GRAPH = { blocks: [], lines: [] }
@@ -374,6 +375,19 @@ describe('flows routes', () => {
       expect(res.body.error).toBe('Could not read that Zendesk ticket.')
       expect(startFlowRun).not.toHaveBeenCalled()
       consoleError.mockRestore()
+    })
+
+    it('says no email matches the search of the flow, with the search', async () => {
+      findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      readManual.mockRejectedValue(new NoEmailMatchError('No email matches "label:legal".'))
+
+      const res = await request(app).post('/3/runs').send({})
+
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({ error: 'No email matches "label:legal".' })
+      expect(readManual).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).not.toHaveBeenCalled()
     })
 
     it('returns 500 when the run cannot start', async () => {

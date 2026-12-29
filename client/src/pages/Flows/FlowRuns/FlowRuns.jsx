@@ -58,7 +58,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         onPickRun={handlePickRun}
         onPickStep={setPickedStep}
       >
-        {run && <GoOn flow={flow} run={run} token={token} onLogout={onLogout} onStarted={handleStarted} />}
+        {run && <GoOn key={run.id} flow={flow} run={run} token={token} onLogout={onLogout} onStarted={handleStarted} />}
       </RunBody>
     </div>
   )

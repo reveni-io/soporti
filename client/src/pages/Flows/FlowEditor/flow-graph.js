@@ -111,6 +111,7 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
   const key = lineKey({ from: source, port: sourceHandle, to: target })
 
   if (source === target || !targetNode || isStartBlock(targetNode.data.block)) return false
+  if (sourceHandle === SPENT_PORT && goesBack(lines, { from: source, to: target })) return false
 
   return !lines.some(line => lineKey(line) === key)
 }
@@ -123,6 +124,26 @@ export function portsOf(block, { lines, isSelected }) {
   if (!back || !(isSelected || hasSpentLine)) return ports
 
   return [...ports, { id: SPENT_PORT, label: `After ${back.max}` }]
+}
+
+function withTitles(lines, blocks) {
+  return lines.map(line => ({ line, title: blocks.find(other => other.id === line.to)?.title ?? line.to }))
+}
+
+export function linesOutOf(block, graph) {
+  const leaving = withTitles(
+    graph.lines.filter(line => line.from === block.id),
+    graph.blocks
+  )
+  const ports = portsOf(block, { lines: graph.lines, isSelected: true }).map(port => {
+    return { ...port, leaving: leaving.filter(({ line }) => line.port === port.id) }
+  })
+
+  return {
+    ports: ports.filter(port => port.id !== SPENT_PORT),
+    back: leaving.find(({ line }) => line.max)?.line ?? null,
+    spent: ports.find(port => port.id === SPENT_PORT) ?? null,
+  }
 }
 
 export function markNodes(nodes, { lines, marks }) {
