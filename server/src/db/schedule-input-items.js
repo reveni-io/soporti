@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, lt, or, sql } from 'drizzle-orm'
 import { SCHEDULE_INPUT_MAX_ATTEMPTS, SCHEDULE_INPUT_MAX_ITEMS, SCHEDULE_INPUT_RETRY_HOURS } from '../constants.js'
 import { getDb } from './index.js'
 import { scheduleInputItems, schedules } from './schema.js'
@@ -76,19 +76,36 @@ export async function findGivenUpKeys(scheduleId, keys) {
   return new Set(rows.map(row => row.itemKey))
 }
 
+async function findWorkedOnKeys(scheduleId, keys) {
+  const rows = await getDb()
+    .select({ itemKey: scheduleInputItems.itemKey })
+    .from(scheduleInputItems)
+    .where(
+      and(
+        withKeys(scheduleId, keys),
+        or(gt(scheduleInputItems.attempts, 0), gt(scheduleInputItems.updatedAt, scheduleInputItems.createdAt))
+      )
+    )
+
+  return rows.map(row => row.itemKey)
+}
+
 export async function startItems(scheduleId, source, items) {
   if (items.length === 0) return []
 
-  const rows = await getDb()
+  const workedOnKeys = await findWorkedOnKeys(
+    scheduleId,
+    items.map(item => item.key)
+  )
+  await getDb()
     .insert(scheduleInputItems)
     .values(toRows(scheduleId, source, items, 1))
     .onConflictDoUpdate({
       target: [scheduleInputItems.scheduleId, scheduleInputItems.itemKey],
       set: { attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() },
     })
-    .returning({ itemKey: scheduleInputItems.itemKey, attempts: scheduleInputItems.attempts })
 
-  return rows.filter(row => row.attempts > 1).map(row => row.itemKey)
+  return workedOnKeys
 }
 
 export async function deferItems(scheduleId, source, items) {
