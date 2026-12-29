@@ -333,6 +333,10 @@ describe('googleRequest over the rate limit', () => {
     await pending
     await vi.advanceTimersByTimeAsync(60_000)
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(
+      SEND_URL,
+      expect.objectContaining({ method: 'POST', body: '{"raw":"abc"}' })
+    )
   })
 
   it('does not wait to retry for a chat already stopped', async () => {
@@ -344,6 +348,7 @@ describe('googleRequest over the rate limit', () => {
       'The user stopped this chat.'
     )
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(URL, expect.objectContaining({ method: 'GET', body: undefined }))
   })
 
   it('retries a send that Google refused over the limit, with the same email', async () => {
