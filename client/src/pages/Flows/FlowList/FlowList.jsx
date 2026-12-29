@@ -2,23 +2,38 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
 import { ROUTES } from '../../../router/constants.js'
-import { createFlow, isUnauthorized } from '../../../services/services.js'
+import { createFlow, getFlowTemplates, isUnauthorized } from '../../../services/services.js'
+import { useAuthedResource } from '../../../hooks/useAuthedResource/useAuthedResource.js'
 import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { describeStart, flowPath } from '../block-catalog.js'
 import { useFlows } from '../hooks/useFlows/useFlows.js'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 import { describeLastRun } from './last-run.js'
+import ImportFlow from './ImportFlow/ImportFlow.jsx'
 import WaitingAsks from './WaitingAsks/WaitingAsks.jsx'
 import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
 const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
+const NO_TEMPLATES = []
+
+function toCard(template) {
+  return {
+    key: template.id,
+    name: template.name,
+    about: template.about,
+    uses: `${template.graph.blocks.length} blocks · Shared in Soporti`,
+    build: () => template.graph,
+  }
+}
 
 export default function FlowList({ token, onLogout }) {
   const navigate = useNavigate()
   const { flows, loading, error } = useFlows(token, onLogout)
   const { asks, error: asksError } = useFlowAsks(token, onLogout)
   const [createError, setCreateError] = useState(null)
+  const shared = useAuthedResource(getFlowTemplates, { key: 'templates', token, initialValue: NO_TEMPLATES })
+  const templates = [...shared.map(toCard), ...FLOW_TEMPLATES]
 
   async function handleCreate(draft) {
     try {
@@ -47,9 +62,12 @@ export default function FlowList({ token, onLogout }) {
             goes.
           </p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={() => handleCreate(NEW_FLOW)}>
-          New flow
-        </button>
+        <div className="flow-list__actions">
+          <ImportFlow onImport={handleCreate} />
+          <button type="button" className="btn btn--primary" onClick={() => handleCreate(NEW_FLOW)}>
+            New flow
+          </button>
+        </div>
       </header>
 
       <main className="flow-list__body">
@@ -59,8 +77,8 @@ export default function FlowList({ token, onLogout }) {
         <section aria-label="Start from one that works">
           <h2 className="flow-list__subtitle">Start from one that works</h2>
           <ul className="flow-list__templates">
-            {FLOW_TEMPLATES.map(template => (
-              <li key={template.name}>
+            {templates.map(template => (
+              <li key={template.key ?? template.name}>
                 <button
                   type="button"
                   className="card flow-list__template"

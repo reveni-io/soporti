@@ -12,6 +12,7 @@ import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow 
 import { findFlowProblem, isStart, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
+import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
@@ -121,6 +122,15 @@ router.get('/', async (req, res) => {
   } catch (err) {
     console.error('Failed to list flows:', err)
     res.status(500).json({ error: 'Failed to list the flows.' })
+  }
+})
+
+router.get('/templates', async (_req, res) => {
+  try {
+    res.json({ templates: await listFlowTemplates() })
+  } catch (err) {
+    console.error('Failed to list the flow templates:', err)
+    res.status(500).json({ error: 'Failed to list the templates.' })
   }
 })
 

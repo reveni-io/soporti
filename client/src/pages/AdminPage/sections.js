@@ -3,6 +3,7 @@ import AdminAws from './AdminAws/AdminAws.jsx'
 import AdminBetterstack from './AdminBetterstack/AdminBetterstack.jsx'
 import AdminDatabase from './AdminDatabase/AdminDatabase.jsx'
 import AdminFigma from './AdminFigma/AdminFigma.jsx'
+import AdminFlowTemplates from './AdminFlowTemplates/AdminFlowTemplates.jsx'
 import AdminGithub from './AdminGithub/AdminGithub.jsx'
 import AdminGoogleDrive from './AdminGoogleDrive/AdminGoogleDrive.jsx'
 import AdminGuards from './AdminGuards/AdminGuards.jsx'
@@ -79,6 +80,7 @@ export const SECTION_GROUPS = [
       { path: 'video', label: 'Video', icon: 'video', Component: AdminVideo },
       { path: 'voice', label: 'Voice', icon: 'audio-lines', Component: AdminVoice },
       { path: 'guards', label: 'Guards', icon: 'bot', Component: AdminGuards },
+      { path: 'flow-templates', label: 'Flow templates', icon: 'subagents', Component: AdminFlowTemplates },
     ],
   },
   {

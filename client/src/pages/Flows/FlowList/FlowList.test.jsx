@@ -183,6 +183,37 @@ describe('FlowList', () => {
     expect(created.graph.lines).toContainEqual({ from: 'b3', port: 'yes', to: 'b4', max: null })
   })
 
+  it('starts from a flow an admin shared in Soporti, before the ones that come with it', async () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'gmail_emails' },
+        { id: 'b', type: 'agent' },
+      ],
+      lines: [],
+    }
+    mockApi({
+      'GET /api/flows': respond({ flows: [] }),
+      'GET /api/flows/templates': respond({
+        templates: [{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }],
+      }),
+      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
+    const shared = await templates.findByRole('button', { name: /Legal replies/ })
+    expect(templates.getAllByRole('button')[0]).toBe(shared)
+    expect(shared).toHaveTextContent('Answers legal emails.2 blocks · Shared in Soporti')
+    await userEvent.click(shared)
+
+    const created = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'POST')[1].body)
+    expect(created).toEqual({ name: 'Legal replies', graph })
+  })
+
   it('says why a flow could not be created, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
     mockApi({ 'GET /api/flows': respond({ flows: [] }), 'POST /api/flows': respond({ error: 'Failed.' }, 500) })

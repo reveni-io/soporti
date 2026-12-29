@@ -1641,6 +1641,27 @@ export function listFlows(token) {
   return request('/api/flows', { token, errorMessage: 'Failed to load your flows' })
 }
 
+export function getFlowTemplates(token) {
+  return request('/api/flows/templates', { token, errorMessage: 'Failed to load the flows shared with everyone' })
+}
+
+export function shareFlowTemplate(token, template) {
+  return request('/api/admin/flow-templates', {
+    method: 'POST',
+    token,
+    body: template,
+    errorMessage: 'Failed to share the flow',
+  })
+}
+
+export function deleteFlowTemplate(token, id) {
+  return request(`/api/admin/flow-templates/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to delete the template',
+  })
+}
+
 export function createFlow(token, flow) {
   return request('/api/flows', { method: 'POST', token, body: flow, errorMessage: 'Failed to create the flow' })
 }

@@ -15,6 +15,11 @@
   background: var(--bg-surface);
 }
 
+.flow-list__actions {
+  display: flex;
+  gap: var(--sp2);
+}
+
 .flow-list__back {
   align-self: flex-start;
   color: var(--text-secondary);

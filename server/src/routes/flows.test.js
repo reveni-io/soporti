@@ -21,6 +21,7 @@ vi.mock('../db/flow-runs.js', () => ({
 vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
+vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
 const { getFlowRun, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } =
@@ -28,6 +29,7 @@ const { getFlowRun, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopW
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
+const { listFlowTemplates } = await import('../flows/templates.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const EMPTY_GRAPH = { blocks: [], lines: [] }
@@ -59,6 +61,22 @@ describe('flows routes', () => {
       next()
     })
     app.use('/', flowsRouter)
+  })
+
+  describe('GET /templates', () => {
+    it('returns the flows an admin shared with everyone, or 500 when they cannot be read', async () => {
+      const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: EMPTY_GRAPH }
+      listFlowTemplates.mockResolvedValueOnce([template]).mockRejectedValueOnce(new Error('down'))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const listed = await request(app).get('/templates')
+      const failed = await request(app).get('/templates')
+
+      expect(listed.status).toBe(200)
+      expect(listed.body).toEqual({ templates: [template] })
+      expect(failed.status).toBe(500)
+      expect(getFlow).not.toHaveBeenCalled()
+    })
   })
 
   describe('GET /', () => {
