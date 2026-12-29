@@ -37,7 +37,13 @@ const {
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
 function jsonResponse(body, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers(),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  }
 }
 
 function encode(text) {

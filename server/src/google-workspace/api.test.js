@@ -7,13 +7,21 @@ vi.mock('./settings.js', () => ({ getGoogleAccessToken, invalidateGoogleAccessTo
 const { googleRequest, toZonedTime } = await import('./api.js')
 
 const URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages'
+const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
+const RATE_LIMIT_MESSAGE = 'Gmail is rate-limiting requests. Try again shortly.'
 
-function jsonResponse(body, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }
+function jsonResponse(body, status = 200, headers = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers(headers),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  }
 }
 
-function googleError(status, reason, message) {
-  return jsonResponse({ error: { code: status, message, errors: [{ reason }] } }, status)
+function googleError(status, reason, message, headers = {}) {
+  return jsonResponse({ error: { code: status, message, errors: [{ reason }] } }, status, headers)
 }
 
 beforeEach(() => {
@@ -24,6 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('googleRequest', () => {
@@ -87,12 +96,16 @@ describe('googleRequest', () => {
     await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(
       'Gmail access was not granted. Reconnect Google from Settings → Connections and allow Gmail.'
     )
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('explains a rate limit', async () => {
-    global.fetch.mockResolvedValue(googleError(403, 'userRateLimitExceeded', 'Rate limit'))
+  it('fails at once on a 403 for a reason other than the rate limit', async () => {
+    global.fetch.mockResolvedValue(googleError(403, 'domainPolicy', 'The domain administrators disabled Gmail apps.'))
 
-    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow('Gmail is rate-limiting requests')
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(
+      'Gmail refused the request (403): The domain administrators disabled Gmail apps.'
+    )
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
   it('explains an unknown id', async () => {
@@ -109,13 +122,23 @@ describe('googleRequest', () => {
     )
   })
 
-  it('reports the status of an unexpected failure', async () => {
-    global.fetch.mockResolvedValue({ ok: false, status: 503, text: async () => 'not json' })
+  it('reports the status of an unexpected failure without retrying it', async () => {
+    global.fetch.mockResolvedValue({ ok: false, status: 503, headers: new Headers(), text: async () => 'not json' })
 
     await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow('Gmail request failed (503).')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('aborts a request that takes too long', async () => {
+  it('never repeats a send that failed with a server error, since it may have gone out', async () => {
+    global.fetch.mockResolvedValue(googleError(500, 'backendError', 'Backend Error'))
+
+    await expect(
+      googleRequest(7, SEND_URL, { method: 'POST', body: { raw: 'abc' }, service: 'Gmail' })
+    ).rejects.toThrow('Gmail request failed (500).')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('aborts a send that takes too long and never repeats it', async () => {
     vi.useFakeTimers()
     global.fetch.mockImplementation((_url, { signal }) => {
       return new Promise((_resolve, reject) => {
@@ -123,16 +146,120 @@ describe('googleRequest', () => {
       })
     })
 
-    const pending = expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow('Gmail did not answer in time')
-    await vi.advanceTimersByTimeAsync(15_000)
+    const pending = expect(
+      googleRequest(7, SEND_URL, { method: 'POST', body: { raw: 'abc' }, service: 'Gmail' })
+    ).rejects.toThrow('Gmail did not answer in time')
+    await vi.advanceTimersByTimeAsync(120_000)
 
     await pending
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('passes a network failure through', async () => {
+  it('passes a network failure through without retrying it', async () => {
     global.fetch.mockRejectedValue(new Error('ECONNRESET'))
 
     await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow('ECONNRESET')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('googleRequest over the rate limit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+  })
+
+  it('waits a second after a 429 and returns what the retry gets', async () => {
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many concurrent requests for user'))
+      .mockResolvedValueOnce(jsonResponse({ messages: [] }))
+
+    const pending = googleRequest(7, URL, { service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(999)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(pending).resolves.toEqual({ messages: [] })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits longer each time a 403 over the user rate limit comes back', async () => {
+    global.fetch
+      .mockResolvedValueOnce(googleError(403, 'userRateLimitExceeded', 'User rate limit exceeded'))
+      .mockResolvedValueOnce(googleError(403, 'rateLimitExceeded', 'Rate limit exceeded'))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const pending = googleRequest(7, URL, { service: 'Google Calendar' })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(pending).resolves.toEqual({ ok: 1 })
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('varies each wait so requests limited together do not retry together', async () => {
+    Math.random.mockReturnValue(0.5)
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'RESOURCE_EXHAUSTED', 'Quota exceeded'))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const pending = googleRequest(7, URL, { service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(1_499)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(pending).resolves.toEqual({ ok: 1 })
+  })
+
+  it('waits as long as Retry-After asks', async () => {
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests', { 'Retry-After': '7' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const pending = googleRequest(7, URL, { service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(6_999)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(pending).resolves.toEqual({ ok: 1 })
+  })
+
+  it('fails at once when Retry-After asks for more than is left of the minute', async () => {
+    global.fetch.mockResolvedValue(googleError(429, 'rateLimitExceeded', 'Too many requests', { 'Retry-After': '90' }))
+
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(RATE_LIMIT_MESSAGE)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up with the rate-limit message after about a minute of waiting', async () => {
+    global.fetch.mockResolvedValue(googleError(403, 'userRateLimitExceeded', 'User rate limit exceeded'))
+
+    const pending = expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(RATE_LIMIT_MESSAGE)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(global.fetch).toHaveBeenCalledTimes(6)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await pending
+    expect(global.fetch).toHaveBeenCalledTimes(7)
+  })
+
+  it('retries a send that Google refused over the limit, with the same email', async () => {
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests'))
+      .mockResolvedValueOnce(jsonResponse({ id: 'm1', threadId: 't1' }))
+
+    const pending = googleRequest(7, SEND_URL, { method: 'POST', body: { raw: 'abc' }, service: 'Gmail' })
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    await expect(pending).resolves.toEqual({ id: 'm1', threadId: 't1' })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, JSON.parse(options.body)])).toEqual([
+      [SEND_URL, { raw: 'abc' }],
+      [SEND_URL, { raw: 'abc' }],
+    ])
   })
 })
 
