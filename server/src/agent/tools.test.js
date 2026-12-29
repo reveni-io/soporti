@@ -2190,7 +2190,7 @@ describe('archive_gmail_threads', () => {
     expect(JSON.parse(result)).toEqual(outcome)
     expect(gmailWrites).toEqual([
       { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
-      { action: 'archive', threadId: 't2', ok: false, changes: ['-archive', '-markRead'] },
+      { action: 'archive', threadId: 't2', ok: false, isTemporary: false, changes: ['-archive', '-markRead'] },
     ])
   })
 
@@ -2204,8 +2204,8 @@ describe('archive_gmail_threads', () => {
     ).rejects.toThrow('Set archive, markRead or both to true.')
 
     expect(gmailWrites).toEqual([
-      { action: 'archive', threadId: 't1', ok: false, changes: [] },
-      { action: 'archive', threadId: 't2', ok: false, changes: [] },
+      { action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: [] },
+      { action: 'archive', threadId: 't2', ok: false, isTemporary: false, changes: [] },
     ])
   })
 

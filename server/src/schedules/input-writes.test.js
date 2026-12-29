@@ -97,14 +97,15 @@ describe('pendingAfterWrites', () => {
     const items = [email('t1'), email('t2')]
     const writes = [
       { action: 'send', threadId: 't1', ok: true },
-      { action: 'archive', threadId: 't1', ok: false, changes: ['-archive'] },
+      { action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: ['-archive'] },
       { action: 'send', threadId: 't2', ok: true },
       { action: 'archive', threadId: 't2', ok: true, changes: ['-archive'] },
     ]
 
     expect(pendingAfterWrites(items, writes)).toEqual({
       pending: [email('t1')],
-      failures: [{ action: 'archive', threadId: 't1', ok: false, changes: ['-archive'] }],
+      retryable: [],
+      failures: [{ action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: ['-archive'] }],
     })
   })
 

@@ -95,7 +95,7 @@ describe('trackGmailLabels', () => {
 
   it('logs the threads under the action it is given, so an archive is not taken for a label', async () => {
     const writes = []
-    const answer = { threads: [{ threadId: 't1' }, { threadId: 't2', error: '404' }] }
+    const answer = { threads: [{ threadId: 't1' }, { threadId: 't2', error: '503', isTemporary: true }] }
 
     await trackGmailLabels(writes, { threadIds: ['t1', 't2'], remove: ['archive'], action: 'archive' }, async () => {
       return answer
@@ -103,7 +103,7 @@ describe('trackGmailLabels', () => {
 
     expect(writes).toEqual([
       { action: 'archive', threadId: 't1', ok: true, changes: ['-archive'] },
-      { action: 'archive', threadId: 't2', ok: false, changes: ['-archive'] },
+      { action: 'archive', threadId: 't2', ok: false, isTemporary: true, changes: ['-archive'] },
     ])
   })
 })
@@ -265,7 +265,7 @@ describe('waitForGmailWrites', () => {
 
     expect(writes).toEqual([
       { action: 'send', threadId: 't1', ok: true },
-      { action: 'draft', threadId: 't2', ok: false },
+      { action: 'draft', threadId: 't2', ok: false, isTemporary: false },
     ])
     await expect(sent).resolves.toEqual({ sent: true })
   })
