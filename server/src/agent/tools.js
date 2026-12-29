@@ -28,7 +28,8 @@ import * as granola from '../granola/client.js'
 import * as gmail from '../gmail/client.js'
 import {
   recordUntriedGmailWrite,
-  archivedWithUnsentReply,
+  claimUnansweredArchives,
+  releaseArchiveClaim,
   threadsWithUnsentReply,
   trackGmailLabels,
   trackGmailWrite,
@@ -86,6 +87,23 @@ import { buildWebTools } from './web-tools.js'
 import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
 import { buildBotRequestTools } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
+
+const GMAIL_ARCHIVE_FLAGS = ['archive', 'markRead']
+
+const GMAIL_THREAD_IDS_PARAM = z
+  .array(z.string())
+  .min(1)
+  .max(gmail.MAX_LABEL_THREADS)
+  .describe(`The threadIds of the conversations to change, at most ${gmail.MAX_LABEL_THREADS} per call.`)
+
+const UNSENT_REPLY_ERROR =
+  'Left as it was: an email failed to send in this run and none has reached this conversation since, so its reply has not gone out. It stays in the inbox, and unread if it was, so nobody takes it for answered: tell the user.'
+
+const RESTORED_NOTE =
+  'A conversation archived or marked as read earlier in this run whose reply has not gone out is back in the inbox, and unread if it was, so nobody takes it for answered: tell the user. Put back:'
+
+const NOT_RESTORED_NOTE =
+  'A conversation archived or marked as read earlier in this run whose reply has not gone out could not be put back and is still out of the inbox: tell the user, so they answer it from Gmail. Still out:'
 
 const PATH_PREFIX_PARAMETER = z
   .string()
@@ -1179,24 +1197,17 @@ Returns the draftId, the recipients and subject actually used and a url that ope
   ]
 }
 
-const GMAIL_ARCHIVE_FLAGS = ['archive', 'markRead']
-
-const RESTORED_NOTE =
-  'As this email did not go out, the conversations archived or marked as read in this run without a reply that went out are back in the inbox, and unread if they were, so nobody takes them for answered: tell the user. Put back:'
-
-const NOT_RESTORED_NOTE =
-  'These could not be put back and are still out of the inbox with no reply sent: tell the user, so they answer them from Gmail.'
-
 function archiveFlagsOf(flags) {
   return Object.fromEntries(GMAIL_ARCHIVE_FLAGS.map(flag => [flag, flags.includes(flag)]))
 }
 
 function restoreThread(userId, gmailWrites, { threadId, flags }) {
   const target = { threadIds: [threadId], add: flags, action: GMAIL_WRITE_ARCHIVE }
-
-  return trackGmailLabels(gmailWrites, target, () => {
+  const restoring = trackGmailLabels(gmailWrites, target, () => {
     return gmail.restoreThreads(userId, { threadIds: [threadId], ...archiveFlagsOf(flags) })
   })
+
+  return restoring.finally(() => releaseArchiveClaim(gmailWrites, threadId))
 }
 
 function restoreResult(threadId, outcome) {
@@ -1208,7 +1219,7 @@ function restoreResult(threadId, outcome) {
 async function restoreUnanswered(userId, gmailWrites) {
   await waitForGmailWrites(gmailWrites)
 
-  const restores = archivedWithUnsentReply(gmailWrites)
+  const restores = claimUnansweredArchives(gmailWrites)
   const outcomes = await Promise.allSettled(restores.map(restore => restoreThread(userId, gmailWrites, restore)))
 
   return outcomes.map((outcome, index) => restoreResult(restores[index].threadId, outcome))
@@ -1282,15 +1293,6 @@ Returns the recipients and subject it was sent with and the url of the conversat
 }
 
 const GMAIL_LABEL_NAMES_PARAM = z.array(z.string())
-
-const GMAIL_THREAD_IDS_PARAM = z
-  .array(z.string())
-  .min(1)
-  .max(gmail.MAX_LABEL_THREADS)
-  .describe(`The threadIds of the conversations to change, at most ${gmail.MAX_LABEL_THREADS} per call.`)
-
-const UNSENT_REPLY_ERROR =
-  'Left as it was: an email failed to send in this run and none has reached this conversation since, so its reply has not gone out. It stays in the inbox, and unread if it was, so nobody takes it for answered: tell the user.'
 
 async function archiveGmailThreads(userId, input, gmailWrites) {
   await waitForGmailWrites(gmailWrites)

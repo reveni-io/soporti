@@ -7,7 +7,8 @@ import {
   trackGmailWrite,
   unresolvedGmailWrites,
   waitForGmailWrites,
-  archivedWithUnsentReply,
+  claimUnansweredArchives,
+  releaseArchiveClaim,
 } from './write-log.js'
 
 describe('trackGmailWrite', () => {
@@ -296,33 +297,43 @@ describe('waitForGmailWrites', () => {
   })
 })
 
-describe('archivedWithUnsentReply', () => {
-  it('lists what each archived conversation still lacks once a send to it failed', () => {
+describe('claimUnansweredArchives', () => {
+  it('claims what each archived conversation still lacks once a send to that conversation failed', () => {
     const writes = [
       { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
       { action: 'archive', threadId: 't2', ok: true, changes: ['-markRead'] },
       { action: 'archive', threadId: 't3', ok: false, changes: ['-archive'] },
+      { action: 'archive', threadId: 't4', ok: true, changes: ['-archive'] },
       { action: 'send', threadId: 't1', ok: false },
       { action: 'send', threadId: 't2', ok: false },
       { action: 'send', threadId: 't3', ok: false },
+      { action: 'send', threadId: null, ok: false },
     ]
 
-    expect(archivedWithUnsentReply(writes)).toEqual([
+    expect(claimUnansweredArchives(writes)).toEqual([
       { threadId: 't1', flags: ['archive', 'markRead'] },
       { threadId: 't2', flags: ['markRead'] },
     ])
   })
 
-  it('leaves out what was already put back and conversations whose reply went out', () => {
+  it('leaves out what was put back, what is being put back and conversations whose reply went out', () => {
     const writes = [
       { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
       { action: 'archive', threadId: 't1', ok: true, changes: ['+archive', '+markRead'] },
-      { action: 'send', threadId: 't2', ok: true },
       { action: 'archive', threadId: 't2', ok: true, changes: ['-archive'] },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'send', threadId: 't2', ok: true },
+      { action: 'archive', threadId: 't3', ok: true, changes: ['-archive'] },
       { action: 'send', threadId: 't1', ok: false },
-      { action: 'send', threadId: null, ok: false },
+      { action: 'send', threadId: 't3', ok: false },
     ]
 
-    expect(archivedWithUnsentReply(writes)).toEqual([])
+    const claimed = claimUnansweredArchives(writes)
+    const claimedWhileRunning = claimUnansweredArchives(writes)
+    releaseArchiveClaim(writes, 't3')
+
+    expect(claimed).toEqual([{ threadId: 't3', flags: ['archive'] }])
+    expect(claimedWhileRunning).toEqual([])
+    expect(claimUnansweredArchives(writes)).toEqual([{ threadId: 't3', flags: ['archive'] }])
   })
 })

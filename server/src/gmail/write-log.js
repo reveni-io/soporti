@@ -1,13 +1,14 @@
 import { GMAIL_WRITE_ARCHIVE, GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
 
 const IN_FLIGHT = new WeakMap()
+const RESTORING = new WeakMap()
 const ADDED_MARK = '+'
 const REMOVED_MARK = '-'
 
-function inFlightOf(writes) {
-  if (!IN_FLIGHT.has(writes)) IN_FLIGHT.set(writes, new Set())
+function runSet(sets, writes) {
+  if (!sets.has(writes)) sets.set(writes, new Set())
 
-  return IN_FLIGHT.get(writes)
+  return sets.get(writes)
 }
 
 function failedWrite(action, threadId, failure) {
@@ -28,7 +29,7 @@ async function logGmailWrite(writes, { action, threadId }, write) {
 }
 
 function holdInFlight(writes, running) {
-  const inFlight = inFlightOf(writes)
+  const inFlight = runSet(IN_FLIGHT, writes)
   const settle = () => inFlight.delete(running)
 
   inFlight.add(running)
@@ -42,7 +43,7 @@ export function trackGmailWrite(writes, target, write) {
 }
 
 export async function waitForGmailWrites(writes) {
-  await Promise.allSettled(inFlightOf(writes))
+  await Promise.allSettled(runSet(IN_FLIGHT, writes))
 }
 
 function labelChanges({ add = [], remove = [] }) {
@@ -130,10 +131,24 @@ function removedFlags(writes, threadId) {
   return [...removed]
 }
 
-export function archivedWithUnsentReply(writes) {
-  const archived = [...new Set(writes.filter(isArchived).map(write => write.threadId))]
+function threadsWithFailedReply(writes) {
+  const failedSends = unresolvedGmailWrites(writes).filter(failure => failure.action === GMAIL_WRITE_SEND)
 
-  return threadsWithUnsentReply(writes, archived)
+  return [...new Set(failedSends.map(failure => failure.threadId).filter(threadId => threadId !== null))]
+}
+
+export function claimUnansweredArchives(writes) {
+  const restoring = runSet(RESTORING, writes)
+  const claimed = threadsWithFailedReply(writes)
+    .filter(threadId => !restoring.has(threadId))
     .map(threadId => ({ threadId, flags: removedFlags(writes, threadId) }))
     .filter(restore => restore.flags.length > 0)
+
+  for (const restore of claimed) restoring.add(restore.threadId)
+
+  return claimed
+}
+
+export function releaseArchiveClaim(writes, threadId) {
+  runSet(RESTORING, writes).delete(threadId)
 }
