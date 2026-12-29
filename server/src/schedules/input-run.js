@@ -4,6 +4,7 @@ import { finishItems } from '../db/schedule-input-items.js'
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { describeInputItem } from './input-items.js'
+import { failedWritesOn, failedWriteVerbs, pendingAfterWrites } from './input-writes.js'
 import { isNothingToReport } from './unattended-run.js'
 
 const EACH_CONCURRENCY = 3
@@ -55,8 +56,11 @@ function noticeLines(notices) {
 async function runItem(schedule, item, { runAgent, breakpoint }) {
   try {
     const described = await withContent(schedule, item, ITEM_MAX_CHARS)
-    const { answer, text, wrappedUp } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
+    const { answer, text, wrappedUp, gmailWrites } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
     if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
+
+    const failedWrites = failedWritesOn(item, gmailWrites)
+    if (failedWrites.length > 0) return { item, text, failedWrites }
 
     await finishItems(schedule.id, [item.key])
 
@@ -81,7 +85,7 @@ async function runEach(schedule, items, options) {
 }
 
 function summarizeEach(results, nouns) {
-  const failed = results.filter(result => result.error).length
+  const failed = results.filter(result => result.error || result.failedWrites).length
   const idle = results.filter(result => result.isNothingToDo).length
   const done = results.length - failed - idle
   const parts = [
@@ -94,10 +98,17 @@ function summarizeEach(results, nouns) {
   return parts.filter(Boolean).join(' · ')
 }
 
-function eachSection(result) {
-  if (result.error) return `### ${linkTo(result.item)}\n\nCould not finish: ${result.error}`
+function notDoneLine(failedWrites) {
+  return `_Not marked as done: Gmail could not ${failedWriteVerbs(failedWrites).join(' and ')}._`
+}
 
-  return `### ${linkTo(result.item)}\n\n${result.text}`
+function eachSection(result) {
+  const heading = `### ${linkTo(result.item)}`
+
+  if (result.error) return `${heading}\n\nCould not finish: ${result.error}`
+  if (result.failedWrites) return `${heading}\n\n${result.text}\n\n${notDoneLine(result.failedWrites)}`
+
+  return `${heading}\n\n${result.text}`
 }
 
 function buildEachReport(results, { summary, notices }) {
@@ -119,7 +130,18 @@ async function reportEach(schedule, { items, notices }, options) {
   }
 }
 
-function batchOutcome({ answer, text, wrappedUp }, { items, nouns }) {
+function failedWritesOutcome(text, { items, nouns, pending, failures }) {
+  const verbs = failedWriteVerbs(failures).join(' or ')
+  const notice = `_Not marked as done because Gmail could not ${verbs}: ${pending.map(linkTo).join(', ')}._`
+  const done = items.length - pending.length
+  const summary = [countLabel(items.length, nouns), done > 0 && `${done} done`, `${pending.length} failed`]
+
+  return { body: [text, notice], summary: summary.filter(Boolean).join(' · '), isNothingToDo: false }
+}
+
+function batchOutcome({ answer, text, wrappedUp }, { items, nouns, unfinished }) {
+  if (unfinished.pending.length > 0) return failedWritesOutcome(text, { items, nouns, ...unfinished })
+
   const isNothingToDo = isNothingToReport(answer)
   const count = countLabel(items.length, nouns)
   const retryLine = wrappedUp ? [`_The ${nouns.many} it did not get to are tried again in the next run._`] : []
@@ -132,18 +154,26 @@ function batchOutcome({ answer, text, wrappedUp }, { items, nouns }) {
   return { body: [text, ...retryLine], summary: `${count} · ${state}`, isNothingToDo }
 }
 
+async function finishBatch(schedule, items, { wrappedUp, gmailWrites }) {
+  if (wrappedUp) return { pending: [], failures: [] }
+
+  const unfinished = pendingAfterWrites(items, gmailWrites)
+  const finished = items.filter(item => !unfinished.pending.includes(item))
+  await finishItems(
+    schedule.id,
+    finished.map(item => item.key)
+  )
+
+  return unfinished
+}
+
 async function reportBatch(schedule, { items, notices }, { runAgent, breakpoint, nouns }) {
   const budget = Math.min(ITEM_MAX_CHARS, Math.floor(BATCH_MAX_CHARS / items.length))
   const described = await mapWithConcurrency(items, DESCRIBE_CONCURRENCY, item => withContent(schedule, item, budget))
   const result = await runAgent(buildAgentInput(schedule, described, breakpoint))
-  if (!result.wrappedUp) {
-    await finishItems(
-      schedule.id,
-      items.map(item => item.key)
-    )
-  }
+  const unfinished = await finishBatch(schedule, items, result)
 
-  const { body, summary, isNothingToDo } = batchOutcome(result, { items, nouns })
+  const { body, summary, isNothingToDo } = batchOutcome(result, { items, nouns, unfinished })
   const handled = `Handled together: ${items.map(linkTo).join(', ')}.`
   return {
     report: [`**${countLabel(items.length, nouns)}**`, ...body, handled, ...noticeLines(notices)].join('\n\n'),

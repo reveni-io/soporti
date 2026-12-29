@@ -254,6 +254,7 @@ function toThreadMessage(message, { timeZone, keepQuotes }) {
     date: toZonedTime(Number(message.internalDate), timeZone),
     body,
     attachments: attachments.length > 0 ? attachments : undefined,
+    draft: (message.labelIds || []).includes(DRAFT_LABEL) || undefined,
   }
 }
 

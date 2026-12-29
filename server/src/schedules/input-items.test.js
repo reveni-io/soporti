@@ -231,6 +231,25 @@ describe('collectInputItems', () => {
     expect(zendeskInput.findCandidates).not.toHaveBeenCalled()
   })
 
+  it('retires a pending email whose reply went out after all, instead of answering it again', async () => {
+    const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
+    ledger.listRetryItems.mockResolvedValue([{ itemKey: 'gmail:t1:m-t1', ref: 't1' }])
+    gmailInput.recheckCandidate.mockImplementation((_, row) => ({ key: row.itemKey, ref: row.ref }))
+    gmailInput.findCandidates.mockResolvedValue(found([]))
+    gmailInput.readItem.mockResolvedValue(null)
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(gmailInput.readItem).toHaveBeenCalledTimes(1)
+    expect(gmailInput.readItem).toHaveBeenCalledWith(
+      7,
+      { key: 'gmail:t1:m-t1', ref: 't1' },
+      { timezone: 'Europe/Madrid' }
+    )
+    expect(collected.items).toEqual([])
+    expect(ledger.retireItems).toHaveBeenLastCalledWith(4, ['gmail:t1:m-t1'])
+  })
+
   it('takes an email labelled after the last run when it arrived up to six hours before it', async () => {
     const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
     gmailInput.findCandidates.mockImplementation(

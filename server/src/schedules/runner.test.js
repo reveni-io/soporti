@@ -130,6 +130,7 @@ describe('runSchedule', () => {
       askBot: null,
       handlingRequest: null,
       botRoutines: null,
+      gmailWrites: [],
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Failed payments in the last 24h', {
       maxTurns: 42,
@@ -208,6 +209,7 @@ describe('runSchedule', () => {
       askBot: null,
       handlingRequest: null,
       botRoutines: null,
+      gmailWrites: [],
     })
   })
 

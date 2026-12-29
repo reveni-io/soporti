@@ -550,6 +550,18 @@ describe('createAgent', () => {
     expect(buildAgentTools.mock.calls[0][2].stopSignal).toBe(signal)
   })
 
+  it('hands the tools the log their gmail writes go to, a new one when the caller passes none', async () => {
+    const gmailWrites = []
+
+    await createAgent([], 'support', { gmailWrites })
+    await createAgent([], 'support')
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(2)
+    expect(buildAgentTools.mock.calls[0][2].gmailWrites).toBe(gmailWrites)
+    expect(buildAgentTools.mock.calls[1][2].gmailWrites).toEqual([])
+    expect(buildAgentTools.mock.calls[1][2].gmailWrites).not.toBe(gmailWrites)
+  })
+
   it('ties the code change session to the web conversation, so follow-ups reach the same pull request', async () => {
     areGithubWritesEnabled.mockResolvedValue(true)
 
@@ -767,6 +779,7 @@ describe('createAgent', () => {
         codeChanges: null,
         requestText: null,
         stopSignal: null,
+        gmailWrites: [],
       }
     )
   })
@@ -805,6 +818,7 @@ describe('createAgent', () => {
         codeChanges: null,
         requestText: null,
         stopSignal: null,
+        gmailWrites: [],
       }
     )
   })
@@ -843,6 +857,7 @@ describe('createAgent', () => {
         codeChanges: null,
         requestText: null,
         stopSignal: null,
+        gmailWrites: [],
       }
     )
   })

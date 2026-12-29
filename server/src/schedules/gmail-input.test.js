@@ -102,6 +102,27 @@ describe('gmail input', () => {
     expect(await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'UTC' })).toBeNull()
   })
 
+  it('still reads the email when only a draft that was never sent came after it', async () => {
+    const withDraft = thread('t1', ['m3'])
+    withDraft.messages.push({ id: 'm4', from: 'me@soporti.dev', body: 'Your order ships today.', draft: true })
+    getThread.mockResolvedValue(withDraft)
+
+    const item = await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'UTC' })
+
+    expect(item).toMatchObject({ key: 'gmail:t1:m3', ref: 't1', label: 'Subject t1 · Customer <m3@example.com>' })
+  })
+
+  it('reads nothing once a reply went out after the email, even with a draft after the reply', async () => {
+    const answered = thread('t1', ['m3'])
+    answered.messages.push(
+      { id: 'm4', from: 'me@soporti.dev', body: 'Your order ships today.' },
+      { id: 'm5', from: 'me@soporti.dev', body: 'Tracking to follow.', draft: true }
+    )
+    getThread.mockResolvedValue(answered)
+
+    expect(await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'UTC' })).toBeNull()
+  })
+
   it('describes the thread with its newest messages first', () => {
     const described = JSON.parse(describeItem({ data: thread('t1', ['m1', 'm2'], { subject: '' }) }))
 

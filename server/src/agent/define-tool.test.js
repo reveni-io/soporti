@@ -130,4 +130,39 @@ describe('defineTool', () => {
       'An error occurred while running the tool. Please try again. Error: Error: Zendesk is not configured. Configure it in /admin.'
     )
   })
+
+  it('reports arguments that do not match the schema to the tool that asked for it', async () => {
+    const onInvalidInput = vi.fn()
+    const send = defineTool({
+      name: 'send_gmail_message',
+      description: 'Sends an email.',
+      parameters: z.object({ threadId: z.string(), body: z.string() }),
+      execute: async () => 'sent',
+      onInvalidInput,
+    })
+
+    const output = await send.invoke({}, JSON.stringify({ threadId: 't1', text: 'Hi' }))
+
+    expect(output).toContain('The arguments do not match the parameters of send_gmail_message, so it did not run.')
+    expect(onInvalidInput).toHaveBeenCalledTimes(1)
+    expect(onInvalidInput).toHaveBeenCalledWith()
+  })
+
+  it('does not report a tool that ran and failed as invalid arguments', async () => {
+    const onInvalidInput = vi.fn()
+    const send = defineTool({
+      name: 'send_gmail_message',
+      description: 'Sends an email.',
+      parameters: z.object({ threadId: z.string() }),
+      execute: async () => {
+        throw new Error('Gmail request failed (500).')
+      },
+      onInvalidInput,
+    })
+
+    const output = await send.invoke({}, JSON.stringify({ threadId: 't1' }))
+
+    expect(output).toContain('Gmail request failed (500).')
+    expect(onInvalidInput).toHaveBeenCalledTimes(0)
+  })
 })
