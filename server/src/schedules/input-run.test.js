@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../db/schedule-input-items.js', () => ({ finishItems: vi.fn(), settleTemporaryFailures: vi.fn() }))
+vi.mock('../db/schedule-input-items.js', () => ({
+  findGivenUpKeys: vi.fn(),
+  finishItems: vi.fn(),
+  settleTemporaryFailures: vi.fn(),
+}))
 vi.mock('../llm/model.js', () => ({ cacheBreakpoint: vi.fn() }))
 vi.mock('./input-items.js', () => ({ describeInputItem: vi.fn() }))
 
-const { finishItems, settleTemporaryFailures } = await import('../db/schedule-input-items.js')
+const { findGivenUpKeys, finishItems, settleTemporaryFailures } = await import('../db/schedule-input-items.js')
 const { cacheBreakpoint } = await import('../llm/model.js')
 const { describeInputItem } = await import('./input-items.js')
 const { runInputItems } = await import('./input-run.js')
@@ -46,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   cacheBreakpoint.mockResolvedValue(BREAKPOINT)
+  findGivenUpKeys.mockResolvedValue(new Set())
   describeInputItem.mockImplementation(async (_, entry) => `{"ticket":${entry.ref}}`)
 })
 
@@ -121,6 +126,53 @@ describe('runInputItems', () => {
       'No ticket could be processed. The first error: The model is overloaded'
     )
     expect(finishItems).not.toHaveBeenCalled()
+  })
+
+  it('reports every failure instead of failing the run when one of the items was given up', async () => {
+    const runAgent = vi.fn().mockRejectedValue(new Error('The model is overloaded'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:102:9']))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
+    expect(outcome.summary).toBe('2 tickets · 2 failed')
+    expect(outcome.report).toContain('Could not finish: The model is overloaded')
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries or 24 hours of failures, and not tried again: [#102 · Refund urgent](https://acme.zendesk.com/agent/tickets/102)._'
+    )
+  })
+
+  it('lists the items given up on after a run where others went through', async () => {
+    const runAgent = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The model is overloaded'))
+      .mockResolvedValueOnce(answered('Note left.'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: ['A notice.'] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9'])
+    expect(
+      outcome.report.endsWith(
+        '_A notice._\n\n_Given up after 3 tries or 24 hours of failures, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+      )
+    ).toBe(true)
+  })
+
+  it('posts what could not be read without calling the model when no item could be read', async () => {
+    const runAgent = vi.fn()
+    const collected = { items: [], notices: ['2 tickets could not be read: the next run tries again.'], failedReads: 2 }
+
+    const outcome = await runInputItems(SCHEDULE, collected, runAgent)
+
+    expect(runAgent).not.toHaveBeenCalled()
+    expect(cacheBreakpoint).not.toHaveBeenCalled()
+    expect(outcome).toEqual({
+      report: '**2 tickets · could not be read**\n\n_2 tickets could not be read: the next run tries again._',
+      summary: '2 tickets · could not be read',
+      isNothingToDo: false,
+    })
   })
 
   it('cuts an item that does not fit and says so', async () => {
@@ -200,6 +252,19 @@ describe('runInputItems', () => {
     expect(outcome.summary).toBe('2 tickets · stopped at the turn limit')
   })
 
+  it('does not promise the next run to the items of a batch that were all given up at the turn limit', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue({ answer: 'Left a note.', text: 'Left a note.', wrappedUp: true })
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9', 'zendesk:102:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
+    expect(outcome.report).not.toContain('tried again in the next run')
+    expect(outcome.report).toContain('_Given up after 3 tries or 24 hours of failures, and not tried again: ')
+  })
+
   it('counts an item whose run hit its turn limit as failed, so it is tried again', async () => {
     const runAgent = vi
       .fn()
@@ -222,6 +287,21 @@ describe('runInputItems', () => {
       'The model is overloaded'
     )
     expect(finishItems).not.toHaveBeenCalled()
+  })
+
+  it('reports a batch that failed outright instead of failing the run when its items were given up', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'zendesk', mode: 'all' } }
+    const runAgent = vi.fn().mockRejectedValue(new Error('The model is overloaded'))
+    findGivenUpKeys.mockResolvedValue(new Set(['zendesk:101:9']))
+
+    const outcome = await runInputItems(schedule, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(outcome.summary).toBe('1 ticket · failed')
+    expect(outcome.isNothingToDo).toBe(false)
+    expect(outcome.report).toContain('Could not finish: The model is overloaded')
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries or 24 hours of failures, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+    )
   })
 })
 
@@ -414,6 +494,21 @@ describe('runInputItems with gmail writes', () => {
     expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t3:m-t3'])
     expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
     expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+  })
+
+  it('lists an email given up on after its write failed once more', async () => {
+    const runAgent = vi
+      .fn()
+      .mockResolvedValue(wrote('Could not send.', [{ action: 'send', threadId: 't1', ok: false }]))
+    findGivenUpKeys.mockResolvedValue(new Set(['gmail:t1:m-t1']))
+
+    const outcome = await runInputItems(ALL, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+
+    expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
+    expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.report).toContain(
+      '_Given up after 3 tries or 24 hours of failures, and not tried again: [Order t1 · Ana](https://mail.google.com/mail/#all/t1)._'
+    )
   })
 
   it('reports every thread as failed when no write went through on any of them', async () => {

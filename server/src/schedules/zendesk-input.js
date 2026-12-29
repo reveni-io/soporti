@@ -1,6 +1,6 @@
 import { SCHEDULE_INPUT_ZENDESK } from '../constants.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
-import { getLatestComment, getTicket, listViewTickets, searchTickets } from '../zendesk/client.js'
+import { getLatestComment, getTicket, listViewTickets, searchTickets, ticketLink } from '../zendesk/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
 const MAX_VIEW_PAGES = 10
@@ -160,6 +160,10 @@ async function loadOtherTickets(userId, ticket) {
 
 function newestFirst({ comments, ...ticket }) {
   return { ...ticket, commentsNewestFirst: [...comments].reverse() }
+}
+
+export function linkRef(userId, ref) {
+  return ticketLink(userId, ref)
 }
 
 export async function describeItem(item, { userId, settings, budget }) {

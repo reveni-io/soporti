@@ -4,7 +4,7 @@ import { buildRoutineRunTurn } from '../agent/system-prompt.js'
 import { getBot, incrementBotUnread } from '../db/bots.js'
 import { storeRoutineResult } from '../db/routines.js'
 import { botTarget, notifyUser } from '../push/notify.js'
-import { collectInputItems } from '../schedules/input-items.js'
+import { collectInputItems, hasInputToReport } from '../schedules/input-items.js'
 import { runInputItems } from '../schedules/input-run.js'
 import { isNothingToReport, loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
@@ -96,7 +96,7 @@ async function runRoutine(schedule, bot, scope) {
   if (!schedule.input) return runRoutineAgent(schedule, await buildRunContext(schedule, bot, scope))
 
   const collected = await collectInputItems(schedule)
-  if (collected.items.length === 0) return null
+  if (!hasInputToReport(collected)) return null
 
   return runRoutineOnInput(schedule, collected, await buildRunContext(schedule, bot, scope))
 }

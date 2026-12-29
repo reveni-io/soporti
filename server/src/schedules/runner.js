@@ -3,7 +3,7 @@ import { buildBotTurnItems } from '../bots/bot-chat.js'
 import { deleteLegalCases } from '../db/legal-cases.js'
 import { toGuardPart } from '../guards/check.js'
 import { conversationTarget, notifyUser } from '../push/notify.js'
-import { collectInputItems } from './input-items.js'
+import { collectInputItems, hasInputToReport } from './input-items.js'
 import { runInputItems } from './input-run.js'
 import { loadCustomInstructions, runUnattended } from './unattended-run.js'
 import { LLM_CHANNEL_BOTS, SCHEDULE_INPUT_NOUNS } from '../constants.js'
@@ -82,7 +82,7 @@ async function chooseAnswer(schedule) {
   if (!schedule.input) return (task, options) => askQuestion(schedule, task, options)
 
   const collected = await collectInputItems(schedule)
-  if (collected.items.length === 0) return null
+  if (!hasInputToReport(collected)) return null
 
   return workThroughInput(schedule, collected)
 }

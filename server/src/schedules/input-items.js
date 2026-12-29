@@ -12,6 +12,7 @@ import {
 } from '../constants.js'
 import {
   deferItems,
+  findGivenUpKeys,
   findSettledKeys,
   listRetryItems,
   pruneItems,
@@ -23,6 +24,7 @@ import {
 import { markInputChecked } from '../db/schedules.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import * as gmailInput from './gmail-input.js'
+import { givenUpNotice } from './input-links.js'
 import * as zendeskInput from './zendesk-input.js'
 
 const HOUR_MS = 60 * 60_000
@@ -91,18 +93,38 @@ function overflowNotice(count, { source, keepsLedger }) {
   return `${count} more ${many} ${outcome}: a run handles up to ${SCHEDULE_INPUT_MAX_ITEMS}.`
 }
 
-function failedReadsNotice(count, source) {
+function failedReadsNotice(count, { source, keepsLedger }) {
   const { one, many } = SCHEDULE_INPUT_NOUNS[source]
+  const outcome = keepsLedger ? ': the next run tries again' : ''
 
-  return `${count} ${count === 1 ? one : many} could not be read: the next run tries again.`
+  return `${count} ${count === 1 ? one : many} could not be read${outcome}.`
 }
 
-function buildNotices(found, { overflow, failedReads, source, keepsLedger }) {
+function buildNotices(found, { overflow, failedReads, givenUp, source, keepsLedger }) {
   const notices = [...found.notices]
+  const retried = failedReads - givenUp.length
   if (overflow > 0) notices.push(overflowNotice(overflow, { source, keepsLedger }))
-  if (failedReads > 0) notices.push(failedReadsNotice(failedReads, source))
+  if (retried > 0) notices.push(failedReadsNotice(retried, { source, keepsLedger }))
+  if (givenUp.length > 0) notices.push(givenUpNotice(givenUp))
 
   return notices
+}
+
+async function linkCandidate(source, schedule, candidate) {
+  const { one } = SCHEDULE_INPUT_NOUNS[schedule.input.source]
+
+  return { label: `${one} ${candidate.ref}`, url: await source.linkRef(schedule.userId, candidate.ref) }
+}
+
+async function findGivenUpReads(source, schedule, { chosen, failedKeys }) {
+  const givenUpKeys = await findGivenUpKeys(schedule.id, failedKeys)
+  const givenUp = chosen.filter(candidate => givenUpKeys.has(candidate.key))
+
+  return Promise.all(givenUp.map(candidate => linkCandidate(source, schedule, candidate)))
+}
+
+export function hasInputToReport(collected) {
+  return collected.items.length > 0 || collected.failedReads > 0
 }
 
 function checkedAt(found, now) {
@@ -153,15 +175,18 @@ export async function collectInputItems(schedule, now = new Date()) {
   const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
     return readCandidate(source, schedule, candidate)
   })
+  const failedKeys = reads.filter(read => read.failedKey).map(read => read.failedKey)
   if (keepsLedger) await recordProgress(schedule, { found, reads, now })
+  const givenUp = keepsLedger ? await findGivenUpReads(source, schedule, { chosen, failedKeys }) : []
 
   const notices = buildNotices(found, {
     overflow: overflow.length,
-    failedReads: reads.filter(read => read.failedKey).length,
+    failedReads: failedKeys.length,
+    givenUp,
     source: sourceId,
     keepsLedger,
   })
-  return { items: reads.filter(read => read.item).map(read => read.item), notices }
+  return { items: reads.filter(read => read.item).map(read => read.item), notices, failedReads: failedKeys.length }
 }
 
 export function describeInputItem(schedule, item, budget) {

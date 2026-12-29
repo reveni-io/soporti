@@ -30,6 +30,7 @@ const {
   sendEmail,
   sendDraft,
   labelThreads,
+  threadLink,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -1246,5 +1247,20 @@ describe('isConfigured', () => {
 
     expect(await isConfigured(7)).toBe(true)
     expect(isGmailConfigured).toHaveBeenCalledWith(7)
+  })
+})
+
+describe('threadLink', () => {
+  it('links a thread in the mailbox of the connected account', async () => {
+    expect(await threadLink(7, 'thread-1')).toBe(
+      'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/thread-1'
+    )
+    expect(describeGoogleConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('links a thread in the default mailbox when the account has no address', async () => {
+    describeGoogleConnection.mockResolvedValue(null)
+
+    expect(await threadLink(7, 'thread-1')).toBe('https://mail.google.com/mail/#all/thread-1')
   })
 })
