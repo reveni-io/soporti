@@ -263,13 +263,16 @@ describe('runInputItems with gmail writes', () => {
           { action: 'label', threadId: 't2', ok: false, isTemporary: false },
         ])
       )
+      .mockResolvedValueOnce(
+        wrote('Gmail was busy sending the draft.', [{ action: 'send', threadId: null, ok: false, isTemporary: true }])
+      )
 
-    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2')], notices: [] }, runAgent)
+    const outcome = await runInputItems(EACH, { items: [email('t1'), email('t2'), email('t3')], notices: [] }, runAgent)
 
     expect(finishItems).not.toHaveBeenCalled()
     expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
     expect(settleTemporaryFailures).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
-    expect(outcome.summary).toBe('2 email threads · 2 failed')
+    expect(outcome.summary).toBe('3 email threads · 3 failed')
   })
 
   it('marks the email done when a send that failed went through on a later try in the same thread', async () => {

@@ -25,11 +25,11 @@ function holdsBack(item, failure, writes) {
   return !wentThrough(writes, { action: failure.action, threadId: item.ref })
 }
 
-export function isTemporaryOnly(failures) {
+function isTemporaryOnly(failures) {
   return failures.every(failure => failure.isTemporary)
 }
 
-function isRetryable({ item, failures }) {
+export function isRetryable({ item, failures }) {
   return isTemporaryOnly(failures) && failures.every(failure => failure.threadId === item.ref)
 }
 

@@ -10,7 +10,7 @@ import { finishItems, settleTemporaryFailures } from '../db/schedule-input-items
 import { cacheBreakpoint } from '../llm/model.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { describeInputItem } from './input-items.js'
-import { failedWritesOfOne, failedWriteVerbs, isTemporaryOnly, pendingAfterWrites } from './input-writes.js'
+import { failedWritesOfOne, failedWriteVerbs, isRetryable, pendingAfterWrites } from './input-writes.js'
 import { isNothingToReport } from './unattended-run.js'
 
 const EACH_CONCURRENCY = 3
@@ -64,7 +64,7 @@ function gmailWritesOf(schedule, gmailWrites) {
 }
 
 async function holdBack(schedule, item, { text, failedWrites }) {
-  if (isTemporaryOnly(failedWrites)) await settleTemporaryFailures(schedule.id, [item.key])
+  if (isRetryable({ item, failures: failedWrites })) await settleTemporaryFailures(schedule.id, [item.key])
 
   return { item, text, failedWrites }
 }

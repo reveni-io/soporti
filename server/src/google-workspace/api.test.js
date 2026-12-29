@@ -178,6 +178,24 @@ describe('googleRequest', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('does not take an answer it cannot read as a network failure, since asking again gets the same answer', async () => {
+    const unreadable = new SyntaxError('Unexpected token < in JSON')
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => {
+        throw unreadable
+      },
+    })
+
+    const failure = await googleRequest(7, URL, { service: 'Gmail' }).catch(err => err)
+
+    expect(failure).toBe(unreadable)
+    expect(failure.isTemporary).toBeUndefined()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['a server error', googleError(503, 'backendError', 'Backend Error'), true],
     ['a refused request', googleError(400, 'invalidArgument', 'Invalid To header'), false],

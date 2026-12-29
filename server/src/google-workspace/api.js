@@ -58,22 +58,34 @@ function describeFailure(service, failure) {
   return `${service} request failed (${status}).`
 }
 
+async function reach(url, { token, method, body, signal }) {
+  const payload = body ? JSON.stringify(body) : undefined
+
+  try {
+    return await fetch(url, {
+      method,
+      signal,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: payload,
+    })
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+
+    throw requestError(err.message, { isTemporary: true, cause: err })
+  }
+}
+
 async function send(url, token, { method, body, service }) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
   try {
-    const res = await fetch(url, {
-      method,
-      signal: controller.signal,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    })
+    const res = await reach(url, { token, method, body, signal: controller.signal })
     if (res.ok) return { ok: true, status: res.status, data: await res.json() }
 
     return { ok: false, status: res.status, retryAfterMs: readRetryAfterMs(res.headers), ...(await readFailure(res)) }
   } catch (err) {
-    if (err?.name !== 'AbortError') throw requestError(err.message, { isTemporary: true, cause: err })
+    if (err?.name !== 'AbortError') throw err
 
     throw requestError(`${service} did not answer in time. Try again with a narrower request.`, {
       isTemporary: true,

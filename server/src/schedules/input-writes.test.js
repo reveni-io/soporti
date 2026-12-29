@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failedWritesOfOne, failedWriteVerbs, isTemporaryOnly, pendingAfterWrites } from './input-writes.js'
+import { failedWritesOfOne, failedWriteVerbs, isRetryable, pendingAfterWrites } from './input-writes.js'
 
 function email(threadId) {
   return { key: `gmail:${threadId}:m-${threadId}`, ref: threadId }
@@ -136,10 +136,21 @@ describe('pendingAfterWrites with temporary failures', () => {
   })
 })
 
-describe('isTemporaryOnly', () => {
-  it('is true only when every failure is worth trying again later', () => {
-    expect(isTemporaryOnly([{ isTemporary: true }, { isTemporary: true }])).toBe(true)
-    expect(isTemporaryOnly([{ isTemporary: true }, { isTemporary: false }])).toBe(false)
+describe('isRetryable', () => {
+  it('is true only when every failure is temporary and on the email own thread', () => {
+    const item = email('t1')
+
+    expect(isRetryable({ item, failures: [{ threadId: 't1', isTemporary: true }] })).toBe(true)
+    expect(
+      isRetryable({
+        item,
+        failures: [
+          { threadId: 't1', isTemporary: true },
+          { threadId: 't1', isTemporary: false },
+        ],
+      })
+    ).toBe(false)
+    expect(isRetryable({ item, failures: [{ threadId: null, isTemporary: true }] })).toBe(false)
   })
 })
 
