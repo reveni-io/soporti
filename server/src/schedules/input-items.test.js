@@ -370,6 +370,33 @@ describe('collectInputItems', () => {
     expect(ledger.retireItems).toHaveBeenNthCalledWith(2, 4, ['gmail:t1:m-t1'])
   })
 
+  it('retries a pending email it archived or marked as read even though the search no longer finds it', async () => {
+    const schedule = {
+      ...SCHEDULE,
+      inputCheckedAt: '2026-12-15T09:00:00Z',
+      input: { ...GMAIL_SETTINGS, query: 'in:inbox is:unread' },
+    }
+    ledger.listRetryItems.mockResolvedValue([{ itemKey: 'gmail:t1:m-t1', ref: 't1' }])
+    gmailInput.recheckCandidate.mockImplementation((_, row) => ({ key: row.itemKey, ref: row.ref }))
+    gmailInput.findCandidates.mockResolvedValue(found([{ key: 'gmail:t2:m-t2', ref: 't2' }]))
+
+    const collected = await collectInputItems(schedule, NOW)
+
+    expect(collected.items.map(entry => entry.ref)).toEqual(['t1', 't2'])
+    expect(gmailInput.readItem).toHaveBeenCalledTimes(2)
+    expect(gmailInput.readItem).toHaveBeenCalledWith(
+      7,
+      { key: 'gmail:t1:m-t1', ref: 't1' },
+      { timezone: 'Europe/Madrid' }
+    )
+    expect(ledger.startItems).toHaveBeenCalledTimes(1)
+    expect(ledger.startItems).toHaveBeenCalledWith(4, 'gmail', [
+      { key: 'gmail:t1:m-t1', ref: 't1' },
+      { key: 'gmail:t2:m-t2', ref: 't2' },
+    ])
+    expect(ledger.retireItems).not.toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+  })
+
   it('takes an email labelled after the last run when it arrived up to six hours before it', async () => {
     const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:00:00Z', input: GMAIL_SETTINGS }
     gmailInput.findCandidates.mockImplementation(

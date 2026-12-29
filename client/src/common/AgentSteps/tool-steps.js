@@ -45,6 +45,7 @@ const TOOL_LABELS = {
   send_gmail_message: 'Sending email',
   send_gmail_draft: 'Sending Gmail draft',
   label_gmail_threads: 'Labeling email',
+  archive_gmail_threads: 'Archiving or marking email as read',
   list_calendar_events: 'Reading calendar',
   query_calendar_free_busy: 'Checking availability',
   list_databases: 'Listing databases',

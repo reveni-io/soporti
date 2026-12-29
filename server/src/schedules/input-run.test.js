@@ -394,6 +394,34 @@ describe('runInputItems with gmail writes', () => {
     expect(outcome.report).toContain('_Not marked as done: Gmail could not label a thread._')
   })
 
+  it('keeps the email pending when the reply went out but gmail could not archive it', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'archive', threadId: 't1', ok: false, changes: ['-archive', '-markRead'] },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied. Archiving failed.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).not.toHaveBeenCalled()
+    expect(outcome.summary).toBe('1 email thread · 1 failed')
+    expect(outcome.report).toContain('_Not marked as done: Gmail could not archive a thread or mark it as read._')
+  })
+
+  it('marks done an email that was answered and then archived and marked as read', async () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
+    ]
+    const runAgent = vi.fn().mockResolvedValue(wrote('Replied and archived.', writes))
+
+    const outcome = await runInputItems(EACH, { items: [email('t1')], notices: [] }, runAgent)
+
+    expect(finishItems).toHaveBeenCalledTimes(1)
+    expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1'])
+    expect(outcome.summary).toBe('1 email thread · 1 done')
+  })
+
   it('marks done an email that a routine only labeled, without asking for a send', async () => {
     const runAgent = vi
       .fn()

@@ -93,6 +93,22 @@ describe('pendingAfterWrites', () => {
     })
   })
 
+  it('leaves pending an email whose archive failed in Gmail, even after its reply went out', () => {
+    const items = [email('t1'), email('t2')]
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: ['-archive'] },
+      { action: 'send', threadId: 't2', ok: true },
+      { action: 'archive', threadId: 't2', ok: true, changes: ['-archive'] },
+    ]
+
+    expect(pendingAfterWrites(items, writes)).toEqual({
+      pending: [email('t1')],
+      retryable: [],
+      failures: [{ action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: ['-archive'] }],
+    })
+  })
+
   it('leaves no email pending when the only failed write was on a thread outside the run', () => {
     const items = [email('t1'), email('t2')]
     const writes = [
@@ -161,8 +177,14 @@ describe('failedWriteVerbs', () => {
       { action: 'send', threadId: 't2', ok: false },
       { action: 'label', threadId: 't3', ok: false },
       { action: 'draft', threadId: null, ok: false },
+      { action: 'archive', threadId: 't4', ok: false },
     ]
 
-    expect(failedWriteVerbs(failures)).toEqual(['label a thread', 'send an email', 'save a draft'])
+    expect(failedWriteVerbs(failures)).toEqual([
+      'label a thread',
+      'send an email',
+      'save a draft',
+      'archive a thread or mark it as read',
+    ])
   })
 })

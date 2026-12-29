@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { recordUntriedGmailWrite, trackGmailLabels, trackGmailWrite, unresolvedGmailWrites } from './write-log.js'
+import {
+  holdsBackThread,
+  recordUntriedGmailWrite,
+  threadsWithUnsentReply,
+  trackGmailLabels,
+  trackGmailWrite,
+  unresolvedGmailWrites,
+  waitForGmailWrites,
+  claimUnansweredArchives,
+  releaseArchiveClaim,
+} from './write-log.js'
 
 describe('trackGmailWrite', () => {
   it('logs a write that went through and returns what it returned', async () => {
@@ -84,6 +94,20 @@ describe('trackGmailLabels', () => {
       { action: 'label', threadId: 't2', ok: false, isTemporary: false, changes: ['+Custom'] },
     ])
   })
+
+  it('logs the threads under the action it is given, so an archive is not taken for a label', async () => {
+    const writes = []
+    const answer = { threads: [{ threadId: 't1' }, { threadId: 't2', error: '503', isTemporary: true }] }
+
+    await trackGmailLabels(writes, { threadIds: ['t1', 't2'], remove: ['archive'], action: 'archive' }, async () => {
+      return answer
+    })
+
+    expect(writes).toEqual([
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive'] },
+      { action: 'archive', threadId: 't2', ok: false, isTemporary: true, changes: ['-archive'] },
+    ])
+  })
 })
 
 describe('recordUntriedGmailWrite', () => {
@@ -159,5 +183,158 @@ describe('unresolvedGmailWrites', () => {
       { action: 'send', threadId: null, ok: false },
       { action: 'label', threadId: null, ok: false },
     ])
+  })
+})
+
+describe('holdsBackThread', () => {
+  it('holds back only its own thread when the failure names one', () => {
+    const failure = { action: 'send', threadId: 't1', ok: false }
+
+    expect(holdsBackThread([failure], failure, 't1')).toBe(true)
+    expect(holdsBackThread([failure], failure, 't2')).toBe(false)
+  })
+
+  it('holds back every thread where the same action did not go through when the failure names none', () => {
+    const failure = { action: 'send', threadId: null, ok: false }
+    const writes = [
+      failure,
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't2', ok: true },
+      { action: 'send', threadId: 't3', ok: false },
+    ]
+
+    expect(['t1', 't2', 't3', 't4'].filter(threadId => holdsBackThread(writes, failure, threadId))).toEqual([
+      't2',
+      't3',
+      't4',
+    ])
+  })
+})
+
+describe('threadsWithUnsentReply', () => {
+  it('is empty when no send failed, even when other writes did', () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs'] },
+      { action: 'draft', threadId: null, ok: false },
+    ]
+
+    expect(threadsWithUnsentReply(writes, ['t1', 't2', 't3'])).toEqual([])
+  })
+
+  it('names the thread a send failed on until a later send to it goes through', () => {
+    const failed = [
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't2', ok: false },
+    ]
+    const retried = [...failed, { action: 'send', threadId: 't1', ok: true }]
+
+    expect(threadsWithUnsentReply(failed, ['t1', 't2', 't3'])).toEqual(['t1', 't2'])
+    expect(threadsWithUnsentReply(retried, ['t1', 't2', 't3'])).toEqual(['t2'])
+  })
+
+  it('names every thread without a send that went through when a failed send names no thread', () => {
+    const writes = [
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'send', threadId: null, ok: false },
+    ]
+
+    expect(threadsWithUnsentReply(writes, ['t1', 't2'])).toEqual(['t2'])
+  })
+})
+
+describe('waitForGmailWrites', () => {
+  it('returns once every write still running has gone through or failed, with each one logged', async () => {
+    const writes = []
+    let deliver
+    let fail
+    const sent = trackGmailWrite(
+      writes,
+      { action: 'send', threadId: 't1' },
+      () => new Promise(resolve => (deliver = resolve))
+    )
+    const drafted = trackGmailWrite(
+      writes,
+      { action: 'draft', threadId: 't2' },
+      () => new Promise((_r, reject) => (fail = reject))
+    )
+    drafted.catch(() => {})
+
+    const waiting = waitForGmailWrites(writes)
+    deliver({ sent: true })
+    fail(new Error('Gmail request failed (500).'))
+    await waiting
+
+    expect(writes).toEqual([
+      { action: 'send', threadId: 't1', ok: true },
+      { action: 'draft', threadId: 't2', ok: false, isTemporary: false },
+    ])
+    await expect(sent).resolves.toEqual({ sent: true })
+  })
+
+  it('waits for a label or archive call still running too', async () => {
+    const writes = []
+    let finish
+
+    trackGmailLabels(writes, { threadIds: ['t1'], remove: ['archive'], action: 'archive' }, () => {
+      return new Promise(resolve => (finish = resolve))
+    })
+
+    const waiting = waitForGmailWrites(writes)
+    finish({ threads: [{ threadId: 't1' }] })
+    await waiting
+
+    expect(writes).toEqual([{ action: 'archive', threadId: 't1', ok: true, changes: ['-archive'] }])
+  })
+
+  it('returns right away when no write is running', async () => {
+    const writes = [{ action: 'send', threadId: 't1', ok: false }]
+
+    await waitForGmailWrites(writes)
+    await waitForGmailWrites([])
+
+    expect(writes).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+  })
+})
+
+describe('claimUnansweredArchives', () => {
+  it('claims what each archived conversation still lacks once a send to that conversation failed', () => {
+    const writes = [
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
+      { action: 'archive', threadId: 't2', ok: true, changes: ['-markRead'] },
+      { action: 'archive', threadId: 't3', ok: false, changes: ['-archive'] },
+      { action: 'archive', threadId: 't4', ok: true, changes: ['-archive'] },
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'send', threadId: 't3', ok: false },
+      { action: 'send', threadId: null, ok: false },
+    ]
+
+    expect(claimUnansweredArchives(writes)).toEqual([
+      { threadId: 't1', flags: ['archive', 'markRead'] },
+      { threadId: 't2', flags: ['markRead'] },
+    ])
+  })
+
+  it('leaves out what was put back, what is being put back and conversations whose reply went out', () => {
+    const writes = [
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
+      { action: 'archive', threadId: 't1', ok: true, changes: ['+archive', '+markRead'] },
+      { action: 'archive', threadId: 't2', ok: true, changes: ['-archive'] },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'send', threadId: 't2', ok: true },
+      { action: 'archive', threadId: 't3', ok: true, changes: ['-archive'] },
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't3', ok: false },
+    ]
+
+    const claimed = claimUnansweredArchives(writes)
+    const claimedWhileRunning = claimUnansweredArchives(writes)
+
+    releaseArchiveClaim(writes, 't3')
+
+    expect(claimed).toEqual([{ threadId: 't3', flags: ['archive'] }])
+    expect(claimedWhileRunning).toEqual([])
+    expect(claimUnansweredArchives(writes)).toEqual([{ threadId: 't3', flags: ['archive'] }])
   })
 })

@@ -124,12 +124,12 @@ describe('GoogleConnection', () => {
     expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
   })
 
-  it('asks a user connected before labels existed to reconnect for them', async () => {
+  it('asks a user connected before labels and archiving existed to reconnect for them', async () => {
     global.fetch = vi.fn().mockResolvedValue(jsonResponse({ ...CONNECTED, gmailLabels: false }))
 
     render(<GoogleConnection token="tok" onLogout={vi.fn()} />)
 
-    expect(await screen.findByText('Gmail labels not granted')).not.toHaveClass('badge--success')
+    expect(await screen.findByText('Gmail labels & archiving not granted')).not.toHaveClass('badge--success')
     expect(screen.getByText('Gmail drafts & sending')).toHaveClass('badge--success')
     expect(screen.getByText(/keep every box ticked/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reconnect Google' })).toBeInTheDocument()
