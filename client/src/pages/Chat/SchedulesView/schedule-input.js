@@ -1,5 +1,7 @@
 import {
   SCHEDULE_DAILY,
+  SCHEDULE_EVERY_15_MINUTES,
+  SCHEDULE_EVERY_30_MINUTES,
   SCHEDULE_HOURLY,
   SCHEDULE_INPUT_ALL,
   SCHEDULE_INPUT_EACH,
@@ -23,6 +25,8 @@ const INPUT_NOUNS = {
   [SCHEDULE_INPUT_GMAIL]: { one: 'thread', many: 'threads', label: 'Gmail' },
 }
 const FIRST_LOOK_BACK = {
+  [SCHEDULE_EVERY_15_MINUTES]: '15 minutes',
+  [SCHEDULE_EVERY_30_MINUTES]: '30 minutes',
   [SCHEDULE_HOURLY]: 'one hour',
   [SCHEDULE_DAILY]: 'one day',
   [SCHEDULE_WEEKDAYS]: 'one day',

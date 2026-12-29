@@ -72,6 +72,40 @@ describe('CadencePicker', () => {
     expect(onChange).toHaveBeenCalledWith({ minute: 15 })
   })
 
+  it.each([
+    {
+      frequency: 'every_15_minutes',
+      label: '15 min',
+      count: 15,
+      start: '5',
+      sentence: 'Every 15 minutes from :05, Madrid time.',
+    },
+    {
+      frequency: 'every_30_minutes',
+      label: '30 min',
+      count: 30,
+      start: '20',
+      sentence: 'Every 30 minutes from :20, Madrid time.',
+    },
+  ])(
+    'offers the start minutes of $frequency, and the same one in the sentence',
+    async ({ frequency, label, count, start, sentence }) => {
+      const onChange = vi.fn()
+      render(<CadencePicker draft={{ ...DRAFT, frequency, minute: 50 }} onChange={onChange} />)
+
+      expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByLabelText('At')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Starting at')).toHaveValue(start)
+      expect(screen.getByLabelText('Starting at').options).toHaveLength(count)
+      expect(screen.getByText(sentence)).toBeInTheDocument()
+
+      await userEvent.selectOptions(screen.getByLabelText('Starting at'), '7')
+
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith({ minute: 7 })
+    }
+  )
+
   it('lets the time zone change', async () => {
     const onChange = vi.fn()
     render(<CadencePicker draft={DRAFT} onChange={onChange} />)

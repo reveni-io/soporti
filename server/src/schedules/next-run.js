@@ -1,6 +1,9 @@
 import {
   SCHEDULE_DAILY,
+  SCHEDULE_EVERY_15_MINUTES,
+  SCHEDULE_EVERY_30_MINUTES,
   SCHEDULE_HOURLY,
+  SCHEDULE_INTERVAL_MINUTES,
   SCHEDULE_MONTHLY,
   SCHEDULE_ONCE,
   SCHEDULE_WEEKDAYS,
@@ -8,6 +11,7 @@ import {
 } from '../constants.js'
 
 const MINUTE_MS = 60_000
+const MINUTES_PER_HOUR = 60
 const DAYS_PER_WEEK = 7
 const WEEKEND_DAYS = new Set([0, 6])
 
@@ -104,9 +108,19 @@ function computeWeekdaysRun(schedule, from) {
   return toInstant(target, schedule.timezone)
 }
 
+function computeIntervalRun(schedule, from) {
+  const interval = SCHEDULE_INTERVAL_MINUTES[schedule.frequency]
+  const elapsed = (zonedParts(from, schedule.timezone).minute - schedule.minute + MINUTES_PER_HOUR) % interval
+  const currentMinute = Math.floor(from.getTime() / MINUTE_MS)
+
+  return new Date((currentMinute + interval - elapsed) * MINUTE_MS)
+}
+
 const SPECIAL_RUNS = new Map([
   [SCHEDULE_ONCE, computeOnceRun],
   [SCHEDULE_WEEKDAYS, computeWeekdaysRun],
+  [SCHEDULE_EVERY_15_MINUTES, computeIntervalRun],
+  [SCHEDULE_EVERY_30_MINUTES, computeIntervalRun],
 ])
 
 export function computeNextRun(schedule, from = new Date()) {

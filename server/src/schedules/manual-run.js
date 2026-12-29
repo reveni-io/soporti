@@ -9,7 +9,7 @@ import {
 } from '../constants.js'
 import { runBotRoutine } from '../bots/routine-runner.js'
 import { getRunnableRoutine } from '../db/routines.js'
-import { markManualScheduleRun } from '../db/schedules.js'
+import { markScheduleRun, markScheduleStarted } from '../db/schedules.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { runSchedule } from './runner.js'
 import { isScheduleRunning, trackScheduleRun } from './run-tracker.js'
@@ -22,11 +22,12 @@ function runOnDemand(schedule, conversationStore, launchedBy) {
 
 async function runAndRecord(schedule, conversationStore, launchedBy) {
   try {
+    await markScheduleStarted(schedule.id)
     await runOnDemand(schedule, conversationStore, launchedBy)
-    await markManualScheduleRun(schedule.id, { status: SCHEDULE_STATUS_OK })
+    await markScheduleRun(schedule.id, { status: SCHEDULE_STATUS_OK })
   } catch (err) {
     console.error(`[schedules] Failed to run schedule ${schedule.id} on demand:`, err)
-    await markManualScheduleRun(schedule.id, {
+    await markScheduleRun(schedule.id, {
       status: SCHEDULE_STATUS_ERROR,
       error: err.message.slice(0, SCHEDULE_ERROR_MAX_LENGTH),
     }).catch(markErr => console.error('[schedules] Failed to store the run error:', markErr.message))

@@ -28,6 +28,34 @@ describe('upcomingRuns', () => {
     ])
   })
 
+  it.each([
+    ['every_15_minutes', 5, ['Today 08:35', 'Today 08:50', 'Today 09:05']],
+    ['every_15_minutes', 50, ['Today 08:35', 'Today 08:50', 'Today 09:05']],
+    ['every_15_minutes', 0, ['Today 08:45', 'Today 09:00', 'Today 09:15']],
+    ['every_30_minutes', 5, ['Today 08:35', 'Today 09:05', 'Today 09:35']],
+  ])('lists the runs of %s counted from minute %i', (frequency, minute, expected) => {
+    expect(upcomingRuns(draft({ frequency, minute }), { now: MONDAY_MORNING })).toEqual(expected)
+  })
+
+  it.each([
+    ['every_15_minutes', 5, '2026-03-29T00:50:00Z', ['Today 03:05', 'Today 03:20', 'Today 03:35']],
+    ['every_30_minutes', 5, '2026-03-29T00:50:00Z', ['Today 03:05', 'Today 03:35', 'Today 04:05']],
+    ['hourly', 5, '2026-03-29T00:50:00Z', ['Today 03:05', 'Today 04:05', 'Today 05:05']],
+    ['every_15_minutes', 5, '2026-10-25T00:50:00Z', ['Today 02:05', 'Today 02:20', 'Today 02:35']],
+    ['every_30_minutes', 5, '2026-10-25T00:50:00Z', ['Today 02:05', 'Today 02:35', 'Today 03:05']],
+    ['hourly', 5, '2026-10-25T00:50:00Z', ['Today 02:05', 'Today 03:05', 'Today 04:05']],
+  ])('keeps the rhythm of %s from minute %i when the clocks change after %s', (frequency, minute, now, expected) => {
+    const schedule = draft({ frequency, minute, timezone: 'Europe/Madrid' })
+
+    expect(upcomingRuns(schedule, { now: new Date(now) })).toEqual(expected)
+  })
+
+  it('counts the minute in the local hour of a time zone with a half-hour offset', () => {
+    const schedule = draft({ frequency: 'hourly', minute: 15, timezone: 'Asia/Kolkata' })
+
+    expect(upcomingRuns(schedule, { now: MONDAY_MORNING, count: 2 })).toEqual(['Today 14:15', 'Today 15:15'])
+  })
+
   it('jumps over the weekend for a weekdays schedule', () => {
     const friday = new Date('2026-12-04T10:00:00Z')
 
