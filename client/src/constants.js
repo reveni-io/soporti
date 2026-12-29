@@ -115,50 +115,77 @@ export const BOT_NAME_MAX_LENGTH = 50
 export const BOT_DESCRIPTION_MAX_LENGTH = 150_000
 
 export const BOT_AVATAR_SHAPES = [
-  { id: 'round', label: 'Round', position: 0.11 },
-  { id: 'organic', label: 'Pebble', position: 0.35 },
-  { id: 'boxy', label: 'Boxy', position: 0.54 },
-  { id: 'capsule', label: 'Capsule', position: 0.65 },
-  { id: 'nub', label: 'Bumpy', position: 0.745 },
-  { id: 'cloud', label: 'Cloud', position: 0.825 },
-  { id: 'droplet', label: 'Droplet', position: 0.8875 },
-  { id: 'hexagon', label: 'Hexagon', position: 0.9325 },
-  { id: 'sun', label: 'Sun', position: 0.965 },
-  { id: 'triangle', label: 'Triangle', position: 0.99 },
+  { id: 'circle', label: 'Circle' },
+  { id: 'squircle', label: 'Squircle' },
+  { id: 'pebble', label: 'Pebble' },
+  { id: 'pill', label: 'Pill' },
+  { id: 'egg', label: 'Egg' },
+  { id: 'drop', label: 'Drop' },
+  { id: 'triangle', label: 'Triangle' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'hexagon', label: 'Hexagon' },
+  { id: 'star', label: 'Star' },
+  { id: 'flower', label: 'Flower' },
+  { id: 'clover', label: 'Clover' },
+  { id: 'heart', label: 'Heart' },
+  { id: 'cloud', label: 'Cloud' },
+  { id: 'ghost', label: 'Ghost' },
+  { id: 'cat', label: 'Cat' },
+  { id: 'bear', label: 'Bear' },
+  { id: 'bunny', label: 'Bunny' },
 ]
 
 export const BOT_AVATAR_COLORS = [
-  { id: 'red', label: 'Red', hue: 25 },
-  { id: 'orange', label: 'Orange', hue: 55 },
-  { id: 'yellow', label: 'Yellow', hue: 90 },
-  { id: 'lime', label: 'Lime', hue: 135 },
-  { id: 'green', label: 'Green', hue: 160 },
-  { id: 'teal', label: 'Teal', hue: 195 },
-  { id: 'sky', label: 'Sky', hue: 235 },
-  { id: 'blue', label: 'Blue', hue: 270 },
-  { id: 'violet', label: 'Violet', hue: 305 },
-  { id: 'pink', label: 'Pink', hue: 345 },
+  { id: 'cherry', label: 'Cherry' },
+  { id: 'rose', label: 'Rose' },
+  { id: 'tangerine', label: 'Tangerine' },
+  { id: 'peach', label: 'Peach' },
+  { id: 'honey', label: 'Honey' },
+  { id: 'lime', label: 'Lime' },
+  { id: 'leaf', label: 'Leaf' },
+  { id: 'mint', label: 'Mint' },
+  { id: 'teal', label: 'Teal' },
+  { id: 'sky', label: 'Sky' },
+  { id: 'cobalt', label: 'Cobalt' },
+  { id: 'grape', label: 'Grape' },
+  { id: 'lilac', label: 'Lilac' },
+  { id: 'bubblegum', label: 'Bubblegum' },
+  { id: 'milk', label: 'Milk' },
+  { id: 'ink', label: 'Ink' },
 ]
 
-export const BOT_AVATAR_TONES = [
-  { id: 'pastel', label: 'Pastel', position: 0.1 },
-  { id: 'pale', label: 'Pale', position: 0.28 },
-  { id: 'mid', label: 'Mid', position: 0.49 },
-  { id: 'deep', label: 'Deep', position: 0.71 },
-  { id: 'bright', label: 'Bright', position: 0.865 },
-  { id: 'ink', label: 'Ink', position: 0.965 },
+export const BOT_AVATAR_EYES = [
+  { id: 'pill', label: 'Pill' },
+  { id: 'oval', label: 'Oval' },
+  { id: 'dot', label: 'Dot' },
+  { id: 'tall', label: 'Tall' },
+  { id: 'block', label: 'Block' },
+  { id: 'big', label: 'Big' },
+]
+
+export const BOT_AVATAR_FINISHES = [
+  { id: 'gloss', label: 'Gloss' },
+  { id: 'matte', label: 'Matte' },
+  { id: 'pearl', label: 'Pearl' },
+  { id: 'glass', label: 'Glass' },
+  { id: 'flat', label: 'Flat' },
+  { id: 'line', label: 'Line' },
 ]
 
 export const BOT_AVATAR_MOODS = [
-  { id: 'neutral', label: 'Neutral' },
+  { id: 'idle', label: 'Neutral' },
   { id: 'happy', label: 'Happy' },
-  { id: 'wink', label: 'Wink' },
-  { id: 'smug', label: 'Smug' },
-  { id: 'sleepy', label: 'Sleepy' },
+  { id: 'excited', label: 'Excited' },
+  { id: 'laughing', label: 'Laughing' },
+  { id: 'love', label: 'In love' },
+  { id: 'confused', label: 'Puzzled' },
   { id: 'surprised', label: 'Surprised' },
+  { id: 'sleeping', label: 'Sleepy' },
 ]
 
-export const DEFAULT_BOT_AVATAR_MOOD = 'neutral'
+export const DEFAULT_BOT_AVATAR_FINISH = 'gloss'
+
+export const DEFAULT_BOT_AVATAR_MOOD = 'idle'
 
 export const EMPTY_CELL = '—'
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { palette } from 'blobatar'
+import { faceOf } from '../../../../__tests__/bot-face.js'
+import BotAvatar from '../../../../common/BotAvatar/BotAvatar.jsx'
 import ChatTopbar from './ChatTopbar.jsx'
 
 const BASE_PROPS = {
@@ -105,15 +106,14 @@ describe('ChatTopbar', () => {
     })
 
     it('wears the avatar style of the bot and a thinking face while it answers', () => {
-      const styled = { ...BOT, avatarStyle: { hue: 270, tone: 'deep', mood: 'neutral' } }
+      const styled = { ...BOT, avatarStyle: { shape: 'bear', color: 'cobalt', mood: 'happy' } }
       const { container: idle } = render(<ChatTopbar {...BASE_PROPS} bot={styled} />)
       const { container: busy } = render(<ChatTopbar {...BASE_PROPS} bot={styled} isLoading />)
 
-      const avatar = idle.querySelector('svg.bot-avatar')
-      expect(avatar.style.getPropertyValue('--mo-head')).toBe(palette(270, true, 0.71).head)
-      expect(avatar.querySelector('g')).toHaveClass('mo-always')
-      expect(avatar.querySelector('g')).not.toHaveClass('mo-expr')
-      expect(busy.querySelector('svg.bot-avatar > g')).toHaveClass('mo-expr')
+      const { container: happy } = render(<BotAvatar seed="seed-3" avatarStyle={styled.avatarStyle} />)
+      const { container: thinking } = render(<BotAvatar seed="seed-3" avatarStyle={styled.avatarStyle} isThinking />)
+      expect(faceOf(idle)).toBe(faceOf(happy))
+      expect(faceOf(busy)).toBe(faceOf(thinking))
     })
 
     it('offers the routines and the bot settings instead of the tour and sharing', () => {

@@ -154,7 +154,7 @@ describe('bots routes', () => {
           description: '  Triage tickets.  ',
           profile: 'support',
           avatarSeed: 'Abc-123',
-          avatarStyle: { shape: 'cloud', hue: 195, tone: 'deep', mood: 'happy' },
+          avatarStyle: { shape: 'cloud', color: 'teal', eyes: 'dot', finish: 'pearl', mood: 'happy' },
         })
 
       expect(createBot.mock.calls[0][1]).toEqual({
@@ -162,7 +162,7 @@ describe('bots routes', () => {
         description: 'Triage tickets.',
         profile: 'support',
         avatarSeed: 'Abc-123',
-        avatarStyle: { shape: 'cloud', hue: 195, tone: 'deep', mood: 'happy' },
+        avatarStyle: { shape: 'cloud', color: 'teal', eyes: 'dot', finish: 'pearl', mood: 'happy' },
       })
     })
 
@@ -190,8 +190,8 @@ describe('bots routes', () => {
       [{ avatarSeed: 'not a seed!' }, 'The avatar seed must be 1 to 64 letters, digits or hyphens.'],
       [{ avatarSeed: 'x'.repeat(65) }, 'The avatar seed must be 1 to 64 letters, digits or hyphens.'],
       [{ avatarSeed: 42 }, 'The avatar seed must be 1 to 64 letters, digits or hyphens.'],
-      [{ avatarStyle: { shape: 'star' } }, expect.stringMatching(/^The avatar shape must be one of: round, /)],
-      [{ avatarStyle: { hue: 360 } }, 'The avatar hue must be a whole number from 0 to 359.'],
+      [{ avatarStyle: { shape: 'sun' } }, expect.stringMatching(/^The avatar shape must be one of: circle, /)],
+      [{ avatarStyle: { color: 'gold' } }, expect.stringMatching(/^The avatar color must be one of: cherry, /)],
       [{ timezone: 'Mars/Olympus' }, 'Timezone must be a valid IANA time zone name.'],
     ])('rejects %o', async (override, error) => {
       const res = await request(app)
@@ -267,16 +267,16 @@ describe('bots routes', () => {
     })
 
     it('updates the avatar style the user picked', async () => {
-      updateBot.mockResolvedValue({ ...BOT, avatarStyle: { shape: 'sun', mood: 'wink' } })
+      updateBot.mockResolvedValue({ ...BOT, avatarStyle: { shape: 'flower', mood: 'love' } })
 
       const res = await request(app)
         .put('/4')
-        .send({ ...BOT_BODY, avatarStyle: { shape: 'sun', mood: 'wink' } })
+        .send({ ...BOT_BODY, avatarStyle: { shape: 'flower', mood: 'love' } })
 
       expect(res.status).toBe(200)
-      expect(res.body.bot.avatarStyle).toEqual({ shape: 'sun', mood: 'wink' })
+      expect(res.body.bot.avatarStyle).toEqual({ shape: 'flower', mood: 'love' })
       expect(updateBot).toHaveBeenCalledTimes(1)
-      expect(updateBot.mock.calls[0][2].avatarStyle).toEqual({ shape: 'sun', mood: 'wink' })
+      expect(updateBot.mock.calls[0][2].avatarStyle).toEqual({ shape: 'flower', mood: 'love' })
     })
 
     it('returns 404 when the bot is not the user own', async () => {

@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { faceOf } from '../../../__tests__/bot-face.js'
+import BotAvatar from '../../../common/BotAvatar/BotAvatar.jsx'
 import BotsPanel from './BotsPanel.jsx'
 
 const TRIAGER = {
@@ -78,16 +80,16 @@ describe('BotsPanel', () => {
     expect(screen.getByRole('link', { name: /ticket triager/i })).not.toHaveAttribute('aria-current')
   })
 
-  it('draws each bot with its own animated avatar style', () => {
-    const sunny = { ...TRIAGER, avatarStyle: { shape: 'sun', hue: 55, tone: 'bright' } }
+  it('draws each bot with its own avatar style', () => {
+    const sunny = { ...TRIAGER, avatarStyle: { shape: 'flower', color: 'honey', finish: 'matte' } }
     render(<BotsPanel bots={[sunny, RELEASES]} loading={false} error={null} onCreate={vi.fn()} />, {
       wrapper: MemoryRouter,
     })
 
-    const avatar = screen.getByRole('link', { name: /ticket triager/i }).querySelector('svg.bot-avatar')
-    expect(avatar.querySelectorAll('circle').length).toBeGreaterThanOrEqual(6)
-    expect(avatar.querySelector('g')).toHaveClass('mo-always')
-    expect(screen.getByRole('link', { name: /release notes/i }).querySelector('svg.bot-avatar')).toBeInTheDocument()
+    const { container: styled } = render(<BotAvatar seed="seed-3" avatarStyle={sunny.avatarStyle} />)
+    const { container: unstyled } = render(<BotAvatar seed={RELEASES.avatarSeed} />)
+    expect(faceOf(screen.getByRole('link', { name: /ticket triager/i }))).toBe(faceOf(styled))
+    expect(faceOf(screen.getByRole('link', { name: /release notes/i }))).toBe(faceOf(unstyled))
   })
 
   it('marks the bots with something new', () => {
@@ -107,7 +109,8 @@ describe('BotsPanel', () => {
     const busy = screen.getByRole('link', { name: /release notes/i })
     expect(busy).toHaveTextContent('Thinking…')
     expect(busy).not.toHaveTextContent('Writes the release notes from the merged PRs.')
-    expect(busy.querySelector('svg.bot-avatar > g')).toHaveClass('mo-expr')
+    const { container: thinking } = render(<BotAvatar seed={RELEASES.avatarSeed} isThinking />)
+    expect(faceOf(busy)).toBe(faceOf(thinking))
     expect(screen.getByRole('link', { name: /ticket triager/i })).not.toHaveTextContent('Thinking…')
   })
 

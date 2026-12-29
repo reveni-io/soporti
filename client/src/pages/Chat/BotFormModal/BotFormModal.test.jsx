@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { traitsOf } from 'botijo'
+import { faceOf, holdAvatarsStill } from '../../../__tests__/bot-face.js'
 import BotAvatar from '../../../common/BotAvatar/BotAvatar.jsx'
 import BotFormModal from './BotFormModal.jsx'
 
@@ -18,7 +20,7 @@ function respond(body, status = 200) {
 }
 
 function stageFace(container) {
-  return container.querySelector('.avatar-studio__stage svg').innerHTML
+  return faceOf(container.querySelector('.avatar-studio__stage'))
 }
 
 function pickerOption(group, option) {
@@ -27,6 +29,7 @@ function pickerOption(group, option) {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  holdAvatarsStill()
 })
 
 describe('BotFormModal', () => {
@@ -55,26 +58,34 @@ describe('BotFormModal', () => {
       description: 'Reviews the new Zendesk tickets.',
       profile: 'tech',
       avatarSeed: expect.stringMatching(/^[0-9a-f]{32}$/),
-      avatarStyle: { shape: expect.any(String), hue: expect.any(Number), tone: expect.any(String), mood: 'neutral' },
+      avatarStyle: {
+        shape: expect.any(String),
+        color: expect.any(String),
+        eyes: expect.any(String),
+        finish: 'gloss',
+        mood: 'idle',
+      },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     })
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith({ ...TRIAGER, id: 8 })
   })
 
-  it('styles the avatar with the shape, color, tone and mood picked and sends them', async () => {
+  it('styles the avatar with the shape, color, eyes, finish and mood picked and sends them', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ bot: TRIAGER }, 201))
     const user = userEvent.setup()
     const { container } = render(<BotFormModal token="tok" onClose={vi.fn()} onCreated={vi.fn()} />)
 
-    await user.click(pickerOption('Shape', 'Sun'))
+    await user.click(pickerOption('Shape', 'Flower'))
     await user.click(pickerOption('Color', 'Teal'))
-    await user.click(pickerOption('Tone', 'Deep'))
+    await user.click(pickerOption('Eyes', 'Oval'))
+    await user.click(pickerOption('Finish', 'Matte'))
     await user.click(pickerOption('Mood', 'Happy'))
 
-    expect(pickerOption('Shape', 'Sun')).toBeChecked()
+    expect(pickerOption('Shape', 'Flower')).toBeChecked()
     expect(pickerOption('Color', 'Teal')).toBeChecked()
-    expect(pickerOption('Tone', 'Deep')).toBeChecked()
+    expect(pickerOption('Eyes', 'Oval')).toBeChecked()
+    expect(pickerOption('Finish', 'Matte')).toBeChecked()
     expect(pickerOption('Mood', 'Happy')).toBeChecked()
 
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Triager')
@@ -82,15 +93,15 @@ describe('BotFormModal', () => {
     await user.click(screen.getByRole('button', { name: 'Create bot' }))
 
     const { avatarSeed, avatarStyle } = JSON.parse(global.fetch.mock.calls[0][1].body)
-    expect(avatarStyle).toEqual({ shape: 'sun', hue: 195, tone: 'deep', mood: 'happy' })
-    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} />)
-    expect(stageFace(container)).toBe(sent.querySelector('svg').innerHTML)
+    expect(avatarStyle).toEqual({ shape: 'flower', color: 'teal', eyes: 'oval', finish: 'matte', mood: 'happy' })
+    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={112} />)
+    expect(stageFace(container)).toBe(faceOf(sent))
   })
 
   it('shows that the bot is writing its greeting while it is created', async () => {
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup()
-    render(<BotFormModal token="tok" onClose={vi.fn()} onCreated={vi.fn()} />)
+    const { container } = render(<BotFormModal token="tok" onClose={vi.fn()} onCreated={vi.fn()} />)
 
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Triager')
     await user.type(screen.getByRole('textbox', { name: 'What is it for?' }), 'Tickets')
@@ -98,7 +109,9 @@ describe('BotFormModal', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Triager is writing its greeting…')
     expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
-    expect(document.querySelector('.avatar-studio__stage svg > g')).toHaveClass('mo-expr')
+    const { avatarSeed } = JSON.parse(global.fetch.mock.calls[0][1].body)
+    const { container: thinking } = render(<BotAvatar seed={avatarSeed} size={112} isThinking />)
+    expect(stageFace(container)).toBe(faceOf(thinking))
   })
 
   it('cannot create a bot without a description', async () => {
@@ -124,9 +137,9 @@ describe('BotFormModal', () => {
     await user.click(screen.getByRole('button', { name: 'Create bot' }))
 
     const { avatarSeed, avatarStyle } = JSON.parse(global.fetch.mock.calls[0][1].body)
-    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} />)
+    const { container: sent } = render(<BotAvatar seed={avatarSeed} avatarStyle={avatarStyle} size={112} />)
     expect(after).not.toBe(before)
-    expect(sent.querySelector('svg').innerHTML).toBe(after)
+    expect(faceOf(sent)).toBe(after)
   })
 
   it('shows why the bot could not be created and stays open', async () => {
@@ -159,6 +172,7 @@ describe('BotFormModal', () => {
 
   it('edits a bot starting from what it has', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ bot: { ...TRIAGER, name: 'Queue triager' } }))
+    const { shape, color, eyes } = traitsOf('seed-3')
     const onUpdated = vi.fn()
     const user = userEvent.setup()
     render(<BotFormModal bot={TRIAGER} token="tok" onClose={vi.fn()} onUpdated={onUpdated} />)
@@ -179,7 +193,7 @@ describe('BotFormModal', () => {
       description: 'Reviews the new Zendesk tickets.',
       profile: 'tech',
       avatarSeed: 'seed-3',
-      avatarStyle: {},
+      avatarStyle: { shape, color, eyes, finish: 'gloss', mood: 'idle' },
     })
     expect(onUpdated).toHaveBeenCalledTimes(1)
     expect(onUpdated).toHaveBeenCalledWith({ ...TRIAGER, name: 'Queue triager' })
@@ -187,13 +201,14 @@ describe('BotFormModal', () => {
 
   it('edits a styled bot starting from its avatar style', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ bot: TRIAGER }))
-    const avatarStyle = { shape: 'cloud', hue: 305, tone: 'pastel', mood: 'sleepy' }
+    const avatarStyle = { shape: 'cloud', color: 'lilac', eyes: 'dot', finish: 'flat', mood: 'sleeping' }
     const user = userEvent.setup()
     render(<BotFormModal bot={{ ...TRIAGER, avatarStyle }} token="tok" onClose={vi.fn()} onUpdated={vi.fn()} />)
 
     expect(pickerOption('Shape', 'Cloud')).toBeChecked()
-    expect(pickerOption('Color', 'Violet')).toBeChecked()
-    expect(pickerOption('Tone', 'Pastel')).toBeChecked()
+    expect(pickerOption('Color', 'Lilac')).toBeChecked()
+    expect(pickerOption('Eyes', 'Dot')).toBeChecked()
+    expect(pickerOption('Finish', 'Flat')).toBeChecked()
     expect(pickerOption('Mood', 'Sleepy')).toBeChecked()
 
     await user.click(pickerOption('Shape', 'Hexagon'))
@@ -201,15 +216,6 @@ describe('BotFormModal', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).avatarStyle).toEqual({ ...avatarStyle, shape: 'hexagon' })
-  })
-
-  it('leaves the pickers empty for a bot whose avatar was never styled', () => {
-    render(<BotFormModal bot={TRIAGER} token="tok" onClose={vi.fn()} onUpdated={vi.fn()} />)
-
-    for (const group of ['Shape', 'Color', 'Tone', 'Mood']) {
-      const options = within(screen.getByRole('group', { name: group })).getAllByRole('radio')
-      expect(options.some(option => option.checked)).toBe(false)
-    }
   })
 
   it('offers no delete while creating a bot', () => {

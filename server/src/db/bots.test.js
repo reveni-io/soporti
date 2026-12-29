@@ -64,7 +64,7 @@ const BOT_INPUT = {
   description: 'Triage tickets.',
   profile: 'support',
   avatarSeed: 'seed-1',
-  avatarStyle: { shape: 'cloud', hue: 195, tone: 'deep', mood: 'happy' },
+  avatarStyle: { shape: 'cloud', color: 'teal', eyes: 'dot', finish: 'pearl', mood: 'happy' },
 }
 
 beforeEach(() => {
