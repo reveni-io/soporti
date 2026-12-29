@@ -292,6 +292,21 @@ describe('googleRequest over the rate limit', () => {
     expect(global.fetch).toHaveBeenCalledTimes(7)
   })
 
+  it('waits its turn before every attempt, so the retries count against the quota too', async () => {
+    const turns = []
+    const awaitTurn = vi.fn(async () => turns.push(global.fetch.mock.calls.length))
+    global.fetch
+      .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests'))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+
+    const pending = googleRequest(7, URL, { service: 'Gmail', awaitTurn })
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    await expect(pending).resolves.toEqual({ ok: 1 })
+    expect(awaitTurn).toHaveBeenCalledTimes(2)
+    expect(turns).toEqual([0, 1])
+  })
+
   it('retries a send that Google refused over the limit, with the same email', async () => {
     global.fetch
       .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests'))

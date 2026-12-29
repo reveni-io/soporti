@@ -43,7 +43,7 @@ export function recheckCandidate(_userId, row) {
 }
 
 export async function readItem(userId, candidate, { timezone }) {
-  const thread = await getThread(userId, candidate.ref, { timeZone: timezone })
+  const thread = await getThread(userId, candidate.ref, { timeZone: timezone, isBulk: true })
   const message = thread.messages.at(-1)
   if (message?.id !== messageIdOf(candidate.key)) return null
 

@@ -17,10 +17,26 @@ import { stripHtml } from '../integrations/html.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { addressEmail, buildRawMessage, isEmailAddress, isSingleAddress, parseAddressList } from './mime.js'
+import { reserveGmailUnits } from './quota.js'
 
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const MAIL_WEB_URL = 'https://mail.google.com/mail'
 const SERVICE = 'Gmail'
+const QUOTA_UNITS = {
+  messagesList: 5,
+  messagesGetMetadata: 20,
+  messagesGetFull: 60,
+  attachmentsGet: 20,
+  messagesSend: 100,
+  threadsGetMetadata: 40,
+  threadsGetFull: 120,
+  threadsModify: 10,
+  draftsCreate: 10,
+  draftsList: 5,
+  draftsGetMetadata: 20,
+  draftsSend: 100,
+  labelsList: 1,
+}
 export const DEFAULT_SEARCH_RESULTS = 10
 export const MAX_SEARCH_RESULTS = 25
 export const MAX_LIST_RESULTS = 500
@@ -85,8 +101,13 @@ function replyContextQuery() {
 
 const REPLY_CONTEXT_QUERY = replyContextQuery()
 
-function gmailGet(userId, path) {
-  return googleRequest(userId, `${BASE_URL}${path}`, { service: SERVICE })
+function gmailRequest(userId, path, { units, isBulk = false, method = 'GET', body = null }) {
+  return googleRequest(userId, `${BASE_URL}${path}`, {
+    method,
+    body,
+    service: SERVICE,
+    awaitTurn: () => reserveGmailUnits(userId, { units, isBulk }),
+  })
 }
 
 async function resolveAccountEmail(userId) {
@@ -144,7 +165,7 @@ export async function listMessageRefs(userId, { query, cursor = null }) {
   const params = new URLSearchParams({ maxResults: String(MAX_LIST_RESULTS), q: withSearchLabels(query) })
   if (cursor) params.set('pageToken', cursor)
 
-  const list = await gmailGet(userId, `/messages?${params}`)
+  const list = await gmailRequest(userId, `/messages?${params}`, { units: QUOTA_UNITS.messagesList, isBulk: true })
   const refs = (list.messages || []).map(ref => ({ id: ref.id, threadId: ref.threadId }))
 
   return { refs, nextCursor: list.nextPageToken || null }
@@ -158,9 +179,14 @@ export async function searchMessages(
   if (query) params.set('q', withSearchLabels(query))
   if (cursor) params.set('pageToken', cursor)
 
-  const [list, email] = await Promise.all([gmailGet(userId, `/messages?${params}`), resolveAccountEmail(userId)])
+  const [list, email] = await Promise.all([
+    gmailRequest(userId, `/messages?${params}`, { units: QUOTA_UNITS.messagesList }),
+    resolveAccountEmail(userId),
+  ])
   const messages = await mapWithConcurrency(list.messages || [], METADATA_CONCURRENCY, ref => {
-    return gmailGet(userId, `/messages/${encodeURIComponent(ref.id)}?${METADATA_QUERY}`)
+    return gmailRequest(userId, `/messages/${encodeURIComponent(ref.id)}?${METADATA_QUERY}`, {
+      units: QUOTA_UNITS.messagesGetMetadata,
+    })
   })
 
   return {
@@ -249,9 +275,12 @@ function fitThreadBudget(messages) {
   return fitted
 }
 
-export async function getThread(userId, threadId, { timeZone = DEFAULT_TIMEZONE } = {}) {
+export async function getThread(userId, threadId, { timeZone = DEFAULT_TIMEZONE, isBulk = false } = {}) {
   const [thread, email] = await Promise.all([
-    gmailGet(userId, `/threads/${encodeURIComponent(threadId)}?format=full`),
+    gmailRequest(userId, `/threads/${encodeURIComponent(threadId)}?format=full`, {
+      units: QUOTA_UNITS.threadsGetFull,
+      isBulk,
+    }),
     resolveAccountEmail(userId),
   ])
   const raw = thread.messages || []
@@ -285,7 +314,7 @@ async function downloadPart(userId, messageId, body) {
   if (body.data) return Buffer.from(body.data, 'base64url')
 
   const path = `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(body.attachmentId)}`
-  const attachment = await gmailGet(userId, path)
+  const attachment = await gmailRequest(userId, path, { units: QUOTA_UNITS.attachmentsGet })
 
   return Buffer.from(attachment.data, 'base64url')
 }
@@ -313,7 +342,9 @@ async function readPart(userId, messageId, part) {
 
 export async function getAttachment(userId, messageId, partId) {
   const [message, email] = await Promise.all([
-    gmailGet(userId, `/messages/${encodeURIComponent(messageId)}?${ATTACHMENT_QUERY}`),
+    gmailRequest(userId, `/messages/${encodeURIComponent(messageId)}?${ATTACHMENT_QUERY}`, {
+      units: QUOTA_UNITS.messagesGetFull,
+    }),
     resolveAccountEmail(userId),
   ])
   const part = findPart(message.payload, partId)
@@ -380,7 +411,9 @@ function replyRecipients(message, { email, replyAll }) {
 }
 
 async function loadReplyContext(userId, threadId, { email, replyAll }) {
-  const thread = await gmailGet(userId, `/threads/${encodeURIComponent(threadId)}?${REPLY_CONTEXT_QUERY}`)
+  const thread = await gmailRequest(userId, `/threads/${encodeURIComponent(threadId)}?${REPLY_CONTEXT_QUERY}`, {
+    units: QUOTA_UNITS.threadsGetMetadata,
+  })
   const sent = (thread.messages || []).filter(message => !(message.labelIds || []).includes(DRAFT_LABEL))
   const last = sent.at(-1)
   if (!last) throw new Error(`Gmail thread ${threadId} has no message to reply to.`)
@@ -443,10 +476,10 @@ async function composeEmail(userId, { threadId = null, to = null, cc = null, bcc
 
 export async function createDraft(userId, input) {
   const { email, recipients, subject, payload } = await composeEmail(userId, input)
-  const draft = await googleRequest(userId, `${BASE_URL}/drafts`, {
+  const draft = await gmailRequest(userId, '/drafts', {
+    units: QUOTA_UNITS.draftsCreate,
     method: 'POST',
     body: { message: payload },
-    service: SERVICE,
   })
 
   return {
@@ -461,10 +494,10 @@ export async function createDraft(userId, input) {
 
 export async function sendEmail(userId, input) {
   const { email, recipients, subject, payload } = await composeEmail(userId, input)
-  const message = await googleRequest(userId, `${BASE_URL}/messages/send`, {
+  const message = await gmailRequest(userId, '/messages/send', {
+    units: QUOTA_UNITS.messagesSend,
     method: 'POST',
     body: payload,
-    service: SERVICE,
   })
 
   return {
@@ -481,7 +514,9 @@ async function findDraftId(userId, id, { pageToken = null, page = 1 } = {}) {
   const params = new URLSearchParams({ maxResults: String(DRAFTS_PER_PAGE), fields: DRAFT_LIST_FIELDS })
   if (pageToken) params.set('pageToken', pageToken)
 
-  const { drafts = [], nextPageToken } = await gmailGet(userId, `/drafts?${params}`)
+  const { drafts = [], nextPageToken } = await gmailRequest(userId, `/drafts?${params}`, {
+    units: QUOTA_UNITS.draftsList,
+  })
   const match = drafts.find(draft => draft.id === id || draft.message?.id === id)
   if (match) return match.id
   if (!nextPageToken || page >= MAX_DRAFT_PAGES) return null
@@ -497,7 +532,9 @@ async function loadDraft(userId, id) {
     )
   }
 
-  const draft = await gmailGet(userId, `/drafts/${encodeURIComponent(draftId)}?${DRAFT_METADATA_QUERY}`)
+  const draft = await gmailRequest(userId, `/drafts/${encodeURIComponent(draftId)}?${DRAFT_METADATA_QUERY}`, {
+    units: QUOTA_UNITS.draftsGetMetadata,
+  })
   const headers = readHeaders(draft.message?.payload?.headers)
 
   return {
@@ -515,10 +552,10 @@ export async function sendDraft(userId, id) {
     throw new Error(`Draft "${id}" has no recipient, so it was not sent. Add one in Gmail, or write a new email.`)
   }
 
-  const message = await googleRequest(userId, `${BASE_URL}/drafts/send`, {
+  const message = await gmailRequest(userId, '/drafts/send', {
+    units: QUOTA_UNITS.draftsSend,
     method: 'POST',
     body: { id: draft.draftId },
-    service: SERVICE,
   })
 
   return {
@@ -543,7 +580,7 @@ function assertLabelChange({ add, remove }) {
 }
 
 async function listUserLabels(userId) {
-  const { labels = [] } = await gmailGet(userId, '/labels')
+  const { labels = [] } = await gmailRequest(userId, '/labels', { units: QUOTA_UNITS.labelsList })
 
   return labels.filter(label => label.type === USER_LABEL_TYPE)
 }
@@ -572,10 +609,10 @@ function resolveLabels(names, labels) {
 
 async function modifyThread(userId, threadId, { addLabelIds, removeLabelIds, email }) {
   try {
-    await googleRequest(userId, `${BASE_URL}/threads/${encodeURIComponent(threadId)}/modify`, {
+    await gmailRequest(userId, `/threads/${encodeURIComponent(threadId)}/modify`, {
+      units: QUOTA_UNITS.threadsModify,
       method: 'POST',
       body: { addLabelIds, removeLabelIds },
-      service: SERVICE,
     })
     return { threadId, url: threadUrl(threadId, email) }
   } catch (err) {
