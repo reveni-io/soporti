@@ -1179,11 +1179,16 @@ Returns the draftId, the recipients and subject actually used and a url that ope
   ]
 }
 
+const GMAIL_ARCHIVE_FLAGS = ['archive', 'markRead']
+
 const RESTORED_NOTE =
   'As this email did not go out, the conversations archived or marked as read in this run without a reply that went out are back in the inbox, and unread if they were, so nobody takes them for answered: tell the user. Put back:'
 
+const NOT_RESTORED_NOTE =
+  'These could not be put back and are still out of the inbox with no reply sent: tell the user, so they answer them from Gmail.'
+
 function archiveFlagsOf(flags) {
-  return { archive: flags.includes('archive'), markRead: flags.includes('markRead') }
+  return Object.fromEntries(GMAIL_ARCHIVE_FLAGS.map(flag => [flag, flags.includes(flag)]))
 }
 
 function restoreThread(userId, gmailWrites, { threadId, flags }) {
@@ -1194,21 +1199,35 @@ function restoreThread(userId, gmailWrites, { threadId, flags }) {
   })
 }
 
+function restoreResult(threadId, outcome) {
+  if (outcome.status === 'rejected') return { threadId, error: outcome.reason.message }
+
+  return outcome.value.threads[0]
+}
+
 async function restoreUnanswered(userId, gmailWrites) {
   await waitForGmailWrites(gmailWrites)
 
-  const restores = archivedWithUnsentReply(gmailWrites).map(restore => restoreThread(userId, gmailWrites, restore))
-  const outcomes = await Promise.allSettled(restores)
+  const restores = archivedWithUnsentReply(gmailWrites)
+  const outcomes = await Promise.allSettled(restores.map(restore => restoreThread(userId, gmailWrites, restore)))
 
-  return outcomes.flatMap(outcome => outcome.value?.threads ?? []).filter(thread => !thread.error)
+  return outcomes.map((outcome, index) => restoreResult(restores[index].threadId, outcome))
 }
 
-function withRestoredNote(err, restored) {
-  if (restored.length === 0) return err
+function describeRestores(results) {
+  const putBack = results.filter(result => !result.error).map(result => result.threadId)
+  const stillOut = results.filter(result => result.error).map(result => `${result.threadId} (${result.error})`)
 
-  const putBack = restored.map(thread => thread.threadId).join(', ')
+  return [
+    putBack.length > 0 && `${RESTORED_NOTE} ${putBack.join(', ')}.`,
+    stillOut.length > 0 && `${NOT_RESTORED_NOTE} ${stillOut.join('; ')}.`,
+  ].filter(Boolean)
+}
 
-  return new Error(`${err.message} ${RESTORED_NOTE} ${putBack}.`, { cause: err })
+function withRestoredNote(err, results) {
+  if (results.length === 0) return err
+
+  return new Error([err.message, ...describeRestores(results)].join(' '), { cause: err })
 }
 
 async function sendTracked(userId, gmailWrites, target, send) {
@@ -1269,8 +1288,6 @@ const GMAIL_THREAD_IDS_PARAM = z
   .min(1)
   .max(gmail.MAX_LABEL_THREADS)
   .describe(`The threadIds of the conversations to change, at most ${gmail.MAX_LABEL_THREADS} per call.`)
-
-const GMAIL_ARCHIVE_FLAGS = ['archive', 'markRead']
 
 const UNSENT_REPLY_ERROR =
   'Left as it was: an email failed to send in this run and none has reached this conversation since, so its reply has not gone out. It stays in the inbox, and unread if it was, so nobody takes it for answered: tell the user.'

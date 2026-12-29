@@ -2322,6 +2322,29 @@ describe('archive_gmail_threads', () => {
     expect(gmailMod.restoreThreads).toHaveBeenCalledWith(7, { threadIds: ['t1'], archive: false, markRead: true })
   })
 
+  it('names the conversations it could not put back, with the reason, when a send fails', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.archiveThreads.mockImplementation(async (_userId, { threadIds }) => changedThreads(threadIds))
+    gmailMod.restoreThreads
+      .mockResolvedValueOnce({ threads: [{ threadId: 't1', error: 'Gmail request failed (500).' }] })
+      .mockRejectedValueOnce(new Error('Gmail is rate-limiting requests. Try again shortly.'))
+    gmailMod.sendDraft.mockRejectedValueOnce(new Error('Gmail did not answer in time.'))
+    const gmailWrites = []
+    const [, sendDraft] = buildGmailSendTools(7, { gmailWrites })
+
+    await archiveTool(gmailWrites).execute({ threadIds: ['t1', 't2'], archive: true, markRead: false })
+    const failed = sendDraft.execute({ draftId: 'r-1' })
+
+    await expect(failed).rejects.toThrow(
+      'Gmail did not answer in time. These could not be put back and are still out of the inbox with no reply sent: tell the user, so they answer them from Gmail. t1 (Gmail request failed (500).); t2 (Gmail is rate-limiting requests. Try again shortly.).'
+    )
+    expect(gmailMod.restoreThreads).toHaveBeenCalledTimes(2)
+    expect(gmailWrites.slice(-2)).toEqual([
+      { action: 'archive', threadId: 't1', ok: false, isTemporary: false, changes: ['+archive'] },
+      { action: 'archive', threadId: 't2', ok: false, isTemporary: false, changes: ['+archive'] },
+    ])
+  })
+
   it('leaves an archived conversation whose reply went out where it is when a send to another one fails', async () => {
     const gmailMod = await import('../gmail/client.js')
     gmailMod.archiveThreads.mockImplementation(async (_userId, { threadIds }) => changedThreads(threadIds))

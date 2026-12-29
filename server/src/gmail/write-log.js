@@ -1,6 +1,8 @@
 import { GMAIL_WRITE_ARCHIVE, GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
 
 const IN_FLIGHT = new WeakMap()
+const ADDED_MARK = '+'
+const REMOVED_MARK = '-'
 
 function inFlightOf(writes) {
   if (!IN_FLIGHT.has(writes)) IN_FLIGHT.set(writes, new Set())
@@ -44,7 +46,7 @@ export async function waitForGmailWrites(writes) {
 }
 
 function labelChanges({ add = [], remove = [] }) {
-  return [...add.map(name => `+${name}`), ...remove.map(name => `-${name}`)]
+  return [...add.map(name => `${ADDED_MARK}${name}`), ...remove.map(name => `${REMOVED_MARK}${name}`)]
 }
 
 function labelOutcome(thread, { action, changes }) {
@@ -121,8 +123,8 @@ function removedFlags(writes, threadId) {
   for (const change of changes) {
     const flag = change.slice(1)
 
-    if (change.startsWith('-')) removed.add(flag)
-    if (change.startsWith('+')) removed.delete(flag)
+    if (change.startsWith(REMOVED_MARK)) removed.add(flag)
+    if (change.startsWith(ADDED_MARK)) removed.delete(flag)
   }
 
   return [...removed]

@@ -274,6 +274,7 @@ describe('waitForGmailWrites', () => {
   it('waits for a label or archive call still running too', async () => {
     const writes = []
     let finish
+
     trackGmailLabels(writes, { threadIds: ['t1'], remove: ['archive'], action: 'archive' }, () => {
       return new Promise(resolve => (finish = resolve))
     })
