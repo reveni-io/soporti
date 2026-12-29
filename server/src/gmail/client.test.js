@@ -1163,6 +1163,34 @@ describe('Gmail quota', () => {
     ])
   })
 
+  it('hands the stop of the chat to every page of the draft lookup', async () => {
+    global.fetch.mockImplementation(async url => {
+      if (url.startsWith(`${BASE_URL}/drafts?`)) {
+        const isSecondPage = new URL(url).searchParams.has('pageToken')
+        return jsonResponse(
+          isSecondPage ? { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] } : { nextPageToken: 'p2' }
+        )
+      }
+      if (url.startsWith(`${BASE_URL}/drafts/r-1?`)) {
+        return jsonResponse({
+          id: 'r-1',
+          message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } },
+        })
+      }
+      return jsonResponse({ id: 'm-9', threadId: 't1' })
+    })
+    const { signal } = new AbortController()
+
+    await sendDraft(9, 'r-1', { signal })
+
+    expect(reserveGmailUnits.mock.calls.map(([, reservation]) => [reservation.units, reservation.signal])).toEqual([
+      [5, signal],
+      [5, signal],
+      [20, signal],
+      [100, signal],
+    ])
+  })
+
   it('calls Gmail only once its mailbox has room for the request', async () => {
     let grant
     reserveGmailUnits.mockReturnValueOnce(new Promise(resolve => (grant = resolve)))
