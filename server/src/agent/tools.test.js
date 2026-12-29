@@ -2241,9 +2241,8 @@ describe('archive_gmail_threads', () => {
     const gmailWrites = []
     const [send] = buildGmailSendTools(7, { gmailWrites })
     const archive = archiveTool(gmailWrites)
-    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
 
-    const sending = send.execute(reply)
+    const sending = send.execute(REPLY)
     const archiving = archive.execute({ threadIds: ['t1'], archive: true, markRead: true })
     failSend(new Error('Gmail did not answer in time.'))
 
@@ -2262,9 +2261,8 @@ describe('archive_gmail_threads', () => {
     const gmailWrites = []
     const [send] = buildGmailSendTools(7, { gmailWrites })
     const archive = archiveTool(gmailWrites)
-    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
 
-    const sending = send.execute(reply)
+    const sending = send.execute(REPLY)
     const archiving = archive.execute({ threadIds: ['t1'], archive: true, markRead: false })
     deliver({ threadId: 't1', sent: true })
     await sending
@@ -2284,10 +2282,9 @@ describe('archive_gmail_threads', () => {
     const gmailWrites = []
     const [send] = buildGmailSendTools(7, { gmailWrites })
     const archive = archiveTool(gmailWrites)
-    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
 
     const archiving = archive.execute({ threadIds: ['t1'], archive: true, markRead: true })
-    const sending = send.execute(reply)
+    const sending = send.execute(REPLY)
     await vi.waitFor(() => expect(gmailMod.archiveThreads).toHaveBeenCalledTimes(1))
     failSend(new Error('Gmail did not answer in time.'))
     finishArchive(changedThreads(['t1']))
@@ -2337,11 +2334,12 @@ describe('archive_gmail_threads', () => {
     const [send] = buildGmailSendTools(7, { gmailWrites })
 
     await archiveTool(gmailWrites).execute({ threadIds: ['t1'], archive: true, markRead: false })
-    const first = send.execute(REPLY)
-    const second = send.execute(REPLY)
+    const failures = Promise.all(
+      [send.execute(REPLY), send.execute(REPLY)].map(sending => sending.catch(err => err.message))
+    )
     await vi.waitFor(() => expect(gmailMod.restoreThreads).toHaveBeenCalledTimes(1))
     finishRestore(changedThreads(['t1']))
-    const errors = await Promise.all([first, second].map(sending => sending.catch(err => err.message)))
+    const errors = await failures
 
     expect(errors.filter(message => message.includes('Put back: t1.'))).toHaveLength(1)
     expect(gmailMod.restoreThreads).toHaveBeenCalledTimes(1)
@@ -2402,11 +2400,10 @@ describe('archive_gmail_threads', () => {
       .mockRejectedValueOnce(new Error('Gmail request failed (500).'))
     const gmailWrites = []
     const [send] = buildGmailSendTools(7, { gmailWrites })
-    const reply = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
 
-    await send.execute(reply)
+    await send.execute(REPLY)
     await archiveTool(gmailWrites).execute({ threadIds: ['t1'], archive: true, markRead: false })
-    const failed = send.execute({ ...reply, threadId: 't2' })
+    const failed = send.execute({ ...REPLY, threadId: 't2' })
 
     await expect(failed).rejects.toThrow('Gmail request failed (500).')
     await expect(failed).rejects.not.toThrow('Put back')

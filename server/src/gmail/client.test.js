@@ -1117,11 +1117,9 @@ describe('archiveThreads', () => {
   }
 
   function modifyCalls() {
-    return global.fetch.mock.calls.map(([url, options]) => ({
-      url,
-      method: options.method,
-      body: JSON.parse(options.body),
-    }))
+    return global.fetch.mock.calls.map(([url, options]) => {
+      return { url, method: options.method, body: JSON.parse(options.body) }
+    })
   }
 
   it('archives each thread once by taking it out of the inbox, and nothing else', async () => {

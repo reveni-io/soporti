@@ -330,6 +330,7 @@ describe('claimUnansweredArchives', () => {
 
     const claimed = claimUnansweredArchives(writes)
     const claimedWhileRunning = claimUnansweredArchives(writes)
+
     releaseArchiveClaim(writes, 't3')
 
     expect(claimed).toEqual([{ threadId: 't3', flags: ['archive'] }])
