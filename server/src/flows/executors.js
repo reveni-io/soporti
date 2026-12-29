@@ -35,8 +35,6 @@ const COMPARISONS = {
   contains: (actual, expected) => actual.includes(expected),
 }
 
-const TEST_BOT_ANSWER = 'A test does not ask the bot. Its answer goes here when the flow runs for real.'
-
 let conversationStore = null
 const SENT_BACK = 'A person read what you wrote last time and sent it back with this note:'
 
@@ -75,10 +73,16 @@ async function runAgentBlock(block, run) {
 async function askABot(block, run) {
   const message = run.fill(block.values.prompt)
 
-  if (run.isTest) return { values: { answer: TEST_BOT_ANSWER }, port: FLOW_OUT_PORT, got: message }
-
   const botId = Number(block.values.bot.id)
-  const request = { userId: run.userId, timezone: null, from: null, botId, message, readOnly: true }
+  const request = {
+    userId: run.userId,
+    timezone: null,
+    from: null,
+    botId,
+    message,
+    readOnly: true,
+    recorded: !run.isTest,
+  }
   const { answer } = await askBot(request, conversationStore)
 
   return { values: { answer }, port: FLOW_OUT_PORT, got: message }

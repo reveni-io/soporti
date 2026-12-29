@@ -108,6 +108,18 @@ describe('askBot', () => {
     expect(runUnattended.mock.calls[0][0]).toMatchObject({ handlingRequest: null, readOnlyOutputType: 'text' })
   })
 
+  it('leaves the chat of the bot as it was when asked to keep no record', async () => {
+    const store = makeStore()
+
+    const result = await askBot({ ...REQUEST, readOnly: true, recorded: false }, store)
+
+    expect(runUnattended).toHaveBeenCalledTimes(1)
+    expect(result.answer).toBe(OUTCOME.answer)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(store.saveTurn).not.toHaveBeenCalled()
+    expect(incrementBotUnread).not.toHaveBeenCalled()
+  })
+
   it('keeps the request and its answer in the chat of the bot as unread, without a push', async () => {
     const store = makeStore()
 

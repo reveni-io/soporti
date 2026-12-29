@@ -125,7 +125,7 @@ describe('createExecutor', () => {
     expect(postInternalNote).not.toHaveBeenCalled()
   })
 
-  it('hands the filled request to one of your bots without its write tools, and only shows it in a test', async () => {
+  it('hands the filled request to one of your bots without its write tools, and keeps no record of a test', async () => {
     const store = { resolveBot: vi.fn() }
     setFlowConversationStore(store)
     askBot.mockResolvedValue({ answer: 'Filed as a bug.' })
@@ -134,13 +134,13 @@ describe('createExecutor', () => {
     const asked = await createExecutor(RUN)(block, OUTPUTS)
     const tested = await createExecutor({ ...RUN, isTest: true })(block, OUTPUTS)
 
+    const request = { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.' }
+
     expect(asked).toEqual({ values: { answer: 'Filed as a bug.' }, port: 'out', got: 'Look at Two items missing.' })
-    expect(askBot).toHaveBeenCalledTimes(1)
-    expect(askBot).toHaveBeenCalledWith(
-      { userId: 7, timezone: null, from: null, botId: 4, message: 'Look at Two items missing.', readOnly: true },
-      store
-    )
-    expect(tested.values.answer).toBe('A test does not ask the bot. Its answer goes here when the flow runs for real.')
+    expect(tested).toEqual(asked)
+    expect(askBot).toHaveBeenCalledTimes(2)
+    expect(askBot).toHaveBeenNthCalledWith(1, { ...request, readOnly: true, recorded: true }, store)
+    expect(askBot).toHaveBeenNthCalledWith(2, { ...request, readOnly: true, recorded: false }, store)
   })
 
   describe('writing in Shortcut', () => {

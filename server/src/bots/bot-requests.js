@@ -143,7 +143,14 @@ async function runRequestAgent(request) {
   )
 }
 
-export async function askBot({ userId, timezone, from, botId, message, readOnly = false }, conversationStore) {
+function recordUnlessSilent(conversationStore, request, outcome) {
+  if (request.recorded) recordInBackground(conversationStore, request, outcome)
+}
+
+export async function askBot(
+  { userId, timezone, from, botId, message, readOnly = false, recorded = true },
+  conversationStore
+) {
   const bot = await getBot(botId, userId)
   if (!bot) throw new Error(`Bot ${botId} was not found.`)
 
@@ -158,15 +165,16 @@ export async function askBot({ userId, timezone, from, botId, message, readOnly 
     startedAt: new Date(),
     changes: [],
     readOnly,
+    recorded,
   }
 
   try {
     const outcome = await runRequestAgent(request)
-    recordInBackground(conversationStore, request, outcome)
+    recordUnlessSilent(conversationStore, request, outcome)
 
     return { answer: outcome.answer }
   } catch (err) {
-    recordInBackground(conversationStore, request, null)
+    recordUnlessSilent(conversationStore, request, null)
     throw err
   }
 }
