@@ -16,14 +16,21 @@ const INSTRUCTION_PARAM = z
 const FREQUENCY_PARAM = z
   .enum(ROUTINE_FREQUENCIES)
   .describe(
-    '`hourly`, `daily`, `weekdays` (Monday to Friday), `weekly`, `monthly`, or `once` for a single run on `date`.'
+    '`every_15_minutes`, `every_30_minutes`, `hourly`, `daily`, `weekdays` (Monday to Friday), `weekly`, `monthly`, or `once` for a single run on `date`.'
   )
-const MINUTE_PARAM = z.number().int().describe('Minute of the hour, 0 to 59.')
+const MINUTE_PARAM = z
+  .number()
+  .int()
+  .describe(
+    'Minute of the hour, 0 to 59. For every_15_minutes and every_30_minutes, the minute the runs count from: 5 with every_15_minutes runs at :05, :20, :35 and :50.'
+  )
 const HOUR_PARAM = z
   .number()
   .int()
   .nullable()
-  .describe("Hour of the day in the user's time zone, 0 to 23. Null only for hourly.")
+  .describe(
+    "Hour of the day in the user's time zone, 0 to 23. Null only for every_15_minutes, every_30_minutes and hourly."
+  )
 const WEEKDAY_PARAM = z
   .number()
   .int()
@@ -157,7 +164,13 @@ function buildUpdateRoutineTool(scope, { timezone, onRoutineChanged = null }) {
         .nullable()
         .describe('New instruction, self-contained like when creating it, or null to keep it.'),
       frequency: z.enum(ROUTINE_FREQUENCIES).nullable().describe('New frequency, or null to keep it.'),
-      minute: z.number().int().nullable().describe('New minute of the hour, 0 to 59, or null to keep it.'),
+      minute: z
+        .number()
+        .int()
+        .nullable()
+        .describe(
+          'New minute of the hour, 0 to 59 (the minute the runs count from for every_15_minutes and every_30_minutes), or null to keep it.'
+        ),
       hour: z.number().int().nullable().describe('New hour of the day, 0 to 23, or null to keep it.'),
       weekday: z
         .number()

@@ -127,6 +127,24 @@ describe('buildRoutineTools', () => {
       })
     })
 
+    it.each([
+      ['every_15_minutes', 'every 15 minutes from :05 (Europe/Madrid)', '2026-11-17T10:05:00Z'],
+      ['every_30_minutes', 'every 30 minutes from :05 (Europe/Madrid)', '2026-11-17T10:05:00Z'],
+    ])('takes %s from the model and stores it', async (frequency, schedule, nextRunAt) => {
+      const { parameters } = findTool('create_routine')
+      const input = parameters.parse({ ...CREATE_INPUT, frequency, minute: 5, hour: null })
+
+      const result = await execute('create_routine', input)
+
+      expect(createRoutine.mock.calls[0][1]).toMatchObject({
+        frequency,
+        minute: 5,
+        hour: null,
+        nextRunAt: new Date(nextRunAt),
+      })
+      expect(result.schedule).toBe(schedule)
+    })
+
     it('stores a one-off routine at its instant', async () => {
       const result = await execute('create_routine', {
         ...CREATE_INPUT,
@@ -159,6 +177,27 @@ describe('buildRoutineTools', () => {
       expect(result.error).toMatch(/already has 10 routines/)
       expect(countRoutines).toHaveBeenCalledWith(SCOPE)
       expect(createRoutine).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('update_routine to and from a cadence of minutes', () => {
+    it('turns a weekdays routine into one every 15 minutes, dropping its hour', async () => {
+      const { parameters } = findTool('update_routine')
+      const input = parameters.parse({ ...UPDATE_NOTHING, id: 9, frequency: 'every_15_minutes' })
+
+      const result = await execute('update_routine', input)
+
+      expect(updateRoutine.mock.calls[0][2]).toMatchObject({ frequency: 'every_15_minutes', minute: 0, hour: null })
+      expect(result.schedule).toBe('every 15 minutes from :00 (Europe/Madrid)')
+    })
+
+    it('asks for the hour when a routine every 15 minutes becomes daily', async () => {
+      getRoutine.mockResolvedValue({ ...STORED_ROUTINE, frequency: 'every_15_minutes', hour: null })
+
+      const result = await execute('update_routine', { ...UPDATE_NOTHING, id: 9, frequency: 'daily' })
+
+      expect(result.error).toMatch(/hour/i)
+      expect(updateRoutine).not.toHaveBeenCalled()
     })
   })
 

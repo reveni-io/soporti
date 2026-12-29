@@ -2,6 +2,7 @@ import Icon from '../../../../common/Icon/Icon.jsx'
 import {
   SCHEDULE_FREQUENCY_OPTIONS,
   SCHEDULE_HOURLY,
+  SCHEDULE_INTERVAL_MINUTES,
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
   SCHEDULE_ONCE,
@@ -15,7 +16,6 @@ import './CadencePicker.css'
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const WEEKDAY_OPTIONS = WEEK_ORDER.map(day => ({ value: day, label: WEEKDAY_LABELS[day].slice(0, 3) }))
-const MINUTES = Array.from({ length: 60 }, (_, minute) => minute)
 const MONTH_DAYS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, index) => index + 1)
 const TIME_RE = /^(\d{2}):(\d{2})$/
 const SUMMARY_ICON_SIZE = 18
@@ -25,9 +25,13 @@ function timezoneOptions(current) {
   return ALL_TIMEZONES.includes(current) ? ALL_TIMEZONES : [current, ...ALL_TIMEZONES]
 }
 
+function minutesWithin(interval) {
+  return Array.from({ length: interval }, (_, minute) => minute)
+}
+
 export default function CadencePicker({ draft, frequencies = SCHEDULE_FREQUENCY_OPTIONS, onChange }) {
   const runs = upcomingRuns(draft)
-  const isHourly = draft.frequency === SCHEDULE_HOURLY
+  const interval = SCHEDULE_INTERVAL_MINUTES[draft.frequency]
 
   function handleTimeChange(event) {
     const match = TIME_RE.exec(event.target.value)
@@ -84,15 +88,15 @@ export default function CadencePicker({ draft, frequencies = SCHEDULE_FREQUENCY_
           </label>
         )}
 
-        {isHourly && (
+        {interval && (
           <label className="cadence__field">
-            At minute
+            {draft.frequency === SCHEDULE_HOURLY ? 'At minute' : 'Starting at'}
             <select
               className="input input--select cadence__select cadence__mono"
-              value={draft.minute}
+              value={draft.minute % interval}
               onChange={event => onChange({ minute: Number(event.target.value) })}
             >
-              {MINUTES.map(minute => (
+              {minutesWithin(interval).map(minute => (
                 <option key={minute} value={minute}>
                   :{String(minute).padStart(2, '0')}
                 </option>
@@ -101,7 +105,7 @@ export default function CadencePicker({ draft, frequencies = SCHEDULE_FREQUENCY_
           </label>
         )}
 
-        {!isHourly && (
+        {!interval && (
           <label className="cadence__field">
             At
             <input

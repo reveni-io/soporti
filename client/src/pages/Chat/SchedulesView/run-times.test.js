@@ -28,6 +28,15 @@ describe('upcomingRuns', () => {
     ])
   })
 
+  it.each([
+    ['every_15_minutes', 5, ['Today 08:35', 'Today 08:50', 'Today 09:05']],
+    ['every_15_minutes', 50, ['Today 08:35', 'Today 08:50', 'Today 09:05']],
+    ['every_15_minutes', 0, ['Today 08:45', 'Today 09:00', 'Today 09:15']],
+    ['every_30_minutes', 5, ['Today 08:35', 'Today 09:05', 'Today 09:35']],
+  ])('lists the runs of %s counted from minute %i', (frequency, minute, expected) => {
+    expect(upcomingRuns(draft({ frequency, minute }), { now: MONDAY_MORNING })).toEqual(expected)
+  })
+
   it('jumps over the weekend for a weekdays schedule', () => {
     const friday = new Date('2026-12-04T10:00:00Z')
 

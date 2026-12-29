@@ -3,6 +3,8 @@ import {
   ROUTINE_INSTRUCTION_MAX_LENGTH,
   ROUTINE_TITLE_MAX_LENGTH,
   SCHEDULE_DAILY,
+  SCHEDULE_EVERY_15_MINUTES,
+  SCHEDULE_EVERY_30_MINUTES,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
   SCHEDULE_ONCE,
@@ -30,6 +32,8 @@ function timeOf(routine) {
 }
 
 const SCHEDULE_DESCRIPTIONS = {
+  [SCHEDULE_EVERY_15_MINUTES]: routine => `every 15 minutes from :${pad(routine.minute)}`,
+  [SCHEDULE_EVERY_30_MINUTES]: routine => `every 30 minutes from :${pad(routine.minute)}`,
   [SCHEDULE_HOURLY]: routine => `every hour at :${pad(routine.minute)}`,
   [SCHEDULE_DAILY]: routine => `every day at ${timeOf(routine)}`,
   [SCHEDULE_WEEKDAYS]: routine => `every weekday at ${timeOf(routine)}`,

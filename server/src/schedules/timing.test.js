@@ -8,6 +8,17 @@ describe('parseScheduleTiming', () => {
     })
   })
 
+  it.each([
+    ['every_15_minutes', 5, 5],
+    ['every_15_minutes', 50, 5],
+    ['every_30_minutes', 29, 29],
+    ['every_30_minutes', 59, 29],
+  ])('keeps only the start minute of %s: %i is stored as %i', (frequency, minute, stored) => {
+    expect(parseScheduleTiming({ frequency, minute, hour: 9, weekday: 2, monthDay: 3 })).toEqual({
+      value: { minute: stored, hour: null, weekday: null, monthDay: null },
+    })
+  })
+
   it('keeps the hour of a daily schedule and drops the day fields', () => {
     expect(parseScheduleTiming({ frequency: 'daily', minute: 0, hour: 9, weekday: 2, monthDay: 3 })).toEqual({
       value: { minute: 0, hour: 9, weekday: null, monthDay: null },
@@ -26,19 +37,22 @@ describe('parseScheduleTiming', () => {
     })
   })
 
-  it('requires an hour for any frequency other than hourly', () => {
+  it('requires an hour for a frequency that runs at a time of day', () => {
     expect(parseScheduleTiming({ frequency: 'weekdays', minute: 0, hour: null })).toEqual({
       error: 'Hour must be an integer between 0 and 23.',
     })
   })
 
-  it('rejects a minute out of range, a fraction or a value that is not a number', () => {
-    for (const minute of [60, -1, 1.5, '5', null]) {
-      expect(parseScheduleTiming({ frequency: 'hourly', minute })).toEqual({
-        error: 'Minute must be an integer between 0 and 59.',
-      })
+  it.each(['every_15_minutes', 'every_30_minutes', 'hourly'])(
+    'rejects a minute of %s out of range, a fraction or a value that is not a number',
+    frequency => {
+      for (const minute of [60, -1, 1.5, '5', null]) {
+        expect(parseScheduleTiming({ frequency, minute })).toEqual({
+          error: 'Minute must be an integer between 0 and 59.',
+        })
+      }
     }
-  })
+  )
 
   it('rejects a weekday out of range', () => {
     expect(parseScheduleTiming({ frequency: 'weekly', minute: 0, hour: 9, weekday: 7 }).error).toMatch(/weekday/i)

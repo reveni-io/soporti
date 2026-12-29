@@ -1,6 +1,6 @@
 import {
   BROWSER_TIMEZONE,
-  SCHEDULE_HOURLY,
+  SCHEDULE_INTERVAL_MINUTES,
   SCHEDULE_MONTHLY,
   SCHEDULE_ONCE,
   SCHEDULE_WEEKDAYS,
@@ -77,11 +77,12 @@ function matchesDay(draft, wallMs) {
   return true
 }
 
-function hourlyRuns(draft, wallNow, count) {
-  const sameHour = wallNow - (wallNow % HOUR_MS) + draft.minute * MINUTE_MS
-  const first = sameHour > wallNow ? sameHour : sameHour + HOUR_MS
+function intervalRuns(draft, wallNow, count) {
+  const intervalMs = SCHEDULE_INTERVAL_MINUTES[draft.frequency] * MINUTE_MS
+  const current = wallNow - (wallNow % intervalMs) + ((draft.minute * MINUTE_MS) % intervalMs)
+  const first = current > wallNow ? current : current + intervalMs
 
-  return Array.from({ length: count }, (_, index) => first + index * HOUR_MS)
+  return Array.from({ length: count }, (_, index) => first + index * intervalMs)
 }
 
 function dailyRuns(draft, wallNow, count) {
@@ -104,7 +105,7 @@ function onceRuns(draft, wallNow) {
 }
 
 function runsFor(draft, wallNow, count) {
-  if (draft.frequency === SCHEDULE_HOURLY) return hourlyRuns(draft, wallNow, count)
+  if (SCHEDULE_INTERVAL_MINUTES[draft.frequency]) return intervalRuns(draft, wallNow, count)
   if (draft.frequency === SCHEDULE_ONCE) return onceRuns(draft, wallNow)
 
   return dailyRuns(draft, wallNow, count)

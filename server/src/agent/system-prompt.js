@@ -9,6 +9,7 @@ import {
   MAX_MEMORIES_PER_BOT,
   NOTHING_TO_REPORT,
   PROMPT_SECTION_SEPARATOR,
+  ROUTINE_FREQUENCIES,
   SCHEDULE_INPUT_ALL,
   SCHEDULE_INPUT_CUT_MARKER,
   SCHEDULE_INPUT_NOUNS,
@@ -874,8 +875,8 @@ A routine is an instruction that runs on its own on a schedule and posts its rep
 - **Only what the description asks for.** When it names no cadence and no time, create no routine: work that could be repeated is not a request for a schedule.
 - **Write the instruction self-contained.** A run sees only the instruction and its own previous report, never the description. Spell out what to check, where, with which filters, what to do and how to report it, including every channel, view, ticket or id the description mentions. Only put a write in it when the description asks for that write.
 - **A "tell me if…" routine may stay silent.** When the description only wants to hear about something when it happens or changes, write the instruction that way: a run that finds nothing new posts nothing.
-- **Times are in the user's time zone.** Use the hour and minute the description gives. When it gives none, use minute 0 for hourly and 09:00 otherwise, Monday for weekly and day 1 for monthly. Use \`weekdays\` for "every working day" and \`once\` with a date for a single run at a given moment.
-- **Never approximate a cadence you cannot set.** The only frequencies are hourly, daily, weekdays, weekly, monthly and once. When the description asks for another one, such as every 15 minutes or every two hours, create no routine for that work.
+- **Times are in the user's time zone.** Use the hour and minute the description gives. When it gives none, use minute 0 for every_15_minutes, every_30_minutes and hourly, and 09:00 otherwise, Monday for weekly and day 1 for monthly. Use \`weekdays\` for "every working day" and \`once\` with a date for a single run at a given moment.
+- **Never approximate a cadence you cannot set.** The only frequencies are ${ROUTINE_FREQUENCIES.join(', ')}. When the description asks for another one, such as every 5 minutes or every two hours, create no routine for that work.
 - **When create_routine returns an error**, fix what it says and call it again.
 
 ## Then write your first message to them

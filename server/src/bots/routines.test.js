@@ -44,6 +44,8 @@ describe('parseRoutineInput', () => {
 
   it('accepts every frequency of a scheduled query too', () => {
     expect(parse({ frequency: 'hourly', hour: null }).value).toMatchObject({ frequency: 'hourly', hour: null })
+    expect(parse({ frequency: 'every_15_minutes', minute: 50 }).value).toMatchObject({ minute: 5, hour: null })
+    expect(parse({ frequency: 'every_30_minutes', minute: 50 }).value).toMatchObject({ minute: 20, hour: null })
     expect(parse({ frequency: 'daily' }).value).toMatchObject({ frequency: 'daily', hour: 17 })
     expect(parse({ frequency: 'weekly', weekday: 5 }).value).toMatchObject({ frequency: 'weekly', weekday: 5 })
     expect(parse({ frequency: 'monthly', monthDay: 1 }).value).toMatchObject({ frequency: 'monthly', monthDay: 1 })
@@ -75,7 +77,7 @@ describe('parseRoutineInput', () => {
 
   it('rejects an unknown frequency', () => {
     expect(parse({ frequency: 'yearly' }).error).toBe(
-      'Frequency must be one of: hourly, daily, weekdays, weekly, monthly, once.'
+      'Frequency must be one of: hourly, every_15_minutes, every_30_minutes, daily, weekdays, weekly, monthly, once.'
     )
   })
 
@@ -109,6 +111,12 @@ describe('describeRoutineSchedule', () => {
   const base = { minute: 5, hour: 17, weekday: null, monthDay: null, runDate: null, timezone: MADRID }
 
   it('describes every frequency in words, with its time zone', () => {
+    expect(describeRoutineSchedule({ ...base, frequency: 'every_15_minutes' })).toBe(
+      'every 15 minutes from :05 (Europe/Madrid)'
+    )
+    expect(describeRoutineSchedule({ ...base, frequency: 'every_30_minutes' })).toBe(
+      'every 30 minutes from :05 (Europe/Madrid)'
+    )
     expect(describeRoutineSchedule({ ...base, frequency: 'hourly' })).toBe('every hour at :05 (Europe/Madrid)')
     expect(describeRoutineSchedule({ ...base, frequency: 'daily' })).toBe('every day at 17:05 (Europe/Madrid)')
     expect(describeRoutineSchedule({ ...base, frequency: 'weekdays', minute: 0 })).toBe(

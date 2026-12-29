@@ -6,6 +6,11 @@ describe('describeSchedule', () => {
     expect(describeSchedule({ frequency: 'hourly', minute: 5, hour: null })).toBe('Hourly at :05')
   })
 
+  it('describes a schedule of every few minutes by the minute it counts from', () => {
+    expect(describeSchedule({ frequency: 'every_15_minutes', minute: 50 })).toBe('Every 15 minutes from :05')
+    expect(describeSchedule({ frequency: 'every_30_minutes', minute: 20 })).toBe('Every 30 minutes from :20')
+  })
+
   it('describes a daily schedule by its local time', () => {
     expect(describeSchedule({ frequency: 'daily', hour: 9, minute: 0 })).toBe('Daily at 09:00')
   })

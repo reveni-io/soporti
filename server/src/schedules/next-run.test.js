@@ -35,6 +35,62 @@ describe('computeNextRun', () => {
     })
   })
 
+  describe('every 15 and every 30 minutes', () => {
+    it.each([
+      ['every_15_minutes', 5, '2026-03-10T08:00:00Z', '2026-03-10T08:05:00.000Z'],
+      ['every_15_minutes', 5, '2026-03-10T08:05:00Z', '2026-03-10T08:20:00.000Z'],
+      ['every_15_minutes', 5, '2026-03-10T08:04:59Z', '2026-03-10T08:05:00.000Z'],
+      ['every_15_minutes', 5, '2026-03-10T08:52:10Z', '2026-03-10T09:05:00.000Z'],
+      ['every_15_minutes', 50, '2026-03-10T08:00:00Z', '2026-03-10T08:05:00.000Z'],
+      ['every_30_minutes', 5, '2026-03-10T08:05:30Z', '2026-03-10T08:35:00.000Z'],
+      ['every_30_minutes', 0, '2026-03-10T23:30:00Z', '2026-03-11T00:00:00.000Z'],
+    ])('runs %s counted from minute %i: after %s comes %s', (frequency, minute, from, expected) => {
+      expect(computeNextRun(madridSchedule({ frequency, minute }), new Date(from)).toISOString()).toBe(expected)
+    })
+
+    it.each([
+      ['every_15_minutes', '2026-10-24T22:00:00Z', '2026-10-25T23:00:00Z', 100],
+      ['every_30_minutes', '2026-10-24T22:00:00Z', '2026-10-25T23:00:00Z', 50],
+      ['every_15_minutes', '2026-03-28T23:00:00Z', '2026-03-29T22:00:00Z', 92],
+      ['every_30_minutes', '2026-03-28T23:00:00Z', '2026-03-29T22:00:00Z', 46],
+    ])('keeps %s going through the Madrid day of a clock change (%s to %s)', (frequency, start, end, expected) => {
+      const schedule = madridSchedule({ frequency, minute: 5 })
+      const dayEnd = new Date(end)
+      let runs = 0
+
+      for (let run = computeNextRun(schedule, new Date(start)); run < dayEnd; run = computeNextRun(schedule, run)) {
+        runs += 1
+      }
+
+      expect(runs).toBe(expected)
+    })
+
+    it.each([
+      [MADRID, 0],
+      [KOLKATA, 30],
+      ['Asia/Kathmandu', 45],
+      ['America/New_York', 0],
+    ])('always lands on the next local slot in %s, never in the past', (timezone, offsetMinute) => {
+      for (const [frequency, interval] of [
+        ['every_15_minutes', 15],
+        ['every_30_minutes', 30],
+      ]) {
+        for (const day of ['2026-03-08T05:00:07Z', '2026-03-29T00:00:07Z', '2026-10-25T00:00:07Z']) {
+          for (let step = 0; step < 180; step += 7) {
+            const from = new Date(new Date(day).getTime() + step * 60_000)
+            const minute = step % 60
+            const next = computeNextRun({ frequency, minute, timezone }, from)
+            const localMinute = (next.getUTCMinutes() + offsetMinute) % 60
+
+            expect(next.getTime()).toBeGreaterThan(from.getTime())
+            expect(next.getTime() - from.getTime()).toBeLessThanOrEqual(interval * 60_000)
+            expect(localMinute % interval).toBe(minute % interval)
+          }
+        }
+      }
+    })
+  })
+
   describe('daily', () => {
     it('returns today at the local time when it is still ahead', () => {
       const schedule = madridSchedule({ frequency: 'daily', hour: 9, minute: 0 })

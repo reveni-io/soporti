@@ -251,6 +251,17 @@ describe('schedules routes', () => {
       expect(createSchedule.mock.calls[0][1]).toMatchObject({ frequency: 'hourly', minute: 30, hour: null })
     })
 
+    it('stores a schedule every 15 minutes, counted from the first slot of the hour', async () => {
+      const res = await request(app)
+        .post('/')
+        .send({ ...DAILY_BODY, frequency: 'every_15_minutes', minute: 50 })
+
+      expect(res.status).toBe(201)
+      const [, stored] = createSchedule.mock.calls[0]
+      expect(stored).toMatchObject({ frequency: 'every_15_minutes', minute: 5, hour: null })
+      expect(stored.nextRunAt.getUTCMinutes() % 15).toBe(5)
+    })
+
     it('requires a weekday for a weekly schedule', async () => {
       const res = await request(app)
         .post('/')
@@ -788,6 +799,21 @@ describe('schedules routes', () => {
 
       expect(res.status).toBe(409)
       expect(res.body.error).toBe('This scheduled query is already running.')
+      expect(startManualRun).not.toHaveBeenCalled()
+    })
+
+    it('refuses the run when another one starts while the provider is being checked', async () => {
+      getSchedule.mockResolvedValue(STORED_SCHEDULE)
+      let release
+      isConfigured.mockImplementation(async () => {
+        release = holdRun(3)
+        return true
+      })
+
+      const res = await request(app).post('/3/run')
+      await release()
+
+      expect(res.status).toBe(409)
       expect(startManualRun).not.toHaveBeenCalled()
     })
 
