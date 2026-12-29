@@ -320,6 +320,32 @@ describe('googleRequest over the rate limit', () => {
     expect(turns).toEqual([0, 1])
   })
 
+  it('stops waiting to retry once the chat is stopped, and does not send again', async () => {
+    const chat = new AbortController()
+    global.fetch.mockResolvedValue(googleError(429, 'rateLimitExceeded', 'Too many requests'))
+
+    const pending = expect(
+      googleRequest(7, SEND_URL, { method: 'POST', body: { raw: 'abc' }, service: 'Gmail', signal: chat.signal })
+    ).rejects.toThrow('The user stopped this chat.')
+    await vi.advanceTimersByTimeAsync(500)
+    chat.abort(new Error('The user stopped this chat.'))
+
+    await pending
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait to retry for a chat already stopped', async () => {
+    const chat = new AbortController()
+    chat.abort(new Error('The user stopped this chat.'))
+    global.fetch.mockResolvedValue(googleError(429, 'rateLimitExceeded', 'Too many requests'))
+
+    await expect(googleRequest(7, URL, { service: 'Gmail', signal: chat.signal })).rejects.toThrow(
+      'The user stopped this chat.'
+    )
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('retries a send that Google refused over the limit, with the same email', async () => {
     global.fetch
       .mockResolvedValueOnce(googleError(429, 'rateLimitExceeded', 'Too many requests'))

@@ -49,18 +49,44 @@ function watch(userId, mailbox) {
   mailbox.timer.unref?.()
 }
 
-function release(userId, mailbox) {
+function grantWaiting(mailbox) {
   const now = Date.now()
-  mailbox.timer = null
 
   forgetExpired(mailbox, now)
   grantInOrder(mailbox, mailbox.urgent, { isBulk: false, now })
   if (mailbox.urgent.length === 0) grantInOrder(mailbox, mailbox.bulk, { isBulk: true, now })
+}
 
+function release(userId, mailbox) {
+  mailbox.timer = null
+  grantWaiting(mailbox)
   watch(userId, mailbox)
 }
 
-export function reserveGmailUnits(userId, { units, isBulk = false }) {
+function enqueue(userId, mailbox, { units, isBulk, signal }) {
+  const queue = isBulk ? mailbox.bulk : mailbox.urgent
+
+  return new Promise((resolve, reject) => {
+    function leave() {
+      queue.splice(queue.indexOf(waiter), 1)
+      reject(signal.reason)
+      grantWaiting(mailbox)
+    }
+    const waiter = {
+      units,
+      resolve: () => {
+        signal?.removeEventListener('abort', leave)
+        resolve()
+      },
+    }
+
+    signal?.addEventListener('abort', leave, { once: true })
+    queue.push(waiter)
+    watch(userId, mailbox)
+  })
+}
+
+export function reserveGmailUnits(userId, { units, isBulk = false, signal = null }) {
   const mailbox = mailboxOf(userId)
   const now = Date.now()
 
@@ -70,12 +96,9 @@ export function reserveGmailUnits(userId, { units, isBulk = false }) {
     watch(userId, mailbox)
     return Promise.resolve()
   }
+  if (signal?.aborted) return Promise.reject(signal.reason)
 
-  const queue = isBulk ? mailbox.bulk : mailbox.urgent
-  return new Promise(resolve => {
-    queue.push({ units, resolve })
-    watch(userId, mailbox)
-  })
+  return enqueue(userId, mailbox, { units, isBulk, signal })
 }
 
 export function _countTrackedMailboxesForTests() {

@@ -1140,6 +1140,29 @@ describe('Gmail quota', () => {
     ])
   })
 
+  it('hands the stop of the chat to every call of a send, so none of them waits for a stopped chat', async () => {
+    routeFetch({
+      '/threads/t1?': REPLY_THREAD,
+      '/messages/send': { id: 'm-10', threadId: 't1' },
+      '/drafts/send': { id: 'm-9', threadId: 't1' },
+      '/drafts/r-1?': { id: 'r-1', message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } } },
+      '/drafts?': { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] },
+    })
+    const { signal } = new AbortController()
+    const email = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    await sendEmail(9, email, { signal })
+    await sendDraft(9, 'r-1', { signal })
+
+    expect(reserveGmailUnits.mock.calls.map(([, reservation]) => [reservation.units, reservation.signal])).toEqual([
+      [40, signal],
+      [100, signal],
+      [5, signal],
+      [20, signal],
+      [100, signal],
+    ])
+  })
+
   it('calls Gmail only once its mailbox has room for the request', async () => {
     let grant
     reserveGmailUnits.mockReturnValueOnce(new Promise(resolve => (grant = resolve)))
