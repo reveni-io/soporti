@@ -37,12 +37,14 @@ describe('trackGmailLabels', () => {
     const writes = []
     const answer = { added: ['Customs'], removed: [], threads: [{ threadId: 't1' }, { threadId: 't2', error: '404' }] }
 
-    const result = await trackGmailLabels(writes, ['t1', 't2'], async () => answer)
+    const change = { threadIds: ['t1', 't2'], add: ['Customs'], remove: ['Pending'] }
+
+    const result = await trackGmailLabels(writes, change, async () => answer)
 
     expect(result).toBe(answer)
     expect(writes).toEqual([
-      { action: 'label', threadId: 't1', ok: true },
-      { action: 'label', threadId: 't2', ok: false },
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs', '-Pending'] },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs', '-Pending'] },
     ])
   })
 
@@ -50,14 +52,14 @@ describe('trackGmailLabels', () => {
     const writes = []
 
     await expect(
-      trackGmailLabels(writes, ['t1', 't2'], async () => {
+      trackGmailLabels(writes, { threadIds: ['t1', 't2'], add: ['Custom'] }, async () => {
         throw new Error('No label named "Custom" in this Gmail.')
       })
     ).rejects.toThrow('No label named "Custom"')
 
     expect(writes).toEqual([
-      { action: 'label', threadId: 't1', ok: false },
-      { action: 'label', threadId: 't2', ok: false },
+      { action: 'label', threadId: 't1', ok: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Custom'] },
     ])
   })
 })
@@ -89,6 +91,19 @@ describe('unresolvedGmailWrites', () => {
     ]
 
     expect(unresolvedGmailWrites(writes)).toEqual([])
+  })
+
+  it('settles a failed label only with a later label on the thread that makes every change it asked for', () => {
+    const writes = [
+      { action: 'label', threadId: 't1', ok: false, changes: ['+Customs', '-Pending'] },
+      { action: 'label', threadId: 't1', ok: true, changes: ['-Pending'] },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs'] },
+      { action: 'label', threadId: 't2', ok: true, changes: ['+Customs', '-Pending'] },
+    ]
+
+    expect(unresolvedGmailWrites(writes)).toEqual([
+      { action: 'label', threadId: 't1', ok: false, changes: ['+Customs', '-Pending'] },
+    ])
   })
 
   it('keeps a failed send when only a draft or a send on another thread went through after it', () => {

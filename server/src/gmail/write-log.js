@@ -12,16 +12,22 @@ export async function trackGmailWrite(writes, { action, threadId }, write) {
   }
 }
 
-export async function trackGmailLabels(writes, threadIds, label) {
+function labelChanges({ add = [], remove = [] }) {
+  return [...add.map(name => `+${name}`), ...remove.map(name => `-${name}`)]
+}
+
+export async function trackGmailLabels(writes, { threadIds, add, remove }, label) {
+  const changes = labelChanges({ add, remove })
+
   try {
     const result = await label()
     for (const thread of result.threads) {
-      writes.push({ action: GMAIL_WRITE_LABEL, threadId: thread.threadId, ok: !thread.error })
+      writes.push({ action: GMAIL_WRITE_LABEL, threadId: thread.threadId, ok: !thread.error, changes })
     }
 
     return result
   } catch (err) {
-    for (const threadId of threadIds) writes.push({ action: GMAIL_WRITE_LABEL, threadId, ok: false })
+    for (const threadId of threadIds) writes.push({ action: GMAIL_WRITE_LABEL, threadId, ok: false, changes })
     throw err
   }
 }
@@ -30,8 +36,15 @@ export function recordUntriedGmailWrite(writes, action) {
   writes.push({ action, threadId: null, ok: false })
 }
 
+function coversChanges(later, failure) {
+  return (failure.changes ?? []).every(change => later.changes?.includes(change))
+}
+
 function settles(later, failure) {
-  return later.ok && later.action === failure.action && failure.threadId !== null && later.threadId === failure.threadId
+  const isSameTarget =
+    later.action === failure.action && failure.threadId !== null && later.threadId === failure.threadId
+
+  return later.ok && isSameTarget && coversChanges(later, failure)
 }
 
 export function unresolvedGmailWrites(writes) {

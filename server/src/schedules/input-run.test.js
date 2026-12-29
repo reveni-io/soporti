@@ -354,7 +354,7 @@ describe('runInputItems with gmail writes', () => {
     expect(outcome.summary).toBe('2 email threads · 1 done · 1 failed')
   })
 
-  it('keeps pending a thread whose draft send failed even when another draft send went through', async () => {
+  it('marks done the thread a draft went out on while a failed send that names no thread keeps the others pending', async () => {
     const writes = [
       { action: 'send', threadId: null, ok: false },
       { action: 'send', threadId: 't1', ok: true },

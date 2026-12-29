@@ -247,7 +247,9 @@ describe('collectInputItems', () => {
       { timezone: 'Europe/Madrid' }
     )
     expect(collected.items).toEqual([])
-    expect(ledger.retireItems).toHaveBeenLastCalledWith(4, ['gmail:t1:m-t1'])
+    expect(ledger.retireItems).toHaveBeenCalledTimes(2)
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, [])
+    expect(ledger.retireItems).toHaveBeenNthCalledWith(2, 4, ['gmail:t1:m-t1'])
   })
 
   it('takes an email labelled after the last run when it arrived up to six hours before it', async () => {

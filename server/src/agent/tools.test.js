@@ -2098,10 +2098,10 @@ describe('buildGmailLabelTools', () => {
     )
 
     expect(gmailWrites).toEqual([
-      { action: 'label', threadId: 't1', ok: true },
-      { action: 'label', threadId: 't2', ok: false },
-      { action: 'label', threadId: 't3', ok: false },
-      { action: 'label', threadId: 't4', ok: false },
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
+      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs'] },
+      { action: 'label', threadId: 't3', ok: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't4', ok: false, changes: ['+Custom'] },
     ])
   })
 
@@ -2307,7 +2307,7 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
 
     expect(gmailWrites).toEqual([
       { action: 'send', threadId: 't1', ok: true },
-      { action: 'label', threadId: 't1', ok: true },
+      { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
     ])
   })
 

@@ -1227,7 +1227,7 @@ Returns the labels added and removed and one entry per thread: its url when it w
       }),
       onInvalidInput: () => recordUntriedGmailWrite(gmailWrites, GMAIL_WRITE_LABEL),
       execute: async input => {
-        const result = await trackGmailLabels(gmailWrites, input.threadIds, () => gmail.labelThreads(userId, input))
+        const result = await trackGmailLabels(gmailWrites, input, () => gmail.labelThreads(userId, input))
         return JSON.stringify(result)
       },
     }),
