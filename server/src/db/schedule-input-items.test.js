@@ -8,6 +8,7 @@ vi.mock('drizzle-orm', async importOriginal => ({
   or: (...preds) => ({ op: 'or', preds }),
   eq: (col, val) => ({ op: 'eq', col, val }),
   lt: (col, val) => ({ op: 'lt', col, val }),
+  gt: (col, val) => ({ op: 'gt', col, val }),
   gte: (col, val) => ({ op: 'gte', col, val }),
   inArray: (col, val) => ({ op: 'inArray', col, val }),
 }))
@@ -126,7 +127,7 @@ describe('schedule input items', () => {
   it('skips the queries when there is nothing to look up or write', async () => {
     expect(await findSettledKeys(4, [])).toEqual(new Set())
     expect(await findGivenUpKeys(4, [])).toEqual(new Set())
-    await startItems(4, 'zendesk', [])
+    expect(await startItems(4, 'zendesk', [])).toEqual([])
     await deferItems(4, 'zendesk', [])
     await finishItems(4, [])
     await retireItems(4, [])
@@ -137,13 +138,27 @@ describe('schedule input items', () => {
   it('starts items as pending with a first attempt, and counts one more attempt when they come back', async () => {
     await startItems(4, 'zendesk', ITEMS)
 
-    expect(calls[0].op).toBe('insert')
-    expect(calls[0].steps.values).toEqual([
+    expect(calls[1].op).toBe('insert')
+    expect(calls[1].steps.values).toEqual([
       { scheduleId: 4, source: 'zendesk', itemKey: 'zendesk:101:9001', ref: '101', status: 'pending', attempts: 1 },
       { scheduleId: 4, source: 'zendesk', itemKey: 'zendesk:102:9002', ref: '102', status: 'pending', attempts: 1 },
     ])
-    expect(calls[0].steps.onConflictDoUpdate.target).toEqual([table.scheduleId, table.itemKey])
-    expect(calls[0].steps.onConflictDoUpdate.set).toHaveProperty('attempts')
+    expect(calls[1].steps.onConflictDoUpdate.target).toEqual([table.scheduleId, table.itemKey])
+    expect(calls[1].steps.onConflictDoUpdate.set).toHaveProperty('attempts')
+  })
+
+  it('returns the items an earlier run worked on, even when their attempt was given back', async () => {
+    queue = [[{ itemKey: 'zendesk:101:9001' }]]
+
+    expect(await startItems(4, 'zendesk', ITEMS)).toEqual(['zendesk:101:9001'])
+    expect(calls.map(call => call.op)).toEqual(['select', 'insert'])
+    expect(calls[0].steps.where.preds.at(-1)).toEqual({
+      op: 'or',
+      preds: [
+        { op: 'gt', col: table.attempts, val: 0 },
+        { op: 'gt', col: table.updatedAt, val: table.createdAt },
+      ],
+    })
   })
 
   it('defers items without spending an attempt and keeps the ones already recorded', async () => {

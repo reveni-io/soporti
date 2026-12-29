@@ -14,7 +14,7 @@ describe('BotsTile', () => {
     expect(screen.getByText('Edit')).toBeInTheDocument()
     expect(screen.getByText('Weekdays · 17:00')).toBeInTheDocument()
     expect(screen.getByText('2 urgent out of 14 new tickets')).toBeInTheDocument()
-    expect(screen.getByText('Skipped #4790, reported yesterday')).toBeInTheDocument()
+    expect(screen.getByText('Skipped #4790, as you asked')).toBeInTheDocument()
     expect(screen.getByText('@Payments')).toHaveClass('lp-bots-tile__mention')
     expect(screen.getByText('@Payments').parentElement).toHaveTextContent('Sent #4821 to @Payments')
   })

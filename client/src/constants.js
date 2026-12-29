@@ -62,6 +62,8 @@ export const SUBAGENT_NAME_RE = new RegExp(`^[a-z][a-z0-9_]{1,${SUBAGENT_NAME_MA
 export const MAX_SUBAGENT_DESCRIPTION_LENGTH = 1000
 export const SUBAGENT_TOOL_PREFIX = 'ask_'
 
+export const SCHEDULE_EVERY_15_MINUTES = 'every_15_minutes'
+export const SCHEDULE_EVERY_30_MINUTES = 'every_30_minutes'
 export const SCHEDULE_HOURLY = 'hourly'
 export const SCHEDULE_DAILY = 'daily'
 export const SCHEDULE_WEEKLY = 'weekly'
@@ -74,7 +76,15 @@ export const FLOW_TIME_DAY = 'day'
 export const FLOW_TIME_WEEK = 'week'
 export const FLOW_TIME_NONE = 'none'
 
+export const SCHEDULE_INTERVAL_MINUTES = {
+  [SCHEDULE_EVERY_15_MINUTES]: 15,
+  [SCHEDULE_EVERY_30_MINUTES]: 30,
+  [SCHEDULE_HOURLY]: 60,
+}
+
 export const SCHEDULE_FREQUENCY_OPTIONS = [
+  { value: SCHEDULE_EVERY_15_MINUTES, label: '15 min' },
+  { value: SCHEDULE_EVERY_30_MINUTES, label: '30 min' },
   { value: SCHEDULE_HOURLY, label: 'Hourly' },
   { value: SCHEDULE_DAILY, label: 'Daily' },
   { value: SCHEDULE_WEEKDAYS, label: 'Weekdays' },

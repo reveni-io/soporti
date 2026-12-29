@@ -769,6 +769,7 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        canWriteMemory: true,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -808,6 +809,7 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        canWriteMemory: true,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -847,6 +849,7 @@ describe('createAgent', () => {
         hubspot: null,
         botId: null,
         memoryBotId: null,
+        canWriteMemory: true,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -1504,15 +1507,6 @@ describe('createAgent for a bot', () => {
     expect(agent.instructions).toContain('You have no memories yet.')
     expect(agent.instructions).not.toContain('## Routines')
     expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: 4 })
-  })
-
-  it('lets a read-only run read the memory of the bot without the tools to change it', async () => {
-    const agent = await createAgent(['yolo'], 'support', { bot: BOT, userId: 7, unattended: true, readOnly: true })
-
-    expect(listBotMemories).toHaveBeenCalledWith({ botId: 4, userId: 7 })
-    expect(agent.instructions).toContain('## Your memory')
-    expect(agent.instructions).not.toContain('save_memory')
-    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: null })
   })
 
   it('has no memory when the bot has no id', async () => {

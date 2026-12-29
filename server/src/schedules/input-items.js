@@ -1,5 +1,7 @@
 import {
   SCHEDULE_DAILY,
+  SCHEDULE_EVERY_15_MINUTES,
+  SCHEDULE_EVERY_30_MINUTES,
   SCHEDULE_HOURLY,
   SCHEDULE_INPUT_GMAIL,
   SCHEDULE_INPUT_MAX_ITEMS,
@@ -27,12 +29,15 @@ import * as gmailInput from './gmail-input.js'
 import { givenUpNotice } from './input-links.js'
 import * as zendeskInput from './zendesk-input.js'
 
-const HOUR_MS = 60 * 60_000
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 const LEDGER_RETENTION_MS = 30 * DAY_MS
 const RECHECK_CONCURRENCY = 3
 const READ_CONCURRENCY = 3
 const FIRST_WINDOW_MS = {
+  [SCHEDULE_EVERY_15_MINUTES]: 15 * MINUTE_MS,
+  [SCHEDULE_EVERY_30_MINUTES]: 30 * MINUTE_MS,
   [SCHEDULE_HOURLY]: HOUR_MS,
   [SCHEDULE_DAILY]: DAY_MS,
   [SCHEDULE_WEEKDAYS]: DAY_MS,
@@ -40,7 +45,7 @@ const FIRST_WINDOW_MS = {
   [SCHEDULE_MONTHLY]: 31 * DAY_MS,
   [SCHEDULE_ONCE]: DAY_MS,
 }
-const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * 60_000, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
+const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * MINUTE_MS, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
 const INPUT_SOURCES = { [SCHEDULE_INPUT_ZENDESK]: zendeskInput, [SCHEDULE_INPUT_GMAIL]: gmailInput }
 
 export function inputWindowStart(schedule, now) {
@@ -180,6 +185,16 @@ async function recordProgress(schedule, { found, reads, now }) {
   await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
 
+async function startChosen(schedule, { chosen, overflow }) {
+  await deferItems(schedule.id, schedule.input.source, overflow)
+
+  return startItems(schedule.id, schedule.input.source, chosen)
+}
+
+function markRetry(item, retriedKeys) {
+  return retriedKeys.includes(item.key) ? { ...item, isRetry: true } : item
+}
+
 export async function collectInputItems(schedule, now = new Date()) {
   const { source: sourceId } = schedule.input
   const source = INPUT_SOURCES[sourceId]
@@ -193,11 +208,7 @@ export async function collectInputItems(schedule, now = new Date()) {
   const fresh = await pickFresh(schedule, [...rechecked.candidates, ...found.candidates])
   const chosen = fresh.slice(0, SCHEDULE_INPUT_MAX_ITEMS)
   const overflow = fresh.slice(SCHEDULE_INPUT_MAX_ITEMS)
-
-  if (keepsLedger) {
-    await deferItems(schedule.id, sourceId, overflow)
-    await startItems(schedule.id, sourceId, chosen)
-  }
+  const retriedKeys = keepsLedger ? await startChosen(schedule, { chosen, overflow }) : []
 
   const reads = await mapWithConcurrency(chosen, READ_CONCURRENCY, candidate => {
     return readCandidate(source, schedule, candidate)
@@ -215,7 +226,11 @@ export async function collectInputItems(schedule, now = new Date()) {
     keepsLedger,
   })
 
-  return { items: reads.filter(read => read.item).map(read => read.item), notices, failedReads }
+  return {
+    items: reads.filter(read => read.item).map(read => markRetry(read.item, retriedKeys)),
+    notices,
+    failedReads,
+  }
 }
 
 export function describeInputItem(schedule, item, budget) {

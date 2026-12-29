@@ -927,6 +927,16 @@ describe('buildAgentTools', () => {
     expect(names(buildAgentTools(null, {}, { memoryBotId: null }))).not.toContain('save_memory')
   })
 
+  it('leaves the memory tools out of a run that may only read the memory', () => {
+    const tools = buildAgentTools(
+      { unrestricted: false, repos: [], integrations: [] },
+      {},
+      { memoryBotId: 4, userId: 7, canWriteMemory: false }
+    )
+
+    expect(names(tools)).toEqual(TIME_TOOL_NAMES)
+  })
+
   it('keeps the memory tools out of the selectable tools, so a tool restriction never removes them', () => {
     const tools = restrictToolsByName(buildAgentTools(null, {}, { memoryBotId: 4 }), ['search_code'])
 

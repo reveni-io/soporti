@@ -55,15 +55,19 @@ function bindLaunches(schedule, bot, { conversationStore, launch }) {
 }
 
 function routineTask(schedule, bot, { conversationStore, customInstructions, launch }) {
+  const { userId, timezone } = schedule
+  const canWriteMemory = !schedule.input
+
   return {
     sources: [YOLO_SOURCE],
     profile: bot.profile,
-    userId: schedule.userId,
-    timezone: schedule.timezone,
+    userId,
+    timezone,
+    canWriteMemory,
     bot: { id: bot.id, name: bot.name, description: bot.description },
     customInstructions,
     question: schedule.question,
-    askBot: bindBotRequests(conversationStore, { userId: schedule.userId, timezone: schedule.timezone, from: bot }),
+    askBot: bindBotRequests(conversationStore, { userId, timezone, from: bot, canWriteMemory }),
     botRoutines: bindLaunches(schedule, bot, { conversationStore, launch }),
   }
 }

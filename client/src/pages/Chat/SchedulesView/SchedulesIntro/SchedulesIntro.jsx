@@ -39,8 +39,8 @@ function SchedulesExplainer({ onCreate, onPickExample }) {
       <Icon name="clock" size={INTRO_ICON_SIZE} className="schedules-intro__icon" />
       <h2 className="schedules-intro__title schedules-intro__title--large">Questions that ask themselves</h2>
       <p className="schedules-intro__text">
-        Save a question once and Soporti answers it on its own, every hour, day, week or month. Each answer arrives as a
-        conversation in your sidebar, so you can keep digging right there.
+        Save a question once and Soporti answers it on its own, from every 15 minutes to once a month. Each answer
+        arrives as a conversation in your sidebar, so you can keep digging right there.
       </p>
       <button type="button" className="btn btn--primary" onClick={onCreate}>
         <Icon name="plus" size={BUTTON_ICON_SIZE} />

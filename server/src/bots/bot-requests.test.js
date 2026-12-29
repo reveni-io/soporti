@@ -102,11 +102,15 @@ describe('askBot', () => {
     expect(options).toEqual({ conversationId: 'legal-conversation' })
   })
 
-  it('runs the bot without write tools or routine changes when the request comes from a flow', async () => {
-    await askBot({ ...REQUEST, readOnly: true }, makeStore())
+  it('runs the bot without write tools, memory writes or routine changes when the request comes from a flow', async () => {
+    await askBot({ ...REQUEST, readOnly: true, canWriteMemory: true }, makeStore())
 
     expect(runUnattended).toHaveBeenCalledTimes(1)
-    expect(runUnattended.mock.calls[0][0]).toMatchObject({ handlingRequest: null, readOnlyOutputType: 'text' })
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({
+      handlingRequest: null,
+      readOnlyOutputType: 'text',
+      canWriteMemory: false,
+    })
   })
 
   it('leaves the chat of the bot as it was when asked to keep no record', async () => {

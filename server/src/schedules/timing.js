@@ -1,4 +1,4 @@
-import { SCHEDULE_HOURLY, SCHEDULE_MONTHLY, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKLY } from '../constants.js'
+import { SCHEDULE_INTERVAL_MINUTES, SCHEDULE_MONTHLY, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKLY } from '../constants.js'
 
 const MINUTE_MAX = 59
 const HOUR_MAX = 23
@@ -30,7 +30,9 @@ export function parseScheduleTiming({ frequency, minute, hour, weekday, monthDay
   if (!isIntegerInRange(minute, 0, MINUTE_MAX)) {
     return { error: `Minute must be an integer between 0 and ${MINUTE_MAX}.` }
   }
-  if (frequency === SCHEDULE_HOURLY) return { value: { minute, hour: null, weekday: null, monthDay: null } }
+
+  const interval = SCHEDULE_INTERVAL_MINUTES[frequency]
+  if (interval) return { value: { minute: minute % interval, hour: null, weekday: null, monthDay: null } }
 
   if (!isIntegerInRange(hour, 0, HOUR_MAX)) {
     return { error: `Hour must be an integer between 0 and ${HOUR_MAX}.` }

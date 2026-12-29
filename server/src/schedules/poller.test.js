@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../db/schedules.js', () => ({ claimDueSchedules: vi.fn(), markScheduleRun: vi.fn() }))
+vi.mock('../db/schedules.js', () => ({
+  claimDueSchedules: vi.fn(),
+  markScheduleRun: vi.fn(),
+  markScheduleStarted: vi.fn(),
+}))
 vi.mock('./runner.js', () => ({ runSchedule: vi.fn() }))
 vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isConfigured: vi.fn() }))
 
-const { claimDueSchedules, markScheduleRun } = await import('../db/schedules.js')
+const { claimDueSchedules, markScheduleRun, markScheduleStarted } = await import('../db/schedules.js')
 const { runSchedule } = await import('./runner.js')
 const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { launchRoutine } = await import('./manual-run.js')
@@ -35,6 +39,7 @@ beforeEach(() => {
   isConfigured.mockResolvedValue(true)
   claimDueSchedules.mockResolvedValue([])
   markScheduleRun.mockResolvedValue(undefined)
+  markScheduleStarted.mockResolvedValue(undefined)
   runSchedule.mockResolvedValue({ conversationId: 'conv_1' })
   runBotRoutine.mockResolvedValue({ posted: true })
 })
@@ -77,12 +82,18 @@ describe('runPollOnce', () => {
     expect(isScheduleRunning(DAILY.id)).toBe(false)
   })
 
-  it('skips a claimed schedule that is still running from an earlier run', async () => {
+  it.each([
+    ['scheduled query', DAILY],
+    ['routine', ROUTINE],
+  ])('skips a claimed %s that is still running, without counting it as a start', async (_kind, running) => {
     let releaseEarlierRun
-    const earlierRun = trackScheduleRun(DAILY.id, () => new Promise(resolve => (releaseEarlierRun = resolve)))
-    claimDueSchedules.mockResolvedValue([DAILY, HOURLY])
+    const earlierRun = trackScheduleRun(running.id, () => new Promise(resolve => (releaseEarlierRun = resolve)))
+    claimDueSchedules.mockResolvedValue([running, HOURLY])
 
     expect(await runPollOnce(STORE)).toEqual({ ran: 1 })
+    expect(runBotRoutine).not.toHaveBeenCalled()
+    expect(markScheduleStarted).toHaveBeenCalledTimes(1)
+    expect(markScheduleStarted).toHaveBeenCalledWith(HOURLY.id)
     expect(runSchedule).toHaveBeenCalledTimes(1)
     expect(runSchedule).toHaveBeenCalledWith(HOURLY, STORE)
     expect(markScheduleRun).toHaveBeenCalledTimes(1)
@@ -90,6 +101,22 @@ describe('runPollOnce', () => {
 
     releaseEarlierRun()
     await earlierRun
+  })
+
+  it('counts as running from the moment it is picked, before its start is stored', async () => {
+    let storeStart
+    markScheduleStarted.mockReturnValue(new Promise(resolve => (storeStart = resolve)))
+    claimDueSchedules.mockResolvedValue([DAILY])
+
+    const poll = runPollOnce(STORE)
+    await vi.waitFor(() => expect(markScheduleStarted).toHaveBeenCalledWith(DAILY.id))
+
+    expect(isScheduleRunning(DAILY.id)).toBe(true)
+    expect(runSchedule).not.toHaveBeenCalled()
+
+    storeStart()
+    expect(await poll).toEqual({ ran: 1 })
+    expect(runSchedule).toHaveBeenCalledTimes(1)
   })
 
   it('runs the claimed schedules side by side instead of one after another', async () => {
@@ -178,6 +205,8 @@ describe('runPollOnce', () => {
     markScheduleRun.mockRejectedValue(new Error('db down'))
 
     expect(await runPollOnce(STORE)).toEqual({ ran: 0 })
+    expect(runSchedule).toHaveBeenCalledTimes(1)
+    expect(runSchedule).toHaveBeenCalledWith(DAILY, STORE)
   })
 })
 

@@ -28,9 +28,9 @@ export default function BotMemory({ bot, token, onLogout }) {
       <div className="bot-memory__scroll">
         <div className="bot-memory__body">
           <p className="bot-memory__text">
-            {bot.name} keeps these notes between its runs and its chat and reads them before it acts: what it already
-            reported or did, and what you asked it to keep in mind. Forget one it should not keep, or ask it in the chat
-            to remember or forget something.
+            {bot.name} keeps these notes between its runs and its chat and reads them before it acts: what you asked it
+            to keep in mind, exceptions that keep applying and warnings that are still open. Forget one it should not
+            keep, or ask it in the chat to remember or forget something.
           </p>
 
           {actionError && (
@@ -66,8 +66,8 @@ function MemoryList({ botName, memories, loading, error, isBusy, onForget, onFor
   if (memories.length === 0) {
     return (
       <p className="bot-memory__text">
-        Nothing saved yet. {botName} saves a memory when it reports or does something a later run should not repeat, or
-        when you ask it to remember something.
+        Nothing saved yet. {botName} saves a memory when you ask it to remember something, or when an exception or an
+        open warning matters to its later runs.
       </p>
     )
   }
