@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('gmail input', () => {
-  it('lists the window without my own emails and keeps the newest email of each thread, without reading them', async () => {
+  it('lists the window as a bulk read without my own emails and keeps the newest email of each thread, without reading them', async () => {
     listMessageRefs.mockResolvedValue({
       refs: [
         { id: 'm3', threadId: 't1' },
@@ -49,6 +49,7 @@ describe('gmail input', () => {
     expect(listMessageRefs).toHaveBeenCalledWith(7, {
       query: '(label:legal) after:1797321600 -from:me',
       cursor: null,
+      isBulk: true,
     })
     expect(getThread).not.toHaveBeenCalled()
   })
@@ -81,7 +82,7 @@ describe('gmail input', () => {
     expect(getThread).not.toHaveBeenCalled()
   })
 
-  it('reads a thread while its email is still the last one', async () => {
+  it('reads a thread as a bulk read while its email is still the last one', async () => {
     getThread.mockResolvedValue(thread('t1', ['m1', 'm3'], { subject: '' }))
 
     expect(await readItem(7, { key: 'gmail:t1:m3', ref: 't1' }, { timezone: 'Europe/Madrid' })).toEqual({
@@ -91,7 +92,8 @@ describe('gmail input', () => {
       url: 'https://mail.google.com/mail/#all/t1',
       data: expect.objectContaining({ threadId: 't1' }),
     })
-    expect(getThread).toHaveBeenCalledWith(7, 't1', { timeZone: 'Europe/Madrid' })
+    expect(getThread).toHaveBeenCalledTimes(1)
+    expect(getThread).toHaveBeenCalledWith(7, 't1', { timeZone: 'Europe/Madrid', isBulk: true })
   })
 
   it('reads nothing once somebody answered after the email', async () => {

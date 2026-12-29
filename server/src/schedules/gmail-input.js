@@ -19,7 +19,7 @@ async function newestMessagePerThread(userId, query) {
   let cursor = null
 
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const data = await listMessageRefs(userId, { query, cursor })
+    const data = await listMessageRefs(userId, { query, cursor, isBulk: true })
     for (const ref of data.refs) {
       if (!newest.has(ref.threadId)) newest.set(ref.threadId, ref.id)
     }
@@ -43,7 +43,7 @@ export function recheckCandidate(_userId, row) {
 }
 
 export async function readItem(userId, candidate, { timezone }) {
-  const thread = await getThread(userId, candidate.ref, { timeZone: timezone })
+  const thread = await getThread(userId, candidate.ref, { timeZone: timezone, isBulk: true })
   const message = thread.messages.at(-1)
   if (message?.id !== messageIdOf(candidate.key)) return null
 

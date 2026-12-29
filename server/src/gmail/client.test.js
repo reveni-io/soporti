@@ -11,6 +11,9 @@ vi.mock('../google-workspace/settings.js', () => ({
   isGmailConfigured,
 }))
 
+const reserveGmailUnits = vi.fn()
+vi.mock('./quota.js', () => ({ reserveGmailUnits }))
+
 vi.mock('../documents/isolated-parse.js', async importOriginal => ({
   ...(await importOriginal()),
   parseIsolated: vi.fn(),
@@ -79,6 +82,7 @@ function routeFetch(routes) {
 beforeEach(() => {
   vi.clearAllMocks()
   getGoogleAccessToken.mockResolvedValue('ya29.token')
+  reserveGmailUnits.mockResolvedValue()
   describeGoogleConnection.mockResolvedValue({ email: 'me@soporti.dev' })
   global.fetch = vi.fn()
 })
@@ -1061,6 +1065,93 @@ describe('labelThreads', () => {
       '"Customs" cannot be added and removed in the same call.'
     )
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('Gmail quota', () => {
+  const REPLY_THREAD = {
+    id: 't1',
+    messages: [{ id: 'm1', labelIds: ['INBOX'], payload: { headers: headers({ From: 'Ana <ana@acme.com>' }) } }],
+  }
+  const PDF = {
+    partId: '1',
+    mimeType: 'application/pdf',
+    filename: 'invoice.pdf',
+    body: { attachmentId: 'att-1', size: 2048 },
+  }
+
+  function reservations() {
+    return reserveGmailUnits.mock.calls.map(([userId, { units, isBulk }]) => ({ userId, units, isBulk }))
+  }
+
+  it('reserves what each read costs in the quota of its mailbox, as a bulk read when a routine collects its input', async () => {
+    routeFetch({
+      '/messages?': { messages: [{ id: 'm1', threadId: 't-m1' }] },
+      '/messages/m1/attachments/att-1': { size: 2048, data: encode('pdf-bytes') },
+      '/messages/m1?': { id: 'm1', threadId: 't1', payload: { mimeType: 'multipart/mixed', parts: [PDF] } },
+      '/threads/t1?': { id: 't1', messages: [threadMessage('m1', { body: 'Hello' })] },
+    })
+    parseIsolated.mockResolvedValue('Invoice 1042')
+
+    await searchMessages(7, { query: 'from:ana' })
+    await getThread(7, 't1')
+    await getAttachment(7, 'm1', '1')
+    await listMessageRefs(7, { query: 'label:legal', isBulk: true })
+    await getThread(7, 't1', { isBulk: true })
+
+    expect(reservations()).toEqual([
+      { userId: 7, units: 5, isBulk: false },
+      { userId: 7, units: 20, isBulk: false },
+      { userId: 7, units: 120, isBulk: false },
+      { userId: 7, units: 60, isBulk: false },
+      { userId: 7, units: 20, isBulk: false },
+      { userId: 7, units: 5, isBulk: true },
+      { userId: 7, units: 120, isBulk: true },
+    ])
+  })
+
+  it('reserves what replying, sending, drafting and labelling cost, as urgent calls', async () => {
+    routeFetch({
+      '/threads/t1/modify': { id: 't1' },
+      '/threads/t1?': REPLY_THREAD,
+      '/messages/send': { id: 'm-10', threadId: 't1' },
+      '/drafts/send': { id: 'm-9', threadId: 't1' },
+      '/drafts/r-1?': { id: 'r-1', message: { id: 'm-9', payload: { headers: headers({ To: 'ana@acme.com' }) } } },
+      '/drafts?': { drafts: [{ id: 'r-1', message: { id: 'm-9' } }] },
+      '/drafts': { id: 'r-2', message: { id: 'm-11', threadId: 't2' } },
+      '/labels': { labels: [{ id: 'Label_1', name: 'Customs', type: 'user' }] },
+    })
+    const email = { threadId: null, to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    await sendEmail(9, { ...email, threadId: 't1' })
+    await createDraft(9, { ...email, to: ['ana@acme.com'], subject: 'Order 1042' })
+    await sendDraft(9, 'r-1')
+    await labelThreads(9, { threadIds: ['t1'], add: ['Customs'], remove: [] })
+
+    expect(reservations()).toEqual([
+      { userId: 9, units: 40, isBulk: false },
+      { userId: 9, units: 100, isBulk: false },
+      { userId: 9, units: 10, isBulk: false },
+      { userId: 9, units: 5, isBulk: false },
+      { userId: 9, units: 20, isBulk: false },
+      { userId: 9, units: 100, isBulk: false },
+      { userId: 9, units: 1, isBulk: false },
+      { userId: 9, units: 10, isBulk: false },
+    ])
+  })
+
+  it('calls Gmail only once its mailbox has room for the request', async () => {
+    let grant
+    reserveGmailUnits.mockReturnValueOnce(new Promise(resolve => (grant = resolve)))
+    routeFetch({ '/threads/t1?': { id: 't1', messages: [] } })
+
+    const reading = getThread(7, 't1')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(global.fetch).not.toHaveBeenCalled()
+    grant()
+
+    await expect(reading).resolves.toEqual(expect.objectContaining({ threadId: 't1' }))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -72,12 +72,18 @@ async function send(url, token, { method, body, service }) {
   }
 }
 
+async function attempt(userId, url, options) {
+  await options.awaitTurn?.()
+
+  return send(url, await getGoogleAccessToken(userId), options)
+}
+
 async function sendAuthorized(userId, url, options) {
-  const result = await send(url, await getGoogleAccessToken(userId), options)
+  const result = await attempt(userId, url, options)
   if (result.status !== 401) return result
 
   invalidateGoogleAccessToken(userId)
-  return send(url, await getGoogleAccessToken(userId), options)
+  return attempt(userId, url, options)
 }
 
 function backoffDelayMs(retry) {
@@ -95,8 +101,8 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-export async function googleRequest(userId, url, { method = 'GET', body = null, service }) {
-  const options = { method, body, service }
+export async function googleRequest(userId, url, { method = 'GET', body = null, service, awaitTurn = null }) {
+  const options = { method, body, service, awaitTurn }
   let result = await sendAuthorized(userId, url, options)
   let waitedMs = 0
 
