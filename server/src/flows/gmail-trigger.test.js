@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../gmail/client.js', () => ({ getThread: vi.fn(), searchMessages: vi.fn() }))
 vi.mock('../schedules/gmail-input.js', () => ({ findCandidates: vi.fn() }))
@@ -59,6 +59,10 @@ describe('findEmailItems', () => {
   const SINCE = new Date('2026-12-21T09:00:00Z')
   const CANDIDATES = [{ key: 'gmail:t1:m2', ref: 't1' }]
 
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   it('runs once per thread or on each new email', async () => {
     findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
 
@@ -68,5 +72,19 @@ describe('findEmailItems', () => {
     expect(perThread).toEqual({ items: [{ key: 'thread:t1', ref: 't1' }], checkedUntil: null })
     expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1' }])
     expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
+  })
+
+  it('looks back six hours for emails that got their label late, never before the flow was turned on or changed', async () => {
+    findCandidates.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
+
+    await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })
+    await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-21T07:30:00Z') })
+    await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-21T09:02:00Z') })
+
+    expect(findCandidates.mock.calls.map(([, , window]) => window.since.toISOString())).toEqual([
+      '2026-12-21T03:00:00.000Z',
+      '2026-12-21T07:30:00.000Z',
+      '2026-12-21T09:00:00.000Z',
+    ])
   })
 })

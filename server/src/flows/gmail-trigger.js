@@ -2,6 +2,7 @@ import { getThread, searchMessages } from '../gmail/client.js'
 import { findCandidates } from '../schedules/gmail-input.js'
 
 const EACH_MESSAGE_MODE = 'message'
+const LOOK_BACK_MS = 6 * 60 * 60_000
 
 export async function readEmailTrigger(userId, threadId) {
   const thread = await getThread(userId, threadId)
@@ -30,8 +31,15 @@ function toItem(candidate, mode) {
   return { key, ref: candidate.ref }
 }
 
-export async function findEmailItems(userId, start, since) {
-  const { candidates } = await findCandidates(userId, { query: start.values.query }, { since })
+function windowStart(since, watchedSince) {
+  const lookedBack = Math.max(since.getTime() - LOOK_BACK_MS, watchedSince.getTime())
+
+  return new Date(Math.min(since.getTime(), lookedBack))
+}
+
+export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
+  const window = { since: windowStart(since, watchedSince) }
+  const { candidates } = await findCandidates(userId, { query: start.values.query }, window)
 
   return { items: candidates.map(candidate => toItem(candidate, start.values.mode)), checkedUntil: null }
 }

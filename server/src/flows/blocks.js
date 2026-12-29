@@ -264,6 +264,15 @@ const FLOW_BLOCKS = {
       text: { label: 'Email', parse: parseText(LONG_TEXT_MAX_LENGTH), required: true },
     },
   },
+  gmail_label: {
+    kind: 'do',
+    ports: ['out'],
+    startsWith: { type: 'gmail_emails', name: 'New emails' },
+    fields: {
+      label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      remove: { label: 'Take off', parse: parseText(LONG_TEXT_MAX_LENGTH) },
+    },
+  },
 }
 
 function isEmpty(value) {

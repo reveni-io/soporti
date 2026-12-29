@@ -5,7 +5,7 @@ vi.mock('../schedules/unattended-run.js', () => ({
   runUnattended: vi.fn(),
 }))
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
-vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), sendEmail: vi.fn() }))
+vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), labelThreads: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
 vi.mock('../shortcut/client.js', () => ({ addComment: vi.fn(), createStory: vi.fn(), getMyMember: vi.fn() }))
 vi.mock('../shortcut/settings.js', () => ({ areShortcutWritesEnabled: vi.fn() }))
@@ -16,7 +16,7 @@ vi.mock('@langchain/langgraph', () => ({ interrupt: vi.fn() }))
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { postMessage } = await import('../slack/client.js')
 const { postInternalNote } = await import('../zendesk/client.js')
-const { createDraft, sendEmail } = await import('../gmail/client.js')
+const { createDraft, labelThreads, sendEmail } = await import('../gmail/client.js')
 const { askBot } = await import('../bots/bot-requests.js')
 const { addComment, createStory, getMyMember } = await import('../shortcut/client.js')
 const { areShortcutWritesEnabled } = await import('../shortcut/settings.js')
@@ -197,6 +197,58 @@ describe('createExecutor', () => {
     expect(createDraft).toHaveBeenCalledWith(7, reply)
     expect(sendEmail).toHaveBeenCalledTimes(1)
     expect(sendEmail).toHaveBeenCalledWith(7, reply)
+  })
+
+  describe('Gmail label', () => {
+    const RUN_ON_EMAIL = { ...RUN, trigger: { id: 'thread1', from: 'Alex', body: 'Where is my refund?' } }
+    const OUTPUTS_ON_EMAIL = { ...OUTPUTS, triage: { label: ' Soporti/Cargos y cobros ' } }
+    const BLOCK = {
+      type: 'gmail_label',
+      values: {
+        label: '@triage.label',
+        remove: 'Soporti/Return issues\n\n soporti/cargos y cobros \nSoporti/Legal - Disputas',
+      },
+    }
+
+    it('puts the label on the email that started the flow and takes off the others, never the one it puts', async () => {
+      labelThreads.mockResolvedValue({
+        threads: [{ threadId: 'thread1', url: 'https://mail.google.com/mail/#all/thread1' }],
+      })
+
+      const result = await createExecutor(RUN_ON_EMAIL)(BLOCK, OUTPUTS_ON_EMAIL)
+
+      expect(result).toEqual({ values: { link: 'https://mail.google.com/mail/#all/thread1' }, port: 'out' })
+      expect(labelThreads).toHaveBeenCalledTimes(1)
+      expect(labelThreads).toHaveBeenCalledWith(7, {
+        threadIds: ['thread1'],
+        add: ['Soporti/Cargos y cobros'],
+        remove: ['Soporti/Return issues', 'Soporti/Legal - Disputas'],
+      })
+    })
+
+    it('says what it would change in a test, without touching Gmail', async () => {
+      const execute = createExecutor({ ...RUN_ON_EMAIL, isTest: true })
+
+      const both = await execute(BLOCK, OUTPUTS_ON_EMAIL)
+      const onlyPuts = await execute({ ...BLOCK, values: { label: 'Soporti/Return issues' } }, OUTPUTS_ON_EMAIL)
+
+      expect(both.values.text).toBe(
+        'Puts “Soporti/Cargos y cobros” and takes off “Soporti/Return issues”, “Soporti/Legal - Disputas”.'
+      )
+      expect(onlyPuts.values.text).toBe('Puts “Soporti/Return issues”.')
+      expect(labelThreads).not.toHaveBeenCalled()
+    })
+
+    it('fails with why when the label comes out empty or Gmail refuses the change', async () => {
+      labelThreads.mockResolvedValue({ threads: [{ threadId: 'thread1', error: 'Gmail said no.' }] })
+      const execute = createExecutor(RUN_ON_EMAIL)
+
+      await expect(execute(BLOCK, { ...OUTPUTS_ON_EMAIL, triage: { label: ' ' } })).rejects.toThrow(
+        'The label came out empty, so the email was left as it was.'
+      )
+      await expect(execute(BLOCK, OUTPUTS_ON_EMAIL)).rejects.toThrow('Gmail said no.')
+      expect(labelThreads).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('shows what it would send in a test, without sending it', async () => {

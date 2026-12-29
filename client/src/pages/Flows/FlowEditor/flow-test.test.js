@@ -32,6 +32,9 @@ describe('flow-test', () => {
     expect(describeTestStep({ blockId: 's', port: 'out', values: { text: 'Urgent' } }, { type: 'slack_message' })).toBe(
       'Not sent, this is a test.\n\nUrgent'
     )
+    expect(
+      describeTestStep({ blockId: 'l', port: 'out', values: { text: 'Puts “Duda”.' } }, { type: 'gmail_label' })
+    ).toBe('Not sent, this is a test.\n\nPuts “Duda”.')
     expect(describeTestStep(STEPS[3], { type: 'slack_message' })).toBe('Failed: Slack said no.')
     expect(describeTestStep({ blockId: 'w', port: 'out', values: {} }, { type: 'wait', values: { time: 'day' } })).toBe(
       'A test doesn’t wait. For real: 1 day.'

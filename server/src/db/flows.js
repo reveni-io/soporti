@@ -61,7 +61,13 @@ export async function deleteFlow(id, userId) {
 
 export async function listEnabledFlows() {
   return getDb()
-    .select({ id: flows.id, userId: flows.userId, graph: flows.graph, triggerCheckedAt: flows.triggerCheckedAt })
+    .select({
+      id: flows.id,
+      userId: flows.userId,
+      graph: flows.graph,
+      triggerCheckedAt: flows.triggerCheckedAt,
+      updatedAt: flows.updatedAt,
+    })
     .from(flows)
     .where(eq(flows.enabled, true))
     .orderBy(flows.id)

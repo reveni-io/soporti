@@ -4,7 +4,7 @@ import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
 import { askBot } from '../bots/bot-requests.js'
 import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
-import { createDraft, sendEmail } from '../gmail/client.js'
+import { createDraft, labelThreads, sendEmail } from '../gmail/client.js'
 import { addComment, createStory, getMyMember } from '../shortcut/client.js'
 import { areShortcutWritesEnabled } from '../shortcut/settings.js'
 import { postMessage } from '../slack/client.js'
@@ -88,6 +88,41 @@ async function postZendeskNote(block, run) {
   const note = await postInternalNote(run.userId, run.trigger.id, run.fill(block.values.text))
 
   return { values: { link: note.url }, port: 'out' }
+}
+
+function readLabelChange(block, run) {
+  const label = run.fill(block.values.label).trim()
+  const remove = run
+    .fill(block.values.remove ?? '')
+    .split('\n')
+    .map(name => name.trim())
+    .filter(name => name && normalize(name) !== normalize(label))
+
+  return { label, remove }
+}
+
+function describeLabelChange({ label, remove }) {
+  const takenOff = remove.map(name => `“${name}”`).join(', ')
+
+  return remove.length > 0 ? `Puts “${label}” and takes off ${takenOff}.` : `Puts “${label}”.`
+}
+
+async function labelEmail(block, run) {
+  const change = readLabelChange(block, run)
+
+  if (!change.label) throw new Error('The label came out empty, so the email was left as it was.')
+  if (run.isTest) return { values: { text: describeLabelChange(change) }, port: 'out' }
+
+  const { threads } = await labelThreads(run.userId, {
+    threadIds: [run.trigger.id],
+    add: [change.label],
+    remove: change.remove,
+  })
+  const [thread] = threads
+
+  if (thread.error) throw new Error(thread.error)
+
+  return { values: { link: thread.url }, port: 'out' }
 }
 
 async function replyByEmail(block, run) {
@@ -233,6 +268,7 @@ const EXECUTORS = {
   zendesk_note: unlessTesting(postZendeskNote),
   shortcut_story: unlessTesting(writeInShortcut),
   gmail_reply: unlessTesting(replyByEmail),
+  gmail_label: labelEmail,
 }
 
 export function setFlowConversationStore(store) {

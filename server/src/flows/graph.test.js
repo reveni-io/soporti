@@ -140,9 +140,13 @@ describe('findFlowProblem', () => {
 
   it('names a block that works on a start the flow does not have', () => {
     const reply = { id: 'r', type: 'gmail_reply', title: 'Answer', ref: 'reply', values: { how: 'draft', text: 'Hi' } }
+    const label = { id: 'l', type: 'gmail_label', title: 'Label it', ref: 'label', values: { label: 'Soporti/Duda' } }
 
     expect(findFlowProblem({ blocks: [TICKETS, reply], lines: [] })).toBe(
       '"Answer" works on what started the flow, so the flow has to start with New emails.'
+    )
+    expect(findFlowProblem({ blocks: [TICKETS, label], lines: [] })).toBe(
+      '"Label it" works on what started the flow, so the flow has to start with New emails.'
     )
   })
 

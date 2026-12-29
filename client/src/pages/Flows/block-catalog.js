@@ -128,6 +128,15 @@ export const BLOCK_TYPES = {
     ports: ['out'],
     ref: 'reply',
   },
+  gmail_label: {
+    kind: 'do',
+    name: 'Gmail label',
+    hint: 'Puts a label on the email that started the flow',
+    icon: 'gmail',
+    brand: true,
+    ports: ['out'],
+    ref: 'label',
+  },
 }
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }

@@ -119,9 +119,10 @@ describe('deleteFlow', () => {
 
 describe('listEnabledFlows', () => {
   it('returns the rows from the DB', async () => {
-    queue = [[{ id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null }]]
+    const row = { id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null, updatedAt: new Date('2026-12-20T18:00:00Z') }
+    queue = [[row]]
 
-    expect(await listEnabledFlows()).toEqual([{ id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null }])
+    expect(await listEnabledFlows()).toEqual([row])
   })
 })
 

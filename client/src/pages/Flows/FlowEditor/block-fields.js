@@ -65,6 +65,7 @@ const DATA_ABOUT = {
   zendesk_note: { link: 'the link to the note' },
   shortcut_story: { id: 'the story number', link: 'the link to the story' },
   gmail_reply: { link: 'the link to the email' },
+  gmail_label: { link: 'the link to the email' },
 }
 
 function pauseFields(textLabel, lateHelp) {
@@ -185,6 +186,20 @@ const BLOCK_FIELDS = {
     },
     { key: 'text', label: 'Email', kind: 'area' },
   ],
+  gmail_label: [
+    {
+      key: 'label',
+      label: 'Label',
+      kind: 'text',
+      help: 'A label your Gmail already has, or a field like @triage.label.',
+    },
+    {
+      key: 'remove',
+      label: 'Take off',
+      kind: 'area',
+      help: 'Labels to take off the email, one per line. The one it puts is never taken off.',
+    },
+  ],
 }
 
 const GIVES = {
@@ -202,6 +217,7 @@ const GIVES = {
   zendesk_note: () => ['link'],
   shortcut_story: () => ['id', 'link'],
   gmail_reply: () => ['link'],
+  gmail_label: () => ['link'],
 }
 
 function mainReference(block) {

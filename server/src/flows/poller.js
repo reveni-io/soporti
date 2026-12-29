@@ -29,7 +29,8 @@ async function pollFlow(flow) {
   const checkedAt = new Date()
   const start = flow.graph.blocks.find(isStart)
   const source = findTriggerSource(flow.graph)
-  const { items, checkedUntil } = await source.findItems(flow.userId, start, flow.triggerCheckedAt ?? checkedAt)
+  const since = flow.triggerCheckedAt ?? checkedAt
+  const { items, checkedUntil } = await source.findItems(flow.userId, start, since, { watchedSince: flow.updatedAt })
 
   for (const item of items) await runItem(flow, source, item)
 

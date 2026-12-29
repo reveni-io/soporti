@@ -22,6 +22,7 @@ const FLOW = {
   userId: 7,
   graph: { blocks: [START, { id: 'b', type: 'agent' }], lines: [] },
   triggerCheckedAt: CHECKED_AT,
+  updatedAt: new Date('2026-12-20T18:00:00Z'),
 }
 const findItems = vi.fn()
 const readItem = vi.fn()
@@ -56,7 +57,7 @@ describe('runFlowPollOnce', () => {
   it('runs the flow once on each new ticket and then moves on what it has checked', async () => {
     await runFlowPollOnce()
 
-    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT)
+    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.updatedAt })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
     expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
     expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
