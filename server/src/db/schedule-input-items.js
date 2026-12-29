@@ -102,6 +102,7 @@ export async function settleTemporaryFailures(scheduleId, keys, now = new Date()
   if (keys.length === 0) return
 
   const firstSeenSince = new Date(now.getTime() - RETRY_WINDOW_MS)
+
   await getDb()
     .update(scheduleInputItems)
     .set({ attempts: sql`greatest(${scheduleInputItems.attempts} - 1, 0)`, updatedAt: now })
