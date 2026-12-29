@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { asc } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 vi.mock('drizzle-orm', async importOriginal => ({
   ...(await importOriginal()),
@@ -178,7 +179,10 @@ describe('schedule input items', () => {
 
     expect(calls.map(call => call.op)).toEqual(['update', 'update'])
     expect(calls[0].steps.set).toEqual({ attempts: expect.anything(), updatedAt: now })
-    expect(calls[0].steps.set.attempts).not.toBe(3)
+    expect(new PgDialect().sqlToQuery(calls[0].steps.set.attempts)).toEqual({
+      sql: 'greatest("schedule_input_items"."attempts" - 1, 0)',
+      params: [],
+    })
     expect(calls[0].steps.where).toEqual({
       op: 'and',
       preds: [

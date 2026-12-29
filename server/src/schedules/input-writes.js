@@ -29,6 +29,10 @@ export function isTemporaryOnly(failures) {
   return failures.every(failure => failure.isTemporary)
 }
 
+function isRetryable({ item, failures }) {
+  return isTemporaryOnly(failures) && failures.every(failure => failure.threadId === item.ref)
+}
+
 export function pendingAfterWrites(items, writes) {
   const unresolved = unresolvedGmailWrites(writes)
   const pending = items
@@ -37,7 +41,7 @@ export function pendingAfterWrites(items, writes) {
 
   return {
     pending: pending.map(entry => entry.item),
-    retryable: pending.filter(entry => isTemporaryOnly(entry.failures)).map(entry => entry.item),
+    retryable: pending.filter(isRetryable).map(entry => entry.item),
     failures: unresolved.filter(failure => pending.some(entry => entry.failures.includes(failure))),
   }
 }

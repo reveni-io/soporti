@@ -88,6 +88,7 @@ describe('pendingAfterWrites', () => {
 
     expect(pendingAfterWrites(items, writes)).toEqual({
       pending: [email('t1')],
+      retryable: [],
       failures: [{ action: 'send', threadId: 't1', ok: false }],
     })
   })
@@ -118,6 +119,20 @@ describe('pendingAfterWrites with temporary failures', () => {
 
     expect(pending).toEqual([email('t1'), email('t2'), email('t3')])
     expect(retryable).toEqual([email('t1')])
+  })
+
+  it('spends the attempt of a thread kept pending only by a temporary failure that names no thread', () => {
+    const items = [email('t1'), email('t2')]
+    const writes = [
+      { action: 'send', threadId: null, ok: false, isTemporary: true },
+      { action: 'send', threadId: 't1', ok: true },
+    ]
+
+    expect(pendingAfterWrites(items, writes)).toEqual({
+      pending: [email('t2')],
+      retryable: [],
+      failures: [{ action: 'send', threadId: null, ok: false, isTemporary: true }],
+    })
   })
 })
 

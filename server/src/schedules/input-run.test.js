@@ -360,6 +360,7 @@ describe('runInputItems with gmail writes', () => {
 
     expect(finishItems).toHaveBeenCalledTimes(1)
     expect(finishItems).toHaveBeenCalledWith(4, ['gmail:t1:m-t1', 'gmail:t3:m-t3'])
+    expect(settleTemporaryFailures).toHaveBeenCalledTimes(1)
     expect(settleTemporaryFailures).toHaveBeenCalledWith(4, [])
     expect(outcome.summary).toBe('3 email threads · 2 done · 1 failed')
     expect(outcome.isNothingToDo).toBe(false)
