@@ -37,6 +37,23 @@ describe('AssistantMessage', () => {
     expect(screen.getByText('Three new tickets.')).toBeInTheDocument()
   })
 
+  it('names the bot that started a routine next to its title', () => {
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'routine', routineId: 9, title: 'Queue review', launchedBy: 'Legal' },
+            { type: 'text', content: 'Three new tickets.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.getByText('Routine · Queue review · started by Legal')).toBeInTheDocument()
+    expect(screen.getByText('Three new tickets.')).toBeInTheDocument()
+  })
+
   it('labels a routine that could not run', () => {
     render(
       <AssistantMessage

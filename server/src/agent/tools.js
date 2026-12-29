@@ -71,7 +71,7 @@ import { buildHubspotTools } from './hubspot-tools.js'
 import { AWS_TOOLS } from './aws-tools.js'
 import { buildWebTools } from './web-tools.js'
 import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
-import { buildAskBotTool } from './bot-request-tools.js'
+import { buildBotRequestTools } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
 
 const PATH_PREFIX_PARAMETER = z
@@ -2012,9 +2012,9 @@ export function buildAgentTools(policy, configured, context = {}) {
   const timeTools = buildTimeTools(context.timezone)
   const slackTools = context.slackConfigured ? [postSlackMessageTool] : []
   const routineTools = buildBotRoutineTools(context)
-  const askBotTools =
+  const botRequestTools =
     context.askBot && context.otherBots?.length > 0
-      ? [buildAskBotTool({ bots: context.otherBots, ask: context.askBot })]
+      ? buildBotRequestTools({ bots: context.otherBots, ask: context.askBot, routines: context.botRoutines })
       : []
   const memoryTools = context.memoryBotId
     ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
@@ -2026,7 +2026,7 @@ export function buildAgentTools(policy, configured, context = {}) {
     ...timeTools,
     ...slackTools,
     ...routineTools,
-    ...askBotTools,
+    ...botRequestTools,
     ...memoryTools,
     ...guardTools,
   ]

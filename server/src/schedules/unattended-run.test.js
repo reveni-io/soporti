@@ -51,6 +51,7 @@ describe('runUnattended', () => {
       channel: 'bots',
       askBot: null,
       handlingRequest: null,
+      botRoutines: null,
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -64,14 +65,19 @@ describe('runUnattended', () => {
     })
   })
 
-  it('hands the agent the way to ask other bots and the request it handles', async () => {
+  it('hands the agent the way to ask other bots, to run their routines and the request it handles', async () => {
     const askBot = vi.fn()
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
     const handlingRequest = { onRoutineChanged: vi.fn() }
 
-    await runUnattended({ ...TASK, askBot, handlingRequest }, { conversationId: 'bot-conversation' })
+    await runUnattended({ ...TASK, askBot, botRoutines, handlingRequest }, { conversationId: 'bot-conversation' })
 
     expect(createAgent).toHaveBeenCalledTimes(1)
-    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'tech', expect.objectContaining({ askBot, handlingRequest }))
+    expect(createAgent).toHaveBeenCalledWith(
+      ['yolo'],
+      'tech',
+      expect.objectContaining({ askBot, botRoutines, handlingRequest })
+    )
   })
 
   it('runs a copy of the agent without write tools or subagents when a structured output is asked for', async () => {

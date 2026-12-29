@@ -11,12 +11,14 @@ vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn() }))
 vi.mock('../schedules/input-run.js', () => ({ runInputItems: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 vi.mock('./bot-requests.js', () => ({ bindBotRequests: vi.fn() }))
+vi.mock('./routine-launches.js', () => ({ bindRoutineLaunches: vi.fn() }))
 
 const { getBot, incrementBotUnread } = await import('../db/bots.js')
 const { storeRoutineResult } = await import('../db/routines.js')
 const { loadCustomInstructions, runUnattended } = await import('../schedules/unattended-run.js')
 const { notifyUser } = await import('../push/notify.js')
 const { bindBotRequests } = await import('./bot-requests.js')
+const { bindRoutineLaunches } = await import('./routine-launches.js')
 const { collectInputItems } = await import('../schedules/input-items.js')
 const { runInputItems } = await import('../schedules/input-run.js')
 const { runBotRoutine } = await import('./routine-runner.js')
@@ -100,6 +102,46 @@ describe('runBotRoutine', () => {
     expect(bindBotRequests).toHaveBeenCalledTimes(1)
     expect(bindBotRequests).toHaveBeenCalledWith(store, { userId: 7, timezone: 'Europe/Madrid', from: BOT })
     expect(runUnattended.mock.calls[0][0].askBot).toBe(askBot)
+  })
+
+  it('lets the run start the routines of the other bots as its bot', async () => {
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
+    const launchRoutine = vi.fn()
+    bindRoutineLaunches.mockReturnValue(botRoutines)
+    const store = makeStore()
+
+    await runBotRoutine(ROUTINE, store, { launchRoutine })
+
+    expect(bindRoutineLaunches).toHaveBeenCalledTimes(1)
+    expect(bindRoutineLaunches).toHaveBeenCalledWith(launchRoutine, { conversationStore: store, userId: 7, from: BOT })
+    expect(runUnattended.mock.calls[0][0].botRoutines).toBe(botRoutines)
+  })
+
+  it('does not let a routine started by another bot start more routines, but it still sends requests', async () => {
+    const askBot = vi.fn()
+    bindBotRequests.mockReturnValue(askBot)
+
+    await runBotRoutine(ROUTINE, makeStore(), { launchedBy: 'Legal', launchRoutine: vi.fn() })
+
+    expect(bindRoutineLaunches).not.toHaveBeenCalled()
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({ askBot, botRoutines: null })
+  })
+
+  it('says in the chat which bot started the routine and tells the bot in its session', async () => {
+    const store = makeStore()
+
+    await runBotRoutine(ROUTINE, store, { launchedBy: 'Legal', launchRoutine: vi.fn() })
+
+    const [, { unpersistedItems, uiMessages }] = store.saveTurn.mock.calls[0]
+    expect(uiMessages[0].parts[0]).toEqual({
+      type: 'routine',
+      routineId: 9,
+      title: 'Ticket triage',
+      launchedBy: 'Legal',
+    })
+    expect(unpersistedItems[0].content).toBe(
+      '[Routine "Ticket triage" ran at Tuesday 2026-11-17 at 17:00 (Europe/Madrid), started by Legal. Its instruction: Review the new Zendesk tickets and tag the urgent ones.]'
+    )
   })
 
   it('hands the run its instruction, schedule and previous report', async () => {
@@ -247,6 +289,19 @@ describe('runBotRoutine', () => {
     expect(uiMessages[0].parts[1]).toEqual({ type: 'error', content: 'I could not run this routine.' })
   })
 
+  it('does not promise another try for a paused routine and says who started it', async () => {
+    const store = makeStore()
+    runUnattended.mockRejectedValue(new Error('model unavailable'))
+
+    await expect(runBotRoutine({ ...ROUTINE, paused: true }, store, { launchedBy: 'Soporti' })).rejects.toThrow()
+
+    const [, { uiMessages }] = store.saveTurn.mock.calls[0]
+    expect(uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage', launchedBy: 'Soporti' },
+      { type: 'error', content: 'I could not run this routine.' },
+    ])
+  })
+
   it('still notifies the owner and rethrows the run failure when the chat cannot be told', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const store = makeStore()
@@ -331,6 +386,16 @@ describe('runBotRoutine with an input', () => {
       url: '/bots/4',
       tag: 'bot-4',
     })
+  })
+
+  it('never lets a run that works through items start routines, while it still sends requests', async () => {
+    const askBot = vi.fn()
+    bindBotRequests.mockReturnValue(askBot)
+
+    await runBotRoutine(INPUT_ROUTINE, makeStore(), { launchRoutine: vi.fn() })
+
+    expect(bindRoutineLaunches).not.toHaveBeenCalled()
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({ askBot, botRoutines: null })
   })
 
   it('stays silent when no item needed anything', async () => {

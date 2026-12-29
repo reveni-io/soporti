@@ -10,6 +10,8 @@ import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { getBot, listBots } from '../db/bots.js'
 import { bindBotRequests } from '../bots/bot-requests.js'
+import { bindRoutineLaunches } from '../bots/routine-launches.js'
+import { launchRoutine } from '../schedules/manual-run.js'
 import { withConversationLock } from '../sessions/conversation-lock.js'
 import { isTurnStopped, releaseTurn, stopTurn, trackTurn, turnStopSignal } from '../sessions/turn-stops.js'
 import { isConfigured } from '../llm/model.js'
@@ -556,6 +558,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       voice: request.voice,
       askBot: bindBotRequests(conversationStore, { userId, timezone: request.timezone, from: bot }),
       stopSignal: turnStopSignal(turnKey),
+      botRoutines: bindRoutineLaunches(launchRoutine, { conversationStore, userId, from: bot }),
     })
     const agentStart = Date.now()
 
