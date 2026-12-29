@@ -25,7 +25,7 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
   return (
     <div className="message message--assistant">
       <div className="message__bubble message__bubble--assistant">
-        {routine && <RoutineLabel title={routine.title} />}
+        {routine && <RoutineLabel title={routine.title} launchedBy={routine.launchedBy} />}
         {request && <BotRequest fromName={request.fromName} text={request.message} />}
 
         {groups.map((part, index) => (
@@ -104,13 +104,19 @@ function MessagePart({ part, isStreaming, isActive, token, onOpenArtifact, onLog
   return null
 }
 
-function RoutineLabel({ title }) {
+function RoutineLabel({ title, launchedBy }) {
   return (
     <p className="message__routine">
       <Icon name="clock" size={ROUTINE_ICON_SIZE} />
-      <span>Routine · {title}</span>
+      <span>{describeRoutine(title, launchedBy)}</span>
     </p>
   )
+}
+
+function describeRoutine(title, launchedBy) {
+  if (!launchedBy) return `Routine · ${title}`
+
+  return `Routine · ${title} · started by ${launchedBy}`
 }
 
 function BotRequest({ fromName, text }) {

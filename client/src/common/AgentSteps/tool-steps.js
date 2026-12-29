@@ -123,6 +123,8 @@ const TOOL_LABELS = {
   post_slack_message: 'Posting to Slack',
   render_artifact: 'Writing artifact',
   ask_bot: 'Asking another bot',
+  list_bot_routines: "Listing another bot's routines",
+  run_bot_routine: "Starting another bot's routine",
 }
 
 const FALLBACK_LABEL = 'Working'

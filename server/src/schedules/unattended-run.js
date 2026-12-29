@@ -70,7 +70,7 @@ function asReadOnly(agent, outputType) {
 
 export async function runUnattended(task, { session = undefined, conversationId = null, guardCases = null } = {}) {
   const { sources, profile, userId, timezone, bot, customInstructions, input, question, readOnlyOutputType } = task
-  const { askBot = null, handlingRequest = null } = task
+  const { askBot = null, handlingRequest = null, botRoutines = null } = task
   const nestedToolCalls = []
   const nestedUsage = []
 
@@ -86,6 +86,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     channel: LLM_CHANNEL_BOTS,
     askBot,
     handlingRequest,
+    botRoutines,
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
 

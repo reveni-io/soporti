@@ -113,6 +113,7 @@ export async function createAgent(
     channel = null,
     voice = false,
     askBot = null,
+    botRoutines = null,
     handlingRequest = null,
     requestText = null,
     stopSignal = null,
@@ -223,6 +224,7 @@ export async function createAgent(
     onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
     otherBots,
     askBot,
+    botRoutines,
     profile,
     guards,
     guardCases,
@@ -270,7 +272,9 @@ export async function createAgent(
     }),
   ]
   if (botPrompt) parts.push(botPrompt)
-  if (askBot && otherBots.length > 0) parts.push(buildBotDirectoryPrompt(otherBots))
+  if (askBot && otherBots.length > 0) {
+    parts.push(buildBotDirectoryPrompt(otherBots, { canRunRoutines: Boolean(botRoutines) }))
+  }
   const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
   parts.push(profileInstructions, `## Current context\n\n${datePrompt}\n\n${sourceInstructions}`)
   if (catalogPrompt && hasRepoTools) parts.push(catalogPrompt)

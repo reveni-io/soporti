@@ -760,6 +760,7 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -797,6 +798,7 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -834,6 +836,7 @@ describe('createAgent', () => {
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
+        botRoutines: null,
         profile: 'support',
         guards: [],
         guardCases: null,
@@ -1513,6 +1516,34 @@ describe('createAgent for a bot', () => {
       askBot,
       otherBots: [expect.objectContaining({ id: 5, name: 'Legal' })],
     })
+  })
+
+  it('hands the tools the way to run the routines of the other bots and tells the model when to use it', async () => {
+    const botRoutines = { list: vi.fn(), launch: vi.fn() }
+    listBots.mockResolvedValue([
+      { ...BOT, profile: 'tech' },
+      { id: 5, name: 'Legal', description: 'Answer the disputes.', profile: 'support' },
+    ])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn(), botRoutines })
+
+    expect(buildAgentTools.mock.calls[0][2].botRoutines).toBe(botRoutines)
+    expect(agent.instructions).toContain('You can also start one of their routines with run_bot_routine.')
+    expect(agent.instructions).toContain('- **Running a routine is not a request.**')
+    expect(agent.instructions).toContain(
+      '- **Send at most 5 requests and routine runs between them in one turn or run.**'
+    )
+  })
+
+  it('leaves the routines of the other bots out of the prompt when it cannot run them', async () => {
+    listBots.mockResolvedValue([{ id: 5, name: 'Legal', description: 'Answer the disputes.', profile: 'support' }])
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, askBot: vi.fn() })
+
+    expect(buildAgentTools.mock.calls[0][2].botRoutines).toBeNull()
+    expect(agent.instructions).toContain("## The user's bots")
+    expect(agent.instructions).not.toContain('run_bot_routine')
+    expect(agent.instructions).toContain('- **Send at most 5 requests in one turn or run.**')
   })
 
   it('lists every bot of the user in a chat that is not a bot', async () => {

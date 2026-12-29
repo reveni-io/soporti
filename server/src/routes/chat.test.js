@@ -56,6 +56,10 @@ vi.mock('../bots/bot-requests.js', () => ({
   bindBotRequests: vi.fn(() => async () => ({ answer: 'done' })),
 }))
 
+vi.mock('../bots/routine-launches.js', () => ({ bindRoutineLaunches: vi.fn() }))
+
+vi.mock('../schedules/manual-run.js', () => ({ launchRoutine: vi.fn() }))
+
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 
 import { run } from '@openai/agents'
@@ -66,6 +70,8 @@ import { recordAgentRun } from '../db/agent-runs.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { getBot, listBots } from '../db/bots.js'
 import { bindBotRequests } from '../bots/bot-requests.js'
+import { bindRoutineLaunches } from '../bots/routine-launches.js'
+import { launchRoutine } from '../schedules/manual-run.js'
 import { withConversationLock } from '../sessions/conversation-lock.js'
 import { notifyUser } from '../push/notify.js'
 import { _countTrackedTurnsForTests } from '../sessions/turn-stops.js'
@@ -91,6 +97,7 @@ function createStreamMock(events, { history, lastResponseId, usage } = {}) {
   }
 }
 
+const ROUTINE_LAUNCHES = { list: vi.fn(), launch: vi.fn() }
 const TEST_CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 const TEST_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 
@@ -131,6 +138,7 @@ describe('POST /api/chat', () => {
     conversationStore.saveTurn.mockResolvedValue(undefined)
     conversationStore.getInvokedSkillIds.mockResolvedValue([])
     conversationStore.countTurns.mockResolvedValue(2)
+    bindRoutineLaunches.mockReturnValue(ROUTINE_LAUNCHES)
   })
 
   it('returns 400 for missing message', async () => {
@@ -277,6 +285,7 @@ describe('POST /api/chat', () => {
       voice: false,
       askBot: expect.any(Function),
       stopSignal: null,
+      botRoutines: ROUTINE_LAUNCHES,
     })
   })
 
@@ -422,6 +431,7 @@ describe('POST /api/chat', () => {
       voice: false,
       askBot: expect.any(Function),
       stopSignal: null,
+      botRoutines: ROUTINE_LAUNCHES,
     })
   })
 
@@ -458,6 +468,7 @@ describe('POST /api/chat', () => {
       voice: false,
       askBot: expect.any(Function),
       stopSignal: null,
+      botRoutines: ROUTINE_LAUNCHES,
     })
   })
 
@@ -731,6 +742,7 @@ describe('POST /api/chat', () => {
       voice: false,
       askBot: expect.any(Function),
       stopSignal: null,
+      botRoutines: ROUTINE_LAUNCHES,
     })
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
@@ -829,6 +841,7 @@ describe('POST /api/chat', () => {
       voice: false,
       askBot: expect.any(Function),
       stopSignal: null,
+      botRoutines: ROUTINE_LAUNCHES,
     })
   })
 
@@ -1415,6 +1428,14 @@ describe('POST /api/chat', () => {
       })
     })
 
+    it('lets the bot run the routines of the other bots as itself', async () => {
+      await request(app).post('/').send({ message: 'run the disputes routine of Legal', botId: 4 })
+
+      expect(bindRoutineLaunches).toHaveBeenCalledTimes(1)
+      expect(bindRoutineLaunches).toHaveBeenCalledWith(launchRoutine, { conversationStore, userId: 1, from: BOT })
+      expect(createAgent.mock.calls[0][2].botRoutines).toBe(ROUTINE_LAUNCHES)
+    })
+
     it('never treats the bot of the chat as mentioned', async () => {
       listBots.mockResolvedValue([BOT, { id: 5, name: 'Legal', description: 'Disputes.', profile: 'support' }])
 
@@ -1442,6 +1463,14 @@ describe('POST /api/chat', () => {
 
       expect(bindBotRequests).toHaveBeenCalledTimes(1)
       expect(bindBotRequests).toHaveBeenCalledWith(conversationStore, { userId: 1, timezone: null, from: null })
+    })
+
+    it('lets the normal chat run the routines of the bots as Soporti', async () => {
+      await request(app).post('/').send({ message: 'tell @Legal to run its disputes routine' })
+
+      expect(bindRoutineLaunches).toHaveBeenCalledTimes(1)
+      expect(bindRoutineLaunches).toHaveBeenCalledWith(launchRoutine, { conversationStore, userId: 1, from: null })
+      expect(createAgent.mock.calls[0][2].botRoutines).toBe(ROUTINE_LAUNCHES)
     })
 
     it('tells the agent which bots the message mentions and keeps them in the user message', async () => {

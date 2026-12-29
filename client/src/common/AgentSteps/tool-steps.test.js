@@ -44,6 +44,15 @@ describe('describeToolCall', () => {
     )
   })
 
+  it('labels listing and starting the routines of another bot', () => {
+    expect(describeToolCall({ tool: 'list_bot_routines', input: { botId: 4 } }).label).toBe(
+      "Listing another bot's routines"
+    )
+    expect(describeToolCall({ tool: 'run_bot_routine', input: { botId: 4, routineId: 9 } }).label).toBe(
+      "Starting another bot's routine"
+    )
+  })
+
   it('labels the AWS tools', () => {
     expect(describeToolCall({ tool: 'aws_list_alarms', input: {} }).label).toBe('Checking AWS alarms')
     expect(describeToolCall({ tool: 'aws_get_ecs_service', input: { service: 'api' } }).label).toBe(

@@ -1,4 +1,4 @@
-import { DEFAULT_TIMEZONE, ROUTINE_RESULT_MAX_LENGTH } from '../constants.js'
+import { DEFAULT_TIMEZONE, ROUTINE_RESULT_MAX_LENGTH, SOPORTI_NAME } from '../constants.js'
 import { YOLO_SOURCE } from '../agent/sources.js'
 import { buildBotRequestTurn } from '../agent/system-prompt.js'
 import { getBot, incrementBotUnread } from '../db/bots.js'
@@ -7,7 +7,6 @@ import { loadCustomInstructions, runUnattended } from '../schedules/unattended-r
 import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
 import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
-const SOPORTI_NAME = 'Soporti'
 const FAILURE_CONTENT = 'I could not handle this request.'
 
 const ROUTINE_FIELDS = [

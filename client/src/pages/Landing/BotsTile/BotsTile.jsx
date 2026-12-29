@@ -37,8 +37,9 @@ const REPORT = {
 }
 const HANDOFF = {
   request: 'Why do refunds fail since 15:10? See #4821',
-  answer: 'The 15:10 deploy broke the refund retries. Rolled back, and the 3 refunds went out again.',
+  answer: 'The 15:10 deploy broke the refund retries. Rolled back.',
 }
+const LAUNCHED = { title: 'Refund retries', report: 'Retried the 3 failed refunds, all went out.' }
 
 const LIST_AVATAR_SIZE = 30
 const ICON_SIZE = 12
@@ -149,6 +150,13 @@ function HandoffFeed() {
         </span>
         <span className="lp-bots-tile__quote">{HANDOFF.request}</span>
         <span>{HANDOFF.answer}</span>
+      </div>
+      <div className="lp-bots-tile__card lp-bots-tile__handoff">
+        <span className="lp-bots-tile__request-from">
+          <Icon name="clock" size={ICON_SIZE} />
+          Routine · {LAUNCHED.title} · started by {TRIAGE.name}
+        </span>
+        <span>{LAUNCHED.report}</span>
       </div>
     </div>
   )
