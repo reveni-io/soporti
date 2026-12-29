@@ -32,6 +32,7 @@ const {
   labelThreads,
   threadLink,
   archiveThreads,
+  restoreThreads,
   isConfigured,
   UNTRUSTED_EMAIL_NOTICE,
   UNTRUSTED_ATTACHMENT_NOTICE,
@@ -1108,6 +1109,7 @@ describe('archiveThreads', () => {
   function routeModify(failedThreads = {}) {
     global.fetch.mockImplementation(async url => {
       const threadId = decodeURIComponent(url.slice(`${BASE_URL}/threads/`.length).replace('/modify', ''))
+
       if (failedThreads[threadId]) return jsonResponse({ error: { message: 'Not Found' } }, failedThreads[threadId])
 
       return jsonResponse({ id: threadId })
@@ -1145,9 +1147,13 @@ describe('archiveThreads', () => {
     await archiveThreads(7, { threadIds: ['t1'], archive: false, markRead: true })
     await archiveThreads(7, { threadIds: ['t2'], archive: true, markRead: true })
 
-    expect(modifyCalls().map(call => call.body)).toEqual([
-      { addLabelIds: [], removeLabelIds: ['UNREAD'] },
-      { addLabelIds: [], removeLabelIds: ['INBOX', 'UNREAD'] },
+    expect(modifyCalls()).toEqual([
+      { url: `${BASE_URL}/threads/t1/modify`, method: 'POST', body: { addLabelIds: [], removeLabelIds: ['UNREAD'] } },
+      {
+        url: `${BASE_URL}/threads/t2/modify`,
+        method: 'POST',
+        body: { addLabelIds: [], removeLabelIds: ['INBOX', 'UNREAD'] },
+      },
     ])
   })
 
@@ -1179,6 +1185,25 @@ describe('archiveThreads', () => {
       'Set archive, markRead or both to true: with both false there is nothing to change, so nothing was changed.'
     )
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('puts a conversation back in the inbox, and unread when asked, without touching anything else', async () => {
+    routeModify()
+
+    const result = await restoreThreads(7, { threadIds: ['t1'], archive: true, markRead: false })
+    await restoreThreads(7, { threadIds: ['t2'], archive: true, markRead: true })
+
+    expect(modifyCalls()).toEqual([
+      { url: `${BASE_URL}/threads/t1/modify`, method: 'POST', body: { addLabelIds: ['INBOX'], removeLabelIds: [] } },
+      {
+        url: `${BASE_URL}/threads/t2/modify`,
+        method: 'POST',
+        body: { addLabelIds: ['INBOX', 'UNREAD'], removeLabelIds: [] },
+      },
+    ])
+    expect(result).toEqual({
+      threads: [{ threadId: 't1', url: 'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/t1' }],
+    })
   })
 })
 

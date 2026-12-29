@@ -662,13 +662,22 @@ function archiveLabelIds({ archive, markRead }) {
   return [archive && INBOX_LABEL, markRead && UNREAD_LABEL].filter(Boolean)
 }
 
-export async function archiveThreads(userId, { threadIds, archive, markRead }) {
-  const removeLabelIds = archiveLabelIds({ archive, markRead })
-  if (removeLabelIds.length === 0) throw new Error(NOTHING_TO_ARCHIVE_ERROR)
-
+async function modifyInbox(userId, threadIds, { addLabelIds, removeLabelIds }) {
   const email = await resolveAccountEmail(userId)
 
-  return { threads: await modifyThreads(userId, threadIds, { addLabelIds: [], removeLabelIds, email }) }
+  return { threads: await modifyThreads(userId, threadIds, { addLabelIds, removeLabelIds, email }) }
+}
+
+export async function archiveThreads(userId, { threadIds, archive, markRead }) {
+  const removeLabelIds = archiveLabelIds({ archive, markRead })
+
+  if (removeLabelIds.length === 0) throw new Error(NOTHING_TO_ARCHIVE_ERROR)
+
+  return modifyInbox(userId, threadIds, { addLabelIds: [], removeLabelIds })
+}
+
+export function restoreThreads(userId, { threadIds, archive, markRead }) {
+  return modifyInbox(userId, threadIds, { addLabelIds: archiveLabelIds({ archive, markRead }), removeLabelIds: [] })
 }
 
 export async function isConfigured(userId) {

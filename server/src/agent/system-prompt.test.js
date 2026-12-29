@@ -295,6 +295,7 @@ describe('buildBasePrompt', () => {
     )
     expect(prompt).toContain('archive it or mark it as read only once the reply was sent')
     expect(prompt).toContain('the tool refuses that conversation and leaves it as it was, in the inbox and unread')
+    expect(prompt).toContain('if you archived it first and the send then fails, it is put back in the inbox')
     expect(prompt).toContain('list every one that failed or was refused')
     expect(prompt).toContain('You cannot delete email or move it to Trash or Spam.')
     expect(prompt).not.toContain('You cannot archive email or mark it as read either.')

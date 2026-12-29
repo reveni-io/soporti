@@ -7,6 +7,7 @@ import {
   trackGmailWrite,
   unresolvedGmailWrites,
   waitForGmailWrites,
+  archivedWithUnsentReply,
 } from './write-log.js'
 
 describe('trackGmailWrite', () => {
@@ -270,6 +271,20 @@ describe('waitForGmailWrites', () => {
     await expect(sent).resolves.toEqual({ sent: true })
   })
 
+  it('waits for a label or archive call still running too', async () => {
+    const writes = []
+    let finish
+    trackGmailLabels(writes, { threadIds: ['t1'], remove: ['archive'], action: 'archive' }, () => {
+      return new Promise(resolve => (finish = resolve))
+    })
+
+    const waiting = waitForGmailWrites(writes)
+    finish({ threads: [{ threadId: 't1' }] })
+    await waiting
+
+    expect(writes).toEqual([{ action: 'archive', threadId: 't1', ok: true, changes: ['-archive'] }])
+  })
+
   it('returns right away when no write is running', async () => {
     const writes = [{ action: 'send', threadId: 't1', ok: false }]
 
@@ -277,5 +292,36 @@ describe('waitForGmailWrites', () => {
     await waitForGmailWrites([])
 
     expect(writes).toEqual([{ action: 'send', threadId: 't1', ok: false }])
+  })
+})
+
+describe('archivedWithUnsentReply', () => {
+  it('lists what each archived conversation still lacks once a send to it failed', () => {
+    const writes = [
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
+      { action: 'archive', threadId: 't2', ok: true, changes: ['-markRead'] },
+      { action: 'archive', threadId: 't3', ok: false, changes: ['-archive'] },
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't2', ok: false },
+      { action: 'send', threadId: 't3', ok: false },
+    ]
+
+    expect(archivedWithUnsentReply(writes)).toEqual([
+      { threadId: 't1', flags: ['archive', 'markRead'] },
+      { threadId: 't2', flags: ['markRead'] },
+    ])
+  })
+
+  it('leaves out what was already put back and conversations whose reply went out', () => {
+    const writes = [
+      { action: 'archive', threadId: 't1', ok: true, changes: ['-archive', '-markRead'] },
+      { action: 'archive', threadId: 't1', ok: true, changes: ['+archive', '+markRead'] },
+      { action: 'send', threadId: 't2', ok: true },
+      { action: 'archive', threadId: 't2', ok: true, changes: ['-archive'] },
+      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: null, ok: false },
+    ]
+
+    expect(archivedWithUnsentReply(writes)).toEqual([])
   })
 })

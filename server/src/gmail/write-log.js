@@ -1,4 +1,4 @@
-import { GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
+import { GMAIL_WRITE_ARCHIVE, GMAIL_WRITE_LABEL, GMAIL_WRITE_SEND } from '../constants.js'
 
 const IN_FLIGHT = new WeakMap()
 
@@ -25,8 +25,7 @@ async function logGmailWrite(writes, { action, threadId }, write) {
   }
 }
 
-export function trackGmailWrite(writes, target, write) {
-  const running = logGmailWrite(writes, target, write)
+function holdInFlight(writes, running) {
   const inFlight = inFlightOf(writes)
   const settle = () => inFlight.delete(running)
 
@@ -34,6 +33,10 @@ export function trackGmailWrite(writes, target, write) {
   running.then(settle, settle)
 
   return running
+}
+
+export function trackGmailWrite(writes, target, write) {
+  return holdInFlight(writes, logGmailWrite(writes, target, write))
 }
 
 export async function waitForGmailWrites(writes) {
@@ -50,7 +53,7 @@ function labelOutcome(thread, { action, changes }) {
   return { action, threadId: thread.threadId, ok: true, changes }
 }
 
-export async function trackGmailLabels(writes, { threadIds, add, remove, action = GMAIL_WRITE_LABEL }, label) {
+async function logGmailLabels(writes, { threadIds, add, remove, action = GMAIL_WRITE_LABEL }, label) {
   const changes = labelChanges({ add, remove })
 
   try {
@@ -63,6 +66,10 @@ export async function trackGmailLabels(writes, { threadIds, add, remove, action 
     writes.push(...threadIds.map(threadId => ({ ...failedWrite(action, threadId, err), changes })))
     throw err
   }
+}
+
+export function trackGmailLabels(writes, target, label) {
+  return holdInFlight(writes, logGmailLabels(writes, target, label))
 }
 
 export function recordUntriedGmailWrite(writes, action) {
@@ -99,4 +106,32 @@ export function threadsWithUnsentReply(writes, threadIds) {
   const failedSends = unresolvedGmailWrites(writes).filter(failure => failure.action === GMAIL_WRITE_SEND)
 
   return threadIds.filter(threadId => failedSends.some(failure => holdsBackThread(writes, failure, threadId)))
+}
+
+function isArchived(write) {
+  return write.ok && write.action === GMAIL_WRITE_ARCHIVE
+}
+
+function removedFlags(writes, threadId) {
+  const removed = new Set()
+  const changes = writes
+    .filter(write => isArchived(write) && write.threadId === threadId)
+    .flatMap(write => write.changes)
+
+  for (const change of changes) {
+    const flag = change.slice(1)
+
+    if (change.startsWith('-')) removed.add(flag)
+    if (change.startsWith('+')) removed.delete(flag)
+  }
+
+  return [...removed]
+}
+
+export function archivedWithUnsentReply(writes) {
+  const archived = [...new Set(writes.filter(isArchived).map(write => write.threadId))]
+
+  return threadsWithUnsentReply(writes, archived)
+    .map(threadId => ({ threadId, flags: removedFlags(writes, threadId) }))
+    .filter(restore => restore.flags.length > 0)
 }
