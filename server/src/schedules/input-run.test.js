@@ -139,7 +139,7 @@ describe('runInputItems', () => {
     expect(outcome.summary).toBe('2 tickets · 2 failed')
     expect(outcome.report).toContain('Could not finish: The model is overloaded')
     expect(outcome.report).toContain(
-      '_Given up after 3 tries or 24 hours of failures, and not tried again: [#102 · Refund urgent](https://acme.zendesk.com/agent/tickets/102)._'
+      '_Given up after 3 tries, and not tried again: [#102 · Refund urgent](https://acme.zendesk.com/agent/tickets/102)._'
     )
   })
 
@@ -155,7 +155,7 @@ describe('runInputItems', () => {
     expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9'])
     expect(
       outcome.report.endsWith(
-        '_A notice._\n\n_Given up after 3 tries or 24 hours of failures, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+        '_A notice._\n\n_Given up after 3 tries, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
       )
     ).toBe(true)
   })
@@ -262,7 +262,7 @@ describe('runInputItems', () => {
     expect(findGivenUpKeys).toHaveBeenCalledTimes(1)
     expect(findGivenUpKeys).toHaveBeenCalledWith(4, ['zendesk:101:9', 'zendesk:102:9'])
     expect(outcome.report).not.toContain('tried again in the next run')
-    expect(outcome.report).toContain('_Given up after 3 tries or 24 hours of failures, and not tried again: ')
+    expect(outcome.report).toContain('_Given up after 3 tries, and not tried again: ')
   })
 
   it('counts an item whose run hit its turn limit as failed, so it is tried again', async () => {
@@ -300,7 +300,7 @@ describe('runInputItems', () => {
     expect(outcome.isNothingToDo).toBe(false)
     expect(outcome.report).toContain('Could not finish: The model is overloaded')
     expect(outcome.report).toContain(
-      '_Given up after 3 tries or 24 hours of failures, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
+      '_Given up after 3 tries, and not tried again: [#101 · Refund urgent](https://acme.zendesk.com/agent/tickets/101)._'
     )
   })
 })

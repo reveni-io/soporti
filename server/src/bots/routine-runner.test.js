@@ -358,6 +358,7 @@ describe('runBotRoutine with an input', () => {
     expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: false })
 
     expect(collectInputItems).toHaveBeenCalledWith(INPUT_ROUTINE)
+    expect(hasInputToReport).toHaveBeenCalledTimes(1)
     expect(hasInputToReport).toHaveBeenCalledWith(empty)
     expect(loadCustomInstructions).not.toHaveBeenCalled()
     expect(runUnattended).not.toHaveBeenCalled()
@@ -381,12 +382,14 @@ describe('runBotRoutine with an input', () => {
 
     expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: true })
 
+    expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, unread, expect.any(Function))
     expect(runUnattended).not.toHaveBeenCalled()
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1]).toEqual({
       type: 'text',
       content: '**1 email thread · could not be read**',
     })
+    expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Ticket triager',
       body: '1 email thread · could not be read',

@@ -1255,6 +1255,7 @@ describe('threadLink', () => {
     expect(await threadLink(7, 'thread-1')).toBe(
       'https://mail.google.com/mail/u/?authuser=me%40soporti.dev#all/thread-1'
     )
+    expect(describeGoogleConnection).toHaveBeenCalledTimes(1)
     expect(describeGoogleConnection).toHaveBeenCalledWith(7)
   })
 

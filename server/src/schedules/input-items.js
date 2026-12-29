@@ -105,15 +105,24 @@ function buildNotices(found, { overflow, failedReads, givenUp, source, keepsLedg
   const retried = failedReads - givenUp.length
   if (overflow > 0) notices.push(overflowNotice(overflow, { source, keepsLedger }))
   if (retried > 0) notices.push(failedReadsNotice(retried, { source, keepsLedger }))
-  if (givenUp.length > 0) notices.push(givenUpNotice(givenUp))
+  if (givenUp.length > 0) notices.push(givenUpNotice(givenUp, source))
 
   return notices
+}
+
+async function linkRef(source, schedule, ref) {
+  try {
+    return await source.linkRef(schedule.userId, ref)
+  } catch (err) {
+    console.error(`[schedules] Failed to link ${ref} of schedule ${schedule.id}:`, err.message)
+    return null
+  }
 }
 
 async function linkCandidate(source, schedule, candidate) {
   const { one } = SCHEDULE_INPUT_NOUNS[schedule.input.source]
 
-  return { label: `${one} ${candidate.ref}`, url: await source.linkRef(schedule.userId, candidate.ref) }
+  return { label: `${one} ${candidate.ref}`, url: await linkRef(source, schedule, candidate.ref) }
 }
 
 async function findGivenUpReads(source, schedule, { chosen, failedKeys }) {

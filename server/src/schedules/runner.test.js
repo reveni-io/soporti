@@ -416,6 +416,7 @@ describe('runSchedule with an input', () => {
 
     expect(result).toEqual({ conversationId: null })
     expect(collectInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE)
+    expect(hasInputToReport).toHaveBeenCalledTimes(1)
     expect(hasInputToReport).toHaveBeenCalledWith(empty)
     expect(store.createScheduled).not.toHaveBeenCalled()
     expect(run).not.toHaveBeenCalled()
@@ -435,6 +436,7 @@ describe('runSchedule with an input', () => {
     const result = await runSchedule(INPUT_SCHEDULE, store)
 
     expect(result).toEqual({ conversationId: CONVERSATION_ID })
+    expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(INPUT_SCHEDULE, unread, expect.any(Function))
     expect(run).not.toHaveBeenCalled()
     expect(store.saveTurn.mock.calls[0][1].uiMessages[1].parts[0]).toEqual({

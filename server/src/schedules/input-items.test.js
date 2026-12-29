@@ -254,8 +254,20 @@ describe('collectInputItems', () => {
 
     const collected = await collectInputItems(SCHEDULE, NOW)
 
+    expect(collected.notices).toEqual(['Given up after 3 tries, and not tried again: ticket 101.'])
+  })
+
+  it('still lists a given-up email when its link cannot be looked up', async () => {
+    const schedule = { ...SCHEDULE, input: GMAIL_SETTINGS }
+    gmailInput.findCandidates.mockResolvedValue(found([email('t1', NOW)]))
+    gmailInput.readItem.mockRejectedValue(new Error('Gmail found nothing with that id.'))
+    ledger.findGivenUpKeys.mockResolvedValue(new Set(['gmail:t1:m-t1']))
+    gmailInput.linkRef.mockRejectedValue(new Error('database unavailable'))
+
+    const collected = await collectInputItems(schedule, NOW)
+
     expect(collected.notices).toEqual([
-      'Given up after 3 tries or 24 hours of failures, and not tried again: ticket 101.',
+      'Given up after 3 tries or 24 hours of failures, and not tried again: email thread t1.',
     ])
   })
 

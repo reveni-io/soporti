@@ -513,6 +513,7 @@ describe('isConfigured', () => {
 describe('ticketLink', () => {
   it('links a ticket in the agent view of the connected account', async () => {
     expect(await ticketLink(7, '101')).toBe('https://acme.zendesk.com/agent/tickets/101')
+    expect(getZendeskConnection).toHaveBeenCalledTimes(1)
     expect(getZendeskConnection).toHaveBeenCalledWith(7)
   })
 

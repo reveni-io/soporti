@@ -64,8 +64,8 @@ async function givenUpAmong(schedule, items) {
   return items.filter(item => givenUpKeys.has(item.key))
 }
 
-function withGivenUp(notices, givenUp) {
-  return givenUp.length > 0 ? [...notices, givenUpNotice(givenUp)] : notices
+function withGivenUp(notices, { givenUp, source }) {
+  return givenUp.length > 0 ? [...notices, givenUpNotice(givenUp, source)] : notices
 }
 
 function gmailWritesOf(schedule, gmailWrites) {
@@ -157,7 +157,10 @@ async function reportEach(schedule, { items, notices }, options) {
   const summary = summarizeEach(results, options.nouns)
 
   return {
-    report: buildEachReport(results, { summary, notices: withGivenUp(notices, givenUp) }),
+    report: buildEachReport(results, {
+      summary,
+      notices: withGivenUp(notices, { givenUp, source: schedule.input.source }),
+    }),
     summary,
     isNothingToDo: results.every(result => result.isNothingToDo),
   }
@@ -234,7 +237,7 @@ async function reportBatch(schedule, { items, notices }, options) {
     return failedBatchOutcome(schedule, items, { err, nouns: options.nouns })
   })
   const handled = `Handled together: ${items.map(linkTo).join(', ')}.`
-  const lines = noticeLines(withGivenUp(notices, givenUp))
+  const lines = noticeLines(withGivenUp(notices, { givenUp, source: schedule.input.source }))
   return {
     report: [`**${countLabel(items.length, options.nouns)}**`, ...body, handled, ...lines].join('\n\n'),
     summary,
