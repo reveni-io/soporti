@@ -257,10 +257,10 @@ export default function schedulesRoute(conversationStore) {
     try {
       const schedule = await getSchedule(req.scheduleId, req.user.id)
       if (!schedule) return res.status(404).json({ error: SCHEDULE_NOT_FOUND })
+      if (!(await isConfigured())) return res.status(422).json({ error: LLM_NOT_CONFIGURED_ERROR })
       if (isScheduleRunning(schedule.id)) {
         return res.status(409).json({ error: 'This scheduled query is already running.' })
       }
-      if (!(await isConfigured())) return res.status(422).json({ error: LLM_NOT_CONFIGURED_ERROR })
 
       startManualRun(schedule, conversationStore)
       res.status(202).json({ running: true })

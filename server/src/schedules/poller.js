@@ -1,5 +1,5 @@
 import { SCHEDULE_ERROR_MAX_LENGTH, SCHEDULE_STATUS_ERROR, SCHEDULE_STATUS_OK } from '../constants.js'
-import { claimDueSchedules, markScheduleRun } from '../db/schedules.js'
+import { claimDueSchedules, markScheduleRun, markScheduleStarted } from '../db/schedules.js'
 import { isConfigured } from '../llm/model.js'
 import { computeNextRun } from './next-run.js'
 import { runSchedule } from './runner.js'
@@ -17,6 +17,8 @@ function log(icon, ...args) {
 let intervalHandle = null
 
 async function runDueSchedule(schedule, conversationStore) {
+  await markScheduleStarted(schedule.id)
+
   if (schedule.botId) {
     const { posted } = await runBotRoutine(schedule, conversationStore)
     log(

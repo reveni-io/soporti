@@ -256,10 +256,10 @@ export default function botsRoute(conversationStore) {
     try {
       const routine = await getRunnableRoutine(req.routineId, botScope(req))
       if (!routine) return res.status(404).json({ error: ROUTINE_NOT_FOUND })
-      if (isScheduleRunning(routine.id)) return res.status(409).json({ error: 'This routine is already running.' })
       if (!(await isChannelConfigured(LLM_CHANNEL_BOTS))) {
         return res.status(422).json({ error: LLM_NOT_CONFIGURED_ERROR })
       }
+      if (isScheduleRunning(routine.id)) return res.status(409).json({ error: 'This routine is already running.' })
 
       startManualRun(routine, conversationStore)
       res.status(202).json({ running: true })

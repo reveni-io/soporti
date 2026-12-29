@@ -550,6 +550,22 @@ describe('bots routes', () => {
       expect(startManualRun).not.toHaveBeenCalled()
     })
 
+    it('answers 409 when another run starts while the provider is being checked', async () => {
+      let release
+      let running
+      isChannelConfigured.mockImplementation(async () => {
+        running = trackScheduleRun(9, () => new Promise(resolve => (release = resolve)))
+        return true
+      })
+
+      const res = await request(app).post('/4/routines/9/run')
+      release()
+      await running
+
+      expect(res.status).toBe(409)
+      expect(startManualRun).not.toHaveBeenCalled()
+    })
+
     it('answers 409 while the routine is already running', async () => {
       let release
       const running = trackScheduleRun(9, () => new Promise(resolve => (release = resolve)))
