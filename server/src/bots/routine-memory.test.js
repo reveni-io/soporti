@@ -89,6 +89,20 @@ describe('the memory of a bot in its routine runs', () => {
     expect(instructions).not.toContain('forget_memory')
   })
 
+  it.each(['each', 'all'])('is backed by a retry warning on the item a %s run was started for before', async mode => {
+    const retried = { key: 'item:2', ref: '2', label: 'Lost parcel', url: 'https://example.com/2', isRetry: true }
+    const { items } = await collectInputItems()
+    collectInputItems.mockResolvedValue({ items: [...items, retried], notices: [] })
+    describeInputItem.mockImplementation(async (_schedule, item) => `content of ${item.ref}`)
+
+    await runAndReadAgent({ ...ROUTINE, input: { source: 'gmail', mode } })
+
+    const texts = run.mock.calls.map(([, input]) => input[0].content[1].text).join('\n')
+    expect(texts.match(/This is a retry/g)).toHaveLength(1)
+    expect(texts.indexOf('content of 1')).toBeLessThan(texts.indexOf('This is a retry'))
+    expect(texts.indexOf('This is a retry')).toBeLessThan(texts.indexOf('content of 2'))
+  })
+
   it('can be read and written by a run without an input', async () => {
     const { instructions, memoryTools } = await runAndReadAgent(ROUTINE)
 

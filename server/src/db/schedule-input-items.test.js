@@ -29,6 +29,7 @@ function makeChain(op) {
     onConflictDoUpdate: record('onConflictDoUpdate'),
     orderBy: record('orderBy'),
     limit: record('limit'),
+    returning: record('returning'),
     onConflictDoNothing: () => {
       call.steps.onConflictDoNothing = true
       return chain
@@ -109,7 +110,7 @@ describe('schedule input items', () => {
 
   it('skips the queries when there is nothing to look up or write', async () => {
     expect(await findSettledKeys(4, [])).toEqual(new Set())
-    await startItems(4, 'zendesk', [])
+    expect(await startItems(4, 'zendesk', [])).toEqual([])
     await deferItems(4, 'zendesk', [])
     await finishItems(4, [])
     await retireItems(4, [])
@@ -127,6 +128,17 @@ describe('schedule input items', () => {
     ])
     expect(calls[0].steps.onConflictDoUpdate.target).toEqual([table.scheduleId, table.itemKey])
     expect(calls[0].steps.onConflictDoUpdate.set).toHaveProperty('attempts')
+  })
+
+  it('returns the keys of the items an earlier run already started', async () => {
+    queue = [
+      [
+        { itemKey: 'zendesk:101:9001', attempts: 2 },
+        { itemKey: 'zendesk:102:9002', attempts: 1 },
+      ],
+    ]
+
+    expect(await startItems(4, 'zendesk', ITEMS)).toEqual(['zendesk:101:9001'])
   })
 
   it('defers items without spending an attempt and keeps the ones already recorded', async () => {

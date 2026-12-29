@@ -59,15 +59,18 @@ export async function findSettledKeys(scheduleId, keys) {
 }
 
 export async function startItems(scheduleId, source, items) {
-  if (items.length === 0) return
+  if (items.length === 0) return []
 
-  await getDb()
+  const rows = await getDb()
     .insert(scheduleInputItems)
     .values(toRows(scheduleId, source, items, 1))
     .onConflictDoUpdate({
       target: [scheduleInputItems.scheduleId, scheduleInputItems.itemKey],
       set: { attempts: sql`${scheduleInputItems.attempts} + 1`, updatedAt: new Date() },
     })
+    .returning({ itemKey: scheduleInputItems.itemKey, attempts: scheduleInputItems.attempts })
+
+  return rows.filter(row => row.attempts > 1).map(row => row.itemKey)
 }
 
 export async function deferItems(scheduleId, source, items) {

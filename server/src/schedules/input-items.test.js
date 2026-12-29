@@ -69,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   ledger.listRetryItems.mockResolvedValue([])
+  ledger.startItems.mockResolvedValue([])
   ledger.findSettledKeys.mockResolvedValue(new Set())
   zendeskInput.findCandidates.mockResolvedValue(found([]))
   zendeskInput.readItem.mockImplementation(async (_, picked) => item(picked.ref, picked.key.split(':').at(-1)))
@@ -149,6 +150,15 @@ describe('collectInputItems', () => {
     expect(ledger.listRetryItems).toHaveBeenCalledWith(4, 'zendesk')
     expect(collected.items).toEqual([item(101, 1)])
     expect(ledger.retireItems).toHaveBeenNthCalledWith(1, 4, ['zendesk:102:2', 'zendesk:103:3'])
+  })
+
+  it('marks only the items an earlier run already started as a retry', async () => {
+    zendeskInput.findCandidates.mockResolvedValue(found([candidate(101, 1), candidate(102, 2)]))
+    ledger.startItems.mockResolvedValue(['zendesk:101:1'])
+
+    const collected = await collectInputItems(SCHEDULE, NOW)
+
+    expect(collected.items).toEqual([{ ...item(101, 1), isRetry: true }, item(102, 2)])
   })
 
   it('keeps a pending item it cannot recheck, spending one of its attempts so it stops after three', async () => {

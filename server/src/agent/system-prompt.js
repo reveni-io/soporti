@@ -984,11 +984,19 @@ ${instruction}
 - When the instruction does not apply to ${subject} or there is nothing to do, answer exactly ${NOTHING_TO_REPORT} and nothing else.`
 }
 
+function describeInputContent(item, one) {
+  if (!item.isRetry) return item.content
+
+  return `**This is a retry.** An earlier run started on this ${one} and did not finish, so part of the work may already be done. Before you send, post or write anything for it, look where it would show, such as the sent emails, the channel or the record, and do only what is missing.\n\n${item.content}`
+}
+
 export function buildInputItemsPrompt({ source, items }) {
   const { one, many } = SCHEDULE_INPUT_NOUNS[source]
-  if (items.length === 1) return `### The ${one}\n\n${items[0].content}`
+  if (items.length === 1) return `### The ${one}\n\n${describeInputContent(items[0], one)}`
 
-  const sections = items.map((item, index) => `#### ${index + 1}. ${item.label}\n\n${item.content}`)
+  const sections = items.map((item, index) => {
+    return `#### ${index + 1}. ${item.label}\n\n${describeInputContent(item, one)}`
+  })
   return `### The ${items.length} ${many}\n\n${sections.join('\n\n')}`
 }
 
