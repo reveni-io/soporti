@@ -101,12 +101,13 @@ function replyContextQuery() {
 
 const REPLY_CONTEXT_QUERY = replyContextQuery()
 
-function gmailRequest(userId, path, { units, isBulk = false, method = 'GET', body = null }) {
+function gmailRequest(userId, path, { units, isBulk = false, method = 'GET', body = null, signal = null }) {
   return googleRequest(userId, `${BASE_URL}${path}`, {
     method,
     body,
     service: SERVICE,
-    awaitTurn: () => reserveGmailUnits(userId, { units, isBulk }),
+    signal,
+    awaitTurn: () => reserveGmailUnits(userId, { units, isBulk, signal }),
   })
 }
 
@@ -410,9 +411,10 @@ function replyRecipients(message, { email, replyAll }) {
   return { to, cc: replyAll ? withoutAddresses(others, [...to, email ?? '']) : [] }
 }
 
-async function loadReplyContext(userId, threadId, { email, replyAll }) {
+async function loadReplyContext(userId, threadId, { email, replyAll, signal }) {
   const thread = await gmailRequest(userId, `/threads/${encodeURIComponent(threadId)}?${REPLY_CONTEXT_QUERY}`, {
     units: QUOTA_UNITS.threadsGetMetadata,
+    signal,
   })
   const sent = (thread.messages || []).filter(message => !(message.labelIds || []).includes(DRAFT_LABEL))
   const last = sent.at(-1)
@@ -448,12 +450,13 @@ function assertRecipients({ to, cc, bcc }) {
   if (invalid) throw new Error(`"${invalid}" is not an email address.`)
 }
 
-async function composeEmail(userId, { threadId = null, to = null, cc = null, bcc = null, subject, body, replyAll }) {
+async function composeEmail(userId, input, { signal = null } = {}) {
+  const { threadId = null, to = null, cc = null, bcc = null, subject, body, replyAll } = input
   assertRequestedRecipients([...(to ?? []), ...(cc ?? []), ...(bcc ?? [])])
 
   const email = await resolveAccountEmail(userId)
   const context = threadId
-    ? await loadReplyContext(userId, threadId, { email, replyAll })
+    ? await loadReplyContext(userId, threadId, { email, replyAll, signal })
     : newEmailContext({ subject })
   const recipients = { to: to ?? context.to, cc: cc ?? context.cc, bcc: bcc ?? [] }
   assertRecipients(recipients)
@@ -492,12 +495,13 @@ export async function createDraft(userId, input) {
   }
 }
 
-export async function sendEmail(userId, input) {
-  const { email, recipients, subject, payload } = await composeEmail(userId, input)
+export async function sendEmail(userId, input, { signal = null } = {}) {
+  const { email, recipients, subject, payload } = await composeEmail(userId, input, { signal })
   const message = await gmailRequest(userId, '/messages/send', {
     units: QUOTA_UNITS.messagesSend,
     method: 'POST',
     body: payload,
+    signal,
   })
 
   return {
@@ -510,22 +514,23 @@ export async function sendEmail(userId, input) {
   }
 }
 
-async function findDraftId(userId, id, { pageToken = null, page = 1 } = {}) {
+async function findDraftId(userId, id, { pageToken = null, page = 1, signal = null } = {}) {
   const params = new URLSearchParams({ maxResults: String(DRAFTS_PER_PAGE), fields: DRAFT_LIST_FIELDS })
   if (pageToken) params.set('pageToken', pageToken)
 
   const { drafts = [], nextPageToken } = await gmailRequest(userId, `/drafts?${params}`, {
     units: QUOTA_UNITS.draftsList,
+    signal,
   })
   const match = drafts.find(draft => draft.id === id || draft.message?.id === id)
   if (match) return match.id
   if (!nextPageToken || page >= MAX_DRAFT_PAGES) return null
 
-  return findDraftId(userId, id, { pageToken: nextPageToken, page: page + 1 })
+  return findDraftId(userId, id, { pageToken: nextPageToken, page: page + 1, signal })
 }
 
-async function loadDraft(userId, id) {
-  const draftId = await findDraftId(userId, id)
+async function loadDraft(userId, id, { signal }) {
+  const draftId = await findDraftId(userId, id, { signal })
   if (!draftId) {
     throw new Error(
       `No draft with id "${id}" in this Gmail: it may have been sent or deleted already. Pass the draftId that create_gmail_draft returned, or the id of a message labeled DRAFT found with search_gmail_messages and in:drafts.`
@@ -534,6 +539,7 @@ async function loadDraft(userId, id) {
 
   const draft = await gmailRequest(userId, `/drafts/${encodeURIComponent(draftId)}?${DRAFT_METADATA_QUERY}`, {
     units: QUOTA_UNITS.draftsGetMetadata,
+    signal,
   })
   const headers = readHeaders(draft.message?.payload?.headers)
 
@@ -546,8 +552,8 @@ async function loadDraft(userId, id) {
   }
 }
 
-export async function sendDraft(userId, id) {
-  const [draft, email] = await Promise.all([loadDraft(userId, id), resolveAccountEmail(userId)])
+export async function sendDraft(userId, id, { signal = null } = {}) {
+  const [draft, email] = await Promise.all([loadDraft(userId, id, { signal }), resolveAccountEmail(userId)])
   if (draft.to.length === 0 && draft.cc.length === 0 && draft.bcc.length === 0) {
     throw new Error(`Draft "${id}" has no recipient, so it was not sent. Add one in Gmail, or write a new email.`)
   }
@@ -556,6 +562,7 @@ export async function sendDraft(userId, id) {
     units: QUOTA_UNITS.draftsSend,
     method: 'POST',
     body: { id: draft.draftId },
+    signal,
   })
 
   return {

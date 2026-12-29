@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const QUOTA_UNITS_PER_MINUTE = 6_000
 const BULK_QUOTA_UNITS = 4_500
 const FULL_THREAD_UNITS = 120
+const SEND_UNITS = 100
 const MINUTE_MS = 60_000
+const STOPPED_REASON = 'The user stopped this chat.'
 
 let quota
 
@@ -124,6 +126,38 @@ describe('reserveGmailUnits', () => {
     )
     expect(grantedAt).toHaveLength(200)
     expect(readsInBusiestMinute * FULL_THREAD_UNITS).toBeLessThanOrEqual(BULK_QUOTA_UNITS)
+  })
+
+  it('drops a call that waits when its chat is stopped and lets the next one take its place', async () => {
+    const chat = new AbortController()
+    await quota.reserveGmailUnits(7, { units: QUOTA_UNITS_PER_MINUTE - SEND_UNITS })
+
+    const send = quota.reserveGmailUnits(7, { units: FULL_THREAD_UNITS, signal: chat.signal })
+    const next = track(quota.reserveGmailUnits(7, { units: SEND_UNITS }))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(next.granted).toBe(false)
+
+    chat.abort(new Error(STOPPED_REASON))
+
+    await expect(send).rejects.toThrow(STOPPED_REASON)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next.granted).toBe(true)
+  })
+
+  it('refuses at once a call that would wait for a chat already stopped', async () => {
+    const chat = new AbortController()
+    chat.abort(new Error(STOPPED_REASON))
+    await quota.reserveGmailUnits(7, { units: QUOTA_UNITS_PER_MINUTE })
+
+    await expect(quota.reserveGmailUnits(7, { units: SEND_UNITS, signal: chat.signal })).rejects.toThrow(STOPPED_REASON)
+  })
+
+  it('lets a call of a stopped chat through when its mailbox has room, since it does not wait', async () => {
+    const chat = new AbortController()
+    chat.abort(new Error(STOPPED_REASON))
+
+    await expect(quota.reserveGmailUnits(7, { units: SEND_UNITS, signal: chat.signal })).resolves.toBeUndefined()
   })
 
   it('counts the units of each mailbox apart', async () => {

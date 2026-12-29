@@ -97,11 +97,28 @@ function nextRetryDelayMs({ retryAfterMs }, { retry, remainingMs }) {
   return Math.min(backoffDelayMs(retry), remainingMs)
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms))
+function sleep(ms, signal) {
+  if (signal?.aborted) return Promise.reject(signal.reason)
+
+  return new Promise((resolve, reject) => {
+    function stop() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop)
+      resolve()
+    }, ms)
+
+    signal?.addEventListener('abort', stop, { once: true })
+  })
 }
 
-export async function googleRequest(userId, url, { method = 'GET', body = null, service, awaitTurn = null }) {
+export async function googleRequest(
+  userId,
+  url,
+  { method = 'GET', body = null, service, awaitTurn = null, signal = null }
+) {
   const options = { method, body, service, awaitTurn }
   let result = await sendAuthorized(userId, url, options)
   let waitedMs = 0
@@ -110,7 +127,7 @@ export async function googleRequest(userId, url, { method = 'GET', body = null, 
     const delayMs = nextRetryDelayMs(result, { retry, remainingMs: RATE_LIMIT_RETRY_BUDGET_MS - waitedMs })
     if (delayMs === null) break
 
-    await sleep(delayMs)
+    await sleep(delayMs, signal)
     waitedMs += delayMs
     result = await sendAuthorized(userId, url, options)
   }
