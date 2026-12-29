@@ -26,7 +26,6 @@ import * as zendeskInput from './zendesk-input.js'
 
 const HOUR_MS = 60 * 60_000
 const DAY_MS = 24 * HOUR_MS
-const WINDOW_MARGIN_MS = 10 * 60_000
 const LEDGER_RETENTION_MS = 30 * DAY_MS
 const RECHECK_CONCURRENCY = 3
 const READ_CONCURRENCY = 3
@@ -38,12 +37,13 @@ const FIRST_WINDOW_MS = {
   [SCHEDULE_MONTHLY]: 31 * DAY_MS,
   [SCHEDULE_ONCE]: DAY_MS,
 }
+const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * 60_000, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
 const INPUT_SOURCES = { [SCHEDULE_INPUT_ZENDESK]: zendeskInput, [SCHEDULE_INPUT_GMAIL]: gmailInput }
 
 export function inputWindowStart(schedule, now) {
-  if (schedule.inputCheckedAt) return new Date(new Date(schedule.inputCheckedAt).getTime() - WINDOW_MARGIN_MS)
+  if (!schedule.inputCheckedAt) return new Date(now.getTime() - FIRST_WINDOW_MS[schedule.frequency])
 
-  return new Date(now.getTime() - FIRST_WINDOW_MS[schedule.frequency])
+  return new Date(new Date(schedule.inputCheckedAt).getTime() - WINDOW_MARGIN_MS[schedule.input.source])
 }
 
 async function recheckRow(source, schedule, row) {
