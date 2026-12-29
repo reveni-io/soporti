@@ -1,3 +1,5 @@
+const STOPPED_REASON = 'The user stopped this chat while this waited its turn, so it was not done.'
+
 const turns = new Map()
 
 function turnKey(requestId, userId) {
@@ -8,22 +10,26 @@ export function trackTurn(requestId, userId) {
   if (!requestId) return null
 
   const key = turnKey(requestId, userId)
-  turns.set(key, false)
+  turns.set(key, new AbortController())
 
   return key
 }
 
 export function stopTurn(requestId, userId) {
-  const key = turnKey(requestId, userId)
-  if (!turns.has(key)) return false
+  const turn = turns.get(turnKey(requestId, userId))
+  if (!turn) return false
 
-  turns.set(key, true)
+  turn.abort(new Error(STOPPED_REASON))
 
   return true
 }
 
 export function isTurnStopped(key) {
-  return turns.get(key) === true
+  return turns.get(key)?.signal.aborted === true
+}
+
+export function turnStopSignal(key) {
+  return turns.get(key)?.signal ?? null
 }
 
 export function releaseTurn(key) {

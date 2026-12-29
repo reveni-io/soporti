@@ -1163,7 +1163,7 @@ Returns the draftId, the recipients and subject actually used and a url that ope
   ]
 }
 
-export function buildGmailSendTools(userId) {
+export function buildGmailSendTools(userId, { stopSignal = null } = {}) {
   return [
     defineTool({
       name: GMAIL_SEND_TOOL_NAME,
@@ -1172,7 +1172,7 @@ ${GMAIL_ADDRESSING_GUIDE}
 Returns the recipients and subject actually used and the url of the conversation in Gmail — give the user that url.`,
       parameters: GMAIL_EMAIL_PARAMS,
       execute: async input => {
-        const sent = await gmail.sendEmail(userId, input)
+        const sent = await gmail.sendEmail(userId, input, { signal: stopSignal })
         return JSON.stringify(sent)
       },
     }),
@@ -1187,7 +1187,7 @@ Returns the recipients and subject it was sent with and the url of the conversat
           .describe('The draftId from create_gmail_draft, or the message id of a draft from search_gmail_messages.'),
       }),
       execute: async input => {
-        const sent = await gmail.sendDraft(userId, input.draftId)
+        const sent = await gmail.sendDraft(userId, input.draftId, { signal: stopSignal })
         return JSON.stringify(sent)
       },
     }),
@@ -1220,9 +1220,9 @@ Returns the labels added and removed and one entry per thread: its url when it w
   ]
 }
 
-function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels }) {
+function buildGmailToolset({ userId, timezone, gmailDrafts, gmailLabels, stopSignal }) {
   const tools = buildGmailTools(userId, timezone)
-  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId), ...buildGmailSendTools(userId))
+  if (gmailDrafts) tools.push(...buildGmailDraftTools(userId), ...buildGmailSendTools(userId, { stopSignal }))
   if (gmailLabels) tools.push(...buildGmailLabelTools(userId))
 
   return tools

@@ -541,6 +541,15 @@ describe('createAgent', () => {
     expect(buildAgentTools.mock.calls[1][2]).toMatchObject({ requestText: null })
   })
 
+  it('hands the tools the stop of the chat, so a send that waits its turn can be dropped', async () => {
+    const { signal } = new AbortController()
+
+    await createAgent([], 'support', { stopSignal: signal })
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(1)
+    expect(buildAgentTools.mock.calls[0][2].stopSignal).toBe(signal)
+  })
+
   it('ties the code change session to the web conversation, so follow-ups reach the same pull request', async () => {
     areGithubWritesEnabled.mockResolvedValue(true)
 
@@ -757,6 +766,7 @@ describe('createAgent', () => {
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
       }
     )
   })
@@ -794,6 +804,7 @@ describe('createAgent', () => {
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
       }
     )
   })
@@ -831,6 +842,7 @@ describe('createAgent', () => {
         guardCases: null,
         codeChanges: null,
         requestText: null,
+        stopSignal: null,
       }
     )
   })

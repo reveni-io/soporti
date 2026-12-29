@@ -1967,13 +1967,15 @@ describe('buildGmailSendTools', () => {
     gmailMod.sendEmail.mockResolvedValue(sent)
     const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
 
-    const [send] = buildGmailSendTools(7)
+    const { signal } = new AbortController()
+
+    const [send] = buildGmailSendTools(7, { stopSignal: signal })
     const result = await send.execute(input)
 
     expect(send.name).toBe('send_gmail_message')
     expect(JSON.parse(result)).toEqual(sent)
     expect(gmailMod.sendEmail).toHaveBeenCalledTimes(1)
-    expect(gmailMod.sendEmail).toHaveBeenCalledWith(7, input)
+    expect(gmailMod.sendEmail).toHaveBeenCalledWith(7, input, { signal })
     expect(gmailMod.createDraft).not.toHaveBeenCalled()
   })
 
@@ -1988,7 +1990,7 @@ describe('buildGmailSendTools', () => {
     expect(sendDraft.name).toBe('send_gmail_draft')
     expect(JSON.parse(result)).toEqual(sent)
     expect(gmailMod.sendDraft).toHaveBeenCalledTimes(1)
-    expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1')
+    expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1', { signal: null })
   })
 
   it('tells the model that sending cannot be undone', () => {
@@ -2156,6 +2158,27 @@ describe('buildAgentTools with Gmail and Google Calendar', () => {
     expect(withoutCompose).not.toContain('create_gmail_draft')
     expect(withoutCompose).not.toContain('send_gmail_message')
     expect(withoutCompose).not.toContain('send_gmail_draft')
+  })
+
+  it('hands the stop of the chat to both send tools', async () => {
+    const gmailMod = await import('../gmail/client.js')
+    gmailMod.sendEmail.mockResolvedValue({ sent: true })
+    gmailMod.sendDraft.mockResolvedValue({ sent: true })
+    const { signal } = new AbortController()
+    const tools = buildAgentTools(
+      { unrestricted: false, repos: [], integrations: ['gmail'] },
+      { gmailConfigured: true },
+      { userId: 7, gmailDrafts: true, stopSignal: signal }
+    )
+    const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+
+    await tools.find(candidate => candidate.name === 'send_gmail_message').execute(input)
+    await tools.find(candidate => candidate.name === 'send_gmail_draft').execute({ draftId: 'r-1' })
+
+    expect(gmailMod.sendEmail).toHaveBeenCalledTimes(1)
+    expect(gmailMod.sendEmail).toHaveBeenCalledWith(7, input, { signal })
+    expect(gmailMod.sendDraft).toHaveBeenCalledTimes(1)
+    expect(gmailMod.sendDraft).toHaveBeenCalledWith(7, 'r-1', { signal })
   })
 
   it('adds the label tool only when the user granted Gmail modify', () => {

@@ -276,6 +276,7 @@ describe('POST /api/chat', () => {
       channel: 'chat',
       voice: false,
       askBot: expect.any(Function),
+      stopSignal: null,
     })
   })
 
@@ -420,6 +421,7 @@ describe('POST /api/chat', () => {
       channel: 'chat',
       voice: false,
       askBot: expect.any(Function),
+      stopSignal: null,
     })
   })
 
@@ -455,6 +457,7 @@ describe('POST /api/chat', () => {
       channel: 'chat',
       voice: false,
       askBot: expect.any(Function),
+      stopSignal: null,
     })
   })
 
@@ -727,6 +730,7 @@ describe('POST /api/chat', () => {
       channel: 'chat',
       voice: false,
       askBot: expect.any(Function),
+      stopSignal: null,
     })
     expect(conversationStore.saveTurn).toHaveBeenCalledWith(
       TEST_CONVERSATION_ID,
@@ -824,6 +828,7 @@ describe('POST /api/chat', () => {
       channel: 'chat',
       voice: false,
       askBot: expect.any(Function),
+      stopSignal: null,
     })
   })
 
@@ -1650,6 +1655,26 @@ describe('POST /api/chat', () => {
       expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
       expect(notifyUser).not.toHaveBeenCalled()
       expect(_countTrackedTurnsForTests()).toBe(0)
+    })
+
+    it('hands the agent a signal that the stop of the turn aborts, so an email waiting its turn is not sent', async () => {
+      const { stream, openGate } = gatedStream(function* () {
+        yield MORE_TEXT_EVENT
+      })
+      run.mockResolvedValue(stream)
+
+      await postThenLeave({ message: 'reply to Ana', requestId: REQUEST_ID }, openGate, async () => {
+        const { stopSignal } = createAgent.mock.calls[0][2]
+        expect(stopSignal.aborted).toBe(false)
+
+        await request(app).post('/stop').send({ requestId: REQUEST_ID })
+        expect(stopSignal.aborted).toBe(true)
+      })
+
+      expect(createAgent).toHaveBeenCalledTimes(1)
+      expect(createAgent.mock.calls[0][2].stopSignal.reason.message).toBe(
+        'The user stopped this chat while this waited its turn, so it was not done.'
+      )
     })
 
     it('still notifies when the stop names another request', async () => {

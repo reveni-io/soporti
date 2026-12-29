@@ -11,7 +11,7 @@ import { getSkillsByIds } from '../db/skills.js'
 import { getBot, listBots } from '../db/bots.js'
 import { bindBotRequests } from '../bots/bot-requests.js'
 import { withConversationLock } from '../sessions/conversation-lock.js'
-import { isTurnStopped, releaseTurn, stopTurn, trackTurn } from '../sessions/turn-stops.js'
+import { isTurnStopped, releaseTurn, stopTurn, trackTurn, turnStopSignal } from '../sessions/turn-stops.js'
 import { isConfigured } from '../llm/model.js'
 import { extractUsage, formatUsage, sumUsage } from '../llm/usage.js'
 import { UNKNOWN_TOOL, toolCallFromRawItem, toolNames } from '../agent/run-items.js'
@@ -527,7 +527,7 @@ async function loadTurnContext(conversationStore, request, { conversationId, use
 }
 
 async function runChatTurn(turnContext, { session, previousResponseId }) {
-  const { res, conversationStore, request, bot, userId, conversationId, agentInput, turn, context, sender } =
+  const { res, conversationStore, request, bot, userId, conversationId, agentInput, turn, context, sender, turnKey } =
     turnContext
   const channel = bot ? LLM_CHANNEL_BOTS : LLM_CHANNEL_CHAT
 
@@ -555,6 +555,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       channel,
       voice: request.voice,
       askBot: bindBotRequests(conversationStore, { userId, timezone: request.timezone, from: bot }),
+      stopSignal: turnStopSignal(turnKey),
     })
     const agentStart = Date.now()
 
