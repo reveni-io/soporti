@@ -1962,7 +1962,9 @@ describe('buildGmailDraftTools', () => {
   it('logs each draft it saves or fails to save in the thread it was given', async () => {
     const gmailMod = await import('../gmail/client.js')
     gmailMod.createDraft.mockResolvedValueOnce({ draftId: 'r-1', threadId: 't1' })
-    gmailMod.createDraft.mockRejectedValueOnce(new Error('Gmail request failed (500).'))
+    gmailMod.createDraft.mockRejectedValueOnce(
+      Object.assign(new Error('Gmail request failed (500).'), { isTemporary: true })
+    )
     const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
     const gmailWrites = []
 
@@ -1975,7 +1977,7 @@ describe('buildGmailDraftTools', () => {
 
     expect(gmailWrites).toEqual([
       { action: 'draft', threadId: 't1', ok: true },
-      { action: 'draft', threadId: null, ok: false },
+      { action: 'draft', threadId: null, ok: false, isTemporary: true },
     ])
   })
 
@@ -2031,7 +2033,9 @@ describe('buildGmailSendTools', () => {
 
   it('logs a send that fails in the thread it was given and a draft sent by its id in the thread gmail sent it to', async () => {
     const gmailMod = await import('../gmail/client.js')
-    gmailMod.sendEmail.mockRejectedValueOnce(new Error('Gmail did not answer in time.'))
+    gmailMod.sendEmail.mockRejectedValueOnce(
+      Object.assign(new Error('Gmail did not answer in time.'), { isTemporary: true })
+    )
     gmailMod.sendDraft.mockResolvedValueOnce({ draftId: 'r-1', threadId: 't1', sent: true })
     const input = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi Ana', replyAll: false }
     const gmailWrites = []
@@ -2042,7 +2046,7 @@ describe('buildGmailSendTools', () => {
     await sendDraft.execute({ draftId: 'r-1' })
 
     expect(gmailWrites).toEqual([
-      { action: 'send', threadId: 't1', ok: false },
+      { action: 'send', threadId: 't1', ok: false, isTemporary: true },
       { action: 'send', threadId: 't1', ok: true },
     ])
   })
@@ -2057,7 +2061,7 @@ describe('buildGmailSendTools', () => {
     sendDraft.errorFunction({}, new Error('Gmail request failed (500).'))
 
     expect(output).toContain('The arguments do not match the parameters of send_gmail_message')
-    expect(gmailWrites).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true }])
+    expect(gmailWrites).toEqual([{ action: 'send', threadId: null, ok: false, isUntried: true, isTemporary: false }])
   })
 
   it('tells the model that sending cannot be undone', () => {
@@ -2112,9 +2116,9 @@ describe('buildGmailLabelTools', () => {
 
     expect(gmailWrites).toEqual([
       { action: 'label', threadId: 't1', ok: true, changes: ['+Customs'] },
-      { action: 'label', threadId: 't2', ok: false, changes: ['+Customs'] },
-      { action: 'label', threadId: 't3', ok: false, changes: ['+Custom'] },
-      { action: 'label', threadId: 't4', ok: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't2', ok: false, isTemporary: false, changes: ['+Customs'] },
+      { action: 'label', threadId: 't3', ok: false, isTemporary: false, changes: ['+Custom'] },
+      { action: 'label', threadId: 't4', ok: false, isTemporary: false, changes: ['+Custom'] },
     ])
   })
 

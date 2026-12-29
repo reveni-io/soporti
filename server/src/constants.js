@@ -32,6 +32,8 @@ export const SCHEDULE_INPUT_GMAIL = 'gmail'
 export const SCHEDULE_INPUT_EACH = 'each'
 export const SCHEDULE_INPUT_ALL = 'all'
 export const SCHEDULE_INPUT_MAX_ITEMS = 200
+export const SCHEDULE_INPUT_MAX_ATTEMPTS = 3
+export const SCHEDULE_INPUT_RETRY_HOURS = 24
 export const SCHEDULE_INPUT_CUT_MARKER = '[cut here: the rest did not fit in this run]'
 export const SCHEDULE_INPUT_NOUNS = {
   [SCHEDULE_INPUT_ZENDESK]: { one: 'ticket', many: 'tickets', origin: 'Zendesk' },

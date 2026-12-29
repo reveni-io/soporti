@@ -25,7 +25,11 @@ vi.mock('../llm/model.js', () => ({
   withToolSearch: vi.fn(async tools => tools),
 }))
 vi.mock('../agent/repo-catalog.js', () => ({ buildRepoCatalogPrompt: vi.fn(async () => '') }))
-vi.mock('../schedules/input-items.js', () => ({ collectInputItems: vi.fn(), describeInputItem: vi.fn() }))
+vi.mock('../schedules/input-items.js', async importOriginal => ({
+  ...(await importOriginal()),
+  collectInputItems: vi.fn(),
+  describeInputItem: vi.fn(),
+}))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 
 const { run, RunContext } = await import('@openai/agents')
