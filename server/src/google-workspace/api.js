@@ -5,6 +5,11 @@ const REQUEST_TIMEOUT_MS = 15_000
 const MAX_DETAIL_CHARS = 300
 const SCOPE_REASONS = new Set(['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'])
 const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'RESOURCE_EXHAUSTED'])
+const RATE_LIMIT_RETRY_BUDGET_MS = 60_000
+const FIRST_RETRY_DELAY_MS = 1_000
+const MAX_RETRY_JITTER_MS = 1_000
+const MS_PER_SECOND = 1000
+const RETRY_AFTER_SECONDS_RE = /^[1-9]\d*$/
 
 async function readFailure(res) {
   try {
@@ -19,14 +24,25 @@ async function readFailure(res) {
   }
 }
 
-function describeFailure(service, { status, reason, detail }) {
+function readRetryAfterMs(headers) {
+  const value = headers.get('retry-after')?.trim()
+  if (!value || !RETRY_AFTER_SECONDS_RE.test(value)) return null
+
+  return Number(value) * MS_PER_SECOND
+}
+
+function isRateLimited({ status, reason }) {
+  return status === 429 || (status === 403 && RATE_LIMIT_REASONS.has(reason))
+}
+
+function describeFailure(service, failure) {
+  const { status, reason, detail } = failure
+
   if (status === 401) return `${service} rejected the Google access. Reconnect Google from Settings → Connections.`
   if (SCOPE_REASONS.has(reason)) {
     return `${service} access was not granted. Reconnect Google from Settings → Connections and allow ${service}.`
   }
-  if (status === 429 || RATE_LIMIT_REASONS.has(reason)) {
-    return `${service} is rate-limiting requests. Try again shortly.`
-  }
+  if (isRateLimited(failure)) return `${service} is rate-limiting requests. Try again shortly.`
   if (status === 404) return `${service} found nothing with that id. It may have been deleted, or the id is wrong.`
   if (status === 400 || status === 403) return `${service} refused the request (${status}): ${detail || reason}`
 
@@ -46,7 +62,7 @@ async function send(url, token, { method, body, service }) {
     })
     if (res.ok) return { ok: true, status: res.status, data: await res.json() }
 
-    return { ok: false, status: res.status, ...(await readFailure(res)) }
+    return { ok: false, status: res.status, retryAfterMs: readRetryAfterMs(res.headers), ...(await readFailure(res)) }
   } catch (err) {
     if (err?.name !== 'AbortError') throw err
 
@@ -56,13 +72,41 @@ async function send(url, token, { method, body, service }) {
   }
 }
 
+async function sendAuthorized(userId, url, options) {
+  const result = await send(url, await getGoogleAccessToken(userId), options)
+  if (result.status !== 401) return result
+
+  invalidateGoogleAccessToken(userId)
+  return send(url, await getGoogleAccessToken(userId), options)
+}
+
+function backoffDelayMs(retry) {
+  return FIRST_RETRY_DELAY_MS * 2 ** retry + Math.floor(Math.random() * MAX_RETRY_JITTER_MS)
+}
+
+function nextRetryDelayMs({ retryAfterMs }, { retry, remainingMs }) {
+  if (retryAfterMs !== null) return retryAfterMs <= remainingMs ? retryAfterMs : null
+  if (remainingMs <= 0) return null
+
+  return Math.min(backoffDelayMs(retry), remainingMs)
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
 export async function googleRequest(userId, url, { method = 'GET', body = null, service }) {
   const options = { method, body, service }
-  let result = await send(url, await getGoogleAccessToken(userId), options)
+  let result = await sendAuthorized(userId, url, options)
+  let waitedMs = 0
 
-  if (result.status === 401) {
-    invalidateGoogleAccessToken(userId)
-    result = await send(url, await getGoogleAccessToken(userId), options)
+  for (let retry = 0; isRateLimited(result); retry++) {
+    const delayMs = nextRetryDelayMs(result, { retry, remainingMs: RATE_LIMIT_RETRY_BUDGET_MS - waitedMs })
+    if (delayMs === null) break
+
+    await sleep(delayMs)
+    waitedMs += delayMs
+    result = await sendAuthorized(userId, url, options)
   }
 
   if (!result.ok) throw new Error(describeFailure(service, result))
