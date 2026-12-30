@@ -14,7 +14,7 @@ const AUDIO_EXTENSIONS = {
   'audio/x-wav': 'wav',
 }
 const UNAVAILABLE_ERROR =
-  'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM.'
+  'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM to listen and a voice provider ready to speak.'
 const EMPTY_RECORDING_ERROR = 'The recording is empty.'
 const SPEECH_CONTENT_TYPE = `audio/pcm;rate=${SPEECH_SAMPLE_RATE}`
 const AVATAR_CONTENT_TYPE = 'model/gltf-binary'
@@ -119,6 +119,7 @@ router.post('/speech', async (req, res) => {
     if (err.name === 'AbortError') return
     console.error('Failed to synthesize the speech:', err)
     if (res.headersSent) return res.destroy()
+    if (err.userMessage) return res.status(502).json({ error: err.userMessage })
 
     res.status(500).json({ error: 'Failed to synthesize the speech.' })
   }

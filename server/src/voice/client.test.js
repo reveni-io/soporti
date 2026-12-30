@@ -5,7 +5,10 @@ vi.mock('../llm/settings.js', () => ({ getOpenAIApiKey }))
 
 const getVoice = vi.fn()
 const isVoiceEnabled = vi.fn()
-vi.mock('./settings.js', () => ({ getVoice, isVoiceEnabled }))
+const getSpeechProviderId = vi.fn()
+const getCartesiaApiKey = vi.fn()
+const getCartesiaVoice = vi.fn()
+vi.mock('./settings.js', () => ({ getVoice, isVoiceEnabled, getSpeechProviderId, getCartesiaApiKey, getCartesiaVoice }))
 
 const readAloud = vi.fn()
 const warmUpSpeech = vi.fn()
@@ -38,7 +41,21 @@ beforeEach(() => {
   getVoice.mockResolvedValue('cedar')
   isVoiceEnabled.mockResolvedValue(true)
   isReadAloudSupported.mockReturnValue(true)
+  getSpeechProviderId.mockResolvedValue(null)
+  getCartesiaApiKey.mockResolvedValue('sk_car_TestKey1234567890abcd')
+  getCartesiaVoice.mockResolvedValue({ id: 'voice-clara', name: 'Clara', language: 'en' })
 })
+
+function cartesiaStream(...events) {
+  const encoder = new TextEncoder()
+  const body = {
+    async *[Symbol.asyncIterator]() {
+      for (const event of events) yield encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+    },
+  }
+
+  return { ok: true, status: 200, body }
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -132,7 +149,7 @@ describe('synthesizeSpeech', () => {
     expect(onAudio).toHaveBeenCalledWith(chunk)
     expect(traced).toEqual([
       {
-        span: { name: 'Voice speech', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Checkout is fine.' },
+        span: { name: 'Voice speech (OpenAI)', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Checkout is fine.' },
         outcome: {
           result: undefined,
           output: '1.0 s of speech',
@@ -160,14 +177,84 @@ describe('synthesizeSpeech', () => {
 
     expect(traced).toEqual([
       {
-        span: { name: 'Voice speech', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Hi' },
+        span: { name: 'Voice speech (OpenAI)', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Hi' },
         outcome: { result: undefined, output: '0.0 s of speech', usage: null },
       },
     ])
   })
 })
 
+describe('synthesizeSpeech with Cartesia', () => {
+  it('reads the text aloud with Cartesia once an admin picks it, recording the characters it read', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    const audio = Buffer.alloc(4_800, 1)
+    fetchMock.mockResolvedValue(
+      cartesiaStream(
+        { type: 'chunk', done: false, status_code: 206, step_time: 5, data: audio.toString('base64') },
+        { type: 'done', done: true, status_code: 206 }
+      )
+    )
+    const onAudio = vi.fn()
+
+    await synthesizeSpeech('Hola, ¿qué tal?', { onAudio, userId: 7 })
+
+    expect(readAloud).not.toHaveBeenCalled()
+    expect(onAudio).toHaveBeenCalledTimes(1)
+    expect(onAudio).toHaveBeenCalledWith(audio)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      model_id: 'sonic-3.6',
+      transcript: 'Hola, ¿qué tal?',
+      voice: { id: 'voice-clara' },
+      language: 'es',
+    })
+    expect(traced).toEqual([
+      {
+        span: { name: 'Voice speech (Cartesia)', model: 'sonic-3.6', userId: 7, input: 'Hola, ¿qué tal?' },
+        outcome: { result: undefined, output: '0.1 s of speech', usage: { details: { characters: 15 } } },
+      },
+    ])
+  })
+
+  it('reads in the language the caller gives', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    fetchMock.mockResolvedValue(cartesiaStream({ type: 'done', done: true, status_code: 206 }))
+
+    await synthesizeSpeech('Checkout', { onAudio: vi.fn(), language: 'en' })
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).language).toBe('en')
+  })
+
+  it('goes back to OpenAI when an admin switches back, keeping its voice', async () => {
+    getSpeechProviderId.mockResolvedValue('openai')
+    readAloud.mockResolvedValue(null)
+
+    await synthesizeSpeech('Hi', { onAudio: vi.fn() })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud.mock.calls[0][0].voice).toBe('cedar')
+  })
+
+  it('never falls back to OpenAI when Cartesia fails', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    fetchMock.mockResolvedValue({ ok: false, status: 401, text: async () => '{"title":"Unauthorized"}' })
+
+    await expect(synthesizeSpeech('Hi', { onAudio: vi.fn() })).rejects.toThrow('Cartesia rejected the API key')
+    expect(readAloud).not.toHaveBeenCalled()
+  })
+})
+
 describe('prepareSpeech', () => {
+  it('opens nothing ahead of time with Cartesia', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+
+    await prepareSpeech()
+
+    expect(warmUpSpeech).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('opens a connection for the next answer ahead of time, in the configured voice', async () => {
     await prepareSpeech()
 
@@ -202,6 +289,27 @@ describe('getVoiceReadiness', () => {
       speechConfigured: false,
       speechSupported: false,
     })
+  })
+})
+
+describe('getVoiceReadiness with Cartesia', () => {
+  it('needs the OpenAI key to listen and the Cartesia key and voice to speak', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    getOpenAIApiKey.mockResolvedValue(null)
+    getCartesiaApiKey.mockResolvedValue(null)
+
+    expect(await getVoiceReadiness()).toEqual({
+      listeningConfigured: false,
+      speechConfigured: false,
+      speechSupported: true,
+    })
+  })
+
+  it('does not need Node.js 22 to speak with Cartesia', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    isReadAloudSupported.mockReturnValue(false)
+
+    expect(await isVoiceAvailable()).toBe(true)
   })
 })
 

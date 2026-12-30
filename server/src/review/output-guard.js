@@ -8,6 +8,7 @@ const TOKEN_PATTERNS = [
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bsk-[A-Za-z0-9_-]{20,}\b/g,
+  /\bsk_car_[A-Za-z0-9_-]{16,}/g,
   /\b[rs]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
 ]
