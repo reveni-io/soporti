@@ -10,7 +10,7 @@ describe('VideoConversation', () => {
       <VideoConversation video={storyboardVideoFixture} token="tok" busy={false} onSend={vi.fn()} onRetry={vi.fn()} />
     )
 
-    expect(screen.getByText('Explain Liquid templates').closest('.message')).toHaveClass('message--user')
+    expect(screen.getByText('Explain email templates').closest('.message')).toHaveClass('message--user')
     expect(screen.getByText('storyboard').tagName).toBe('STRONG')
     expect(screen.getByText('storyboard').closest('.message')).toHaveClass('message--assistant')
   })

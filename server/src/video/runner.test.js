@@ -52,7 +52,7 @@ function job(overrides = {}) {
     previewReady: false,
     basedOn: 1,
     events: [],
-    video: { id: 'video-1', userId: 7, title: 'Refunds', brief: {}, storyboard: {} },
+    video: { id: 'video-1', userId: 7, title: 'Reports', brief: {}, storyboard: {} },
     ...overrides,
   }
 }
@@ -95,7 +95,7 @@ beforeEach(() => {
   extractThumbnail.mockResolvedValue(JPEG)
   readFile.mockResolvedValue(MP4)
   rm.mockResolvedValue(undefined)
-  composeVideo.mockResolvedValue({ summary: 'A tour of one-click refunds.' })
+  composeVideo.mockResolvedValue({ summary: 'A tour of one-click sharing.' })
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -127,7 +127,7 @@ describe('video runner', () => {
     expect(composeVideo.mock.calls[0][0].id).toBe(41)
     expect(versions.markPreviewReady).toHaveBeenCalledWith(
       expect.objectContaining({ id: 41 }),
-      'A tour of one-click refunds.'
+      'A tour of one-click sharing.'
     )
     expect(bundleProject).toHaveBeenCalledWith({
       files: FILES,

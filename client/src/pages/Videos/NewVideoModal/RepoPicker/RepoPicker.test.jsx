@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event'
 import RepoPicker from './RepoPicker.jsx'
 
 const REPOS = [
-  { fullName: 'reveni/app', description: 'Merchant dashboard', language: 'TypeScript' },
-  { fullName: 'reveni/api', description: 'Backend', language: 'Python' },
-  { fullName: 'reveni/docs', description: null, language: null },
+  { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
+  { fullName: 'acme/api', description: 'Backend', language: 'Python' },
+  { fullName: 'acme/docs', description: null, language: null },
 ]
 
 describe('RepoPicker', () => {
@@ -16,9 +16,9 @@ describe('RepoPicker', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Search repos' }), 'python')
 
-    expect(screen.getByRole('checkbox', { name: /reveni\/api/ })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /reveni\/app/ })).toBeNull()
-    expect(screen.queryByRole('checkbox', { name: /reveni\/docs/ })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /acme\/shop/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /acme\/docs/ })).toBeNull()
   })
 
   it('says when nothing matches the search', async () => {
@@ -35,33 +35,33 @@ describe('RepoPicker', () => {
     const user = userEvent.setup()
     render(<RepoPicker repos={REPOS} loading={false} error={null} selected={[]} onToggle={onToggle} />)
 
-    await user.click(screen.getByRole('checkbox', { name: /reveni\/docs/ }))
+    await user.click(screen.getByRole('checkbox', { name: /acme\/docs/ }))
 
     expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(onToggle).toHaveBeenCalledWith('reveni/docs')
+    expect(onToggle).toHaveBeenCalledWith('acme/docs')
   })
 
   it('shows the selection as removable chips with the count', async () => {
     const onToggle = vi.fn()
     const user = userEvent.setup()
-    render(<RepoPicker repos={REPOS} loading={false} error={null} selected={['reveni/api']} onToggle={onToggle} />)
+    render(<RepoPicker repos={REPOS} loading={false} error={null} selected={['acme/api']} onToggle={onToggle} />)
 
     expect(screen.getByText('1/5')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /reveni\/api/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeChecked()
 
-    await user.click(screen.getByRole('button', { name: 'Remove reveni/api' }))
+    await user.click(screen.getByRole('button', { name: 'Remove acme/api' }))
 
     expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(onToggle).toHaveBeenCalledWith('reveni/api')
+    expect(onToggle).toHaveBeenCalledWith('acme/api')
   })
 
   it('locks the other repos once five are picked', () => {
-    const selected = ['a/1', 'a/2', 'a/3', 'a/4', 'reveni/app']
+    const selected = ['a/1', 'a/2', 'a/3', 'a/4', 'acme/shop']
 
     render(<RepoPicker repos={REPOS} loading={false} error={null} selected={selected} onToggle={vi.fn()} />)
 
-    expect(screen.getByRole('checkbox', { name: /reveni\/app/ })).toBeEnabled()
-    expect(screen.getByRole('checkbox', { name: /reveni\/api/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeDisabled()
   })
 
   it('shows the loading state', () => {

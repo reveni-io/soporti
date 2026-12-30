@@ -20,7 +20,7 @@ describe('useBriefForm', () => {
       idea: '',
       repos: [],
       path: '',
-      audience: 'merchants',
+      audience: 'customers',
       language: 'en',
       format: '16:9',
       durationSeconds: 30,
@@ -45,11 +45,11 @@ describe('useBriefForm', () => {
   it('toggles repos in and out of the selection', () => {
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
-    act(() => result.current.toggleRepo('reveni/app'))
-    act(() => result.current.toggleRepo('reveni/api'))
-    act(() => result.current.toggleRepo('reveni/app'))
+    act(() => result.current.toggleRepo('acme/shop'))
+    act(() => result.current.toggleRepo('acme/api'))
+    act(() => result.current.toggleRepo('acme/shop'))
 
-    expect(result.current.fields.repos).toEqual(['reveni/api'])
+    expect(result.current.fields.repos).toEqual(['acme/api'])
   })
 
   it('posts the brief with the attachments in the contract shape', async () => {
@@ -57,8 +57,8 @@ describe('useBriefForm', () => {
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setField('idea', 'Refunds'))
-    act(() => result.current.toggleRepo('reveni/app'))
+    act(() => result.current.setField('idea', 'Reports'))
+    act(() => result.current.toggleRepo('acme/shop'))
     act(() => result.current.setField('path', '   '))
     await act(() =>
       result.current.submit([
@@ -83,8 +83,8 @@ describe('useBriefForm', () => {
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setField('idea', 'Refunds'))
-    act(() => result.current.toggleRepo('reveni/app'))
+    act(() => result.current.setField('idea', 'Reports'))
+    act(() => result.current.toggleRepo('acme/shop'))
     await act(() => result.current.submit([]))
 
     expect(result.current.error).toBe('Invalid brief.')

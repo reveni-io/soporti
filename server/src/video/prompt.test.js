@@ -46,20 +46,20 @@ describe('KIT_REFERENCE_SECTION', () => {
 })
 
 const BRIEF = {
-  idea: 'Refunds in one click',
+  idea: 'Share a report in one click',
   repos: ['acme/web', 'acme/ui'],
   path: 'apps/dashboard',
-  audience: 'merchants',
+  audience: 'customers',
   language: 'es',
   format: '16:9',
   durationSeconds: 30,
   pace: 'relaxed',
   attachments: [
-    { name: 'spec.pdf', text: 'Refunds go out at once.' },
+    { name: 'spec.pdf', text: 'Reports are shared at once.' },
     { name: 'shot.png', imageId: 'img-1' },
   ],
 }
-const STORYBOARD = { title: 'Reembolsos', scenes: [{ start: 0, end: 30, title: 'All' }] }
+const STORYBOARD = { title: 'Reports', scenes: [{ start: 0, end: 30, title: 'All' }] }
 
 function prompt({ version = {}, brief = {}, previousSummary = null, hasFiles = false } = {}) {
   return buildCompositionPrompt({
@@ -121,13 +121,14 @@ describe('buildCompositionPrompt', () => {
 
     expect(text).toContain('- Repositories: acme/web, acme/ui')
     expect(text).toContain('- Folder: apps/dashboard')
+    expect(text).toContain('- Audience: people who use the product')
     expect(text).toContain('- Language of every text in the video: Spanish (es)')
     expect(text).toContain('`project.json` uses width 1920, height 1080 and fps 60.')
     expect(text).toContain('`R.video({ duration: 30 })`')
     expect(text).toContain('0.5 s plus 0.4 s per word (a 6-word caption needs 2.9 s)')
-    expect(text).toContain('### spec.pdf\n\nRefunds go out at once.')
+    expect(text).toContain('### spec.pdf\n\nReports are shared at once.')
     expect(text).toContain('- shot.png (attached below)')
-    expect(text).toContain('"title": "Reembolsos"')
+    expect(text).toContain('"title": "Reports"')
     expect(text).toContain('Compose the video from scratch with the approved storyboard. The project is empty.')
     expect(text).not.toContain('## Change request')
   })
@@ -143,12 +144,12 @@ describe('buildCompositionPrompt', () => {
   it('frames an edit of a previous version with its summary and the request', () => {
     const text = prompt({
       version: { basedOn: 2, request: 'Make it orange.' },
-      previousSummary: 'A tour of refunds.',
+      previousSummary: 'A tour of reports.',
       hasFiles: true,
     })
 
     expect(text).toContain(
-      '## Version 2\n\nThe project starts as a copy of the files of version 2.\n\nWhat it shows: A tour of refunds.'
+      '## Version 2\n\nThe project starts as a copy of the files of version 2.\n\nWhat it shows: A tour of reports.'
     )
     expect(text).toContain('## Change request\n\nMake it orange.')
     expect(text).toContain('Edit the project to answer the change request.')

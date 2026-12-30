@@ -17,7 +17,7 @@ import SegmentedControl from './SegmentedControl/SegmentedControl.jsx'
 import AttachmentField from './AttachmentField/AttachmentField.jsx'
 import './NewVideoModal.css'
 
-const IDEA_PLACEHOLDER = 'e.g. How a merchant sets up Liquid email templates, from the editor to the first email sent.'
+const IDEA_PLACEHOLDER = 'e.g. How a customer sets up an email template, from the editor to the first email sent.'
 const IDEA_ROWS = 4
 const IDEA_MAX_LENGTH = 4000
 

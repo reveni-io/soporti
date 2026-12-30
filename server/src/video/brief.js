@@ -17,7 +17,7 @@ const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
 
 const CHOICE_FIELDS = {
-  audience: ['merchants', 'internal', 'sales', 'developers'],
+  audience: ['customers', 'internal', 'sales', 'developers'],
   language: ['en', 'es'],
   format: ['16:9', '1:1', '9:16'],
   durationSeconds: [10, 20, 30, 60, 90],

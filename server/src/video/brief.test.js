@@ -11,10 +11,10 @@ const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 
 function validBrief(overrides = {}) {
   return {
-    idea: 'How a merchant refunds an order in one click',
-    repos: ['reveni/dashboard'],
+    idea: 'How a customer shares a report in one click',
+    repos: ['acme/shop'],
     path: null,
-    audience: 'merchants',
+    audience: 'customers',
     language: 'es',
     format: '16:9',
     durationSeconds: 30,
@@ -26,15 +26,15 @@ function validBrief(overrides = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  listRepos.mockResolvedValue([{ fullName: 'reveni/dashboard' }, { fullName: 'reveni/api' }])
+  listRepos.mockResolvedValue([{ fullName: 'acme/shop' }, { fullName: 'acme/api' }])
   findOwnedAttachmentImageIds.mockResolvedValue(new Set())
 })
 
 describe('parseBrief', () => {
   it('returns the parsed brief', async () => {
-    const result = await parseBrief(validBrief({ repos: [' reveni/dashboard ', 'reveni/api'] }), 7)
+    const result = await parseBrief(validBrief({ repos: [' acme/shop ', 'acme/api'] }), 7)
 
-    expect(result).toEqual({ value: validBrief({ repos: ['reveni/dashboard', 'reveni/api'] }) })
+    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'] }) })
   })
 
   it('requires a brief object', async () => {
@@ -49,16 +49,16 @@ describe('parseBrief', () => {
 
   it('requires between one and five repos', async () => {
     expect((await parseBrief(validBrief({ repos: [] }), 7)).error).toBe('Pick at least one repo.')
-    expect((await parseBrief(validBrief({ repos: 'reveni/api' }), 7)).error).toBe('Pick at least one repo.')
+    expect((await parseBrief(validBrief({ repos: 'acme/api' }), 7)).error).toBe('Pick at least one repo.')
     expect((await parseBrief(validBrief({ repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6'] }), 7)).error).toBe(
       'Pick at most 5 repos.'
     )
   })
 
   it('rejects a repo that is not in the catalog', async () => {
-    const result = await parseBrief(validBrief({ repos: ['reveni/dashboard', 'reveni/secret'] }), 7)
+    const result = await parseBrief(validBrief({ repos: ['acme/shop', 'acme/secret'] }), 7)
 
-    expect(result).toEqual({ error: 'The repo reveni/secret is not available.' })
+    expect(result).toEqual({ error: 'The repo acme/secret is not available.' })
   })
 
   it('rejects a repo entry that is not a string', async () => {
@@ -93,7 +93,7 @@ describe('parseBrief', () => {
   })
 
   it.each([
-    ['audience', 'investors', '"audience" must be one of: merchants, internal, sales, developers.'],
+    ['audience', 'investors', '"audience" must be one of: customers, internal, sales, developers.'],
     ['language', 'fr', '"language" must be one of: en, es.'],
     ['format', '4:3', '"format" must be one of: 16:9, 1:1, 9:16.'],
     ['durationSeconds', 45, '"durationSeconds" must be one of: 10, 20, 30, 60, 90.'],
@@ -153,7 +153,7 @@ describe('parseBrief', () => {
 
 describe('briefTitle', () => {
   it('uses the first line of the idea', () => {
-    expect(briefTitle({ idea: 'Refunds in one click\nFor merchants on Shopify' })).toBe('Refunds in one click')
+    expect(briefTitle({ idea: 'Share a report in one click\nFor the whole team' })).toBe('Share a report in one click')
   })
 
   it('cuts a long first line with an ellipsis', () => {

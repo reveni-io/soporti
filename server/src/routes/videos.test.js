@@ -46,13 +46,13 @@ const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
-const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 30 }
+const BRIEF = { idea: 'Share a report in one click', format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 
 function videoRow(overrides = {}) {
   return {
     id: VIDEO_ID,
-    title: 'Refunds in one click',
+    title: 'Share a report in one click',
     stage: 'storyboard',
     brief: BRIEF,
     storyboard: null,
@@ -95,7 +95,7 @@ describe('videos routes', () => {
       expect(res.body.videos).toEqual([
         {
           id: VIDEO_ID,
-          title: 'Refunds in one click',
+          title: 'Share a report in one click',
           status: 'drafting',
           phase: null,
           progress: null,
@@ -122,7 +122,7 @@ describe('videos routes', () => {
   describe('POST /', () => {
     it('creates the video, starts drafting its storyboard and returns 201 with the detail', async () => {
       parseBrief.mockResolvedValue({ value: BRIEF })
-      briefTitle.mockReturnValue('Refunds in one click')
+      briefTitle.mockReturnValue('Share a report in one click')
       createVideo.mockResolvedValue(VIDEO_ID)
       getVideo.mockResolvedValue(videoRow({ stage: 'drafting' }))
 
@@ -137,18 +137,18 @@ describe('videos routes', () => {
         queuePosition: null,
       })
       expect(parseBrief).toHaveBeenCalledWith(BRIEF, 7)
-      expect(createVideo).toHaveBeenCalledWith(7, { title: 'Refunds in one click', brief: BRIEF })
+      expect(createVideo).toHaveBeenCalledWith(7, { title: 'Share a report in one click', brief: BRIEF })
       expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
     })
 
     it('returns 400 with the brief error', async () => {
-      parseBrief.mockResolvedValue({ error: 'The repo reveni/app is not available.' })
+      parseBrief.mockResolvedValue({ error: 'The repo acme/shop is not available.' })
 
       const res = await request(app).post('/').send({ brief: BRIEF })
 
       expect(res.status).toBe(400)
-      expect(res.body).toEqual({ error: 'The repo reveni/app is not available.' })
+      expect(res.body).toEqual({ error: 'The repo acme/shop is not available.' })
       expect(createVideo).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
     })
@@ -173,7 +173,7 @@ describe('videos routes', () => {
       expect(res.status).toBe(200)
       expect(res.body.video).toEqual({
         id: VIDEO_ID,
-        title: 'Refunds in one click',
+        title: 'Share a report in one click',
         status: 'storyboard',
         stage: 'storyboard',
         brief: BRIEF,
@@ -615,20 +615,20 @@ describe('videos routes', () => {
     const MP4 = Buffer.from('0123456789')
 
     it('downloads the MP4 as an attachment named after the title', async () => {
-      versions.getVersionMedia.mockResolvedValue({ title: 'Refunds: one click', data: MP4 })
+      versions.getVersionMedia.mockResolvedValue({ title: 'Reports: one click', data: MP4 })
 
       const res = await request(app).get(`/${VIDEO_ID}/versions/2/video`).buffer(true)
 
       expect(res.status).toBe(200)
       expect(versions.getVersionMedia).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2, kind: 'video' })
       expect(res.headers['content-type']).toBe('video/mp4')
-      expect(res.headers['content-disposition']).toBe('attachment; filename="Refunds one click v2.mp4"')
+      expect(res.headers['content-disposition']).toBe('attachment; filename="Reports one click v2.mp4"')
       expect(res.headers['accept-ranges']).toBe('bytes')
       expect(Buffer.from(res.body).equals(MP4)).toBe(true)
     })
 
     it('serves byte ranges', async () => {
-      versions.getVersionMedia.mockResolvedValue({ title: 'Refunds', data: MP4 })
+      versions.getVersionMedia.mockResolvedValue({ title: 'Reports', data: MP4 })
 
       const head = await request(app).get(`/${VIDEO_ID}/versions/2/video`).set('Range', 'bytes=0-3').buffer(true)
       const open = await request(app).get(`/${VIDEO_ID}/versions/2/video`).set('Range', 'bytes=6-').buffer(true)
@@ -666,7 +666,7 @@ describe('videos routes', () => {
 
   describe('GET /:id/versions/:version/thumbnail and /:id/frames/:frameId', () => {
     it('serves the thumbnail as a JPEG', async () => {
-      versions.getVersionMedia.mockResolvedValue({ title: 'Refunds', data: Buffer.from('jpg') })
+      versions.getVersionMedia.mockResolvedValue({ title: 'Reports', data: Buffer.from('jpg') })
 
       const res = await request(app).get(`/${VIDEO_ID}/versions/1/thumbnail`)
 
