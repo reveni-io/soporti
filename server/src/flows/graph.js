@@ -5,15 +5,16 @@ import {
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_NAME_RE,
   FLOW_SPENT_PORT,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
-  FLOW_NAME_RE,
-  FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
 } from '../constants.js'
 import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 import { listReferencedRefs, usesReferences } from './references.js'
+
+const FLOW_WHOLE_REFERENCE_RE = /^@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})$/
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
 const MAX_BLOCKS = 30

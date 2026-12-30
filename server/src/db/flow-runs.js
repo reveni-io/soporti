@@ -39,7 +39,11 @@ function isNotStopped(id) {
 }
 
 export async function finishFlowRun(id, end) {
-  const rows = await getDb().update(flowRuns).set(endValues(end)).where(isNotStopped(id)).returning({ id: flowRuns.id })
+  const rows = await getDb()
+    .update(flowRuns)
+    .set(endValues(end))
+    .where(and(eq(flowRuns.id, id), inArray(flowRuns.status, LIVE_STATUSES)))
+    .returning({ id: flowRuns.id })
 
   return rows.length > 0
 }
@@ -150,8 +154,14 @@ export async function markFlowRunContinued(id, { flowId, userId }) {
   return Boolean(row)
 }
 
-export async function clearFlowRunContinued(id) {
-  await getDb().update(flowRuns).set({ continuedAt: null }).where(eq(flowRuns.id, id))
+export async function clearFlowRunContinued(id, userId) {
+  const db = getDb()
+  const owned = flowOwnedBy(db, userId)
+
+  await db
+    .update(flowRuns)
+    .set({ continuedAt: null })
+    .where(and(eq(flowRuns.id, id), exists(owned)))
 }
 
 export async function stopLiveFlowTests(flowId, userId) {

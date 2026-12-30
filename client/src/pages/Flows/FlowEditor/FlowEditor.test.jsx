@@ -31,10 +31,11 @@ describe('FlowEditor', () => {
 
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Urgent tickets')
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3))
     expect(global.fetch.mock.calls.map(([url]) => new URL(url, 'http://localhost').pathname)).toEqual([
       '/api/flows/3',
       '/api/flows',
+      '/api/integrations',
     ])
   })
 

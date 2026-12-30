@@ -1,6 +1,7 @@
 import {
   FLOW_AGAIN_PORT,
   FLOW_AGENT_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
   FLOW_RUN_DONE,
@@ -11,13 +12,14 @@ import {
   FLOW_SPENT_PORT,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../constants.js'
 import { formatWhen, startTypeOf } from './block-catalog.js'
 
 const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/
 const LOOKS_FOR = {
-  zendesk_tickets: 'On, looks for new tickets every 5 minutes',
-  gmail_emails: 'On, looks for new emails every 5 minutes',
+  [FLOW_ZENDESK_TICKETS_BLOCK]: 'On, looks for new tickets every 5 minutes',
+  [FLOW_GMAIL_EMAILS_BLOCK]: 'On, looks for new emails every 5 minutes',
 }
 const STATUSES = {
   [FLOW_RUN_RUNNING]: { label: 'Running', tone: 'live' },

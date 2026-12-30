@@ -3,10 +3,9 @@ import ChipGroup from './ChipGroup/ChipGroup.jsx'
 import OutputsInput from './OutputsInput/OutputsInput.jsx'
 import PickedInput from './PickedInput/PickedInput.jsx'
 import SourcesInput from './SourcesInput/SourcesInput.jsx'
+import { useReferenceInsert } from '../hooks/useReferenceInsert/useReferenceInsert.js'
 import './BlockField.css'
 
-const TRAILING_SPACE_RE = /\s$/
-const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
 const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((name, index) => ({ value: index, name }))
 const MONTH_DAY_OPTIONS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, index) => {
@@ -51,14 +50,7 @@ function TimeInput({ field, value, onChange }) {
 }
 
 function AreaInput({ field, value, data, about, onChange }) {
-  const text = value ?? ''
-  const used = [...new Set(text.match(REFERENCES_RE))].filter(reference => about[reference])
-
-  function handleInsert(reference) {
-    const gap = text && !TRAILING_SPACE_RE.test(text) ? ' ' : ''
-
-    onChange(`${text}${gap}${reference}`)
-  }
+  const { text, used, insert } = useReferenceInsert({ value, about, onChange })
 
   return (
     <>
@@ -78,7 +70,7 @@ function AreaInput({ field, value, data, about, onChange }) {
               type="button"
               className="block-field__data"
               title={about[reference]}
-              onClick={() => handleInsert(reference)}
+              onClick={() => insert(reference)}
             >
               {reference}
             </button>
@@ -128,7 +120,7 @@ function DayInput({ field, value, values, onChange }) {
   )
 }
 
-export default function BlockField({ field, values, data, about = {}, token, onLogout, onChange }) {
+export default function BlockField({ field, values, data, about = {}, sources, token, onLogout, onChange }) {
   const FieldInput = FIELD_INPUTS[field.kind]
 
   if (field.shown && !field.shown(values)) return null
@@ -146,6 +138,7 @@ export default function BlockField({ field, values, data, about = {}, token, onL
         values={values}
         data={data}
         about={about}
+        sources={sources}
         token={token}
         onLogout={onLogout}
         onChange={handleChange}

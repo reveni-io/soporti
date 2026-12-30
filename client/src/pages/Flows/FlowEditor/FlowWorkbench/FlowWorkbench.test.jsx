@@ -55,6 +55,7 @@ vi.mock('@xyflow/react', async importOriginal => {
 })
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
+const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
@@ -148,6 +149,37 @@ describe('FlowWorkbench', () => {
     expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveAttribute('aria-invalid', 'false')
   })
 
+  it('loads the sources once for the whole editor, whichever agent is picked', async () => {
+    const blocks = [
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
+    ]
+    mockApi({
+      'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
+    await userEvent.click(screen.getByText('Advanced options'))
+
+    expect(await screen.findByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try to break it' }))
+    await userEvent.click(screen.getByText('Advanced options'))
+
+    expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
+
+    const sourceLoads = global.fetch.mock.calls.filter(([url]) => INTEGRATIONS_URL_RE.test(url))
+
+    expect(sourceLoads).toHaveLength(1)
+    expect(sourceLoads[0][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+  })
+
   it('says when an edit left a running flow incomplete and turned it off', async () => {
     mockApi({
       'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body), enabled: false } }),
@@ -164,6 +196,8 @@ describe('FlowWorkbench', () => {
     expect(await screen.findByText(/The flow is off: this change left it incomplete/)).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
     expect(callsTo('PUT')).toHaveLength(1)
+    expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
   })
 
   it('saves the last change before turning the flow on', async () => {
@@ -209,6 +243,8 @@ describe('FlowWorkbench', () => {
     expect(screen.getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByText(/The flow is off/)).not.toBeInTheDocument()
     expect(callsTo('PUT')).toHaveLength(1)
+    expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
   })
 
   it('logs out when the session is gone while turning it on', async () => {

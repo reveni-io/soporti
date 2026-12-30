@@ -157,6 +157,21 @@ describe('flow runs', () => {
     consoleError.mockRestore()
   })
 
+  it('keeps the steps a run took when it breaks after them, so its runs page shows how far it got', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [ASK] })
+    createFlowAsks.mockRejectedValueOnce(new Error('DB down'))
+
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
+
+    expect(waitFlowRun).not.toHaveBeenCalled()
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: STEPS, error: RUN_BROKE })
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('DB down'))
+    consoleError.mockRestore()
+  })
+
   it('records a failed run as failed even when another way of it asks someone', async () => {
     const ending = { status: 'failed', blockId: 'a', reason: '"New tickets" failed: Zendesk is down' }
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending, asks: [ASK] })

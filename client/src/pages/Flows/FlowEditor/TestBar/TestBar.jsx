@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
 import { describeTest, isTestLive } from '../flow-test.js'
 import './TestBar.css'
 
@@ -8,8 +9,8 @@ const SAMPLE_TICKET = {
   body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
 }
 const SAMPLES = {
-  zendesk_tickets: { legend: 'Sample ticket', person: 'Customer' },
-  gmail_emails: { legend: 'Sample email', person: 'From' },
+  [FLOW_ZENDESK_TICKETS_BLOCK]: { legend: 'Sample ticket', person: 'Customer' },
+  [FLOW_GMAIL_EMAILS_BLOCK]: { legend: 'Sample email', person: 'From' },
 }
 
 function buttonLabel(test) {

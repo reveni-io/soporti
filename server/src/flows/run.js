@@ -119,13 +119,12 @@ function whileLive(execute, runId) {
   }
 }
 
-async function runGraph(flow, run, { answers, start }) {
-  const executor = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
-  const execute = whileLive(executor, run.id)
-  const checkpointer = await getFlowCheckpointer()
-  const threadId = threadOf(run.id)
-  const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
+async function failRun(flow, run, { err, steps }) {
+  console.error(`[flows] Failed to run flow ${flow.id}:`, err)
+  await endRun(flow, run, { status: FLOW_RUN_FAILED, steps, error: RUN_BROKE })
+}
 
+async function settleRun(flow, run, { answers, steps, ending, asks }) {
   if (answers) await markFlowAnswersUsed(run.id, Object.keys(answers))
 
   if (asks.length > 0 && !ending) return waitForAnswers(flow, run, { steps, asks })
@@ -135,14 +134,27 @@ async function runGraph(flow, run, { answers, start }) {
   await endRun(flow, run, { status: ending?.status ?? FLOW_RUN_DONE, steps, error })
 }
 
+async function runGraph(flow, run, { answers, start }) {
+  const executor = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
+  const execute = whileLive(executor, run.id)
+  const checkpointer = await getFlowCheckpointer()
+  const threadId = threadOf(run.id)
+
+  return runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
+}
+
 async function advanceRun(flow, run, { answers, start } = {}) {
+  let steps
+
   activeRuns.add(run.id)
 
   try {
-    await runGraph(flow, run, { answers, start })
+    const outcome = await runGraph(flow, run, { answers, start })
+
+    steps = outcome.steps
+    await settleRun(flow, run, { answers, ...outcome })
   } catch (err) {
-    console.error(`[flows] Failed to run flow ${flow.id}:`, err)
-    await endRun(flow, run, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
+    await failRun(flow, run, { err, steps })
   } finally {
     activeRuns.delete(run.id)
   }

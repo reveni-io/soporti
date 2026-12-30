@@ -1,16 +1,25 @@
 import { randomBytes } from 'node:crypto'
-import { FLOW_TEMPLATE_ID_BYTES } from '../constants.js'
+import {
+  FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_TEMPLATE_ID_BYTES,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../constants.js'
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
 
 const TEMPLATES_KEY = 'flow_templates'
 const PERSONAL_VALUES = {
-  zendesk_tickets: { view: null },
-  schedule: { timezone: '' },
-  bot: { bot: null },
-  guard: { guard: null },
-  shortcut_story: { team: null },
-  approval: { who: '' },
-  question: { who: '' },
+  [FLOW_ZENDESK_TICKETS_BLOCK]: { view: null },
+  [FLOW_SCHEDULE_BLOCK]: { timezone: '' },
+  [FLOW_BOT_BLOCK]: { bot: null },
+  [FLOW_GUARD_BLOCK]: { guard: null },
+  [FLOW_SHORTCUT_STORY_BLOCK]: { team: null },
+  [FLOW_APPROVAL_BLOCK]: { who: '' },
+  [FLOW_QUESTION_BLOCK]: { who: '' },
 }
 
 let lastChange = Promise.resolve()

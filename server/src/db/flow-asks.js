@@ -1,7 +1,10 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
-import { FLOW_ASK_CLOSED, FLOW_ASK_TOO_LATE, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
+
+const FLOW_ASK_TOO_LATE = 'Its time ran out, so your answer no longer counts.'
+const FLOW_ASK_CLOSED = 'The run ended before anyone answered, so your answer no longer counts.'
 
 const LATE_ANSWER = { late: true }
 const CLOSED_ANSWER = { closed: true }

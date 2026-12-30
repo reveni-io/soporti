@@ -6,6 +6,7 @@ const RUN = { id: 11, status: 'running', steps: null, error: null }
 const ASK = { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Send it?' }
 const SAMPLE = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
 const TWO_POLLS_MS = 3000
+const TESTS_URL_RE = /\/api\/flows\/3\/tests$/
 const onLogout = vi.fn()
 const flush = vi.fn()
 
@@ -42,9 +43,12 @@ describe('useFlowTest', () => {
     await act(() => result.current.start(SAMPLE))
 
     expect(result.current.test).toEqual({ run: RUN, ask: null })
-    expect(JSON.parse(global.fetch.mock.calls.find(([, o]) => o?.method === 'POST')[1].body)).toEqual({
-      sample: SAMPLE,
-    })
+    const starts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
+    expect(starts).toHaveLength(1)
+    expect(starts[0][0]).toMatch(TESTS_URL_RE)
+    expect(starts[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
+    expect(JSON.parse(starts[0][1].body)).toEqual({ sample: SAMPLE })
 
     await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
 

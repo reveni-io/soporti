@@ -2,9 +2,10 @@ import { isStart } from './graph.js'
 import { findEmailItems, readEmailTrigger, readNewestEmail } from './gmail-trigger.js'
 import { buildScheduledTrigger, findScheduledItems } from './schedule-trigger.js'
 import { findTicketItems, readTicketTrigger } from './zendesk-trigger.js'
+import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../constants.js'
 
 const SOURCES = {
-  zendesk_tickets: {
+  [FLOW_ZENDESK_TICKETS_BLOCK]: {
     needsTicket: true,
     needsSample: true,
     unreadable: 'Could not read that Zendesk ticket.',
@@ -13,7 +14,7 @@ const SOURCES = {
     readManual: (userId, ticket) => readTicketTrigger(userId, ticket),
     readSample: ({ subject, customer, body }) => ({ id: '', url: '', subject, customer, body }),
   },
-  gmail_emails: {
+  [FLOW_GMAIL_EMAILS_BLOCK]: {
     needsTicket: false,
     needsSample: true,
     unreadable: 'Could not read the newest email that matches the Gmail search of the flow.',
@@ -22,7 +23,7 @@ const SOURCES = {
     readManual: (userId, _ticket, start) => readNewestEmail(userId, start),
     readSample: ({ subject, customer, body }) => ({ id: '', url: '', subject, from: customer, body }),
   },
-  schedule: {
+  [FLOW_SCHEDULE_BLOCK]: {
     needsTicket: false,
     needsSample: false,
     unreadable: 'Could not start the scheduled flow.',

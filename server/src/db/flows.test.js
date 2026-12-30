@@ -4,8 +4,8 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 let queue = []
 let calls = []
 
-function makeChain(op) {
-  const call = { op, steps: {} }
+function makeChain(op, columns) {
+  const call = { op, columns, steps: {} }
   calls.push(call)
   const chain = {
     from: () => chain,
@@ -31,7 +31,7 @@ function makeChain(op) {
 
 vi.mock('./index.js', () => ({
   getDb: () => ({
-    select: () => makeChain('select'),
+    select: columns => makeChain('select', columns),
     insert: () => makeChain('insert'),
     update: () => makeChain('update'),
     delete: () => makeChain('delete'),
@@ -151,11 +151,20 @@ describe('deleteFlow', () => {
 })
 
 describe('listEnabledFlows', () => {
-  it('returns the rows from the DB', async () => {
-    const row = { id: 3, userId: 7, graph: GRAPH, triggerCheckedAt: null, updatedAt: new Date('2026-12-20T18:00:00Z') }
+  it('returns the flows that are on with their name, which the notices of a run they start show', async () => {
+    const row = {
+      id: 3,
+      userId: 7,
+      name: ROW.name,
+      graph: GRAPH,
+      triggerCheckedAt: null,
+      updatedAt: new Date('2026-12-20T18:00:00Z'),
+    }
     queue = [[row]]
 
     expect(await listEnabledFlows()).toEqual([row])
+    expect(calls.map(call => call.op)).toEqual(['select'])
+    expect(Object.keys(calls[0].columns)).toEqual(['id', 'userId', 'name', 'graph', 'triggerCheckedAt', 'updatedAt'])
   })
 })
 

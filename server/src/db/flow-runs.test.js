@@ -76,6 +76,7 @@ describe('createFlowRun', () => {
     queue = [[ROW]]
 
     expect(await createFlowRun(3, { status: 'running', trigger: TRIGGER, graph: GRAPH })).toEqual(ROW)
+    expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual({
       flowId: 3,
       status: 'running',
@@ -90,6 +91,7 @@ describe('createFlowRun', () => {
 
     await createFlowRun(3, { status: 'running', trigger: TRIGGER, graph: GRAPH, isTest: true })
 
+    expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual({
       flowId: 3,
       status: 'running',
@@ -101,22 +103,24 @@ describe('createFlowRun', () => {
 })
 
 describe('finishFlowRun', () => {
-  it('stores how the run ended and when, unless someone stopped it meanwhile', async () => {
+  it('stores how the run ended and when only while it is still going, so a stopped or ended run keeps how it ended', async () => {
     queue = [[{ id: 11 }], []]
 
     expect(await finishFlowRun(11, { status: 'done', steps: [], error: null })).toBe(true)
     expect(await finishFlowRun(11, { status: 'done', steps: [], error: null })).toBe(false)
 
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
     expect(calls[0].steps.set).toEqual({ status: 'done', steps: [], error: null, finishedAt: expect.any(Date) })
     expect(render(calls[0].steps.where)).toMatchObject({
-      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" <> $2)',
-      params: [11, 'stopped'],
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" in ($2, $3))',
+      params: [11, 'running', 'waiting'],
     })
   })
 
   it('keeps the steps already stored when the end brings none', async () => {
     await finishFlowRun(11, { status: 'failed', error: 'Recursion limit reached' })
 
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({
       status: 'failed',
       error: 'Recursion limit reached',
@@ -146,6 +150,11 @@ describe('listFlowRuns', () => {
     expect(render(calls[0].steps.where)).toMatchObject({
       sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."is_test" = $3)',
       params: [3, 7, false],
+    })
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
+    expect(render(calls[1].steps.where)).toMatchObject({
+      sql: '("flow_asks"."run_id" in ($1) and "flow_asks"."resumed_at" is null)',
+      params: [12],
     })
   })
 
@@ -346,11 +355,18 @@ describe('stopLiveFlowTests', () => {
 })
 
 describe('clearFlowRunContinued', () => {
-  it('lets a run go on again when the newer run could not start', async () => {
-    await clearFlowRunContinued(11)
+  it('lets a run of the user go on again when the newer run could not start', async () => {
+    await clearFlowRunContinued(11, 7)
 
-    expect(calls).toHaveLength(1)
-    expect(calls[0].steps.set).toEqual({ continuedAt: null })
-    expect(render(calls[0].steps.where).params).toEqual([11])
+    const [owned, clear] = calls
+
+    expect(calls.map(call => call.op)).toEqual(['select', 'update'])
+    expect(clear.steps.set).toEqual({ continuedAt: null })
+    expect(render(clear.steps.where).sql).toBe('("flow_runs"."id" = $1 and exists $2)')
+    expect(render(clear.steps.where).params[0]).toBe(11)
+    expect(render(owned.steps.where)).toMatchObject({
+      sql: '("flows"."id" = "flow_runs"."flow_id" and "flows"."user_id" = $1)',
+      params: [7],
+    })
   })
 })

@@ -64,12 +64,12 @@ describe('useFlowDrawing', () => {
   it('undoes each arrow key move of a block on its own', () => {
     const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines: [] }))
 
-    act(() =>
+    act(() => {
       result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 365, y: 200 }, dragging: false }])
-    )
-    act(() =>
+    })
+    act(() => {
       result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 370, y: 200 }, dragging: false }])
-    )
+    })
 
     expect(result.current.graph.blocks[1]).toMatchObject({ x: 370, y: 200 })
 

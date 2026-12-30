@@ -116,6 +116,48 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(READY)
   })
 
+  it('tries again at its interval when the first load fails for a passing reason', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce(respond({}, 500)).mockResolvedValue(respond(READY))
+
+    const { result } = renderHook(() =>
+      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    )
+    await advance(0)
+
+    expect(result.current.error).toBe('Failed to load your videos')
+    expect(result.current.data).toBeNull()
+
+    await advance(INTERVAL_MS)
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.data).toEqual(READY)
+
+    await advance(INTERVAL_MS * 3)
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
+  })
+
+  it('does not try again when the server refused the first load, or when it never polls', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce(respond({}, 404)).mockResolvedValue(respond({}, 500))
+
+    const refused = renderHook(() =>
+      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    )
+    const neverPolls = renderHook(() =>
+      usePolledResource(listVideos, { token: 'tok', intervalMs: 0, shouldPoll: () => false })
+    )
+    await advance(0)
+    await advance(INTERVAL_MS * 3)
+
+    expect(refused.result.current.error).toBe('Failed to load your videos')
+    expect(neverPolls.result.current.error).toBe('Failed to load your videos')
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('logs out on a 401 without exposing an error', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
     const onLogout = vi.fn()

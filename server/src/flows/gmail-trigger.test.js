@@ -35,14 +35,18 @@ describe('readEmailTrigger', () => {
     expect(getThread).toHaveBeenCalledWith(7, 't1')
   })
 
-  it('leaves the fields empty when the email is no longer in the thread', async () => {
-    getThread.mockResolvedValue({ ...THREAD, subject: undefined, messages: [] })
+  it('fails when the email is no longer in the thread, so a run never starts on an empty email', async () => {
+    getThread.mockResolvedValue({ ...THREAD, messages: [] })
 
-    expect(await readEmailTrigger(7, { threadId: 't1', messageId: 'm2' })).toMatchObject({
-      subject: '',
-      from: '',
-      body: '',
-    })
+    await expect(readEmailTrigger(7, { threadId: 't1', messageId: 'm2' })).rejects.toThrow(
+      new NoEmailMatchError('The email that matched is no longer in its conversation: it was deleted or moved.')
+    )
+  })
+
+  it('leaves the subject empty when the conversation has none', async () => {
+    getThread.mockResolvedValue({ ...THREAD, subject: undefined })
+
+    expect(await readEmailTrigger(7, { threadId: 't1', messageId: 'm2' })).toMatchObject({ subject: '' })
   })
 })
 
@@ -88,7 +92,7 @@ describe('findEmailItems', () => {
     expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
   })
 
-  it('looks back up to six hours, but not before the flow was turned on or changed, and always covers what came since the last check', async () => {
+  it('always covers what came since the last check, and looks back up to six hours more but not to before the flow was turned on or changed', async () => {
     findCandidates.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
     await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })

@@ -61,6 +61,10 @@ describe('parseBlockValues on a schedule', () => {
   })
 
   it.each([
+    [
+      { repeats: 'every_15_minutes' },
+      '"Repeats" in "Every Friday" must be one of: hourly, daily, weekdays, weekly, monthly.',
+    ],
     [{ at: '9:00' }, '"At" in "Every Friday" must be a time like 09:00.'],
     [{ day: 29 }, '"Day" in "Every Friday" must be a number from 0 to 28.'],
     [{ timezone: 'Mars/Olympus' }, '"Time zone" in "Every Friday" must be a time zone like Europe/Madrid.'],

@@ -32,6 +32,28 @@ describe('useBlockInspectorView', () => {
     expect(result.current.lines.ports.map(port => port.id)).toEqual(['yes', 'no'])
   })
 
+  it('words where each way out goes, what is left to connect and what happens once the tries run out', () => {
+    const { result } = renderHook(() => useBlockInspectorView(CHECK, GRAPH))
+    const [yes, no] = result.current.lines.ports
+
+    expect(yes.leaving).toEqual([])
+    expect(yes.rest).toBe('Yes: the flow ends here')
+    expect(yes.connectLabel).toBe('Connect Yes to another block')
+    expect(no.leaving.map(leaving => leaving.text)).toEqual(['No: Triage (back, up to 2 times)'])
+    expect(no.rest).toBe('No: another at the same time')
+    expect(result.current.lines.spent.rest).toBe('After 2: the run stops and tells you')
+  })
+
+  it('words a block with one way out without naming it', () => {
+    const { result } = renderHook(() => useBlockInspectorView(AGENT, GRAPH))
+    const [out] = result.current.lines.ports
+
+    expect(out.leaving.map(leaving => leaving.text)).toEqual(['Is it urgent?'])
+    expect(out.rest).toBe('another at the same time')
+    expect(out.connectLabel).toBe('Connect to another block')
+    expect(result.current.lines.spent).toBeNull()
+  })
+
   it('gives nothing when no block is picked', () => {
     const { result } = renderHook(() => useBlockInspectorView(null, GRAPH))
 

@@ -95,6 +95,7 @@ describe('FlowList', () => {
         ],
       }),
     })
+
     const { unmount } = render(
       <MemoryRouter>
         <FlowList token="tok" onLogout={vi.fn()} />
@@ -108,6 +109,7 @@ describe('FlowList', () => {
     unmount()
 
     mockApi({ 'GET /api/flows': respond({ flows: [] }), 'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500) })
+
     render(
       <MemoryRouter>
         <FlowList token="tok" onLogout={vi.fn()} />
@@ -119,6 +121,7 @@ describe('FlowList', () => {
 
   it('says when there are no flows yet, and when they cannot be loaded', async () => {
     mockApi({ 'GET /api/flows': respond({ flows: [] }) })
+
     const { unmount } = render(
       <MemoryRouter>
         <FlowList token="tok" onLogout={vi.fn()} />
@@ -130,6 +133,7 @@ describe('FlowList', () => {
     unmount()
 
     mockApi({ 'GET /api/flows': respond({ error: 'Failed to load your flows.' }, 500) })
+
     render(
       <MemoryRouter>
         <FlowList token="tok" onLogout={vi.fn()} />

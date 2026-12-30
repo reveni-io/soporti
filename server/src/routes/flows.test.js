@@ -524,7 +524,7 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(500)
       expect(clearFlowRunContinued).toHaveBeenCalledTimes(1)
-      expect(clearFlowRunContinued).toHaveBeenCalledWith(11)
+      expect(clearFlowRunContinued).toHaveBeenCalledWith(11, 1)
       consoleError.mockRestore()
     })
 

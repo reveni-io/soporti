@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useGoOn } from './useGoOn.js'
 
+const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
+const GO_ON_REQUEST = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
 const GRAPH = { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }], lines: [] }
 const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
 
@@ -49,6 +51,9 @@ describe('useGoOn', () => {
 
     expect(result.current.error).toBe('Down.')
     expect(onStale).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
   })
 
   it('hands over the run it started and is ready to go on again', async () => {
@@ -62,5 +67,7 @@ describe('useGoOn', () => {
     expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
     expect(result.current.isStarting).toBe(false)
     expect(result.current.error).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
   })
 })

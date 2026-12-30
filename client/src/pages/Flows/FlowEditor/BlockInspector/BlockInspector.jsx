@@ -1,6 +1,5 @@
 import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
-import { FLOW_SPENT_PORT } from '../../../../constants.js'
 import { askHeadline, BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
 import { fieldsOf } from '../../block-fields.js'
@@ -16,6 +15,7 @@ const ABOUT = Object.fromEntries(BLOCK_KINDS.map(group => [group.kind, group.abo
 export default function BlockInspector({
   block,
   graph,
+  sources,
   token,
   onLogout,
   onChange,
@@ -59,6 +59,7 @@ export default function BlockInspector({
         values={block.values}
         data={data}
         about={about}
+        sources={sources}
         token={token}
         onLogout={onLogout}
         onChange={handleValuesChange}
@@ -173,20 +174,17 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
 }
 
 function PortLines({ port, onRemoveLine, onConnect }) {
-  const prefix = port.label ? `${port.label}: ` : ''
-  const ending = port.id === FLOW_SPENT_PORT ? 'the run stops and tells you' : 'the flow ends here'
-
   return (
     <>
-      {port.leaving.map(({ line, title }) => (
-        <LeavingLine key={line.to} line={line} title={title} prefix={prefix} onRemoveLine={onRemoveLine} />
+      {port.leaving.map(leaving => (
+        <LeavingLine key={leaving.line.to} leaving={leaving} onRemoveLine={onRemoveLine} />
       ))}
       <div className="block-inspector__line">
-        <span>{`${prefix}${port.leaving.length > 0 ? 'another at the same time' : ending}`}</span>
+        <span>{port.rest}</span>
         <button
           type="button"
           className="chip chip--pill block-field__chip"
-          aria-label={port.label ? `Connect ${port.label} to another block` : 'Connect to another block'}
+          aria-label={port.connectLabel}
           onClick={() => onConnect(port.id)}
         >
           Connect
@@ -196,15 +194,15 @@ function PortLines({ port, onRemoveLine, onConnect }) {
   )
 }
 
-function LeavingLine({ line, title, prefix, onRemoveLine }) {
+function LeavingLine({ leaving, onRemoveLine }) {
   return (
     <div className="block-inspector__line">
-      <span>{`${prefix}${title}${line.max ? ` (back, up to ${countTimes(line.max)})` : ''}`}</span>
+      <span>{leaving.text}</span>
       <button
         type="button"
         className="chip chip--pill block-field__chip"
-        aria-label={`Remove the line to ${title}`}
-        onClick={() => onRemoveLine(line)}
+        aria-label={`Remove the line to ${leaving.title}`}
+        onClick={() => onRemoveLine(leaving.line)}
       >
         Remove
       </button>

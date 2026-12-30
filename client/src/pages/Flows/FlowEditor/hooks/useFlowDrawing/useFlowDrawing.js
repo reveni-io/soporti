@@ -71,6 +71,7 @@ export function useFlowDrawing(initialGraph) {
     if (changes.some(change => change.type === 'remove')) history.remember()
 
     onNodesChange(changes)
+
     if (isDropped) history.endGesture()
   }
 

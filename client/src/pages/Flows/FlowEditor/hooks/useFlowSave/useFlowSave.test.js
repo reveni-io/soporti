@@ -37,8 +37,10 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
+      headers: { Authorization: 'Bearer tok' },
       body: JSON.stringify({ name: 'Triage tickets', graph: GRAPH }),
     })
     expect(onSaved).toHaveBeenCalledTimes(1)

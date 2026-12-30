@@ -37,6 +37,10 @@ describe('useFlowRuns', () => {
     await act(() => vi.advanceTimersByTimeAsync(THREE_POLLS_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(RUNS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 
   it('keeps checking while a run waits for an answer', async () => {

@@ -12,18 +12,31 @@ import { postInternalNote } from '../zendesk/client.js'
 import { getZendeskConnection } from '../zendesk/settings.js'
 import {
   FLOW_AGAIN_PORT,
+  FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
-  FLOW_START_KIND,
-  FLOW_NO_PORT,
+  FLOW_GUARD_BLOCK,
   FLOW_NOTES_KEY,
+  FLOW_NO_PORT,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_START_KIND,
+  FLOW_WAIT_BLOCK,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../constants.js'
 import { findBlock } from './blocks.js'
 import { findDraftingAgent, findEditableField } from './graph.js'
@@ -31,6 +44,10 @@ import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
 
 const STORY_ID_RE = /^(?:sc-)?(\d+)$|\/story\/(\d+)(?:[/?#]|$)/i
+const SLACK_MENTION_RE = /<([!@#])([^>|]+)(?:\|([^>]*))?>/g
+const SLACK_LINK_RE = /<([a-z][a-z0-9+.-]*:[^>|]+)(?:\|([^>]*))?>/gi
+const MARKDOWN_LINK_RE = /\[([^\]]*)\]\(([^)\s]*)\)/g
+const MENTION_SIGNS = { '!': '', '@': '@', '#': '#' }
 const ZENDESK_WRITES_OFF =
   'Posting notes in Zendesk is off. Turn on “Let Soporti post internal notes on my tickets” in Settings → Connections.'
 const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
@@ -130,8 +147,20 @@ function checkCondition(block, run) {
   return { values: {}, port: passes ? FLOW_YES_PORT : FLOW_NO_PORT }
 }
 
+function showLink(url, label) {
+  return label ? `${label} (${url})` : url
+}
+
+function plainSlackText({ value }) {
+  return value
+    .replace(SLACK_MENTION_RE, (_, sign, target, label) => `${MENTION_SIGNS[sign]}${label || target}`)
+    .replace(SLACK_LINK_RE, (_, url, label) => showLink(url, label))
+    .replace(MARKDOWN_LINK_RE, (_, label, url) => showLink(url, label))
+}
+
 async function postSlackMessage(block, run) {
-  const posted = await postMessage(block.values.channel, run.fill(block.values.text))
+  const text = fillReferences(block.values.text, { refs: run.refs, outputs: run.outputs, quote: plainSlackText })
+  const posted = await postMessage(block.values.channel, text)
 
   return { values: { link: posted.permalink ?? '' }, port: FLOW_OUT_PORT }
 }
@@ -318,21 +347,21 @@ function startWithTrigger(_block, run) {
 }
 
 const EXECUTORS = {
-  zendesk_tickets: startWithTrigger,
-  gmail_emails: startWithTrigger,
-  schedule: startWithTrigger,
-  agent: runAgentBlock,
-  bot: askABot,
-  condition: checkCondition,
-  guard: checkWithGuard,
-  approval: askForYes,
-  question: askQuestion,
-  wait: waitAWhile,
-  slack_message: unlessTesting(postSlackMessage),
-  zendesk_note: unlessTesting(postZendeskNote),
-  shortcut_story: unlessTesting(writeInShortcut),
-  gmail_reply: unlessTesting(replyByEmail),
-  gmail_label: labelEmail,
+  [FLOW_ZENDESK_TICKETS_BLOCK]: startWithTrigger,
+  [FLOW_GMAIL_EMAILS_BLOCK]: startWithTrigger,
+  [FLOW_SCHEDULE_BLOCK]: startWithTrigger,
+  [FLOW_AGENT_BLOCK]: runAgentBlock,
+  [FLOW_BOT_BLOCK]: askABot,
+  [FLOW_CONDITION_BLOCK]: checkCondition,
+  [FLOW_GUARD_BLOCK]: checkWithGuard,
+  [FLOW_APPROVAL_BLOCK]: askForYes,
+  [FLOW_QUESTION_BLOCK]: askQuestion,
+  [FLOW_WAIT_BLOCK]: waitAWhile,
+  [FLOW_SLACK_MESSAGE_BLOCK]: unlessTesting(postSlackMessage),
+  [FLOW_ZENDESK_NOTE_BLOCK]: unlessTesting(postZendeskNote),
+  [FLOW_SHORTCUT_STORY_BLOCK]: unlessTesting(writeInShortcut),
+  [FLOW_GMAIL_REPLY_BLOCK]: unlessTesting(replyByEmail),
+  [FLOW_GMAIL_LABEL_BLOCK]: labelEmail,
 }
 
 export function setFlowConversationStore(store) {

@@ -1,20 +1,30 @@
 import {
   FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
   FLOW_ASK_APPROVAL,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_DO_KIND,
   FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GUARD_BLOCK,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_PAUSE_KIND,
+  FLOW_QUESTION_BLOCK,
   FLOW_RUN_PARAM,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
   FLOW_WAIT_BLOCK,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_DAILY,
   SCHEDULE_HOURLY,
@@ -77,7 +87,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'agent',
   },
-  bot: {
+  [FLOW_BOT_BLOCK]: {
     kind: FLOW_THINK_KIND,
     name: 'Ask a bot',
     hint: 'Hands the work to one of your bots, with its memory',
@@ -85,7 +95,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'bot',
   },
-  condition: {
+  [FLOW_CONDITION_BLOCK]: {
     kind: FLOW_DECIDE_KIND,
     name: 'If / else',
     hint: 'Compares a field and picks a line. It calls no model.',
@@ -93,7 +103,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     ref: 'check',
   },
-  guard: {
+  [FLOW_GUARD_BLOCK]: {
     kind: FLOW_DECIDE_KIND,
     name: 'Guard',
     hint: 'A guard checks the text before it goes on, and it passes or warns',
@@ -101,7 +111,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_PASS_PORT, FLOW_WARN_PORT],
     ref: 'guard',
   },
-  approval: {
+  [FLOW_APPROVAL_BLOCK]: {
     kind: FLOW_PAUSE_KIND,
     name: 'Ask for a yes',
     hint: 'Shows someone what is about to go out, and they can edit it',
@@ -109,7 +119,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     ref: 'approval',
   },
-  question: {
+  [FLOW_QUESTION_BLOCK]: {
     kind: FLOW_PAUSE_KIND,
     name: 'Ask a question',
     hint: 'Someone writes the answer and the next blocks use it',
@@ -125,7 +135,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'wait',
   },
-  slack_message: {
+  [FLOW_SLACK_MESSAGE_BLOCK]: {
     kind: FLOW_DO_KIND,
     name: 'Slack message',
     hint: 'Posts in a channel as the bot',
@@ -133,7 +143,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'slack',
   },
-  zendesk_note: {
+  [FLOW_ZENDESK_NOTE_BLOCK]: {
     kind: FLOW_DO_KIND,
     name: 'Zendesk note',
     hint: 'Leaves an internal note in the ticket',
@@ -141,7 +151,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'note',
   },
-  shortcut_story: {
+  [FLOW_SHORTCUT_STORY_BLOCK]: {
     kind: FLOW_DO_KIND,
     name: 'Shortcut story',
     hint: 'Files a story or comments on one, in your name',
@@ -150,7 +160,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'story',
   },
-  gmail_reply: {
+  [FLOW_GMAIL_REPLY_BLOCK]: {
     kind: FLOW_DO_KIND,
     name: 'Gmail reply',
     hint: 'Answers the email that started the flow, as a draft or sent',
@@ -159,7 +169,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'reply',
   },
-  gmail_label: {
+  [FLOW_GMAIL_LABEL_BLOCK]: {
     kind: FLOW_DO_KIND,
     name: 'Gmail label',
     hint: 'Puts a label on the email that started the flow',

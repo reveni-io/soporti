@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockInspector from './BlockInspector.jsx'
 
-const INTEGRATIONS_URL_RE = /\/api\/integrations$/
+const GIVES_BACK_RE = /gives back as reply\./
 const ANSWER_URL_RE = /\/api\/flow-asks\/21\/answer$/
 const TRIAGE = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
 const HOLDS = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
@@ -39,11 +39,11 @@ describe('BlockInspector', () => {
   })
 
   it('keeps what an agent reads and gives back in its advanced options, and says what its prompt uses', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ integrations: [] }) })
     const check = { id: 'f', type: 'agent', title: 'Check it', ref: 'check', values: { prompt: '@draft.reply Right?' } }
     const graph = { blocks: [TRIAGE, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
+    const sources = { integrations: [{ id: 'notion', name: 'Notion', selectable: true }], error: null }
 
-    render(<BlockInspector block={check} graph={graph} token="tok" onChange={vi.fn()} />)
+    render(<BlockInspector block={check} graph={graph} sources={sources} token="tok" onChange={vi.fn()} />)
     const advanced = screen.getByText('Advanced options').closest('details')
     await userEvent.click(screen.getByText('Advanced options'))
 
@@ -51,14 +51,10 @@ describe('BlockInspector', () => {
     expect(advanced).toHaveTextContent('Can read')
     expect(advanced).toHaveTextContent('Gives back')
     expect(advanced).not.toHaveTextContent('What it has to do')
-    expect(screen.getByText(/gives back as reply\./)).toHaveTextContent(
+    expect(screen.getByText(GIVES_BACK_RE)).toHaveTextContent(
       '@draft.reply is what “Write the reply” gives back as reply.'
     )
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(INTEGRATIONS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(within(advanced).getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says where each way out goes and removes a line', async () => {

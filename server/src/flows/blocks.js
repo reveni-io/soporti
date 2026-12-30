@@ -1,11 +1,19 @@
 import { isSourceList } from '../agent/sources.js'
 import {
   EMAIL_RE,
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
   FLOW_ASK_WAITS,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_DO_KIND,
   FLOW_EACH_MESSAGE_MODE,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_GUARD_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_NAME_RE,
   FLOW_NO_PORT,
@@ -15,16 +23,26 @@ import {
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_PAUSE_KIND,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
+  FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+  GMAIL_WRITE_DRAFT,
   MAX_SOURCES,
-  SCHEDULE_FREQUENCIES,
-  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_DAILY,
+  SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
+  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
 import { isGuardId } from '../jev/documents.js'
@@ -40,9 +58,143 @@ const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
 const ZENDESK_MODES = ['ticket', FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = ['thread', FLOW_EACH_MESSAGE_MODE]
-const GMAIL_ACTIONS = ['draft', FLOW_GMAIL_SEND]
+const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]
 const SHORTCUT_ACTIONS = ['bug', 'feature', FLOW_SHORTCUT_COMMENT]
 const CONDITION_OPERATORS = [FLOW_OPERATOR_IS, FLOW_OPERATOR_IS_NOT, FLOW_OPERATOR_CONTAINS]
+const REPEATS = [SCHEDULE_HOURLY, SCHEDULE_DAILY, SCHEDULE_WEEKDAYS, SCHEDULE_WEEKLY, SCHEDULE_MONTHLY]
+const FLOW_BLOCKS = {
+  [FLOW_ZENDESK_TICKETS_BLOCK]: {
+    kind: FLOW_START_KIND,
+    fromOutside: true,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
+    },
+  },
+  [FLOW_GMAIL_EMAILS_BLOCK]: {
+    kind: FLOW_START_KIND,
+    fromOutside: true,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
+    },
+  },
+  [FLOW_SCHEDULE_BLOCK]: {
+    kind: FLOW_START_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      repeats: { label: 'Repeats', parse: parseChoice(REPEATS) },
+      day: { label: 'Day', parse: parseDay, check: checkScheduleDay },
+      at: { label: 'At', parse: parseTime, required: true },
+      timezone: { label: 'Time zone', parse: parseTimezone, required: true },
+    },
+  },
+  [FLOW_AGENT_BLOCK]: {
+    kind: FLOW_THINK_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      prompt: { label: 'What it has to do', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+      sources: { label: 'Can read', parse: parseSources },
+      outputs: { label: 'Gives back', parse: parseOutputs, required: true },
+    },
+  },
+  [FLOW_BOT_BLOCK]: {
+    kind: FLOW_THINK_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      bot: { label: 'Bot', parse: parsePicked('one of your bots'), required: true },
+      prompt: { label: 'Request', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_CONDITION_BLOCK]: {
+    kind: FLOW_DECIDE_KIND,
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
+    fields: {
+      field: { label: 'Look at', parse: parseReference, required: true },
+      operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
+      value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
+    },
+  },
+  [FLOW_GUARD_BLOCK]: {
+    kind: FLOW_DECIDE_KIND,
+    ports: [FLOW_PASS_PORT, FLOW_WARN_PORT],
+    fields: {
+      guard: { label: 'Guard', parse: parsePicked('a guard', isGuardId), required: true },
+      text: { label: 'Text to check', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_APPROVAL_BLOCK]: {
+    kind: FLOW_PAUSE_KIND,
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
+    fields: pauseFields('What they see'),
+  },
+  [FLOW_QUESTION_BLOCK]: {
+    kind: FLOW_PAUSE_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: pauseFields('Question'),
+  },
+  [FLOW_WAIT_BLOCK]: {
+    kind: FLOW_PAUSE_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
+    },
+  },
+  [FLOW_SLACK_MESSAGE_BLOCK]: {
+    kind: FLOW_DO_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      text: { label: 'Message', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_ZENDESK_NOTE_BLOCK]: {
+    kind: FLOW_DO_KIND,
+    ports: [FLOW_OUT_PORT],
+    startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: 'Zendesk tickets' },
+    fields: {
+      text: { label: 'Note', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_SHORTCUT_STORY_BLOCK]: {
+    kind: FLOW_DO_KIND,
+    ports: [FLOW_OUT_PORT],
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
+      team: {
+        label: 'Team',
+        parse: parsePicked('a Shortcut team', isUuid),
+        required: values => values.how !== FLOW_SHORTCUT_COMMENT,
+      },
+      story: {
+        label: 'Story',
+        parse: parseText(SHORT_TEXT_MAX_LENGTH),
+        required: values => values.how === FLOW_SHORTCUT_COMMENT,
+      },
+      text: { label: 'Text', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_GMAIL_REPLY_BLOCK]: {
+    kind: FLOW_DO_KIND,
+    ports: [FLOW_OUT_PORT],
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
+    fields: {
+      how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
+      text: { label: 'Email', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
+    },
+  },
+  [FLOW_GMAIL_LABEL_BLOCK]: {
+    kind: FLOW_DO_KIND,
+    ports: [FLOW_OUT_PORT],
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
+    fields: {
+      label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
+      remove: { label: 'Take off', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH) },
+    },
+  },
+}
 
 function parseText(maxLength) {
   return value => {
@@ -155,140 +307,6 @@ function checkScheduleDay({ repeats, day }) {
   if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
 
   return null
-}
-
-const FLOW_BLOCKS = {
-  zendesk_tickets: {
-    kind: FLOW_START_KIND,
-    fromOutside: true,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
-      mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
-    },
-  },
-  gmail_emails: {
-    kind: FLOW_START_KIND,
-    fromOutside: true,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
-      mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
-    },
-  },
-  schedule: {
-    kind: FLOW_START_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      repeats: { label: 'Repeats', parse: parseChoice(SCHEDULE_FREQUENCIES) },
-      day: { label: 'Day', parse: parseDay, check: checkScheduleDay },
-      at: { label: 'At', parse: parseTime, required: true },
-      timezone: { label: 'Time zone', parse: parseTimezone, required: true },
-    },
-  },
-  agent: {
-    kind: FLOW_THINK_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      prompt: { label: 'What it has to do', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-      sources: { label: 'Can read', parse: parseSources },
-      outputs: { label: 'Gives back', parse: parseOutputs, required: true },
-    },
-  },
-  bot: {
-    kind: FLOW_THINK_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      bot: { label: 'Bot', parse: parsePicked('one of your bots'), required: true },
-      prompt: { label: 'Request', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  condition: {
-    kind: FLOW_DECIDE_KIND,
-    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
-    fields: {
-      field: { label: 'Look at', parse: parseReference, required: true },
-      operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
-      value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
-    },
-  },
-  guard: {
-    kind: FLOW_DECIDE_KIND,
-    ports: [FLOW_PASS_PORT, FLOW_WARN_PORT],
-    fields: {
-      guard: { label: 'Guard', parse: parsePicked('a guard', isGuardId), required: true },
-      text: { label: 'Text to check', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  approval: {
-    kind: FLOW_PAUSE_KIND,
-    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
-    fields: pauseFields('What they see'),
-  },
-  question: {
-    kind: FLOW_PAUSE_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: pauseFields('Question'),
-  },
-  wait: {
-    kind: FLOW_PAUSE_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
-    },
-  },
-  slack_message: {
-    kind: FLOW_DO_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
-      text: { label: 'Message', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  zendesk_note: {
-    kind: FLOW_DO_KIND,
-    ports: [FLOW_OUT_PORT],
-    startsWith: { type: 'zendesk_tickets', name: 'Zendesk tickets' },
-    fields: {
-      text: { label: 'Note', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  shortcut_story: {
-    kind: FLOW_DO_KIND,
-    ports: [FLOW_OUT_PORT],
-    fields: {
-      how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
-      team: {
-        label: 'Team',
-        parse: parsePicked('a Shortcut team', isUuid),
-        required: values => values.how !== FLOW_SHORTCUT_COMMENT,
-      },
-      story: {
-        label: 'Story',
-        parse: parseText(SHORT_TEXT_MAX_LENGTH),
-        required: values => values.how === FLOW_SHORTCUT_COMMENT,
-      },
-      text: { label: 'Text', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  gmail_reply: {
-    kind: FLOW_DO_KIND,
-    ports: [FLOW_OUT_PORT],
-    startsWith: { type: 'gmail_emails', name: 'New emails' },
-    fields: {
-      how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
-      text: { label: 'Email', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    },
-  },
-  gmail_label: {
-    kind: FLOW_DO_KIND,
-    ports: [FLOW_OUT_PORT],
-    startsWith: { type: 'gmail_emails', name: 'New emails' },
-    fields: {
-      label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
-      remove: { label: 'Take off', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH) },
-    },
-  },
 }
 
 function isEmpty(value) {

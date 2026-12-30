@@ -1,15 +1,27 @@
 import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
   FLOW_EACH_MESSAGE_MODE,
   FLOW_FIRST_DAY,
   FLOW_GMAIL_DRAFT,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_GUARD_BLOCK,
   FLOW_INTEGRATION_PREFIX,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_BUG,
   FLOW_SHORTCUT_COMMENT,
   FLOW_SHORTCUT_FEATURE,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_THREAD_MODE,
   FLOW_TICKET_MODE,
   FLOW_TIME_DAY,
@@ -17,6 +29,9 @@ import {
   FLOW_TIME_NONE,
   FLOW_TIME_TEN_MINUTES,
   FLOW_TIME_WEEK,
+  FLOW_WAIT_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
   WEEKDAY_LABELS,
@@ -69,36 +84,40 @@ const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
 const AGENT_OUTPUT = 'answer'
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
-const MAIN_FIELDS = { zendesk_tickets: 'body', gmail_emails: 'body', schedule: 'since' }
+const MAIN_FIELDS = {
+  [FLOW_ZENDESK_TICKETS_BLOCK]: 'body',
+  [FLOW_GMAIL_EMAILS_BLOCK]: 'body',
+  [FLOW_SCHEDULE_BLOCK]: 'since',
+}
 const REFERENCE_RE = /^@([a-z0-9_]+)\.([a-z0-9_]+)$/
 const DATA_ABOUT = {
-  zendesk_tickets: {
+  [FLOW_ZENDESK_TICKETS_BLOCK]: {
     id: 'the ticket number',
     url: 'the link to the ticket',
     subject: 'the ticket subject',
     customer: 'the name of the customer',
     body: 'the last message of the customer',
   },
-  gmail_emails: {
+  [FLOW_GMAIL_EMAILS_BLOCK]: {
     id: 'the id of the conversation',
     url: 'the link to the conversation',
     subject: 'the subject of the conversation',
     from: 'who sent the newest email',
     body: 'the newest email',
   },
-  schedule: { at: 'when this run was due', since: 'when the run before was due, empty the first time' },
-  bot: { answer: 'the answer of the bot' },
-  guard: { warnings: 'what the guard warned about' },
-  approval: { text: 'the text they said yes to, with their changes' },
-  question: { answer: 'their answer' },
-  slack_message: { link: 'the link to the message' },
-  zendesk_note: { link: 'the link to the note' },
-  shortcut_story: { id: 'the story number', link: 'the link to the story' },
-  gmail_reply: { link: 'the link to the email' },
-  gmail_label: { link: 'the link to the email' },
+  [FLOW_SCHEDULE_BLOCK]: { at: 'when this run was due', since: 'when the run before was due, empty the first time' },
+  [FLOW_BOT_BLOCK]: { answer: 'the answer of the bot' },
+  [FLOW_GUARD_BLOCK]: { warnings: 'what the guard warned about' },
+  [FLOW_APPROVAL_BLOCK]: { text: 'the text they said yes to, with their changes' },
+  [FLOW_QUESTION_BLOCK]: { answer: 'their answer' },
+  [FLOW_SLACK_MESSAGE_BLOCK]: { link: 'the link to the message' },
+  [FLOW_ZENDESK_NOTE_BLOCK]: { link: 'the link to the note' },
+  [FLOW_SHORTCUT_STORY_BLOCK]: { id: 'the story number', link: 'the link to the story' },
+  [FLOW_GMAIL_REPLY_BLOCK]: { link: 'the link to the email' },
+  [FLOW_GMAIL_LABEL_BLOCK]: { link: 'the link to the email' },
 }
 const BLOCK_FIELDS = {
-  zendesk_tickets: [
+  [FLOW_ZENDESK_TICKETS_BLOCK]: [
     { key: 'view', label: 'View', kind: 'view' },
     {
       key: 'mode',
@@ -108,7 +127,7 @@ const BLOCK_FIELDS = {
       help: 'Once per ticket: later replies in that ticket don’t start it again.',
     },
   ],
-  gmail_emails: [
+  [FLOW_GMAIL_EMAILS_BLOCK]: [
     {
       key: 'query',
       label: 'Gmail search',
@@ -123,13 +142,13 @@ const BLOCK_FIELDS = {
       help: 'Once per conversation: later emails in it don’t start the flow again.',
     },
   ],
-  schedule: [
+  [FLOW_SCHEDULE_BLOCK]: [
     { key: 'repeats', label: 'Repeats', kind: 'pick', options: REPEAT_OPTIONS, update: pickRepeats },
     { key: 'day', label: 'Day', kind: 'day', shown: values => DAY_REPEATS.has(values.repeats) },
     { key: 'at', label: 'At', kind: 'time' },
     { key: 'timezone', label: 'Time zone', kind: 'text', help: 'Like Europe/Madrid.' },
   ],
-  agent: [
+  [FLOW_AGENT_BLOCK]: [
     { key: 'prompt', label: 'What it has to do', kind: 'area' },
     {
       key: 'sources',
@@ -146,16 +165,16 @@ const BLOCK_FIELDS = {
       isAdvanced: true,
     },
   ],
-  bot: [
+  [FLOW_BOT_BLOCK]: [
     { key: 'bot', label: 'Bot', kind: 'bot', help: 'Its answer lands in its chat too, like any request.' },
     { key: 'prompt', label: 'Request', kind: 'area' },
   ],
-  condition: [
+  [FLOW_CONDITION_BLOCK]: [
     { key: 'field', label: 'Look at', kind: 'ref' },
     { key: 'operator', label: 'Check', kind: 'pick', options: OPERATOR_OPTIONS },
     { key: 'value', label: 'Value', kind: 'text', help: 'Compares text. It never calls a model.' },
   ],
-  guard: [
+  [FLOW_GUARD_BLOCK]: [
     { key: 'guard', label: 'Guard', kind: 'guard', help: 'The guards an admin set up in Jev.' },
     {
       key: 'text',
@@ -164,9 +183,9 @@ const BLOCK_FIELDS = {
       help: 'Warns goes where it should not go out yet, like back to the agent that wrote it.',
     },
   ],
-  approval: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
-  question: pauseFields('Question', 'With no answer in time, the run stops and tells you.'),
-  wait: [
+  [FLOW_APPROVAL_BLOCK]: pauseFields('What they see', 'With no answer in time, it counts as a No.'),
+  [FLOW_QUESTION_BLOCK]: pauseFields('Question', 'With no answer in time, the run stops and tells you.'),
+  [FLOW_WAIT_BLOCK]: [
     {
       key: 'time',
       label: 'Wait for',
@@ -175,12 +194,12 @@ const BLOCK_FIELDS = {
       help: 'The run waits here, then goes on. Soporti checks every 5 minutes, so it can go on a few minutes later.',
     },
   ],
-  slack_message: [
+  [FLOW_SLACK_MESSAGE_BLOCK]: [
     { key: 'channel', label: 'Channel', kind: 'text', help: 'The Soporti bot has to be in the channel.' },
     { key: 'text', label: 'Message', kind: 'area' },
   ],
-  zendesk_note: [{ key: 'text', label: 'Note', kind: 'area' }],
-  shortcut_story: [
+  [FLOW_ZENDESK_NOTE_BLOCK]: [{ key: 'text', label: 'Note', kind: 'area' }],
+  [FLOW_SHORTCUT_STORY_BLOCK]: [
     { key: 'how', label: 'What to do', kind: 'pick', options: SHORTCUT_OPTIONS },
     { key: 'team', label: 'Team', kind: 'team', shown: values => values.how !== FLOW_SHORTCUT_COMMENT },
     {
@@ -197,7 +216,7 @@ const BLOCK_FIELDS = {
       help: 'For a new story, the first line is its title and the rest its description.',
     },
   ],
-  gmail_reply: [
+  [FLOW_GMAIL_REPLY_BLOCK]: [
     {
       key: 'how',
       label: 'What to do',
@@ -207,7 +226,7 @@ const BLOCK_FIELDS = {
     },
     { key: 'text', label: 'Email', kind: 'area' },
   ],
-  gmail_label: [
+  [FLOW_GMAIL_LABEL_BLOCK]: [
     {
       key: 'label',
       label: 'Label',
@@ -223,26 +242,26 @@ const BLOCK_FIELDS = {
   ],
 }
 const GIVES = {
-  zendesk_tickets: () => TICKET_FIELDS,
-  gmail_emails: () => EMAIL_FIELDS,
-  schedule: () => ['at', 'since'],
-  agent: values => values.outputs ?? [],
-  bot: () => ['answer'],
-  condition: () => [],
-  guard: () => ['warnings'],
-  approval: () => ['text'],
-  question: () => ['answer'],
-  wait: () => [],
-  slack_message: () => ['link'],
-  zendesk_note: () => ['link'],
-  shortcut_story: () => ['id', 'link'],
-  gmail_reply: () => ['link'],
-  gmail_label: () => ['link'],
+  [FLOW_ZENDESK_TICKETS_BLOCK]: () => TICKET_FIELDS,
+  [FLOW_GMAIL_EMAILS_BLOCK]: () => EMAIL_FIELDS,
+  [FLOW_SCHEDULE_BLOCK]: () => ['at', 'since'],
+  [FLOW_AGENT_BLOCK]: values => values.outputs ?? [],
+  [FLOW_BOT_BLOCK]: () => ['answer'],
+  [FLOW_CONDITION_BLOCK]: () => [],
+  [FLOW_GUARD_BLOCK]: () => ['warnings'],
+  [FLOW_APPROVAL_BLOCK]: () => ['text'],
+  [FLOW_QUESTION_BLOCK]: () => ['answer'],
+  [FLOW_WAIT_BLOCK]: () => [],
+  [FLOW_SLACK_MESSAGE_BLOCK]: () => ['link'],
+  [FLOW_ZENDESK_NOTE_BLOCK]: () => ['link'],
+  [FLOW_SHORTCUT_STORY_BLOCK]: () => ['id', 'link'],
+  [FLOW_GMAIL_REPLY_BLOCK]: () => ['link'],
+  [FLOW_GMAIL_LABEL_BLOCK]: () => ['link'],
 }
 const INITIAL_VALUES = {
-  agent: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
-  wait: () => ({ time: FLOW_TIME_DAY }),
-  schedule: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
+  [FLOW_WAIT_BLOCK]: () => ({ time: FLOW_TIME_DAY }),
+  [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 
 function pickRepeats(values, repeats) {

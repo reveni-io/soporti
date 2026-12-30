@@ -16,7 +16,9 @@ describe('useSourceNames', () => {
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
 
     expect(result.current.describeSources(['integration:notion'])).toBe('notion')
+    expect(result.current.integrations).toBeNull()
     await waitFor(() => expect(result.current.describeSources(['integration:notion'])).toBe('Notion'))
+    expect(result.current.integrations).toEqual([{ id: 'notion', name: 'Notion', selectable: true }])
     expect(result.current.describeSources(['integration:notion', 'integration:gone'])).toBe('Notion, gone')
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(
@@ -45,6 +47,25 @@ describe('useSourceNames', () => {
 
     expect(result.current.describeSources([])).toBe('Every source')
     await waitFor(() => expect(result.current.describeSources([])).toBe('Notion, Shopify'))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(INTEGRATIONS_URL_RE),
+      expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    )
+  })
+
+  it('says why the sources cannot be loaded', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'Failed to load the integrations.' }),
+    })
+    const onLogout = vi.fn()
+
+    const { result } = renderHook(() => useSourceNames('tok', onLogout))
+
+    await waitFor(() => expect(result.current.error).toBe('Failed to load the integrations.'))
+    expect(result.current.integrations).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringMatching(INTEGRATIONS_URL_RE),

@@ -1,13 +1,38 @@
+import { FLOW_SPENT_PORT } from '../../../../../constants.js'
 import { dataFor, describeData } from '../../../block-fields.js'
-import { linesOutOf } from '../../../flow-graph.js'
+import { countTimes, linesOutOf } from '../../../flow-graph.js'
 
 const NO_BLOCK = { data: [], about: {}, lines: null }
+const SPENT_ENDING = 'the run stops and tells you'
+const ENDING = 'the flow ends here'
+const ANOTHER = 'another at the same time'
+
+function describeLeaving(prefix, { line, title }) {
+  const back = line.max ? ` (back, up to ${countTimes(line.max)})` : ''
+
+  return { line, title, text: `${prefix}${title}${back}` }
+}
+
+function describePort(port) {
+  if (!port) return null
+
+  const prefix = port.label ? `${port.label}: ` : ''
+  const ending = port.id === FLOW_SPENT_PORT ? SPENT_ENDING : ENDING
+
+  return {
+    ...port,
+    leaving: port.leaving.map(leaving => describeLeaving(prefix, leaving)),
+    rest: `${prefix}${port.leaving.length > 0 ? ANOTHER : ending}`,
+    connectLabel: port.label ? `Connect ${port.label} to another block` : 'Connect to another block',
+  }
+}
 
 export function useBlockInspectorView(block, graph) {
   if (!block) return NO_BLOCK
 
   const data = dataFor(block, graph)
   const about = Object.fromEntries(data.map(reference => [reference, describeData(reference, graph.blocks)]))
+  const { ports, back, spent } = linesOutOf(block, graph)
 
-  return { data, about, lines: linesOutOf(block, graph) }
+  return { data, about, lines: { ports: ports.map(describePort), back, spent: describePort(spent) } }
 }

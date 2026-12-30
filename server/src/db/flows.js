@@ -64,6 +64,7 @@ export async function listEnabledFlows() {
     .select({
       id: flows.id,
       userId: flows.userId,
+      name: flows.name,
       graph: flows.graph,
       triggerCheckedAt: flows.triggerCheckedAt,
       updatedAt: flows.updatedAt,

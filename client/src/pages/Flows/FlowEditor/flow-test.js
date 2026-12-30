@@ -1,8 +1,23 @@
-import { FLOW_LIVE_RUN_STATUSES, FLOW_RUN_DONE, FLOW_WAIT_BLOCK } from '../../../constants.js'
+import {
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_LIVE_RUN_STATUSES,
+  FLOW_RUN_DONE,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_WAIT_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+} from '../../../constants.js'
 import { formatValues, markRun, runStatus } from '../run-summary.js'
 import { WAIT_TIMES } from '../block-fields.js'
 
-const SENDER_TYPES = new Set(['slack_message', 'zendesk_note', 'gmail_reply', 'gmail_label', 'shortcut_story'])
+const SENDER_TYPES = new Set([
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_SHORTCUT_STORY_BLOCK,
+])
 const IDLE = 'A test uses sample data and sends nothing.'
 const REACHED_END = 'The test reached the end. Pick a block to see what it gave.'
 

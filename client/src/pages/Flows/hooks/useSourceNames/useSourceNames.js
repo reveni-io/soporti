@@ -5,8 +5,9 @@ import { getIntegrations } from '../../../../services/services.js'
 const EVERY_SOURCE = 'Every source'
 
 export function useSourceNames(token, onLogout) {
-  const { config } = useAuthedConfig(getIntegrations, token, onLogout)
-  const integrations = config?.integrations ?? []
+  const { config, error } = useAuthedConfig(getIntegrations, token, onLogout)
+  const loaded = config?.integrations ?? null
+  const integrations = loaded ?? []
   const names = new Map(integrations.map(item => [`${FLOW_INTEGRATION_PREFIX}${item.id}`, item.name]))
   const selectable = integrations.filter(item => item.selectable).map(item => item.name)
 
@@ -20,5 +21,5 @@ export function useSourceNames(token, onLogout) {
     return selectable.length > 0 ? selectable.join(', ') : EVERY_SOURCE
   }
 
-  return { describeSources }
+  return { integrations: loaded, error, describeSources }
 }

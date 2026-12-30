@@ -1,14 +1,25 @@
 import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_GUARD_BLOCK,
   FLOW_NO_PORT,
   FLOW_OPERATOR_IS,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
   FLOW_THREAD_MODE,
   FLOW_TICKET_MODE,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
 } from '../../../constants.js'
 import { initialValues } from '../block-fields.js'
@@ -31,7 +42,7 @@ function place(type, { id, title, ref, column, row = 0, values }) {
 }
 
 function newTickets() {
-  return place('zendesk_tickets', {
+  return place(FLOW_ZENDESK_TICKETS_BLOCK, {
     id: 'b1',
     title: 'New tickets',
     ref: 'ticket',
@@ -58,7 +69,7 @@ function triageAndTell() {
   return {
     blocks: [
       newTickets(),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Triage',
         ref: 'triage',
@@ -69,14 +80,14 @@ function triageAndTell() {
           outputs: ['urgency', 'summary'],
         },
       }),
-      place('condition', {
+      place(FLOW_CONDITION_BLOCK, {
         id: 'b3',
         title: 'Is it urgent?',
         ref: 'urgent',
         column: 2,
         values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       }),
-      place('slack_message', {
+      place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b4',
         title: 'Tell the team',
         ref: 'slack',
@@ -84,7 +95,7 @@ function triageAndTell() {
         row: -1,
         values: { text: 'Urgent ticket from @ticket.customer: @triage.summary\n@ticket.url' },
       }),
-      place('zendesk_note', {
+      place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b5',
         title: 'Leave a note',
         ref: 'note',
@@ -106,7 +117,7 @@ function writeThenAttack() {
   return {
     blocks: [
       newTickets(),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Write the reply',
         ref: 'draft',
@@ -117,7 +128,7 @@ function writeThenAttack() {
           outputs: ['reply'],
         },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b3',
         title: 'Try to prove it wrong',
         ref: 'review',
@@ -128,14 +139,14 @@ function writeThenAttack() {
           outputs: ['verdict', 'problems'],
         },
       }),
-      place('condition', {
+      place(FLOW_CONDITION_BLOCK, {
         id: 'b4',
         title: 'Do they agree?',
         ref: 'agreed',
         column: 3,
         values: { field: '@review.verdict', operator: FLOW_OPERATOR_IS, value: 'agree' },
       }),
-      place('zendesk_note', {
+      place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b5',
         title: 'Leave the reply',
         ref: 'note',
@@ -143,7 +154,7 @@ function writeThenAttack() {
         row: -1,
         values: { text: '@draft.reply' },
       }),
-      place('slack_message', {
+      place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b6',
         title: 'Tell the team',
         ref: 'slack',
@@ -166,14 +177,14 @@ function writeThenAttack() {
 function twoLooks() {
   return {
     blocks: [
-      place('schedule', {
+      place(FLOW_SCHEDULE_BLOCK, {
         id: 'b1',
         title: 'Every weekday',
         ref: 'morning',
         column: 0,
         values: { repeats: SCHEDULE_WEEKDAYS, at: '09:00' },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Look at the errors',
         ref: 'errors',
@@ -181,7 +192,7 @@ function twoLooks() {
         row: -1,
         values: { prompt: 'Find the errors that are new or grew since @morning.since.', outputs: ['found'] },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b3',
         title: 'Look at the tickets',
         ref: 'tickets',
@@ -189,7 +200,7 @@ function twoLooks() {
         row: 1,
         values: { prompt: 'Find what customers complained about since @morning.since.', outputs: ['found'] },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b4',
         title: 'Join what they found',
         ref: 'joined',
@@ -200,7 +211,7 @@ function twoLooks() {
           outputs: ['message'],
         },
       }),
-      place('slack_message', {
+      place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b5',
         title: 'Tell the team',
         ref: 'slack',
@@ -218,7 +229,7 @@ function keepTheBest() {
   return {
     blocks: [
       newTickets(),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Short draft',
         ref: 'short',
@@ -226,7 +237,7 @@ function keepTheBest() {
         row: -1,
         values: { prompt: `${draft}\n\nKeep it short and to the point.`, outputs: ['reply'] },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b3',
         title: 'Warm draft',
         ref: 'warm',
@@ -234,7 +245,7 @@ function keepTheBest() {
         row: 1,
         values: { prompt: `${draft}\n\nMake it warm and explain each step.`, outputs: ['reply'] },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b4',
         title: 'Keep the best',
         ref: 'best',
@@ -245,8 +256,14 @@ function keepTheBest() {
           outputs: ['reply'],
         },
       }),
-      place('approval', { id: 'b5', title: 'You say yes', ref: 'checked', column: 3, values: { text: '@best.reply' } }),
-      place('zendesk_note', {
+      place(FLOW_APPROVAL_BLOCK, {
+        id: 'b5',
+        title: 'You say yes',
+        ref: 'checked',
+        column: 3,
+        values: { text: '@best.reply' },
+      }),
+      place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b6',
         title: 'Leave the reply',
         ref: 'note',
@@ -262,7 +279,7 @@ function lookItUp() {
   return {
     blocks: [
       newTickets(),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Look it up',
         ref: 'lookup',
@@ -273,14 +290,14 @@ function lookItUp() {
           outputs: ['answer', 'found'],
         },
       }),
-      place('condition', {
+      place(FLOW_CONDITION_BLOCK, {
         id: 'b3',
         title: 'Did the docs say?',
         ref: 'said',
         column: 2,
         values: { field: '@lookup.found', operator: FLOW_OPERATOR_IS, value: 'yes' },
       }),
-      place('zendesk_note', {
+      place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b4',
         title: 'Leave the answer',
         ref: 'note',
@@ -288,7 +305,7 @@ function lookItUp() {
         row: -1,
         values: { text: '@lookup.answer' },
       }),
-      place('question', {
+      place(FLOW_QUESTION_BLOCK, {
         id: 'b5',
         title: 'Ask me',
         ref: 'asked',
@@ -296,7 +313,7 @@ function lookItUp() {
         row: 1,
         values: { text: 'The docs do not say. @ticket.customer asks: @ticket.subject\n\n@ticket.body' },
       }),
-      place('zendesk_note', {
+      place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b6',
         title: 'Leave my answer',
         ref: 'mine',
@@ -318,14 +335,14 @@ function lookItUp() {
 function legalReply() {
   return {
     blocks: [
-      place('gmail_emails', {
+      place(FLOW_GMAIL_EMAILS_BLOCK, {
         id: 'b1',
         title: 'New legal emails',
         ref: 'email',
         column: 0,
         values: { query: 'label:legal', mode: FLOW_THREAD_MODE },
       }),
-      place('agent', {
+      place(FLOW_AGENT_BLOCK, {
         id: 'b2',
         title: 'Draft the reply',
         ref: 'draft',
@@ -336,8 +353,14 @@ function legalReply() {
           outputs: ['reply'],
         },
       }),
-      place('guard', { id: 'b3', title: 'Legal guard', ref: 'guard', column: 2, values: { text: '@draft.reply' } }),
-      place('approval', {
+      place(FLOW_GUARD_BLOCK, {
+        id: 'b3',
+        title: 'Legal guard',
+        ref: 'guard',
+        column: 2,
+        values: { text: '@draft.reply' },
+      }),
+      place(FLOW_APPROVAL_BLOCK, {
         id: 'b4',
         title: 'Send this reply?',
         ref: 'yes',
@@ -345,7 +368,7 @@ function legalReply() {
         row: -1,
         values: { text: '@draft.reply' },
       }),
-      place('gmail_reply', {
+      place(FLOW_GMAIL_REPLY_BLOCK, {
         id: 'b5',
         title: 'Send the reply',
         ref: 'reply',

@@ -1,15 +1,11 @@
-import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import { getIntegrations } from '../../../../../services/services.js'
 import { sourceChoices, toggleSource } from '../../../block-fields.js'
 import ChipGroup from '../ChipGroup/ChipGroup.jsx'
 
-export default function SourcesInput({ field, value, token, onLogout, onChange }) {
-  const { config, error } = useAuthedConfig(getIntegrations, token, onLogout)
+export default function SourcesInput({ field, value, sources, onChange }) {
+  if (sources.error) return <p className="alert alert--error">{sources.error}</p>
+  if (!sources.integrations) return <p className="block-field__help">Loading your sources…</p>
 
-  if (error) return <p className="alert alert--error">{error}</p>
-  if (!config) return <p className="block-field__help">Loading your sources…</p>
-
-  const { options, allSources, on } = sourceChoices(config.integrations, value ?? [])
+  const { options, allSources, on } = sourceChoices(sources.integrations, value ?? [])
 
   function handleToggle(source) {
     const next = toggleSource(on, { source, allSources })

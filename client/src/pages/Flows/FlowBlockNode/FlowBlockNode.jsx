@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react'
-import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react'
+import { Handle, Position } from '@xyflow/react'
 import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import {
   FLOW_RUN_DONE,
@@ -9,6 +8,7 @@ import {
   FLOW_START_KIND,
 } from '../../../constants.js'
 import { BLOCK_TYPES } from '../block-catalog.js'
+import { useRefreshedPorts } from './hooks/useRefreshedPorts/useRefreshedPorts.js'
 import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16
@@ -27,16 +27,8 @@ function portTop(index, count) {
 export default function FlowBlockNode({ id, data, selected }) {
   const { block, ports, mark } = data
   const definition = BLOCK_TYPES[block.type]
-  const updateNodeInternals = useUpdateNodeInternals()
-  const portIds = ports.map(port => port.id).join()
-  const measuredPorts = useRef(portIds)
 
-  useEffect(() => {
-    if (measuredPorts.current === portIds) return
-
-    measuredPorts.current = portIds
-    updateNodeInternals(id)
-  }, [id, portIds, updateNodeInternals])
+  useRefreshedPorts(id, ports)
 
   return (
     <div className={selected ? 'flow-block-node flow-block-node--selected' : 'flow-block-node'}>

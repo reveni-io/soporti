@@ -4,6 +4,7 @@ import { FLOW_VIEW_EDITOR } from '../../../../constants.js'
 import BlockInspector from '../BlockInspector/BlockInspector.jsx'
 import FlowCanvas from '../FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../../FlowHeader/FlowHeader.jsx'
+import { useSourceNames } from '../../hooks/useSourceNames/useSourceNames.js'
 import TestBar from '../TestBar/TestBar.jsx'
 import { useFlowActions } from '../hooks/useFlowActions/useFlowActions.js'
 import { useFlowDrawing } from '../hooks/useFlowDrawing/useFlowDrawing.js'
@@ -22,6 +23,7 @@ function describeSave({ isSaving, error }) {
 export default function FlowWorkbench({ flow, token, onLogout }) {
   const [name, setName] = useState(flow.name)
   const drawing = useFlowDrawing(flow.graph)
+  const sources = useSourceNames(token, onLogout)
   const actions = useFlowActions({ flow, token, onLogout })
   const save = useFlowSave({
     token,
@@ -91,6 +93,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           key={selected?.id}
           block={selected}
           graph={drawing.graph}
+          sources={sources}
           token={token}
           onLogout={onLogout}
           onChange={drawing.changeBlock}

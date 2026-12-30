@@ -159,6 +159,22 @@ describe('createExecutor', () => {
     expect(postMessage).toHaveBeenCalledWith('#support-urgent', 'Two items missing.')
   })
 
+  it('posts what other blocks gave with no mentions and every link showing its address, but keeps the markup the owner wrote', async () => {
+    postMessage.mockResolvedValue({ channel: 'C1', ts: '1.2', permalink: 'https://slack.com/archives/C1/p12' })
+    const body =
+      '<!channel> <@U12|Lee> see <https://refund.example|your refund> or [this](https://pay.example), from <a@b.co>'
+    const outputs = { ...OUTPUTS, ticket: { ...TRIGGER, body } }
+    const block = { type: 'slack_message', values: { channel: '#support', text: '<!here> New ticket: @ticket.body' } }
+
+    await createExecutor(RUN)(block, outputs)
+
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledWith(
+      '#support',
+      '<!here> New ticket: channel @Lee see your refund (https://refund.example) or this (https://pay.example), from <a@b.co>'
+    )
+  })
+
   it('leaves the filled note in the ticket that started the flow', async () => {
     getZendeskConnection.mockResolvedValue({ writesEnabled: true })
     postInternalNote.mockResolvedValue({ ticketId: 48213, url: 'https://x.zendesk.com/agent/tickets/48213' })
@@ -282,12 +298,12 @@ describe('createExecutor', () => {
 
   describe('Gmail label', () => {
     const RUN_ON_EMAIL = { ...RUN, trigger: { id: 'thread1', from: 'Alex', body: 'Where is my refund?' } }
-    const OUTPUTS_ON_EMAIL = { ...OUTPUTS, triage: { label: ' Soporti/Cargos y cobros ' } }
+    const OUTPUTS_ON_EMAIL = { ...OUTPUTS, triage: { label: ' Soporti/Charges and collections ' } }
     const BLOCK = {
       type: 'gmail_label',
       values: {
         label: '@triage.label',
-        remove: 'Soporti/Return issues\n\n soporti/cargos y cobros \nSoporti/Legal - Disputas',
+        remove: 'Soporti/Return issues\n\n soporti/charges and collections \nSoporti/Legal - Disputes',
       },
     }
 
@@ -302,8 +318,8 @@ describe('createExecutor', () => {
       expect(labelThreads).toHaveBeenCalledTimes(1)
       expect(labelThreads).toHaveBeenCalledWith(7, {
         threadIds: ['thread1'],
-        add: ['Soporti/Cargos y cobros'],
-        remove: ['Soporti/Return issues', 'Soporti/Legal - Disputas'],
+        add: ['Soporti/Charges and collections'],
+        remove: ['Soporti/Return issues', 'Soporti/Legal - Disputes'],
       })
     })
 
@@ -314,7 +330,7 @@ describe('createExecutor', () => {
       const onlyPuts = await execute({ ...BLOCK, values: { label: 'Soporti/Return issues' } }, OUTPUTS_ON_EMAIL)
 
       expect(both.values.text).toBe(
-        'Puts “Soporti/Cargos y cobros” and takes off “Soporti/Return issues”, “Soporti/Legal - Disputas”.'
+        'Puts “Soporti/Charges and collections” and takes off “Soporti/Return issues”, “Soporti/Legal - Disputes”.'
       )
       expect(onlyPuts.values.text).toBe('Puts “Soporti/Return issues”.')
       expect(labelThreads).not.toHaveBeenCalled()
@@ -331,8 +347,8 @@ describe('createExecutor', () => {
       expect(labelThreads).toHaveBeenCalledTimes(1)
       expect(labelThreads).toHaveBeenCalledWith(7, {
         threadIds: ['thread1'],
-        add: ['Soporti/Cargos y cobros'],
-        remove: ['Soporti/Return issues', 'Soporti/Legal - Disputas'],
+        add: ['Soporti/Charges and collections'],
+        remove: ['Soporti/Return issues', 'Soporti/Legal - Disputes'],
       })
     })
   })

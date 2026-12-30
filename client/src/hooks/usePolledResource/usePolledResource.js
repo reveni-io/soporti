@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isUnauthorized } from '../../services/services.js'
 
+function isPassing(err) {
+  return !(err.status >= 400 && err.status < 500)
+}
+
 export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll, onLogout }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [isRetrying, setIsRetrying] = useState(false)
   const onLogoutRef = useRef(onLogout)
   const isMountedRef = useRef(true)
   const requestsRef = useRef(0)
   const appliedRef = useRef(0)
   onLogoutRef.current = onLogout
 
-  const isPolling = Boolean(token) && data !== null && shouldPoll(data)
+  const isPolling = Boolean(token) && (data === null ? isRetrying && intervalMs > 0 : shouldPoll(data))
 
   const refresh = useCallback(
     async isCurrent => {
@@ -37,6 +42,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
           return
         }
         setError(err.message)
+        setIsRetrying(isPassing(err))
       } finally {
         if (isCurrent()) setLoading(false)
       }
@@ -52,11 +58,11 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
     }
   }, [])
 
-  const replaceData = useCallback(update => {
+  function replaceData(update) {
     requestsRef.current += 1
     appliedRef.current = requestsRef.current
     setData(update)
-  }, [])
+  }
 
   const reload = useCallback(async () => {
     if (!token) return

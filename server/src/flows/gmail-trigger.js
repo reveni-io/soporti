@@ -5,6 +5,7 @@ import { messageIdOf } from '../schedules/input-keys.js'
 
 const LOOK_BACK_MS = 6 * 60 * 60_000
 const NOT_FROM_ME = '-from:me'
+const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
 
 export class NoEmailMatchError extends Error {}
 
@@ -12,12 +13,14 @@ export async function readEmailTrigger(userId, { threadId, messageId }) {
   const thread = await getThread(userId, threadId)
   const email = thread.messages.find(message => message.id === messageId)
 
+  if (!email) throw new NoEmailMatchError(EMAIL_GONE)
+
   return {
     id: thread.threadId,
     url: thread.url,
     subject: thread.subject ?? '',
-    from: email?.from ?? '',
-    body: email?.body ?? '',
+    from: email.from ?? '',
+    body: email.body,
   }
 }
 

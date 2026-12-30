@@ -78,7 +78,7 @@ async function startGoOnRun(flow, { failed, start, userId }) {
   try {
     return await startFlowRun(flow, { userId, trigger: failed.trigger, start })
   } catch (err) {
-    await clearFlowRunContinued(failed.id)
+    await clearFlowRunContinued(failed.id, userId)
     throw err
   }
 }

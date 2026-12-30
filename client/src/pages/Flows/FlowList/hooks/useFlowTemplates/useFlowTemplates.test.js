@@ -56,6 +56,10 @@ describe('useFlowTemplates', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEMPLATES_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(result.current.templates[0].build().blocks.map(block => block.values.timezone)).toEqual([
       Intl.DateTimeFormat().resolvedOptions().timeZone,
       'America/Lima',
