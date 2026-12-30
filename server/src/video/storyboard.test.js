@@ -37,12 +37,14 @@ const { getVideo, saveStoryboard, failStoryboard, failInterruptedStoryboards } =
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } = await import('./storyboard.js')
+const { applyStoryboardEdit, parseStoryboardEdit } = await import('./scenes.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
+const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
 function video(overrides = {}) {
   return {
@@ -64,8 +66,6 @@ function video(overrides = {}) {
     ...overrides,
   }
 }
-
-const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
 function scene(start, end, title, sources = []) {
   return { id: '', start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
@@ -197,6 +197,7 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard.mock.calls[0][2].notices).toEqual({
       missingImages: ['Acme Pay'],
       missingLibraries: ['@acme/kit'],
@@ -211,6 +212,7 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
     const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
     expect(ids).toEqual([
       expect.stringMatching(SCENE_ID_RE),
@@ -238,6 +240,7 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
     const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
     expect(ids[0]).toBe('aaaa1111')
     expect(ids[3]).toBe('bbbb2222')
@@ -258,6 +261,7 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
     const { storyboard } = saveStoryboard.mock.calls[0][2]
     expect(storyboard.durationSeconds).toBe(24)
     expect(storyboard.scenes.at(-1).end).toBe(24)
@@ -270,7 +274,27 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard.mock.calls[0][2].storyboard.durationSeconds).toBe(90)
+  })
+
+  it('drops the scenes the retiming leaves without length, so the storyboard saves back unchanged', async () => {
+    getVideo.mockResolvedValue(video({ brief: { ...video().brief, durationSeconds: 5 } }))
+    const scenes = Array.from({ length: 100 }, (_item, index) => scene(index, index + 1, `Scene ${index}`))
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput(scenes) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    const edits = storyboard.scenes.map(item => {
+      return { id: item.id, onScreenText: item.onScreenText, durationSeconds: item.end - item.start }
+    })
+    expect(storyboard.scenes.length).toBeGreaterThan(0)
+    expect(storyboard.scenes.every(item => Math.round((item.end - item.start) * 10) >= 1)).toBe(true)
+    expect(storyboard.scenes.at(-1).end).toBe(5)
+    expect(applyStoryboardEdit(storyboard, parseStoryboardEdit({ scenes: edits }).value)).toEqual({ value: storyboard })
   })
 
   it('makes the scenes contiguous from 0 and fits them to the requested duration', async () => {

@@ -89,7 +89,8 @@ async function normalizeStoryboard(storyboard, video) {
 
   const durationSeconds = targetDuration(storyboard, video)
   const knownIds = new Set(video.storyboard?.scenes.map(scene => scene.id))
-  const scenes = assignSceneIds(retimeScenes(storyboard.scenes, durationSeconds), knownIds)
+  const timed = retimeScenes(storyboard.scenes, durationSeconds).filter(scene => scene.end > scene.start)
+  const scenes = assignSceneIds(timed, knownIds)
 
   return { ...storyboard, durationSeconds, scenes: await verifySceneSources(scenes, video.brief.repos) }
 }

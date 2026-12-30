@@ -107,6 +107,12 @@ describe('toVideoSummary in production', () => {
     expect(summary).toMatchObject({ format: '9:16', durationSeconds: 60, previewVersion: null })
   })
 
+  it('takes the length of the storyboard over the one of the brief while no preview is ready', () => {
+    const summary = toVideoSummary({ ...PRODUCTION_VIDEO, storyboardSeconds: 16.5 }, [])
+
+    expect(summary).toMatchObject({ durationSeconds: 16.5 })
+  })
+
   it('keeps the brief format when the project of the preview has no known size and the brief duration before the mp4', () => {
     const summary = toVideoSummary(PRODUCTION_VIDEO, [
       { version: 1, status: 'running', previewReady: true, width: 800, height: null, durationMs: null },

@@ -36,10 +36,10 @@ export function assignSceneIds(scenes, knownIds = new Set()) {
 export function withSceneIds(storyboard) {
   if (!storyboard) return storyboard
 
-  const scenes = storyboard.scenes.map((scene, index) => ({
-    ...scene,
-    id: scene.id ?? `${LEGACY_ID_PREFIX}${index + 1}`,
-  }))
+  const scenes = storyboard.scenes.map((scene, index) => {
+    return { ...scene, id: scene.id ?? `${LEGACY_ID_PREFIX}${index + 1}` }
+  })
+
   return { ...storyboard, scenes }
 }
 
@@ -62,6 +62,7 @@ function parseOnScreenText(value) {
 
 function parseSceneSteps(value) {
   const steps = Math.round(value * TIME_STEPS_PER_SECOND)
+
   if (!Number.isFinite(value) || steps < MIN_SCENE_STEPS || steps > MAX_SCENE_STEPS) {
     return {
       error: `Every scene must last from ${MIN_SCENE_STEPS / TIME_STEPS_PER_SECOND} to ${MAX_VIDEO_DURATION_SECONDS} seconds.`,
@@ -76,14 +77,17 @@ function parseSceneEdit(scene) {
 
   const fields = [parseSceneId(scene.id), parseOnScreenText(scene.onScreenText), parseSceneSteps(scene.durationSeconds)]
   const failed = fields.find(field => field.error)
+
   if (failed) return failed
 
   const [id, onScreenText, steps] = fields.map(field => field.value)
+
   return { value: { id, onScreenText, steps } }
 }
 
 function checkTotal(edits) {
   const steps = edits.reduce((sum, edit) => sum + edit.steps, 0)
+
   if (steps < MIN_VIDEO_DURATION_SECONDS * TIME_STEPS_PER_SECOND || steps > MAX_SCENE_STEPS) {
     return `The video must last from ${MIN_VIDEO_DURATION_SECONDS} to ${MAX_VIDEO_DURATION_SECONDS} seconds in total.`
   }
@@ -93,16 +97,20 @@ function checkTotal(edits) {
 
 export function parseStoryboardEdit(body) {
   const scenes = body?.scenes
+
   if (!Array.isArray(scenes) || scenes.length === 0) return { error: 'Keep at least one scene.' }
 
   const parsed = scenes.map(parseSceneEdit)
   const failed = parsed.find(scene => scene.error)
+
   if (failed) return failed
 
   const edits = parsed.map(scene => scene.value)
+
   if (new Set(edits.map(edit => edit.id)).size !== edits.length) return { error: 'A scene appears more than once.' }
 
   const totalError = checkTotal(edits)
+
   if (totalError) return { error: totalError }
 
   return { value: edits }
@@ -110,6 +118,7 @@ export function parseStoryboardEdit(body) {
 
 export function applyStoryboardEdit(storyboard, edits) {
   const byId = new Map(storyboard.scenes.map(scene => [scene.id, scene]))
+
   if (edits.some(edit => !byId.has(edit.id))) return { error: 'A scene of the edit is no longer in the storyboard.' }
 
   let elapsed = 0

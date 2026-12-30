@@ -437,6 +437,7 @@ describe('videos routes', () => {
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to save the storyboard.' })
       expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to save an edited storyboard:', expect.any(Error))
     })
   })
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, notInArray } from 'drizzle-orm'
+import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
 import { videoMessages, videos } from './schema.js'
@@ -42,6 +42,10 @@ const messageColumns = {
   createdAt: videoMessages.createdAt,
 }
 
+function storyboardSeconds() {
+  return sql`(${videos.storyboard} ->> 'durationSeconds')::double precision`.mapWith(Number)
+}
+
 function ownedVideo(id, userId) {
   return and(eq(videos.id, id), eq(videos.userId, userId))
 }
@@ -61,7 +65,7 @@ export async function createVideo(userId, { title, brief, parentVideoId = null }
 
 export async function listVideoSummaries(userId) {
   return getDb()
-    .select({ ...summaryColumns, parentVideoId: parentVideos.id })
+    .select({ ...summaryColumns, storyboardSeconds: storyboardSeconds(), parentVideoId: parentVideos.id })
     .from(videos)
     .leftJoin(parentVideos, and(eq(parentVideos.id, videos.parentVideoId), eq(parentVideos.userId, userId)))
     .where(eq(videos.userId, userId))
@@ -135,6 +139,7 @@ export async function editStoryboard(id, userId, applyEdit) {
     if (edited.error) return { status: VIDEO_RESULT_INVALID, error: edited.error }
 
     await tx.update(videos).set({ storyboard: edited.value, updatedAt: new Date() }).where(ownedVideo(id, userId))
+
     return { status: VIDEO_RESULT_OK }
   })
 }

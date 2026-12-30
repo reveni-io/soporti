@@ -50,7 +50,11 @@ function makeChain(op, target) {
 }
 
 const handle = {
-  select: () => makeChain('select'),
+  select: columns => {
+    const chain = makeChain('select')
+    calls.at(-1).columns = columns
+    return chain
+  },
   insert: table => makeChain('insert', table),
   update: table => makeChain('update', table),
   delete: table => makeChain('delete', table),
@@ -112,6 +116,15 @@ describe('listVideoSummaries', () => {
 
     expect(await listVideoSummaries(7)).toEqual(rows)
     expect(calls[0].steps.where).toEqual(eq(videos.userId, 7))
+  })
+
+  it('reads the length of each storyboard as a number', async () => {
+    queue = [[]]
+
+    await listVideoSummaries(7)
+
+    const { sql } = DIALECT.sqlToQuery(calls[0].columns.storyboardSeconds.getSQL())
+    expect(sql).toBe(`("videos"."storyboard" ->> 'durationSeconds')::double precision`)
   })
 
   it('looks for the original of a variant only among the videos of the same user', async () => {
@@ -225,11 +238,15 @@ describe('editStoryboard', () => {
 
     expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'ok' })
 
+    expect(calls).toHaveLength(2)
     expect(calls[0].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
     expect(calls[0].steps.for).toBe('update')
     expect(calls[1].op).toBe('update')
     expect(calls[1].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
-    expect(calls[1].steps.set.storyboard).toEqual({ title: 'Refunds', scenes: [{ title: 'One', id: 'scene-1' }] })
+    expect(calls[1].steps.set).toEqual({
+      storyboard: { title: 'Refunds', scenes: [{ title: 'One', id: 'scene-1' }] },
+      updatedAt: expect.any(Date),
+    })
   })
 
   it('returns not found for a video that is missing or not owned', async () => {
@@ -253,9 +270,9 @@ describe('editStoryboard', () => {
   it('saves nothing when the edit does not fit the storyboard', async () => {
     queue = [[{ stage: 'storyboard', storyboard: LEGACY }]]
 
-    const result = await editStoryboard(VIDEO_ID, 7, () => ({
-      error: 'A scene of the edit is no longer in the storyboard.',
-    }))
+    const result = await editStoryboard(VIDEO_ID, 7, () => {
+      return { error: 'A scene of the edit is no longer in the storyboard.' }
+    })
 
     expect(result).toEqual({ status: 'invalid', error: 'A scene of the edit is no longer in the storyboard.' })
     expect(calls).toHaveLength(1)
