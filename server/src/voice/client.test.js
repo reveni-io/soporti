@@ -386,17 +386,17 @@ describe('previewVoice', () => {
           preview_file_url: 'https://files.cartesia.ai/iris.mp3',
         })
       )
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        headers,
-        arrayBuffer: async () => Uint8Array.from([1, 2]).buffer,
-      })
+      .mockResolvedValueOnce({ ok: true, status: 200, headers, body: [Uint8Array.from([1, 2])] })
 
     const preview = await previewVoice('cartesia', 'voice-iris', { userId: 7 })
 
     expect(preview).toEqual({ audio: Buffer.from([1, 2]), contentType: 'audio/mpeg' })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://api.cartesia.ai/voices/voice-iris?expand[]=preview_file_url'
+    )
+    expect(String(fetchMock.mock.calls[1][0])).toBe('https://files.cartesia.ai/iris.mp3')
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toMatch(/^Bearer sk_car_/)
     expect(traced).toEqual([])
   })
 
@@ -419,6 +419,10 @@ describe('previewVoice', () => {
     expect(preview.audio.toString('ascii', 0, 4)).toBe('RIFF')
     expect(preview.audio.subarray(44)).toEqual(pcm)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://api.cartesia.ai/voices/voice-mateo?expand[]=preview_file_url'
+    )
+    expect(String(fetchMock.mock.calls[1][0])).toBe('https://api.cartesia.ai/tts/sse')
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
       transcript: 'Hola, así sueno cuando leo las respuestas en voz alta.',
       voice: { id: 'voice-mateo' },
@@ -431,6 +435,23 @@ describe('previewVoice', () => {
       userId: 7,
       input: 'Hola, así sueno cuando leo las respuestas en voz alta.',
     })
+  })
+
+  it.each([
+    ['fr', 'fr', 'Bonjour, voici ma voix quand je lis les réponses à voix haute.'],
+    ['pt_BR', 'pt', 'Olá, é assim que eu soo quando leio as respostas em voz alta.'],
+    ['ja', 'en', 'Hi, this is how I sound when I read the answers aloud.'],
+  ])('reads the sentence of a voice in %s in %s', async (voiceLanguage, language, transcript) => {
+    fetchMock
+      .mockResolvedValueOnce(
+        voiceResponse({ id: 'voice-lune', name: 'Lune', language: voiceLanguage, preview_file_url: null })
+      )
+      .mockResolvedValueOnce(cartesiaStream({ type: 'done', done: true, status_code: 206 }))
+
+    await previewVoice('cartesia', 'voice-lune', { userId: 7 })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ transcript, language })
   })
 
   it('reads a short English sentence in an OpenAI voice', async () => {

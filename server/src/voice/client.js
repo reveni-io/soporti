@@ -13,9 +13,15 @@ const SPEECH_SPAN = 'Voice speech'
 const PREVIEW_SPAN = 'Voice preview'
 const WAV_CONTENT_TYPE = 'audio/wav'
 const SAMPLES = {
-  es: { language: 'es', text: 'Hola, así sueno cuando leo las respuestas en voz alta.' },
-  en: { language: 'en', text: 'Hi, this is how I sound when I read the answers aloud.' },
+  es: 'Hola, así sueno cuando leo las respuestas en voz alta.',
+  en: 'Hi, this is how I sound when I read the answers aloud.',
+  fr: 'Bonjour, voici ma voix quand je lis les réponses à voix haute.',
+  de: 'Hallo, so klinge ich, wenn ich die Antworten vorlese.',
+  it: 'Ciao, ecco come suono quando leggo le risposte ad alta voce.',
+  pt: 'Olá, é assim que eu soo quando leio as respostas em voz alta.',
 }
+const SAMPLE_FALLBACK_LANGUAGE = 'en'
+const BASE_LANGUAGE_CHARS = 2
 const NOT_CONFIGURED_MESSAGE = 'Voice mode needs an OpenAI API key: configure it in /admin → LLM.'
 const ERROR_DETAIL_CHARS = 200
 const BYTES_PER_KB = 1024
@@ -110,8 +116,17 @@ export async function findVoice(providerId, voiceId, { signal } = {}) {
   return getSpeechProvider(providerId).findVoice(voiceId, { signal })
 }
 
+function sampleFor(voice) {
+  const base = String(voice.language ?? '')
+    .slice(0, BASE_LANGUAGE_CHARS)
+    .toLowerCase()
+  const language = Object.hasOwn(SAMPLES, base) ? base : SAMPLE_FALLBACK_LANGUAGE
+
+  return { language, text: SAMPLES[language] }
+}
+
 async function speakSample(provider, voice, { signal, userId }) {
-  const sample = SAMPLES[voice.language] ?? SAMPLES.en
+  const sample = sampleFor(voice)
   const chunks = []
 
   await speakTraced(provider, {

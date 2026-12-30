@@ -260,7 +260,7 @@ describe('cartesia speech provider', () => {
 
   it('downloads the recorded sample of a voice', async () => {
     const headers = new Headers({ 'content-type': 'audio/wav', 'content-length': '2' })
-    fetchMock.mockResolvedValue({ ok: true, status: 200, headers, arrayBuffer: async () => new ArrayBuffer(2) })
+    fetchMock.mockResolvedValue({ ok: true, status: 200, headers, body: [new Uint8Array(2)] })
 
     const preview = await cartesia.recordedPreview({ previewUrl: 'https://files.cartesia.ai/clara.wav' })
 
@@ -271,9 +271,15 @@ describe('cartesia speech provider', () => {
   it('asks for the key before browsing voices without one', async () => {
     getCartesiaApiKey.mockResolvedValue(null)
 
-    await expect(cartesia.listVoices({ query: '', language: '', cursor: '' })).rejects.toThrow('save it in /admin')
-    await expect(cartesia.findVoice('voice-clara')).rejects.toThrow('save it in /admin')
-    await expect(cartesia.recordedPreview({ previewUrl: null })).rejects.toThrow('save it in /admin')
+    await expect(cartesia.listVoices({ query: '', language: '', cursor: '' })).rejects.toThrow(
+      'Cartesia needs its API key: save it in /admin → Voice.'
+    )
+    await expect(cartesia.findVoice('voice-clara')).rejects.toThrow(
+      'Cartesia needs its API key: save it in /admin → Voice.'
+    )
+    await expect(cartesia.recordedPreview({ previewUrl: null })).rejects.toThrow(
+      'Cartesia needs its API key: save it in /admin → Voice.'
+    )
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

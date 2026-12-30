@@ -72,9 +72,10 @@ function httpsUrl(value, base) {
 async function followRedirect(response, from, signal) {
   if (!REDIRECT_STATUSES.has(response.status)) return response
 
-  const target = httpsUrl(response.headers.get('location'), from)
+  const location = response.headers.get('location')
+  const target = location && httpsUrl(location, from)
 
-  if (!target) return null
+  if (!target || !isCartesiaHost(target)) return null
 
   return fetch(target, { redirect: MANUAL_REDIRECT, signal })
 }
@@ -85,19 +86,40 @@ function isAudio(response) {
   return response.ok && AUDIO_TYPE_RE.test(response.headers.get('content-type') ?? '') && length <= MAX_PREVIEW_BYTES
 }
 
+async function readCapped(body) {
+  const chunks = []
+  let size = 0
+
+  for await (const chunk of body) {
+    size += chunk.length
+    if (size > MAX_PREVIEW_BYTES) return null
+    chunks.push(chunk)
+  }
+
+  return Buffer.concat(chunks)
+}
+
+async function downloadAudio(url, { apiKey, signal }) {
+  const first = await fetch(url, { headers: cartesiaHeaders(apiKey), redirect: MANUAL_REDIRECT, signal })
+  const response = await followRedirect(first, url, signal)
+
+  if (!response?.body || !isAudio(response)) return null
+
+  const audio = await readCapped(response.body)
+
+  return audio && { audio, contentType: response.headers.get('content-type') }
+}
+
 export async function downloadCartesiaPreview({ apiKey, previewUrl, signal }) {
   const url = httpsUrl(previewUrl)
 
   if (!url || !isCartesiaHost(url)) return null
 
-  const first = await fetch(url, { headers: cartesiaHeaders(apiKey), redirect: MANUAL_REDIRECT, signal })
-  const response = await followRedirect(first, url, signal)
-
-  if (!response || !isAudio(response)) return null
-
-  const audio = Buffer.from(await response.arrayBuffer())
-
-  if (audio.length > MAX_PREVIEW_BYTES) return null
-
-  return { audio, contentType: response.headers.get('content-type') }
+  try {
+    return await downloadAudio(url, { apiKey, signal })
+  } catch (err) {
+    if (signal?.aborted) throw err
+    console.error('Failed to download the Cartesia voice sample:', err)
+    return null
+  }
 }

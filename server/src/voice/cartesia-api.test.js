@@ -134,10 +134,8 @@ describe('cartesiaRequest', () => {
       'Cartesia could not list the voices (HTTP 503): '
     )
   })
-})
 
-describe('voice that no longer exists', () => {
-  it('asks an admin to choose another voice', async () => {
+  it('asks an admin to choose another voice when the chosen one no longer exists', async () => {
     fetchMock.mockResolvedValue(errorResponse(400, { error_code: 'voice_not_found', title: 'Voice not found' }))
 
     const failure = await cartesiaRequest('/tts/sse', { apiKey: API_KEY, action: 'speak', body: {} }).catch(e => e)

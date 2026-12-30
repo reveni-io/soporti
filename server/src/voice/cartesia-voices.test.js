@@ -3,20 +3,30 @@ import { downloadCartesiaPreview, findCartesiaVoice, listCartesiaVoices } from '
 
 const API_KEY = 'sk_car_TestKey1234567890abcd'
 const PREVIEW_URL = 'https://files.cartesia.ai/previews/voice-clara.wav'
+const SIGNED_URL = 'https://cdn.cartesia.ai/signed/clara.wav'
+const OVERSIZED_BYTES = 6 * 1024 * 1024
 const fetchMock = vi.fn()
 
 function jsonResponse(body) {
   return { ok: true, status: 200, json: async () => body }
 }
 
-function audioResponse(bytes, { contentType = 'audio/wav', length = bytes.length } = {}) {
-  const headers = new Headers({ 'content-type': contentType, 'content-length': String(length) })
+async function* streamOf(chunks) {
+  yield* chunks
+}
 
-  return { ok: true, status: 200, headers, arrayBuffer: async () => Uint8Array.from(bytes).buffer }
+function audioResponse(bytes, { contentType = 'audio/wav', length = bytes.length, chunks } = {}) {
+  const headers = new Headers({ 'content-type': contentType })
+  if (length !== null) headers.set('content-length', String(length))
+
+  return { ok: true, status: 200, headers, body: streamOf(chunks ?? [Uint8Array.from(bytes)]) }
 }
 
 function redirectResponse(location) {
-  return { ok: false, status: 302, headers: new Headers({ location }) }
+  const headers = new Headers()
+  if (location) headers.set('location', location)
+
+  return { ok: false, status: 302, headers }
 }
 
 beforeEach(() => {
@@ -128,26 +138,48 @@ describe('downloadCartesiaPreview', () => {
     expect(options.redirect).toBe('manual')
   })
 
-  it('follows a redirect without sending the key along', async () => {
-    fetchMock
-      .mockResolvedValueOnce(redirectResponse('https://storage.example.com/signed/clara.wav'))
-      .mockResolvedValueOnce(audioResponse([9]))
+  it('follows one redirect within Cartesia without sending the key along', async () => {
+    fetchMock.mockResolvedValueOnce(redirectResponse(SIGNED_URL)).mockResolvedValueOnce(audioResponse([9]))
 
     const preview = await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL })
 
     expect([...preview.audio]).toEqual([9])
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const [url, options] = fetchMock.mock.calls[1]
-    expect(String(url)).toBe('https://storage.example.com/signed/clara.wav')
+    expect(String(url)).toBe(SIGNED_URL)
     expect(options.headers).toBeUndefined()
     expect(JSON.stringify(fetchMock.mock.calls[1])).not.toContain(API_KEY)
   })
 
-  it('does not follow a redirect to plain http', async () => {
-    fetchMock.mockResolvedValueOnce(redirectResponse('http://storage.example.com/clara.wav'))
+  it('does not follow a redirect outside Cartesia, to plain http, or without an address', async () => {
+    const redirects = ['https://storage.example.com/signed/clara.wav', 'http://cdn.cartesia.ai/clara.wav', null]
+
+    for (const location of redirects) {
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce(redirectResponse(location))
+
+      expect(await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL }), String(location)).toBeNull()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('leaves the sample out when the download fails on the network', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
 
     expect(await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL })).toBeNull()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('Failed to download the Cartesia voice sample:', expect.any(TypeError))
+  })
+
+  it('still stops when the caller gives up', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    fetchMock.mockRejectedValue(controller.signal.reason)
+
+    await expect(
+      downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL, signal: controller.signal })
+    ).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('never downloads, nor sends the key to, an address outside Cartesia', async () => {
@@ -185,16 +217,33 @@ describe('downloadCartesiaPreview', () => {
   })
 
   it('ignores a sample that announces itself larger than any voice sample', async () => {
-    fetchMock.mockResolvedValue(audioResponse([1], { length: 6 * 1024 * 1024 }))
+    fetchMock.mockResolvedValue(audioResponse([1], { length: OVERSIZED_BYTES }))
 
     expect(await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL })).toBeNull()
   })
 
-  it('ignores a sample that turns out larger than any voice sample', async () => {
-    const response = audioResponse([1], { length: 1 })
-    response.arrayBuffer = async () => new ArrayBuffer(6 * 1024 * 1024)
-    fetchMock.mockResolvedValue(response)
+  it('stops reading a sample with no announced size as soon as it grows past the limit', async () => {
+    const chunk = new Uint8Array(OVERSIZED_BYTES / 4)
+    let sent = 0
+    async function* endless() {
+      for (;;) {
+        sent += 1
+        yield chunk
+      }
+    }
+    fetchMock.mockResolvedValue({ ...audioResponse([], { length: null }), body: endless() })
 
     expect(await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL })).toBeNull()
+    expect(sent).toBe(4)
+  })
+
+  it('joins a sample that arrives in several pieces', async () => {
+    fetchMock.mockResolvedValue(
+      audioResponse([], { length: null, chunks: [Uint8Array.from([1, 2]), Uint8Array.from([3])] })
+    )
+
+    const preview = await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL })
+
+    expect([...preview.audio]).toEqual([1, 2, 3])
   })
 })

@@ -1,6 +1,7 @@
 import { getOpenAIApiKey } from '../llm/settings.js'
 import { isReadAloudSupported, readAloud, SPEECH_MODEL, warmUpSpeech } from './realtime-speech.js'
 import { getVoice } from './settings.js'
+import { SpeechProviderError } from './speech-error.js'
 import { speechUsage } from './usage.js'
 import { VOICE_OPTIONS } from '../constants.js'
 
@@ -21,7 +22,7 @@ function toVoice(voiceId) {
 export async function speak({ text, voice: chosen, signal, onAudio }) {
   const [apiKey, stored] = await Promise.all([getOpenAIApiKey(), getVoice()])
 
-  if (!apiKey) throw new Error(NOT_CONFIGURED_MESSAGE)
+  if (!apiKey) throw new SpeechProviderError(NOT_CONFIGURED_MESSAGE)
 
   const usage = await readAloud({ apiKey, text, voice: chosen?.id ?? stored, signal, onAudio })
 

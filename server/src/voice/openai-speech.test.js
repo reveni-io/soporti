@@ -17,6 +17,7 @@ const getVoice = vi.fn()
 vi.mock('./settings.js', () => ({ getVoice }))
 
 const openai = await import('./openai-speech.js')
+const { SpeechProviderError } = await import('./speech-error.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -88,7 +89,10 @@ describe('openai speech provider', () => {
   it('asks for the OpenAI key in /admin before reading anything aloud without one', async () => {
     getOpenAIApiKey.mockResolvedValue(null)
 
-    await expect(openai.speak({ text: 'Hello', onAudio: vi.fn() })).rejects.toThrow('configure it in /admin → LLM')
+    const failure = await openai.speak({ text: 'Hello', onAudio: vi.fn() }).catch(err => err)
+
+    expect(failure).toBeInstanceOf(SpeechProviderError)
+    expect(failure.message).toBe('Reading answers aloud with OpenAI needs its API key: configure it in /admin → LLM.')
     expect(readAloud).not.toHaveBeenCalled()
   })
 
