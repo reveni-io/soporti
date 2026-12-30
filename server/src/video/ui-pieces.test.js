@@ -36,18 +36,24 @@ describe('parseUiPieces', () => {
         { file: 'ui/button.js', draws: 'Primary and secondary buttons', sources: [BUTTON] },
         { file: 'ui/tokens.css', draws: 'Brand colors and fonts', sources: [TOKENS, BUTTON] },
       ],
+      declared: ['ui/button.js', 'ui/tokens.css'],
       problems: [],
     })
   })
 
   it('finds no pieces in a project without ui/', () => {
-    expect(parseUiPieces({ 'project.json': '{}', 'scenes.js': '' }, REPOS)).toEqual({ pieces: [], problems: [] })
+    expect(parseUiPieces({ 'project.json': '{}', 'scenes.js': '' }, REPOS)).toEqual({
+      pieces: [],
+      declared: [],
+      problems: [],
+    })
   })
 
   it('reports a manifest that is not JSON or not an object', () => {
     expect(parseUiPieces(projectWith('{ nope'), REPOS).problems[0]).toMatch(/^ui\/pieces\.json is not valid JSON: /)
     expect(parseUiPieces(projectWith([BUTTON_ENTRY]), REPOS)).toEqual({
       pieces: [],
+      declared: [],
       problems: ['ui/pieces.json must be an object that maps every piece under ui/ to its entry.'],
     })
   })
@@ -92,6 +98,7 @@ describe('parseUiPieces', () => {
 
     expect(parseUiPieces(files, REPOS)).toEqual({
       pieces: [],
+      declared: ['ui/button.js', 'ui/tokens.css'],
       problems: [
         '"ui/button.js" needs "draws": what the piece draws, in 1 to 200 characters.',
         '"ui/tokens.css" needs "draws": what the piece draws, in 1 to 200 characters.',
@@ -113,6 +120,7 @@ describe('parseUiPieces', () => {
 
     expect(parseUiPieces(files, REPOS)).toEqual({
       pieces: [],
+      declared: ['ui/button.js', 'ui/tokens.css', 'ui/table.js', 'ui/card.js'],
       problems: [
         '"ui/button.js" needs "sources": 1 to 12 repository files it is drawn from.',
         '"ui/tokens.css" needs "sources": 1 to 12 repository files it is drawn from.',

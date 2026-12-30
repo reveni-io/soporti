@@ -83,6 +83,13 @@ describe('buildPrivateText', () => {
     expect(text.has('open')).toBe(false)
   })
 
+  it('still reads every string of the data after a backtick that never closes', () => {
+    const text = privateTextOf({ data: '// one ` too many\nR.DATA = { a: \'Contoso\', b: "Fabrikam" }' })
+
+    expect(text.has('contoso')).toBe(true)
+    expect(text.has('fabrikam')).toBe(true)
+  })
+
   it('takes the string literals of the data, a distinctive single word included', () => {
     const data = `R.DATA = { name: "Lucía", full: 'Lucía Gómez', line: \`Refunds in two clicks\`, short: 'ok', hex: '#ff5a00', n: '42' }`
 

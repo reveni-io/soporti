@@ -99,18 +99,29 @@ function scanLiteral(code, start) {
   return { end: code.length, value: null }
 }
 
-function stringLiterals(code) {
-  const literals = []
-  let index = 0
+function readLiteralAt(code, index, { literals, blockedUntil }) {
+  const quote = code[index]
 
-  while (index < code.length) {
-    const literal = QUOTES.has(code[index]) ? scanLiteral(code, index) : { end: index + 1, value: null }
+  if (!QUOTES.has(quote) || index < blockedUntil.get(quote)) return index + 1
 
-    if (literal.value !== null) literals.push(literal.value)
-    index = literal.end
+  const { end, value } = scanLiteral(code, index)
+
+  if (value === null) {
+    blockedUntil.set(quote, end)
+    return index + 1
   }
 
-  return literals
+  literals.push(value)
+  return end
+}
+
+function stringLiterals(code) {
+  const state = { literals: [], blockedUntil: new Map([...QUOTES].map(quote => [quote, 0])) }
+  let index = 0
+
+  while (index < code.length) index = readLiteralAt(code, index, state)
+
+  return state.literals
 }
 
 function stringsIn(value) {

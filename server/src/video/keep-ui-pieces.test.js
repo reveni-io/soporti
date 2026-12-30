@@ -251,6 +251,21 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files: tokensWithoutSources }))).toEqual([])
   })
 
+  it('counts a piece declared but never written as left out, and keeps nothing without the tokens', () => {
+    const declared = {
+      ...project({ 'ui/order-row.js': 'R.UI.orderRow = p => R.UI.table(p, [])' }),
+      'ui/pieces.json': manifest({
+        ...JSON.parse(project()['ui/pieces.json']),
+        'ui/table.js': { draws: 'A table', sources: [TABLE] },
+        'ui/order-row.js': { draws: 'An order row', sources: [TABLE] },
+      }),
+    }
+    const { 'ui/tokens.css': _tokens, ...withoutTokens } = project()
+
+    expect(keptFiles(collect({ files: declared }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+    expect(keptFiles(collect({ files: withoutTokens }))).toEqual([])
+  })
+
   it('leaves out a piece holding a long unbroken run of letters and digits, which could be encoded text', () => {
     const files = withPiece('ui/badge.js', `R.UI.badge = p => p.dataset.k = '${'4e6f72746877696e64'.repeat(3)}'`, {
       draws: 'A badge',

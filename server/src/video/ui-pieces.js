@@ -85,12 +85,13 @@ export function parseUiPieces(files, repos) {
   const content = files[UI_PIECES_MANIFEST]
   const manifest = content === undefined ? { value: {} } : parseManifest(content)
 
-  if (manifest.error) return { pieces: [], problems: [manifest.error] }
+  if (manifest.error) return { pieces: [], declared: [], problems: [manifest.error] }
 
   const parsed = Object.entries(manifest.value).map(([file, entry]) => parsePiece(file, entry, { files, repos }))
 
   return {
     pieces: parsed.filter(item => item.value).map(item => item.value),
+    declared: Object.keys(manifest.value),
     problems: [
       ...parsed.filter(item => item.error).map(item => item.error),
       ...findUndeclaredFiles(files, manifest.value),
