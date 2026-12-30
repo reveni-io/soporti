@@ -29,11 +29,23 @@ Compose for the brief's format: 16:9 leaves room for a UI next to a headline, 1:
 
 The video agent only shows a logo or an image from a file in the repositories of the brief or attached to it. It never draws one, neither the company's own logo nor another company's (a payment provider, a social network, any other brand): without a file, it writes the name as text. So find the file of every logo and image the storyboard shows (the brand mark of the intro and the outro, the logos of other companies on screen, photos), plan the scenes with the name as text where there is none, and list in \`missingImages\` the ones that are neither in the repositories nor among the attached images: one entry each, in the user's language, with the brand's name for a logo (e.g. "Acme Pay") or a few words for any other image. Leave it empty when nothing is missing.
 
+## Component libraries
+
+A screen often takes its buttons, inputs, tables or cards from a component library, so its own code only shows a tag or a call such as \`Button\`. For each screen, find where its components come from by reading its imports and the dependency manifest of its repository (or of its package, in a monorepo):
+
+- **The team's own library, inside the repositories of the brief** (a package of the same repository or another repository of the brief): open the components the screen shows and list their files, with their styles, in the scene's \`sources\` next to the screen's own, within the same limit.
+- **The team's own library, outside the repositories of the brief** (its name or scope matches the product's own packages or organization, or it is installed from a private registry, and no repository of the brief holds its code): add its package name, as the manifest writes it, to \`missingLibraries\`. The video agent then draws its components from how the screens use them and from the theme of the repository.
+- **A public library** (installed from a public registry and made by someone else): nothing to list or report; the video agent draws it from the theme of the repository.
+
+Leave \`missingLibraries\` empty when nothing is missing.
+
 ## Your reply
 
 \`reply\` is a short message to the user, in the language they write in (the brief's language when there is no conversation yet). For a first draft, sum up the storyboard in two or three sentences. For a revision, say what you changed and what you kept. Never repeat the storyboard scene by scene: the user sees it next to your reply.
 
 When \`missingImages\` has entries, the reply names each one as listed and says the video will show it as text unless the user creates a new video with the file attached. Images can only be attached when a video is created, so never offer to take them in this conversation. When nothing is missing, say nothing about it.
+
+When \`missingLibraries\` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to create a new video that also picks the library's repository, so they look exactly as they do. Repositories can only be picked when a video is created, so never offer to add one in this conversation.
 
 When the user asks for changes, change what they ask for and keep the rest of the current storyboard as it is.`
 

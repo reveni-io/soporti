@@ -102,6 +102,21 @@ describe('buildStoryboardPrompt', () => {
 })
 
 describe('STORYBOARD_INSTRUCTIONS', () => {
+  it('tells a library of the team inside the brief, outside it and a public one apart, without naming any', () => {
+    expect(STORYBOARD_INSTRUCTIONS).toContain('## Component libraries')
+    expect(STORYBOARD_INSTRUCTIONS).toContain('reading its imports and the dependency manifest of its repository')
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      "list their files, with their styles, in the scene's `sources` next to the screen's own"
+    )
+    expect(STORYBOARD_INSTRUCTIONS).toContain('add its package name, as the manifest writes it, to `missingLibraries`')
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      '**A public library** (installed from a public registry and made by someone else): nothing to list or report'
+    )
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      "When `missingLibraries` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to create a new video that also picks the library's repository"
+    )
+  })
+
   it('asks for the source files of every scene, with their limit', () => {
     expect(STORYBOARD_INSTRUCTIONS).toContain("`sources` lists the files the scene's screen is built from")
     expect(STORYBOARD_INSTRUCTIONS).toContain('List at most 8')
