@@ -287,6 +287,19 @@ describe('videos routes', () => {
       expect(startStoryboardDraft).not.toHaveBeenCalled()
     })
 
+    it('names the video after the title of the pull request its idea links to', async () => {
+      parseBrief.mockResolvedValue({ value: BRIEF, sourceTitle: 'Add recurring orders' })
+      briefTitle.mockReturnValue('Add recurring orders')
+      createVideo.mockResolvedValue(VIDEO_ID)
+      getVideo.mockResolvedValue(videoRow({ stage: 'drafting' }))
+
+      const res = await request(app).post('/').send({ brief: BRIEF })
+
+      expect(res.status).toBe(201)
+      expect(briefTitle).toHaveBeenCalledWith(BRIEF, 'Add recurring orders')
+      expect(createVideo).toHaveBeenCalledWith(7, { title: 'Add recurring orders', brief: BRIEF })
+    })
+
     it('returns 400 with the brief error', async () => {
       parseBrief.mockResolvedValue({ error: 'The repo acme/shop is not available.' })
 

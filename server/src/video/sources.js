@@ -1,4 +1,4 @@
-import { filterExistingFiles } from '../repo-pool/index.js'
+import { filterExistingFilesIn } from './workspace.js'
 import { MAX_VIDEO_SCENE_SOURCES } from '../constants.js'
 
 const UNREAD_SOURCES_ERROR = "These files of the storyboard's screens were never opened:"
@@ -52,18 +52,18 @@ export function describeUnreadSources(pendingSources) {
   return `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}.`
 }
 
-async function checkRepoPaths(repo, paths) {
+async function checkRepoPaths(repo, paths, workspaceFor) {
   try {
-    return new Set(await filterExistingFiles(repo, [...paths]))
+    return new Set(await filterExistingFilesIn(workspaceFor, repo, [...paths]))
   } catch (err) {
     console.error('[videos] Failed to check the source files of a video in a repository:', repo, err.message)
     return null
   }
 }
 
-async function findExistingPaths(sources) {
+async function findExistingPaths(sources, workspaceFor) {
   const groups = [...groupPathsByRepo(sources)]
-  const existing = await Promise.all(groups.map(([repo, paths]) => checkRepoPaths(repo, paths)))
+  const existing = await Promise.all(groups.map(([repo, paths]) => checkRepoPaths(repo, paths, workspaceFor)))
 
   return new Map(groups.map(([repo], index) => [repo, existing[index]]))
 }
@@ -76,9 +76,9 @@ function mayExist(existing, source) {
   return paths.has(source.path)
 }
 
-export async function verifySceneSources(scenes, repos) {
+export async function verifySceneSources(scenes, repos, workspaceFor = null) {
   const candidates = scenes.map(scene => normalizeSources(scene.sources, repos))
-  const existing = await findExistingPaths(candidates.flat())
+  const existing = await findExistingPaths(candidates.flat(), workspaceFor)
 
   return scenes.map((scene, index) => {
     const sources = candidates[index].filter(source => mayExist(existing, source))
@@ -87,11 +87,11 @@ export async function verifySceneSources(scenes, repos) {
   })
 }
 
-export async function resolvePendingSources(video, readSources) {
+export async function resolvePendingSources(video, readSources, workspaceFor = null) {
   const read = new Set(readSources.map(sourceKey))
   const storyboardSources = video.storyboard.scenes.flatMap(scene => scene.sources ?? [])
   const unread = normalizeSources(storyboardSources, video.brief.repos).filter(source => !read.has(sourceKey(source)))
-  const existing = await findExistingPaths(unread)
+  const existing = await findExistingPaths(unread, workspaceFor)
 
   return {
     pending: unread.filter(source => mayExist(existing, source)),

@@ -378,7 +378,7 @@ router.post('/', async (req, res) => {
       return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
     }
 
-    const id = await createVideo(userId, { title: briefTitle(brief.value), brief: brief.value })
+    const id = await createVideo(userId, { title: briefTitle(brief.value, brief.sourceTitle), brief: brief.value })
     startStoryboardDraft(id, userId)
     await sendDetail(res, 201, id, userId)
   } catch (err) {

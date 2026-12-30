@@ -26,6 +26,7 @@ const MESSAGES = [
   { role: 'assistant', content: 'Done.' },
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
+const PULL_REQUEST = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },
@@ -105,6 +106,32 @@ function constantTexts() {
     ['storyboardInstructions', storyboardPrompt.storyboardInstructions({ voiceover: true })],
     ['buildCompositionTurnLimitMessage', compositionPrompt.buildCompositionTurnLimitMessage(80)],
     ['buildBriefSuggestionPrompt', briefSuggestionPrompt.buildBriefSuggestionPrompt(BRIEF.idea, [])],
+    [
+      'buildStoryboardPrompt from a pull request',
+      storyboardPrompt.buildStoryboardPrompt(
+        {
+          brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST },
+          messages: [],
+        },
+        AVAILABLE_IMAGE_IDS,
+        { source: { pullRequest: null, isBranchRead: false } }
+      ),
+    ],
+    [
+      'buildCompositionPrompt from a pull request',
+      compositionPrompt.buildCompositionPrompt({
+        video: {
+          brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST },
+          storyboard: STORYBOARD,
+        },
+        version: COMPOSITION_VERSIONS[0],
+        previousSummary: null,
+        availableImageIds: AVAILABLE_IMAGE_IDS,
+        hasFiles: false,
+        sources: SOURCES,
+        isBranchRead: false,
+      }),
+    ],
   ]
 }
 

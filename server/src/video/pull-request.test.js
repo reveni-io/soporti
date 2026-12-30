@@ -1,0 +1,109 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../github/client.js', () => ({ getPullRequest: vi.fn(), getPullRequestDetails: vi.fn() }))
+
+const { getPullRequest, getPullRequestDetails } = await import('../github/client.js')
+const { findPullRequestLink, loadPullRequest, resolvePullRequest } = await import('./pull-request.js')
+
+const SOURCE = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+
+function details(overrides = {}) {
+  return {
+    title: 'Add recurring orders',
+    body: 'Customers can repeat an order every month.',
+    state: 'open',
+    mergedAt: null,
+    headRef: 'feat/recurring-orders',
+    files: [{ filename: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0, patch: '+code' }],
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('findPullRequestLink', () => {
+  it.each([
+    ['https://github.com/acme/shop/pull/482', { repo: 'acme/shop', number: 482 }],
+    ['See https://www.github.com/acme/shop.web/pull/7/files please', { repo: 'acme/shop.web', number: 7 }],
+    ['http://github.com/acme/my-app/pull/12#discussion', { repo: 'acme/my-app', number: 12 }],
+  ])('finds the pull request in %s', (text, link) => {
+    expect(findPullRequestLink(text)).toEqual(link)
+  })
+
+  it.each([
+    'Add recurring orders',
+    'https://github.com/acme/shop/issues/482',
+    'https://gitlab.com/acme/shop/pull/482',
+    'https://github.com/acme/shop/pull/1234567890',
+  ])('finds none in %s', text => {
+    expect(findPullRequestLink(text)).toBeNull()
+  })
+})
+
+describe('resolvePullRequest', () => {
+  it('matches the repo whatever its case and keeps only the reference', async () => {
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    const result = await resolvePullRequest({ repo: 'Acme/Shop', number: 482 }, ['acme/api', 'acme/shop'])
+
+    expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders' })
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+  })
+
+  it('does not ask GitHub about a repo Soporti cannot read', async () => {
+    const result = await resolvePullRequest({ repo: 'other/secret', number: 1 }, ['acme/shop'])
+
+    expect(result.error).toMatch(/cannot open that pull request/)
+    expect(getPullRequest).not.toHaveBeenCalled()
+  })
+})
+
+describe('loadPullRequest', () => {
+  it('returns the title, the description, the state, the branch and the changed files without their patches', async () => {
+    getPullRequestDetails.mockResolvedValue(details())
+
+    expect(await loadPullRequest(SOURCE)).toEqual({
+      title: 'Add recurring orders',
+      description: 'Customers can repeat an order every month.',
+      state: 'open',
+      branch: 'feat/recurring-orders',
+      files: [{ path: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0 }],
+      moreFiles: 0,
+    })
+    expect(getPullRequestDetails).toHaveBeenCalledWith('acme/shop', 482)
+  })
+
+  it('cuts a long description and a long list of files, and says a merged pull request is merged', async () => {
+    const files = Array.from({ length: 65 }, (_, index) => ({
+      filename: `src/file-${index}.ts`,
+      status: 'modified',
+      additions: 1,
+      deletions: 1,
+    }))
+    getPullRequestDetails.mockResolvedValue(
+      details({ body: 'word '.repeat(2000), state: 'closed', mergedAt: '2026-12-01T10:00:00Z', files })
+    )
+
+    const pullRequest = await loadPullRequest(SOURCE)
+
+    expect(pullRequest.description).toHaveLength(4000)
+    expect(pullRequest.description.endsWith('…')).toBe(true)
+    expect(pullRequest.state).toBe('merged')
+    expect(pullRequest.files).toHaveLength(60)
+    expect(pullRequest.moreFiles).toBe(5)
+  })
+
+  it('returns nothing when the pull request cannot be read', async () => {
+    getPullRequestDetails.mockRejectedValue(new Error('Not Found'))
+
+    expect(await loadPullRequest(SOURCE)).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(
+      '[videos] Failed to read the pull request of a video:',
+      'acme/shop#482',
+      'Not Found'
+    )
+  })
+})

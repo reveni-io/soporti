@@ -2,7 +2,7 @@ import { extname } from 'node:path'
 import { z } from 'zod'
 import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
-import { hashFiles, readBinaryFile } from '../repo-pool/index.js'
+import { hashFilesIn, readBinaryFileIn } from './workspace.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { addReadSource } from '../db/video-versions.js'
 import {
@@ -260,7 +260,7 @@ async function copyRepoAsset(ctx, { repo, path, name }) {
 
   let data
   try {
-    data = await readBinaryFile(repo, path, { maxBytes: MAX_ASSET_BYTES })
+    data = await readBinaryFileIn(ctx.workspaceFor, repo, path, { maxBytes: MAX_ASSET_BYTES })
   } catch (error) {
     return errorResult(error.message)
   }
@@ -465,9 +465,9 @@ function buildVoiceoverTools(ctx) {
   ]
 }
 
-async function hashSource({ repo, path }) {
+async function hashSource(ctx, { repo, path }) {
   try {
-    return (await hashFiles(repo, [path])).get(path) ?? null
+    return (await hashFilesIn(ctx.workspaceFor, repo, [path])).get(path) ?? null
   } catch (err) {
     console.error('[videos] Failed to hash a file the video agent read:', repo, err.message)
     return null
@@ -480,7 +480,7 @@ async function recordSourceRead(ctx, { repo, path }) {
 
   if (ctx.state.pendingSources.delete(key)) invalidateCheck(ctx)
 
-  const sha = await hashSource(source)
+  const sha = await hashSource(ctx, source)
   if (ctx.state.readSources.has(key) && ctx.state.readSources.get(key) === sha) return
 
   ctx.state.readSources.set(key, sha)
@@ -493,7 +493,10 @@ async function recordSourceRead(ctx, { repo, path }) {
 
 export function buildVideoTools(ctx) {
   return [
-    ...buildRepoTools(ctx.job.video.brief.repos, { onFileRead: source => recordSourceRead(ctx, source) }),
+    ...buildRepoTools(ctx.job.video.brief.repos, {
+      workspaceFor: ctx.workspaceFor,
+      onFileRead: source => recordSourceRead(ctx, source),
+    }),
     ...buildFileTools(ctx),
     ...buildAssetTools(ctx),
     ...buildReviewTools(ctx),

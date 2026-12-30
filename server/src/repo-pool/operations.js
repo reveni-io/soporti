@@ -139,7 +139,7 @@ export function readBinaryFile(repoFullName, path, { maxBytes }) {
   return withClone(repoFullName, localPath => readBinaryFileAt(localPath, path, { maxBytes }))
 }
 
-async function readBinaryFileAt(localPath, path, { maxBytes }) {
+export async function readBinaryFileAt(localPath, path, { maxBytes }) {
   const safePath = sanitizePath(path)
   if (!safePath) throw new Error('A file path is required.')
 
@@ -167,7 +167,7 @@ async function isFileAt(localPath, path) {
   }
 }
 
-async function filterExistingFilesAt(localPath, paths) {
+export async function filterExistingFilesAt(localPath, paths) {
   const checks = await Promise.all(paths.map(path => isFileAt(localPath, path)))
 
   return paths.filter((_path, index) => checks[index])
@@ -194,8 +194,8 @@ async function hashEntryAt(localPath, path) {
   }
 }
 
-async function hashFilesAt(localPath, paths) {
-  const entries = await Promise.all(paths.map(path => hashEntryAt(localPath, path)))
+export async function hashFilesAt(localPath, paths) {
+  const hashes = await Promise.all(paths.map(path => hashFileAt(localPath, path)))
 
   return new Map(entries.flat())
 }

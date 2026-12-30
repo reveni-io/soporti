@@ -30,8 +30,10 @@ vi.mock('../agent/run-tracking.js', () => {
   }
 })
 vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
-vi.mock('../db/video-versions.js', () => ({ getBaseVersion: vi.fn(), listReadSources: vi.fn() }))
-vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({ getVersionSummary: vi.fn(), listReadSources: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => {
+  return { filterExistingFiles: vi.fn(), filterExistingFilesAt: vi.fn(), pool: { acquireWorktree: vi.fn() } }
+})
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 vi.mock('../db/videos.js', () => ({ listMessageAttachments: vi.fn(), listMessageInstants: vi.fn() }))
 vi.mock('./instant-frames.js', () => ({ drawInstantFrames: vi.fn() }))
@@ -54,8 +56,8 @@ const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { trackAgentRun, traceAgentRun } = await import('../agent/run-tracking.js')
 const { listProjectFiles } = await import('../db/video-files.js')
-const { getBaseVersion, listReadSources } = await import('../db/video-versions.js')
-const { filterExistingFiles } = await import('../repo-pool/index.js')
+const { getVersionSummary, listReadSources } = await import('../db/video-versions.js')
+const { filterExistingFiles, filterExistingFilesAt, pool } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { listMessageAttachments, listMessageInstants } = await import('../db/videos.js')
 const { drawInstantFrames } = await import('./instant-frames.js')
@@ -248,6 +250,63 @@ describe('composeVideo', () => {
       question: 'Share a report in one click',
       effort: 'max',
       details: { uiPiecesReused: 0, uiPiecesToRedraw: 0 },
+    })
+  })
+
+  describe('from a pull request', () => {
+    const WORKTREE = '/tmp/soporti-repos/acme--web--pr-482-abc123'
+
+    function pullRequestJob() {
+      const base = job()
+      return job({
+        video: {
+          ...base.video,
+          brief: { ...base.video.brief, source: { kind: 'pull-request', repo: 'acme/web', number: 482 } },
+          storyboard: { title: 'Reports', scenes: [{ sources: [CART] }] },
+        },
+      })
+    }
+
+    it('composes from the branch of the pull request and releases the copy at the end', async () => {
+      const release = vi.fn()
+      pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
+      filterExistingFilesAt.mockImplementation(async (_path, paths) => paths)
+
+      const result = await composeVideo(pullRequestJob(), { signal: new AbortController().signal, reporter })
+
+      expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250, voices: [] })
+      expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/web', 482)
+      expect(buildVideoTools.mock.calls[0][0].workspaceFor('acme/web')).toBe(WORKTREE)
+      expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['screens/cart'])
+      expect(filterExistingFiles).not.toHaveBeenCalled()
+      expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain(
+        '- Pull request: #482 of acme/web. The tools read acme/web at its branch'
+      )
+      expect(release).toHaveBeenCalledTimes(1)
+    })
+
+    it('releases the copy of the branch when the composition fails', async () => {
+      const release = vi.fn()
+      pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
+      filterExistingFilesAt.mockImplementation(async (_path, paths) => paths)
+      runStreamed.mockRejectedValue(new Error('aborted'))
+
+      await expect(composeVideo(pullRequestJob(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
+        'aborted'
+      )
+      expect(release).toHaveBeenCalledTimes(1)
+    })
+
+    it('composes from the default branch and says so when the branch cannot be checked out', async () => {
+      pool.acquireWorktree.mockRejectedValue(new Error('Worktree failed'))
+
+      const result = await composeVideo(pullRequestJob(), { signal: new AbortController().signal, reporter })
+
+      expect(buildVideoTools.mock.calls[0][0].workspaceFor).toBeNull()
+      expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain('Its branch could not be read: acme/web')
+      expect(result.summary).toBe(
+        'A short tour of one-click sharing.\n\nSoporti could not read the branch of pull request #482, so it read acme/web as it is on its default branch.'
+      )
     })
   })
 

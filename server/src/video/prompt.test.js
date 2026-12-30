@@ -258,6 +258,28 @@ describe('buildCompositionPrompt', () => {
     expect(text.indexOf('The `onScreenText` wins')).toBeLessThan(text.indexOf('"onScreenText": "New words"'))
   })
 
+  it('says the repo of the pull request is read at its branch, or that it could not be', () => {
+    const source = { kind: 'pull-request', repo: 'acme/web', number: 482 }
+    const read = prompt({ brief: { source } })
+    const unread = buildCompositionPrompt({
+      video: { brief: { ...BRIEF, source }, storyboard: STORYBOARD },
+      version: { basedOn: null, request: null, resume: false },
+      previousSummary: null,
+      availableImageIds: new Set(),
+      hasFiles: false,
+      sources: NO_SOURCES,
+      isBranchRead: false,
+    })
+
+    expect(read).toContain(
+      '- Pull request: #482 of acme/web. The tools read acme/web at its branch, so the screens show what it changes, even when it is not merged yet.'
+    )
+    expect(unread).toContain(
+      '- Pull request: #482 of acme/web. Its branch could not be read: acme/web is read as it is on its default branch.'
+    )
+    expect(prompt()).not.toContain('- Pull request:')
+  })
+
   it('leaves out the ID of an attached image that is no longer stored', () => {
     const text = prompt({ brief: { attachments: [{ name: 'gone.png', imageId: 'img-2' }] } })
 

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../github/client.js', () => ({ listRepos: vi.fn() }))
+vi.mock('../github/client.js', () => ({ listRepos: vi.fn(), getPullRequest: vi.fn() }))
 vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.fn(), getAttachmentImages: vi.fn() }))
 
-const { listRepos } = await import('../github/client.js')
+const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
 
@@ -35,7 +35,11 @@ describe('parseBrief', () => {
   it('returns the parsed brief', async () => {
     const result = await parseBrief(validBrief({ repos: [' acme/shop ', 'acme/api'] }), 7)
 
-    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'], voiceover: false }) })
+    expect(result).toEqual({
+      value: { ...validBrief({ repos: ['acme/shop', 'acme/api'], voiceover: false }), source: null },
+      sourceTitle: null,
+    })
+    expect(getPullRequest).not.toHaveBeenCalled()
   })
 
   it('keeps the voiceover asked for and leaves it off when the brief does not say', async () => {
@@ -48,6 +52,56 @@ describe('parseBrief', () => {
     expect(await parseBrief(validBrief({ voiceover: 'yes' }), 7)).toEqual({
       error: '"voiceover" must be true or false.',
     })
+  })
+
+  it('keeps the pull request the idea links to, reads its repo and names the video after it', async () => {
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    const result = await parseBrief(
+      validBrief({ idea: 'https://github.com/ACME/shop/pull/482 focus on the account page', repos: ['acme/api'] }),
+      7
+    )
+
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+    expect(result.value).toMatchObject({
+      idea: 'https://github.com/ACME/shop/pull/482 focus on the account page',
+      repos: ['acme/shop', 'acme/api'],
+      source: { kind: 'pull-request', repo: 'acme/shop', number: 482 },
+    })
+    expect(result.sourceTitle).toBe('Add recurring orders')
+  })
+
+  it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
+    const message = 'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
+    getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))
+
+    const hidden = await parseBrief(validBrief({ idea: 'https://github.com/acme/secret/pull/1' }), 7)
+    const missing = await parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/999999' }), 7)
+
+    expect(hidden).toEqual({ error: message })
+    expect(missing).toEqual({ error: message })
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets any other failure to read the pull request reach the caller', async () => {
+    getPullRequest.mockRejectedValue(Object.assign(new Error('Bad gateway'), { status: 502 }))
+
+    await expect(parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/2' }), 7)).rejects.toThrow(
+      'Bad gateway'
+    )
+  })
+
+  it('counts the repo of the pull request towards the five repos', async () => {
+    listRepos.mockResolvedValue(['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'acme/shop'].map(fullName => ({ fullName })))
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    const result = await parseBrief(
+      validBrief({ idea: 'https://github.com/acme/shop/pull/3', repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5'] }),
+      7
+    )
+
+    expect(result).toEqual({ error: "Pick at most 5 repos, counting the pull request's." })
   })
 
   it('requires a brief object', async () => {
@@ -202,6 +256,12 @@ describe('parseBrief', () => {
 describe('briefTitle', () => {
   it('uses the first line of the idea', () => {
     expect(briefTitle({ idea: 'Share a report in one click\nFor the whole team' })).toBe('Share a report in one click')
+  })
+
+  it('uses the title of the source when the idea links to one', () => {
+    expect(briefTitle({ idea: 'https://github.com/acme/shop/pull/482' }, 'Add  recurring orders')).toBe(
+      'Add recurring orders'
+    )
   })
 
   it('cuts a long first line with an ellipsis', () => {

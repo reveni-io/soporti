@@ -11,8 +11,7 @@ import { listBriefChanges } from './brief-changes.js'
 import { renderMessageAttachments } from './message-attachments.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
-import { toOneLine } from './ui-pieces.js'
-import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS } from '../constants.js'
+import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
 
@@ -176,10 +175,21 @@ function describePace(pace) {
   return `${pace}. \`check_video\` requires every caption to stay readable for ${formatSeconds(READING_BASE_SECONDS)} plus ${formatSeconds(perWord)} per word (a ${EXAMPLE_CAPTION_WORDS}-word caption needs ${formatSeconds(example)}).`
 }
 
-function renderCompositionBrief(brief, durationSeconds) {
+function describePullRequest(source, isBranchRead) {
+  if (source?.kind !== VIDEO_SOURCE_PULL_REQUEST) return ''
+
+  const { repo, number } = source
+  const reading = isBranchRead
+    ? `The tools read ${repo} at its branch, so the screens show what it changes, even when it is not merged yet.`
+    : `Its branch could not be read: ${repo} is read as it is on its default branch.`
+
+  return `\n- Pull request: #${number} of ${repo}. ${reading}`
+}
+
+function renderCompositionBrief(brief, { durationSeconds, isBranchRead }) {
   return `## Brief
 
-- Idea: ${brief.idea}
+- Idea: ${brief.idea}${describePullRequest(brief.source, isBranchRead)}
 - Repositories: ${brief.repos.join(', ')}
 - Folder: ${brief.path ?? 'none, the whole repositories'}
 - Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
@@ -368,10 +378,10 @@ export function buildCompositionPrompt({
   availableImageIds,
   hasFiles,
   sources,
-  uiPieces = [],
+  isBranchRead = true,
 }) {
   const sections = [
-    renderCompositionBrief(video.brief, video.storyboard.durationSeconds),
+    renderCompositionBrief(video.brief, { durationSeconds: video.storyboard.durationSeconds, isBranchRead }),
     renderDocuments(video.brief.attachments),
     renderImages(video.brief.attachments, availableImageIds, { shouldListIds: true }),
     renderApprovedStoryboard(video.storyboard),
