@@ -4,6 +4,7 @@ import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
 import { readBinaryFile } from '../repo-pool/index.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
+import { addReadSource } from '../db/video-versions.js'
 import {
   deleteProjectFile,
   listProjectFiles,
@@ -33,6 +34,7 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { describeSources, normalizeSourcePath, sourceKey } from './sources.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -40,6 +42,7 @@ const DEFAULT_SHEET_COLUMNS = 4
 const MAX_NOTE_LENGTH = 200
 const EMBEDDED_PREVIEW_LENGTH = 40
 const DATA_URI_RE = /^data:([^;,]+);base64,(.*)$/s
+const UNREAD_SOURCES_ERROR = "The storyboard's screens are built from files the video agent has not opened yet:"
 
 const PATH_PARAM = z.string().describe('Project file path, e.g. "scenes.js" or "ui/table.js".')
 const ASSET_NAME_PARAM = z
@@ -333,9 +336,16 @@ async function inspectVersion(ctx) {
   }
 }
 
+function withUnreadSources(report, pendingSources) {
+  if (pendingSources.size === 0) return report
+
+  const error = `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}. Open them all with get_file_contents in one turn and make the screens match them.`
+  return { ...report, ok: false, errors: [...report.errors, error] }
+}
+
 export async function runVideoCheck(ctx) {
   const { revision } = ctx.state
-  const report = await inspectVersion(ctx)
+  const report = withUnreadSources(await inspectVersion(ctx), ctx.state.pendingSources)
   if (ctx.state.revision === revision) ctx.state.lastCheck = report
 
   return report
@@ -402,9 +412,23 @@ function buildReviewTools(ctx) {
   ]
 }
 
+async function recordSourceRead(ctx, { repo, path }) {
+  const key = sourceKey({ repo, path: normalizeSourcePath(path) })
+  const source = ctx.state.pendingSources.get(key)
+  if (!source) return
+
+  ctx.state.pendingSources.delete(key)
+  invalidateCheck(ctx)
+  try {
+    await addReadSource(ctx.job.id, source)
+  } catch (err) {
+    console.error('[videos] Failed to record a source file the video agent read:', ctx.job.id, err)
+  }
+}
+
 export function buildVideoTools(ctx) {
   return [
-    ...buildRepoTools(ctx.job.video.brief.repos),
+    ...buildRepoTools(ctx.job.video.brief.repos, { onFileRead: source => recordSourceRead(ctx, source) }),
     ...buildFileTools(ctx),
     ...buildAssetTools(ctx),
     ...buildReviewTools(ctx),

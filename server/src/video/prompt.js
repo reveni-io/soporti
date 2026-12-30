@@ -1,6 +1,7 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
+import { groupPathsByRepo } from './sources.js'
 import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
@@ -64,7 +65,7 @@ export const VIDEO_INSTRUCTIONS = `You are Soporti's video studio: a motion desi
 
 ## How you work
 
-1. **Read the product first.** You have read-only tools over the brief's repositories. Start at the brief's folder when it has one. For every screen the storyboard shows, open the real components and their styles and collect:
+1. **Read the product first.** You have read-only tools over the brief's repositories. When the prompt lists files to open first, they are the files the storyboard's screens are built from: open them all in your first turn instead of searching for them again (\`check_video\` fails until you have), then look only for what they leave out. Otherwise start at the brief's folder when it has one. For every screen the storyboard shows, open the real components and their styles and collect:
    - the structure of the screen (header, sidebar, cards, tables, forms, modals), the real labels and button texts, and the copy from the locale files in the brief's language;
    - the design tokens: brand colors, neutrals, status colors, font families and weights, type scale, radii, borders, shadows and spacing (CSS variables, Tailwind or theme config, SCSS variables, design-system packages);
    - the brand assets: the font files (woff2 first) and the logo and icon SVGs. Copy them into the video with \`copy_repo_asset\` and use them through \`@font-face { src: url("assets/<name>") }\`, \`url("assets/<name>")\` and \`R.asset('<name>')\`. When the repo loads a font from a CDN and has no file, fall back to the closest system stack rather than another typeface.
@@ -177,6 +178,35 @@ function renderApprovedStoryboard(storyboard) {
   return `## Approved storyboard\n\n\`\`\`json\n${JSON.stringify(storyboard, null, 2)}\n\`\`\``
 }
 
+function renderSourceList(sources) {
+  const groups = [...groupPathsByRepo(sources)].map(([repo, paths]) => {
+    const files = [...paths].map(path => `  - \`${path}\``)
+    return [`- ${repo}`, ...files].join('\n')
+  })
+
+  return groups.join('\n')
+}
+
+function renderSourceFiles(sources) {
+  if (sources.length === 0) return null
+
+  return `## Files to open first
+
+The storyboard's screens are built from these files. Open every one of them with \`get_file_contents\` in your first turn, all the calls at once, before you search for anything else: \`check_video\` fails until each one has been opened.
+
+${renderSourceList(sources)}`
+}
+
+function renderMissingSources(sources) {
+  if (sources.length === 0) return null
+
+  return `## Files that could not be found
+
+The storyboard names these files too, but they are no longer in the repository or it could not be read, so do not try to open them: draw those screens from the rest of the code.
+
+${renderSourceList(sources)}`
+}
+
 function renderPrevious({ basedOn, previousSummary }) {
   if (basedOn === null) return null
 
@@ -204,12 +234,14 @@ function describeCompositionTask({ version, hasFiles }) {
   return 'Compose the video from scratch with the approved storyboard. The project is empty.'
 }
 
-export function buildCompositionPrompt({ video, version, previousSummary, availableImageIds, hasFiles }) {
+export function buildCompositionPrompt({ video, version, previousSummary, availableImageIds, hasFiles, sources }) {
   const sections = [
     renderCompositionBrief(video.brief),
     renderDocuments(video.brief.attachments),
     renderImages(video.brief.attachments, availableImageIds, { shouldListIds: true }),
     renderApprovedStoryboard(video.storyboard),
+    renderSourceFiles(sources.pending),
+    renderMissingSources(sources.missing),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles })}`,

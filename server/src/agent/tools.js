@@ -135,7 +135,7 @@ function readFrom(workspaceFor, remote, local) {
   }
 }
 
-export function buildRepoTools(allowedRepos = null, { workspaceFor = null } = {}) {
+export function buildRepoTools(allowedRepos = null, { workspaceFor = null, onFileRead = null } = {}) {
   const guard = guardRepoSelection(allowedRepos)
   const readDirectory = readFrom(workspaceFor, getDirectoryContents, getDirectoryContentsAt)
   const readFile = readFrom(workspaceFor, getFileContents, getFileContentsAt)
@@ -204,6 +204,8 @@ export function buildRepoTools(allowedRepos = null, { workspaceFor = null } = {}
           centerLine: input.centerLine,
           contextLines: input.contextLines,
         })
+        await onFileRead?.({ repo: input.repo, path: result.path })
+
         return JSON.stringify(result)
       }),
     }),

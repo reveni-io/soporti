@@ -25,6 +25,13 @@ const MESSAGES = [
   { role: 'assistant', content: 'Done.' },
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
+const SOURCES = {
+  pending: [
+    { repo: 'acme/shop', path: 'apps/web/reports/share' },
+    { repo: 'acme/ui', path: 'dialog/dialog' },
+  ],
+  missing: [{ repo: 'acme/shop', path: 'apps/web/reports/old' }],
+}
 const PACES = ['relaxed', 'normal', 'fast']
 const STORYBOARD_PROMPTS_PER_BRIEF = 4
 const COMPOSITION_PROMPTS_PER_BRIEF = 6
@@ -75,6 +82,7 @@ function compositionPrompts() {
           previousSummary: 'A tour of the reports page.',
           availableImageIds: AVAILABLE_IMAGE_IDS,
           hasFiles,
+          sources: SOURCES,
         })
       })
     })

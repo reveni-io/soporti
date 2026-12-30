@@ -30,7 +30,8 @@ vi.mock('../agent/run-tracking.js', () => {
   }
 })
 vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
-vi.mock('../db/video-versions.js', () => ({ getVersionSummary: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({ getVersionSummary: vi.fn(), listReadSources: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 vi.mock('./brief.js', () => ({ loadBriefImages: vi.fn() }))
 vi.mock('./tools.js', () => {
@@ -46,7 +47,8 @@ const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { trackAgentRun, traceAgentRun } = await import('../agent/run-tracking.js')
 const { listProjectFiles } = await import('../db/video-files.js')
-const { getVersionSummary } = await import('../db/video-versions.js')
+const { getVersionSummary, listReadSources } = await import('../db/video-versions.js')
+const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { loadBriefImages } = await import('./brief.js')
 const { buildVideoTools, runVideoCheck } = await import('./tools.js')
@@ -113,6 +115,8 @@ beforeEach(() => {
   loadBriefImages.mockResolvedValue([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
   listProjectFiles.mockResolvedValue([])
   getVersionSummary.mockResolvedValue(null)
+  listReadSources.mockResolvedValue([])
+  filterExistingFiles.mockImplementation(async (_repo, paths) => paths)
   checksAs(PASSING)
   runStreamed.mockResolvedValue({ finalOutput: '  A short tour of one-click sharing.  ' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -267,5 +271,127 @@ describe('composeVideo', () => {
     await expect(composeVideo(job(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
       'provider down'
     )
+  })
+
+  describe('source files of the storyboard', () => {
+    const CART = { repo: 'acme/web', path: 'screens/cart' }
+    const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
+    const ROW = { repo: 'acme/web', path: 'screens/row' }
+
+    function withSources(overrides = {}) {
+      const base = job(overrides)
+      const scenes = [
+        { title: 'Intro', sources: [] },
+        { title: 'Cart', sources: [CART, CART_STYLES] },
+        { title: 'Row', sources: [{ repo: 'acme/web', path: '/screens/cart' }, ROW] },
+      ]
+      return { ...base, video: { ...base.video, storyboard: { title: 'Refunds', scenes } } }
+    }
+
+    function pendingSources() {
+      return [...buildVideoTools.mock.calls[0][0].state.pendingSources.values()]
+    }
+
+    function promptText() {
+      return runStreamed.mock.calls[0][1][0].content[0].text
+    }
+
+    it('lists every source file once, requires them all and checks they still exist', async () => {
+      await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
+
+      expect(listReadSources).toHaveBeenCalledWith(41)
+      expect(filterExistingFiles).toHaveBeenCalledTimes(1)
+      expect(filterExistingFiles).toHaveBeenCalledWith('acme/web', [
+        'screens/cart',
+        'screens/cart.styles',
+        'screens/row',
+      ])
+      expect(pendingSources()).toEqual([CART, CART_STYLES, ROW])
+      expect(promptText()).toContain('- acme/web\n  - `screens/cart`\n  - `screens/cart.styles`\n  - `screens/row`')
+    })
+
+    it('requires nothing for an old storyboard without source files', async () => {
+      const old = job()
+      const storyboard = { title: 'Refunds', scenes: [{ title: 'All', visual: 'The refunds page' }] }
+
+      await composeVideo(
+        { ...old, video: { ...old.video, storyboard } },
+        { signal: new AbortController().signal, reporter }
+      )
+
+      expect(pendingSources()).toEqual([])
+      expect(filterExistingFiles).not.toHaveBeenCalled()
+      expect(promptText()).not.toContain('## Files to open first')
+    })
+
+    it('requires only what the version it edits has not read yet', async () => {
+      listReadSources.mockResolvedValue([CART, CART_STYLES])
+
+      await composeVideo(withSources({ version: 2, basedOn: 1, request: 'Make it orange.' }), {
+        signal: new AbortController().signal,
+        reporter,
+      })
+
+      expect(pendingSources()).toEqual([ROW])
+      expect(promptText()).toContain('- acme/web\n  - `screens/row`\n\n## Version 1')
+    })
+
+    it('requires nothing in a variant of a video whose files were all read', async () => {
+      listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
+      listReadSources.mockResolvedValue([ROW, CART_STYLES, CART])
+
+      await composeVideo(withSources({ request: 'Brand it for another customer.' }), {
+        signal: new AbortController().signal,
+        reporter,
+      })
+
+      expect(pendingSources()).toEqual([])
+      expect(promptText()).not.toContain('## Files to open first')
+    })
+
+    it('resumes after a restart requiring only the source files not read before it', async () => {
+      listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
+      listReadSources.mockResolvedValue([CART])
+
+      await composeVideo(withSources({ resume: true }), { signal: new AbortController().signal, reporter })
+
+      expect(pendingSources()).toEqual([CART_STYLES, ROW])
+      expect(promptText()).toContain('continue from them instead of starting over')
+    })
+
+    it('drops a source file that disappeared before composing and tells the user in the summary', async () => {
+      filterExistingFiles.mockResolvedValue(['screens/cart', 'screens/row'])
+
+      const result = await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
+
+      expect(pendingSources()).toEqual([CART, ROW])
+      expect(promptText()).toContain('## Files that could not be found')
+      expect(promptText()).toContain('- acme/web\n  - `screens/cart.styles`')
+      expect(result.summary).toBe(
+        "A short tour of one-click sharing.\n\nThese files of the storyboard's screens could not be opened, so the video was drawn without them: acme/web (screens/cart.styles)."
+      )
+    })
+
+    it('requires nothing from a repo it cannot read, and says so in the summary', async () => {
+      filterExistingFiles.mockRejectedValue(new Error('clone failed'))
+
+      const result = await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
+
+      expect(pendingSources()).toEqual([])
+      expect(result.summary).toContain('acme/web (screens/cart, screens/cart.styles, screens/row).')
+    })
+
+    it('fails the version with the unread source files the last check reported', async () => {
+      checksAs({
+        ok: false,
+        errors: [
+          "The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row). Open them all with get_file_contents in one turn and make the screens match them.",
+        ],
+      })
+
+      await expect(composeVideo(withSources(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
+        "The video did not pass its last check: The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row)."
+      )
+    })
   })
 })

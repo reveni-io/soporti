@@ -1,0 +1,1 @@
+ALTER TABLE "video_versions" ADD COLUMN "read_sources" jsonb DEFAULT '[]'::jsonb NOT NULL;
