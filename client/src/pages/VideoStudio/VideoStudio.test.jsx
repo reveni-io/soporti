@@ -330,13 +330,15 @@ describe('VideoStudio in production', () => {
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
     expect(frame).toHaveAttribute('srcdoc', BUNDLE)
     expect(screen.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '60')
-    expect(screen.getByText('Exporting the MP4 · 60% · About 2 min left')).toBeInTheDocument()
+    expect(screen.getByText('Exporting version 1')).toBeInTheDocument()
+    expect(screen.getByText('About 2 min left')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
   })
 
-  it('plays the MP4 fetched with the token and offers it as a download', async () => {
+  it('plays an exported version live and offers its MP4, fetched with the token, as a download', async () => {
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
+      [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
     })
     const { unmount } = render(
@@ -345,11 +347,12 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByLabelText('Version 1')).toHaveAttribute('src', 'blob:file-1')
-    expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
+    expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
     expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('download', 'email-templates-v1.mp4')
+    expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(1)
     expect(callsTo('GET', `${VERSION_URL}/1/video`)[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Version' })).toBeNull()
 
     unmount()
 
@@ -368,6 +371,8 @@ describe('VideoStudio in production', () => {
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, second, first]) }),
       [`GET ${VERSION_URL}/3/video`]: respondBlob('v3'),
       [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
+      [`GET ${VERSION_URL}/3/preview`]: respond({ html: BUNDLE }),
+      [`GET ${VERSION_URL}/2/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`POST ${VERSION_URL}/1/export`]: respond({ video: productionVideo([latest, second, exporting]) }, 202),
     })
@@ -377,21 +382,30 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByLabelText('Version 3')).toHaveAttribute('src', 'blob:file-1')
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['v1', 'v2', 'v3'])
-    expect(screen.getByRole('tab', { name: 'v3' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
+    const picker = screen.getByRole('group', { name: 'Version' })
+    expect(
+      within(picker)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(['Version 1', 'Version 2', 'Version 3'])
+    expect(within(picker).getByRole('button', { name: 'Version 3' })).toHaveAttribute('aria-pressed', 'true')
 
-    await user.click(screen.getByRole('tab', { name: 'v2' }))
-    expect(await screen.findByLabelText('Version 2')).toHaveAttribute('src', 'blob:file-2')
+    await user.click(within(picker).getByRole('button', { name: 'Version 2' }))
+    expect(await screen.findByTitle('Live preview of version 2')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-2')
+    )
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-1')
 
-    await user.click(screen.getByRole('tab', { name: 'v1' }))
+    await user.click(within(picker).getByRole('button', { name: 'Version 1' }))
     expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-2')
     await user.click(screen.getByRole('button', { name: 'Export MP4' }))
 
     expect(callsTo('POST', `${VERSION_URL}/1/export`)).toHaveLength(1)
-    expect(await screen.findByText('Exporting the MP4 · 0%')).toBeInTheDocument()
+    expect(await screen.findByText('Exporting version 1')).toBeInTheDocument()
+    expect(screen.getByText('0%')).toBeInTheDocument()
     expect(screen.getByTitle('Live preview of version 1')).toBeInTheDocument()
   })
 
@@ -399,6 +413,7 @@ describe('VideoStudio in production', () => {
     const user = userEvent.setup()
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
+      [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VERSION_URL}/1/share`]: respond({ url: '/api/share/videos/abc123' }),
     })
@@ -421,6 +436,7 @@ describe('VideoStudio in production', () => {
     const variantId = 'b1c2d3e4-5f60-4a71-8b92-c3d4e5f60718'
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
+      [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VIDEO_URL}/variants`]: respond({ video: { ...storyboardVideoFixture, id: variantId } }, 201),
     })
@@ -433,7 +449,7 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    await user.click(await screen.findByRole('button', { name: 'Create variant' }))
+    await user.click(await screen.findByRole('button', { name: 'Make a variant' }))
     const dialog = screen.getByRole('dialog', { name: 'Create a variant' })
     await user.type(within(dialog).getByRole('textbox', { name: 'What should change?' }), 'Brand it for Acme')
     await user.click(within(dialog).getByRole('button', { name: 'Create variant' }))
@@ -446,6 +462,7 @@ describe('VideoStudio in production', () => {
     const user = userEvent.setup()
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
+      [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VIDEO_URL}/variants`]: respond({ error: 'Failed to create the variant.' }, 500),
     })
@@ -455,7 +472,7 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    await user.click(await screen.findByRole('button', { name: 'Create variant' }))
+    await user.click(await screen.findByRole('button', { name: 'Make a variant' }))
     const dialog = screen.getByRole('dialog', { name: 'Create a variant' })
     await user.type(within(dialog).getByRole('textbox', { name: 'What should change?' }), 'Brand it for Acme')
     await user.click(within(dialog).getByRole('button', { name: 'Create variant' }))
@@ -504,6 +521,7 @@ describe('VideoStudio in production', () => {
     const routes = {
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, first]) }),
       [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
+      [`GET ${VERSION_URL}/2/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('v1'),
       [`POST ${VERSION_URL}/1/export`]: respond({ video: productionVideo([latest, exporting]) }, 202),
@@ -515,14 +533,18 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    await user.click(await screen.findByRole('tab', { name: 'v1' }))
+    await user.click(await screen.findByRole('button', { name: 'Version 1' }))
     await user.click(await screen.findByRole('button', { name: 'Export MP4' }))
-    expect(await screen.findByText('Exporting the MP4 · 40%')).toBeInTheDocument()
+    expect(await screen.findByText('Exporting version 1')).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
 
     routes[`GET ${VIDEO_URL}`] = respond({ video: productionVideo([latest, { ...first, hasVideo: true }]) })
     await vi.advanceTimersByTimeAsync(2000)
 
-    expect(await screen.findByLabelText('Version 1')).toHaveAttribute('src', expect.stringMatching(/^blob:/))
+    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^blob:/)
+    )
     expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(1)
     vi.useRealTimers()
   })

@@ -5,7 +5,7 @@ import {
   SCHEDULE_INPUT_ZENDESK,
   ZENDESK_TICKET_STATUS_OPTIONS,
 } from '../../../../constants.js'
-import SegmentedControl from '../SegmentedControl/SegmentedControl.jsx'
+import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import { INPUT_NONE, inputNouns, inputSourceOf, limitNote, switchInputSource, toggleStatus } from '../schedule-input.js'
 import ZendeskViewPicker from './ZendeskViewPicker/ZendeskViewPicker.jsx'
 import './InputField.css'

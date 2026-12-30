@@ -2,12 +2,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useVideo } from './hooks/useVideo/useVideo.js'
 import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
+import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
 import { ROUTES } from '../../router/constants.js'
 import StudioHeader from './StudioHeader/StudioHeader.jsx'
 import VideoConversation from './VideoConversation/VideoConversation.jsx'
 import StudioPanel from './StudioPanel/StudioPanel.jsx'
+import ExportActions from './ExportActions/ExportActions.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
 import { VIDEO_STAGES } from '../../constants.js'
+import { VERSION_STATUSES } from './version-state.js'
 import './VideoStudio.css'
 
 const PANEL_LABELS = { [VIDEO_STAGES.PRODUCTION]: 'Video' }
@@ -18,6 +21,7 @@ export default function VideoStudio({ id }) {
   const navigate = useNavigate()
   const { video, loading, error, replaceVideo } = useVideo(token, id, logout)
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
+  const selection = useVersionSelection(video?.versions)
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
@@ -37,13 +41,27 @@ export default function VideoStudio({ id }) {
     )
   }
 
+  const isProduction = video.stage === VIDEO_STAGES.PRODUCTION
+  const selected = selection.version
+
   return (
     <div className="video-studio">
-      <StudioHeader video={video} busy={actions.busy} onDelete={handleDelete} />
+      <StudioHeader video={video} busy={actions.busy} onDelete={handleDelete}>
+        {isProduction && selected?.status === VERSION_STATUSES.READY && (
+          <ExportActions
+            video={video}
+            version={selected}
+            token={token}
+            onLogout={logout}
+            busy={actions.busy}
+            actions={actions}
+          />
+        )}
+      </StudioHeader>
 
       {actions.error && <p className="alert alert--error video-studio__alert">{actions.error}</p>}
 
-      <div className="video-studio__columns">
+      <div className={`video-studio__columns${isProduction ? ' video-studio__columns--video' : ''}`}>
         <VideoConversation
           video={video}
           token={token}
@@ -53,7 +71,14 @@ export default function VideoStudio({ id }) {
         />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[video.stage] ?? DEFAULT_PANEL_LABEL}>
-          <StudioPanel video={video} token={token} onLogout={logout} busy={actions.busy} actions={actions} />
+          <StudioPanel
+            video={video}
+            selection={selection}
+            token={token}
+            onLogout={logout}
+            busy={actions.busy}
+            actions={actions}
+          />
         </section>
       </div>
 

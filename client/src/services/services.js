@@ -1514,6 +1514,14 @@ export function exportVideoVersion(token, id, version) {
   })
 }
 
+export function cancelVideoExport(token, id, version) {
+  return request(`/api/videos/${id}/versions/${version}/export/cancel`, {
+    method: 'POST',
+    token,
+    errorMessage: 'Failed to cancel the export',
+  })
+}
+
 export function getVideoPreview(token, id, version) {
   return request(`/api/videos/${id}/versions/${version}/preview`, {
     token,

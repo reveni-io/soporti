@@ -18,6 +18,19 @@ describe('StudioHeader', () => {
     expect(screen.getByText('Wide, 30 s')).toBeInTheDocument()
   })
 
+  it('shows the actions it is given next to Delete', () => {
+    render(
+      <MemoryRouter>
+        <StudioHeader video={storyboardVideoFixture} busy={false} onDelete={vi.fn()}>
+          <button type="button">Export MP4</button>
+        </StudioHeader>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'Export MP4' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
   it('deletes only after the confirmation', async () => {
     const onDelete = vi.fn()
     const user = userEvent.setup()

@@ -11,7 +11,7 @@ import {
 } from '../../../../constants.js'
 import { describeSchedule, formatClock } from '../../describe-schedule.js'
 import { timezoneCity, upcomingRuns } from '../run-times.js'
-import SegmentedControl from '../SegmentedControl/SegmentedControl.jsx'
+import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import './CadencePicker.css'
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]

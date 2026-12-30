@@ -12,6 +12,7 @@ import {
   createSkill,
   createSubagent,
   cancelVideo,
+  cancelVideoExport,
   createVideo,
   createVideoVariant,
   deleteBot,
@@ -958,14 +959,16 @@ describe('videos', () => {
     expect(options.headers.Authorization).toBe('Bearer tok')
   })
 
-  it('retries a version and exports its MP4 by number', async () => {
+  it('retries a version, exports its MP4 and cancels the export by number', async () => {
     await retryVideoVersion('tok', VIDEO_ID, 2)
     await exportVideoVersion('tok', VIDEO_ID, 1)
+    await cancelVideoExport('tok', VIDEO_ID, 1)
 
-    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
       [`/api/videos/${VIDEO_ID}/versions/2/retry`, 'POST'],
       [`/api/videos/${VIDEO_ID}/versions/1/export`, 'POST'],
+      [`/api/videos/${VIDEO_ID}/versions/1/export/cancel`, 'POST'],
     ])
   })
 

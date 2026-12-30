@@ -34,6 +34,14 @@
   overflow-y: auto;
 }
 
+.video-studio__columns--video {
+  grid-template-columns: minmax(0, 1fr) minmax(var(--video-chat-min-width), 30%);
+}
+
+.video-studio__columns--video .video-studio__panel {
+  order: -1;
+}
+
 @media (max-width: 768px) {
   .video-studio {
     height: auto;

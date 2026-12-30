@@ -85,6 +85,7 @@ describe('useVideoActions', () => {
     ['cancel', [], '/cancel'],
     ['retry', [2], '/versions/2/retry'],
     ['exportVersion', [1], '/versions/1/export'],
+    ['cancelExport', [1], '/versions/1/export/cancel'],
   ])('%s posts to the video and hands the updated video over', async (action, args, path) => {
     const queued = { id: VIDEO_ID, status: 'queued', stage: 'production' }
     global.fetch = vi.fn().mockResolvedValue(respond({ video: queued }, 202))

@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import ProgressBar from '../../../common/ProgressBar/ProgressBar.jsx'
 import GenerationView from './GenerationView/GenerationView.jsx'
-import ReadyView from './ReadyView/ReadyView.jsx'
 import LivePreview from './LivePreview/LivePreview.jsx'
-import { describeEta } from '../../../common/VideoStatusBadge/describe-eta.js'
-import { VERSION_STATUSES, estimateQueueMinutes, isExporting } from '../version-state.js'
+import VariantModal from './VariantModal/VariantModal.jsx'
+import SegmentedControl from '../../../common/SegmentedControl/SegmentedControl.jsx'
+import { VERSION_STATUSES, estimateQueueMinutes } from '../version-state.js'
 import './ProductionPanel.css'
 
 const FAILURE_FALLBACKS = {
@@ -15,38 +14,34 @@ const FAILURE_FALLBACKS = {
 const VIEWS = {
   [VERSION_STATUSES.QUEUED]: QueuedView,
   [VERSION_STATUSES.RUNNING]: GenerationView,
-  [VERSION_STATUSES.READY]: ReadyView,
+  [VERSION_STATUSES.READY]: VideoView,
   [VERSION_STATUSES.FAILED]: FailedView,
   [VERSION_STATUSES.CANCELLED]: FailedView,
 }
 
-function viewFor(version) {
-  if (version.status === VERSION_STATUSES.READY && !version.hasVideo) return PreviewView
-
-  return VIEWS[version.status]
-}
-
-export default function ProductionPanel({ video, token, onLogout, busy, actions }) {
-  const [selectedNumber, setSelectedNumber] = useState(null)
+export default function ProductionPanel({ video, version, onSelectVersion, token, onLogout, busy, actions }) {
   const { versions } = video
 
-  if (versions.length === 0) return <p className="production-panel__note">Preparing the first version…</p>
+  if (!version) return <p className="production-panel__note">Preparing the first version…</p>
 
-  const [latest] = versions
-  const version = versions.find(candidate => candidate.version === selectedNumber) ?? latest
-  const View = viewFor(version)
+  const View = VIEWS[version.status]
+  const hasPicker = versions.length > 1
+  const isReady = version.status === VERSION_STATUSES.READY
 
   return (
     <div className="production-panel">
-      {versions.length > 1 && (
-        <VersionTabs versions={versions} selected={version.version} onSelect={setSelectedNumber} />
+      {(hasPicker || isReady) && (
+        <div className="production-panel__toolbar">
+          {hasPicker && <VersionPicker versions={versions} selected={version.version} onSelect={onSelectVersion} />}
+          {isReady && <VariantControl busy={busy} actions={actions} />}
+        </div>
       )}
 
       <View
         key={version.version}
         video={video}
         version={version}
-        isLatest={version === latest}
+        isLatest={version === versions[0]}
         token={token}
         onLogout={onLogout}
         busy={busy}
@@ -56,24 +51,34 @@ export default function ProductionPanel({ video, token, onLogout, busy, actions 
   )
 }
 
-function VersionTabs({ versions, selected, onSelect }) {
-  const oldestFirst = [...versions].reverse()
+function VersionPicker({ versions, selected, onSelect }) {
+  const options = [...versions].reverse().map(({ version }) => ({ value: version, label: `Version ${version}` }))
+
+  return <SegmentedControl label="Version" options={options} value={selected} onChange={onSelect} />
+}
+
+function VariantControl({ busy, actions }) {
+  const [isCreating, setIsCreating] = useState(false)
 
   return (
-    <div className="production-panel__tabs" role="tablist" aria-label="Versions">
-      {oldestFirst.map(({ version }) => (
-        <button
-          key={version}
-          type="button"
-          role="tab"
-          aria-selected={version === selected}
-          className={`production-panel__tab${version === selected ? ' production-panel__tab--selected' : ''}`}
-          onClick={() => onSelect(version)}
-        >
-          v{version}
-        </button>
-      ))}
-    </div>
+    <>
+      <button
+        type="button"
+        className="btn btn--secondary production-panel__variant"
+        disabled={busy}
+        onClick={() => setIsCreating(true)}
+      >
+        Make a variant
+      </button>
+      {isCreating && (
+        <VariantModal
+          busy={busy}
+          error={actions.error}
+          onClose={() => setIsCreating(false)}
+          onSubmit={actions.createVariant}
+        />
+      )}
+    </>
   )
 }
 
@@ -98,7 +103,9 @@ function QueuedView({ video, isLatest, busy, actions }) {
   )
 }
 
-function PreviewView({ video, version, token, onLogout, busy, actions }) {
+function VideoView({ video, version, token, onLogout }) {
+  const { status, error } = version.export
+
   return (
     <div className="production-panel__view">
       <LivePreview
@@ -108,36 +115,7 @@ function PreviewView({ video, version, token, onLogout, busy, actions }) {
         format={video.brief.format}
         onLogout={onLogout}
       />
-      <p className="production-panel__note">This is the live preview. You only need the MP4 to download or share it.</p>
-      <ExportState version={version} busy={busy} onExport={() => actions.exportVersion(version.version)} />
-    </div>
-  )
-}
-
-function ExportState({ version, busy, onExport }) {
-  const { progress, etaSeconds, error } = version.export
-
-  if (isExporting(version)) {
-    const percent = progress ?? 0
-
-    return (
-      <div className="production-panel__export">
-        <ProgressBar value={percent} label="Export progress" />
-        <p className="production-panel__note">
-          {[`Exporting the MP4 · ${percent}%`, describeEta(etaSeconds)].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="production-panel__export">
-      {version.export.status === VERSION_STATUSES.FAILED && <p className="alert alert--error">{error}</p>}
-      <div>
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={onExport}>
-          Export MP4
-        </button>
-      </div>
+      {status === VERSION_STATUSES.FAILED && <p className="alert alert--error">The last MP4 export failed: {error}</p>}
     </div>
   )
 }
