@@ -74,6 +74,7 @@ async function readUntilDone(body, handle) {
   for await (const bytes of body) {
     const frames = (pending + decoder.decode(bytes, { stream: true })).split(FRAME_SEPARATOR_RE)
     pending = frames.pop()
+
     if (frames.some(frame => handle(parseFrame(frame)))) return true
   }
 

@@ -1,9 +1,9 @@
 const VOCABULARIES = {
   es: vocabulary(
-    'el la los las de del que y en un una es por para con se su lo te al como más pero muy está están hay sí ya también qué cómo hola gracias esto eso algo'
+    'el la los las de del que y en un una es por para con se su lo te me al como más pero muy está están hay sí ya también qué cómo hola gracias esto eso algo yo ahora bueno cuando donde puedo puedes usted ustedes tiene tengo hacer aquí'
   ),
   en: vocabulary(
-    "the and of to a in is it that for you with on are this be at have not from they can an which we your there what would yes hello thanks please here i it's i'm don't was will so me my"
+    "the and of to in is it that for you with on are this be at have not from they can an which we your there what would yes hello thanks please here i it's i'm don't was will so my just get give let know now right sure moment check back some all about how when where who why if or but out up been were did does by them their our us time look one need help"
   ),
   fr: vocabulary(
     'le la les des de du un une et est en que qui pas pour dans sur avec ce il elle nous vous je au aux ne sont mais'

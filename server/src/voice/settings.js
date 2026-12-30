@@ -47,6 +47,7 @@ export function parseCartesiaApiKey(value) {
   if (typeof value !== 'string') return { error: '"key" must be a string.' }
 
   const apiKey = value.trim()
+
   if (apiKey.length > MAX_API_KEY_CHARS) return { error: `The key is too long (max ${MAX_API_KEY_CHARS} characters).` }
 
   return { value: apiKey }

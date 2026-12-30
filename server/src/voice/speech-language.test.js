@@ -42,6 +42,11 @@ describe('detectLanguage', () => {
     expect(detectLanguage('Lo revisamos con calma, te digo algo en un rato.')).toBe('es')
   })
 
+  it('reads a short Spanish opening as Spanish even though its words look English', () => {
+    expect(detectLanguage('Me parece bien.')).toBe('es')
+    expect(detectLanguage('Me alegro.')).toBe('es')
+  })
+
   it('recognises a short English request made only of everyday words', () => {
     expect(detectLanguage('Give me a moment.')).toBe('en')
   })

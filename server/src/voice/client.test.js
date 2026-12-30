@@ -231,6 +231,7 @@ describe('synthesizeSpeech with Cartesia', () => {
 
     await synthesizeSpeech('Checkout', { onAudio: vi.fn(), language: 'en' })
 
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).language).toBe('en')
   })
 

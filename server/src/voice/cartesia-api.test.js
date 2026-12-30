@@ -40,6 +40,7 @@ describe('cartesiaRequest', () => {
 
     await cartesiaRequest('/tts/sse', { apiKey: API_KEY, action: 'speak', body: { transcript: 'Hi' }, signal })
 
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('https://api.cartesia.ai/tts/sse', {
       method: 'POST',
       headers: {

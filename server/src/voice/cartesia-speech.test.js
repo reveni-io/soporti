@@ -150,6 +150,7 @@ describe('cartesia speech provider', () => {
       'Cartesia stopped before it finished reading the answer aloud.'
     )
     expect(onAudio).toHaveBeenCalledTimes(1)
+    expect([...onAudio.mock.calls[0][0]]).toEqual([1, 2])
   })
 
   it('fails with the reason Cartesia gives in the middle of the audio', async () => {
@@ -172,6 +173,7 @@ describe('cartesia speech provider', () => {
     await cartesia.speak({ text: 'Hi', onAudio })
 
     expect(onAudio).toHaveBeenCalledTimes(1)
+    expect([...onAudio.mock.calls[0][0]]).toEqual([3, 4])
   })
 
   it('cancels the request to Cartesia when the caller stops listening', async () => {
