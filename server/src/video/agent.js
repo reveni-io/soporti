@@ -119,9 +119,22 @@ function wrapUpHandler({ agent, finalAnswerModelSettings, ctx }) {
   }
 }
 
-function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
+function describeUiPieceReuse(uiPieces) {
+  const toRedraw = uiPieces.filter(piece => piece.changed.length > 0).length
+
+  return { uiPiecesReused: uiPieces.length - toRedraw, uiPiecesToRedraw: toRedraw }
+}
+
+function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx, uiPieces }) {
   const { job, signal } = ctx
   const { userId, brief } = job.video
+  const trace = {
+    sessionId: job.videoId,
+    userId,
+    question: brief.idea,
+    effort,
+    details: describeUiPieceReuse(uiPieces),
+  }
 
   return trackAgentRun(
     {
@@ -131,7 +144,7 @@ function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
       failureReason: () => describeCheckFailure(ctx.state.lastCheck),
     },
     async () => {
-      const result = await traceAgentRun({ sessionId: job.videoId, userId, question: brief.idea, effort }, () => {
+      const result = await traceAgentRun(trace, () => {
         return runStreamed(agent, input, {
           maxTurns: config.video.maxTurns,
           signal,
@@ -185,7 +198,14 @@ export async function composeVideo(job, { signal, reporter }) {
   const input = buildInput(job, context)
 
   try {
-    const { result } = await runComposer({ agent, finalAnswerModelSettings, effort, input, ctx })
+    const { result } = await runComposer({
+      agent,
+      finalAnswerModelSettings,
+      effort,
+      input,
+      ctx,
+      uiPieces: context.uiPieces,
+    })
     const summary = typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
 
     return {

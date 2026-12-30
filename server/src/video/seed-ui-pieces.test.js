@@ -78,7 +78,6 @@ beforeEach(() => {
   listProjectFiles.mockResolvedValue([])
   listUiPieces.mockResolvedValue([])
   repoAsKept()
-  vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -114,9 +113,6 @@ describe('seedUiPieces', () => {
     expect(copy.assets).toEqual([LOGO])
     expect(copy.readSources).toEqual([THEME, BUTTON])
     expect(deleteUiPieces).toHaveBeenCalledWith([])
-    expect(console.log).toHaveBeenCalledWith(
-      '[videos] Version 41 starts with 2 UI pieces of earlier videos: 2 reused as they are, 0 to redraw.'
-    )
   })
 
   it('marks a piece out of date when one of its files or assets changed, and counts only the unchanged files as read', async () => {
@@ -136,9 +132,6 @@ describe('seedUiPieces', () => {
       },
     ])
     expect(copied().readSources).toEqual([TABLE])
-    expect(console.log).toHaveBeenCalledWith(
-      '[videos] Version 41 starts with 1 UI pieces of earlier videos: 0 reused as they are, 1 to redraw.'
-    )
   })
 
   it('removes from the kept pieces one drawn from a file that is no longer in the repository', async () => {
@@ -231,7 +224,6 @@ describe('seedUiPieces', () => {
 
     expect(pieces).toEqual([])
     expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
-    expect(console.log).not.toHaveBeenCalled()
   })
 
   it('never loads the pieces into an edit, a project that already has files, or a brief without repositories', async () => {

@@ -15,11 +15,14 @@ function traceMetadata(fields) {
   )
 }
 
-export function traceAgentRun({ sessionId = null, userId = null, question = null, effort = null }, runAgent) {
+export function traceAgentRun(
+  { sessionId = null, userId = null, question = null, effort = null, details = {} },
+  runAgent
+) {
   const impersonatedBy = currentImpersonator()?.email
 
   return withTrace(TRACE_NAME, runAgent, {
-    metadata: traceMetadata({ sessionId, userId, question, effort, impersonatedBy }),
+    metadata: traceMetadata({ ...details, sessionId, userId, question, effort, impersonatedBy }),
   })
 }
 

@@ -120,14 +120,6 @@ function isFromRepos(piece, repos) {
   return repoFilesOf(piece).every(file => repos.includes(file.repo))
 }
 
-function logSeeded(job, chosen) {
-  const stale = chosen.filter(item => item.changed.length > 0).length
-
-  console.log(
-    `[videos] Version ${job.id} starts with ${chosen.length} UI pieces of earlier videos: ${chosen.length - stale} reused as they are, ${stale} to redraw.`
-  )
-}
-
 export async function seedUiPieces(job) {
   if (!(await startsEmpty(job))) return []
 
@@ -145,7 +137,6 @@ export async function seedUiPieces(job) {
   if (chosen.length === 0) return []
 
   await copyUiPiecesToVersion({ versionId: job.id, videoId: job.videoId, ...buildCopy(chosen) })
-  logSeeded(job, chosen)
 
   return chosen.map(({ piece, changed }) => ({ file: piece.file, draws: piece.draws, changed }))
 }

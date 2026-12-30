@@ -151,6 +151,11 @@ describe('traceAgentRun', () => {
       fields: { sessionId: 'acme/app#3', userId: null, question: '' },
       metadata: { sessionId: 'acme/app#3' },
     },
+    {
+      kind: 'the details of the run next to the fields',
+      fields: { sessionId: 'video-1', details: { uiPiecesReused: 3, uiPiecesToRedraw: 0 } },
+      metadata: { uiPiecesReused: '3', uiPiecesToRedraw: '0', sessionId: 'video-1' },
+    },
     { kind: 'nothing when no field has a value', fields: {}, metadata: {} },
   ])('stamps $kind on every span of the run', async ({ fields, metadata }) => {
     const result = await traceAgentRun(fields, async () => runWithOneSpan())

@@ -168,6 +168,7 @@ describe('composeVideo', () => {
       userId: 7,
       question: 'Share a report in one click',
       effort: 'max',
+      details: { uiPiecesReused: 0, uiPiecesToRedraw: 0 },
     })
   })
 
@@ -234,6 +235,8 @@ describe('composeVideo', () => {
     expect(text).toContain('## Files to open first')
     expect(text).toContain('`screens/row`')
     expect(text).not.toContain('`screens/cart`')
+    expect(traceAgentRun).toHaveBeenCalledTimes(1)
+    expect(traceAgentRun.mock.calls[0][0].details).toEqual({ uiPiecesReused: 1, uiPiecesToRedraw: 1 })
   })
 
   it('composes from an empty project when the pieces of earlier videos cannot be loaded', async () => {
