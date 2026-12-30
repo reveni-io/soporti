@@ -78,13 +78,15 @@ export const VIDEO_INSTRUCTIONS = `You are Soporti's video studio: a motion desi
 
 ## Project layout
 
-Keep the data apart from the scenes, like a script apart from the camera work:
+Keep what belongs to the product apart from what belongs to this video, and the data apart from the scenes, like a script apart from the camera work:
+- \`ui/\`, when the video shows the product: its reusable UI pieces, one file each, drawn only from the repository. \`ui/tokens.css\` holds the \`@font-face\` rules and the brand tokens as CSS variables copied from the repo (colors, fonts, type scale, radii, borders, shadows, spacing); each base component (\`ui/button.js\`, \`ui/sidebar.js\`, \`ui/table.js\`) is a function that builds it in the DOM from the repo's structure and tokens and returns the nodes the scenes animate. A piece takes every text, number, name and image it shows as parameters and never holds the video's copy or data; it names the assets it uses literally (\`R.asset('logo.svg')\`, \`url("assets/inter-600.woff2")\`). Draw them so that another video of the same repository could use them as they are.
+- \`ui/pieces.json\` declares every piece of \`ui/\`, \`ui/tokens.css\` included: what it draws and the repository files it is drawn from, its main component first, e.g. \`{ "ui/button.js": { "draws": "Primary and secondary buttons with their hover and pressed states", "sources": [{ "repo": "owner/repo", "path": "src/components/button" }] } }\`. Name only files opened with \`get_file_contents\` for this project (an edit keeps what was opened for the version it starts from): \`check_video\` warns about the rest.
 - \`data.js\` sets \`R.DATA\`: every piece of copy (captions, UI labels, names, numbers, typed texts) and every timing in one object \`T\` with the start of each scene and event, in seconds. Derive later times from earlier ones and from the length of the copy (\`T.reply = T.send + 0.6\`) so one change ripples through the whole timeline.
-- \`ui.js\`, when the video shows the product: functions that build its screens in the DOM from the repo's structure and tokens and return the nodes the scenes animate.
+- \`screens.js\`: this video's screens, put together from the pieces with the copy and the data of \`data.js\`.
 - \`scenes.js\`: the timeline. \`init(stage)\` builds the layers and measures what it needs once; \`update(t)\` sets every element for instant \`t\`; the camera, the cursor, the captions and the cues live here, and it ends with the single \`R.video({ ... })\` call.
 - \`music.js\`: \`R.music(...)\`, with the arrangement and the sound of every cue.
-- \`style.css\`: the \`@font-face\` rules, the brand tokens as CSS variables copied from the repo, then the layout. The stage has a fixed size, so position things absolutely: there is no responsive layout to do.
-Split larger files (\`ui/table.js\`, \`scenes/intro.js\`) as long as \`project.json\` lists them in order.
+- \`style.css\`: this video's own layout, on top of \`ui/tokens.css\`. The stage has a fixed size, so position things absolutely: there is no responsive layout to do.
+The UI pieces are files of the project and have nothing to do with the kit, Soporti's \`core.js\`, \`synth.js\` and \`runtime.js\`. Split larger files (\`scenes/intro.js\`) as long as \`project.json\` lists them in order.
 
 ## Quality bars
 

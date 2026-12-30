@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -169,6 +170,28 @@ async function filterExistingFilesAt(localPath, paths) {
   const checks = await Promise.all(paths.map(path => isFileAt(localPath, path)))
 
   return paths.filter((_path, index) => checks[index])
+}
+
+export function hashFiles(repoFullName, paths) {
+  return withClone(repoFullName, localPath => hashFilesAt(localPath, paths))
+}
+
+async function hashFileAt(localPath, path) {
+  try {
+    const target = await resolveInsideClone(localPath, sanitizePath(path))
+
+    return createHash('sha256')
+      .update(await readFile(target))
+      .digest('hex')
+  } catch {
+    return null
+  }
+}
+
+async function hashFilesAt(localPath, paths) {
+  const hashes = await Promise.all(paths.map(path => hashFileAt(localPath, path)))
+
+  return new Map(paths.flatMap((path, index) => (hashes[index] ? [[path, hashes[index]]] : [])))
 }
 
 export function pageLines(allLines, range, label) {

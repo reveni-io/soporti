@@ -33,7 +33,10 @@ function describeCheckFailure(check) {
 }
 
 async function loadSources(job) {
-  return resolvePendingSources(job.video, await listReadSources(job.id))
+  const read = await listReadSources(job.id)
+  const { pending, missing } = await resolvePendingSources(job.video, read)
+
+  return { pending, missing, read }
 }
 
 async function loadPromptContext(job) {
@@ -158,9 +161,10 @@ export async function composeVideo(job, { signal, reporter }) {
   if (!(await isVideoConfigured())) throw new VideoProjectError(NOT_CONFIGURED_ERROR)
 
   const context = await loadPromptContext(job)
-  const { pending, missing } = context.sources
+  const { pending, missing, read } = context.sources
   const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
-  const ctx = { job, reporter, signal, state: { lastCheck: null, revision: 0, pendingSources } }
+  const readSources = new Map(read.map(source => [sourceKey(source), source.sha ?? null]))
+  const ctx = { job, reporter, signal, state: { lastCheck: null, revision: 0, pendingSources, readSources } }
   const { agent, finalAnswerModelSettings, effort } = await buildComposer(ctx)
   const input = buildInput(job, context)
 

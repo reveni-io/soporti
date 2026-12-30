@@ -1,0 +1,111 @@
+import { normalizeSourcePath, sourceKey } from './sources.js'
+
+const UI_PIECES_FOLDER = 'ui/'
+const UI_PIECES_MANIFEST = 'ui/pieces.json'
+const MAX_DRAWS_LENGTH = 200
+const MAX_PIECE_SOURCES = 12
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function parseManifest(content) {
+  let manifest
+  try {
+    manifest = JSON.parse(content)
+  } catch (error) {
+    return { error: `${UI_PIECES_MANIFEST} is not valid JSON: ${error.message}.` }
+  }
+
+  if (!isPlainObject(manifest)) {
+    return {
+      error: `${UI_PIECES_MANIFEST} must be an object that maps every piece under ${UI_PIECES_FOLDER} to its entry.`,
+    }
+  }
+
+  return { value: manifest }
+}
+
+function parseSource(file, source, repos) {
+  const repo = typeof source?.repo === 'string' ? source.repo.trim() : ''
+  const path = typeof source?.path === 'string' ? normalizeSourcePath(source.path) : ''
+
+  if (!repos.includes(repo) || !path) {
+    return {
+      error: `"${file}" names a source that is not a file of ${repos.join(', ')}: give each one as { "repo", "path" }.`,
+    }
+  }
+
+  return { value: { repo, path } }
+}
+
+function parseSources(file, sources, repos) {
+  if (!Array.isArray(sources) || sources.length === 0 || sources.length > MAX_PIECE_SOURCES) {
+    return { error: `"${file}" needs "sources": 1 to ${MAX_PIECE_SOURCES} repository files it is drawn from.` }
+  }
+
+  const parsed = sources.map(source => parseSource(file, source, repos))
+  const failed = parsed.find(item => item.error)
+
+  if (failed) return failed
+
+  return { value: parsed.map(item => item.value) }
+}
+
+function parsePiece(file, entry, { files, repos }) {
+  if (!file.startsWith(UI_PIECES_FOLDER) || file === UI_PIECES_MANIFEST || typeof files[file] !== 'string') {
+    return { error: `${UI_PIECES_MANIFEST} declares "${file}", which is not a project file under ${UI_PIECES_FOLDER}.` }
+  }
+
+  const draws = typeof entry?.draws === 'string' ? entry.draws.trim() : ''
+  if (!draws || draws.length > MAX_DRAWS_LENGTH) {
+    return { error: `"${file}" needs "draws": what the piece draws, in 1 to ${MAX_DRAWS_LENGTH} characters.` }
+  }
+
+  const sources = parseSources(file, entry.sources, repos)
+
+  if (sources.error) return sources
+
+  return { value: { file, draws, sources: sources.value } }
+}
+
+function findUndeclaredFiles(files, manifest) {
+  return Object.keys(files)
+    .filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST && !Object.hasOwn(manifest, path))
+    .map(path => {
+      return `"${path}" is under ${UI_PIECES_FOLDER} but ${UI_PIECES_MANIFEST} does not declare it: declare what it draws and its sources, or move it out of ${UI_PIECES_FOLDER}.`
+    })
+}
+
+export function parseUiPieces(files, repos) {
+  const content = files[UI_PIECES_MANIFEST]
+  const manifest = content === undefined ? { value: {} } : parseManifest(content)
+
+  if (manifest.error) return { pieces: [], problems: [manifest.error] }
+
+  const parsed = Object.entries(manifest.value).map(([file, entry]) => parsePiece(file, entry, { files, repos }))
+
+  return {
+    pieces: parsed.filter(item => item.value).map(item => item.value),
+    problems: [
+      ...parsed.filter(item => item.error).map(item => item.error),
+      ...findUndeclaredFiles(files, manifest.value),
+    ],
+  }
+}
+
+function describeUnopenedSources(piece, readSources) {
+  const unread = piece.sources.filter(source => !readSources.has(sourceKey(source)))
+  if (unread.length === 0) return null
+
+  const names = unread.map(source => `${source.repo} ${source.path}`).join(', ')
+
+  return `"${piece.file}" is drawn from files that were never opened for this project (${names}): open them with get_file_contents, or remove them from its sources.`
+}
+
+export function findUiPieceProblems({ files, repos, readSources }) {
+  const { pieces, problems } = parseUiPieces(files, repos)
+  const unread = pieces.map(piece => describeUnopenedSources(piece, readSources)).filter(Boolean)
+
+  return [...problems, ...unread]
+}
