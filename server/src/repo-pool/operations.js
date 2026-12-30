@@ -151,6 +151,26 @@ async function readBinaryFileAt(localPath, path, { maxBytes }) {
   return readFile(target)
 }
 
+export function filterExistingFiles(repoFullName, paths) {
+  return withClone(repoFullName, localPath => filterExistingFilesAt(localPath, paths))
+}
+
+async function isFileAt(localPath, path) {
+  try {
+    const target = await resolveInsideClone(localPath, sanitizePath(path))
+
+    return (await stat(target)).isFile()
+  } catch {
+    return false
+  }
+}
+
+async function filterExistingFilesAt(localPath, paths) {
+  const checks = await Promise.all(paths.map(path => isFileAt(localPath, path)))
+
+  return paths.filter((_path, index) => checks[index])
+}
+
 export function pageLines(allLines, range, label) {
   const totalLines = allLines.length
   const requested = allLines.slice(range.offset, range.offset + range.limit)

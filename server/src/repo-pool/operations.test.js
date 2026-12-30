@@ -24,6 +24,7 @@ import {
   getDirectoryContents,
   getFileContents,
   readBinaryFile,
+  filterExistingFiles,
   searchCode,
   findFiles,
   findFilePaths,
@@ -1004,5 +1005,51 @@ describe('readBinaryFile', () => {
     await expect(readBinaryFile('acme/web', '../etc/passwd', { maxBytes: 1024 })).rejects.toThrow('Path traversal')
     await expect(readBinaryFile('acme/web', '.env', { maxBytes: 1024 })).rejects.toThrow('not allowed')
     expect(readFile).not.toHaveBeenCalled()
+  })
+})
+
+describe('filterExistingFiles', () => {
+  const release = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    pool.acquire.mockResolvedValue({ localPath: '/clones/acme/shop', release })
+  })
+
+  it('keeps only the paths that are files inside the clone, in order, and releases it', async () => {
+    const files = new Set(['/clones/acme/shop/src/checkout/view', '/clones/acme/shop/src/checkout/styles'])
+    realpath.mockImplementation(async path => {
+      if (path.endsWith('/missing')) throw Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' })
+      return path
+    })
+    stat.mockImplementation(async path => ({ isFile: () => files.has(path) }))
+
+    const result = await filterExistingFiles('acme/shop', [
+      'src/checkout/styles',
+      'src/missing',
+      'src/checkout',
+      'src/checkout/view',
+    ])
+
+    expect(result).toEqual(['src/checkout/styles', 'src/checkout/view'])
+    expect(pool.acquire).toHaveBeenCalledTimes(1)
+    expect(pool.acquire).toHaveBeenCalledWith('acme/shop')
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops traversal, blocked paths and paths that point outside the clone', async () => {
+    stat.mockResolvedValue({ isFile: () => true })
+    realpath.mockImplementation(async path => (path.endsWith('/link') ? '/etc/passwd' : path))
+
+    const result = await filterExistingFiles('acme/shop', ['../etc/passwd', '.env', 'src/link', 'src/page'])
+
+    expect(result).toEqual(['src/page'])
+  })
+
+  it('rejects when the repository cannot be read', async () => {
+    pool.acquire.mockRejectedValue(new Error('clone failed'))
+
+    await expect(filterExistingFiles('acme/shop', ['src/page'])).rejects.toThrow('clone failed')
+    expect(stat).not.toHaveBeenCalled()
   })
 })
