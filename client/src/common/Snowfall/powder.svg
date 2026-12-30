@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 20" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="snow" x2="0" y2="1">
+      <stop offset=".12" stop-color="#fff"/>
+      <stop offset=".6" stop-color="#f5fcff"/>
+      <stop offset=".95" stop-color="#c1e3f9"/>
+      <stop offset="1" stop-color="#9bc8e7"/>
+    </linearGradient>
+    <path id="ridge" d="M1 13Q0 10 9 9c14-1 22-7 43-5q19-6 43 1c16-1 32 4 55 4 6-4 14-4 20-2 14-6 30-3 48 0s39-1 56 1c12-2 19 0 29-1q22-10 52-3 10-2 19 1 40 5 68 2 11-4 24-1c16-6 27-1 40 0 12 3 20 1 35 3 10-4 26-1 34-2q20-10 43-1 11-1 18 2q12 6-5 6-19 3-29 2q-13 4-23 0c-9 2-22-3-34-2s-23-2-49 0c-11 4-25 2-35-1-5 0-12 3-19 2q-12 4-24 0c-12 0-28-5-47-2q-12 0-30 3-12 4-24 0c-21 0-22-6-64-3-12 0-18 3-28 2-22 3-24-3-39-1q-17 5-34 1c-28 1-41-5-76 0-17 4-20-2-29 1q-16 6-32 0C26 16 20 14 10 15Q1 17 1 13Z"/>
+  </defs>
+  <use href="#ridge" y="1" fill="#799fcd" fill-opacity=".32"/>
+  <use href="#ridge" fill="url(#snow)" stroke="#d8edfb" stroke-width=".7"/>
+  <path d="M21 8q17-5 32-2t32 1M174 7q16-4 28-1m115 0q15-5 34 0m111 2q22-6 35-1m80 0q8-3 27-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+</svg>

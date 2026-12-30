@@ -202,6 +202,11 @@
   --text-primary: var(--green-deep);
   --text-secondary: var(--green-mid);
   --text-muted: var(--green-low);
+  --snow-paper: #f7fcff;
+  --snow-sky: #93c9ec;
+  --snow-ink: #122f49;
+  --snow-muted: #3e617e;
+  --snow-accent: #126c9e;
   --text-on-accent: var(--green-deep);
   --accent-strong: var(--green-chart);
   --text-on-emphasis: var(--green-inverse);
@@ -260,6 +265,11 @@
   --text-primary: #e5efe3;
   --text-secondary: #a8b8a6;
   --text-muted: #7c8e7b;
+  --snow-paper: #0d2034;
+  --snow-sky: #366897;
+  --snow-ink: #f4fbff;
+  --snow-muted: #bdd9f3;
+  --snow-accent: #76e4ff;
   --accent-strong: #6fd96c;
   --text-on-emphasis: #e5efe3;
 

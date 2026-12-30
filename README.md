@@ -149,6 +149,7 @@ HubSpot has no single switch: `/admin` → HubSpot gives each area — Contacts,
 
 ### Light or dark, and smooth to move around
 
+- **Snowfall** — snow falls over a winter landscape in the chat input. The snowman waves when you focus the composer. Use the snowflake beside the paperclip to turn the scene off or on. Your browser remembers the choice and respects reduced motion
 - **Dark mode** — the sun and moon button at the bottom of the chat sidebar, also in the `/admin` header, switches the whole app between the light theme and a night-green dark one, and the new theme spreads from the button in a growing circle. Until you choose, Soporti follows your system setting and changes with it; once you choose, that browser remembers it. Charts, code, the bots, Analytics, Videos and the admin panel all follow the theme. Artifacts and diagrams keep their light page, so they look the same to everyone you share them with
 - **Animated navigation** — moving between the chat, **Bots**, **Analytics**, **Videos** and the admin sections fades one screen out as the next rises in, switching bots slides the highlight down the list to the bot you open while its chat rises in, and the admin menu marker slides to the section you open. It uses the browser's View Transitions: a browser without them simply switches screens, and nothing moves when your system asks for reduced motion
 

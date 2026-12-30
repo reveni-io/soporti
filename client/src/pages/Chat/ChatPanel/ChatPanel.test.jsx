@@ -69,6 +69,7 @@ describe('ChatPanel', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    localStorage.removeItem('soporti_snowfall')
   })
 
   it('renders empty state when no messages', () => {
@@ -193,6 +194,29 @@ describe('ChatPanel', () => {
     await user.keyboard('{Enter}')
 
     expect(onSend).toHaveBeenCalledWith('Hello world', { skills: [], mentions: [], attachments: [] })
+  })
+
+  it('can toggle snowfall without losing the draft or submitting it', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn()
+    const { container } = render(<ChatPanel {...defaultProps} onSend={onSend} />)
+    const input = screen.getByRole('textbox')
+    const toggle = screen.getByRole('button', { name: 'Snowfall', pressed: true })
+
+    await user.type(input, 'Check order 204')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(container.querySelector('.snowfall')).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(container.querySelector('.snowfall')).toBeInTheDocument()
+    expect(input).toHaveValue('Check order 204')
+    expect(onSend).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith('Check order 204', { skills: [], mentions: [], attachments: [] })
   })
 
   it('uploads an attached file, sends it with the message and empties the composer', async () => {
