@@ -27,7 +27,7 @@ export async function resolvePullRequest(link, availableRepos) {
     const pullRequest = await getPullRequest(repo, link.number)
     const source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo, number: link.number }
 
-    return { value: source, title: pullRequest.title }
+    return { value: source, title: pullRequest.title, branch: pullRequest.head.ref }
   } catch (err) {
     if (err.status === NOT_FOUND_STATUS) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
 

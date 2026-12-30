@@ -431,4 +431,44 @@ describe('VideoBrief', () => {
       durationSeconds: 20,
     })
   })
+
+  it('shows the pull request a pasted link points to and creates the video from it', async () => {
+    mockApi({
+      'POST /api/videos/brief-suggestion': respond({
+        suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
+        source: {
+          kind: 'pull-request',
+          repo: 'acme/shop',
+          number: 482,
+          title: 'Add recurring orders',
+          branch: 'feat/recurring-orders',
+        },
+        sourceError: null,
+      }),
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(ideaBox())
+    await user.paste('https://example.com/acme/shop/pull/482')
+
+    expect(await screen.findByText('Add recurring orders')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({
+      idea: 'https://example.com/acme/shop/pull/482',
+      repos: ['acme/shop'],
+    })
+  })
 })

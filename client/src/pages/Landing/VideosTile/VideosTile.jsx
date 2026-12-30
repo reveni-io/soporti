@@ -15,6 +15,7 @@ const SUBTITLE = 'Every reply sounds like your team.'
 const WAVEFORM = [
   0.35, 0.6, 0.9, 0.5, 0.75, 1, 0.65, 0.4, 0.8, 0.55, 0.95, 0.7, 0.45, 0.85, 0.6, 0.3, 0.7, 0.9, 0.5, 0.65,
 ]
+const SOURCE = 'acme/shop #482'
 const BRIEF = { format: 'Wide 16:9', length: '45 s', pace: 'Upbeat', voiceover: 'Voiceover' }
 const ICON_SIZE = 12
 
@@ -65,6 +66,10 @@ export default function VideosTile() {
 
       <div className="lp-videos-tile__side">
         <div className="lp-videos-tile__brief">
+          <span className="chip chip--pill">
+            <Icon name="pull-request" size={ICON_SIZE} />
+            {SOURCE}
+          </span>
           {Object.entries(BRIEF).map(([key, value]) => (
             <span key={key} className="chip chip--pill">
               {value}

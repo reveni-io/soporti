@@ -3,7 +3,11 @@ import { isUnauthorized, suggestVideoBrief } from '../../../../services/services
 
 const TYPING_PAUSE_MS = 800
 
-export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
+function toAnswer(data) {
+  return { suggestion: data.suggestion ?? null, source: data.source ?? null, sourceError: data.sourceError ?? null }
+}
+
+export function useBriefSuggestion({ token, onLogout, onAnswer }) {
   const [isPending, setIsPending] = useState(false)
   const timerRef = useRef(null)
   const requestRef = useRef(null)
@@ -17,11 +21,9 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
     }
   }, [])
 
-  async function fetchSuggestion(idea, signal) {
+  async function fetchAnswer(idea, signal) {
     try {
-      const data = await suggestVideoBrief(token, idea, signal)
-
-      return data.suggestion ?? null
+      return toAnswer(await suggestVideoBrief(token, idea, signal))
     } catch (err) {
       if (isUnauthorized(err)) onLogout?.()
 
@@ -34,15 +36,15 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
 
     const controller = new AbortController()
 
-    const promise = fetchSuggestion(ideaRef.current, controller.signal).then(suggestion => {
+    const promise = fetchAnswer(ideaRef.current, controller.signal).then(answer => {
       if (controller.signal.aborted) return latestRef.current
 
       requestRef.current = null
-      latestRef.current = suggestion
+      latestRef.current = answer
       setIsPending(false)
-      onSuggestion(suggestion)
+      if (answer) onAnswer(answer)
 
-      return suggestion
+      return answer
     })
 
     requestRef.current = { controller, promise }
@@ -64,7 +66,6 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
 
     if (!ideaRef.current) {
       setIsPending(false)
-      onSuggestion(null)
       return
     }
 

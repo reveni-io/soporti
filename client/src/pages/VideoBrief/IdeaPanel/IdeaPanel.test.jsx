@@ -3,6 +3,13 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IdeaPanel from './IdeaPanel.jsx'
 
+const PULL_REQUEST = {
+  kind: 'pull-request',
+  repo: 'acme/shop',
+  number: 482,
+  title: 'Add recurring orders',
+  branch: 'feat/recurring-orders',
+}
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -27,6 +34,58 @@ describe('IdeaPanel', () => {
     expect(screen.getByRole('heading', { name: 'What do you want to show?' })).toBeInTheDocument()
     expect(onIdeaChange).toHaveBeenCalledTimes(1)
     expect(onIdeaChange).toHaveBeenCalledWith('R')
+  })
+
+  it('shows the pull request of the idea with the branch Soporti reads, and marks it as the start', () => {
+    render(
+      <IdeaPanel
+        idea="https://example.com/acme/shop/pull/482"
+        source={PULL_REQUEST}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    const card = screen.getByRole('status')
+    expect(card).toHaveTextContent('Add recurring orders acme/shop #482')
+    expect(card).toHaveTextContent(
+      'Soporti reads the branch feat/recurring-orders, so the video shows what is not merged yet.'
+    )
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('asks for the link of a pull request in the idea box when the person starts from one', async () => {
+    const user = userEvent.setup()
+    render(
+      <IdeaPanel
+        idea=""
+        source={null}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+    const box = screen.getByRole('textbox', { name: 'What do you want to show?' })
+
+    expect(box.placeholder).toMatch(/^e\.g\. How a customer/)
+
+    await user.click(screen.getByRole('button', { name: 'A pull request' }))
+
+    expect(box).toHaveFocus()
+    expect(box).toHaveAttribute(
+      'placeholder',
+      'Paste the link of a pull request, and add what to focus on if you like.'
+    )
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('ties the error to the idea box', () => {

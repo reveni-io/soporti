@@ -56,7 +56,7 @@ describe('resolvePullRequest', () => {
 
     const result = await resolvePullRequest({ repo: 'Acme/Shop', number: PULL_REQUEST_NUMBER }, ['acme/api', REPO])
 
-    expect(result).toEqual({ value: SOURCE, title: TITLE })
+    expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders', branch: 'feat/recurring-orders' })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
   })

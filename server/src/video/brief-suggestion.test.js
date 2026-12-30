@@ -22,16 +22,14 @@ vi.mock('../agent/run-tracking.js', () => {
     traceAgentRun: vi.fn((_, runAgent) => runAgent()),
   }
 })
-vi.mock('../github/client.js', () => ({ listRepos: vi.fn() }))
-vi.mock('../github/settings.js', () => ({ getGithubToken: vi.fn() }))
+vi.mock('../github/client.js', () => ({ listRepos: vi.fn(), getPullRequest: vi.fn(), getPullRequestDetails: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')
 const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
-const { traceAgentRun, trackAgentRun } = await import('../agent/run-tracking.js')
-const { listRepos } = await import('../github/client.js')
-const { getGithubToken } = await import('../github/settings.js')
+const { trackAgentRun } = await import('../agent/run-tracking.js')
+const { listRepos, getPullRequest } = await import('../github/client.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { suggestBrief } = await import('./brief-suggestion.js')
 
@@ -76,18 +74,23 @@ describe('suggestBrief', () => {
 
     const controller = new AbortController()
 
-    const suggestion = await suggestBrief('A vertical 45 s clip of the cart, in Spanish', {
+    const answered = await suggestBrief('A vertical 45 s clip of the cart, in Spanish', {
       userId: 7,
       signal: controller.signal,
     })
 
-    expect(suggestion).toEqual({
-      fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: 'apps/web' },
-      candidates: [],
+    expect(answered).toEqual({
+      suggestion: {
+        fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: 'apps/web' },
+        candidates: [],
+      },
+      source: null,
+      sourceError: null,
     })
     expect(listRepos).toHaveBeenCalledTimes(1)
     expect(listRepos).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
     expect(resolveModelForAgent).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).not.toHaveBeenCalled()
     expect(resolveModelForAgent).toHaveBeenCalledWith({ provider: 'anthropic', model: 'claude-test', effort: 'low' })
     expect(Agent).toHaveBeenCalledTimes(1)
 
@@ -145,7 +148,7 @@ describe('suggestBrief', () => {
   it('drops the repos that are not available and the values outside the brief rules', async () => {
     answer({ repos: ['ACME/Shop', 'other/secret', 'acme/shop'], path: '../etc', durationSeconds: 120 })
 
-    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+    const { suggestion } = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
     expect(suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
   })
@@ -153,7 +156,7 @@ describe('suggestBrief', () => {
   it('returns the candidates and picks no repo when it hesitates between several', async () => {
     answer({ repos: ['acme/shop'], candidates: ['acme/shop', 'acme/ui', 'other/secret'] })
 
-    const suggestion = await suggestBrief('The buttons', { userId: 7, signal: new AbortController().signal })
+    const { suggestion } = await suggestBrief('The buttons', { userId: 7, signal: new AbortController().signal })
 
     expect(suggestion).toEqual({ fields: {}, candidates: ['acme/shop', 'acme/ui'] })
   })
@@ -161,7 +164,7 @@ describe('suggestBrief', () => {
   it('takes a single available candidate as the repo', async () => {
     answer({ candidates: ['acme/api', 'other/secret'] })
 
-    const suggestion = await suggestBrief('Payments', { userId: 7, signal: new AbortController().signal })
+    const { suggestion } = await suggestBrief('Payments', { userId: 7, signal: new AbortController().signal })
 
     expect(suggestion).toEqual({ fields: { repos: ['acme/api'] }, candidates: [] })
   })
@@ -169,9 +172,9 @@ describe('suggestBrief', () => {
   it('returns no suggestion without asking anything when video generation is not configured', async () => {
     isVideoConfigured.mockResolvedValue(false)
 
-    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+    const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
-    expect(suggestion).toBeNull()
+    expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(listRepos).not.toHaveBeenCalled()
     expect(runStreamed).not.toHaveBeenCalled()
   })
@@ -206,7 +209,66 @@ describe('suggestBrief', () => {
       throw new Error('aborted')
     })
 
-    await expect(suggestBrief('The cart', { userId: 7, signal: controller.signal })).resolves.toBeNull()
+    await expect(suggestBrief('The cart', { userId: 7, signal: controller.signal })).resolves.toEqual({
+      suggestion: null,
+      source: null,
+      sourceError: null,
+    })
+  })
+
+  describe('from a pull request link', () => {
+    const LINK = 'https://github.com/Acme/Shop/pull/482 as a vertical clip'
+
+    beforeEach(() => {
+      getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    })
+
+    it('returns the pull request and puts its repo first, without asking which repo', async () => {
+      answer({ repos: ['acme/ui'], candidates: ['acme/ui', 'acme/api'], format: '9:16' })
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(getPullRequest).toHaveBeenCalledTimes(1)
+      expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+      expect(answered).toEqual({
+        suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
+        source: {
+          kind: 'pull-request',
+          repo: 'acme/shop',
+          number: 482,
+          title: 'Add recurring orders',
+          branch: 'feat/recurring-orders',
+        },
+        sourceError: null,
+      })
+    })
+
+    it('returns the pull request and its repo without asking the model when video generation is not configured', async () => {
+      isVideoConfigured.mockResolvedValue(false)
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(runStreamed).not.toHaveBeenCalled()
+      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
+    })
+
+    it('says it cannot open a pull request of a repo it cannot read, without asking GitHub', async () => {
+      answer({ repos: ['acme/shop'] })
+
+      const answered = await suggestBrief('https://github.com/other/secret/pull/1', {
+        userId: 7,
+        signal: new AbortController().signal,
+      })
+
+      expect(getPullRequest).not.toHaveBeenCalled()
+      expect(answered).toEqual({
+        suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
+        source: null,
+        sourceError:
+          'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.',
+      })
+    })
   })
 
   it('gives up after its time limit without passing that limit to the run stats, so a slow model still counts as failed', async () => {
@@ -215,9 +277,9 @@ describe('suggestBrief', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
     runStreamed.mockRejectedValue(new Error('aborted'))
 
-    const suggestion = await suggestBrief('The cart', { userId: 7, signal: controller.signal })
+    const answered = await suggestBrief('The cart', { userId: 7, signal: controller.signal })
 
-    expect(suggestion).toBeNull()
+    expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
 
     const [{ signal }] = trackAgentRun.mock.calls[0]

@@ -56,8 +56,9 @@ export default function VideoBrief() {
           <div className="video-brief__main">
             <IdeaPanel
               idea={fields.idea}
-              error={errors.idea}
-              isCreating={form.isCreating}
+              source={form.source.pullRequest}
+              error={errors.idea ?? form.source.error}
+              submitting={form.submitting}
               uploads={uploads}
               token={token}
               onIdeaChange={form.setIdea}

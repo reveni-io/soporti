@@ -9,10 +9,18 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
-function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
-  return vi.fn(async url => {
-    if (url === '/api/videos/brief-suggestion') return respond({ suggestion }, suggestionStatus)
+const PULL_REQUEST = {
+  kind: 'pull-request',
+  repo: 'acme/shop',
+  number: 482,
+  title: 'Add recurring orders',
+  branch: 'feat/recurring-orders',
+}
+const UNAVAILABLE = 'Soporti cannot open that pull request.'
 
+function serve({ suggestion = null, source = null, sourceError = null, suggestionStatus = 200 } = {}) {
+  return vi.fn(async url => {
+    if (url === '/api/videos/brief-suggestion') return respond({ suggestion, source, sourceError }, suggestionStatus)
     return respond({ video: VIDEO }, 201)
   })
 }
@@ -280,44 +288,47 @@ describe('useBriefForm', () => {
     expect(result.current.isNoRepoMatch).toBe(false)
   })
 
-  it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
-    const vertical = { suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } }
+  it('shows the pull request the idea links to and creates the video from it without a repo ticked', async () => {
+    global.fetch = serve({ source: PULL_REQUEST })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    vi.useFakeTimers()
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(respond(vertical))
-      .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
-      .mockResolvedValueOnce(respond(vertical))
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
 
+    expect(result.current.source).toEqual({ pullRequest: PULL_REQUEST, error: null })
+
+    await act(() => result.current.submit([]))
+
+    expect(result.current.errors).toEqual({})
+    expect(createdBrief()).toMatchObject({ idea: 'https://example.com/acme/shop/pull/482', repos: [] })
+    expect(onCreated).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets the pull request as soon as the idea holds no link', async () => {
+    global.fetch = serve({ source: PULL_REQUEST })
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
-    act(() => result.current.setField('pace', 'fast'))
-    act(() => result.current.setIdea('A vertical tour of the shop'))
-    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.setIdea('Recurring orders'))
 
-    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
+    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+  })
 
-    act(() => result.current.setIdea('A wide tour of the reports'))
-    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+  it('does not create the video while the pull request of the idea cannot be opened', async () => {
+    global.fetch = serve({ sourceError: UNAVAILABLE })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(suggestionRequests()).toEqual([
-      ['/api/videos/brief-suggestion', 'A vertical tour of the shop'],
-      ['/api/videos/brief-suggestion', 'A wide tour of the reports'],
-    ])
-    expect(result.current.fields).toMatchObject({ repos: [], format: '16:9', pace: 'fast' })
+    act(() => result.current.setIdea('https://example.com/other/secret/pull/1'))
+    act(() => result.current.toggleRepo('acme/shop'))
+    await act(() => result.current.submit([]))
 
-    act(() => result.current.setIdea('A vertical tour of the shop'))
-    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
-
-    expect(global.fetch).toHaveBeenCalledTimes(3)
-    expect(suggestionRequests()[2]).toEqual(['/api/videos/brief-suggestion', 'A vertical tour of the shop'])
-    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
-
-    act(() => result.current.setIdea(''))
-
-    expect(result.current.fields).toMatchObject({ idea: '', repos: [], format: '16:9', pace: 'fast' })
+    expect(result.current.source.error).toBe(UNAVAILABLE)
+    expect(result.current.errors.idea).toBe(UNAVAILABLE)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion'])
+    expect(onCreated).not.toHaveBeenCalled()
   })
 
   it('creates no video when the page is left while it waits for the deduction', async () => {

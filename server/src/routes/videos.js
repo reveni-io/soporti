@@ -364,9 +364,7 @@ router.post('/brief-suggestion', async (req, res) => {
   res.on('close', () => controller.abort())
 
   try {
-    const suggestion = await suggestBrief(idea.value, { userId: req.user.id, signal: controller.signal })
-
-    res.json({ suggestion })
+    res.json(await suggestBrief(idea.value, { userId: req.user.id, signal: controller.signal }))
   } catch (err) {
     console.error('Failed to fill in a video brief:', err)
     res.status(500).json({ error: 'Failed to fill in the brief.' })

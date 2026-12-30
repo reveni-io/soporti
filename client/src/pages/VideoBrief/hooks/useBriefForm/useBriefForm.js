@@ -8,17 +8,22 @@ const NO_ERRORS = {}
 const NO_CANDIDATES = []
 const NO_FIELDS = []
 const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
-const NOTHING_DEDUCED = { fields: {}, candidates: NO_CANDIDATES }
+const NO_SOURCE = { pullRequest: null, error: null }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
 
-function validateBrief(fields) {
+function validateBrief(fields, source) {
   const errors = {}
+  if (source.error) errors.idea = source.error
   if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
-  if (fields.repos.length === 0) errors.repos = 'Pick at least one repo.'
+  if (fields.repos.length === 0 && !source.pullRequest) errors.repos = 'Pick at least one repo.'
 
   return errors
+}
+
+function toSource(answer) {
+  return { pullRequest: answer.source, error: answer.sourceError }
 }
 
 function toBriefAttachment({ name, text, imageId }) {
@@ -71,14 +76,15 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
-  const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
+  const [isFilledIn, setIsFilledIn] = useState(false)
+  const [source, setSource] = useState(NO_SOURCE)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
   const { saving, error, save } = useSaveField(onLogout)
-  const suggestion = useBriefSuggestion({ token, onLogout, onSuggestion: applySuggestion })
+  const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
-  const errors = isAttempted ? validateBrief(fields) : NO_ERRORS
+  const errors = isAttempted ? validateBrief(fields, source) : NO_ERRORS
 
   useEffect(() => {
     isMountedRef.current = true
@@ -88,13 +94,12 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     }
   }, [])
 
-  function applySuggestion(next) {
+  function applyAnswer(answer) {
     const touched = touchedRef.current
+    const next = answer.suggestion
 
-    if (!next) {
-      setFields(previous => fillIn(previous, touched, NOTHING_DEDUCED))
-      return
-    }
+    setSource(toSource(answer))
+    if (!next) return
 
     setFields(previous => fillIn(previous, touched, next))
     setRepoMatch(describeRepoMatch(touched, next))
@@ -115,7 +120,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
-    setFilledOptions(NO_FIELDS)
+    setIsFilledIn(false)
+    if (!LINK_RE.test(idea)) setSource(NO_SOURCE)
     suggestion.request(idea, { isImmediate })
   }
 
@@ -140,16 +146,18 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setIsSettling(false)
 
-    return fillIn(fields, touchedRef.current, settled ?? NOTHING_DEDUCED)
+    if (!settled) return { brief: fields, settledSource: source }
+    if (!settled.suggestion) return { brief: fields, settledSource: toSource(settled) }
+
+    return { brief: fillIn(fields, touchedRef.current, settled.suggestion), settledSource: toSource(settled) }
   }
 
   async function submit(attachments) {
     setIsAttempted(true)
-
-    const brief = await settleFields()
+    const { brief, settledSource } = await settleFields()
 
     if (!isMountedRef.current) return
-    if (Object.keys(validateBrief(brief)).length > 0) return
+    if (Object.keys(validateBrief(brief, settledSource)).length > 0) return
 
     await save(async () => {
       const { video } = await createVideo(token, buildBrief(brief, attachments))
@@ -167,7 +175,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,
     isFilling: suggestion.isPending,
-    isFilledIn: filledOptions.length > 0,
+    isFilledIn,
+    source,
     setIdea,
     pasteIdea,
     setField,

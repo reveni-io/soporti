@@ -181,16 +181,19 @@ describe('videos routes', () => {
   })
 
   describe('POST /brief-suggestion', () => {
-    it('fills in the brief from the idea and returns what it deduced', async () => {
-      const suggestion = { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] }
-
+    it('fills in the brief from the idea and returns what it deduced and the pull request it links to', async () => {
+      const answered = {
+        suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
+        source: { kind: 'pull-request', repo: 'acme/shop', number: 4, title: 'Reports', branch: 'feat/reports' },
+        sourceError: null,
+      }
       parseIdea.mockReturnValue({ value: 'A vertical tour of the reports page' })
-      suggestBrief.mockResolvedValue(suggestion)
+      suggestBrief.mockResolvedValue(answered)
 
       const res = await request(app).post('/brief-suggestion').send({ idea: '  A vertical tour of the reports page ' })
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ suggestion })
+      expect(res.body).toEqual(answered)
       expect(parseIdea).toHaveBeenCalledTimes(1)
       expect(parseIdea).toHaveBeenCalledWith('  A vertical tour of the reports page ')
       expect(suggestBrief).toHaveBeenCalledTimes(1)
@@ -198,16 +201,6 @@ describe('videos routes', () => {
         userId: 7,
         signal: expect.any(AbortSignal),
       })
-    })
-
-    it('returns a null suggestion when nothing could be deduced', async () => {
-      parseIdea.mockReturnValue({ value: 'A tour' })
-      suggestBrief.mockResolvedValue(null)
-
-      const res = await request(app).post('/brief-suggestion').send({ idea: 'A tour' })
-
-      expect(res.status).toBe(200)
-      expect(res.body).toEqual({ suggestion: null })
     })
 
     it('rejects an invalid idea with 400 without asking the model', async () => {

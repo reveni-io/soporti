@@ -8,6 +8,7 @@ import { getGithubToken } from '../github/settings.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { parseDuration, parsePath } from './brief.js'
 import { BRIEF_SUGGESTION_INSTRUCTIONS, buildBriefSuggestionPrompt } from './brief-suggestion-prompt.js'
+import { findPullRequestLink, resolvePullRequest } from './pull-request.js'
 import {
   AGENT_CHANNEL_VIDEO_BRIEF,
   AGENT_RUN_TRACING,
@@ -24,6 +25,8 @@ const MAX_PROMPT_REPOS = 300
 const MAX_DESCRIPTION_LENGTH = 200
 const NOT_SAID = ''
 const NO_OUTPUT_ERROR = 'The video model returned no brief.'
+const NO_ANSWER = { suggestion: null, source: null, sourceError: null }
+const NOTHING_DEDUCED = { fields: {}, candidates: [] }
 
 const SUGGESTION_SCHEMA = z.object({
   repos: z.array(z.string()),
@@ -119,23 +122,59 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
   return result.finalOutput
 }
 
-export async function suggestBrief(idea, { userId, signal }) {
-  const [isConfigured, githubToken] = await Promise.all([isVideoConfigured(), getGithubToken()])
+async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal }) {
+  if (!isConfigured) return null
 
-  if (!isConfigured || !githubToken) return null
+  const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
+
+  return output ? parseSuggestion(output, repos) : null
+}
+
+function resolveSource(link, repos) {
+  if (!link) return null
+
+  const names = repos.map(repo => repo.fullName)
+
+  return resolvePullRequest(link, names)
+}
+
+function withSourceRepo(suggestion, repo) {
+  const repos = [repo, ...(suggestion.fields.repos ?? []).filter(name => name !== repo)].slice(0, MAX_VIDEO_REPOS)
+
+  return { fields: { ...suggestion.fields, repos }, candidates: [] }
+}
+
+function toAnswer(suggestion, source) {
+  if (!source) return { ...NO_ANSWER, suggestion }
+  if (source.error) return { ...NO_ANSWER, suggestion, sourceError: source.error }
+
+  const { value, title, branch } = source
+
+  return {
+    ...NO_ANSWER,
+    suggestion: withSourceRepo(suggestion ?? NOTHING_DEDUCED, value.repo),
+    source: { ...value, title, branch },
+  }
+}
+
+export async function suggestBrief(idea, { userId, signal }) {
+  const link = findPullRequestLink(idea)
+  const isConfigured = await isVideoConfigured()
+
+  if (!isConfigured && !link) return NO_ANSWER
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
 
   try {
     const repos = await listRepos({ signal: limited })
+    const [suggestion, source] = await Promise.all([
+      deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
+      resolveSource(link, repos),
+    ])
 
-    if (repos.length === 0) return null
-
-    const output = await runSuggestionAgent(idea, repos, { userId, signal: limited, cancelSignal: signal })
-
-    return output ? parseSuggestion(output, repos) : null
+    return toAnswer(suggestion, source)
   } catch (err) {
-    if (limited.aborted || err.message === NO_OUTPUT_ERROR) return null
+    if (limited.aborted || err.message === NO_OUTPUT_ERROR) return NO_ANSWER
 
     throw err
   }
