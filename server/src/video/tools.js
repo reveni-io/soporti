@@ -340,7 +340,7 @@ function withUnreadSources(report, pendingSources) {
   if (pendingSources.size === 0) return report
 
   const error = `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}. Open them all with get_file_contents in one turn and make the screens match them.`
-  return { ...report, ok: false, errors: [...report.errors, error] }
+  return { ...report, ok: false, errors: [error, ...report.errors] }
 }
 
 export async function runVideoCheck(ctx) {

@@ -181,6 +181,7 @@ function renderApprovedStoryboard(storyboard) {
 function renderSourceList(sources) {
   const groups = [...groupPathsByRepo(sources)].map(([repo, paths]) => {
     const files = [...paths].map(path => `  - \`${path}\``)
+
     return [`- ${repo}`, ...files].join('\n')
   })
 
@@ -202,7 +203,7 @@ function renderMissingSources(sources) {
 
   return `## Files that could not be found
 
-The storyboard names these files too, but they are no longer in the repository or it could not be read, so do not try to open them: draw those screens from the rest of the code.
+The storyboard names these files too, but they are no longer in the repository, so do not try to open them: draw those screens from the rest of the code.
 
 ${renderSourceList(sources)}`
 }

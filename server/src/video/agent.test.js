@@ -288,12 +288,14 @@ describe('composeVideo', () => {
       return { ...base, video: { ...base.video, storyboard: { title: 'Refunds', scenes } } }
     }
 
-    function pendingSources() {
-      return [...buildVideoTools.mock.calls[0][0].state.pendingSources.values()]
-    }
-
     function promptText() {
       return runStreamed.mock.calls[0][1][0].content[0].text
+    }
+
+    function listedFiles(title) {
+      const [, section = ''] = promptText().split(`## ${title}\n\n`)
+
+      return section.split('\n\n')[1] ?? null
     }
 
     it('lists every source file once, requires them all and checks they still exist', async () => {
@@ -306,8 +308,10 @@ describe('composeVideo', () => {
         'screens/cart.styles',
         'screens/row',
       ])
-      expect(pendingSources()).toEqual([CART, CART_STYLES, ROW])
-      expect(promptText()).toContain('- acme/web\n  - `screens/cart`\n  - `screens/cart.styles`\n  - `screens/row`')
+      expect(listedFiles('Files to open first')).toBe(
+        '- acme/web\n  - `screens/cart`\n  - `screens/cart.styles`\n  - `screens/row`'
+      )
+      expect(listedFiles('Files that could not be found')).toBeNull()
     })
 
     it('requires nothing for an old storyboard without source files', async () => {
@@ -319,9 +323,8 @@ describe('composeVideo', () => {
         { signal: new AbortController().signal, reporter }
       )
 
-      expect(pendingSources()).toEqual([])
       expect(filterExistingFiles).not.toHaveBeenCalled()
-      expect(promptText()).not.toContain('## Files to open first')
+      expect(listedFiles('Files to open first')).toBeNull()
     })
 
     it('requires only what the version it edits has not read yet', async () => {
@@ -332,8 +335,8 @@ describe('composeVideo', () => {
         reporter,
       })
 
-      expect(pendingSources()).toEqual([ROW])
-      expect(promptText()).toContain('- acme/web\n  - `screens/row`\n\n## Version 1')
+      expect(filterExistingFiles).toHaveBeenCalledWith('acme/web', ['screens/row'])
+      expect(listedFiles('Files to open first')).toBe('- acme/web\n  - `screens/row`')
     })
 
     it('requires nothing in a variant of a video whose files were all read', async () => {
@@ -345,8 +348,8 @@ describe('composeVideo', () => {
         reporter,
       })
 
-      expect(pendingSources()).toEqual([])
-      expect(promptText()).not.toContain('## Files to open first')
+      expect(filterExistingFiles).not.toHaveBeenCalled()
+      expect(listedFiles('Files to open first')).toBeNull()
     })
 
     it('resumes after a restart requiring only the source files not read before it', async () => {
@@ -355,7 +358,7 @@ describe('composeVideo', () => {
 
       await composeVideo(withSources({ resume: true }), { signal: new AbortController().signal, reporter })
 
-      expect(pendingSources()).toEqual([CART_STYLES, ROW])
+      expect(listedFiles('Files to open first')).toBe('- acme/web\n  - `screens/cart.styles`\n  - `screens/row`')
       expect(promptText()).toContain('continue from them instead of starting over')
     })
 
@@ -364,33 +367,36 @@ describe('composeVideo', () => {
 
       const result = await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
 
-      expect(pendingSources()).toEqual([CART, ROW])
-      expect(promptText()).toContain('## Files that could not be found')
-      expect(promptText()).toContain('- acme/web\n  - `screens/cart.styles`')
+      expect(listedFiles('Files to open first')).toBe('- acme/web\n  - `screens/cart`\n  - `screens/row`')
+      expect(listedFiles('Files that could not be found')).toBe('- acme/web\n  - `screens/cart.styles`')
       expect(result.summary).toBe(
-        "A short tour of one-click sharing.\n\nThese files of the storyboard's screens could not be opened, so the video was drawn without them: acme/web (screens/cart.styles)."
+        "A short tour of one-click sharing.\n\nThese files of the storyboard's screens are no longer in the repository, so the video was drawn without them: acme/web (screens/cart.styles)."
       )
     })
 
-    it('requires nothing from a repo it cannot read, and says so in the summary', async () => {
+    it('still requires the files of a repo it cannot check, since they may exist', async () => {
       filterExistingFiles.mockRejectedValue(new Error('clone failed'))
 
       const result = await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
 
-      expect(pendingSources()).toEqual([])
-      expect(result.summary).toContain('acme/web (screens/cart, screens/cart.styles, screens/row).')
+      expect(listedFiles('Files to open first')).toBe(
+        '- acme/web\n  - `screens/cart`\n  - `screens/cart.styles`\n  - `screens/row`'
+      )
+      expect(listedFiles('Files that could not be found')).toBeNull()
+      expect(result.summary).toBe('A short tour of one-click sharing.')
     })
 
-    it('fails the version with the unread source files the last check reported', async () => {
+    it('fails the version naming the unread source files even when the last check found other problems', async () => {
       checksAs({
         ok: false,
         errors: [
           "The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row). Open them all with get_file_contents in one turn and make the screens match them.",
+          'update(t) threw at 2 s.',
         ],
       })
 
       await expect(composeVideo(withSources(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
-        "The video did not pass its last check: The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row)."
+        "The video did not pass its last check: The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row). Open them all with get_file_contents in one turn and make the screens match them. (and 1 more problem)"
       )
     })
   })

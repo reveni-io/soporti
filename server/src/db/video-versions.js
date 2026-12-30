@@ -174,10 +174,6 @@ async function copyFiles(tx, { fromVersionId, toVersionId }) {
   await tx.insert(videoFiles).values(rows.map(row => ({ ...row, versionId: toVersionId })))
 }
 
-function appendedReadSources(sources) {
-  return sql`${videoVersions.readSources} || ${JSON.stringify(sources)}::jsonb`
-}
-
 async function copyAssets(tx, { fromVideoId, toVideoId }) {
   const rows = await tx
     .select({
@@ -250,10 +246,7 @@ export async function materializeVersionFiles(job) {
     if (!base) return false
 
     await copyFiles(tx, { fromVersionId: base.id, toVersionId: job.id })
-    await tx
-      .update(videoVersions)
-      .set({ readSources: appendedReadSources(base.readSources) })
-      .where(eq(videoVersions.id, job.id))
+    await tx.update(videoVersions).set({ readSources: base.readSources }).where(eq(videoVersions.id, job.id))
     return true
   })
 }
@@ -269,12 +262,10 @@ export async function listReadSources(versionId) {
 }
 
 export async function addReadSource(versionId, source) {
-  const entry = JSON.stringify([source])
-
   await getDb()
     .update(videoVersions)
-    .set({ readSources: appendedReadSources([source]) })
-    .where(and(eq(videoVersions.id, versionId), sql`not ${videoVersions.readSources} @> ${entry}::jsonb`))
+    .set({ readSources: sql`${videoVersions.readSources} || ${JSON.stringify([source])}::jsonb` })
+    .where(eq(videoVersions.id, versionId))
 }
 
 export async function claimNextVersion() {

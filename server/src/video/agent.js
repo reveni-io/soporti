@@ -22,7 +22,7 @@ const NOT_CONFIGURED_ERROR =
 const TURN_LIMIT_ERROR = 'The video agent ran out of turns before the video passed its checks.'
 const DEFAULT_SUMMARY = 'The video is composed.'
 const MISSING_SOURCES_NOTE =
-  "These files of the storyboard's screens could not be opened, so the video was drawn without them:"
+  "These files of the storyboard's screens are no longer in the repository, so the video was drawn without them:"
 
 function describeCheckFailure(check) {
   if (!check || check.ok) return null

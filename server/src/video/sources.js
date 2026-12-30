@@ -57,12 +57,19 @@ async function findExistingPaths(sources) {
   return new Map(groups.map(([repo], index) => [repo, existing[index]]))
 }
 
+function mayExist(existing, source) {
+  const paths = existing.get(source.repo)
+  if (paths === null) return true
+
+  return paths.has(source.path)
+}
+
 export async function verifySceneSources(scenes, repos) {
   const candidates = scenes.map(scene => normalizeSources(scene.sources, repos))
   const existing = await findExistingPaths(candidates.flat())
 
   return scenes.map((scene, index) => {
-    const sources = candidates[index].filter(source => existing.get(source.repo)?.has(source.path) ?? true)
+    const sources = candidates[index].filter(source => mayExist(existing, source))
 
     return { ...scene, sources: sources.slice(0, MAX_VIDEO_SCENE_SOURCES) }
   })
@@ -74,9 +81,8 @@ export async function resolvePendingSources(video, readSources) {
   const unread = normalizeSources(storyboardSources, video.brief.repos).filter(source => !read.has(sourceKey(source)))
   const existing = await findExistingPaths(unread)
 
-  function isAvailable(source) {
-    return existing.get(source.repo)?.has(source.path) ?? false
+  return {
+    pending: unread.filter(source => mayExist(existing, source)),
+    missing: unread.filter(source => !mayExist(existing, source)),
   }
-
-  return { pending: unread.filter(isAvailable), missing: unread.filter(source => !isAvailable(source)) }
 }

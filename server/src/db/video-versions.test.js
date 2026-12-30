@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -51,6 +52,7 @@ const { videoVersions } = await import('./schema.js')
 const db = await import('./video-versions.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+const dialect = new PgDialect()
 const JOB = { id: 41, videoId: VIDEO_ID, version: 2 }
 
 function writes(op, target) {
@@ -230,8 +232,8 @@ describe('materializeVersionFiles', () => {
       { path: 'data.js', content: 'R.DATA = {}', versionId: 41 },
     ])
     const [update] = writes('update', 'video_versions')
+    expect(update.steps.set).toEqual({ readSources })
     expect(update.steps.where).toEqual(eq(videoVersions.id, 41))
-    expect(update.steps.set.readSources.queryChunks).toContain(JSON.stringify(readSources))
   })
 
   it('copies nothing when the base version has no files', async () => {
@@ -252,18 +254,18 @@ describe('read sources', () => {
     expect(calls[0].steps.where).toEqual(eq(videoVersions.id, 41))
   })
 
-  it('appends a source file to the version unless it is already there', async () => {
+  it('appends a source file to the read sources of the version', async () => {
     const source = { repo: 'acme/shop', path: 'views/refunds' }
 
     await db.addReadSource(41, source)
 
-    const [update] = writes('update', 'video_versions')
-    expect(writes('update', 'video_versions')).toHaveLength(1)
-    expect(update.steps.set.readSources.queryChunks).toContain(JSON.stringify([source]))
-    const entry = JSON.stringify([source])
-    expect(update.steps.where).toEqual(
-      and(eq(videoVersions.id, 41), sql`not ${videoVersions.readSources} @> ${entry}::jsonb`)
-    )
+    const updates = writes('update', 'video_versions')
+    expect(updates).toHaveLength(1)
+    expect(dialect.sqlToQuery(updates[0].steps.set.readSources)).toMatchObject({
+      sql: '"video_versions"."read_sources" || $1::jsonb',
+      params: [JSON.stringify([source])],
+    })
+    expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
   })
 })
 

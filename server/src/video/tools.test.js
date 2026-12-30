@@ -36,6 +36,9 @@ const IMAGE_ID = '5b0f7c3e-1d2a-4e3f-9a8b-7c6d5e4f3a2b'
 const PNG = Buffer.from('png-bytes')
 const PNG_BASE64 = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200, 1)]).toString('base64')
 const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).toString('base64')
+const VIEW = { repo: 'acme/web', path: 'views/checkout' }
+const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
+const BUTTON = { repo: 'acme/ui', path: 'button/index' }
 
 let ctx
 
@@ -524,11 +527,7 @@ describe('check_video', () => {
   })
 })
 
-describe('source files of the storyboard', () => {
-  const VIEW = { repo: 'acme/web', path: 'views/checkout' }
-  const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
-  const BUTTON = { repo: 'acme/ui', path: 'button/index' }
-
+describe('check_video source files', () => {
   function pending(...sources) {
     return new Map(sources.map(source => [`${source.repo}:${source.path}`, source]))
   }
@@ -542,7 +541,7 @@ describe('source files of the storyboard', () => {
     addReadSource.mockResolvedValue()
   })
 
-  it('fails the check while a source file is unopened and names every one of them by repo', async () => {
+  it('fails the check while a source file is unopened, naming every one of them by repo before the other errors', async () => {
     ctx.state.pendingSources = pending(VIEW, STYLES, BUTTON)
     inspectProject.mockResolvedValue(report({ ok: false, errors: ['update(t) threw at 2 s.'] }))
 
@@ -550,8 +549,8 @@ describe('source files of the storyboard', () => {
 
     expect(result.ok).toBe(false)
     expect(result.errors).toEqual([
-      'update(t) threw at 2 s.',
       "The storyboard's screens are built from files the video agent has not opened yet: acme/web (views/checkout, views/checkout.styles); acme/ui (button/index). Open them all with get_file_contents in one turn and make the screens match them.",
+      'update(t) threw at 2 s.',
     ])
     expect(ctx.state.lastCheck.ok).toBe(false)
   })
