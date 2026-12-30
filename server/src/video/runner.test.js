@@ -196,13 +196,17 @@ describe('video runner', () => {
     expect(encodeThumbnail).toHaveBeenCalledWith(PNG)
   })
 
-  it('still makes the version ready, without a thumbnail, when the frame cannot be drawn', async () => {
-    captureFrame.mockRejectedValue(new Error('The page failed to boot.'))
+  it.each([
+    ['the frame cannot be drawn', () => captureFrame.mockRejectedValue(new Error('The page failed to boot.'))],
+    ['the files cannot be read', () => readProjectFiles.mockRejectedValue(new Error('Connection reset.'))],
+  ])('still makes the version ready, without a thumbnail, when %s', async (_case, breakThumbnail) => {
+    breakThumbnail()
     queueVersions(job())
 
     await startVideoRunner()
     await settle()
 
+    expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
     expect(versions.markPreviewReady).toHaveBeenCalledWith(
       expect.objectContaining({ id: 41 }),
       expect.objectContaining({ thumbnail: null })

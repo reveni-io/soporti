@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { and, eq } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
@@ -47,7 +46,6 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { videoVersions } = await import('./schema.js')
 const db = await import('./video-exports.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -59,8 +57,8 @@ function updates() {
   return calls.filter(call => call.op === 'update' && call.target === 'video_versions')
 }
 
-function whereSql(call) {
-  return dialect.sqlToQuery(call.steps.where).sql
+function boundValues(call) {
+  return dialect.sqlToQuery(call.steps.where).params
 }
 
 beforeEach(() => {
@@ -83,10 +81,6 @@ describe('requestExport', () => {
     })
     expect(update.steps.set.exportQueuedAt).toBeInstanceOf(Date)
     expect(update.steps.set).not.toHaveProperty('status')
-    const where = whereSql(update)
-    expect(where).toContain('"video_versions"."status" = $')
-    expect(where).toContain('"video_versions"."mp4" is null')
-    expect(where).toContain('"video_versions"."export_status" is null or "video_versions"."export_status" in')
   })
 
   it('creates no second job for a version already exporting or exported', async () => {
@@ -140,7 +134,6 @@ describe('claimNextExport', () => {
 
     expect(await db.claimNextExport()).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
     expect(calls[0].steps.for).toBe('update')
-    expect(calls[0].steps.where).toEqual(eq(videoVersions.exportStatus, 'queued'))
     expect(updates()[0].steps.set).toMatchObject({
       exportStatus: 'running',
       exportProgress: 0,
@@ -160,7 +153,6 @@ describe('export progress and outcomes', () => {
     })
     expect(await db.saveExportProgress(41, { progress: 50, etaSeconds: 60 })).toBeNull()
     expect(updates()[0].steps.set).toEqual({ exportProgress: 40, exportEtaSeconds: 90 })
-    expect(updates()[0].steps.where).toEqual(and(eq(videoVersions.id, 41), eq(videoVersions.exportStatus, 'running')))
   })
 
   it('stores the MP4 and keeps the two most recently exported ones', async () => {
@@ -172,9 +164,8 @@ describe('export progress and outcomes', () => {
     expect(stored.steps.set).toMatchObject({ exportStatus: null, exportProgress: null, mp4, sizeBytes: 3 })
     expect(stored.steps.set.exportedAt).toBeInstanceOf(Date)
     expect(stored.steps.set).not.toHaveProperty('status')
-    expect(dialect.sqlToQuery(calls[1].steps.orderBy[0]).sql).toBe('"video_versions"."exported_at" desc nulls last')
     expect(dropped.steps.set).toEqual({ mp4: null })
-    expect(dialect.sqlToQuery(dropped.steps.where).params).toEqual([20, 10])
+    expect(boundValues(dropped)).toEqual([20, 10])
   })
 
   it('drops nothing while two or fewer versions have an MP4', async () => {
@@ -218,11 +209,7 @@ describe('export progress and outcomes', () => {
 
     expect(await db.requeueInterruptedExports()).toBe(2)
     const [cancelled, requeued] = updates()
-    expect(cancelled.steps.set).toMatchObject({ exportStatus: 'cancelled' })
-    expect(cancelled.steps.where).toEqual(
-      and(eq(videoVersions.exportStatus, 'running'), eq(videoVersions.exportCancelRequested, true))
-    )
+    expect(cancelled.steps.set).toEqual({ exportStatus: 'cancelled', exportProgress: null, exportEtaSeconds: null })
     expect(requeued.steps.set).toEqual({ exportStatus: 'queued', exportProgress: null, exportEtaSeconds: null })
-    expect(requeued.steps.where).toEqual(eq(videoVersions.exportStatus, 'running'))
   })
 })

@@ -61,9 +61,11 @@ export async function requestExport(target) {
     })
     .where(and(owned, canStartExport()))
     .returning({ id: videoVersions.id })
+
   if (queued) return VIDEO_RESULT_OK
 
   const existing = await findOwnedVersion(db, owned)
+
   if (!existing) return VIDEO_RESULT_NOT_FOUND
 
   return existing.status === VIDEO_STATUS_READY ? VIDEO_RESULT_OK : VIDEO_RESULT_CONFLICT
@@ -78,6 +80,7 @@ export async function cancelExport(target) {
     .set({ exportStatus: VIDEO_STATUS_CANCELLED, ...CLEARED_PROGRESS })
     .where(and(owned, eq(videoVersions.exportStatus, VIDEO_STATUS_QUEUED)))
     .returning({ id: videoVersions.id })
+
   if (cancelled) return { status: VIDEO_RESULT_CANCELLED, versionId: cancelled.id }
 
   const [cancelling] = await db
@@ -85,9 +88,11 @@ export async function cancelExport(target) {
     .set({ exportCancelRequested: true })
     .where(and(owned, eq(videoVersions.exportStatus, VIDEO_STATUS_RUNNING)))
     .returning({ id: videoVersions.id })
+
   if (cancelling) return { status: VIDEO_RESULT_CANCELLING, versionId: cancelling.id }
 
   const existing = await findOwnedVersion(db, owned)
+
   return { status: existing ? VIDEO_RESULT_IDLE : VIDEO_RESULT_NOT_FOUND }
 }
 
@@ -100,6 +105,7 @@ export async function claimNextExport() {
       .orderBy(asc(videoVersions.exportQueuedAt), asc(videoVersions.id))
       .limit(1)
       .for('update', { skipLocked: true })
+
     if (!next) return null
 
     const [job] = await tx
@@ -136,6 +142,7 @@ async function dropOlderVideos(tx, videoId) {
     .where(and(eq(videoVersions.videoId, videoId), isNotNull(videoVersions.mp4)))
     .orderBy(sql`${videoVersions.exportedAt} desc nulls last`, sql`${videoVersions.id} desc`)
   const dropped = exported.slice(KEPT_VIDEOS_PER_VIDEO).map(row => row.id)
+
   if (dropped.length === 0) return
 
   await tx.update(videoVersions).set({ mp4: null }).where(inArray(videoVersions.id, dropped))
@@ -155,6 +162,7 @@ export async function completeExport(job, { mp4, sizeBytes, durationMs }) {
       })
       .where(runningExport(job.id))
       .returning({ id: videoVersions.id })
+
     if (!completed) return false
 
     await dropOlderVideos(tx, job.videoId)

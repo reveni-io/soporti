@@ -54,6 +54,27 @@ const EXPORT_PROGRESS_SPANS = {
 
 const loop = { timer: null, draining: false, again: false, stopped: true }
 
+const JOB_TYPES = [
+  {
+    claim: claimNextVersion,
+    save: saveVersionProgress,
+    run: composePhases,
+    succeed: recordSuccess,
+    fail: recordFailure,
+    cancel: job => markVersionCancelled(job.id),
+    running: new Map(),
+  },
+  {
+    claim: claimNextExport,
+    save: saveExportProgress,
+    run: exportPhases,
+    succeed: recordExportSuccess,
+    fail: recordExportFailure,
+    cancel: job => markExportCancelled(job.id),
+    running: new Map(),
+  },
+]
+
 function toExportProgress({ phase, done, total, etaSeconds }) {
   const [from, to] = EXPORT_PROGRESS_SPANS[phase]
   const fraction = total > 0 ? done / total : 0
@@ -114,6 +135,7 @@ async function exportPhases(job, { signal, reporter }) {
 
 async function recordSuccess(job, preview) {
   const message = `Version ${job.version} is ready (${formatClock(preview.durationMs / MS_PER_SECOND)}).`
+
   if (!(await markPreviewReady(job, { ...preview, message }))) return
 
   await notifyVersionOutcome({ job, status: VIDEO_STATUS_READY, durationMs: preview.durationMs })
@@ -134,6 +156,7 @@ function describeFailure(job, error, fallback) {
 
 async function recordFailure(job, error) {
   const reason = describeFailure(job, error, GENERIC_FAILURE)
+
   if (!(await failVersion(job, { error: reason, message: `Version ${job.version} failed: ${reason}` }))) return
 
   await notifyVersionOutcome({ job, status: VIDEO_STATUS_FAILED, error: reason })
@@ -141,31 +164,11 @@ async function recordFailure(job, error) {
 
 async function recordExportFailure(job, error) {
   const reason = describeFailure(job, error, GENERIC_EXPORT_FAILURE)
+
   if (!(await failExport(job, { error: reason }))) return
 
   await notifyExportOutcome({ job, status: VIDEO_STATUS_FAILED, error: reason })
 }
-
-const JOB_TYPES = [
-  {
-    claim: claimNextVersion,
-    save: saveVersionProgress,
-    run: composePhases,
-    succeed: recordSuccess,
-    fail: recordFailure,
-    cancel: job => markVersionCancelled(job.id),
-    running: new Map(),
-  },
-  {
-    claim: claimNextExport,
-    save: saveExportProgress,
-    run: exportPhases,
-    succeed: recordExportSuccess,
-    fail: recordExportFailure,
-    cancel: job => markExportCancelled(job.id),
-    running: new Map(),
-  },
-]
 
 async function processJob(type, job, controller) {
   const { signal } = controller
@@ -210,6 +213,7 @@ async function claimNextJob() {
 async function claimWhileFree() {
   while (!loop.stopped && countRunningJobs() < MAX_RUNNING_JOBS) {
     const next = await claimNextJob()
+
     if (!next) return
 
     launch(next.type, next.job)
@@ -243,6 +247,7 @@ export async function startVideoRunner() {
   await rm(WORK_ROOT, { recursive: true, force: true })
   const requeued = await requeueInterruptedVersions()
   if (requeued > 0) console.log(`[videos] Re-queued ${requeued} video version(s) interrupted by the restart.`)
+
   const requeuedExports = await requeueInterruptedExports()
   if (requeuedExports > 0)
     console.log(`[videos] Re-queued ${requeuedExports} MP4 export(s) interrupted by the restart.`)

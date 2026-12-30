@@ -316,6 +316,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
       })
       .where(and(eq(videoVersions.id, job.id), eq(videoVersions.status, VIDEO_STATUS_RUNNING)))
       .returning({ id: videoVersions.id })
+
     if (!marked) return false
 
     for (const content of [summary, message]) {
@@ -434,9 +435,11 @@ export async function retryVersion({ videoId, userId, version }) {
     })
     .where(and(target, inArray(videoVersions.status, RETRYABLE_STATUSES)))
     .returning({ id: videoVersions.id })
+
   if (requeued) return VIDEO_RESULT_OK
 
   const [existing] = await db.select({ id: videoVersions.id }).from(videoVersions).where(target).limit(1)
+
   return existing ? VIDEO_RESULT_CONFLICT : VIDEO_RESULT_NOT_FOUND
 }
 

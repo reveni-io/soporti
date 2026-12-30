@@ -117,6 +117,7 @@ export async function captureFrame({ html, t }) {
   const browser = await launchBrowser()
   try {
     const session = await openProjectPage(browser, html)
+
     if (session.bootError) throw new Error(session.bootError)
 
     return await captureTile(session.page, t)

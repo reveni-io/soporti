@@ -795,6 +795,7 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/versions/2/retry`)
 
       expect(res.status).toBe(202)
+      expect(versions.retryVersion).toHaveBeenCalledTimes(1)
       expect(versions.retryVersion).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
     })
@@ -883,6 +884,7 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/versions/2/export/cancel`)
 
       expect(res.status).toBe(200)
+      expect(videoExports.cancelExport).toHaveBeenCalledTimes(1)
       expect(videoExports.cancelExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
       expect(cancelVideoVersion).toHaveBeenCalledTimes(1)
       expect(cancelVideoVersion).toHaveBeenCalledWith(41)
