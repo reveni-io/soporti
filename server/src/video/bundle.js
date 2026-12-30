@@ -1,7 +1,7 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
+import { VIDEO_PROJECT_FILE } from '../constants.js'
 
-export const PROJECT_FILE = 'project.json'
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
 const CSS_ASSET_URL_RE = /url\(\s*(['"]?)assets\/([^'")\s]*)\1\s*\)/g
@@ -167,7 +167,7 @@ function validateEntries(entries, { files, field, extension, required }) {
 }
 
 function parseProject(files) {
-  const project = parseProjectJson(files[PROJECT_FILE])
+  const project = parseProjectJson(files[VIDEO_PROJECT_FILE])
   const styles = project.styles ?? []
 
   validateTitle(project.title)

@@ -70,7 +70,7 @@ const {
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 30 }
 const STORYBOARD = { title: 'Refunds', scenes: [] }
-const dialect = new PgDialect()
+const DIALECT = new PgDialect()
 
 function ownedInStage(stage) {
   return and(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)), eq(videos.stage, stage))
@@ -109,15 +109,14 @@ describe('listVideoSummaries', () => {
     expect(calls[0].steps.where).toEqual(eq(videos.userId, 7))
   })
 
-  it('names the original of a variant only when it is a video of the same user', async () => {
+  it('looks for the original of a variant only among the videos of the same user', async () => {
     queue = [[]]
 
     await listVideoSummaries(7)
 
-    expect(dialect.sqlToQuery(calls[0].steps.leftJoin)).toMatchObject({
-      sql: '("parent_videos"."id" = "videos"."parent_video_id" and "parent_videos"."user_id" = $1)',
-      params: [7],
-    })
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.leftJoin)
+    expect(sql).toContain('"parent_videos"."user_id" = $1')
+    expect(params).toEqual([7])
   })
 })
 

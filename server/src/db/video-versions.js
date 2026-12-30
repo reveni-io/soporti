@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAssets } from './schema.js'
-import { PROJECT_FILE } from '../video/bundle.js'
 import {
   VIDEO_KIND_COMPOSE,
   VIDEO_KIND_RENDER,
+  VIDEO_PROJECT_FILE,
   VIDEO_PHASE_MUSIC,
   VIDEO_PHASE_PREPARING,
   VIDEO_RESULT_BUSY,
@@ -538,7 +538,7 @@ export async function listVersionSummaries(videoIds) {
       videoFiles,
       and(
         eq(videoFiles.versionId, videoVersions.id),
-        eq(videoFiles.path, PROJECT_FILE),
+        eq(videoFiles.path, VIDEO_PROJECT_FILE),
         eq(videoVersions.previewReady, true)
       )
     )
