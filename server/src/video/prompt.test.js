@@ -76,6 +76,7 @@ describe('VIDEO_INSTRUCTIONS', () => {
     expect(VIDEO_INSTRUCTIONS).toContain(KIT_REFERENCE_SECTION)
     for (const tool of [
       'copy_repo_asset',
+      'use_attachment_image',
       'write_project_file',
       'edit_project_file',
       'check_video',
@@ -113,6 +114,19 @@ describe('VIDEO_INSTRUCTIONS', () => {
       expect(VIDEO_INSTRUCTIONS).toContain(bar)
     }
   })
+
+  it('never draws a logo and says what it wrote as text instead', () => {
+    expect(VIDEO_INSTRUCTIONS).toContain("Never draw a logo, neither the company's own nor another company's")
+    expect(VIDEO_INSTRUCTIONS).toContain("When it is in neither, write the brand's name as text in the brand's font.")
+    expect(VIDEO_INSTRUCTIONS).toContain('Inline SVG is for the interface itself: the cursor, arrows')
+    expect(VIDEO_INSTRUCTIONS).toContain(
+      "Without a logo file, the brand mark and the lockup are the brand's name set in its font."
+    )
+    expect(VIDEO_INSTRUCTIONS).toContain(
+      'you wrote its name as text instead, say which ones; otherwise say nothing about it'
+    )
+    expect(KIT_REFERENCE_SECTION).toContain('Never write an image or a font into a project file as base64')
+  })
 })
 
 describe('buildCompositionPrompt', () => {
@@ -127,10 +141,17 @@ describe('buildCompositionPrompt', () => {
     expect(text).toContain('`R.video({ duration: 30 })`')
     expect(text).toContain('0.5 s plus 0.4 s per word (a 6-word caption needs 2.9 s)')
     expect(text).toContain('### spec.pdf\n\nReports are shared at once.')
-    expect(text).toContain('- shot.png (attached below)')
+    expect(text).toContain('- shot.png (attached below, imageId `img-1`)')
     expect(text).toContain('"title": "Reports"')
     expect(text).toContain('Compose the video from scratch with the approved storyboard. The project is empty.')
     expect(text).not.toContain('## Change request')
+  })
+
+  it('leaves out the ID of an attached image that is no longer stored', () => {
+    const text = prompt({ brief: { attachments: [{ name: 'gone.png', imageId: 'img-2' }] } })
+
+    expect(text).toContain('- gone.png (no longer available)')
+    expect(text).not.toContain('img-2')
   })
 
   it('drops to 30 fps for long videos and follows the format and the pace', () => {

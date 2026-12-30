@@ -70,6 +70,7 @@ function scene(start, end, title) {
 function agentOutput(scenes, overrides = {}) {
   return {
     reply: '  Here is a first storyboard.  ',
+    missingImages: [],
     storyboard: {
       title: 'Reports',
       summary: 'Share a report in one click.',
@@ -136,6 +137,34 @@ describe('startStoryboardDraft', () => {
       reply: 'Here is a first storyboard.',
     })
     expect(failStoryboard).not.toHaveBeenCalled()
+  })
+
+  it('asks the agent for the missing logos and images next to the reply', async () => {
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Only')]) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    const { outputType } = Agent.mock.calls[0][0]
+    const output = agentOutput([scene(0, 30, 'Only')])
+    const { missingImages: _missingImages, ...withoutMissing } = output
+
+    expect(outputType.safeParse(output).success).toBe(true)
+    expect(outputType.safeParse(withoutMissing).success).toBe(false)
+  })
+
+  it('saves the reply with a line for the missing images it does not name', async () => {
+    runStreamed.mockResolvedValue({
+      finalOutput: { ...agentOutput([scene(0, 30, 'Only')]), missingImages: ['Acme Pay'] },
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    expect(saveStoryboard.mock.calls[0][2].reply).toBe(
+      'Here is a first storyboard.\n\nNot in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, create a new video with them attached.'
+    )
   })
 
   it('makes the scenes contiguous from 0 and fits them to the requested duration', async () => {

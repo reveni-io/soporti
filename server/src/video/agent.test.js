@@ -148,7 +148,7 @@ describe('composeVideo', () => {
     expect(runStreamed).toHaveBeenCalledTimes(1)
     const [, input, options] = runStreamed.mock.calls[0]
     expect(input[0].content[0].text).toContain('Compose the video from scratch with the approved storyboard.')
-    expect(input[0].content[0].text).toContain('- shot.png (attached below)')
+    expect(input[0].content[0].text).toContain(`- shot.png (attached below, imageId \`${IMAGE_ID}\`)`)
     expect(input[0].content[1]).toEqual({ type: 'input_image', image: 'data:image/png;base64,AAAA' })
     expect(options).toMatchObject({ maxTurns: 300, signal, toolNotFoundBehavior: 'return_error_to_model' })
     expect(trackAgentRun.mock.calls[0][0]).toMatchObject({ channel: 'video', subject: VIDEO_ID, userId: 7 })

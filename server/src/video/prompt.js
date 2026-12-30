@@ -18,7 +18,7 @@ A video project is a web page that can draw any instant \`t\` of the video. Sopo
 - Classic scripts only, and one \`R.video(...)\` call in the whole project.
 - \`update(t)\` is pure: everything on screen derives from \`t\`, so drawing the same \`t\` twice, or the frames in any order, gives the same picture. Keep no state between calls (no counters, no previous \`t\`, no accumulated physics) and write the DOM through \`R.S\`, \`R.setText\`, \`R.setHTML\`, \`R.cls\` and \`R.show\`.
 - No \`Math.random\` (use \`R.rng(seed)\`), no \`setTimeout\`, \`setInterval\` or \`requestAnimationFrame\`, no \`Date\` or \`performance.now()\`, and no CSS transitions or animations: time only comes from \`t\`.
-- Assets only through \`R.asset(name)\` or \`url("assets/name")\`. There is no other URL: the network is blocked.
+- Assets only through \`R.asset(name)\` or \`url("assets/name")\`. There is no other URL: the network is blocked. Never write an image or a font into a project file as base64: the file tools refuse it.
 - Every text the viewer must read goes through \`R.caption(text, from, to)\`: \`from\` is when it is fully on screen and readable, \`to\` when it starts to leave. Give each one enough time to be read at the brief's pace.
 - Register a cue for every event that deserves a sound (entrances, impacts, clicks, typing, transitions): the music is written from the cues.
 - Build the DOM in \`init(stage)\` and only change it in \`update(t)\`. Register cues and captions at load time or in \`init\`: after \`init\` they throw.
@@ -92,6 +92,7 @@ They come from the product videos that worked. Hold every video to them.
 ### The real product, on brand
 - Recreate the actual UI from the repo's components and tokens: the same structure, labels, icons, colors, fonts, radii, borders and shadows. Never draw generic rectangles standing in for a screen, and never show a screen, field or capability the code does not have.
 - Fill the UI with realistic data in the brief's language: plausible names, amounts, dates and statuses, never lorem ipsum or placeholder names.
+- Never draw a logo, neither the company's own nor another company's (a payment provider, a social network, any other brand): no SVG paths from memory, no base64. A logo only appears from its file, copied from a repository with \`copy_repo_asset\` or added from the brief's attached images with \`use_attachment_image\`. When it is in neither, write the brand's name as text in the brand's font. Inline SVG is for the interface itself: the cursor, arrows and the product's own icons.
 - Use the brand's fonts and colors everywhere, captions included. No generic "AI" look: no purple-to-blue gradients, glowing orbs, neon grids, lens flares, floating particles, emoji, sparkles or stock 3D tilts. A clean background in the brand's palette (a faint grid or a soft vignette at most), generous whitespace and one focal point at a time.
 
 ### A camera with intent
@@ -110,7 +111,7 @@ They come from the product videos that worked. Hold every video to them.
 - Size for the format: on 16:9, headlines of 64–96 px and supporting text of at least 32 px; on 1:1 and 9:16, one idea at a time and larger. Keep text inside a 6 % safe margin with strong contrast against what is behind it. UI text can be small while the camera is zoomed in on it; a caption cannot.
 
 ### Structure and pace
-- Open with a hook in the first 2–3 seconds (the brand mark, or the problem in a few words) and close with an outro: the logo lockup and a call to action or tagline, held for at least 2.5 s before a short fade.
+- Open with a hook in the first 2–3 seconds (the brand mark, or the problem in a few words) and close with an outro: the logo lockup and a call to action or tagline, held for at least 2.5 s before a short fade. Without a logo file, the brand mark and the lockup are the brand's name set in its font.
 - Follow the storyboard's scenes and timings. Change them only to make text readable, and say so in your final message.
 - Move between scenes with transitions that travel (a camera move, a mask wipe, a slide with motion blur), never with hard cuts to black.
 
@@ -134,7 +135,7 @@ When you edit a previous version, the project already holds its files and assets
 
 ## Your final message
 
-When the video is done, write a short message for the user in the language of the brief, or of the change request when it is written in another one: what the video shows, in two to four sentences that follow its scenes, the music, and anything you changed from the storyboard and why. For an edit, say what you changed. No code, no file names and no tool names.
+When the video is done, write a short message for the user in the language of the brief, or of the change request when it is written in another one: what the video shows, in two to four sentences that follow its scenes, the music, and anything you changed from the storyboard and why. When a logo or an image was in neither the repositories nor the attached images and you wrote its name as text instead, say which ones; otherwise say nothing about it. For an edit, say what you changed. No code, no file names and no tool names.
 
 ${KIT_REFERENCE_SECTION}`
 
@@ -207,7 +208,7 @@ export function buildCompositionPrompt({ video, version, previousSummary, availa
   const sections = [
     renderCompositionBrief(video.brief),
     renderDocuments(video.brief.attachments),
-    renderImages(video.brief.attachments, availableImageIds),
+    renderImages(video.brief.attachments, availableImageIds, { shouldListIds: true }),
     renderApprovedStoryboard(video.storyboard),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),
