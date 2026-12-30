@@ -148,6 +148,7 @@ describe('startStoryboardDraft', () => {
     const { outputType } = Agent.mock.calls[0][0]
     const output = agentOutput([scene(0, 30, 'Only')])
     const { missingImages: _missingImages, ...withoutMissing } = output
+
     expect(outputType.safeParse(output).success).toBe(true)
     expect(outputType.safeParse(withoutMissing).success).toBe(false)
   })

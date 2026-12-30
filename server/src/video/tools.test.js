@@ -310,6 +310,20 @@ describe('images and fonts written as base64', () => {
     expect(files.saveProjectFile).toHaveBeenCalledWith(41, 'data.js', saved)
   })
 
+  it('refuses an edit that adds a second copy of an image the file already embedded', async () => {
+    const legacyImage = `data:image/png;base64,${PNG_BASE64}`
+    files.readProjectFile.mockResolvedValue(`const LOGO = '${legacyImage}'\nconst COPY = null`)
+
+    const result = await invokeJson('edit_project_file', {
+      path: 'data.js',
+      oldString: 'const COPY = null',
+      newString: `const COPY = '${legacyImage}'`,
+    })
+
+    expect(result.error).toContain('"data.js" would embed an image or a font as base64 ("data:image/png;base64,')
+    expect(files.saveProjectFile).not.toHaveBeenCalled()
+  })
+
   it('rewrites a whole file that keeps the image it already had', async () => {
     const legacy = `R.DATA = { logo: 'data:image/png;base64,${PNG_BASE64}', color: 'green' }`
     files.readProjectFile.mockResolvedValue(legacy)
@@ -335,6 +349,7 @@ describe('images and fonts written as base64', () => {
     const result = await invokeJson('write_project_file', { path: 'ui/cursor.js', content })
 
     expect(result).toEqual({ path: 'ui/cursor.js', bytes: content.length })
+    expect(files.saveProjectFile).toHaveBeenCalledTimes(1)
     expect(files.saveProjectFile).toHaveBeenCalledWith(41, 'ui/cursor.js', content)
   })
 })

@@ -3,6 +3,7 @@ import { findEmbeddedAssets } from './embedded-assets.js'
 
 const KB = 1024
 const BODY_BYTES = 120
+const PIECE_RE = /.{1,20}/g
 
 function encode(header) {
   return Buffer.concat([Buffer.from(header, 'latin1'), Buffer.alloc(BODY_BYTES, 7)]).toString('base64')
@@ -44,6 +45,11 @@ describe('findEmbeddedAssets', () => {
     ['OpenType', encode('OTTO\x00\x0b\x00\x80')],
     ['SVG', SVG],
     ['XML-declared SVG', encode('<?xml version="1.0"?><svg>')],
+    ['BMP', encode('BM\x36\x00\x00\x00\x00\x00\x00\x00')],
+    ['ICO', encode('\x00\x00\x01\x00\x01\x00\x10\x10')],
+    ['little-endian TIFF', encode('II*\x00\x08\x00\x00\x00')],
+    ['big-endian TIFF', encode('MM\x00*\x00\x00\x00\x08')],
+    ['AVIF', encode('\x00\x00\x00\x20ftypavif\x00\x00\x00\x00')],
   ])('finds the base64 of a %s file kept apart from its data URI', (_label, payload) => {
     const text = `const LOGO = '${payload}'\nimg.src = R.DATA.prefix + LOGO`
 
@@ -51,12 +57,14 @@ describe('findEmbeddedAssets', () => {
   })
 
   it('finds a payload split into strings shorter than a run it would flag', () => {
-    const pieces = PNG.match(/.{1,20}/g)
+    const pieces = PNG.match(PIECE_RE)
     const concatenated = `const LOGO = '${pieces.join("' +\n  '")}'`
     const listed = `const LOGO = ["${pieces.join('", "')}"].join('')`
+    const mixedQuotes = `const LOGO = '${pieces[0]}' + "${pieces.slice(1).join('')}"`
 
     expect(findEmbeddedAssets(concatenated)).toEqual([PNG])
     expect(findEmbeddedAssets(listed)).toEqual([PNG])
+    expect(findEmbeddedAssets(mixedQuotes)).toEqual([PNG])
   })
 
   it('finds a data URI whose prefix is split into strings', () => {

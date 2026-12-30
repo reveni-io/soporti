@@ -76,13 +76,33 @@ function describeEmbeddedAsset(path, asset) {
   return `"${path}" would embed an image or a font as base64 ("${asset.slice(0, EMBEDDED_PREVIEW_LENGTH)}…"). Images and fonts are assets: copy the file from a repository with copy_repo_asset, or add an image attached to the brief with use_attachment_image. When a logo or an image is in neither, write its name as text instead: never draw a logo. When a font is in neither, use the closest system font stack. Inline SVG for the interface, such as the cursor, an arrow or an icon, is fine.`
 }
 
+function countAssets(assets) {
+  const counts = new Map()
+  for (const asset of assets) counts.set(asset, (counts.get(asset) ?? 0) + 1)
+
+  return counts
+}
+
+function findAddedAsset(assets, previousAssets) {
+  const remaining = countAssets(previousAssets)
+
+  for (const asset of assets) {
+    const left = remaining.get(asset) ?? 0
+
+    if (left === 0) return asset
+
+    remaining.set(asset, left - 1)
+  }
+
+  return null
+}
+
 async function findEmbeddingProblem({ path, content, loadPrevious }) {
   const embedded = findEmbeddedAssets(content)
 
   if (embedded.length === 0) return null
 
-  const existing = new Set(findEmbeddedAssets((await loadPrevious()) ?? ''))
-  const added = embedded.find(asset => !existing.has(asset))
+  const added = findAddedAsset(embedded, findEmbeddedAssets((await loadPrevious()) ?? ''))
 
   if (!added) return null
 
