@@ -356,6 +356,7 @@ describe('videos routes', () => {
     function editAgainst(storyboard) {
       editStoryboard.mockImplementation(async (_id, _userId, applyEdit) => {
         const edited = applyEdit(storyboard)
+
         if (edited.error) return { status: 'invalid', error: edited.error }
 
         getVideo.mockResolvedValue(videoRow({ storyboard: edited.value }))

@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { applyStoryboardEdit, assignSceneIds, parseStoryboardEdit, roundTime, withSceneIds } from './scenes.js'
+import {
+  applyStoryboardEdit,
+  assignSceneIds,
+  capSceneTexts,
+  parseStoryboardEdit,
+  roundTime,
+  withSceneIds,
+} from './scenes.js'
 
 const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
@@ -181,7 +188,31 @@ describe('applyStoryboardEdit', () => {
     expect(value).toEqual(storyboard())
   })
 
+  it('edits a scene that shows no product screen and keeps it without sources', () => {
+    const plain = { ...storyboard(), scenes: [{ ...scene('end', 0, 30, 'Try it'), sources: [] }] }
+
+    const { value } = applyStoryboardEdit(plain, parseStoryboardEdit({ scenes: [edit('end', 'Try it now', 6)] }).value)
+
+    expect(value.scenes).toEqual([{ ...scene('end', 0, 6, 'Try it'), onScreenText: 'Try it now', sources: [] }])
+  })
+
   it('refuses a scene that is not in the storyboard', () => {
     expect(apply([edit('ghost', 'Boo', 10)])).toEqual({ error: 'A scene of the edit is no longer in the storyboard.' })
+  })
+})
+
+describe('capSceneTexts', () => {
+  it('cuts a text longer than a hand edit accepts and leaves the others alone', () => {
+    const scenes = capSceneTexts([scene('a', 0, 5, 'x'.repeat(600)), scene('b', 5, 10, 'Short')])
+
+    expect(scenes.map(item => item.onScreenText)).toEqual(['x'.repeat(500), 'Short'])
+    expect(scenes[0].visual).toBe(`The headline "${'x'.repeat(600)}" rises`)
+  })
+
+  it('never leaves half of a character at the cut', () => {
+    const [cut] = capSceneTexts([scene('a', 0, 5, `${'x'.repeat(499)}😀 and more`)])
+
+    expect(cut.onScreenText).toBe('x'.repeat(499))
+    expect(parseStoryboardEdit({ scenes: [edit('a', cut.onScreenText, 5)] }).error).toBeUndefined()
   })
 })

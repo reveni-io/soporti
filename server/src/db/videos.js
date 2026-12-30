@@ -130,12 +130,14 @@ export async function editStoryboard(id, userId, applyEdit) {
       .where(ownedVideo(id, userId))
       .for('update')
       .limit(1)
+
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_STORYBOARD || !video.storyboard) {
       return { status: VIDEO_RESULT_CONFLICT, stage: video.stage }
     }
 
     const edited = applyEdit(withSceneIds(video.storyboard))
+
     if (edited.error) return { status: VIDEO_RESULT_INVALID, error: edited.error }
 
     await tx.update(videos).set({ storyboard: edited.value, updatedAt: new Date() }).where(ownedVideo(id, userId))

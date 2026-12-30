@@ -5,6 +5,7 @@ const SCENE_ID_BYTES = 4
 const LEGACY_ID_PREFIX = 'scene-'
 const TIME_STEPS_PER_SECOND = 10
 const MAX_ON_SCREEN_TEXT_LENGTH = 500
+const TRAILING_HIGH_SURROGATE_RE = /[\uD800-\uDBFF]$/
 const MAX_SCENE_ID_LENGTH = 64
 const MIN_SCENE_STEPS = 1
 const MAX_SCENE_STEPS = MAX_VIDEO_DURATION_SECONDS * TIME_STEPS_PER_SECOND
@@ -15,6 +16,7 @@ export function roundTime(seconds) {
 
 function newSceneId(taken) {
   let id = randomBytes(SCENE_ID_BYTES).toString('hex')
+
   while (taken.has(id)) id = randomBytes(SCENE_ID_BYTES).toString('hex')
   taken.add(id)
 
@@ -33,8 +35,14 @@ export function assignSceneIds(scenes, knownIds = new Set()) {
   })
 }
 
+function capText(text) {
+  const cut = text.slice(0, MAX_ON_SCREEN_TEXT_LENGTH)
+
+  return cut.replace(TRAILING_HIGH_SURROGATE_RE, '')
+}
+
 export function capSceneTexts(scenes) {
-  return scenes.map(scene => ({ ...scene, onScreenText: scene.onScreenText.slice(0, MAX_ON_SCREEN_TEXT_LENGTH) }))
+  return scenes.map(scene => ({ ...scene, onScreenText: capText(scene.onScreenText) }))
 }
 
 export function withSceneIds(storyboard) {

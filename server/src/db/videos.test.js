@@ -124,6 +124,7 @@ describe('listVideoSummaries', () => {
 
     await listVideoSummaries(7)
 
+    expect(calls).toHaveLength(1)
     const { sql } = DIALECT.sqlToQuery(calls[0].columns.storyboardSeconds.getSQL())
     expect(sql).toBe(`("videos"."storyboard" ->> 'durationSeconds')::double precision`)
   })
@@ -264,6 +265,7 @@ describe('editStoryboard', () => {
     expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'conflict', stage: 'production' })
 
     queue = [[{ stage: 'storyboard', storyboard: null }]]
+
     expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'conflict', stage: 'storyboard' })
     expect(calls.filter(call => call.op === 'update')).toHaveLength(0)
   })
