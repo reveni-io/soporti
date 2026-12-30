@@ -330,7 +330,31 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/9'))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
     expect(result.current.source).toEqual({ pullRequest: null, error: null })
+  })
+
+  it('forgets the card when any link of the idea changes, not only the first one', async () => {
+    global.fetch = serve({ source: PULL_REQUEST })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+    const idea = 'https://example.com/docs and https://example.com/acme/shop/pull/482'
+
+    act(() => result.current.pasteIdea(idea))
+    await act(async () => result.current.setIdea(idea))
+    act(() => result.current.setIdea('https://example.com/docs and https://example.com/acme/shop/pull/48'))
+
+    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+  })
+
+  it('ticks the repo of the pull request even when repos were picked by hand', async () => {
+    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.toggleRepo('acme/api'))
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+
+    expect(result.current.fields.repos).toEqual(['acme/shop', 'acme/api'])
   })
 
   it('does not create the video while the pull request of the idea cannot be opened', async () => {

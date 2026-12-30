@@ -12,6 +12,7 @@ const NO_SOURCE = { pullRequest: null, error: null }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
+const LINKS_RE = /https?:\/\/\S+/g
 
 function validateBrief(fields, source) {
   const errors = {}
@@ -22,12 +23,18 @@ function validateBrief(fields, source) {
   return errors
 }
 
-function linkOf(idea) {
-  return idea.match(LINK_RE)?.[0] ?? null
+function linksOf(idea) {
+  return idea.match(LINKS_RE)?.join(' ') ?? null
 }
 
 function toSource(answer) {
   return { pullRequest: answer.source, error: answer.sourceError }
+}
+
+function tickSourceRepo(fields, card) {
+  if (!card?.repo || fields.repos.includes(card.repo)) return fields
+
+  return { ...fields, repos: [card.repo, ...fields.repos] }
 }
 
 function toBriefAttachment({ name, text, imageId }) {
@@ -85,7 +92,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
-  const linkRef = useRef(null)
+  const linksRef = useRef(null)
   const { saving, error, save } = useSaveField(onLogout)
   const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
@@ -104,9 +111,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     const next = answer.suggestion
 
     setSource(toSource(answer))
+
     if (!next) return
 
-    setFields(previous => fillIn(previous, touched, next))
+    setFields(previous => tickSourceRepo(fillIn(previous, touched, next), answer.source))
     setRepoMatch(describeRepoMatch(touched, next))
     setFilledOptions(filledInOptions(touched, next))
   }
@@ -118,10 +126,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     if (name === 'repos') setRepoMatch(previous => ({ ...previous, isNoRepoMatch: false }))
   }
 
-  function forgetSourceOfAnotherLink(link) {
-    if (link === linkRef.current) return
+  function forgetSourceOfOtherLinks(links) {
+    if (links === linksRef.current) return
 
-    linkRef.current = link
+    linksRef.current = links
     setSource(NO_SOURCE)
   }
 
@@ -133,7 +141,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
     setIsFilledIn(false)
-    forgetSourceOfAnotherLink(linkOf(idea))
+    forgetSourceOfOtherLinks(linksOf(idea))
     suggestion.request(idea, { isImmediate })
   }
 
@@ -161,7 +169,9 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     if (!settled) return { brief: fields, settledSource: source }
     if (!settled.suggestion) return { brief: fields, settledSource: toSource(settled) }
 
-    return { brief: fillIn(fields, touchedRef.current, settled.suggestion), settledSource: toSource(settled) }
+    const brief = tickSourceRepo(fillIn(fields, touchedRef.current, settled.suggestion), settled.source)
+
+    return { brief, settledSource: toSource(settled) }
   }
 
   async function submit(attachments) {

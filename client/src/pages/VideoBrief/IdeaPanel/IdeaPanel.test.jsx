@@ -60,6 +60,7 @@ describe('IdeaPanel', () => {
 
   it('asks for the link of a pull request in the idea box when the person starts from one', async () => {
     const user = userEvent.setup()
+
     render(
       <IdeaPanel
         idea=""
@@ -72,6 +73,7 @@ describe('IdeaPanel', () => {
         onIdeaPaste={vi.fn()}
       />
     )
+
     const box = screen.getByRole('textbox', { name: 'What do you want to show?' })
 
     expect(box.placeholder).toMatch(/^e\.g\. How a customer/)

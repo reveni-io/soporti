@@ -27,6 +27,7 @@ const NOT_SAID = ''
 const NO_OUTPUT_ERROR = 'The video model returned no brief.'
 const NO_ANSWER = { suggestion: null, source: null, sourceError: null }
 const NOTHING_DEDUCED = { fields: {}, candidates: [] }
+const SOURCE_LOOKUP_ERROR = 'Soporti could not open that link right now. Try again in a moment.'
 
 const SUGGESTION_SCHEMA = z.object({
   repos: z.array(z.string()),
@@ -135,12 +136,17 @@ async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal 
   }
 }
 
-function resolveSource(link, repos) {
+async function resolveSource(link, repos) {
   if (!link) return null
 
   const names = repos.map(repo => repo.fullName)
 
-  return resolvePullRequest(link, names)
+  try {
+    return await resolvePullRequest(link, names)
+  } catch (err) {
+    console.error('[videos] Failed to open the link of an idea:', err.message)
+    return { error: SOURCE_LOOKUP_ERROR }
+  }
 }
 
 function withSourceRepo(suggestion, repo) {

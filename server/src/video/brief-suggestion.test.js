@@ -251,6 +251,26 @@ describe('suggestBrief', () => {
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
     })
 
+    it('keeps the deduction and asks to try again when GitHub refuses for another reason', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getPullRequest.mockRejectedValue(Object.assign(new Error('API rate limit exceeded'), { status: 403 }))
+      answer({ format: '9:16' })
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(answered).toEqual({
+        suggestion: { fields: { format: '9:16' }, candidates: [] },
+        source: null,
+        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+      })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        '[videos] Failed to open the link of an idea:',
+        'API rate limit exceeded'
+      )
+      consoleError.mockRestore()
+    })
+
     it('keeps the pull request when the model is cancelled or runs out of time', async () => {
       const controller = new AbortController()
       runStreamed.mockImplementation(async () => {
