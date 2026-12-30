@@ -95,6 +95,10 @@ export async function setCartesiaApiKey(apiKey) {
   cache.delete(CARTESIA_API_KEY_KEY)
 }
 
+export async function isCartesiaConfigured() {
+  return Boolean(await getCartesiaApiKey())
+}
+
 export async function getCartesiaVoice() {
   const voice = await getCachedValue(CARTESIA_VOICE_KEY)
 

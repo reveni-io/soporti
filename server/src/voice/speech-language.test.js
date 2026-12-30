@@ -38,7 +38,27 @@ describe('detectLanguage', () => {
     expect(detectLanguage('')).toBeNull()
   })
 
-  it('says nothing for a language it does not know', () => {
+  it('recognises Spanish made only of everyday function words', () => {
+    expect(detectLanguage('Lo revisamos con calma, te digo algo en un rato.')).toBe('es')
+  })
+
+  it('recognises a short English request made only of everyday words', () => {
+    expect(detectLanguage('Give me a moment.')).toBe('en')
+  })
+
+  it('does not mistake French for Spanish, leaving it to the voice', () => {
+    expect(detectLanguage('La commande est en route.')).toBeNull()
+  })
+
+  it('does not mistake Portuguese for Spanish, leaving it to the voice', () => {
+    expect(detectLanguage('O pedido está a caminho.')).toBeNull()
+  })
+
+  it('leaves any other language to the voice', () => {
     expect(detectLanguage('Die Bestellung ist unterwegs.')).toBeNull()
+  })
+
+  it('says nothing when two languages score the same', () => {
+    expect(detectLanguage('con the')).toBeNull()
   })
 })

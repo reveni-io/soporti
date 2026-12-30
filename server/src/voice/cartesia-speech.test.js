@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const getCartesiaApiKey = vi.fn()
 const getCartesiaVoice = vi.fn()
-vi.mock('./settings.js', () => ({ getCartesiaApiKey, getCartesiaVoice }))
+const isCartesiaConfigured = vi.fn()
+vi.mock('./settings.js', () => ({ getCartesiaApiKey, getCartesiaVoice, isCartesiaConfigured }))
 
 const cartesia = await import('./cartesia-speech.js')
 
@@ -40,6 +41,8 @@ function respondWith(...pieces) {
 }
 
 function sentBody() {
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
   return JSON.parse(fetchMock.mock.calls[0][1].body)
 }
 
@@ -48,6 +51,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   getCartesiaApiKey.mockResolvedValue(API_KEY)
   getCartesiaVoice.mockResolvedValue(VOICE)
+  isCartesiaConfigured.mockResolvedValue(true)
 })
 
 afterEach(() => {
@@ -183,6 +187,7 @@ describe('cartesia speech provider', () => {
     controller.abort()
 
     await expect(speaking).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true)
   })
 
@@ -217,10 +222,10 @@ describe('cartesia speech provider', () => {
   })
 
   it('is not ready without a key or without a voice', async () => {
-    getCartesiaApiKey.mockResolvedValue(null)
+    isCartesiaConfigured.mockResolvedValue(false)
     expect(await cartesia.speechReadiness()).toEqual({ configured: false, supported: true })
 
-    getCartesiaApiKey.mockResolvedValue(API_KEY)
+    isCartesiaConfigured.mockResolvedValue(true)
     getCartesiaVoice.mockResolvedValue(null)
     expect(await cartesia.speechReadiness()).toEqual({ configured: false, supported: true })
   })

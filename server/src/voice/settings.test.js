@@ -8,6 +8,7 @@ const {
   getCartesiaApiKey,
   getCartesiaVoice,
   getSpeechProviderId,
+  isCartesiaConfigured,
   getVoice,
   isVoiceEnabled,
   parseCartesiaApiKey,
@@ -111,6 +112,7 @@ describe('speech provider', () => {
     await getSpeechProviderId()
     await setSpeechProviderId('cartesia')
 
+    expect(setConfigValue).toHaveBeenCalledTimes(1)
     expect(setConfigValue).toHaveBeenCalledWith('voice_speech_provider', 'cartesia')
     expect(await getSpeechProviderId()).toBe('cartesia')
   })
@@ -172,6 +174,15 @@ describe('Cartesia API key', () => {
     stored = { voice_cartesia_api_key: 'v1:not:really-encrypted' }
 
     expect(await getCartesiaApiKey()).toBeNull()
+    expect(await isCartesiaConfigured()).toBe(false)
+  })
+
+  it('is configured once a key is saved', async () => {
+    expect(await isCartesiaConfigured()).toBe(false)
+
+    await setCartesiaApiKey('sk_car_secret123')
+
+    expect(await isCartesiaConfigured()).toBe(true)
   })
 
   it('counts a key stored in plain text as not configured', async () => {

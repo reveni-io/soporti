@@ -8,7 +8,15 @@ const isVoiceEnabled = vi.fn()
 const getSpeechProviderId = vi.fn()
 const getCartesiaApiKey = vi.fn()
 const getCartesiaVoice = vi.fn()
-vi.mock('./settings.js', () => ({ getVoice, isVoiceEnabled, getSpeechProviderId, getCartesiaApiKey, getCartesiaVoice }))
+const isCartesiaConfigured = vi.fn()
+vi.mock('./settings.js', () => ({
+  getVoice,
+  isVoiceEnabled,
+  getSpeechProviderId,
+  getCartesiaApiKey,
+  getCartesiaVoice,
+  isCartesiaConfigured,
+}))
 
 const readAloud = vi.fn()
 const warmUpSpeech = vi.fn()
@@ -44,6 +52,7 @@ beforeEach(() => {
   getSpeechProviderId.mockResolvedValue(null)
   getCartesiaApiKey.mockResolvedValue('sk_car_TestKey1234567890abcd')
   getCartesiaVoice.mockResolvedValue({ id: 'voice-clara', name: 'Clara', language: 'en' })
+  isCartesiaConfigured.mockResolvedValue(true)
 })
 
 function cartesiaStream(...events) {
@@ -296,7 +305,7 @@ describe('getVoiceReadiness with Cartesia', () => {
   it('needs the OpenAI key to listen and the Cartesia key and voice to speak', async () => {
     getSpeechProviderId.mockResolvedValue('cartesia')
     getOpenAIApiKey.mockResolvedValue(null)
-    getCartesiaApiKey.mockResolvedValue(null)
+    isCartesiaConfigured.mockResolvedValue(false)
 
     expect(await getVoiceReadiness()).toEqual({
       listeningConfigured: false,

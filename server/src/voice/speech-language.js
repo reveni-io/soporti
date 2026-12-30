@@ -1,10 +1,21 @@
-const SPANISH_WORDS = vocabulary(
-  'el los las del y está están estoy muy también hay hola gracias puedes puedo tienes tiene tengo dónde qué cómo cuál vale esto eso ya sí pero usted ahora aquí'
-)
-const ENGLISH_WORDS = vocabulary(
-  "the and of to it that for you with are this be have not from they can which we your there what would yes hello thanks please here it's i'm don't"
-)
-const SPANISH_MARK_RE = /[ñ¿¡]/gu
+const VOCABULARIES = {
+  es: vocabulary(
+    'el la los las de del que y en un una es por para con se su lo te al como más pero muy está están hay sí ya también qué cómo hola gracias esto eso algo'
+  ),
+  en: vocabulary(
+    "the and of to a in is it that for you with on are this be at have not from they can an which we your there what would yes hello thanks please here i it's i'm don't was will so me my"
+  ),
+  fr: vocabulary(
+    'le la les des de du un une et est en que qui pas pour dans sur avec ce il elle nous vous je au aux ne sont mais'
+  ),
+  pt: vocabulary(
+    'o a os as de do da dos das um uma e é em no na que não com para por mais muito você está são obrigado'
+  ),
+  it: vocabulary('il lo la gli le di del della un una e è in che non per con si sono ma anche questo'),
+  de: vocabulary('der die das und ist nicht ein eine zu den von mit sich auf für ich sie es im dem'),
+}
+const LANGUAGE_MARKS = { es: /[ñ¿¡]/gu, pt: /[ãõ]/gu }
+const DETECTED_LANGUAGES = new Set(['es', 'en'])
 const WORD_RE = /[\p{L}']+/gu
 const CURLY_APOSTROPHE_RE = /’/g
 
@@ -12,8 +23,11 @@ function vocabulary(words) {
   return new Set(words.split(' '))
 }
 
-function countIn(words, known) {
-  return words.filter(word => known.has(word)).length
+function score(language, words, text) {
+  const known = words.filter(word => VOCABULARIES[language].has(word)).length
+  const marks = LANGUAGE_MARKS[language] ? (text.match(LANGUAGE_MARKS[language]) ?? []).length : 0
+
+  return known + marks
 }
 
 export function detectLanguage(text) {
@@ -21,11 +35,12 @@ export function detectLanguage(text) {
     .toLowerCase()
     .replace(CURLY_APOSTROPHE_RE, "'")
   const words = lower.match(WORD_RE) ?? []
-  const spanish = countIn(words, SPANISH_WORDS) + (lower.match(SPANISH_MARK_RE) ?? []).length
-  const english = countIn(words, ENGLISH_WORDS)
+  const [best, runnerUp] = Object.keys(VOCABULARIES)
+    .map(language => ({ language, points: score(language, words, lower) }))
+    .sort((a, b) => b.points - a.points)
 
-  if (spanish > english) return 'es'
-  if (english > spanish) return 'en'
+  if (best.points === 0 || best.points === runnerUp.points) return null
+  if (!DETECTED_LANGUAGES.has(best.language)) return null
 
-  return null
+  return best.language
 }

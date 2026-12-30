@@ -1,6 +1,6 @@
 import { SPEECH_SAMPLE_RATE } from '../constants.js'
 import { cartesiaFailure, cartesiaRequest } from './cartesia-api.js'
-import { getCartesiaApiKey, getCartesiaVoice } from './settings.js'
+import { getCartesiaApiKey, getCartesiaVoice, isCartesiaConfigured } from './settings.js'
 import { SpeechProviderError } from './speech-error.js'
 import { detectLanguage } from './speech-language.js'
 
@@ -30,6 +30,7 @@ function parseFrame(frame) {
     .filter(line => line.startsWith(DATA_PREFIX))
     .map(line => line.slice(DATA_PREFIX.length).trim())
     .join('\n')
+
   if (!data) return null
 
   try {
@@ -42,6 +43,7 @@ function parseFrame(frame) {
 function speechRequest({ text, voice, language }) {
   const body = { model_id: model, transcript: text, voice: { id: voice.id }, output_format: OUTPUT_FORMAT }
   const spoken = language || detectLanguage(text) || voice.language
+
   if (!spoken) return body
 
   return { ...body, language: spoken }
@@ -87,17 +89,19 @@ function withTimeout(signal) {
 async function stream({ apiKey, request, signal, onAudio }) {
   const response = await cartesiaRequest(SPEECH_PATH, { apiKey, action: SPEAK_ACTION, body: request, signal })
   const finished = await readUntilDone(response.body, event => handleEvent(event, { apiKey, onAudio }))
+
   if (!finished) throw new SpeechProviderError(CUT_SHORT_MESSAGE)
 }
 
 export async function speechReadiness() {
-  const [apiKey, voice] = await Promise.all([getCartesiaApiKey(), getCartesiaVoice()])
+  const [keyConfigured, voice] = await Promise.all([isCartesiaConfigured(), getCartesiaVoice()])
 
-  return { configured: Boolean(apiKey && voice), supported: true }
+  return { configured: keyConfigured && Boolean(voice), supported: true }
 }
 
 export async function speak({ text, language, signal, onAudio }) {
   const [apiKey, voice] = await Promise.all([getCartesiaApiKey(), getCartesiaVoice()])
+
   if (!apiKey) throw new SpeechProviderError(NO_KEY_MESSAGE)
   if (!voice) throw new SpeechProviderError(NO_VOICE_MESSAGE)
 

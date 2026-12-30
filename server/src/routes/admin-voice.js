@@ -1,9 +1,9 @@
 import { Router, raw } from 'express'
 import {
-  getCartesiaApiKey,
   getCartesiaVoice,
   getSpeechProviderId,
   getVoice,
+  isCartesiaConfigured,
   isVoiceEnabled,
   parseCartesiaApiKey,
   parseVoice,
@@ -36,9 +36,9 @@ function parseSpeechProvider(value) {
 }
 
 async function describeCartesia() {
-  const [apiKey, voice] = await Promise.all([getCartesiaApiKey(), getCartesiaVoice()])
+  const [keyConfigured, voice] = await Promise.all([isCartesiaConfigured(), getCartesiaVoice()])
 
-  return { keyConfigured: Boolean(apiKey), voice }
+  return { keyConfigured, voice }
 }
 
 function parseAvatar(body) {

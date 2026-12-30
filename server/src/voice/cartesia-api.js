@@ -53,6 +53,7 @@ function parseJson(text) {
 
 export function cartesiaFailure({ status, errorCode, detail, apiKey, action }) {
   const known = classifyFailure(status, errorCode)
+
   if (known) return new SpeechProviderError(known.message, known.userMessage)
 
   return new SpeechProviderError(`Cartesia could not ${action} (HTTP ${status}): ${cleanDetail(detail, apiKey)}`)
@@ -73,6 +74,7 @@ async function responseFailure(response, { apiKey, action }) {
 
 function requestHeaders(apiKey, body) {
   const headers = { Authorization: `Bearer ${apiKey}`, 'Cartesia-Version': CARTESIA_VERSION }
+
   if (body === undefined) return headers
 
   return { ...headers, 'Content-Type': 'application/json' }
@@ -85,6 +87,7 @@ export async function cartesiaRequest(path, { apiKey, action, body, signal }) {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   })
+
   if (!response.ok) throw await responseFailure(response, { apiKey, action })
 
   return response

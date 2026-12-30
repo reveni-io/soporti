@@ -8,7 +8,7 @@ const setVoice = vi.fn()
 const setVoiceEnabled = vi.fn()
 const getSpeechProviderId = vi.fn()
 const setSpeechProviderId = vi.fn()
-const getCartesiaApiKey = vi.fn()
+const isCartesiaConfigured = vi.fn()
 const setCartesiaApiKey = vi.fn()
 const getCartesiaVoice = vi.fn()
 vi.mock('../voice/settings.js', async () => {
@@ -23,7 +23,7 @@ vi.mock('../voice/settings.js', async () => {
     setVoiceEnabled,
     getSpeechProviderId,
     setSpeechProviderId,
-    getCartesiaApiKey,
+    isCartesiaConfigured,
     setCartesiaApiKey,
     getCartesiaVoice,
   }
@@ -53,7 +53,7 @@ beforeEach(() => {
   getVoiceReadiness.mockResolvedValue({ listeningConfigured: true, speechConfigured: true, speechSupported: true })
   getVoice.mockResolvedValue('ash')
   getSpeechProviderId.mockResolvedValue(null)
-  getCartesiaApiKey.mockResolvedValue(null)
+  isCartesiaConfigured.mockResolvedValue(false)
   getCartesiaVoice.mockResolvedValue(null)
   getVoiceAvatarInfo.mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -91,7 +91,7 @@ describe('GET /api/admin/config/voice', () => {
 
   it('reports the chosen Cartesia setup without ever returning its key', async () => {
     getSpeechProviderId.mockResolvedValue('cartesia')
-    getCartesiaApiKey.mockResolvedValue(CARTESIA_KEY)
+    isCartesiaConfigured.mockResolvedValue(true)
     getCartesiaVoice.mockResolvedValue({ id: 'voice-clara', name: 'Clara', language: 'en' })
 
     const res = await request(app).get('/api/admin/config/voice')
@@ -201,6 +201,7 @@ describe('PUT /api/admin/config/voice/cartesia/key', () => {
 
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ keyConfigured: false })
+    expect(setCartesiaApiKey).toHaveBeenCalledTimes(1)
     expect(setCartesiaApiKey).toHaveBeenCalledWith('')
   })
 
