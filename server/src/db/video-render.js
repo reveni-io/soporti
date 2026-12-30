@@ -52,8 +52,8 @@ function projectFormat(version) {
   return FORMATS.find(format => format.width === version?.width && format.height === version?.height)?.label
 }
 
-function durationSeconds(preview, brief) {
-  if (preview?.durationMs == null) return brief.durationSeconds
+function durationSeconds(preview, video) {
+  if (preview?.durationMs == null) return video.storyboardSeconds ?? video.brief.durationSeconds
 
   return Math.round(preview.durationMs / MS_PER_SECOND)
 }
@@ -76,7 +76,7 @@ export function toVideoSummary(video, versions = []) {
     progress: latest?.progress ?? null,
     etaSeconds: latest?.etaSeconds ?? null,
     format: projectFormat(preview) ?? video.brief.format,
-    durationSeconds: durationSeconds(preview, video.brief),
+    durationSeconds: durationSeconds(preview, video),
     repos: video.brief.repos,
     parentVideoId: video.parentVideoId,
     latestVersion: latest?.version ?? null,
@@ -97,6 +97,7 @@ export function toVideoDetail(video, { versions = [], frames = [], queuePosition
     stage: video.stage,
     brief: video.brief,
     storyboard: video.storyboard,
+    storyboardNotices: video.storyboardNotices,
     storyboardError: video.storyboardError,
     parentVideoId: video.parentVideoId,
     messages: video.messages,

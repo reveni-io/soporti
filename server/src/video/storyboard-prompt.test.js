@@ -82,6 +82,22 @@ describe('buildStoryboardPrompt', () => {
     expect(prompt).toContain("Revise the current storyboard to answer the user's last message.")
   })
 
+  it('gives the scene ids and keeps the length the user set by hand over the one of the brief', () => {
+    const storyboard = {
+      title: 'Reports',
+      durationSeconds: 24.5,
+      scenes: [{ id: 'a1b2c3d4', start: 0, end: 24.5, title: 'All' }],
+    }
+
+    const prompt = buildStoryboardPrompt(video({ storyboard }), new Set())
+
+    expect(prompt).toContain('- Duration: 30 seconds')
+    expect(prompt).toContain(
+      '## Current storyboard\n\nIt lasts 24.5 seconds: keep that length unless the user asks for another one, even when the brief asked for a different duration.'
+    )
+    expect(prompt).toContain('"id": "a1b2c3d4"')
+  })
+
   it('asks for a draft that takes the messages into account when there is no storyboard yet', () => {
     const prompt = buildStoryboardPrompt(
       video({ messages: [{ role: 'user', content: 'Focus on the editor' }] }),
@@ -102,6 +118,18 @@ describe('buildStoryboardPrompt', () => {
 })
 
 describe('STORYBOARD_INSTRUCTIONS', () => {
+  it('asks to return the id of every scene it keeps and an empty one for a new scene', () => {
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      'Return the `id` of every scene of the current storyboard you keep exactly as it is, even when you rewrite that scene, and an empty `id` for a scene you add.'
+    )
+  })
+
+  it('keeps the length of the current storyboard on a revision unless the user asks for another one', () => {
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      "`durationSeconds` is the length of the video: the brief's duration for a first draft. For a revision, it is the length of the current storyboard, which the user may have changed by hand, unless they ask for another length (from 5 to 90 seconds)."
+    )
+  })
+
   it('tells a library of the team inside the brief, outside it and a public one apart, without naming any', () => {
     expect(STORYBOARD_INSTRUCTIONS).toContain('## Component libraries')
     expect(STORYBOARD_INSTRUCTIONS).toContain('reading its imports and the dependency manifest of its repository')

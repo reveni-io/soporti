@@ -59,13 +59,20 @@ const BRIEF = {
     { name: 'shot.png', imageId: 'img-1' },
   ],
 }
-const STORYBOARD = { title: 'Reports', scenes: [{ start: 0, end: 30, title: 'All' }] }
+const STORYBOARD = { title: 'Reports', durationSeconds: 30, scenes: [{ start: 0, end: 30, title: 'All' }] }
 
 const NO_SOURCES = { pending: [], missing: [] }
 
-function prompt({ version = {}, brief = {}, previousSummary = null, hasFiles = false, sources = NO_SOURCES } = {}) {
+function prompt({
+  version = {},
+  brief = {},
+  storyboard = STORYBOARD,
+  previousSummary = null,
+  hasFiles = false,
+  sources = NO_SOURCES,
+} = {}) {
   return buildCompositionPrompt({
-    video: { brief: { ...BRIEF, ...brief }, storyboard: STORYBOARD },
+    video: { brief: { ...BRIEF, ...brief }, storyboard },
     version: { basedOn: null, request: null, resume: false, ...version },
     previousSummary,
     availableImageIds: new Set(['img-1']),
@@ -172,6 +179,27 @@ describe('buildCompositionPrompt', () => {
     expect(text).not.toContain('## Change request')
   })
 
+  it('takes the length of the approved storyboard over the duration of the brief', () => {
+    const text = prompt({ storyboard: { ...STORYBOARD, durationSeconds: 34.5 } })
+
+    expect(text).toContain(
+      '- Duration: 34.5 seconds, the length of the approved storyboard: `R.video({ duration: 34.5 })`.'
+    )
+    expect(text).toContain('`project.json` uses width 1920, height 1080 and fps 30.')
+    expect(text).not.toContain('duration: 30')
+  })
+
+  it('shows the text on screen of a scene over an older one its visual still quotes', () => {
+    const scenes = [{ start: 0, end: 30, visual: 'The headline "Old words" rises', onScreenText: 'New words' }]
+    const text = prompt({ storyboard: { ...STORYBOARD, scenes } })
+
+    expect(text).toContain(
+      "a scene's `visual` can still quote an older text. The `onScreenText` wins: show it as it is, never the text the `visual` quotes."
+    )
+    expect(text).toContain('"onScreenText": "New words"')
+    expect(text.indexOf('The `onScreenText` wins')).toBeLessThan(text.indexOf('"onScreenText": "New words"'))
+  })
+
   it('leaves out the ID of an attached image that is no longer stored', () => {
     const text = prompt({ brief: { attachments: [{ name: 'gone.png', imageId: 'img-2' }] } })
 
@@ -218,7 +246,10 @@ describe('buildCompositionPrompt', () => {
   })
 
   it('drops to 30 fps for long videos and follows the format and the pace', () => {
-    const text = prompt({ brief: { format: '9:16', durationSeconds: 90, pace: 'fast', path: null } })
+    const text = prompt({
+      brief: { format: '9:16', durationSeconds: 90, pace: 'fast', path: null },
+      storyboard: { ...STORYBOARD, durationSeconds: 90 },
+    })
 
     expect(text).toContain('width 1080, height 1920 and fps 30')
     expect(text).toContain('0.5 s plus 0.25 s per word')

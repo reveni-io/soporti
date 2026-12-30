@@ -1,4 +1,11 @@
-import { MAX_VIDEO_SCENE_SOURCES, VIDEO_AUDIENCE_LABELS, VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER } from '../constants.js'
+import {
+  MAX_VIDEO_DURATION_SECONDS,
+  MAX_VIDEO_SCENE_SOURCES,
+  MIN_VIDEO_DURATION_SECONDS,
+  VIDEO_AUDIENCE_LABELS,
+  VIDEO_ROLE_ASSISTANT,
+  VIDEO_ROLE_USER,
+} from '../constants.js'
 
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
@@ -14,14 +21,15 @@ You have read-only tools over the repositories of the brief. Use them before you
 
 ## The storyboard
 
-- \`scenes\` cover the whole video with no gaps or overlaps: the first starts at 0, each one starts where the previous one ends, and the last one ends at the requested duration. Times are in seconds.
+- \`scenes\` cover the whole video with no gaps or overlaps: the first starts at 0, each one starts where the previous one ends, and the last one ends at \`durationSeconds\`. Times are in seconds.
+- \`id\` keeps track of each scene. Return the \`id\` of every scene of the current storyboard you keep exactly as it is, even when you rewrite that scene, and an empty \`id\` for a scene you add. A first draft has no current storyboard, so every \`id\` is empty.
 - \`visual\` says concretely what is on screen and how it moves: which screen or component, which state, what animates and in which order. Name the real components and copy you found.
 - \`onScreenText\` is the text the viewer must read in that scene: short (a headline of a few words, never a paragraph), in the brief's language, and empty when the scene needs no text. Give the viewer time to read it at the brief's pace.
 - \`sources\` lists the files the scene's screen is built from, each as \`{ repo, path }\` with the path from the root of the repository (not from the brief's folder): the file that renders the screen (a component, a view or a template), its styles and the files that hold the texts it shows. List at most ${MAX_VIDEO_SCENE_SOURCES}, the ones that decide how the screen looks first, and only files you have opened: never a folder, a logo, an icon or a font. The video agent must open every one of them before it draws the screen, so list what defines the screen, not everything it imports. Leave it empty for a scene that shows no product screen, such as a title card or the outro.
 - \`sound\` names the cue sounds of the scene and when they play (e.g. "soft whoosh on the transition, key clicks while the name is typed, a chime when the email is sent"), or says the music carries it alone.
 - \`music\` sets the direction of the synthesized soundtrack: a \`style\` (e.g. "lo-fi house", "warm ambient pop"), an integer \`bpm\` and a \`mood\`.
 - \`title\` names the video and \`summary\` tells in one or two sentences what the viewer takes away. Both in the brief's language.
-- \`durationSeconds\` is the requested duration.
+- \`durationSeconds\` is the length of the video: the brief's duration for a first draft. For a revision, it is the length of the current storyboard, which the user may have changed by hand, unless they ask for another length (from ${MIN_VIDEO_DURATION_SECONDS} to ${MAX_VIDEO_DURATION_SECONDS} seconds).
 
 Compose for the brief's format: 16:9 leaves room for a UI next to a headline, 1:1 and 9:16 need one focal element at a time and larger text. Write for the audience: customers care about what they get and how little effort it takes, sales about outcomes they can pitch, developers about how it works, and internal viewers about what changed and why.
 
@@ -106,7 +114,13 @@ export function renderImages(attachments, availableImageIds, { shouldListIds = f
 function renderStoryboard(storyboard) {
   if (!storyboard) return '## Current storyboard\n\nNone yet.'
 
-  return `## Current storyboard\n\n\`\`\`json\n${JSON.stringify(storyboard, null, 2)}\n\`\`\``
+  return `## Current storyboard
+
+It lasts ${storyboard.durationSeconds} seconds: keep that length unless the user asks for another one, even when the brief asked for a different duration.
+
+\`\`\`json
+${JSON.stringify(storyboard, null, 2)}
+\`\`\``
 }
 
 function renderConversation(messages) {

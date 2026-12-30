@@ -163,7 +163,7 @@ function describePace(pace) {
   return `${pace}. \`check_video\` requires every caption to stay readable for ${formatSeconds(READING_BASE_SECONDS)} plus ${formatSeconds(perWord)} per word (a ${EXAMPLE_CAPTION_WORDS}-word caption needs ${formatSeconds(example)}).`
 }
 
-function renderCompositionBrief(brief) {
+function renderCompositionBrief(brief, durationSeconds) {
   return `## Brief
 
 - Idea: ${brief.idea}
@@ -171,13 +171,19 @@ function renderCompositionBrief(brief) {
 - Folder: ${brief.path ?? 'none, the whole repositories'}
 - Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
 - Language of every text in the video: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
-- Format: ${describeFormat(brief.format, brief.durationSeconds)}
-- Duration: ${brief.durationSeconds} seconds: \`R.video({ duration: ${brief.durationSeconds} })\`.
+- Format: ${describeFormat(brief.format, durationSeconds)}
+- Duration: ${durationSeconds} seconds, the length of the approved storyboard: \`R.video({ duration: ${durationSeconds} })\`.
 - Pace: ${describePace(brief.pace)}`
 }
 
 function renderApprovedStoryboard(storyboard) {
-  return `## Approved storyboard\n\n\`\`\`json\n${JSON.stringify(storyboard, null, 2)}\n\`\`\``
+  return `## Approved storyboard
+
+The user may have changed the \`onScreenText\`, the order and the length of the scenes by hand after they were written, so a scene's \`visual\` can still quote an older text. The \`onScreenText\` wins: show it as it is, never the text the \`visual\` quotes.
+
+\`\`\`json
+${JSON.stringify(storyboard, null, 2)}
+\`\`\``
 }
 
 function renderSourceList(sources) {
@@ -239,7 +245,7 @@ function describeCompositionTask({ version, hasFiles }) {
 
 export function buildCompositionPrompt({ video, version, previousSummary, availableImageIds, hasFiles, sources }) {
   const sections = [
-    renderCompositionBrief(video.brief),
+    renderCompositionBrief(video.brief, video.storyboard.durationSeconds),
     renderDocuments(video.brief.attachments),
     renderImages(video.brief.attachments, availableImageIds, { shouldListIds: true }),
     renderApprovedStoryboard(video.storyboard),
