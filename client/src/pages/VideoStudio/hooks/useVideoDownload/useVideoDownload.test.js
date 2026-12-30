@@ -28,6 +28,7 @@ describe('useVideoDownload', () => {
     expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/video`)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(saved).toEqual([{ href: 'blob:video', download: 'refunds-v2.mp4' }])
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:video')
     expect(result.current.downloading).toBe(false)
     expect(result.current.error).toBeNull()

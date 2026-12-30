@@ -360,6 +360,7 @@ describe('VideoStudio in production', () => {
     expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(1)
     expect(callsTo('GET', `${VERSION_URL}/1/video`)[0][1].headers.Authorization).toBe('Bearer tok')
     expect(saved).toEqual([{ href: 'blob:file-1', download: 'email-templates-v1.mp4' }])
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-1')
   })
 

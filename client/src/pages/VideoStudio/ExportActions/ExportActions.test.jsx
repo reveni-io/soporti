@@ -58,6 +58,7 @@ describe('ExportActions', () => {
 
   it('shows the percentage of a queued export with no time left yet', () => {
     const version = { ...readyVersionFixture, hasVideo: false, export: { status: 'queued', progress: null } }
+
     render(
       <ExportActions
         video={VIDEO}
