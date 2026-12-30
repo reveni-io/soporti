@@ -56,6 +56,7 @@ const PNG = Buffer.from('png-bytes')
 const JPEG = Buffer.from('jpeg-bytes')
 const FILES = { 'project.json': '{}' }
 const ASSETS = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
+const WORK_DIR_JOB_RE = /(\d+)-\d+$/
 
 let reporter
 
@@ -73,6 +74,14 @@ function job(overrides = {}) {
 
 function exportJob(overrides = {}) {
   return { id: 51, videoId: 'video-2', version: 3, video: { id: 'video-2', userId: 7, title: 'Refunds' }, ...overrides }
+}
+
+function renderedJobIds() {
+  return renderVideo.mock.calls.map(([options]) => Number(WORK_DIR_JOB_RE.exec(options.workDir)[1]))
+}
+
+function composedJobIds() {
+  return composeVideo.mock.calls.map(([item]) => item.id)
 }
 
 function renderResult() {
@@ -373,8 +382,8 @@ describe('video runner', () => {
     wakeVideoRunner()
     await new Promise(resolve => setTimeout(resolve, 10))
 
-    expect(renderVideo).toHaveBeenCalledTimes(1)
-    expect(composeVideo).toHaveBeenCalledTimes(1)
+    expect(renderedJobIds()).toEqual([1])
+    expect(composedJobIds()).toEqual([3])
 
     finishComposition({ summary: 'Composed.', durationMs: 9000 })
     finishExport(renderResult())
@@ -403,7 +412,8 @@ describe('video runner', () => {
 
     expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3])
     expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
-    expect(renderVideo).toHaveBeenCalledTimes(2)
+    expect(renderedJobIds()).toEqual([1, 2])
+    expect(composedJobIds()).toEqual([3])
     expect(composeVideo.mock.invocationCallOrder[0]).toBeLessThan(renderVideo.mock.invocationCallOrder[1])
   })
 
