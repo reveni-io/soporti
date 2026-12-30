@@ -145,14 +145,17 @@ describe('claimNextExport', () => {
 })
 
 describe('export progress and outcomes', () => {
-  it('saves the progress and the time left only while the export runs, and returns the cancel flag', async () => {
+  it('saves the progress and the time left, returns the cancel flag, and null once the export no longer runs', async () => {
     queue = [[{ cancelRequested: false }], []]
 
     expect(await db.saveExportProgress(41, { progress: 40, etaSeconds: 90, events: [] })).toEqual({
       cancelRequested: false,
     })
     expect(await db.saveExportProgress(41, { progress: 50, etaSeconds: 60 })).toBeNull()
-    expect(updates()[0].steps.set).toEqual({ exportProgress: 40, exportEtaSeconds: 90 })
+    expect(updates().map(update => update.steps.set)).toEqual([
+      { exportProgress: 40, exportEtaSeconds: 90 },
+      { exportProgress: 50, exportEtaSeconds: 60 },
+    ])
   })
 
   it('stores the MP4 and keeps the two most recently exported ones', async () => {
@@ -188,12 +191,14 @@ describe('export progress and outcomes', () => {
 
     expect(await db.failExport(JOB, { error: 'Boom.' })).toBe(true)
     expect(await db.failExport(JOB, { error: 'Boom.' })).toBe(false)
+    expect(updates()).toHaveLength(2)
     expect(updates()[0].steps.set).toEqual({
       exportStatus: 'failed',
       exportProgress: null,
       exportEtaSeconds: null,
       exportError: 'Boom.',
     })
+    expect(updates()[1].steps.set).toEqual(updates()[0].steps.set)
   })
 
   it('marks an export cancelled', async () => {

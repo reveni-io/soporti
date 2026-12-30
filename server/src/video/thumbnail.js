@@ -28,6 +28,7 @@ export function thumbnailArgs() {
 
 export async function encodeThumbnail(png) {
   const { stdout } = await runFfmpeg({ ffmpegPath: config.video.ffmpegPath, args: thumbnailArgs(), input: png })
+
   if (stdout.length === 0) throw new Error('ffmpeg wrote no thumbnail.')
 
   return stdout

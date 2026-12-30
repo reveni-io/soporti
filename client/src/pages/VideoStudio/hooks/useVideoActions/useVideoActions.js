@@ -27,6 +27,7 @@ export function useVideoActions({ token, id, onLogout, onVideo, onVariant }) {
   function share(version) {
     return save(async () => {
       const { url, video } = await shareVideoVersion(token, id, version)
+
       if (video) onVideo(video)
       if (url) setShareUrl(absoluteApiUrl(url))
     })

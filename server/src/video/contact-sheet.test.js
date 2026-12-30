@@ -156,6 +156,7 @@ describe('captureFrame', () => {
 
     expect(png).toEqual(Buffer.from('frame'))
     expect(seen).toEqual([1.4])
+    expect(openProjectPage).toHaveBeenCalledTimes(1)
     expect(openProjectPage).toHaveBeenCalledWith(fake.browser, '<html>')
     expect(fake.browser.close).toHaveBeenCalledTimes(1)
   })

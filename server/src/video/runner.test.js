@@ -161,6 +161,7 @@ describe('video runner', () => {
     await startVideoRunner()
     await settle()
 
+    expect(versions.materializeVersionFiles).toHaveBeenCalledTimes(1)
     expect(versions.materializeVersionFiles).toHaveBeenCalledWith(expect.objectContaining({ id: 41, basedOn: 1 }))
     expect(composeVideo).toHaveBeenCalledTimes(1)
     expect(composeVideo.mock.calls[0][0].id).toBe(41)
@@ -172,6 +173,7 @@ describe('video runner', () => {
       thumbnail: JPEG,
       message: 'Version 2 is ready (1:02).',
     })
+    expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
     expect(notifyVersionOutcome).toHaveBeenCalledWith({
       job: expect.objectContaining({ id: 41 }),
       status: 'ready',
@@ -185,6 +187,7 @@ describe('video runner', () => {
     await startVideoRunner()
     await settle()
 
+    expect(bundleProject).toHaveBeenCalledTimes(1)
     expect(bundleProject).toHaveBeenCalledWith({
       files: FILES,
       assets: ASSETS,
@@ -193,6 +196,7 @@ describe('video runner', () => {
     })
     expect(captureFrame).toHaveBeenCalledTimes(1)
     expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7 })
+    expect(encodeThumbnail).toHaveBeenCalledTimes(1)
     expect(encodeThumbnail).toHaveBeenCalledWith(PNG)
   })
 
@@ -226,6 +230,7 @@ describe('video runner', () => {
 
     const phases = reporter.update.mock.calls.map(([fields]) => fields.phase).filter(Boolean)
     expect(phases).toEqual(['preparing', 'composing'])
+    expect(createProgressReporter).toHaveBeenCalledTimes(1)
     expect(createProgressReporter).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
       save: versions.saveVersionProgress,
       onCancelRequested: expect.any(Function),
@@ -239,6 +244,7 @@ describe('video runner', () => {
     await settle()
 
     expect(composeVideo).not.toHaveBeenCalled()
+    expect(renderVideo).toHaveBeenCalledTimes(1)
     expect(renderVideo).toHaveBeenCalledWith(
       expect.objectContaining({
         html: '<html>bundle</html>',
@@ -252,6 +258,7 @@ describe('video runner', () => {
       sizeBytes: MP4.length,
     })
     expect(rm).toHaveBeenCalledWith(expect.stringMatching(/soporti-videos\/51-\d+$/), { recursive: true, force: true })
+    expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
     expect(notifyExportOutcome).toHaveBeenCalledWith({ job: expect.objectContaining({ id: 51 }), status: 'ready' })
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
   })
@@ -275,6 +282,7 @@ describe('video runner', () => {
       { progress: 100, etaSeconds: 0 },
       { progress: 95, etaSeconds: null },
     ])
+    expect(createProgressReporter).toHaveBeenCalledTimes(1)
     expect(createProgressReporter).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
       save: exportsDb.saveExportProgress,
       onCancelRequested: expect.any(Function),
@@ -288,10 +296,12 @@ describe('video runner', () => {
     await startVideoRunner()
     await settle()
 
+    expect(exportsDb.failExport).toHaveBeenCalledTimes(1)
     expect(exportsDb.failExport).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
       error: 'Something went wrong while exporting the MP4. Try again.',
     })
     expect(versions.failVersion).not.toHaveBeenCalled()
+    expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
     expect(notifyExportOutcome).toHaveBeenCalledWith({
       job: expect.objectContaining({ id: 51 }),
       status: 'failed',
@@ -309,6 +319,7 @@ describe('video runner', () => {
     cancelVideoVersion(51)
     await settle()
 
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledTimes(1)
     expect(exportsDb.markExportCancelled).toHaveBeenCalledWith(51)
     expect(versions.markVersionCancelled).not.toHaveBeenCalled()
     expect(notifyExportOutcome).not.toHaveBeenCalled()
@@ -323,6 +334,7 @@ describe('video runner', () => {
     createProgressReporter.mock.calls[0][1].onCancelRequested()
     await settle()
 
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledTimes(1)
     expect(exportsDb.markExportCancelled).toHaveBeenCalledWith(51)
   })
 
@@ -362,10 +374,12 @@ describe('video runner', () => {
     await startVideoRunner()
     await settle()
 
+    expect(versions.failVersion).toHaveBeenCalledTimes(1)
     expect(versions.failVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
       error: 'The video did not pass its last check: boom.',
       message: 'Version 2 failed: The video did not pass its last check: boom.',
     })
+    expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
     expect(notifyVersionOutcome).toHaveBeenCalledWith({
       job: expect.objectContaining({ id: 41 }),
       status: 'failed',
@@ -380,6 +394,7 @@ describe('video runner', () => {
     await startVideoRunner()
     await settle()
 
+    expect(versions.failVersion).toHaveBeenCalledTimes(1)
     expect(versions.failVersion).toHaveBeenCalledWith(expect.anything(), {
       error: 'Something went wrong while making this version. Try again.',
       message: 'Version 2 failed: Something went wrong while making this version. Try again.',
@@ -406,6 +421,7 @@ describe('video runner', () => {
     cancelVideoVersion(41)
     await settle()
 
+    expect(versions.markVersionCancelled).toHaveBeenCalledTimes(1)
     expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
     expect(versions.failVersion).not.toHaveBeenCalled()
     expect(notifyVersionOutcome).not.toHaveBeenCalled()

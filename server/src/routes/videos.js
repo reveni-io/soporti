@@ -160,11 +160,13 @@ async function requestChange(req, res, request) {
 
 async function queueExport(req, res, body = {}) {
   const status = await requestExport(versionTarget(req))
+
   if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
   if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EXPORT_CONFLICT_ERROR })
 
   wakeVideoRunner()
   const video = await loadDetail(req.params.id, req.user.id)
+
   res.status(202).json({ ...body, video })
 }
 
@@ -326,6 +328,7 @@ router.post('/:id/cancel', async (req, res) => {
 router.post('/:id/versions/:version/retry', async (req, res) => {
   try {
     const status = await retryVersion(versionTarget(req))
+
     if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
     if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: RETRY_CONFLICT_ERROR })
 
@@ -349,6 +352,7 @@ router.post('/:id/versions/:version/export', async (req, res) => {
 router.post('/:id/versions/:version/export/cancel', async (req, res) => {
   try {
     const result = await cancelExport(versionTarget(req))
+
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_IDLE) return res.status(409).json({ error: EXPORT_IDLE_ERROR })
 

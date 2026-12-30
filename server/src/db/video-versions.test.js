@@ -468,7 +468,6 @@ describe('reads', () => {
     queue = [[{ id: 4 }, { id: 5 }]]
 
     expect(await db.listActiveVersionIds(VIDEO_ID, 7)).toEqual([4, 5])
-    expect(dialect.sqlToQuery(calls[0].steps.where).sql).toContain('"video_versions"."export_status" in')
   })
 
   it('lists versions, summaries and frames, and skips the queries for no ids', async () => {

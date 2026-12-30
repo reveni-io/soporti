@@ -249,6 +249,7 @@ export async function startVideoRunner() {
   if (requeued > 0) console.log(`[videos] Re-queued ${requeued} video version(s) interrupted by the restart.`)
 
   const requeuedExports = await requeueInterruptedExports()
+
   if (requeuedExports > 0)
     console.log(`[videos] Re-queued ${requeuedExports} MP4 export(s) interrupted by the restart.`)
 

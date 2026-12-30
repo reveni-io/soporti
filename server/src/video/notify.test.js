@@ -145,10 +145,12 @@ describe('notifyExportOutcome', () => {
   it('DMs and pushes the reason when the export fails', async () => {
     await notifyExportOutcome({ job: JOB, status: 'failed', error: 'ffmpeg exited with code 1.' })
 
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U0123ABCD', email: 'ana@acme.com' },
       `The MP4 of version 2 of *Share a report in one click* failed: ffmpeg exited with code 1.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
     )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'An MP4 export failed',
       body: 'The MP4 of version 2 of "Share a report in one click" failed: ffmpeg exited with code 1.',

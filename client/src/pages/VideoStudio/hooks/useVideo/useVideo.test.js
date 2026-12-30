@@ -73,6 +73,7 @@ describe('useVideo', () => {
       { version: 1, status: 'ready', export: { status: 'running' } },
     ]
     const exported = [exporting[0], { version: 1, status: 'ready', hasVideo: true, export: { status: null } }]
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond(detail('ready', exporting)))
