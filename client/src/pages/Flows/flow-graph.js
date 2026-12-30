@@ -1,8 +1,14 @@
-import { FLOW_NO_PORT, FLOW_PASS_PORT, FLOW_SPENT_PORT, FLOW_WARN_PORT, FLOW_YES_PORT } from '../../constants.js'
+import {
+  FLOW_NODE_TYPE,
+  FLOW_NO_PORT,
+  FLOW_PASS_PORT,
+  FLOW_SPENT_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../../constants.js'
 import { BLOCK_TYPES, isStartBlock } from './block-catalog.js'
 import { dataBefore, initialValues } from './block-fields.js'
 
-const NODE_TYPE = 'block'
 const BLOCK_SPACING = 280
 const FIRST_X = 48
 const FIRST_Y = 200
@@ -32,7 +38,7 @@ export function countTimes(count) {
 }
 
 export function toNode(block) {
-  return { id: block.id, type: NODE_TYPE, position: { x: block.x, y: block.y }, data: { block } }
+  return { id: block.id, type: FLOW_NODE_TYPE, position: { x: block.x, y: block.y }, data: { block } }
 }
 
 export function toEdge(line) {

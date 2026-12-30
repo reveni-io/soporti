@@ -182,8 +182,8 @@ export async function getLatestComment(userId, ticketId) {
   return comment ?? null
 }
 
-export function getNewestComments(userId, ticketId) {
-  return fetchNewestComments(userId, ticketId, PAGE_SIZE)
+export function getNewestComments(userId, ticketId, count = PAGE_SIZE) {
+  return fetchNewestComments(userId, ticketId, count)
 }
 
 export async function getTicket(userId, reference) {

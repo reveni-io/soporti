@@ -309,7 +309,7 @@ function withoutNote(block, run) {
 }
 
 function readYes(block, run, { answer, text, edited }) {
-  if (answer.late) return { values: { text }, port: FLOW_NO_PORT }
+  if (answer.late) return { values: { text }, port: FLOW_NO_PORT, updates: withoutNote(block, run) }
   if (answer.port === FLOW_AGAIN_PORT) return sendBack(block, run, { text, note: answer.note })
 
   const isRewritten = Boolean(edited && answer.text)

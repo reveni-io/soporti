@@ -1,5 +1,5 @@
 import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
-import { findCandidates, isCustomerComment } from '../schedules/zendesk-input.js'
+import { findCustomerMessages, isCustomerComment } from '../schedules/zendesk-input.js'
 import { getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
@@ -37,7 +37,7 @@ function toItem(candidate, mode) {
 
 export async function findTicketItems(userId, start, since) {
   const settings = { views: [start.values.view], statuses: OPEN_STATUSES }
-  const { candidates, notices, uncheckedSince } = await findCandidates(userId, settings, { since })
+  const { candidates, notices, uncheckedSince } = await findCustomerMessages(userId, settings, { since })
 
   for (const notice of notices) console.error(`[flows] Zendesk view of user ${userId}:`, notice)
 

@@ -294,6 +294,7 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
     const shared = templates.getByRole('button', { name: /Legal replies/ })
 

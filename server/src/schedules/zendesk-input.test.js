@@ -2,14 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../zendesk/client.js', () => ({
   getLatestComment: vi.fn(),
+  getNewestComments: vi.fn(),
   getTicket: vi.fn(),
   listViewTickets: vi.fn(),
   searchTickets: vi.fn(),
   ticketLink: vi.fn(),
 }))
 
-const { getLatestComment, getTicket, listViewTickets, searchTickets, ticketLink } = await import('../zendesk/client.js')
-const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./zendesk-input.js')
+const { getLatestComment, getNewestComments, getTicket, listViewTickets, searchTickets, ticketLink } =
+  await import('../zendesk/client.js')
+const { describeItem, findCandidates, findCustomerMessages, linkRef, readItem, recheckCandidate } =
+  await import('./zendesk-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
 const BUDGET = 30_000
@@ -61,6 +64,22 @@ describe('zendesk input', () => {
     expect(found).toEqual({ candidates: [{ key: 'zendesk:101:2', ref: '101' }], notices: [], uncheckedSince: null })
     expect(getLatestComment).toHaveBeenCalledTimes(3)
     expect(getTicket).not.toHaveBeenCalled()
+  })
+
+  it('finds the newest message of the customer even when a note or a reply came after it, for a flow', async () => {
+    listViewTickets.mockResolvedValue({ tickets: [summary(101), summary(102), summary(103)], nextCursor: null })
+    getNewestComments.mockImplementation(async (_, id) => {
+      if (id === 101) return [comment(5, { role: 'agent', isPublic: false }), comment(4, { role: 'agent' }), comment(3)]
+      if (id === 102) return [comment(8, { at: '2026-12-15T07:59:00Z' })]
+      return [comment(9, { role: 'agent' })]
+    })
+
+    const found = await findCustomerMessages(7, SETTINGS, { since: SINCE })
+
+    expect(found).toEqual({ candidates: [{ key: 'zendesk:101:3', ref: '101' }], notices: [], uncheckedSince: null })
+    expect(getNewestComments).toHaveBeenCalledTimes(3)
+    expect(getNewestComments).toHaveBeenCalledWith(7, 101, 20)
+    expect(getLatestComment).not.toHaveBeenCalled()
   })
 
   it('leaves out a customer message older than the window and a ticket without comments', async () => {

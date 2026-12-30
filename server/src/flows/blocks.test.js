@@ -47,6 +47,27 @@ describe('parseBlockValues', () => {
   })
 })
 
+describe('parseBlockValues on a block that picks something', () => {
+  it('takes only the id of a Shortcut team as the team of a story', () => {
+    const story = { type: 'shortcut_story', title: 'File it' }
+
+    expect(parseBlockValues(story, { team: { id: '12' } })).toEqual({
+      error: '"Team" in "File it" needs the id of a Shortcut team.',
+    })
+  })
+
+  it('only takes a guard that exists as the guard of a Guard block', () => {
+    const guard = { type: 'guard', title: 'Legal check' }
+
+    expect(parseBlockValues(guard, { guard: { id: 'legal', title: 'Legal' } })).toEqual({
+      value: { guard: { id: 'legal', title: 'Legal' }, text: '' },
+    })
+    expect(parseBlockValues(guard, { guard: { id: 'other' } })).toEqual({
+      error: '"Guard" in "Legal check" needs the id of a guard.',
+    })
+  })
+})
+
 describe('parseBlockValues on a schedule', () => {
   const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
 
@@ -119,20 +140,6 @@ describe('findMissingValue', () => {
       'Fill in "Story" in "File it".'
     )
     expect(findMissingValue({ ...story, values: { how: 'feature', team, story: '', text: 'Idea' } })).toBeNull()
-    expect(parseBlockValues(story, { team: { id: '12' } })).toEqual({
-      error: '"Team" in "File it" needs the id of a Shortcut team.',
-    })
-  })
-
-  it('only takes a guard that exists as the guard of a Guard block', () => {
-    const guard = { type: 'guard', title: 'Legal check' }
-
-    expect(parseBlockValues(guard, { guard: { id: 'legal', title: 'Legal' } })).toEqual({
-      value: { guard: { id: 'legal', title: 'Legal' }, text: '' },
-    })
-    expect(parseBlockValues(guard, { guard: { id: 'other' } })).toEqual({
-      error: '"Guard" in "Legal check" needs the id of a guard.',
-    })
   })
 
   it('returns null when every required field has a value', () => {

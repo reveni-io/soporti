@@ -44,6 +44,7 @@ export async function updateFlow(id, userId, { name, graph, isReady }) {
 
 export async function setFlowEnabled(id, userId, enabled) {
   const now = new Date()
+
   const [row] = await getDb()
     .update(flows)
     .set({ enabled, triggerCheckedAt: enabled ? now : null, updatedAt: now })

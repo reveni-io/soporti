@@ -10,21 +10,25 @@ vi.mock('drizzle-orm', () => ({
 }))
 
 vi.mock('./index.js', () => ({
-  getDb: () => ({
-    insert: () => ({
-      values: values => {
-        inserted.push(values)
+  getDb: () => {
+    return {
+      insert: () => {
         return {
-          onConflictDoNothing: () => ({ returning: async () => returned }),
+          values: values => {
+            inserted.push(values)
+            return { onConflictDoNothing: () => ({ returning: async () => returned }) }
+          },
         }
       },
-    }),
-    delete: () => ({
-      where: async condition => {
-        deleted.push(condition)
+      delete: () => {
+        return {
+          where: async condition => {
+            deleted.push(condition)
+          },
+        }
       },
-    }),
-  }),
+    }
+  },
 }))
 
 const { claimFlowItem, releaseFlowItem } = await import('./flow-items.js')

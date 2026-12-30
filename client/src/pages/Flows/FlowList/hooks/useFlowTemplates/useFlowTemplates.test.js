@@ -18,7 +18,8 @@ describe('useFlowTemplates', () => {
       },
     })
 
-    const { result } = renderHook(() => useFlowTemplates('tok', vi.fn()))
+    const onLogout = vi.fn()
+    const { result } = renderHook(() => useFlowTemplates('tok', onLogout))
 
     expect(result.current.loading).toBe(true)
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -52,7 +53,8 @@ describe('useFlowTemplates', () => {
       json: async () => ({ templates: [{ id: 'a1', name: 'Morning', about: 'Every morning.', graph }] }),
     })
 
-    const { result } = renderHook(() => useFlowTemplates('tok', vi.fn()))
+    const onLogout = vi.fn()
+    const { result } = renderHook(() => useFlowTemplates('tok', onLogout))
 
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -66,16 +68,27 @@ describe('useFlowTemplates', () => {
     ])
   })
 
-  it('keeps the ones that come with Soporti when the shared ones cannot load, and logs out when the session is gone', async () => {
-    const onLogout = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
+  it('keeps the ones that come with Soporti when the shared ones cannot load', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Down.' }) })
 
+    const onLogout = vi.fn()
     const { result } = renderHook(() => useFlowTemplates('tok', onLogout))
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(result.current.templates).toEqual(FLOW_TEMPLATES)
-    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).not.toHaveBeenCalled()
+  })
+
+  it('logs out when the session is gone', async () => {
+    const onLogout = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
+
+    renderHook(() => useFlowTemplates('tok', onLogout))
+
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })

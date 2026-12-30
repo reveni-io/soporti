@@ -133,6 +133,16 @@ describe('getNewestComments', () => {
     expect(newest).toHaveLength(1)
     expect(newest[0]).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', body: 'Still waiting' })
   })
+
+  it('asks for only as many comments as it is told', async () => {
+    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
+
+    expect(await getNewestComments(7, 123, 20)).toEqual([])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=20`
+    )
+  })
 })
 
 describe('getTicket', () => {

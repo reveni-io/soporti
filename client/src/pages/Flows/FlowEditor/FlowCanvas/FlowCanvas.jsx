@@ -1,14 +1,14 @@
 import { Background, Controls, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM } from '../../../../constants.js'
+import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM, FLOW_NODE_TYPE } from '../../../../constants.js'
 import BlockPalette from '../BlockPalette/BlockPalette.jsx'
 import FlowBlockNode from '../../FlowBlockNode/FlowBlockNode.jsx'
 import { canConnect } from '../../flow-graph.js'
 import { useCanvasView } from '../hooks/useCanvasView/useCanvasView.js'
 import './FlowCanvas.css'
 
-const NODE_TYPES = { block: FlowBlockNode }
+const NODE_TYPES = { [FLOW_NODE_TYPE]: FlowBlockNode }
 const ADD_ICON_SIZE = 16
 
 export default function FlowCanvas({

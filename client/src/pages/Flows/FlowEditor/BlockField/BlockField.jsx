@@ -1,4 +1,21 @@
-import { FLOW_FIRST_DAY, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKLY, WEEKDAY_LABELS } from '../../../../constants.js'
+import {
+  FLOW_AREA_FIELD,
+  FLOW_BOT_FIELD,
+  FLOW_DAY_FIELD,
+  FLOW_FIRST_DAY,
+  FLOW_GUARD_FIELD,
+  FLOW_OUTPUTS_FIELD,
+  FLOW_PICK_FIELD,
+  FLOW_REF_FIELD,
+  FLOW_SOURCES_FIELD,
+  FLOW_TEAM_FIELD,
+  FLOW_TEXT_FIELD,
+  FLOW_TIME_FIELD,
+  FLOW_VIEW_FIELD,
+  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_WEEKLY,
+  WEEKDAY_LABELS,
+} from '../../../../constants.js'
 import ChipGroup from './ChipGroup/ChipGroup.jsx'
 import OutputsInput from './OutputsInput/OutputsInput.jsx'
 import PickedInput from './PickedInput/PickedInput.jsx'
@@ -12,18 +29,18 @@ const MONTH_DAY_OPTIONS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, ind
   return { value: index + FLOW_FIRST_DAY, name: String(index + FLOW_FIRST_DAY) }
 })
 const FIELD_INPUTS = {
-  text: TextInput,
-  time: TimeInput,
-  area: AreaInput,
-  pick: PickInput,
-  ref: RefInput,
-  day: DayInput,
-  view: PickedInput,
-  bot: PickedInput,
-  team: PickedInput,
-  guard: PickedInput,
-  sources: SourcesInput,
-  outputs: OutputsInput,
+  [FLOW_TEXT_FIELD]: TextInput,
+  [FLOW_TIME_FIELD]: TimeInput,
+  [FLOW_AREA_FIELD]: AreaInput,
+  [FLOW_PICK_FIELD]: PickInput,
+  [FLOW_REF_FIELD]: RefInput,
+  [FLOW_DAY_FIELD]: DayInput,
+  [FLOW_VIEW_FIELD]: PickedInput,
+  [FLOW_BOT_FIELD]: PickedInput,
+  [FLOW_TEAM_FIELD]: PickedInput,
+  [FLOW_GUARD_FIELD]: PickedInput,
+  [FLOW_SOURCES_FIELD]: SourcesInput,
+  [FLOW_OUTPUTS_FIELD]: OutputsInput,
 }
 
 function TextInput({ field, value, onChange }) {

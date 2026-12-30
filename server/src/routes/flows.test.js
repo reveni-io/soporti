@@ -60,6 +60,11 @@ const READY_GRAPH = {
   lines: [],
 }
 const FLOW = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: EMPTY_GRAPH }
+const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
+const EARLIER = { blockId: 'a', port: 'out', values: TRIGGER }
+const FAILED = { id: 11, status: 'failed', trigger: TRIGGER, steps: [EARLIER, { blockId: 'a', error: 'Down.' }] }
+const SAMPLE = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
+const ASK = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
 describe('flows routes', () => {
   let app
@@ -348,7 +353,6 @@ describe('flows routes', () => {
   })
 
   describe('POST /:id/runs', () => {
-    const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
     const readManual = vi.fn()
 
     beforeEach(() => {
@@ -465,10 +469,6 @@ describe('flows routes', () => {
   })
 
   describe('POST /:id/runs/:runId/go-on', () => {
-    const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
-    const EARLIER = { blockId: 'a', port: 'out', values: TRIGGER }
-    const FAILED = { id: 11, status: 'failed', trigger: TRIGGER, steps: [EARLIER, { blockId: 'a', error: 'Down.' }] }
-
     it('starts a new run at the block that failed, with the same ticket and what came before', async () => {
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
       getFlowRun.mockResolvedValue(FAILED)
@@ -534,13 +534,13 @@ describe('flows routes', () => {
 
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(422)
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(500)
+      expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('Failed to go on with a flow run:', expect.any(Error))
       consoleError.mockRestore()
     })
   })
 
   describe('POST /:id/tests', () => {
-    const SAMPLE = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
     const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
 
     beforeEach(() => {
@@ -628,8 +628,6 @@ describe('flows routes', () => {
   })
 
   describe('GET /:id/tests/:runId', () => {
-    const ASK = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
-
     it('returns the test with what it waits for', async () => {
       getFlowRun.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
       findOpenFlowAsk.mockResolvedValue(ASK)

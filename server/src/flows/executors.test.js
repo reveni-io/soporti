@@ -444,12 +444,15 @@ describe('createExecutor', () => {
       expect(result).toEqual({ values: { text: 'Refund Marta?' }, port: 'no', updates: {} })
     })
 
-    it('takes no answer in time as a no', async () => {
+    it('takes no answer in time as a no, which answers the draft and drops its note like Go on does', async () => {
+      const approval = ask('approval', { text: '@triage.summary' })
+      const graph = { blocks: [...RUN.graph.blocks, approval], lines: [{ from: 't', port: 'out', to: 'q', max: null }] }
+      const outputs = { ...OUTPUTS, _notes: { triage: 'Shorter.' } }
       interrupt.mockReturnValue({ late: true })
 
-      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+      const result = await createExecutor({ ...RUN, graph })(approval, outputs)
 
-      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no' })
+      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no', updates: { _notes: {} } })
     })
 
     it('fails without saying the email when nobody in Soporti has the email of who answers', async () => {

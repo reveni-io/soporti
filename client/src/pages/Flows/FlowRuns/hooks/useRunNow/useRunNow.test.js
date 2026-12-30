@@ -3,8 +3,6 @@ import { act, renderHook } from '@testing-library/react'
 import { useRunNow } from './useRunNow.js'
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
-const FROM_TICKET = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: {} }], lines: [] } }
-const ON_SCHEDULE = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule', values: {} }], lines: [] } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -14,7 +12,8 @@ describe('useRunNow', () => {
   it('waits for a ticket before a flow that starts from one can run, and runs it with that ticket', async () => {
     const onStarted = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 8 } }, 202))
-    const { result } = renderHook(() => useRunNow({ flow: FROM_TICKET, token: 'tok', onLogout: vi.fn(), onStarted }))
+    const flow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: {} }], lines: [] } }
+    const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout: vi.fn(), onStarted }))
 
     expect(result.current.needsTicket).toBe(true)
     expect(result.current.canStart).toBe(false)
@@ -41,7 +40,8 @@ describe('useRunNow', () => {
       .fn()
       .mockResolvedValueOnce(respond({ error: 'The flow is not ready.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
-    const { result } = renderHook(() => useRunNow({ flow: ON_SCHEDULE, token: 'tok', onLogout, onStarted }))
+    const flow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule', values: {} }], lines: [] } }
+    const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout, onStarted }))
 
     expect(result.current.canStart).toBe(true)
 

@@ -35,6 +35,10 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
   const testing = useFlowTest({ token, flowId: flow.id, flush: save.flush, onLogout })
   const { selected } = drawing
 
+  function handleConnectFrom(from, port) {
+    drawing.setPalette({ from, port })
+  }
+
   return (
     <div className="flow-workbench">
       <FlowHeader flowId={flow.id} current={FLOW_VIEW_EDITOR} token={token} onLogout={onLogout}>
@@ -100,7 +104,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           onRemove={drawing.removeBlock}
           onRemoveLine={drawing.removeLine}
           onSetTries={drawing.setTries}
-          onConnectFrom={(from, port) => drawing.setPalette({ from, port })}
+          onConnectFrom={handleConnectFrom}
           test={testing.forBlock(selected)}
         />
       </div>

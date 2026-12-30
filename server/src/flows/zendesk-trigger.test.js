@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../zendesk/client.js', () => ({ getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', async importOriginal => ({
   ...(await importOriginal()),
-  findCandidates: vi.fn(),
+  findCustomerMessages: vi.fn(),
 }))
 
 const { getNewestComments, getTicket } = await import('../zendesk/client.js')
-const { findCandidates } = await import('../schedules/zendesk-input.js')
+const { findCustomerMessages } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
 const TICKET = {
@@ -88,13 +88,13 @@ describe('findTicketItems', () => {
   const CANDIDATES = [{ key: 'zendesk:48213:901', ref: '48213' }]
 
   it('runs once per ticket by naming each item after its ticket', async () => {
-    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
+    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
 
     expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213' }], checkedUntil: null })
-    expect(findCandidates).toHaveBeenCalledTimes(1)
-    expect(findCandidates).toHaveBeenCalledWith(
+    expect(findCustomerMessages).toHaveBeenCalledTimes(1)
+    expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
       { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
       { since: SINCE }
@@ -103,7 +103,7 @@ describe('findTicketItems', () => {
 
   it('runs on each customer message by naming each item after the message', async () => {
     const uncheckedSince = new Date('2026-12-21T09:02:00Z')
-    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince })
+    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince })
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
 
@@ -113,7 +113,7 @@ describe('findTicketItems', () => {
   it('logs when the view had more tickets than it could check', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const notice = 'Support inbox has more tickets than one run reads: only the newest ones were checked.'
-    findCandidates.mockResolvedValue({ candidates: [], notices: [notice], uncheckedSince: null })
+    findCustomerMessages.mockResolvedValue({ candidates: [], notices: [notice], uncheckedSince: null })
 
     await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
 

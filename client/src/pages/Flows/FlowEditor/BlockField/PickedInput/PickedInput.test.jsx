@@ -38,6 +38,29 @@ describe('PickedInput', () => {
     expect(onChange).toHaveBeenCalledWith({ id: '360001', title: 'Escalations' })
   })
 
+  it('shows the view the block holds when it is no longer in Zendesk, not another one', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
+
+    render(
+      <PickedInput
+        field={fieldOf('zendesk_tickets', 'view')}
+        value={{ id: '360009', title: 'Old queue' }}
+        token="tok"
+        onChange={vi.fn()}
+      />
+    )
+
+    const select = await screen.findByRole('combobox', { name: 'View' })
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
+    expect(select).toHaveDisplayValue('Old queue (no longer available)')
+    expect(screen.getByRole('option', { name: 'Escalations' }).selected).toBe(false)
+  })
+
   it('picks one of the guards that can check a text', async () => {
     const onChange = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))

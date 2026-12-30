@@ -1,11 +1,19 @@
 import { SCHEDULE_INPUT_ZENDESK } from '../constants.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
-import { getLatestComment, getTicket, listViewTickets, searchTickets, ticketLink } from '../zendesk/client.js'
+import {
+  getLatestComment,
+  getNewestComments,
+  getTicket,
+  listViewTickets,
+  searchTickets,
+  ticketLink,
+} from '../zendesk/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
 const MAX_VIEW_PAGES = 10
 const VIEW_PAGE_SIZE = 100
 const CHECK_CONCURRENCY = 5
+const NEWEST_COMMENTS_CHECKED = 20
 const READ_CONCURRENCY = 3
 const CUSTOMER_ROLE = 'end-user'
 const OTHER_TICKETS_COUNT = 5
@@ -47,10 +55,22 @@ async function readView(userId, view, filters) {
   }
 }
 
-async function checkTicket(userId, ticket, since) {
+async function findLatestIfCustomer(userId, ticketId) {
+  const comment = await getLatestComment(userId, ticketId)
+
+  return isCustomerComment(comment) ? comment : null
+}
+
+async function findNewestCustomerComment(userId, ticketId) {
+  const comments = await getNewestComments(userId, ticketId, NEWEST_COMMENTS_CHECKED)
+
+  return comments.find(isCustomerComment) ?? null
+}
+
+async function checkTicket(userId, ticket, { since, findComment }) {
   try {
-    const comment = await getLatestComment(userId, ticket.id)
-    if (!isCustomerComment(comment) || new Date(comment.createdAt) < since) return {}
+    const comment = await findComment(userId, ticket.id)
+    if (!comment || new Date(comment.createdAt) < since) return {}
 
     return { candidate: toCandidate(ticket.id, comment) }
   } catch (err) {
@@ -79,13 +99,13 @@ function earliest(dates) {
   return new Date(Math.min(...dates.map(date => date.getTime())))
 }
 
-export async function findCandidates(userId, settings, { since }) {
+async function collectCandidates(userId, settings, { since, findComment }) {
   const filters = { statuses: settings.statuses, since }
   const views = []
   for (const view of settings.views) views.push(await readView(userId, view, filters))
 
   const checks = await mapWithConcurrency(uniqueTickets(views), CHECK_CONCURRENCY, ticket => {
-    return checkTicket(userId, ticket, since)
+    return checkTicket(userId, ticket, { since, findComment })
   })
   const unchecked = checks.filter(check => check.uncheckedSince).map(check => check.uncheckedSince)
   const notices = settings.views.filter((_, index) => views[index].truncated).map(truncationNotice)
@@ -95,6 +115,14 @@ export async function findCandidates(userId, settings, { since }) {
     notices: unchecked.length > 0 ? [...notices, uncheckedNotice(unchecked.length)] : notices,
     uncheckedSince: earliest(unchecked),
   }
+}
+
+export function findCandidates(userId, settings, { since }) {
+  return collectCandidates(userId, settings, { since, findComment: findLatestIfCustomer })
+}
+
+export function findCustomerMessages(userId, settings, { since }) {
+  return collectCandidates(userId, settings, { since, findComment: findNewestCustomerComment })
 }
 
 export async function recheckCandidate(userId, row) {

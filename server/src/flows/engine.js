@@ -4,6 +4,7 @@ import { isStart } from './graph.js'
 
 const RECURSION_MARGIN = 2
 const QUEUED_BEFORE_START = -1
+const NEVER_RAN = -1
 const NODE_PREFIX = 'block-'
 
 function merge(current, update) {
@@ -112,7 +113,7 @@ function timed(update, { startedAt, waited }) {
 }
 
 function isPending({ queuedAt, ranAt }, blockId) {
-  return blockId in queuedAt && queuedAt[blockId] >= (ranAt[blockId] ?? -1)
+  return blockId in queuedAt && queuedAt[blockId] >= (ranAt[blockId] ?? NEVER_RAN)
 }
 
 function stepOf(config) {

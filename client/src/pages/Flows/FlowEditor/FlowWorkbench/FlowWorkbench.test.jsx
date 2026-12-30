@@ -91,6 +91,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const name = await screen.findByRole('textbox', { name: 'Flow name' })
     await userEvent.type(name, ' to Slack')
 
@@ -220,7 +221,11 @@ describe('FlowWorkbench', () => {
     const writes = global.fetch.mock.calls.map(([, options]) => options?.method).filter(method => method !== 'GET')
 
     expect(writes).toEqual(['PUT', 'PATCH'])
-    expect(JSON.parse(callsTo('PUT')[0][1].body).name).toBe('Urgent tickets!')
+    expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
+    expect(callsTo('PATCH')[0][0]).toMatch(FLOW_URL_RE)
+    expect(callsTo('PATCH')[0][1]).toMatchObject({ headers: { Authorization: 'Bearer tok' } })
+    expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
   })
 
   it('keeps the flow on when the save waiting for its turn finds nothing left to write', async () => {
@@ -409,6 +414,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const undo = await screen.findByRole('button', { name: 'Undo' })
 
     expect(undo).toBeDisabled()

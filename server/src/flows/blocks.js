@@ -7,7 +7,6 @@ import {
   FLOW_BOT_BLOCK,
   FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
-  FLOW_DO_KIND,
   FLOW_EACH_MESSAGE_MODE,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
@@ -22,7 +21,6 @@ import {
   FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
-  FLOW_PAUSE_KIND,
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_COMMENT,
@@ -56,10 +54,16 @@ const LAST_WEEKDAY = 6
 const DEFAULT_DAY = 1
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
-const ZENDESK_MODES = ['ticket', FLOW_EACH_MESSAGE_MODE]
-const GMAIL_MODES = ['thread', FLOW_EACH_MESSAGE_MODE]
+const PAUSE_KIND = 'pause'
+const DO_KIND = 'do'
+const TICKET_MODE = 'ticket'
+const THREAD_MODE = 'thread'
+const SHORTCUT_BUG = 'bug'
+const SHORTCUT_FEATURE = 'feature'
+const ZENDESK_MODES = [TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
+const GMAIL_MODES = [THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]
-const SHORTCUT_ACTIONS = ['bug', 'feature', FLOW_SHORTCUT_COMMENT]
+const SHORTCUT_ACTIONS = [SHORTCUT_BUG, SHORTCUT_FEATURE, FLOW_SHORTCUT_COMMENT]
 const CONDITION_OPERATORS = [FLOW_OPERATOR_IS, FLOW_OPERATOR_IS_NOT, FLOW_OPERATOR_CONTAINS]
 const REPEATS = [SCHEDULE_HOURLY, SCHEDULE_DAILY, SCHEDULE_WEEKDAYS, SCHEDULE_WEEKLY, SCHEDULE_MONTHLY]
 const FLOW_BLOCKS = {
@@ -126,24 +130,24 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_APPROVAL_BLOCK]: {
-    kind: FLOW_PAUSE_KIND,
+    kind: PAUSE_KIND,
     ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     fields: pauseFields('What they see'),
   },
   [FLOW_QUESTION_BLOCK]: {
-    kind: FLOW_PAUSE_KIND,
+    kind: PAUSE_KIND,
     ports: [FLOW_OUT_PORT],
     fields: pauseFields('Question'),
   },
   [FLOW_WAIT_BLOCK]: {
-    kind: FLOW_PAUSE_KIND,
+    kind: PAUSE_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
     },
   },
   [FLOW_SLACK_MESSAGE_BLOCK]: {
-    kind: FLOW_DO_KIND,
+    kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
@@ -151,7 +155,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_ZENDESK_NOTE_BLOCK]: {
-    kind: FLOW_DO_KIND,
+    kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: 'Zendesk tickets' },
     fields: {
@@ -159,7 +163,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_SHORTCUT_STORY_BLOCK]: {
-    kind: FLOW_DO_KIND,
+    kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
@@ -177,7 +181,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_GMAIL_REPLY_BLOCK]: {
-    kind: FLOW_DO_KIND,
+    kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
     fields: {
@@ -186,7 +190,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_GMAIL_LABEL_BLOCK]: {
-    kind: FLOW_DO_KIND,
+    kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
     fields: {

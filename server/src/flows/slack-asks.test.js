@@ -330,6 +330,7 @@ describe('registerFlowAskActions', () => {
     await click(handler)
     await new Promise(resolve => setTimeout(resolve, 0))
 
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with run 11:', expect.any(Error))
     consoleError.mockRestore()
   })

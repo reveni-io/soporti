@@ -1,11 +1,11 @@
 import { Background, Controls, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM } from '../../../../constants.js'
+import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM, FLOW_NODE_TYPE } from '../../../../constants.js'
 import FlowBlockNode from '../../FlowBlockNode/FlowBlockNode.jsx'
 import { drawRun } from '../../flow-graph.js'
 import './RunDiagram.css'
 
-const NODE_TYPES = { block: FlowBlockNode }
+const NODE_TYPES = { [FLOW_NODE_TYPE]: FlowBlockNode }
 
 export default function RunDiagram({ graph, marks, onPickBlock }) {
   const { nodes, edges } = drawRun(graph, marks)
