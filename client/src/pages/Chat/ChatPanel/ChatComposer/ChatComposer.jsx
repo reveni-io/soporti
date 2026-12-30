@@ -1,9 +1,11 @@
 import { useRef } from 'react'
 import AttachmentChip from '../../../../common/AttachmentChip/AttachmentChip.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
+import Snowfall from '../../../../common/Snowfall/Snowfall.jsx'
 import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
 import SkillMenu from '../SkillMenu/SkillMenu.jsx'
 import { useFileDrop } from '../../hooks/useFileDrop/useFileDrop.js'
+import { useSnowfall } from '../../hooks/useSnowfall/useSnowfall.js'
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS } from '../../../../constants.js'
 import './ChatComposer.css'
 
@@ -55,6 +57,7 @@ export default function ChatComposer({
   onStartVoice = null,
 }) {
   const fileInputRef = useRef(null)
+  const { isSnowing, toggleSnowfall } = useSnowfall()
   const isInputLocked = isLoading || !hasSourcesSelected
   const canAttach = !isLoading && !isUploadingAttachment && hasSourcesSelected && attachments.length < MAX_ATTACHMENTS
   const { isDraggingFiles, dropProps } = useFileDrop(onAttachFiles, canAttach)
@@ -77,6 +80,7 @@ export default function ChatComposer({
       {attachmentError && <p className="alert alert--error composer__error">{attachmentError}</p>}
 
       <div className={`composer__card${isInputLocked ? ' composer__card--locked' : ''}`}>
+        {isSnowing && <Snowfall draftLength={input.length} />}
         {menuOpen && <SkillMenu skills={matchingSkills} activeIndex={menuIndex} onSelect={onSelectSkill} />}
         {mentionMenu.isOpen && (
           <BotMentionMenu
@@ -143,6 +147,17 @@ export default function ChatComposer({
             aria-label={ATTACH_HINT}
           >
             <Icon name="paperclip" size={17} strokeWidth={1.7} />
+          </button>
+
+          <button
+            type="button"
+            className="composer__btn composer__btn--snowfall"
+            aria-label="Snowfall"
+            aria-pressed={isSnowing}
+            title={isSnowing ? 'Hide snowfall' : 'Show snowfall'}
+            onClick={toggleSnowfall}
+          >
+            <Icon name="snowflake" size={18} strokeWidth={1.8} />
           </button>
 
           {onOpenSources && <SourcesChip label={sourcesLabel} onClick={onOpenSources} />}

@@ -429,6 +429,13 @@ const ICON_SHAPES = {
     </>
   ),
   moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />,
+  snowflake: (
+    <>
+      <path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3" />
+      <path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3" transform="rotate(60 12 12)" />
+      <path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3" transform="rotate(120 12 12)" />
+    </>
+  ),
   bot: (
     <>
       <rect x="4" y="8" width="16" height="12" rx="3" />

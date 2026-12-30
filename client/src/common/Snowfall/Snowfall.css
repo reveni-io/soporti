@@ -1,0 +1,177 @@
+.snowfall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+  container-type: size;
+  animation: snowfall-in var(--motion-slow) var(--ease-out-expo);
+}
+
+.snowfall__sky,
+.snowfall__landscape,
+.snowfall__flakes,
+.snowfall__veil {
+  position: absolute;
+  inset: 0;
+}
+
+.snowfall__sky {
+  background: linear-gradient(110deg, var(--snow-paper) 4%, var(--snow-sky));
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.snowfall__veil {
+  --feather: min(var(--sp32), 25cqw);
+
+  width: calc(100% + var(--feather));
+  background: linear-gradient(to top, transparent, var(--snow-paper) var(--sp12));
+  mask-image: linear-gradient(to left, transparent, var(--white) var(--feather));
+  transform: translateX(min(0px, max(min(11rem, 60cqw), var(--draft-width) + var(--sp10)) - 100cqw));
+  opacity: 0.85;
+  transition: transform var(--motion-base) ease;
+}
+
+.snowfall::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sp3)) var(--sp2) auto;
+  height: var(--sp5);
+  background: url('./powder.svg') no-repeat center / 100% 100%;
+}
+
+.snowfall__landscape {
+  inset: auto 0 0 auto;
+  height: 6.625rem;
+  aspect-ratio: 600 / 106;
+  background: url('./snowfall.svg') no-repeat center / contain;
+  mask-image: linear-gradient(to left, var(--white) 60%, transparent);
+}
+
+.snowfall__landscape::after {
+  content: '';
+  position: absolute;
+  left: 75%;
+  bottom: 32%;
+  width: 5.33%;
+  aspect-ratio: 1;
+  background: url('./mitten.svg') no-repeat center / contain;
+  transform-origin: 6% 94%;
+}
+
+:focus-within > .snowfall .snowfall__landscape::after {
+  animation: snowfall-wave 1.5s ease-in-out;
+}
+
+@keyframes snowfall-wave {
+  20%,
+  60% {
+    transform: rotate(-27deg);
+  }
+  40%,
+  80% {
+    transform: rotate(10deg);
+  }
+}
+
+.snowfall__flakes {
+  mask-image: linear-gradient(to right, transparent 0, var(--white) min(65%, 20rem));
+}
+
+.snowfall__flakes::before,
+.snowfall__flakes::after {
+  --fall: 8.75rem;
+
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--fall)) calc(-1 * var(--sp6)) 0;
+  background: url('./flakes.svg') repeat 50% 0 / auto var(--fall);
+  animation:
+    snowfall-flurries 7s linear infinite,
+    snowfall-breeze 3.6s ease-in-out infinite alternate;
+}
+
+.snowfall__flakes::before {
+  --fall: 5.25rem;
+
+  opacity: 0.64;
+  animation-duration: 9s, 5.3s;
+  animation-delay:
+    -3s,
+    -1s;
+}
+
+@keyframes snowfall-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes snowfall-flurries {
+  to {
+    transform: translateY(var(--fall));
+  }
+}
+
+@keyframes snowfall-breeze {
+  from {
+    translate: calc(-1 * var(--sp3));
+  }
+  to {
+    translate: var(--sp3);
+  }
+}
+
+@container (max-width: 32rem) {
+  .snowfall__landscape {
+    bottom: var(--sp10);
+    right: calc(-1 * var(--sp10));
+    height: 4.5rem;
+    mask-image:
+      linear-gradient(to top, transparent, var(--white) var(--sp3)),
+      linear-gradient(to left, var(--white) 10.5rem, transparent 13.5rem);
+    mask-composite: intersect;
+  }
+}
+
+@container (max-width: 16rem) {
+  .snowfall__landscape {
+    height: 3.3125rem;
+    right: calc(-1 * var(--sp12));
+  }
+}
+
+@container (max-height: 4rem) {
+  .snowfall__landscape {
+    bottom: 0;
+    right: 0;
+    height: 100%;
+    mask-image: none;
+  }
+
+  .snowfall__flakes::before {
+    display: none;
+  }
+
+  .snowfall__flakes::after {
+    --fall: 4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall,
+  .snowfall *,
+  .snowfall *::before,
+  .snowfall *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .snowfall {
+    display: none;
+  }
+}

@@ -158,6 +158,8 @@
 }
 
 .hero-chat__composer {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--sp2);
@@ -171,7 +173,7 @@
 .hero-chat__placeholder {
   flex: 1;
   font-size: var(--fs-base);
-  color: var(--text-muted);
+  color: var(--snow-muted);
 }
 
 .hero-chat__tool {

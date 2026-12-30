@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import IntegrationIcon from '../../../common/IntegrationIcon/IntegrationIcon.jsx'
+import Snowfall from '../../../common/Snowfall/Snowfall.jsx'
 import PreviewWindow from '../PreviewWindow/PreviewWindow.jsx'
 import { staggerStyle } from '../stagger.js'
 import { HERO_SOURCES } from './scenarios.js'
@@ -43,6 +44,7 @@ export default function HeroChat({ messages }) {
             ))}
           </div>
           <div className="hero-chat__composer">
+            <Snowfall />
             <span className="hero-chat__placeholder">Ask Soporti anything…</span>
             <span className="lp-send">↑</span>
           </div>

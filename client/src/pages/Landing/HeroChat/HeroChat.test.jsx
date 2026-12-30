@@ -11,8 +11,9 @@ function assistant(overrides) {
 
 describe('HeroChat', () => {
   it('renders the chat window with its composer', () => {
-    render(<HeroChat messages={[]} />)
+    const { container } = render(<HeroChat messages={[]} />)
 
+    expect(container.querySelector('.snowfall')).toBeInTheDocument()
     expect(screen.getByText('Soporti')).toBeInTheDocument()
     expect(screen.getByText('YOLO')).toBeInTheDocument()
     expect(screen.getByText('Ask Soporti anything…')).toBeInTheDocument()

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 140">
+  <defs>
+    <g id="flake" fill="none" stroke-linecap="round">
+      <path id="branch" d="M0-7V7m-2-12 2 2 2-2M-2 5l2-2 2 2"/>
+      <use href="#branch" transform="rotate(60)"/>
+      <use href="#branch" transform="rotate(120)"/>
+    </g>
+    <g id="snow" stroke="currentColor">
+      <path d="M29 74h.1M72 42h.1M126 7h.1M212 95h.1M295 14h.1M249 32h.1M170 82h.1M228 55h.1M282 122h.1M103 80h.1" stroke-width="3.6"/>
+      <path d="M10 20h.1M44 119h.1M79 111h.1M140 59h.1M158 37h.1M186 128h.1M208 10h.1M222 113h.1M291 75h.1M301 106h.1M267 85h.1M323 52h.1M100 36h.1M131 97h.1M191 53h.1M119 119h.1M60 15h.1M321 28h.1" stroke-width="2.25"/>
+      <path d="M31 32h.1M71 82h.1M51 62h.1M84 88h.1M18 112h.1M14 53h.1M87 19h.1M181 24h.1M114 64h.1M228 23h.1M154 130h.1M277 52h.1M304 56h.1M273 6h.1M56 98h.1M264 112h.1M8 91h.1M188 90h.1M338 80h.1M64 135h.1M236 127h.1M334 121h.1M312 85h.1M89 59h.1" stroke-width="1.5" opacity=".75"/>
+      <use href="#flake" transform="translate(40 47) rotate(22) scale(.83)" stroke-width="1.4"/>
+      <use href="#flake" transform="translate(160 109) rotate(-8)" stroke-width="1.4"/>
+      <use href="#flake" transform="translate(259 63) rotate(11) scale(.61)" stroke-width="1.8"/>
+    </g>
+  </defs>
+  <g stroke-linecap="round">
+    <use href="#snow" y=".9" color="#6baddf" opacity=".6"/>
+    <use href="#snow" color="white"/>
+  </g>
+</svg>
