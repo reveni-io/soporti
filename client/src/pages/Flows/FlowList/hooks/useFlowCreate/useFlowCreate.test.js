@@ -7,7 +7,6 @@ import { useFlowCreate } from './useFlowCreate.js'
 
 const FLOWS_URL_RE = /\/api\/flows$/
 const ROUTER = { wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [ROUTES.FLOWS] }, children) }
-const DRAFT = { name: 'New flow', graph: { blocks: [], lines: [] } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -19,20 +18,23 @@ function useCreatorAndPath(options) {
 
 describe('useFlowCreate', () => {
   it('creates the flow and opens it', async () => {
+    const draft = { name: 'New flow', graph: { blocks: [], lines: [] } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 9 } }, 201))
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout: vi.fn() }), ROUTER)
 
-    await act(() => result.current.creator.create(DRAFT))
+    await act(() => result.current.creator.create(draft))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(DRAFT)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(draft)
     expect(result.current.path).toBe('/flows/9')
     expect(result.current.creator.error).toBeNull()
   })
 
   it('says why the flow could not be created, and logs out when the session is gone', async () => {
+    const draft = { name: 'New flow', graph: { blocks: [], lines: [] } }
     const onLogout = vi.fn()
     global.fetch = vi
       .fn()
@@ -40,12 +42,12 @@ describe('useFlowCreate', () => {
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout }), ROUTER)
 
-    await act(() => result.current.creator.create(DRAFT))
+    await act(() => result.current.creator.create(draft))
 
     expect(result.current.creator.error).toBe('Failed.')
     expect(result.current.path).toBe(ROUTES.FLOWS)
 
-    await act(() => result.current.creator.create(DRAFT))
+    await act(() => result.current.creator.create(draft))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()

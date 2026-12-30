@@ -123,4 +123,26 @@ describe('AdminFlowTemplates', () => {
 
     expect(await screen.findByText('Failed to list the templates.')).toBeInTheDocument()
   })
+
+  it('keeps the shared flows and their Delete when your own flows cannot be loaded, and says so where you share', async () => {
+    const template = {
+      id: 'a1b2c3d4',
+      name: 'Legal replies',
+      about: 'Answers legal emails.',
+      graph: { blocks: [{ id: 'a', type: 'gmail_emails' }], lines: [] },
+    }
+    mockApi({
+      'GET /api/flows/templates': respond({ templates: [template] }),
+      'GET /api/flows': respond({ error: 'Failed to list your flows.' }, 500),
+    })
+
+    render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+
+    expect(await screen.findByRole('cell', { name: 'Answers legal emails.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(screen.getByText('Failed to list your flows.')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Flow to share' })).not.toBeInTheDocument()
+    expect(callsTo('GET', '/api/flows')).toHaveLength(1)
+    expect(callsTo('GET', '/api/flows')[0][1].headers).toEqual({ Authorization: 'Bearer tok' })
+  })
 })

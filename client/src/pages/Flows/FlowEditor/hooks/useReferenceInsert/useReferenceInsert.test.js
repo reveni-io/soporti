@@ -2,14 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useReferenceInsert } from './useReferenceInsert.js'
 
-const ABOUT = { '@draft.reply': 'what “Write the reply” gives back as reply' }
-
 describe('useReferenceInsert', () => {
   it('names each known field the text uses once, and leaves out the ones no block gives', () => {
+    const about = { '@draft.reply': 'what “Write the reply” gives back as reply' }
     const { result } = renderHook(() => {
       return useReferenceInsert({
         value: '@draft.reply and @draft.reply, not @gone.field',
-        about: ABOUT,
+        about,
         onChange: vi.fn(),
       })
     })
@@ -18,8 +17,9 @@ describe('useReferenceInsert', () => {
   })
 
   it('adds a field after the text with a space only when one is missing', () => {
+    const about = { '@draft.reply': 'what “Write the reply” gives back as reply' }
     const onChange = vi.fn()
-    const { result, rerender } = renderHook(({ value }) => useReferenceInsert({ value, about: ABOUT, onChange }), {
+    const { result, rerender } = renderHook(({ value }) => useReferenceInsert({ value, about, onChange }), {
       initialProps: { value: undefined },
     })
 

@@ -16,7 +16,7 @@ export default function GoOn({ flowId, run, graph, token, onLogout, onStarted, o
   if (!block) return null
 
   return (
-    <div className="go-on" role="group" aria-label="It failed here">
+    <div className="alert alert--warning go-on" role="group" aria-label="It failed here">
       <p className="go-on__text">
         <b>“{block.title}” failed.</b> Fix it and go on from there: the blocks before it don’t run again.
       </p>

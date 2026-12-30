@@ -2,11 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoOn from './GoOn.jsx'
+import { failedRunFixture, failedRunGraphFixture } from '../__fixtures__/failed-run.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
-const GRAPH = { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }], lines: [] }
-const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -17,7 +16,16 @@ describe('GoOn', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
     const onStarted = vi.fn()
 
-    render(<GoOn flowId={3} graph={GRAPH} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />)
+    render(
+      <GoOn
+        flowId={3}
+        graph={failedRunGraphFixture}
+        run={failedRunFixture}
+        token="tok"
+        onLogout={vi.fn()}
+        onStarted={onStarted}
+      />
+    )
 
     expect(screen.getByRole('group', { name: 'It failed here' })).toHaveTextContent(
       '“Slack message” failed. Fix it and go on from there: the blocks before it don’t run again.'
@@ -42,8 +50,8 @@ describe('GoOn', () => {
     const { rerender } = render(
       <GoOn
         flowId={3}
-        graph={GRAPH}
-        run={FAILED}
+        graph={failedRunGraphFixture}
+        run={failedRunFixture}
         token="tok"
         onLogout={onLogout}
         onStarted={vi.fn()}
@@ -64,8 +72,8 @@ describe('GoOn', () => {
     rerender(
       <GoOn
         flowId={3}
-        graph={GRAPH}
-        run={{ ...FAILED, status: 'done' }}
+        graph={failedRunGraphFixture}
+        run={{ ...failedRunFixture, status: 'done' }}
         token="tok"
         onLogout={onLogout}
         onStarted={vi.fn()}
@@ -80,12 +88,26 @@ describe('GoOn', () => {
     const onStarted = vi.fn()
 
     const { rerender } = render(
-      <GoOn flowId={3} graph={GRAPH} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />
+      <GoOn
+        flowId={3}
+        graph={failedRunGraphFixture}
+        run={failedRunFixture}
+        token="tok"
+        onLogout={vi.fn()}
+        onStarted={onStarted}
+      />
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
     rerender(
-      <GoOn flowId={3} graph={GRAPH} run={{ ...FAILED, id: 10 }} token="tok" onLogout={vi.fn()} onStarted={onStarted} />
+      <GoOn
+        flowId={3}
+        graph={failedRunGraphFixture}
+        run={{ ...failedRunFixture, id: 10 }}
+        token="tok"
+        onLogout={vi.fn()}
+        onStarted={onStarted}
+      />
     )
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
 
@@ -104,8 +126,8 @@ describe('GoOn', () => {
     const { rerender } = render(
       <GoOn
         flowId={3}
-        graph={GRAPH}
-        run={FAILED}
+        graph={failedRunGraphFixture}
+        run={failedRunFixture}
         token="tok"
         onLogout={vi.fn()}
         onStarted={vi.fn()}
@@ -117,8 +139,8 @@ describe('GoOn', () => {
     rerender(
       <GoOn
         flowId={3}
-        graph={GRAPH}
-        run={{ ...FAILED, continuedAt: '2026-12-30T10:00:00.000Z' }}
+        graph={failedRunGraphFixture}
+        run={{ ...failedRunFixture, continuedAt: '2026-12-30T10:00:00.000Z' }}
         token="tok"
         onLogout={vi.fn()}
         onStarted={vi.fn()}

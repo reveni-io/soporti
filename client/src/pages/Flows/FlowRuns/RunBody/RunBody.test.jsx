@@ -1,0 +1,320 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import RunBody from './RunBody.jsx'
+
+vi.mock('@xyflow/react', () => {
+  return {
+    ReactFlow: ({ nodes, onNodeClick }) => {
+      return (
+        <div>
+          {nodes.map(node => (
+            <button key={node.id} type="button" onClick={event => onNodeClick(event, node)}>
+              Open {node.id}
+            </button>
+          ))}
+        </div>
+      )
+    },
+    Background: () => null,
+    Controls: () => null,
+  }
+})
+
+describe('RunBody', () => {
+  it('lists the runs with the one shown pressed, and opens another when it is picked', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = { ...broken, id: 8, status: 'done', error: null, trigger: { subject: 'My order arrived broken' } }
+    const onPickRun = vi.fn()
+
+    render(
+      <RunBody
+        runs={[broken, done]}
+        run={broken}
+        step={null}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={onPickRun}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    const list = screen.getByRole('navigation', { name: 'Runs' })
+
+    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveTextContent(
+      'Failed: Slack said not_in_channel.'
+    )
+    expect(within(list).getByRole('button', { name: /My order arrived broken/ })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    expect(screen.getByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
+
+    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+
+    expect(onPickRun).toHaveBeenCalledTimes(1)
+    expect(onPickRun).toHaveBeenCalledWith(8)
+  })
+
+  it('shows each block that ran with where it went and how long it waited, and picks one', async () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+        { id: 'c', type: 'condition', title: 'Is it urgent?' },
+      ],
+      lines: [],
+    }
+    const first = { blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }
+    const run = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [first, { blockId: 'c', port: 'yes', values: {}, waited: 34_000 }],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const onPickStep = vi.fn()
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={first}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={onPickStep}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    const steps = screen.getByRole('region', { name: 'Steps' })
+
+    expect(within(steps).getByRole('button', { name: /New tickets/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to YesWaited 34 s')
+    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(within(steps).getByRole('button', { name: /Is it urgent\?/ }))
+
+    expect(onPickStep).toHaveBeenCalledTimes(1)
+    expect(onPickStep).toHaveBeenCalledWith(1)
+  })
+
+  it('shows what the picked block got, the sources its agent read and what it gave', () => {
+    const graph = {
+      blocks: [{ id: 'b', type: 'agent', title: 'Triage', values: { sources: ['notion', 'shopify'] } }],
+      lines: [],
+    }
+    const step = { blockId: 'b', port: 'out', got: 'Charged twice', values: { urgency: 'high' } }
+    const run = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [step],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const describeSources = vi.fn().mockReturnValue('Notion, Shopify')
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={step}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={describeSources}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+
+    expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
+    expect(detail).toHaveTextContent('GotCharged twiceLooked atNotion, ShopifyGaveurgency: high')
+    expect(describeSources).toHaveBeenCalledWith(['notion', 'shopify'])
+  })
+
+  it('shows why a block failed in place of what it gave', () => {
+    const graph = { blocks: [{ id: 'd', type: 'slack_message', title: 'Tell the team' }], lines: [] }
+    const step = { blockId: 'd', error: 'Slack said not_in_channel.' }
+    const run = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [step],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={step}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+
+    expect(detail).toHaveTextContent('Tell the teamErrorSlack said not_in_channel.')
+    expect(within(detail).queryByText('Gave')).not.toBeInTheDocument()
+    expect(within(detail).queryByText('Looked at')).not.toBeInTheDocument()
+  })
+
+  it('keeps an empty place for what a block gave while no block has finished', () => {
+    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const run = {
+      id: 8,
+      status: 'running',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={null}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toBeEmptyDOMElement()
+  })
+
+  it('names the blocks a finished run never reached', () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+        { id: 'b', type: 'agent', title: 'Triage' },
+      ],
+      lines: [],
+    }
+    const step = { blockId: 'a', port: 'out', values: {} }
+    const run = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [step],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={step}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Not reached: “Triage”. This run went the other way.')).toBeInTheDocument()
+  })
+
+  it('opens what a block gave when it is picked on the diagram, and shows what it is handed under the status', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const run = {
+      id: 8,
+      status: 'failed',
+      error: 'Zendesk said no.',
+      trigger: { subject: 'Charged twice' },
+      steps: [],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const onPickBlock = vi.fn()
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={null}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={onPickBlock}
+      >
+        <p>Go on from here</p>
+      </RunBody>
+    )
+
+    expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Zendesk said no.Go on from here')
+
+    await userEvent.click(within(screen.getByRole('region', { name: 'Flow' })).getByRole('button', { name: 'Open a' }))
+
+    expect(onPickBlock).toHaveBeenCalledTimes(1)
+    expect(onPickBlock).toHaveBeenCalledWith('a')
+  })
+
+  it('says the flow has not run yet when there is no run', () => {
+    render(
+      <RunBody
+        runs={[]}
+        run={null}
+        step={null}
+        graph={{ blocks: [], lines: [] }}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('No runs yet. Run it now, or turn it on and it runs on its own.')).toBeInTheDocument()
+  })
+
+  it('shows nothing when the runs could not be loaded, so it never says the flow has not run', () => {
+    const { container } = render(
+      <RunBody
+        runs={[]}
+        run={null}
+        step={null}
+        graph={{ blocks: [], lines: [] }}
+        hasRunsError
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    expect(container).toBeEmptyDOMElement()
+  })
+})

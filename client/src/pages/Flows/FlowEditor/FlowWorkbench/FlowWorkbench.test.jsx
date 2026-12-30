@@ -56,7 +56,6 @@ vi.mock('@xyflow/react', async importOriginal => {
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
-const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
 
@@ -82,13 +81,15 @@ beforeEach(() => {
 
 describe('FlowWorkbench', () => {
   it('shows the flow and saves a new name on its own', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -99,17 +100,19 @@ describe('FlowWorkbench', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saving…')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
     expect(callsTo('PUT')).toHaveLength(1)
-    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: FLOW.graph })
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: flow.graph })
   })
 
   it('turns the flow on, and says why it cannot be turned on', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PATCH /api/flows/3': respond({ flow: { ...FLOW, enabled: true } }),
+      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -126,6 +129,7 @@ describe('FlowWorkbench', () => {
   })
 
   it('shows each block its own field names when you pick another block', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
       { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
       { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
@@ -134,7 +138,7 @@ describe('FlowWorkbench', () => {
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -151,6 +155,7 @@ describe('FlowWorkbench', () => {
   })
 
   it('loads the sources once for the whole editor, whichever agent is picked', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
       { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
       { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
@@ -161,7 +166,7 @@ describe('FlowWorkbench', () => {
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -182,13 +187,15 @@ describe('FlowWorkbench', () => {
   })
 
   it('says when an edit left a running flow incomplete and turned it off', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body), enabled: false } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, enabled: true }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, enabled: true }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -198,18 +205,20 @@ describe('FlowWorkbench', () => {
     expect(screen.getByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
-    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
   })
 
   it('saves the last change before turning the flow on', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
-      'PATCH /api/flows/3': respond({ flow: { ...FLOW, enabled: true } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -222,21 +231,23 @@ describe('FlowWorkbench', () => {
 
     expect(writes).toEqual(['PUT', 'PATCH'])
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
-    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
     expect(callsTo('PATCH')[0][0]).toMatch(FLOW_URL_RE)
     expect(callsTo('PATCH')[0][1]).toMatchObject({ headers: { Authorization: 'Bearer tok' } })
     expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
   })
 
   it('keeps the flow on when the save waiting for its turn finds nothing left to write', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
-      'PATCH /api/flows/3': respond({ flow: { ...FLOW, enabled: true } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -249,16 +260,17 @@ describe('FlowWorkbench', () => {
     expect(screen.queryByText(/The flow is off/)).not.toBeInTheDocument()
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
-    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: FLOW.graph })
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
   })
 
   it('logs out when the session is gone while turning it on', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const onLogout = vi.fn()
     mockApi({ 'PATCH /api/flows/3': respond({}, 401) })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={onLogout} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={onLogout} />
       </MemoryRouter>
     )
 
@@ -269,17 +281,18 @@ describe('FlowWorkbench', () => {
   })
 
   it('saves the blocks added and the lines drawn', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
       { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
       { id: 'b', type: 'agent', title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
     ]
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -299,6 +312,7 @@ describe('FlowWorkbench', () => {
   })
 
   it('saves what the inspector changes in the picked block and its lines', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
       { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['reply'] } },
       { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', x: 0, y: 0, values: {} },
@@ -310,12 +324,12 @@ describe('FlowWorkbench', () => {
       { from: 'd', port: 'spent', to: 'e', max: null },
     ]
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines } }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -336,12 +350,14 @@ describe('FlowWorkbench', () => {
   })
 
   it('deletes the flow once confirmed and goes back to the list', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({ 'DELETE /api/flows/3': respond({ ok: true }) })
 
     render(
       <MemoryRouter initialEntries={['/flows/3']}>
         <Routes>
-          <Route path="/flows/:flowId" element={<FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows/:flowId" element={<FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />} />
           <Route path="/flows" element={<p>The list</p>} />
         </Routes>
       </MemoryRouter>
@@ -357,11 +373,13 @@ describe('FlowWorkbench', () => {
   })
 
   it('says why the flow could not be deleted', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({ 'DELETE /api/flows/3': respond({ error: 'Failed.' }, 500) })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -373,6 +391,7 @@ describe('FlowWorkbench', () => {
   })
 
   it('tests the flow on a sample ticket and shows what each block gave', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
     const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
     const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
@@ -387,7 +406,7 @@ describe('FlowWorkbench', () => {
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -405,13 +424,15 @@ describe('FlowWorkbench', () => {
   })
 
   it('undoes the last change to the drawing', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -431,16 +452,17 @@ describe('FlowWorkbench', () => {
   })
 
   it('undoes moving a block and deleting a line', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
     const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
     const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
-        <FlowWorkbench flow={{ ...FLOW, graph }} token="tok" onLogout={vi.fn()} />
+        <FlowWorkbench flow={{ ...flow, graph }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -459,16 +481,17 @@ describe('FlowWorkbench', () => {
   })
 
   it('adds what comes next from a dropped line, or links a block already there', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
       <MemoryRouter>
         <FlowWorkbench
-          flow={{ ...FLOW, graph: { blocks: [start, agent], lines: [] } }}
+          flow={{ ...flow, graph: { blocks: [start, agent], lines: [] } }}
           token="tok"
           onLogout={vi.fn()}
         />

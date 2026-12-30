@@ -47,18 +47,17 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
-const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-const CHECK = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 0, y: 0, values: {} }
-const BACK = { from: 'c', port: 'no', to: 'a', max: 2 }
-
 describe('FlowCanvas', () => {
   it('shows the blocks with the way out after the tries of the picked one', () => {
-    const nodes = [toNode(START), { ...toNode(CHECK), selected: true }]
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 0, y: 0, values: {} }
+    const back = { from: 'c', port: 'no', to: 'a', max: 2 }
+    const nodes = [toNode(start), { ...toNode(check), selected: true }]
 
     render(
       <FlowCanvas
         nodes={nodes}
-        edges={[toEdge(BACK)]}
+        edges={[toEdge(back)]}
         onNodesChange={vi.fn()}
         onEdgesChange={vi.fn()}
         onAdd={vi.fn()}
@@ -70,11 +69,12 @@ describe('FlowCanvas', () => {
   })
 
   it('refuses a line into the start and draws the others', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
     const onConnect = vi.fn()
     const onPalette = vi.fn()
 
     render(
-      <FlowCanvas nodes={[toNode(START)]} edges={[]} onConnect={onConnect} onPalette={onPalette} onAdd={vi.fn()} />
+      <FlowCanvas nodes={[toNode(start)]} edges={[]} onConnect={onConnect} onPalette={onPalette} onAdd={vi.fn()} />
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw a line' }))
@@ -115,8 +115,11 @@ describe('FlowCanvas', () => {
   })
 
   it('marks the blocks and lines the last test went through, and holds the test bar', () => {
-    const nodes = [toNode(START), toNode(CHECK)]
-    const edges = [toEdge({ from: 'a', port: 'out', to: 'c' }), toEdge(BACK)]
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 0, y: 0, values: {} }
+    const back = { from: 'c', port: 'no', to: 'a', max: 2 }
+    const nodes = [toNode(start), toNode(check)]
+    const edges = [toEdge({ from: 'a', port: 'out', to: 'c' }), toEdge(back)]
     const marks = { blocks: { a: 'done', c: 'waiting' }, ports: new Set(['a:out']) }
 
     render(

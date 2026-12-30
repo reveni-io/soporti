@@ -116,6 +116,17 @@ describe('updateFlow', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, enabled: false, updatedAt: expect.any(Date) })
   })
+
+  it('starts watching again from now when the start of the flow changed', async () => {
+    queue = [[ROW]]
+
+    await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true, restartsTrigger: true })
+
+    const { updatedAt, triggerCheckedAt } = calls[0].steps.set
+    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt, triggerCheckedAt })
+    expect(triggerCheckedAt).toBeInstanceOf(Date)
+    expect(triggerCheckedAt).toBe(updatedAt)
+  })
 })
 
 describe('setFlowEnabled', () => {

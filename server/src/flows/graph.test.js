@@ -154,7 +154,7 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks: BLOCKS, lines: LINES })).toBeNull()
   })
 
-  it('asks for a yes before an email that sends what an earlier block wrote', () => {
+  it('asks for a yes that shows what an email sends from each agent or bot that wrote it, before the email', () => {
     const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
     const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }
     const yes = { id: 'y', type: 'approval', title: 'Check it', ref: 'check', values: { text: '@draft.answer' } }
@@ -178,7 +178,7 @@ describe('findFlowProblem', () => {
     ]
     const throughNo = [...throughYes.slice(0, 2), { from: 'y', port: 'no', to: 's', max: null }]
     const problem =
-      '"Send it" sends what earlier blocks wrote, so it needs an Ask for a yes between them and it, or to leave a draft.'
+      '"Send it" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.'
     const yesFirst = { ...yes, values: { text: '@email.body' } }
     const agentAfterYes = [
       { from: 'm', port: 'out', to: 'y', max: null },
@@ -222,6 +222,41 @@ describe('findFlowProblem', () => {
       })
     ).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughYes })).toBeNull()
+    const greets = { ...send, values: { how: 'send', text: 'Hi @email.from,\n\n@draft.answer' } }
+    const showsNote = { ...yes, id: 'q', ref: 'again', values: { text: 'Still fine? @check.note' } }
+
+    expect(findFlowProblem({ blocks: [emails, agent, yes, greets], lines: throughYes })).toBeNull()
+    expect(
+      findFlowProblem({
+        blocks: [emails, agent, yes, showsNote, send],
+        lines: [
+          ...throughYes.slice(0, 2),
+          { from: 'y', port: 'no', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 's', max: null },
+        ],
+      })
+    ).toBe(problem)
+    const showsCheck = { ...yes, id: 'q', ref: 'again', values: { text: 'Still fine? @check.text' } }
+
+    expect(
+      findFlowProblem({
+        blocks: [emails, agent, yes, showsCheck, send],
+        lines: [
+          ...throughYes.slice(0, 2),
+          { from: 'y', port: 'no', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 's', max: null },
+        ],
+      })
+    ).toBeNull()
+    expect(
+      findFlowProblem({ blocks: [emails, agent, { ...yes, values: { text: 'Ready?' } }, send], lines: throughYes })
+    ).toBe(problem)
+    expect(
+      findFlowProblem({
+        blocks: [emails, agent, { ...yes, values: { text: '@draft.summary' } }, send],
+        lines: throughYes,
+      })
+    ).toBe(problem)
     expect(findFlowProblem({ blocks: [emails, agent, thanks], lines: straight })).toBeNull()
     expect(
       findFlowProblem({

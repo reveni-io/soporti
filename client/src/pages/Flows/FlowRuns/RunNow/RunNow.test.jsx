@@ -5,8 +5,6 @@ import RunNow from './RunNow.jsx'
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const SCHEDULED_RUNS_URL_RE = /\/api\/flows\/4\/runs$/
-const ZENDESK_FLOW = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
-const SCHEDULED_FLOW = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -18,10 +16,11 @@ beforeEach(() => {
 
 describe('RunNow', () => {
   it('runs a flow that starts with Zendesk on the ticket given', async () => {
+    const zendeskFlow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
     const onStarted = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: 'running' } }, 202))
 
-    render(<RunNow flow={ZENDESK_FLOW} token="tok" onStarted={onStarted} />)
+    render(<RunNow flow={zendeskFlow} token="tok" onStarted={onStarted} />)
 
     expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled()
 
@@ -38,9 +37,11 @@ describe('RunNow', () => {
   })
 
   it('runs a scheduled flow without asking for a ticket, and says why it could not', async () => {
+    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Fill in "At" in "Every Friday".' }, 422))
 
-    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onStarted={vi.fn()} />)
+    render(<RunNow flow={scheduledFlow} token="tok" onStarted={vi.fn()} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
@@ -49,11 +50,12 @@ describe('RunNow', () => {
   })
 
   it('logs out when the session is gone, without an error or a run', async () => {
+    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
     const onLogout = vi.fn()
     const onStarted = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
-    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onLogout={onLogout} onStarted={onStarted} />)
+    render(<RunNow flow={scheduledFlow} token="tok" onLogout={onLogout} onStarted={onStarted} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 

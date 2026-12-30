@@ -5,19 +5,20 @@ import BlockInspector from './BlockInspector.jsx'
 
 const GIVES_BACK_RE = /gives back as reply\./
 const ANSWER_URL_RE = /\/api\/flow-asks\/21\/answer$/
-const TRIAGE = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-const HOLDS = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-const NOTE = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-const YES = { from: 'd', port: 'yes', to: 'e', max: null }
-const BACK = { from: 'd', port: 'no', to: 'b', max: 2 }
-const GRAPH = {
-  blocks: [TRIAGE, HOLDS, NOTE],
-  lines: [{ from: 'b', port: 'out', to: 'd', max: null }, YES, BACK],
-}
 
 describe('BlockInspector', () => {
   it('asks to pick a block when none is picked', () => {
-    render(<BlockInspector block={null} graph={GRAPH} />)
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
+
+    render(<BlockInspector block={null} graph={graph} />)
 
     expect(
       screen.getByText('Pick a block to change what it does, or drag from a dot to draw a line.')
@@ -25,22 +26,32 @@ describe('BlockInspector', () => {
   })
 
   it('renames the block and changes its fields with what earlier blocks give', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onChange = vi.fn()
 
-    render(<BlockInspector block={HOLDS} graph={GRAPH} onChange={onChange} />)
+    render(<BlockInspector block={holds} graph={graph} onChange={onChange} />)
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Block name' }), '!')
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
 
     expect(screen.getByText('Chooses which line the flow follows.')).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Does it hold?!' })
-    expect(onChange).toHaveBeenNthCalledWith(2, { ...HOLDS, values: { field: '@draft.reply' } })
+    expect(onChange).toHaveBeenNthCalledWith(1, { ...holds, title: 'Does it hold?!' })
+    expect(onChange).toHaveBeenNthCalledWith(2, { ...holds, values: { field: '@draft.reply' } })
   })
 
   it('keeps what an agent reads and gives back in its advanced options, and says what its prompt uses', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
     const check = { id: 'f', type: 'agent', title: 'Check it', ref: 'check', values: { prompt: '@draft.reply Right?' } }
-    const graph = { blocks: [TRIAGE, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
+    const graph = { blocks: [triage, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
     const sources = { integrations: [{ id: 'notion', name: 'Notion', selectable: true }], error: null }
 
     render(<BlockInspector block={check} graph={graph} sources={sources} token="tok" onChange={vi.fn()} />)
@@ -58,9 +69,18 @@ describe('BlockInspector', () => {
   })
 
   it('says where each way out goes and removes a line', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onRemoveLine = vi.fn()
 
-    render(<BlockInspector block={HOLDS} graph={GRAPH} onRemoveLine={onRemoveLine} />)
+    render(<BlockInspector block={holds} graph={graph} onRemoveLine={onRemoveLine} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Leave the reply' }))
 
@@ -69,13 +89,22 @@ describe('BlockInspector', () => {
     expect(goesTo).toHaveTextContent('Yes: Leave the reply')
     expect(goesTo).toHaveTextContent('No: Write the reply (back, up to 2 times)')
     expect(onRemoveLine).toHaveBeenCalledTimes(1)
-    expect(onRemoveLine).toHaveBeenCalledWith(YES)
+    expect(onRemoveLine).toHaveBeenCalledWith(yes)
   })
 
   it('chooses how many times a line goes back and what happens after', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onSetTries = vi.fn()
 
-    const { rerender } = render(<BlockInspector block={HOLDS} graph={GRAPH} onSetTries={onSetTries} />)
+    const { rerender } = render(<BlockInspector block={holds} graph={graph} onSetTries={onSetTries} />)
 
     await userEvent.click(screen.getByRole('button', { name: '3 times' }))
 
@@ -86,16 +115,25 @@ describe('BlockInspector', () => {
 
     const spent = { from: 'd', port: 'spent', to: 'e', max: null }
     rerender(
-      <BlockInspector block={HOLDS} graph={{ ...GRAPH, lines: [...GRAPH.lines, spent] }} onSetTries={onSetTries} />
+      <BlockInspector block={holds} graph={{ ...graph, lines: [...graph.lines, spent] }} onSetTries={onSetTries} />
     )
 
     expect(screen.getByRole('region', { name: 'It can go back' })).toHaveTextContent('After 2: Leave the reply')
   })
 
   it('says the flow ends when nothing follows, and deletes the block', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onRemove = vi.fn()
 
-    render(<BlockInspector block={NOTE} graph={GRAPH} onRemove={onRemove} />)
+    render(<BlockInspector block={note} graph={graph} onRemove={onRemove} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
 
@@ -106,9 +144,18 @@ describe('BlockInspector', () => {
   })
 
   it('connects a way out to another block', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onConnectFrom = vi.fn()
 
-    render(<BlockInspector block={HOLDS} graph={GRAPH} onConnectFrom={onConnectFrom} />)
+    render(<BlockInspector block={holds} graph={graph} onConnectFrom={onConnectFrom} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect No to another block' }))
 
@@ -117,18 +164,37 @@ describe('BlockInspector', () => {
   })
 
   it('shows what the block gave in the last test', () => {
-    render(<BlockInspector block={NOTE} graph={GRAPH} test={{ ask: null, note: 'Not sent, this is a test.' }} />)
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
+
+    render(<BlockInspector block={note} graph={graph} test={{ ask: null, note: 'Not sent, this is a test.' }} />)
 
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('Not sent, this is a test.')
   })
 
   it('answers what the test waits for, or stops the test', async () => {
+    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
+    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
+    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const graph = {
+      blocks: [triage, holds, note],
+      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+    }
     const onAnswered = vi.fn()
     const onStop = vi.fn()
     const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
-    render(<BlockInspector block={NOTE} graph={GRAPH} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)
+    render(<BlockInspector block={note} graph={graph} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
     await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))

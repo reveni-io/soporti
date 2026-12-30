@@ -38,7 +38,9 @@ function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, ca
       savedRef.current = sent
       if (mountedRef.current) callbacksRef.current.onSaved?.(response.flow)
     })
-    .catch(() => null)
+    .catch(err => {
+      if (isUnauthorized(err)) callbacksRef.current.onLogout?.()
+    })
 }
 
 export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {

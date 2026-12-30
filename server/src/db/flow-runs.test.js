@@ -1,8 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
+
+function aliased(chain, name) {
+  return new Proxy(chain, {
+    get: (target, key) => (typeof key !== 'string' || key in target ? target[key] : sql.raw(`"${name}"."${key}"`)),
+  })
+}
 
 function makeChain(op, columns) {
   const call = { op, columns, steps: {} }
@@ -11,12 +18,23 @@ function makeChain(op, columns) {
     from: () => chain,
     innerJoin: () => chain,
     leftJoin: () => chain,
+    innerJoinLateral: () => {
+      call.steps.joins = [...(call.steps.joins ?? []), 'inner lateral']
+      return chain
+    },
+    leftJoinLateral: () => {
+      call.steps.joins = [...(call.steps.joins ?? []), 'left lateral']
+      return chain
+    },
     where: condition => {
       call.steps.where = condition
       return chain
     },
     orderBy: () => chain,
-    limit: () => chain,
+    limit: count => {
+      call.steps.limit = count
+      return chain
+    },
     set: v => {
       call.steps.set = v
       return chain
@@ -26,7 +44,7 @@ function makeChain(op, columns) {
       return chain
     },
     returning: () => chain,
-    as: () => chain,
+    as: name => aliased(chain, name),
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
   return chain
@@ -35,7 +53,6 @@ function makeChain(op, columns) {
 vi.mock('./index.js', () => ({
   getDb: () => ({
     select: columns => makeChain('select', columns),
-    selectDistinctOn: () => makeChain('select'),
     insert: () => makeChain('insert'),
     update: () => makeChain('update'),
   }),
@@ -207,6 +224,27 @@ describe('listLastFlowRuns', () => {
       { id: 11, flowId: 3, status: 'waiting', error: null, blockId: 'c', startedAt, askId: 8, askKind: 'approval' },
       { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
     ])
+  })
+
+  it('reads one run and one open ask for each flow of the user, so it does not go through every run', async () => {
+    queue = [[]]
+
+    await listLastFlowRuns(7)
+
+    const [lastRun, openAsk, flowsOfUser] = calls
+    expect(calls.map(call => call.op)).toEqual(['select', 'select', 'select'])
+    expect(render(lastRun.steps.where)).toMatchObject({
+      sql: '("flow_runs"."flow_id" = "flows"."id" and "flow_runs"."is_test" = $1)',
+      params: [false],
+    })
+    expect(lastRun.steps.limit).toBe(1)
+    expect(render(openAsk.steps.where)).toMatchObject({
+      sql: '("flow_asks"."run_id" = "last_run"."id" and "flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null)',
+      params: [7, 'wait'],
+    })
+    expect(openAsk.steps.limit).toBe(1)
+    expect(flowsOfUser.steps.joins).toEqual(['inner lateral', 'left lateral'])
+    expect(render(flowsOfUser.steps.where)).toMatchObject({ sql: '"flows"."user_id" = $1', params: [7] })
   })
 })
 

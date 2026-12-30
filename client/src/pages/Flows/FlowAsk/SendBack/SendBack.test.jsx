@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import SendBack from './SendBack.jsx'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
-const ASK = { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', isEditable: true, canDraftAgain: true }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -12,11 +11,19 @@ function respond(body, status = 200) {
 
 describe('SendBack', () => {
   it('sends the draft back to its agent with the note written', async () => {
-    const answered = { ...ASK, answer: { port: 'again', note: 'Shorter.' } }
+    const ask = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'Hi',
+      isEditable: true,
+      canDraftAgain: true,
+    }
+    const answered = { ...ask, answer: { port: 'again', note: 'Shorter.' } }
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: answered }))
     const onAnswered = vi.fn()
 
-    render(<SendBack ask={ASK} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
+    render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
 
     const again = screen.getByRole('button', { name: 'Draft it again' })
 
@@ -34,9 +41,18 @@ describe('SendBack', () => {
   })
 
   it('says why the draft could not go back', async () => {
+    const ask = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'Hi',
+      isEditable: true,
+      canDraftAgain: true,
+    }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
-    render(<SendBack ask={ASK} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
+    render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.{Enter}')
 

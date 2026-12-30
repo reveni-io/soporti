@@ -30,12 +30,16 @@ export async function createFlow(userId, { name, graph }) {
   return row
 }
 
-export async function updateFlow(id, userId, { name, graph, isReady }) {
-  const changes = isReady ? { name, graph } : { name, graph, enabled: false }
+function savedChanges({ name, graph, isReady, restartsTrigger }, now) {
+  const changes = isReady ? { name, graph, updatedAt: now } : { name, graph, enabled: false, updatedAt: now }
 
+  return restartsTrigger ? { ...changes, triggerCheckedAt: now } : changes
+}
+
+export async function updateFlow(id, userId, saved) {
   const [row] = await getDb()
     .update(flows)
-    .set({ ...changes, updatedAt: new Date() })
+    .set(savedChanges(saved, new Date()))
     .where(ownedFlow(id, userId))
     .returning(flowColumns)
 

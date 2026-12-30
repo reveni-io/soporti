@@ -14,9 +14,9 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
   const { flows } = useFlows(token, onLogout)
   const others = flows.filter(flow => flow.id !== flowId)
   const isEmpty = others.length === 0
-  const close = useCallback(() => setIsOpen(false), [])
+  const handleClose = useCallback(() => setIsOpen(false), [])
 
-  useEscapeKey(close)
+  useEscapeKey(handleClose)
 
   function handleToggle() {
     setIsOpen(open => !open)
@@ -40,7 +40,7 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
               <Link
                 className="flow-switcher__item"
                 to={current === FLOW_VIEW_RUNS ? flowRunsPath(flow.id) : flowPath(flow.id)}
-                onClick={close}
+                onClick={handleClose}
               >
                 <b>{flow.name}</b>
                 <span className="flow-switcher__about">{describeStart(flow.graph)}</span>

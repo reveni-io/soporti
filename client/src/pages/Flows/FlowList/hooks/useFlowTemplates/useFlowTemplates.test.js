@@ -77,6 +77,10 @@ describe('useFlowTemplates', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEMPLATES_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(result.current.templates).toEqual(FLOW_TEMPLATES)
     expect(onLogout).not.toHaveBeenCalled()
   })
@@ -90,5 +94,9 @@ describe('useFlowTemplates', () => {
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEMPLATES_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 })

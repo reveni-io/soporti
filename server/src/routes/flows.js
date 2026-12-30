@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
 import { FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, LLM_CHANNEL_BOTS } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
@@ -94,6 +95,12 @@ async function readManualTrigger(source, { userId, ticket, start }) {
   }
 }
 
+function startSettingsOf(graph) {
+  const start = graph.blocks.find(isStart)
+
+  return start ? { type: start.type, values: start.values } : null
+}
+
 async function findFlow(req, { mustRun, testing = false }) {
   const flow = await getFlow(req.flowId, req.user.id)
 
@@ -187,8 +194,13 @@ router.put('/:id', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
+    const saved = await getFlow(req.flowId, req.user.id)
+
+    if (!saved) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
     const isReady = !findFlowProblem(value.graph)
-    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady })
+    const restartsTrigger = !isDeepStrictEqual(startSettingsOf(saved.graph), startSettingsOf(value.graph))
+    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady, restartsTrigger })
 
     if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
 

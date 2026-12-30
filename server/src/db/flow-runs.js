@@ -61,31 +61,59 @@ function toLastRun({ steps, ...run }) {
   return { ...run, blockId: steps?.at(-1)?.blockId ?? null }
 }
 
-export async function listLastFlowRuns(userId) {
-  const rows = await getDb()
-    .selectDistinctOn([flowRuns.flowId], {
+function lastRunOfEachFlow(db) {
+  return db
+    .select({
       id: flowRuns.id,
-      flowId: flowRuns.flowId,
       status: flowRuns.status,
       error: flowRuns.error,
       steps: flowRuns.steps,
       startedAt: flowRuns.startedAt,
-      askId: flowAsks.id,
-      askKind: flowAsks.kind,
     })
     .from(flowRuns)
-    .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .leftJoin(
-      flowAsks,
+    .where(and(eq(flowRuns.flowId, flows.id), eq(flowRuns.isTest, false)))
+    .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
+    .limit(1)
+    .as('last_run')
+}
+
+function openAskOf(db, { lastRun, userId }) {
+  return db
+    .select({ id: flowAsks.id, kind: flowAsks.kind })
+    .from(flowAsks)
+    .where(
       and(
-        eq(flowAsks.runId, flowRuns.id),
+        eq(flowAsks.runId, lastRun.id),
         eq(flowAsks.userId, userId),
         ne(flowAsks.kind, FLOW_WAIT_BLOCK),
         isNull(flowAsks.answeredAt)
       )
     )
-    .where(and(eq(flows.userId, userId), eq(flowRuns.isTest, false)))
-    .orderBy(flowRuns.flowId, desc(flowRuns.startedAt), desc(flowRuns.id))
+    .orderBy(flowAsks.id)
+    .limit(1)
+    .as('open_ask')
+}
+
+export async function listLastFlowRuns(userId) {
+  const db = getDb()
+  const lastRun = lastRunOfEachFlow(db)
+  const openAsk = openAskOf(db, { lastRun, userId })
+
+  const rows = await db
+    .select({
+      id: lastRun.id,
+      flowId: flows.id,
+      status: lastRun.status,
+      error: lastRun.error,
+      steps: lastRun.steps,
+      startedAt: lastRun.startedAt,
+      askId: openAsk.id,
+      askKind: openAsk.kind,
+    })
+    .from(flows)
+    .innerJoinLateral(lastRun, sql`true`)
+    .leftJoinLateral(openAsk, sql`true`)
+    .where(eq(flows.userId, userId))
 
   return rows.map(toLastRun)
 }

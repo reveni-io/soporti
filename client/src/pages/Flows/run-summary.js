@@ -15,6 +15,7 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../constants.js'
 import { formatWhen, startTypeOf } from './block-catalog.js'
+import { portKey } from './flow-graph.js'
 
 const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/
 const LOOKS_FOR = {
@@ -113,7 +114,7 @@ export function markRun(run) {
   const reached = Object.fromEntries(steps.map(step => [step.blockId, step.error ? FLOW_RUN_FAILED : FLOW_RUN_DONE]))
   const stopped = run.status === FLOW_RUN_STOPPED && last ? { [last.blockId]: FLOW_RUN_STOPPED } : {}
   const waiting = Object.fromEntries((run.waitingAt ?? []).map(blockId => [blockId, FLOW_RUN_WAITING]))
-  const ports = new Set(steps.filter(step => step.port).map(step => `${step.blockId}:${step.port}`))
+  const ports = new Set(steps.filter(step => step.port).map(step => portKey(step.blockId, step.port)))
 
   return { blocks: { ...reached, ...stopped, ...waiting }, ports }
 }

@@ -16,9 +16,7 @@ export default function AdminFlowTemplates({ token, onLogout }) {
   const remover = useSaveField(onLogout)
   const sharing = useShareFlowTemplate({ token, onLogout, onShared: reload })
 
-  const loadError = sharedError ?? flowsError
-
-  if (loadError || !shared || flowsLoading) return <AdminSectionStatus title={TITLE} error={loadError} />
+  if (sharedError || !shared || flowsLoading) return <AdminSectionStatus title={TITLE} error={sharedError} />
 
   async function handleDelete(id) {
     if (await remover.save(() => deleteFlowTemplate(token, id))) reload()
@@ -64,14 +62,15 @@ export default function AdminFlowTemplates({ token, onLogout }) {
           </table>
         </div>
       )}
-      <ShareForm flows={flows} sharing={sharing} />
+      <ShareForm flows={flows} flowsError={flowsError} sharing={sharing} />
     </AdminSection>
   )
 }
 
-function ShareForm({ flows, sharing }) {
+function ShareForm({ flows, flowsError, sharing }) {
   const { flowId, setFlowId, about, setAbout, saving, error, canShare, share } = sharing
 
+  if (flowsError) return <p className="alert alert--error">{flowsError}</p>
   if (flows.length === 0) return <p className="admin__muted">Draw a flow in Flows to share it here.</p>
 
   function handleSubmit(event) {

@@ -67,6 +67,7 @@ export function useFlowDrawing(initialGraph) {
     const moved = changes.find(change => change.type === 'position')
     const isDropped = changes.some(change => change.type === 'position' && change.dragging === false)
 
+    if (changes.some(change => change.type === 'select')) history.endGesture()
     if (moved) history.remember(`move:${moved.id}`)
     if (changes.some(change => change.type === 'remove')) history.remember()
 

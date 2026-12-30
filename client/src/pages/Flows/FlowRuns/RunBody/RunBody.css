@@ -1,0 +1,138 @@
+.run-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.run-body__wait {
+  padding: var(--sp6) var(--sp4);
+  color: var(--text-secondary);
+}
+
+.run-body__muted {
+  color: var(--text-secondary);
+}
+
+.run-body__list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp1);
+  width: 20rem;
+  padding: var(--sp3) var(--sp2);
+  overflow-y: auto;
+  border-right: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.run-body__run,
+.run-body__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.run-body__run {
+  padding: var(--sp2) var(--sp3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+}
+
+.run-body__run[aria-pressed='true'] {
+  background: var(--bg-accent-subtle);
+}
+
+.run-body__one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-body__state {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.run-body__state--good {
+  color: var(--success-text);
+}
+
+.run-body__state--bad {
+  color: var(--warning-text);
+}
+
+.run-body__when {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.run-body__steps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp3);
+  min-width: 0;
+  padding: var(--sp6) var(--sp8);
+  overflow-y: auto;
+}
+
+.run-body__title {
+  font-family: var(--font-heading);
+  font-size: var(--fs-xl);
+}
+
+.run-body__step {
+  padding: var(--sp3) var(--sp4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.run-body__step[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  box-shadow: var(--focus-ring);
+}
+
+.run-body__told {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.run-body__label {
+  font-weight: 600;
+}
+
+.run-body__values {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp3);
+  width: 25rem;
+  padding: var(--sp6);
+  overflow-y: auto;
+  border-left: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 960px) {
+  .run-body {
+    flex-direction: column;
+  }
+
+  .run-body__list,
+  .run-body__values {
+    width: auto;
+    border: none;
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .run-body__values--empty {
+    display: none;
+  }
+}

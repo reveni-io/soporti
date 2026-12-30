@@ -12,7 +12,7 @@ import {
   FLOW_YES_PORT,
 } from '../constants.js'
 import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
-import { listReferencedRefs, usesReferences } from './references.js'
+import { listReferences, usesReferences } from './references.js'
 
 const FLOW_WHOLE_REFERENCE_RE = /^@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})$/
 
@@ -23,6 +23,7 @@ const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
 const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
+const ECHOED_FIELD = 'text'
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -233,8 +234,10 @@ function sendsWrittenText(block) {
   )
 }
 
-function isUnapproved(line, blocksById) {
-  return blocksById.get(line.from).type !== FLOW_APPROVAL_BLOCK || line.port !== FLOW_YES_PORT
+function isApprovedBy(line, { blocksById, shows }) {
+  const from = blocksById.get(line.from)
+
+  return from.type === FLOW_APPROVAL_BLOCK && line.port === FLOW_YES_PORT && shows(from)
 }
 
 function reachFrom(graph, fromId, canLeave) {
@@ -254,33 +257,54 @@ function reachFrom(graph, fromId, canLeave) {
   return reached
 }
 
-function listUsedRefs(graph, text) {
-  const used = listReferencedRefs(text)
+function referenceKey({ ref, field }) {
+  return `${ref}.${field}`
+}
+
+function echoOf(approval) {
+  return referenceKey({ ref: approval.ref, field: ECHOED_FIELD })
+}
+
+function listUsedReferences(graph, text) {
+  const used = new Set(listReferences(text).map(referenceKey))
   const echoes = graph.blocks.filter(block => block.type === FLOW_APPROVAL_BLOCK)
-  let found = echoes.filter(block => used.has(block.ref))
+  let found = echoes.filter(block => used.has(echoOf(block)))
 
   while (found.length > 0) {
-    const next = found.flatMap(block => [...listReferencedRefs(block.values.text ?? '')]).filter(ref => !used.has(ref))
+    const next = found
+      .flatMap(block => listReferences(block.values.text ?? ''))
+      .map(referenceKey)
+      .filter(reference => !used.has(reference))
 
-    next.forEach(ref => used.add(ref))
-    found = echoes.filter(block => next.includes(block.ref))
+    next.forEach(reference => used.add(reference))
+    found = echoes.filter(block => next.includes(echoOf(block)))
   }
 
   return used
 }
 
-function writersOf(graph, { send, start }) {
-  const used = listUsedRefs(graph, send.values.text)
-  const models = graph.blocks.filter(block => MODEL_BLOCK_TYPES.has(block.type) && used.has(block.ref))
+function writtenBy(used, writer) {
+  return [...used].filter(reference => reference.startsWith(`${writer.ref}.`))
+}
 
-  return [start, ...models]
+function showsAll(graph, written) {
+  return function shows(approval) {
+    const shown = listUsedReferences(graph, approval.values.text ?? '')
+
+    return written.every(reference => shown.has(reference))
+  }
 }
 
 function isSentUnapproved(graph, { send, start }) {
   const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
+  const used = listUsedReferences(graph, send.values.text)
+  const models = graph.blocks.filter(block => MODEL_BLOCK_TYPES.has(block.type) && writtenBy(used, block).length > 0)
 
-  return writersOf(graph, { send, start }).some(writer => {
-    return reachFrom(graph, writer.id, line => isUnapproved(line, blocksById)).has(send.id)
+  return [start, ...models].some(writer => {
+    const written = writer === start ? [] : writtenBy(used, writer)
+    const approval = { blocksById, shows: showsAll(graph, written) }
+
+    return reachFrom(graph, writer.id, line => !isApprovedBy(line, approval)).has(send.id)
   })
 }
 
@@ -289,7 +313,7 @@ function findUnapprovedSend(graph, start) {
 
   if (!block) return null
 
-  return `"${block.title}" sends what earlier blocks wrote, so it needs an Ask for a yes between them and it, or to leave a draft.`
+  return `"${block.title}" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.`
 }
 
 export function findFlowProblem(graph, { testing = false } = {}) {

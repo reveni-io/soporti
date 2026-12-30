@@ -5,13 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowList from './FlowList.jsx'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 
-const FLOW = {
-  id: 3,
-  name: 'Urgent tickets to Slack',
-  enabled: true,
-  graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
-}
-
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -32,8 +25,15 @@ beforeEach(() => {
 
 describe('FlowList', () => {
   it('lists the flows with what starts them and whether they are on', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
+
     mockApi({
-      'GET /api/flows': respond({ flows: [FLOW, { ...FLOW, id: 4, name: 'Release notes', enabled: false }] }),
+      'GET /api/flows': respond({ flows: [flow, { ...flow, id: 4, name: 'Release notes', enabled: false }] }),
     })
 
     render(
@@ -51,19 +51,25 @@ describe('FlowList', () => {
   })
 
   it('says when each flow last ran and where to see it', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
     const startedAt = '2026-12-21T09:00:00.000Z'
-    const graph = { blocks: [...FLOW.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
+    const graph = { blocks: [...flow.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
     mockApi({
       'GET /api/flows': respond({
         flows: [
-          { ...FLOW, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
+          { ...flow, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
           {
-            ...FLOW,
+            ...flow,
             id: 4,
             name: 'Legal',
             lastRun: { id: 12, status: 'waiting', startedAt, askId: 8, askKind: 'approval' },
           },
-          { ...FLOW, id: 5, name: 'Release notes', lastRun: null },
+          { ...flow, id: 5, name: 'Release notes', lastRun: null },
         ],
       }),
     })
@@ -85,9 +91,15 @@ describe('FlowList', () => {
   })
 
   it('links to what the flows are waiting for, and says when it cannot be loaded', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
     const createdAt = '2026-12-18T17:20:00.000Z'
     mockApi({
-      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flows': respond({ flows: [flow] }),
       'GET /api/flow-asks': respond({
         asks: [
           { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
@@ -144,9 +156,15 @@ describe('FlowList', () => {
   })
 
   it('waits for the flows, what they wait for and the templates in one place shaped like the table', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
     let answerTemplates = null
     mockApi({
-      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flows': respond({ flows: [flow] }),
       'GET /api/flows/templates': () => {
         return new Promise(resolve => {
           answerTemplates = resolve
@@ -174,9 +192,16 @@ describe('FlowList', () => {
   })
 
   it('creates a flow and opens it', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
+
     mockApi({
       'GET /api/flows': respond({ flows: [] }),
-      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(
@@ -199,6 +224,12 @@ describe('FlowList', () => {
   })
 
   it('creates one flow when New flow is clicked twice, and keeps the buttons off until it opens', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
     let answerPost = null
     mockApi({
       'GET /api/flows': respond({ flows: [] }),
@@ -223,7 +254,7 @@ describe('FlowList', () => {
     expect(screen.getByRole('button', { name: 'New flow' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Import JSON' })).toBeDisabled()
 
-    answerPost(respond({ flow: { ...FLOW, id: 9 } }, 201))
+    answerPost(respond({ flow: { ...flow, id: 9 } }, 201))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
 
@@ -234,9 +265,16 @@ describe('FlowList', () => {
   })
 
   it('creates a flow from a template, drawn and ready to fill in', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
+
     mockApi({
       'GET /api/flows': respond({ flows: [] }),
-      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(
@@ -274,6 +312,12 @@ describe('FlowList', () => {
   })
 
   it('starts from a flow an admin shared in Soporti, before the ones that come with it', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      enabled: true,
+      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+    }
     const graph = {
       blocks: [
         { id: 'a', type: 'gmail_emails' },
@@ -286,7 +330,7 @@ describe('FlowList', () => {
       'GET /api/flows/templates': respond({
         templates: [{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }],
       }),
-      'POST /api/flows': respond({ flow: { ...FLOW, id: 9 } }, 201),
+      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(

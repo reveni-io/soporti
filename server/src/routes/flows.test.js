@@ -198,16 +198,32 @@ describe('flows routes', () => {
 
   describe('PUT /:id', () => {
     it('saves a flow that can run and leaves it on or off', async () => {
+      const [start] = READY_GRAPH.blocks
+      const stored = {
+        ...start,
+        x: 0,
+        title: 'Tickets',
+        values: { mode: 'ticket', view: { title: 'Support inbox', id: '360001' } },
+      }
+      getFlow.mockResolvedValue({ ...FLOW, graph: { ...READY_GRAPH, blocks: [stored] } })
       updateFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
 
       const res = await request(app).put('/3').send({ name: FLOW.name, graph: READY_GRAPH })
 
       expect(res.status).toBe(200)
+      expect(getFlow).toHaveBeenCalledTimes(1)
+      expect(getFlow).toHaveBeenCalledWith(3, 1)
       expect(updateFlow).toHaveBeenCalledTimes(1)
-      expect(updateFlow).toHaveBeenCalledWith(3, 1, { name: FLOW.name, graph: READY_GRAPH, isReady: true })
+      expect(updateFlow).toHaveBeenCalledWith(3, 1, {
+        name: FLOW.name,
+        graph: READY_GRAPH,
+        isReady: true,
+        restartsTrigger: false,
+      })
     })
 
     it('saves a flow that cannot run yet so that it gets turned off', async () => {
+      getFlow.mockResolvedValue(FLOW)
       updateFlow.mockResolvedValue(FLOW)
 
       const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
@@ -215,10 +231,45 @@ describe('flows routes', () => {
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ flow: FLOW })
       expect(updateFlow).toHaveBeenCalledTimes(1)
-      expect(updateFlow).toHaveBeenCalledWith(3, 1, { name: FLOW.name, graph: EMPTY_GRAPH, isReady: false })
+      expect(updateFlow).toHaveBeenCalledWith(3, 1, {
+        name: FLOW.name,
+        graph: EMPTY_GRAPH,
+        isReady: false,
+        restartsTrigger: false,
+      })
+    })
+
+    it('restarts what the flow watches when its start block now watches something else', async () => {
+      const [start] = READY_GRAPH.blocks
+      const otherView = { ...start, values: { ...start.values, view: { id: '360002', title: 'Refunds' } } }
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      updateFlow.mockResolvedValue(FLOW)
+
+      const res = await request(app)
+        .put('/3')
+        .send({ name: FLOW.name, graph: { ...READY_GRAPH, blocks: [otherView] } })
+
+      expect(res.status).toBe(200)
+      expect(updateFlow).toHaveBeenCalledTimes(1)
+      expect(updateFlow).toHaveBeenCalledWith(3, 1, {
+        name: FLOW.name,
+        graph: { ...READY_GRAPH, blocks: [otherView] },
+        isReady: true,
+        restartsTrigger: true,
+      })
     })
 
     it('returns 404 when the flow does not exist or is not owned', async () => {
+      getFlow.mockResolvedValue(null)
+
+      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+
+      expect(res.status).toBe(404)
+      expect(updateFlow).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the flow is deleted while it is saved', async () => {
+      getFlow.mockResolvedValue(FLOW)
       updateFlow.mockResolvedValue(null)
 
       const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
@@ -227,6 +278,7 @@ describe('flows routes', () => {
     })
 
     it('returns 500 when the DB fails', async () => {
+      getFlow.mockResolvedValue(FLOW)
       updateFlow.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })

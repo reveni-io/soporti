@@ -34,15 +34,14 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
-const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-const SLACK = { id: 's', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 280, y: 0, values: {} }
-const NOTE = { id: 'n', type: 'zendesk_note', title: 'Leave a note', ref: 'note', x: 280, y: 120, values: {} }
-
 describe('RunDiagram', () => {
   it('shows the flow with each block marked and the lines the run took, and picks a block', async () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const slack = { id: 's', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 280, y: 0, values: {} }
+    const note = { id: 'n', type: 'zendesk_note', title: 'Leave a note', ref: 'note', x: 280, y: 120, values: {} }
     const onPickBlock = vi.fn()
     const graph = {
-      blocks: [START, SLACK, NOTE],
+      blocks: [start, slack, note],
       lines: [
         { from: 'a', port: 'out', to: 's', max: null },
         { from: 's', port: 'out', to: 'n', max: null },

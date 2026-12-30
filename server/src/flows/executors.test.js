@@ -508,6 +508,20 @@ describe('createExecutor', () => {
       expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no', updates: { _notes: {} } })
     })
 
+    it('stops a test whose yes nobody gave within the hour instead of taking it as a no', async () => {
+      interrupt.mockReturnValue({ late: true })
+
+      const result = await createExecutor({ ...RUN, isTest: true })(
+        ask('approval', { text: '@triage.summary' }),
+        OUTPUTS
+      )
+
+      expect(result).toEqual({
+        values: { text: 'Two items missing.' },
+        stop: 'Nobody answered the test within an hour, so it stopped there.',
+      })
+    })
+
     it('fails without saying the email when nobody in Soporti has the email of who answers', async () => {
       findUserByEmail.mockResolvedValue(null)
       const run = createExecutor(RUN)(ask('question', { who: 'gone@example.com', text: 'Why?' }), OUTPUTS)

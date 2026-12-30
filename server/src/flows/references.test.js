@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fillReferences, listReferencedRefs, usesReferences } from './references.js'
+import { fillReferences, listReferences, usesReferences } from './references.js'
 
 const CONTEXT = { refs: ['ticket', 'review'], outputs: { ticket: { id: '48213', customer: 'Marta' } } }
 
@@ -29,10 +29,12 @@ describe('usesReferences', () => {
   })
 })
 
-describe('listReferencedRefs', () => {
-  it('names each block a text takes a field from, once, and not an email address', () => {
-    expect(listReferencedRefs('Hi @email.from, @draft.reply @draft.tone. Write to help@example.com')).toEqual(
-      new Set(['email', 'draft'])
-    )
+describe('listReferences', () => {
+  it('names each block and field a text takes, and not an email address', () => {
+    expect(listReferences('Hi @email.from, @draft.reply @draft.tone. Write to help@example.com')).toEqual([
+      { ref: 'email', field: 'from' },
+      { ref: 'draft', field: 'reply' },
+      { ref: 'draft', field: 'tone' },
+    ])
   })
 })

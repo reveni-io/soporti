@@ -3,16 +3,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnswerForm from './AnswerForm.jsx'
 
-const APPROVAL = {
-  id: 5,
-  kind: 'approval',
-  title: 'Send this reply?',
-  text: 'We will confirm the deletion within 30 days.',
-  isEditable: false,
-  expiresAt: null,
-}
-const QUESTION = { ...APPROVAL, id: 6, kind: 'question', text: 'Do we refund without the box?', isEditable: true }
-
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -23,10 +13,18 @@ beforeEach(() => {
 
 describe('AnswerForm', () => {
   it('says no to what it can only read', async () => {
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will confirm the deletion within 30 days.',
+      isEditable: false,
+      expiresAt: null,
+    }
     const onAnswered = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...APPROVAL, answer: { port: 'no' } } }))
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: 'no' } } }))
 
-    render(<AnswerForm ask={APPROVAL} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
+    render(<AnswerForm ask={approval} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
@@ -35,14 +33,23 @@ describe('AnswerForm', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
-    expect(onAnswered).toHaveBeenCalledWith({ ...APPROVAL, answer: { port: 'no' } })
+    expect(onAnswered).toHaveBeenCalledWith({ ...approval, answer: { port: 'no' } })
   })
 
   it('says why the answer was not taken, and logs out when the session is gone', async () => {
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will confirm the deletion within 30 days.',
+      isEditable: false,
+      expiresAt: null,
+    }
+    const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund without the box?', isEditable: true }
     const onLogout = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
-    render(<AnswerForm ask={QUESTION} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
+    render(<AnswerForm ask={question} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Yes')
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))

@@ -6,18 +6,17 @@ const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn()
 
 vi.mock('@xyflow/react', () => ({ useUpdateNodeInternals: () => updateNodeInternals }))
 
-const YES = { id: 'yes', label: 'Yes' }
-const NO = { id: 'no', label: 'No' }
-
 describe('useRefreshedPorts', () => {
   it('measures the dots of a block again only when one is added or taken away', () => {
-    const { rerender } = renderHook(({ ports }) => useRefreshedPorts('g', ports), { initialProps: { ports: [YES] } })
+    const yes = { id: 'yes', label: 'Yes' }
+    const no = { id: 'no', label: 'No' }
+    const { rerender } = renderHook(({ ports }) => useRefreshedPorts('g', ports), { initialProps: { ports: [yes] } })
 
-    rerender({ ports: [{ ...YES, label: 'Sure' }] })
+    rerender({ ports: [{ ...yes, label: 'Sure' }] })
 
     expect(updateNodeInternals).not.toHaveBeenCalled()
 
-    rerender({ ports: [YES, NO] })
+    rerender({ ports: [yes, no] })
 
     expect(updateNodeInternals).toHaveBeenCalledTimes(1)
     expect(updateNodeInternals).toHaveBeenCalledWith('g')

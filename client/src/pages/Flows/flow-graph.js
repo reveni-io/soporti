@@ -140,6 +140,10 @@ export function nextTargets(nodes, lines, palette) {
     .map(node => node.data.block)
 }
 
+export function portKey(blockId, port) {
+  return `${blockId}:${port}`
+}
+
 export function portsOf(block, { lines, isSelected }) {
   const ports = BLOCK_TYPES[block.type].ports.map(port => ({ id: port, label: PORT_LABELS[port] ?? '' }))
   const back = lines.find(line => line.from === block.id && line.max)
@@ -179,7 +183,7 @@ function markNodes(nodes, { lines, marks }) {
 }
 
 function markEdges(edges, marks) {
-  return edges.map(edge => ({ ...edge, animated: Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`)) }))
+  return edges.map(edge => ({ ...edge, animated: Boolean(marks?.ports.has(portKey(edge.source, edge.sourceHandle))) }))
 }
 
 export function markGraph(nodes, edges, marks) {

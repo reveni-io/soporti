@@ -1,11 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useGoOn } from './useGoOn.js'
+import { failedRunFixture, failedRunGraphFixture } from '../../__fixtures__/failed-run.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const GO_ON_REQUEST = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
-const GRAPH = { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }], lines: [] }
-const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -13,23 +12,28 @@ function respond(body, status = 200) {
 
 describe('useGoOn', () => {
   it('finds the block a run failed at, and none for a run that did not fail there', () => {
-    const { result, rerender } = renderHook(({ run }) => useGoOn({ flowId: 3, run, graph: GRAPH, token: 'tok' }), {
-      initialProps: { run: FAILED },
+    const { result, rerender } = renderHook(
+      ({ run }) => useGoOn({ flowId: 3, run, graph: failedRunGraphFixture, token: 'tok' }),
+      {
+        initialProps: { run: failedRunFixture },
+      }
+    )
+
+    expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
+
+    rerender({ run: { ...failedRunFixture, status: 'done' } })
+
+    expect(result.current.block).toBeNull()
+
+    rerender({ run: { ...failedRunFixture, steps: [{ blockId: 'gone', error: 'Failed.' }] } })
+
+    expect(result.current.block).toBeNull()
+
+    rerender({
+      run: { ...failedRunFixture, steps: [...failedRunFixture.steps, { blockId: 'b', port: 'out', values: {} }] },
     })
 
-    expect(result.current.block).toEqual(GRAPH.blocks[0])
-
-    rerender({ run: { ...FAILED, status: 'done' } })
-
-    expect(result.current.block).toBeNull()
-
-    rerender({ run: { ...FAILED, steps: [{ blockId: 'gone', error: 'Failed.' }] } })
-
-    expect(result.current.block).toBeNull()
-
-    rerender({ run: { ...FAILED, steps: [...FAILED.steps, { blockId: 'b', port: 'out', values: {} }] } })
-
-    expect(result.current.block).toEqual(GRAPH.blocks[0])
+    expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
   })
 
   it('reloads the runs when another tab already went on from that run', async () => {
@@ -39,7 +43,9 @@ describe('useGoOn', () => {
       .mockResolvedValueOnce(respond({ error }, 409))
       .mockResolvedValueOnce(respond({ error: 'Down.' }, 500))
     const onStale = vi.fn()
-    const { result } = renderHook(() => useGoOn({ flowId: 3, run: FAILED, graph: GRAPH, token: 'tok', onStale }))
+    const { result } = renderHook(() =>
+      useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStale })
+    )
 
     await act(() => result.current.goOn())
 
@@ -59,7 +65,9 @@ describe('useGoOn', () => {
   it('hands over the run it started and is ready to go on again', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
     const onStarted = vi.fn()
-    const { result } = renderHook(() => useGoOn({ flowId: 3, run: FAILED, graph: GRAPH, token: 'tok', onStarted }))
+    const { result } = renderHook(() =>
+      useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStarted })
+    )
 
     await act(() => result.current.goOn())
 

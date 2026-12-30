@@ -7,11 +7,6 @@ import { flowRunsPath } from '../../block-catalog.js'
 import FlowSwitcher from './FlowSwitcher.jsx'
 
 const FLOWS_URL_RE = /\/api\/flows$/
-const EMPTY = { blocks: [], lines: [] }
-const FLOWS = [
-  { id: 3, name: 'Triage', enabled: true, graph: EMPTY },
-  { id: 4, name: 'Release notes', enabled: false, graph: EMPTY },
-]
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -23,7 +18,13 @@ function settle() {
 
 describe('FlowSwitcher', () => {
   it('opens another flow in the same view, and closes the list with Escape', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ flows: FLOWS }))
+    const empty = { blocks: [], lines: [] }
+    const flows = [
+      { id: 3, name: 'Triage', enabled: true, graph: empty },
+      { id: 4, name: 'Release notes', enabled: false, graph: empty },
+    ]
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ flows }))
 
     render(
       <MemoryRouter>
@@ -47,7 +48,13 @@ describe('FlowSwitcher', () => {
   })
 
   it('keeps its place in the header but offers nothing while loading or when there is no other flow', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ flows: [FLOWS[0]] }))
+    const empty = { blocks: [], lines: [] }
+    const flows = [
+      { id: 3, name: 'Triage', enabled: true, graph: empty },
+      { id: 4, name: 'Release notes', enabled: false, graph: empty },
+    ]
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ flows: [flows[0]] }))
 
     render(
       <MemoryRouter>

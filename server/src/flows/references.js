@@ -4,8 +4,8 @@ export function usesReferences(text) {
   return text.search(REFERENCE_RE) !== -1
 }
 
-export function listReferencedRefs(text) {
-  return new Set([...text.matchAll(REFERENCE_RE)].map(match => match[1]))
+export function listReferences(text) {
+  return [...text.matchAll(REFERENCE_RE)].map(([, ref, field]) => ({ ref, field }))
 }
 
 export function fillReferences(text, { refs, outputs, quote = null }) {
