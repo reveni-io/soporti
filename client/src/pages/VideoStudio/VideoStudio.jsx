@@ -10,7 +10,7 @@ import StudioPanel from './StudioPanel/StudioPanel.jsx'
 import ExportActions from './ExportActions/ExportActions.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
 import { VIDEO_STAGES } from '../../constants.js'
-import { VERSION_STATUSES } from './version-state.js'
+import { VERSION_STATUSES, isComposing } from './version-state.js'
 import './VideoStudio.css'
 
 const PANEL_LABELS = { [VIDEO_STAGES.PRODUCTION]: 'Video' }
@@ -42,15 +42,14 @@ export default function VideoStudio({ id }) {
   }
 
   const isProduction = video.stage === VIDEO_STAGES.PRODUCTION
-  const selected = selection.version
 
   return (
     <div className="video-studio">
       <StudioHeader video={video} busy={actions.busy} onDelete={handleDelete}>
-        {isProduction && selected?.status === VERSION_STATUSES.READY && (
-          <ExportActions
+        {isProduction && (
+          <VersionActions
             video={video}
-            version={selected}
+            selection={selection}
             token={token}
             onLogout={logout}
             busy={actions.busy}
@@ -84,5 +83,23 @@ export default function VideoStudio({ id }) {
 
       {actions.shareUrl && <ShareModal url={actions.shareUrl} title="Share this video" onClose={actions.closeShare} />}
     </div>
+  )
+}
+
+function VersionActions({ video, selection, token, onLogout, busy, actions }) {
+  const { version, latest } = selection
+
+  if (!version) return null
+  if (version === latest && isComposing(version)) {
+    return (
+      <button type="button" className="btn btn--secondary" disabled={busy} onClick={actions.cancel}>
+        Stop
+      </button>
+    )
+  }
+  if (version.status !== VERSION_STATUSES.READY) return null
+
+  return (
+    <ExportActions video={video} version={version} token={token} onLogout={onLogout} busy={busy} actions={actions} />
   )
 }

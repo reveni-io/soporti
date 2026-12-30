@@ -1,24 +1,25 @@
 import PhaseStepper from '../PhaseStepper/PhaseStepper.jsx'
 import ContactSheets from '../ContactSheets/ContactSheets.jsx'
+import ProgressBar from '../../../../common/ProgressBar/ProgressBar.jsx'
+import { describeEta } from '../../../../common/VideoStatusBadge/describe-eta.js'
 import './GenerationView.css'
 
 const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit' }
 
-export default function GenerationView({ video, version, isLatest, token, onLogout, busy, actions }) {
+export default function GenerationView({ video, version, token, onLogout }) {
+  const eta = describeEta(version.etaSeconds)
+
   return (
     <div className="generation-view">
-      <PhaseStepper phase={version.phase} />
-      {version.step && <p className="generation-view__step">{version.step}</p>}
-      <div className="generation-view__follow">
-        <p className="note generation-view__note">
-          You can close this page: Soporti messages you on Slack when it is ready.
-        </p>
-        {isLatest && (
-          <button type="button" className="btn btn--secondary" disabled={busy} onClick={actions.cancel}>
-            Cancel
-          </button>
-        )}
+      <div className="generation-view__head">
+        <div className="generation-view__heading">
+          <h2 className="generation-view__title">{version.step ?? `Making version ${version.version}`}</h2>
+          <p className="generation-view__lead">You can leave this page. Soporti tells you when the video is ready.</p>
+        </div>
+        {eta && <p className="generation-view__eta">{eta}</p>}
       </div>
+      {version.progress != null && <ProgressBar value={version.progress} label="Video progress" />}
+      <PhaseStepper phase={version.phase} />
 
       <ContactSheets videoId={video.id} frames={version.frames} token={token} onLogout={onLogout} />
       <EventLog events={version.events} />

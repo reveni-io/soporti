@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import GenerationView from './GenerationView.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from '../../__fixtures__/video.js'
 
@@ -12,28 +11,37 @@ beforeEach(() => {
 })
 
 describe('GenerationView', () => {
-  it('cancels the generation', async () => {
-    const user = userEvent.setup()
-    const actions = { cancel: vi.fn() }
-    const version = { ...readyVersionFixture, status: 'running', phase: 'preparing', previewReady: false }
-    render(
-      <GenerationView
-        video={VIDEO}
-        version={version}
-        isLatest
-        token="tok"
-        onLogout={vi.fn()}
-        busy={false}
-        actions={actions}
-      />
-    )
+  it('names the step, the time left and the progress of the version being made', () => {
+    const version = {
+      ...readyVersionFixture,
+      status: 'running',
+      phase: 'composing',
+      step: 'Checking the scenes',
+      progress: 48,
+      etaSeconds: 130,
+      previewReady: false,
+    }
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    render(<GenerationView video={VIDEO} version={version} token="tok" onLogout={vi.fn()} />)
 
-    expect(actions.cancel).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { name: 'Checking the scenes' })).toBeInTheDocument()
+    expect(screen.getByText('You can leave this page. Soporti tells you when the video is ready.')).toBeInTheDocument()
+    expect(screen.getByText('About 2 min left')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Video progress' })).toHaveAttribute('aria-valuenow', '48')
+    expect(screen.getByRole('list', { name: 'Generation steps' })).toBeInTheDocument()
   })
 
-  it('keeps cancel above the frames and the notes, which can run to 12 sheets and 50 notes', () => {
+  it('names the version before the first step, with no time left or progress yet', () => {
+    const version = { ...readyVersionFixture, version: 3, status: 'running', phase: 'preparing', previewReady: false }
+
+    render(<GenerationView video={VIDEO} version={version} token="tok" onLogout={vi.fn()} />)
+
+    expect(screen.getByRole('heading', { name: 'Making version 3' })).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(/left$/)).toBeNull()
+  })
+
+  it('lists the frames and the notes of the version being made', () => {
     const version = {
       ...readyVersionFixture,
       status: 'running',
@@ -42,42 +50,10 @@ describe('GenerationView', () => {
       frames: [{ id: 7, times: [0, 1], createdAt: '2026-05-01T10:00:00Z' }],
       events: [{ at: '2026-05-01T10:00:00Z', text: 'Wrote scenes.js.' }],
     }
-    render(
-      <GenerationView
-        video={VIDEO}
-        version={version}
-        isLatest
-        token="tok"
-        onLogout={vi.fn()}
-        busy={false}
-        actions={{ cancel: vi.fn() }}
-      />
-    )
 
-    const cancel = screen.getByRole('button', { name: 'Cancel' })
-    const following = Node.DOCUMENT_POSITION_FOLLOWING
-    expect(cancel.compareDocumentPosition(screen.getByRole('region', { name: 'Contact sheets' })) & following).toBe(
-      following
-    )
-    expect(cancel.compareDocumentPosition(screen.getByRole('list', { name: 'Notes' })) & following).toBe(following)
-  })
+    render(<GenerationView video={VIDEO} version={version} token="tok" onLogout={vi.fn()} />)
 
-  it('offers no cancel for an older version, which only the latest can be', () => {
-    const version = { ...readyVersionFixture, status: 'running', phase: 'composing', previewReady: false }
-
-    render(
-      <GenerationView
-        video={VIDEO}
-        version={version}
-        isLatest={false}
-        token="tok"
-        onLogout={vi.fn()}
-        busy={false}
-        actions={{ cancel: vi.fn() }}
-      />
-    )
-
-    expect(screen.getByRole('list', { name: 'Generation steps' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Contact sheets' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Notes' })).toHaveTextContent('Wrote scenes.js.')
   })
 })

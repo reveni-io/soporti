@@ -30,6 +30,7 @@ const detailColumns = {
   storyboard: videos.storyboard,
   storyboardNotices: videos.storyboardNotices,
   storyboardError: videos.storyboardError,
+  pendingRequest: videos.pendingRequest,
   parentVideoId: videos.parentVideoId,
   createdAt: videos.createdAt,
 }

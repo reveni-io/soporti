@@ -38,7 +38,6 @@ import { sendMp4 } from '../video/mp4-response.js'
 import { VideoProjectError } from '../video/project-error.js'
 import {
   UUID_RE,
-  VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CONFLICT,
   VIDEO_RESULT_IDLE,
   VIDEO_RESULT_INVALID,
@@ -59,7 +58,6 @@ const NOT_FOUND_ERROR = 'Video not found.'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
-const BUSY_ERROR = 'The latest version is still being composed. Wait for it to finish or cancel it first.'
 const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that is not in production can be generated.'
 const IDLE_ERROR = 'No version is queued or running.'
 const VOICEOVER_UNAVAILABLE_ERROR =
@@ -151,7 +149,6 @@ async function requestChange(req, res, request) {
 
   const result = await createChangeRequest(id, req.user.id, request)
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
-  if (result.status === VIDEO_RESULT_BUSY) return res.status(409).json({ error: BUSY_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
 
   wakeVideoRunner()

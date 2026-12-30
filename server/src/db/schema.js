@@ -514,6 +514,7 @@ export const videos = pgTable(
     storyboardNotices: jsonb('storyboard_notices'),
     stage: text('stage').notNull(),
     storyboardError: text('storyboard_error'),
+    pendingRequest: text('pending_request'),
     parentVideoId: uuid('parent_video_id').references(() => videos.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

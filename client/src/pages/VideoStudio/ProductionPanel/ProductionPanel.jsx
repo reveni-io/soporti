@@ -82,7 +82,7 @@ function VariantControl({ busy, actions }) {
   )
 }
 
-function QueuedView({ video, isLatest, busy, actions }) {
+function QueuedView({ video, isLatest }) {
   if (!isLatest) {
     return (
       <p className="production-panel__lead">This version is queued: it starts once the videos ahead of it are done.</p>
@@ -90,16 +90,9 @@ function QueuedView({ video, isLatest, busy, actions }) {
   }
 
   return (
-    <div className="production-panel__view">
-      <p className="production-panel__lead">
-        Another video is being generated. Yours starts in about {estimateQueueMinutes(video.queuePosition)} min.
-      </p>
-      <div>
-        <button type="button" className="btn btn--secondary" disabled={busy} onClick={actions.cancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
+    <p className="production-panel__lead">
+      Another video is being generated. Yours starts in about {estimateQueueMinutes(video.queuePosition)} min.
+    </p>
   )
 }
 
