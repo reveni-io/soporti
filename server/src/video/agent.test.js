@@ -354,6 +354,27 @@ describe('composeVideo', () => {
       expect(listedFiles('Files to open first')).toBeNull()
     })
 
+    it('hands the tools every file the version already read, with the hash of its last read', async () => {
+      listReadSources.mockResolvedValue([
+        { ...CART, sha: 'a'.repeat(64) },
+        { repo: 'acme/web', path: 'theme/tokens', sha: 'b'.repeat(64) },
+        CART_STYLES,
+        { ...CART, sha: 'c'.repeat(64) },
+      ])
+
+      await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
+
+      const [ctx] = buildVideoTools.mock.calls[0]
+      expect(ctx.state.readSources).toEqual(
+        new Map([
+          ['acme/web:screens/cart', 'c'.repeat(64)],
+          ['acme/web:theme/tokens', 'b'.repeat(64)],
+          ['acme/web:screens/cart.styles', null],
+        ])
+      )
+      expect([...ctx.state.pendingSources.keys()]).toEqual(['acme/web:screens/row'])
+    })
+
     it('resumes after a restart requiring only the source files not read before it', async () => {
       listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
       listReadSources.mockResolvedValue([CART])

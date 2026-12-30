@@ -2,7 +2,7 @@ import { extname } from 'node:path'
 import { z } from 'zod'
 import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
-import { readBinaryFile } from '../repo-pool/index.js'
+import { hashFiles, readBinaryFile } from '../repo-pool/index.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { addReadSource } from '../db/video-versions.js'
 import {
@@ -35,6 +35,7 @@ import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
 import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
+import { findUiPieceProblems } from './ui-pieces.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -312,8 +313,13 @@ function buildAssetTools(ctx) {
   ]
 }
 
-async function bundleVersion(ctx) {
+async function loadProject(ctx) {
   const [files, assets] = await Promise.all([readProjectFiles(ctx.job.id), loadVideoAssets(ctx.job.videoId)])
+
+  return { files, assets }
+}
+
+function bundleVersion({ files, assets }) {
   return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
 }
 
@@ -328,9 +334,9 @@ function failedCheck(error) {
   return { ok: false, errors: [error.message], warnings: [], meta: null, cues: [], captions: [], seekMs: null }
 }
 
-async function inspectVersion(ctx) {
+async function inspectVersion(ctx, project) {
   try {
-    return await inspectProject({ html: await bundleVersion(ctx), pace: ctx.job.video.brief.pace })
+    return await inspectProject({ html: bundleVersion(project), pace: ctx.job.video.brief.pace })
   } catch (error) {
     if (!(error instanceof VideoProjectError)) throw error
     return failedCheck(error)
@@ -345,9 +351,17 @@ function withUnreadSources(report, pendingSources) {
   return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
 }
 
+function withUiPieceProblems(report, { ctx, files }) {
+  const problems = findUiPieceProblems({ files, repos: ctx.job.video.brief.repos, readSources: ctx.state.readSources })
+
+  return { ...report, warnings: [...report.warnings, ...problems] }
+}
+
 export async function runVideoCheck(ctx) {
   const { revision } = ctx.state
-  const report = withUnreadSources(await inspectVersion(ctx), ctx.state.pendingSources)
+  const project = await loadProject(ctx)
+  const inspected = withUnreadSources(await inspectVersion(ctx, project), ctx.state.pendingSources)
+  const report = withUiPieceProblems(inspected, { ctx, files: project.files })
   if (ctx.state.revision === revision) ctx.state.lastCheck = report
 
   return report
@@ -367,7 +381,7 @@ function summarizeCheck(report) {
 }
 
 async function previewFrames(ctx, { times, columns }) {
-  const html = await bundleVersion(ctx)
+  const html = bundleVersion(await loadProject(ctx))
   const sheet = await captureContactSheet({ html, times, columns })
   if (!sheet.png) return errorResult(`No frame could be drawn. ${sheet.errors.join(' ')}`.trim())
 
@@ -383,7 +397,7 @@ function buildReviewTools(ctx) {
     defineTool({
       name: 'check_video',
       description:
-        "Bundle the project and load it in Chromium like the renderer does. Reports boot errors, contract problems, exceptions from update(t), the soundtrack's level, the cues, every caption with the reading time it needs at the brief's pace, and how long a seek takes. The version only succeeds when the last check of the final files has no errors.",
+        "Bundle the project and load it in Chromium like the renderer does. Reports boot errors, contract problems, exceptions from update(t), the soundtrack's level, the cues, every caption with the reading time it needs at the brief's pace, and how long a seek takes, and warns about UI pieces that ui/pieces.json does not declare or that name files never opened. The version only succeeds when the last check of the final files has no errors.",
       parameters: z.object({}),
       execute: () => guarded(async () => summarizeCheck(await runVideoCheck(ctx))),
     }),
@@ -415,16 +429,27 @@ function buildReviewTools(ctx) {
   ]
 }
 
-async function recordSourceRead(ctx, { repo, path }) {
-  const key = sourceKey({ repo, path: normalizeSourcePath(path) })
-  const source = ctx.state.pendingSources.get(key)
-
-  if (!source) return
-
-  ctx.state.pendingSources.delete(key)
-  invalidateCheck(ctx)
+async function hashSource({ repo, path }) {
   try {
-    await addReadSource(ctx.job.id, source)
+    return (await hashFiles(repo, [path])).get(path) ?? null
+  } catch (err) {
+    console.error('[videos] Failed to hash a file the video agent read:', repo, err.message)
+    return null
+  }
+}
+
+async function recordSourceRead(ctx, { repo, path }) {
+  const source = { repo, path: normalizeSourcePath(path) }
+  const key = sourceKey(source)
+
+  if (ctx.state.pendingSources.delete(key)) invalidateCheck(ctx)
+
+  const sha = await hashSource(source)
+  if (ctx.state.readSources.has(key) && ctx.state.readSources.get(key) === sha) return
+
+  ctx.state.readSources.set(key, sha)
+  try {
+    await addReadSource(ctx.job.id, { ...source, sha })
   } catch (err) {
     console.error('[videos] Failed to record a source file the video agent read:', ctx.job.id, err)
   }

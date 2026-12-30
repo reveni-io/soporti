@@ -106,6 +106,22 @@ describe('VIDEO_INSTRUCTIONS', () => {
     )
   })
 
+  it('keeps the reusable UI pieces of the product apart from what belongs to this video', () => {
+    for (const part of [
+      'Keep what belongs to the product apart from what belongs to this video',
+      '`ui/tokens.css` holds the `@font-face` rules and the brand tokens',
+      "A piece takes every text, number, name and image it shows as parameters and never holds the video's copy or data",
+      'it names the assets it uses literally',
+      '`ui/pieces.json` declares every other file of `ui/`: what it draws and the repository files it is drawn from, its main component first',
+      'Name only files you opened with `get_file_contents` in this version',
+      "`screens.js`: this video's screens, put together from the pieces with the copy and the data of `data.js`",
+      'have nothing to do with the kit',
+    ]) {
+      expect(VIDEO_INSTRUCTIONS).toContain(part)
+    }
+    expect(VIDEO_INSTRUCTIONS).not.toContain('`ui.js`')
+  })
+
   it('holds the quality bars of the reference videos', () => {
     for (const bar of [
       'Recreate the actual UI',
