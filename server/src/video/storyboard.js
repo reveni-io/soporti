@@ -81,6 +81,7 @@ function targetDuration(storyboard, video) {
   if (!video.storyboard) return video.brief.durationSeconds
 
   const durationSeconds = roundTime(storyboard.durationSeconds)
+
   return Math.min(Math.max(durationSeconds, MIN_VIDEO_DURATION_SECONDS), MAX_VIDEO_DURATION_SECONDS)
 }
 

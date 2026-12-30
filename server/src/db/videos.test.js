@@ -125,7 +125,9 @@ describe('listVideoSummaries', () => {
     await listVideoSummaries(7)
 
     expect(calls).toHaveLength(1)
+
     const { sql } = DIALECT.sqlToQuery(calls[0].columns.storyboardSeconds.getSQL())
+
     expect(sql).toBe(`("videos"."storyboard" ->> 'durationSeconds')::double precision`)
   })
 

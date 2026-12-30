@@ -254,12 +254,14 @@ router.post('/:id/storyboard', async (req, res) => {
 
 router.put('/:id/storyboard', async (req, res) => {
   const edit = parseStoryboardEdit(req.body)
+
   if (edit.error) return res.status(400).json({ error: edit.error })
 
   try {
     const result = await editStoryboard(req.params.id, req.user.id, storyboard => {
       return applyStoryboardEdit(storyboard, edit.value)
     })
+
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EDIT_CONFLICTS[result.stage] })
     if (result.status === VIDEO_RESULT_INVALID) return res.status(400).json({ error: result.error })
