@@ -8,6 +8,7 @@ import { runStreamed } from '../agent/run-streamed.js'
 import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
+import { STORYBOARD_NOTICE_FIELDS, completeReply } from './storyboard-notices.js'
 import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
 import { AGENT_CHANNEL_VIDEO_STORYBOARD, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
@@ -36,6 +37,7 @@ const SCENE_SCHEMA = z.object({
 
 const STORYBOARD_OUTPUT_SCHEMA = z.object({
   reply: z.string(),
+  ...STORYBOARD_NOTICE_FIELDS,
   storyboard: z.object({
     title: z.string(),
     summary: z.string(),
@@ -151,7 +153,7 @@ async function draftStoryboard(videoId, userId, signal) {
   const output = await runStoryboardAgent(video, { userId, signal })
   const storyboard = normalizeStoryboard(output.storyboard, video.brief.durationSeconds)
 
-  return { title: storyboard.title.trim() || video.title, storyboard, reply: output.reply.trim() }
+  return { title: storyboard.title.trim() || video.title, storyboard, reply: completeReply(output) }
 }
 
 async function attemptDraft(videoId, userId, signal) {

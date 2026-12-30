@@ -27,6 +27,7 @@ import {
   formatSize,
   validateAsset,
 } from './bundle.js'
+import { findEmbeddedAssets } from './embedded-assets.js'
 import { inspectProject } from './inspect.js'
 import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
@@ -37,6 +38,7 @@ const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
 const DEFAULT_SHEET_COLUMNS = 4
 const MAX_NOTE_LENGTH = 200
+const EMBEDDED_PREVIEW_LENGTH = 40
 const DATA_URI_RE = /^data:([^;,]+);base64,(.*)$/s
 
 const PATH_PARAM = z.string().describe('Project file path, e.g. "scenes.js" or "ui/table.js".')
@@ -70,7 +72,22 @@ function invalidateCheck(ctx) {
   ctx.state.lastCheck = null
 }
 
-async function findFileWriteProblem(versionId, path, content) {
+function describeEmbeddedAsset(path, asset) {
+  return `"${path}" would embed an image or a font as base64 ("${asset.slice(0, EMBEDDED_PREVIEW_LENGTH)}…"). Images and fonts are assets: copy the file from a repository with copy_repo_asset, or add an image attached to the brief with use_attachment_image. When it is in neither, write its name as text instead: never draw a logo. Inline SVG for the interface, such as the cursor, an arrow or an icon, is fine.`
+}
+
+async function findEmbeddingProblem({ path, content, loadPrevious }) {
+  const embedded = findEmbeddedAssets(content)
+  if (embedded.length === 0) return null
+
+  const existing = new Set(findEmbeddedAssets((await loadPrevious()) ?? ''))
+  const added = embedded.find(asset => !existing.has(asset))
+  if (!added) return null
+
+  return describeEmbeddedAsset(path, added)
+}
+
+async function findFileWriteProblem(versionId, { path, content, loadPrevious }) {
   const problem = describePathProblem(path)
   if (problem) return problem
 
@@ -87,11 +104,11 @@ async function findFileWriteProblem(versionId, path, content) {
     return `The project files would add up to ${formatSize(total)}: the limit is ${formatSize(MAX_FILES_BYTES)}.`
   }
 
-  return null
+  return findEmbeddingProblem({ path, content, loadPrevious })
 }
 
-async function writeFile(ctx, path, content) {
-  const problem = await findFileWriteProblem(ctx.job.id, path, content)
+async function writeFile(ctx, { path, content, loadPrevious }) {
+  const problem = await findFileWriteProblem(ctx.job.id, { path, content, loadPrevious })
   if (problem) return errorResult(problem)
 
   await saveProjectFile(ctx.job.id, path, content)
@@ -151,7 +168,9 @@ function buildFileTools(ctx) {
       name: 'write_project_file',
       description: `Create a file of the video project or replace it entirely. Text files only (.js, .css, .json, .svg), lowercase paths, never under assets/ or kit/; at most ${MAX_FILES} files, ${formatSize(MAX_FILE_BYTES)} each and ${formatSize(MAX_FILES_BYTES)} in total.`,
       parameters: z.object({ path: PATH_PARAM, content: z.string().describe('The whole content of the file.') }),
-      execute: ({ path, content }) => writeFile(ctx, path, content),
+      execute: ({ path, content }) => {
+        return writeFile(ctx, { path, content, loadPrevious: () => readProjectFile(versionId, path) })
+      },
     }),
     defineTool({
       name: 'edit_project_file',
@@ -170,7 +189,7 @@ function buildFileTools(ctx) {
         const edited = applyEdit(content, input)
         if (edited.error) return errorResult(edited.error)
 
-        return writeFile(ctx, input.path, edited.value)
+        return writeFile(ctx, { path: input.path, content: edited.value, loadPrevious: () => content })
       },
     }),
     defineTool({
