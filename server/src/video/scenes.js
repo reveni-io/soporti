@@ -33,6 +33,10 @@ export function assignSceneIds(scenes, knownIds = new Set()) {
   })
 }
 
+export function capSceneTexts(scenes) {
+  return scenes.map(scene => ({ ...scene, onScreenText: scene.onScreenText.slice(0, MAX_ON_SCREEN_TEXT_LENGTH) }))
+}
+
 export function withSceneIds(storyboard) {
   if (!storyboard) return storyboard
 

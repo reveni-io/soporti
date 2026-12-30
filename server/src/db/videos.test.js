@@ -53,6 +53,7 @@ const handle = {
   select: columns => {
     const chain = makeChain('select')
     calls.at(-1).columns = columns
+
     return chain
   },
   insert: table => makeChain('insert', table),

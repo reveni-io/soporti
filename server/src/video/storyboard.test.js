@@ -278,6 +278,24 @@ describe('startStoryboardDraft', () => {
     expect(saveStoryboard.mock.calls[0][2].storyboard.durationSeconds).toBe(90)
   })
 
+  it('cuts a text on screen longer than a hand edit accepts, so the storyboard saves back unchanged', async () => {
+    const long = { ...scene(0, 30, 'Hook'), onScreenText: 'x'.repeat(600) }
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([long]) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    const [saved] = storyboard.scenes
+    const edit = parseStoryboardEdit({
+      scenes: [{ id: saved.id, onScreenText: saved.onScreenText, durationSeconds: saved.end - saved.start }],
+    })
+
+    expect(saved.onScreenText).toBe('x'.repeat(500))
+    expect(applyStoryboardEdit(storyboard, edit.value)).toEqual({ value: storyboard })
+  })
+
   it('drops the scenes the retiming leaves without length, so the storyboard saves back unchanged', async () => {
     getVideo.mockResolvedValue(video({ brief: { ...video().brief, durationSeconds: 5 } }))
     const scenes = Array.from({ length: 100 }, (_item, index) => scene(index, index + 1, `Scene ${index}`))
@@ -291,6 +309,7 @@ describe('startStoryboardDraft', () => {
     const edits = storyboard.scenes.map(item => {
       return { id: item.id, onScreenText: item.onScreenText, durationSeconds: item.end - item.start }
     })
+
     expect(storyboard.scenes.length).toBeGreaterThan(0)
     expect(storyboard.scenes.every(item => Math.round((item.end - item.start) * 10) >= 1)).toBe(true)
     expect(storyboard.scenes.at(-1).end).toBe(5)

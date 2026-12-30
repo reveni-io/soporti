@@ -11,7 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { verifySceneSources } from './sources.js'
 import { STORYBOARD_NOTICE_FIELDS, completeReply, storyboardNotices } from './storyboard-notices.js'
 import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
-import { assignSceneIds, roundTime } from './scenes.js'
+import { assignSceneIds, capSceneTexts, roundTime } from './scenes.js'
 import {
   AGENT_CHANNEL_VIDEO_STORYBOARD,
   AGENT_RUN_TRACING,
@@ -90,7 +90,7 @@ async function normalizeStoryboard(storyboard, video) {
   const durationSeconds = targetDuration(storyboard, video)
   const knownIds = new Set(video.storyboard?.scenes.map(scene => scene.id))
   const timed = retimeScenes(storyboard.scenes, durationSeconds).filter(scene => scene.end > scene.start)
-  const scenes = assignSceneIds(timed, knownIds)
+  const scenes = assignSceneIds(capSceneTexts(timed), knownIds)
 
   return { ...storyboard, durationSeconds, scenes: await verifySceneSources(scenes, video.brief.repos) }
 }
