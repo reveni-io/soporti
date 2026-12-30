@@ -79,6 +79,7 @@ describe('ProductionPanel', () => {
   it('plays every ready version live, the exported ones too, and offers a variant', async () => {
     const user = userEvent.setup()
     const ready = { ...readyVersionFixture, version: 2, hasVideo: true }
+
     render(
       <ProductionPanel
         video={productionVideo([ready])}

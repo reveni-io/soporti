@@ -14,6 +14,7 @@ export default function ExportActions({ video, version, token, onLogout, busy, a
   if (version.hasVideo) {
     return (
       <ExportedActions
+        key={version.version}
         video={video}
         version={version}
         token={token}

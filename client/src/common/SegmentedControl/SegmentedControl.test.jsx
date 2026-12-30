@@ -19,6 +19,7 @@ describe('SegmentedControl', () => {
 
   it('reports the option that was picked', async () => {
     const onChange = vi.fn()
+
     render(<SegmentedControl label="Profile" options={OPTIONS} value="tech" onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Support' }))

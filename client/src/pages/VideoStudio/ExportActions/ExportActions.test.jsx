@@ -118,4 +118,37 @@ describe('ExportActions', () => {
     expect(await screen.findByText('Disk gone.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
   })
+
+  it('drops the download error when another exported version is picked', async () => {
+    const user = userEvent.setup()
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
+    const first = { ...readyVersionFixture, version: 1, hasVideo: true }
+    const second = { ...readyVersionFixture, version: 2, hasVideo: true }
+
+    const { rerender } = render(
+      <ExportActions
+        video={VIDEO}
+        version={first}
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={idleActions()}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
+    expect(await screen.findByText('Disk gone.')).toBeInTheDocument()
+    rerender(
+      <ExportActions
+        video={VIDEO}
+        version={second}
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={idleActions()}
+      />
+    )
+
+    expect(screen.queryByText('Disk gone.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
+  })
 })
