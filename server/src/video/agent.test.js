@@ -284,6 +284,7 @@ describe('composeVideo', () => {
         { title: 'Cart', sources: [CART, CART_STYLES] },
         { title: 'Row', sources: [{ repo: 'acme/web', path: '/screens/cart' }, ROW] },
       ]
+
       return { ...base, video: { ...base.video, storyboard: { title: 'Refunds', scenes } } }
     }
 
@@ -385,6 +386,15 @@ describe('composeVideo', () => {
       )
       expect(listedFiles('Files that could not be found')).toBeNull()
       expect(result.summary).toBe('A short tour of one-click sharing.')
+    })
+
+    it('names the unread source files when the agent runs out of turns before any final check', async () => {
+      checksAs(null)
+      runStreamed.mockRejectedValue(new FakeMaxTurnsExceededError('max turns'))
+
+      await expect(composeVideo(withSources(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
+        "The video agent ran out of turns before the video passed its checks. These files of the storyboard's screens were never opened: acme/web (screens/cart, screens/cart.styles, screens/row)."
+      )
     })
 
     it('fails the version naming the unread source files even when the last check found other problems', async () => {

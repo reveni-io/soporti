@@ -11,7 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
-import { describeSources, resolvePendingSources, sourceKey } from './sources.js'
+import { describeSources, describeUnreadSources, resolvePendingSources, sourceKey } from './sources.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
@@ -138,10 +138,17 @@ function withMissingSources(summary, missing) {
   return `${summary}\n\n${MISSING_SOURCES_NOTE} ${describeSources(missing)}.`
 }
 
+function describeTurnLimit(pendingSources) {
+  const unread = describeUnreadSources(pendingSources)
+  if (!unread) return TURN_LIMIT_ERROR
+
+  return `${TURN_LIMIT_ERROR} ${unread}`
+}
+
 function toCompositionError(error, ctx) {
   const checkFailure = describeCheckFailure(ctx.state.lastCheck)
   if (checkFailure) return new VideoProjectError(checkFailure)
-  if (error instanceof MaxTurnsExceededError) return new VideoProjectError(TURN_LIMIT_ERROR)
+  if (error instanceof MaxTurnsExceededError) return new VideoProjectError(describeTurnLimit(ctx.state.pendingSources))
 
   return error
 }

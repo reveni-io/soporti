@@ -571,13 +571,17 @@ describe('check_video source files', () => {
     expect(result.nextStep).toBeUndefined()
   })
 
-  it('forgets the last check when a source file is read, so the final files are checked again', async () => {
+  it('checks again after a source file is read, naming only the files still unread', async () => {
     ctx.state.pendingSources = pending(VIEW, STYLES)
 
     await readFile(STYLES)
-
     expect(ctx.state.lastCheck).toBeNull()
-    expect([...ctx.state.pendingSources.values()]).toEqual([VIEW])
+    const result = await invokeJson('check_video', {})
+
+    expect(inspectProject).toHaveBeenCalledTimes(1)
+    expect(result.errors).toEqual([
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout).",
+    ])
   })
 
   it('ignores reads of files that are not pending sources', async () => {
@@ -585,10 +589,12 @@ describe('check_video source files', () => {
 
     await readFile({ repo: 'acme/web', path: 'views/other' })
     await readFile({ repo: 'acme/ui', path: 'views/checkout' })
+    const result = await invokeJson('check_video', {})
 
     expect(addReadSource).not.toHaveBeenCalled()
-    expect(ctx.state.lastCheck).toEqual({ ok: true })
-    expect(ctx.state.pendingSources.size).toBe(1)
+    expect(result.errors).toEqual([
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout).",
+    ])
   })
 
   it('still counts a read whose record could not be saved', async () => {
@@ -597,8 +603,9 @@ describe('check_video source files', () => {
     addReadSource.mockRejectedValue(new Error('db down'))
 
     await readFile(VIEW)
+    const result = await invokeJson('check_video', {})
 
-    expect(ctx.state.pendingSources.size).toBe(0)
+    expect(result).toMatchObject({ ok: true, errors: [] })
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError.mock.calls[0][0]).toBe('[videos] Failed to record a source file the video agent read:')
     consoleError.mockRestore()

@@ -1,6 +1,7 @@
 import { filterExistingFiles } from '../repo-pool/index.js'
 import { MAX_VIDEO_SCENE_SOURCES } from '../constants.js'
 
+const UNREAD_SOURCES_ERROR = "These files of the storyboard's screens were never opened:"
 const LEADING_RELATIVE_RE = /^(\.?\/)+/
 
 export function normalizeSourcePath(path) {
@@ -41,6 +42,12 @@ export function describeSources(sources) {
   return [...groupPathsByRepo(sources)].map(([repo, paths]) => `${repo} (${[...paths].join(', ')})`).join('; ')
 }
 
+export function describeUnreadSources(pendingSources) {
+  if (pendingSources.size === 0) return null
+
+  return `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}.`
+}
+
 async function checkRepoPaths(repo, paths) {
   try {
     return new Set(await filterExistingFiles(repo, [...paths]))
@@ -59,6 +66,7 @@ async function findExistingPaths(sources) {
 
 function mayExist(existing, source) {
   const paths = existing.get(source.repo)
+
   if (paths === null) return true
 
   return paths.has(source.path)

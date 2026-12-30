@@ -34,7 +34,7 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
-import { describeSources, normalizeSourcePath, sourceKey } from './sources.js'
+import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -42,7 +42,6 @@ const DEFAULT_SHEET_COLUMNS = 4
 const MAX_NOTE_LENGTH = 200
 const EMBEDDED_PREVIEW_LENGTH = 40
 const DATA_URI_RE = /^data:([^;,]+);base64,(.*)$/s
-const UNREAD_SOURCES_ERROR = "These files of the storyboard's screens were never opened:"
 const OPEN_SOURCES_STEP =
   'Open every file the first error lists with get_file_contents, all in one turn, and make the screens match them.'
 
@@ -339,9 +338,9 @@ async function inspectVersion(ctx) {
 }
 
 function withUnreadSources(report, pendingSources) {
-  if (pendingSources.size === 0) return report
+  const error = describeUnreadSources(pendingSources)
+  if (!error) return report
 
-  const error = `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}.`
   return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
 }
 
@@ -418,6 +417,7 @@ function buildReviewTools(ctx) {
 async function recordSourceRead(ctx, { repo, path }) {
   const key = sourceKey({ repo, path: normalizeSourcePath(path) })
   const source = ctx.state.pendingSources.get(key)
+
   if (!source) return
 
   ctx.state.pendingSources.delete(key)
