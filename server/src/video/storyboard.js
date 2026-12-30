@@ -207,6 +207,12 @@ async function runStoryboardAgent(video, { userId, signal, workspace }) {
   return result.finalOutput
 }
 
+function draftTitle(video, storyboard) {
+  if (isPullRequestSource(video.brief.source)) return video.title
+
+  return storyboard.title.trim() || video.title
+}
+
 async function draftWithWorkspace(video, { userId, signal, workspace }) {
   const output = await runStoryboardAgent(video, { userId, signal, workspace })
   const storyboard = await normalizeStoryboard(output.storyboard, video, workspace.workspaceFor)
@@ -214,7 +220,7 @@ async function draftWithWorkspace(video, { userId, signal, workspace }) {
     .filter(Boolean)
     .join('\n\n')
 
-  return { title: storyboard.title.trim() || video.title, storyboard, notices: storyboardNotices(output), reply }
+  return { title: draftTitle(video, storyboard), storyboard, notices: storyboardNotices(output), reply }
 }
 
 async function draftStoryboard(videoId, userId, signal) {

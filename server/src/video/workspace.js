@@ -21,6 +21,7 @@ function mainBranchWorkspace({ isBranchUnread }) {
 
 async function openWorkspace(brief) {
   const { source } = brief
+
   if (!isPullRequestSource(source)) return mainBranchWorkspace({ isBranchUnread: false })
 
   try {
@@ -28,7 +29,11 @@ async function openWorkspace(brief) {
 
     return { workspaceFor: repo => (repo === source.repo ? localPath : null), isBranchUnread: false, release }
   } catch (err) {
-    console.error('[videos] Failed to check out the branch of a pull request:', `${source.repo}#${source.number}`, err)
+    console.error(
+      '[videos] Failed to check out the branch of a pull request:',
+      `${source.repo}#${source.number}`,
+      err.message
+    )
     return mainBranchWorkspace({ isBranchUnread: true })
   }
 }

@@ -65,6 +65,12 @@ describe('withBriefWorkspace', () => {
     const workspace = await withBriefWorkspace(BRIEF, async current => current)
 
     expect(workspace.workspaceFor).toBeNull()
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith(
+      '[videos] Failed to check out the branch of a pull request:',
+      'acme/shop#482',
+      'Worktree failed'
+    )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
       'Soporti could not read the branch of pull request #482, so it read acme/shop as it is on its default branch.'
     )

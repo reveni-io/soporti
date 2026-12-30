@@ -76,6 +76,7 @@ const NEXT_LOGO_ID = '44444444-4444-4444-8444-444444444444'
 const CART = { repo: 'acme/web', path: 'screens/cart' }
 const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
 const ROW = { repo: 'acme/web', path: 'screens/row' }
+const WORKTREE = '/tmp/soporti-repos/acme--web--pr-482-abc123'
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
@@ -254,8 +255,6 @@ describe('composeVideo', () => {
   })
 
   describe('from a pull request', () => {
-    const WORKTREE = '/tmp/soporti-repos/acme--web--pr-482-abc123'
-
     function pullRequestJob() {
       const base = job()
       return job({
@@ -275,8 +274,10 @@ describe('composeVideo', () => {
       const result = await composeVideo(pullRequestJob(), { signal: new AbortController().signal, reporter })
 
       expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250, voices: [] })
+      expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
       expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/web', 482)
       expect(buildVideoTools.mock.calls[0][0].workspaceFor('acme/web')).toBe(WORKTREE)
+      expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
       expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['screens/cart'])
       expect(filterExistingFiles).not.toHaveBeenCalled()
       expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain(

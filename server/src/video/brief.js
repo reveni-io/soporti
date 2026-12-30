@@ -35,8 +35,8 @@ export function parseIdea(value) {
   return { value: idea }
 }
 
-function parseRepos(value, availableRepos) {
-  if (!Array.isArray(value) || value.length === 0) return { error: 'Pick at least one repo.' }
+function parseRepos(value, { availableRepos, isRequired }) {
+  if (!Array.isArray(value) || (isRequired && value.length === 0)) return { error: 'Pick at least one repo.' }
   if (value.length > MAX_VIDEO_REPOS) return { error: `Pick at most ${MAX_VIDEO_REPOS} repos.` }
 
   const repos = [...new Set(value.map(trimmedString))]
@@ -138,15 +138,16 @@ export async function parseAttachments(value, { userId, keptImageIds = new Set()
   return { value: attachments }
 }
 
-async function parseSource(idea, repos, availableRepos) {
-  const link = findPullRequestLink(idea)
+async function parseSource(link, { repos, availableRepos }) {
   if (!link) return { value: null, repos, title: null }
 
   const pullRequest = await resolvePullRequest(link, availableRepos)
+
   if (pullRequest.error) return pullRequest
 
   const { repo } = pullRequest.value
   const withRepo = repos.includes(repo) ? repos : [repo, ...repos]
+
   if (withRepo.length > MAX_VIDEO_REPOS)
     return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
 
@@ -189,12 +190,13 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
   const attachments = await parseAttachments(brief.attachments, { userId, keptImageIds })
   if (attachments.error) return attachments
 
+  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
+  const link = findPullRequestLink(idea)
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = parseRepos(brief.repos, availableRepos)
+  const repos = parseRepos(brief.repos, { availableRepos, isRequired: !link })
   if (repos.error) return repos
 
-  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
-  const source = await parseSource(idea, repos.value, availableRepos)
+  const source = await parseSource(link, { repos: repos.value, availableRepos })
   if (source.error) return source
 
   return {

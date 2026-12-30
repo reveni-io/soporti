@@ -50,7 +50,16 @@ describe('resolvePullRequest', () => {
     const result = await resolvePullRequest({ repo: 'Acme/Shop', number: 482 }, ['acme/api', 'acme/shop'])
 
     expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders' })
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+  })
+
+  it('lets a refusal that is not about the link, such as a rate limit, reach the caller', async () => {
+    getPullRequest.mockRejectedValue(Object.assign(new Error('API rate limit exceeded'), { status: 403 }))
+
+    await expect(resolvePullRequest({ repo: 'acme/shop', number: 482 }, ['acme/shop'])).rejects.toThrow(
+      'API rate limit exceeded'
+    )
   })
 
   it('does not ask GitHub about a repo Soporti cannot read', async () => {
@@ -73,6 +82,7 @@ describe('loadPullRequest', () => {
       files: [{ path: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0 }],
       moreFiles: 0,
     })
+    expect(getPullRequestDetails).toHaveBeenCalledTimes(1)
     expect(getPullRequestDetails).toHaveBeenCalledWith('acme/shop', 482)
   })
 
@@ -100,6 +110,7 @@ describe('loadPullRequest', () => {
     getPullRequestDetails.mockRejectedValue(new Error('Not Found'))
 
     expect(await loadPullRequest(SOURCE)).toBeNull()
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to read the pull request of a video:',
       'acme/shop#482',

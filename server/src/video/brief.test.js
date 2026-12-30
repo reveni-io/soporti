@@ -72,6 +72,15 @@ describe('parseBrief', () => {
     expect(result.sourceTitle).toBe('Add recurring orders')
   })
 
+  it('reads the repo of the pull request when no repo is picked', async () => {
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    const result = await parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/482', repos: [] }), 7)
+
+    expect(result.value.repos).toEqual(['acme/shop'])
+    expect(result.value.source).toEqual({ kind: 'pull-request', repo: 'acme/shop', number: 482 })
+  })
+
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
     const message = 'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
     getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))

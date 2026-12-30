@@ -296,7 +296,9 @@ describe('videos routes', () => {
       const res = await request(app).post('/').send({ brief: BRIEF })
 
       expect(res.status).toBe(201)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
       expect(briefTitle).toHaveBeenCalledWith(BRIEF, 'Add recurring orders')
+      expect(createVideo).toHaveBeenCalledTimes(1)
       expect(createVideo).toHaveBeenCalledWith(7, { title: 'Add recurring orders', brief: BRIEF })
     })
 

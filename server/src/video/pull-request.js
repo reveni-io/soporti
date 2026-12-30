@@ -2,7 +2,7 @@ import { getPullRequest, getPullRequestDetails } from '../github/client.js'
 import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const PULL_REQUEST_LINK_RE = /https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d{1,9})(?!\d)/i
-const UNAVAILABLE_STATUSES = new Set([403, 404, 422])
+const NOT_FOUND_STATUS = 404
 const MAX_DESCRIPTION_LENGTH = 4000
 const MAX_LISTED_FILES = 60
 const ELLIPSIS = '…'
@@ -12,6 +12,7 @@ const PULL_REQUEST_UNAVAILABLE_ERROR =
 
 export function findPullRequestLink(text) {
   const match = PULL_REQUEST_LINK_RE.exec(text)
+
   if (!match) return null
 
   return { repo: `${match[1]}/${match[2]}`, number: Number(match[3]) }
@@ -19,6 +20,7 @@ export function findPullRequestLink(text) {
 
 export async function resolvePullRequest(link, availableRepos) {
   const repo = availableRepos.find(name => name.toLowerCase() === link.repo.toLowerCase())
+
   if (!repo) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
 
   try {
@@ -27,7 +29,7 @@ export async function resolvePullRequest(link, availableRepos) {
 
     return { value: source, title: pullRequest.title }
   } catch (err) {
-    if (UNAVAILABLE_STATUSES.has(err.status)) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
+    if (err.status === NOT_FOUND_STATUS) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
 
     throw err
   }
