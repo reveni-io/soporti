@@ -1,7 +1,9 @@
 const WORD_SEPARATOR_RE = /[^\p{L}\p{N}_-]+/u
-const WORD_EDGES_RE = /^[_-]+|[_-]+$/g
+const SENTENCE_SEPARATOR_RE = /[.!?:;\n]+/
+const GLUE_CHARACTERS = new Set(['-', '_'])
 const LETTER_RE = /\p{L}/gu
 const CAPITALIZED_RE = /^\p{Lu}\p{Ll}/u
+const UPPERCASE_START_RE = /^\p{Lu}/u
 const STRING_LITERAL_RE = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g
 const COLOR_PREFIX = '#'
 const PHRASE_WORDS = 3
@@ -9,15 +11,26 @@ const MIN_PHRASE_WORDS = 2
 const MIN_WORD_LETTERS = 3
 const SKIPPED_KEYS = new Set(['sources'])
 
-function splitWords(text) {
-  return text
-    .split(WORD_SEPARATOR_RE)
-    .map(word => word.replace(WORD_EDGES_RE, ''))
-    .filter(Boolean)
+function trimGlue(word) {
+  let start = 0
+  let end = word.length
+
+  while (start < end && GLUE_CHARACTERS.has(word[start])) start += 1
+  while (end > start && GLUE_CHARACTERS.has(word[end - 1])) end -= 1
+
+  return word.slice(start, end)
 }
 
-function toWords(text) {
+function splitWords(text) {
+  return text.split(WORD_SEPARATOR_RE).map(trimGlue).filter(Boolean)
+}
+
+export function toWords(text) {
   return splitWords(text.toLowerCase())
+}
+
+function countLetters(word) {
+  return (word.match(LETTER_RE) ?? []).length
 }
 
 function groupsOf(words, size) {
@@ -34,12 +47,21 @@ function phrasesOf(text) {
   return groupsOf(words, Math.min(PHRASE_WORDS, words.length))
 }
 
-function namesOf(text) {
-  const words = splitWords(text)
+function isNameWord(word) {
+  return UPPERCASE_START_RE.test(word) && countLetters(word) >= MIN_WORD_LETTERS
+}
 
-  return groupsOf(words, MIN_PHRASE_WORDS)
-    .filter((_pair, index) => CAPITALIZED_RE.test(words[index]) && CAPITALIZED_RE.test(words[index + 1]))
-    .map(pair => pair.toLowerCase())
+function namesInSentence(sentence) {
+  const words = splitWords(sentence)
+  const pairs = groupsOf(words, MIN_PHRASE_WORDS).filter((_pair, index) => {
+    return CAPITALIZED_RE.test(words[index]) && CAPITALIZED_RE.test(words[index + 1])
+  })
+
+  return [...pairs, ...words.slice(1).filter(isNameWord)].map(name => name.toLowerCase())
+}
+
+function namesOf(text) {
+  return text.split(SENTENCE_SEPARATOR_RE).flatMap(namesInSentence)
 }
 
 function phrasesOfProse(text) {
@@ -49,7 +71,7 @@ function phrasesOfProse(text) {
 function isDistinctiveWord(literal, words) {
   if (words.length !== 1 || literal.trim().startsWith(COLOR_PREFIX)) return false
 
-  return (words[0].match(LETTER_RE) ?? []).length >= MIN_WORD_LETTERS
+  return countLetters(words[0]) >= MIN_WORD_LETTERS
 }
 
 function phrasesOfLiteral(literal) {

@@ -1,16 +1,18 @@
 import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
-import { CSS_ASSET_URL_RE } from './bundle.js'
-import { buildPrivateText, holdsPrivateText } from './private-text.js'
+import { buildPrivateText, holdsPrivateText, toWords } from './private-text.js'
 import { mapReadSources, sourceKey } from './sources.js'
-import { parseUiPieces } from './ui-pieces.js'
+import { parseUiPieces, UI_TOKENS_FILE } from './ui-pieces.js'
+import { CSS_ASSET_URL_RE } from '../constants.js'
 
 const JS_ASSET_RE = /R\.asset\(\s*(['"`])([^'"`]+)\1\s*\)/g
 const ASSET_MENTION_RE = /R\.asset\(|assets\//
 const DATA_FILE = 'data.js'
 const DATA_FOLDER = 'data/'
 const FILE_NAME_GLUE_RE = /[-_]/g
+const FOLDER_RE = /^.*\//
+const EXTENSION_RE = /\.[^.]*$/
 
 function findAssetNames(content) {
   const names = new Set()
@@ -42,17 +44,55 @@ function copiedFromRepo(content, assets) {
   return used.map(({ name, mimeType, data, sha256, source }) => ({ name, mimeType, data, sha256, source }))
 }
 
+function unglue(name) {
+  return name.replace(FILE_NAME_GLUE_RE, ' ')
+}
+
+function holdsPrivateNames({ piece, content, pieceAssets }, privateText) {
+  const names = [piece.file, ...pieceAssets.map(asset => asset.name)].map(unglue)
+
+  return holdsPrivateText([...names, piece.draws, content].join('\n'), privateText)
+}
+
 function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
   const content = files[piece.file]
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
 
   if (!sources || !pieceAssets) return null
-  if (holdsPrivateText([piece.file.replace(FILE_NAME_GLUE_RE, ' '), piece.draws, content].join('\n'), privateText)) {
-    return null
-  }
+  if (holdsPrivateNames({ piece, content, pieceAssets }, privateText)) return null
 
   return { repo: sources[0].repo, folder, file: piece.file, draws: piece.draws, content, sources, assets: pieceAssets }
+}
+
+function pieceName(file) {
+  return file.replace(FOLDER_RE, '').replace(EXTENSION_RE, '').replace(FILE_NAME_GLUE_RE, '').toLowerCase()
+}
+
+function namesIn(content) {
+  return new Set(toWords(content).map(word => word.replace(FILE_NAME_GLUE_RE, '')))
+}
+
+function withoutDependents(kept, leftOut) {
+  const dependents = kept.filter(item => [...leftOut].some(name => item.names.has(name)))
+
+  if (dependents.length === 0) return kept
+
+  const names = dependents.map(item => pieceName(item.piece.file))
+
+  return withoutDependents(
+    kept.filter(item => !dependents.includes(item)),
+    new Set([...leftOut, ...names])
+  )
+}
+
+function keepSelfContained(pieces, candidates) {
+  const leftOut = pieces.filter((_piece, index) => !candidates[index])
+  if (leftOut.some(piece => piece.file === UI_TOKENS_FILE)) return []
+
+  const kept = candidates.filter(Boolean).map(piece => ({ piece, names: namesIn(piece.content) }))
+
+  return withoutDependents(kept, new Set(leftOut.map(piece => pieceName(piece.file)))).map(item => item.piece)
 }
 
 function videoData(files) {
@@ -73,7 +113,9 @@ export function collectUiPieces({ video, files, assets, readSources, requests })
     folder: brief.path ?? '',
   }
 
-  return { total: pieces.length, kept: pieces.map(piece => toKeptPiece(piece, context)).filter(Boolean) }
+  const candidates = pieces.map(piece => toKeptPiece(piece, context))
+
+  return { total: pieces.length, kept: keepSelfContained(pieces, candidates) }
 }
 
 export async function keepUiPieces(job) {
@@ -83,10 +125,9 @@ export async function keepUiPieces(job) {
     listReadSources(job.id),
     listVideoRequests(job.videoId),
   ])
-  const { total, kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests })
+  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests })
 
-  if (total === 0) return
+  if (kept.length === 0) return
 
   await saveUiPieces(kept)
-  console.log(`[videos] Kept ${kept.length} of the ${total} UI pieces of version ${job.id} for the next videos.`)
 }

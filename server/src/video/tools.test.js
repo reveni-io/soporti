@@ -399,6 +399,7 @@ describe('asset tools', () => {
 
     await invokeJson('copy_repo_asset', { repo: 'acme/web', path: '/public/logo.svg', name: 'logo.svg' })
 
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset.mock.calls[0][1].source).toEqual({ repo: 'acme/web', path: 'public/logo.svg' })
   })
 

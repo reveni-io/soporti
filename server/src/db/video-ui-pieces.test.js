@@ -3,15 +3,17 @@ import { eq } from 'drizzle-orm'
 
 let queue = []
 let calls = []
+let committed = []
 let transactions = 0
 
 function tableName(ref) {
   return ref?.[Symbol.for('drizzle:Name')] ?? null
 }
 
-function makeChain(op, target) {
+function makeChain(op, target, onWrite) {
   const call = { op, target: tableName(target), steps: {} }
   calls.push(call)
+  onWrite(call)
   const record = name => value => {
     call.steps[name] = value
     return chain
@@ -30,12 +32,21 @@ function makeChain(op, target) {
   return chain
 }
 
+function makeHandle(onWrite) {
+  return {
+    insert: table => makeChain('insert', table, onWrite),
+    delete: table => makeChain('delete', table, onWrite),
+  }
+}
+
 const handle = {
-  insert: table => makeChain('insert', table),
-  delete: table => makeChain('delete', table),
-  transaction: fn => {
+  ...makeHandle(call => committed.push(call)),
+  transaction: async fn => {
     transactions += 1
-    return fn(handle)
+    const staged = []
+    const result = await fn(makeHandle(call => staged.push(call)))
+    committed.push(...staged)
+    return result
   },
 }
 
@@ -72,6 +83,7 @@ function writes(op, target) {
 beforeEach(() => {
   queue = []
   calls = []
+  committed = []
   transactions = 0
 })
 
@@ -127,9 +139,12 @@ describe('saveUiPieces', () => {
     expect(calls).toEqual([])
   })
 
-  it('lets a failure through so that nothing of the version is half saved', async () => {
-    queue = [[{ id: 5 }], new Error('deadlock detected')]
+  it('rolls back every write of the save when one of them fails, and lets the failure through', async () => {
+    queue = [[{ id: 5 }], [], [], [{ id: 6 }], new Error('deadlock detected')]
 
-    await expect(saveUiPieces([piece()])).rejects.toThrow('deadlock detected')
+    await expect(saveUiPieces([piece(), piece({ file: 'ui/button.js' })])).rejects.toThrow('deadlock detected')
+
+    expect(calls).toHaveLength(5)
+    expect(committed).toEqual([])
   })
 })

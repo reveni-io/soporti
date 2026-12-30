@@ -2,6 +2,7 @@ import { normalizeSourcePath, sourceKey } from './sources.js'
 
 const UI_PIECES_FOLDER = 'ui/'
 const UI_PIECES_MANIFEST = 'ui/pieces.json'
+export const UI_TOKENS_FILE = 'ui/tokens.css'
 const MAX_DRAWS_LENGTH = 200
 const MAX_PIECE_SOURCES = 12
 

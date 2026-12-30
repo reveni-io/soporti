@@ -24,8 +24,18 @@ describe('buildPrivateText', () => {
     ])
   })
 
-  it('takes a text of two words whole and leaves out a single word', () => {
+  it('takes a text of two words whole and leaves out a single word that opens it', () => {
     expect([...privateTextOf({ idea: 'Refunds', title: 'Checkout demo' })]).toEqual(['checkout demo'])
+  })
+
+  it('takes a single capitalized word inside a sentence, which a name usually is, but not the word that opens it', () => {
+    const text = privateTextOf({ idea: 'Show how Contoso agents work. Then open the API docs', title: 'Demo' })
+
+    expect(text.has('contoso')).toBe(true)
+    expect(text.has('api')).toBe(true)
+    expect(text.has('show')).toBe(false)
+    expect(text.has('then')).toBe(false)
+    expect(text.has('agents')).toBe(false)
   })
 
   it('also takes every pair of capitalized words of the prose, which names usually are', () => {
@@ -99,5 +109,19 @@ describe('holdsPrivateText', () => {
   it('finds nothing in text that shares no phrase with the private text', () => {
     expect(holdsPrivateText('R.el("button", "btn", parent)', text)).toBe(false)
     expect(holdsPrivateText('', text)).toBe(false)
+  })
+})
+
+describe('reading text made to be slow', () => {
+  it('splits words glued by long runs of dashes and reads long unclosed strings in well under a second', () => {
+    const glued = `a${'-'.repeat(500_000)}b ${'_'.repeat(500_000)}`
+    const unclosed = `'${'"'.repeat(200_000)}\n"${"'".repeat(200_000)}\n\`${'x'.repeat(200_000)}`
+    const start = performance.now()
+
+    const text = buildPrivateText({ video: video(), requests: [], data: unclosed })
+    const holds = holdsPrivateText(glued, text)
+
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(holds).toBe(false)
   })
 })

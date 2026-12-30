@@ -183,9 +183,70 @@ describe('collectUiPieces', () => {
   })
 
   it('leaves out a piece that uses an asset saved before assets kept their origin', () => {
+    const files = withPiece('ui/header.js', "R.el('img', 'logo').src = R.asset('logo.svg')", {
+      draws: 'The header with the logo',
+      sources: [BUTTON],
+    })
+
+    const result = collect({ files, videoAssets: assets({ 'logo.svg': { ...LOGO, source: undefined } }) })
+
+    expect(keptFiles(result)).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('leaves out a piece that uses a repo asset whose name holds text of the brief', () => {
+    const files = withPiece('ui/header.js', "R.el('img', 'logo').src = R.asset('northwind-traders-logo.svg')", {
+      draws: 'The header with the logo',
+      sources: [BUTTON],
+    })
+    const logo = { ...LOGO, source: { repo: 'acme/shop', path: 'public/logo.svg' } }
+
+    const result = collect({ files, videoAssets: assets({ 'northwind-traders-logo.svg': logo }) })
+
+    expect(keptFiles(result)).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('keeps nothing when the tokens every other piece builds on are left out', () => {
     const videoAssets = { 'sans.woff2': { ...FONT, source: undefined } }
 
-    expect(keptFiles(collect({ videoAssets }))).toEqual(['ui/button.js'])
+    expect(collect({ videoAssets })).toEqual({ total: 2, kept: [] })
+  })
+
+  it('leaves out every piece that names a piece left out, however far down the chain', () => {
+    const files = {
+      ...project({
+        'ui/status-badge.js': "R.UI.statusBadge = function (parent) { R.setText(parent, 'Lucía Gómez') }",
+        'ui/table.js': 'R.UI.table = function (parent, rows) { rows.forEach(row => R.UI.statusBadge(parent, row)) }',
+        'ui/order-row.js': 'R.UI.orderRow = function (parent, order) { R.UI.table(parent, [order]) }',
+        'ui/header.js': 'R.UI.header = function (parent) { return R.el("header", "header", parent) }',
+      }),
+      'ui/pieces.json': manifest({
+        ...JSON.parse(project()['ui/pieces.json']),
+        'ui/status-badge.js': { draws: 'A status badge', sources: [BUTTON] },
+        'ui/table.js': { draws: 'A table', sources: [TABLE] },
+        'ui/order-row.js': { draws: 'An order row', sources: [TABLE] },
+        'ui/header.js': { draws: 'The header', sources: [BUTTON] },
+      }),
+    }
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css', 'ui/header.js'])
+  })
+
+  it('leaves out a piece holding a single name the brief mentions', () => {
+    const files = withPiece('ui/brand.js', "R.setText(n, 'Contoso')", { draws: 'The brand', sources: [BUTTON] })
+    const brief = { ...video().brief, idea: 'Show how Contoso agents issue refunds' }
+
+    expect(keptFiles(collect({ files, video: { brief } }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('checks a piece of two megabytes made to be slow to read in well under a second', () => {
+    const content = `${'url(assets/'.repeat(100_000)}${'a'.repeat(2)}${'-'.repeat(500_000)}b`
+    const files = withPiece('ui/slow.css', content, { draws: 'Slow', sources: [TOKENS] })
+    const start = performance.now()
+
+    const result = collect({ files })
+
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(keptFiles(result)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
   it('leaves out a piece that uses an asset the video does not have, or names one it builds at run time', () => {
@@ -293,31 +354,32 @@ describe('keepUiPieces', () => {
     listReadSources.mockResolvedValue(reads())
     listVideoRequests.mockResolvedValue(['Make the button bigger.'])
     saveUiPieces.mockResolvedValue()
-    vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
-  it('saves the pieces of the version that may be shared and logs how many it kept', async () => {
+  it('saves the pieces of the version that may be shared', async () => {
     readProjectFiles.mockResolvedValue(
       withPiece('ui/card.js', "R.setText(node, 'Lucía Gómez')", { draws: 'A card', sources: [BUTTON] })
     )
 
     await keepUiPieces(JOB)
 
+    expect(readProjectFiles).toHaveBeenCalledTimes(1)
     expect(readProjectFiles).toHaveBeenCalledWith(41)
+    expect(loadVideoAssets).toHaveBeenCalledTimes(1)
     expect(loadVideoAssets).toHaveBeenCalledWith('video-1')
+    expect(listReadSources).toHaveBeenCalledTimes(1)
     expect(listReadSources).toHaveBeenCalledWith(41)
+    expect(listVideoRequests).toHaveBeenCalledTimes(1)
     expect(listVideoRequests).toHaveBeenCalledWith('video-1')
     expect(saveUiPieces).toHaveBeenCalledTimes(1)
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
-    expect(console.log).toHaveBeenCalledWith('[videos] Kept 2 of the 3 UI pieces of version 41 for the next videos.')
   })
 
-  it('saves and logs nothing for a version without UI pieces', async () => {
+  it('saves nothing for a version without UI pieces that may be shared', async () => {
     readProjectFiles.mockResolvedValue({ 'project.json': '{}' })
 
     await keepUiPieces(JOB)
 
     expect(saveUiPieces).not.toHaveBeenCalled()
-    expect(console.log).not.toHaveBeenCalled()
   })
 })
