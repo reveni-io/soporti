@@ -106,7 +106,7 @@ describe('STORYBOARD_INSTRUCTIONS', () => {
     expect(STORYBOARD_INSTRUCTIONS).toContain('## Component libraries')
     expect(STORYBOARD_INSTRUCTIONS).toContain('reading its imports and the dependency manifest of its repository')
     expect(STORYBOARD_INSTRUCTIONS).toContain(
-      "list their files, with their styles, in the scene's `sources` next to the screen's own"
+      "list their files, with their styles, in the scene's `sources` after the screen's own. They count towards the same limit of 8: when they do not all fit, choose the components the scene shows largest or longest"
     )
     expect(STORYBOARD_INSTRUCTIONS).toContain('add its package name, as the manifest writes it, to `missingLibraries`')
     expect(STORYBOARD_INSTRUCTIONS).toContain(

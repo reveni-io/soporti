@@ -33,7 +33,7 @@ The video agent only shows a logo or an image from a file in the repositories of
 
 A screen often takes its buttons, inputs, tables or cards from a component library, so its own code only shows a tag or a call such as \`Button\`. For each screen, find where its components come from by reading its imports and the dependency manifest of its repository (or of its package, in a monorepo):
 
-- **The team's own library, inside the repositories of the brief** (a package of the same repository or another repository of the brief): open the components the screen shows and list their files, with their styles, in the scene's \`sources\` next to the screen's own, within the same limit.
+- **The team's own library, inside the repositories of the brief** (a package of the same repository or another repository of the brief): open the components the screen shows and list their files, with their styles, in the scene's \`sources\` after the screen's own. They count towards the same limit of ${MAX_VIDEO_SCENE_SOURCES}: when they do not all fit, choose the components the scene shows largest or longest, since the video agent draws the rest from how the screen uses them.
 - **The team's own library, outside the repositories of the brief** (its name or scope matches the product's own packages or organization, or it is installed from a private registry, and no repository of the brief holds its code): add its package name, as the manifest writes it, to \`missingLibraries\`. The video agent then draws its components from how the screens use them and from the theme of the repository.
 - **A public library** (installed from a public registry and made by someone else): nothing to list or report; the video agent draws it from the theme of the repository.
 

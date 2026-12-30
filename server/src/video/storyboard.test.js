@@ -240,6 +240,8 @@ describe('startStoryboardDraft', () => {
 
       await draftWith(['acme/shop', 'acme/kit'], [SCREEN, table])
 
+      expect(filterExistingFiles).toHaveBeenCalledTimes(2)
+      expect(filterExistingFiles).toHaveBeenCalledWith('acme/shop', ['apps/web/screens/cart'])
       expect(filterExistingFiles).toHaveBeenCalledWith('acme/kit', ['src/table/table'])
       expect(savedSources()).toEqual([SCREEN, table])
     })
