@@ -11,25 +11,6 @@ vi.mock('../../hooks/useAuth/useAuth.js', () => ({
   useAuth: () => ({ token: 'tok', logout }),
 }))
 
-function summary(overrides) {
-  return {
-    id: VIDEO_ID,
-    title: 'Email templates',
-    status: 'ready',
-    progress: null,
-    etaSeconds: null,
-    format: '9:16',
-    durationSeconds: 30,
-    repos: ['acme/shop'],
-    parentVideoId: null,
-    previewVersion: 1,
-    thumbnailVersion: null,
-    startedAt: '2026-10-30T10:00:00.000Z',
-    updatedAt: '2026-10-30T10:00:00.000Z',
-    ...overrides,
-  }
-}
-
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -47,7 +28,22 @@ beforeEach(() => {
 
 describe('Videos', () => {
   it('lists the videos in progress with their format and status', async () => {
-    mockApi({ 'GET /api/videos': respond({ videos: [summary({ status: 'running', progress: 40, etaSeconds: 90 })] }) })
+    const video = {
+      id: VIDEO_ID,
+      title: 'Email templates',
+      status: 'running',
+      progress: 40,
+      etaSeconds: 90,
+      format: '9:16',
+      durationSeconds: 30,
+      repos: ['acme/shop'],
+      parentVideoId: null,
+      previewVersion: 1,
+      thumbnailVersion: null,
+      startedAt: '2026-10-30T10:00:00.000Z',
+      updatedAt: '2026-10-30T10:00:00.000Z',
+    }
+    mockApi({ 'GET /api/videos': respond({ videos: [video] }) })
 
     render(
       <MemoryRouter>
@@ -69,8 +65,36 @@ describe('Videos', () => {
     mockApi({
       'GET /api/videos': respond({
         videos: [
-          summary({ id: 'a', title: 'Email templates', repos: ['acme/mail'] }),
-          summary({ id: 'b', title: 'Monthly report', repos: ['acme/reports'] }),
+          {
+            id: 'a',
+            title: 'Email templates',
+            status: 'ready',
+            progress: null,
+            etaSeconds: null,
+            format: '9:16',
+            durationSeconds: 30,
+            repos: ['acme/mail'],
+            parentVideoId: null,
+            previewVersion: 1,
+            thumbnailVersion: null,
+            startedAt: '2026-10-30T10:00:00.000Z',
+            updatedAt: '2026-10-30T10:00:00.000Z',
+          },
+          {
+            id: 'b',
+            title: 'Monthly report',
+            status: 'ready',
+            progress: null,
+            etaSeconds: null,
+            format: '9:16',
+            durationSeconds: 30,
+            repos: ['acme/reports'],
+            parentVideoId: null,
+            previewVersion: 1,
+            thumbnailVersion: null,
+            startedAt: '2026-10-30T10:00:00.000Z',
+            updatedAt: '2026-10-30T10:00:00.000Z',
+          },
         ],
       }),
     })

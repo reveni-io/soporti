@@ -3,32 +3,6 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import VideoGrid from './VideoGrid.jsx'
 
-function summary(overrides) {
-  return {
-    id: 'a',
-    title: 'First',
-    status: 'ready',
-    progress: null,
-    etaSeconds: null,
-    format: '16:9',
-    durationSeconds: 20,
-    repos: ['acme/shop'],
-    parentVideoId: null,
-    previewVersion: 1,
-    thumbnailVersion: null,
-    startedAt: null,
-    updatedAt: '2026-10-01T12:00:00.000Z',
-    ...overrides,
-  }
-}
-
-const VIDEOS = [
-  summary({ id: 'a', title: 'Monthly report' }),
-  summary({ id: 'b', title: 'Dark mode', status: 'running', previewVersion: null, repos: ['acme/web'] }),
-  summary({ id: 'c', title: 'Old attempt', status: 'failed', previewVersion: null }),
-  summary({ id: 'd', title: 'Team invitations', status: 'failed', previewVersion: 2 }),
-]
-
 describe('VideoGrid', () => {
   it('shows the loading state', () => {
     render(<VideoGrid videos={[]} query="" loading={true} error={null} />)
@@ -49,9 +23,72 @@ describe('VideoGrid', () => {
   })
 
   it('shows what is in progress apart from what is ready to watch', () => {
+    const videos = [
+      {
+        id: 'a',
+        title: 'Monthly report',
+        status: 'ready',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: 1,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+      {
+        id: 'b',
+        title: 'Dark mode',
+        status: 'running',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/web'],
+        parentVideoId: null,
+        previewVersion: null,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+      {
+        id: 'c',
+        title: 'Old attempt',
+        status: 'failed',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: null,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+      {
+        id: 'd',
+        title: 'Team invitations',
+        status: 'failed',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: 2,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+    ]
+
     render(
       <MemoryRouter>
-        <VideoGrid videos={VIDEOS} query="" loading={false} error={null} />
+        <VideoGrid videos={videos} query="" loading={false} error={null} />
       </MemoryRouter>
     )
 
@@ -71,9 +108,27 @@ describe('VideoGrid', () => {
   })
 
   it('leaves out a group with no video', () => {
+    const videos = [
+      {
+        id: 'a',
+        title: 'Monthly report',
+        status: 'ready',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: 1,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+    ]
+
     render(
       <MemoryRouter>
-        <VideoGrid videos={[VIDEOS[0]]} query="" loading={false} error={null} />
+        <VideoGrid videos={videos} query="" loading={false} error={null} />
       </MemoryRouter>
     )
 
@@ -82,9 +137,42 @@ describe('VideoGrid', () => {
   })
 
   it('shows only the videos that match the search', () => {
+    const videos = [
+      {
+        id: 'a',
+        title: 'Monthly report',
+        status: 'ready',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: 1,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+      {
+        id: 'b',
+        title: 'Dark mode',
+        status: 'running',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/web'],
+        parentVideoId: null,
+        previewVersion: null,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+    ]
+
     render(
       <MemoryRouter>
-        <VideoGrid videos={VIDEOS} query="acme/web" loading={false} error={null} />
+        <VideoGrid videos={videos} query="acme/web" loading={false} error={null} />
       </MemoryRouter>
     )
 
@@ -95,7 +183,25 @@ describe('VideoGrid', () => {
   })
 
   it('says so when no video matches the search', () => {
-    render(<VideoGrid videos={VIDEOS} query=" invoices " loading={false} error={null} />)
+    const videos = [
+      {
+        id: 'a',
+        title: 'Monthly report',
+        status: 'ready',
+        progress: null,
+        etaSeconds: null,
+        format: '16:9',
+        durationSeconds: 20,
+        repos: ['acme/shop'],
+        parentVideoId: null,
+        previewVersion: 1,
+        thumbnailVersion: null,
+        startedAt: null,
+        updatedAt: '2026-10-01T12:00:00.000Z',
+      },
+    ]
+
+    render(<VideoGrid videos={videos} query=" invoices " loading={false} error={null} />)
 
     expect(screen.getByText('No videos match “invoices”.')).toBeInTheDocument()
     expect(screen.queryByRole('region')).toBeNull()
