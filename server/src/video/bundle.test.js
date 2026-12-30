@@ -12,7 +12,7 @@ const KIT = {
 
 function projectJson(overrides = {}) {
   return JSON.stringify({
-    title: 'Liquid & <templates>',
+    title: 'Email & <templates>',
     width: 1920,
     height: 1080,
     fps: 60,
@@ -48,7 +48,7 @@ describe('bundleProject', () => {
     const positions = order.map(marker => html.indexOf(marker))
 
     expect(
-      html.startsWith('<!doctype html><html><head><meta charset="utf-8"><title>Liquid &amp; &lt;templates&gt;</title>')
+      html.startsWith('<!doctype html><html><head><meta charset="utf-8"><title>Email &amp; &lt;templates&gt;</title>')
     ).toBe(true)
     expect(html).toContain('<style>#stage { color: red; }</style>')
     expect(html).toContain('<div id="stage"></div>')
@@ -59,7 +59,7 @@ describe('bundleProject', () => {
     expect(html).toContain('//# sourceURL=scenes.js')
     expect(html).toContain('//# sourceURL=kit/runtime.js')
     expect(project).toEqual({
-      title: 'Liquid & <templates>',
+      title: 'Email & <templates>',
       width: 1920,
       height: 1080,
       fps: 60,
@@ -74,7 +74,7 @@ describe('bundleProject', () => {
     const { html } = bundleProject({ files: projectFiles(), assets, kit: KIT, mode: 'preview' })
 
     expect(html).toContain('window.__MODE__ = "preview"')
-    expect(readBundleProject(html)).toEqual({ title: 'Liquid & <templates>', width: 1920, height: 1080, fps: 60 })
+    expect(readBundleProject(html)).toEqual({ title: 'Email & <templates>', width: 1920, height: 1080, fps: 60 })
     expect(html).toContain(
       `window.__ASSETS__ = {"logo.svg":"data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}"}`
     )

@@ -59,8 +59,8 @@ describe('VideoStudio', () => {
     )
 
     expect(screen.getByText('Loading the video…')).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Liquid email templates' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Conversation' })).toHaveTextContent('Explain Liquid templates')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Email templates' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Conversation' })).toHaveTextContent('Explain email templates')
     expect(screen.getByRole('region', { name: 'Storyboard' })).toHaveTextContent('Emails that sound like you')
   })
 
@@ -350,10 +350,7 @@ describe('VideoStudio in production', () => {
 
     expect(await screen.findByLabelText('Version 1')).toHaveAttribute('src', 'blob:file-1')
     expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
-    expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute(
-      'download',
-      'liquid-email-templates-v1.mp4'
-    )
+    expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('download', 'email-templates-v1.mp4')
     expect(callsTo('GET', `${VERSION_URL}/1/video`)[0][1].headers.Authorization).toBe('Bearer tok')
     expect(screen.queryByRole('tablist')).toBeNull()
 

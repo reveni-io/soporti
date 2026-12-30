@@ -75,19 +75,19 @@ function job(overrides = {}) {
     video: {
       id: VIDEO_ID,
       userId: 7,
-      title: 'Refunds',
+      title: 'Reports',
       brief: {
-        idea: 'Refunds in one click',
+        idea: 'Share a report in one click',
         repos: ['acme/web'],
         path: null,
-        audience: 'merchants',
+        audience: 'customers',
         language: 'en',
         format: '16:9',
         durationSeconds: 30,
         pace: 'relaxed',
         attachments: [{ name: 'shot.png', imageId: IMAGE_ID }],
       },
-      storyboard: { title: 'Refunds', scenes: [] },
+      storyboard: { title: 'Reports', scenes: [] },
     },
     ...overrides,
   }
@@ -114,7 +114,7 @@ beforeEach(() => {
   listProjectFiles.mockResolvedValue([])
   getVersionSummary.mockResolvedValue(null)
   checksAs(PASSING)
-  runStreamed.mockResolvedValue({ finalOutput: '  A short tour of one-click refunds.  ' })
+  runStreamed.mockResolvedValue({ finalOutput: '  A short tour of one-click sharing.  ' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -133,7 +133,7 @@ describe('composeVideo', () => {
 
     const result = await composeVideo(job(), { signal, reporter })
 
-    expect(result).toEqual({ summary: 'A short tour of one-click refunds.' })
+    expect(result).toEqual({ summary: 'A short tour of one-click sharing.' })
     expect(resolveModelForAgent).toHaveBeenCalledWith(SELECTION)
     expect(Agent).toHaveBeenCalledWith({
       name: 'Video composer',
@@ -156,7 +156,7 @@ describe('composeVideo', () => {
     expect(traceAgentRun.mock.calls[0][0]).toEqual({
       sessionId: VIDEO_ID,
       userId: 7,
-      question: 'Refunds in one click',
+      question: 'Share a report in one click',
       effort: 'max',
     })
   })
@@ -172,7 +172,7 @@ describe('composeVideo', () => {
 
   it('tells the agent to edit the copied files and passes the previous summary for a change request', async () => {
     listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
-    getVersionSummary.mockResolvedValue('A tour of the refunds page.')
+    getVersionSummary.mockResolvedValue('A tour of the reports page.')
 
     await composeVideo(job({ version: 2, basedOn: 1, request: 'Make it orange.' }), {
       signal: new AbortController().signal,
@@ -182,7 +182,7 @@ describe('composeVideo', () => {
     const text = runStreamed.mock.calls[0][1][0].content[0].text
     expect(getVersionSummary).toHaveBeenCalledWith(VIDEO_ID, 1)
     expect(text).toContain('## Version 1')
-    expect(text).toContain('What it shows: A tour of the refunds page.')
+    expect(text).toContain('What it shows: A tour of the reports page.')
     expect(text).toContain('## Change request\n\nMake it orange.')
     expect(text).toContain('Edit the project to answer the change request.')
   })

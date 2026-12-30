@@ -22,8 +22,8 @@ describe('StoryboardPanel', () => {
   it('shows the title, the summary, the music line and the total duration', () => {
     render(<StoryboardPanel storyboard={storyboardFixture} canGenerate={true} onGenerate={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: 'Liquid email templates' })).toBeInTheDocument()
-    expect(screen.getByText('A merchant writes a template and sends the first email.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Email templates' })).toBeInTheDocument()
+    expect(screen.getByText('A customer writes a template and sends the first email.')).toBeInTheDocument()
     expect(screen.getByText('Lo-fi house · 112 bpm · Warm')).toBeInTheDocument()
     expect(screen.getByText('0:30')).toBeInTheDocument()
   })

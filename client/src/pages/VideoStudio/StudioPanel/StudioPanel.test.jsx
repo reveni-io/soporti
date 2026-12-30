@@ -23,7 +23,7 @@ describe('StudioPanel', () => {
       />
     )
 
-    expect(screen.getByRole('heading', { name: 'Liquid email templates' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Email templates' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate video' })).toBeEnabled()
   })
 

@@ -3,10 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import NewVideoModal from './NewVideoModal.jsx'
 
-const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Refunds', stage: 'drafting' }
+const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
-  { fullName: 'reveni/app', description: 'Merchant dashboard', language: 'TypeScript' },
-  { fullName: 'reveni/api', description: 'Backend', language: 'Python' },
+  { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
+  { fullName: 'acme/api', description: 'Backend', language: 'Python' },
 ]
 
 function respond(body, status = 200) {
@@ -52,7 +52,7 @@ describe('NewVideoModal', () => {
     render(<NewVideoModal token="tok" onLogout={vi.fn()} onClose={vi.fn()} onCreated={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: 'Create video' }))
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
 
     expect(screen.queryByText('Describe what the video should tell.')).toBeNull()
     expect(screen.getByText('Pick at least one repo.')).toBeInTheDocument()
@@ -64,10 +64,10 @@ describe('NewVideoModal', () => {
     const user = userEvent.setup()
     render(<NewVideoModal token="tok" onLogout={vi.fn()} onClose={vi.fn()} onCreated={onCreated} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), '  How refunds work  ')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/api/ }))
-    await user.click(screen.getByRole('checkbox', { name: /reveni\/app/ }))
-    await user.type(screen.getByRole('textbox', { name: 'Folder (optional)' }), 'apps/refunds')
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), '  How sharing works  ')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/api/ }))
+    await user.click(screen.getByRole('checkbox', { name: /acme\/shop/ }))
+    await user.type(screen.getByRole('textbox', { name: 'Folder (optional)' }), 'apps/reports')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Audience' }), 'sales')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es')
     await user.click(screen.getByRole('radio', { name: '9:16' }))
@@ -80,9 +80,9 @@ describe('NewVideoModal', () => {
     expect(createCall()).toHaveLength(1)
     expect(JSON.parse(createCall()[0][1].body)).toEqual({
       brief: {
-        idea: 'How refunds work',
-        repos: ['reveni/api', 'reveni/app'],
-        path: 'apps/refunds',
+        idea: 'How sharing works',
+        repos: ['acme/api', 'acme/shop'],
+        path: 'apps/reports',
         audience: 'sales',
         language: 'es',
         format: '9:16',
@@ -102,16 +102,16 @@ describe('NewVideoModal', () => {
     expect(screen.getByRole('radio', { name: 'Relaxed' })).toBeChecked()
     expect(screen.getByText(/on-screen text stays long enough to read/)).toBeInTheDocument()
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/app/ }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
     await user.click(screen.getByRole('button', { name: 'Create video' }))
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
     expect(JSON.parse(createCall()[0][1].body).brief).toEqual({
-      idea: 'Refunds',
-      repos: ['reveni/app'],
+      idea: 'Reports',
+      repos: ['acme/shop'],
       path: null,
-      audience: 'merchants',
+      audience: 'customers',
       language: 'en',
       format: '16:9',
       durationSeconds: 30,
@@ -126,8 +126,8 @@ describe('NewVideoModal', () => {
     const user = userEvent.setup()
     render(<NewVideoModal token="tok" onLogout={vi.fn()} onClose={vi.fn()} onCreated={onCreated} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/app/ }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
     await user.click(screen.getByRole('radio', { name: '~10 s' }))
     await user.click(screen.getByRole('button', { name: 'Create video' }))
 
@@ -138,14 +138,14 @@ describe('NewVideoModal', () => {
 
   it('uploads attachments and sends documents as text and images by id', async () => {
     mockApi({
-      'POST /api/attachments': respond({ attachment: { name: 'spec.pdf', text: 'Refund rules', truncated: false } }),
+      'POST /api/attachments': respond({ attachment: { name: 'spec.pdf', text: 'Sharing rules', truncated: false } }),
     })
     const onCreated = vi.fn()
     const user = userEvent.setup()
     render(<NewVideoModal token="tok" onLogout={vi.fn()} onClose={vi.fn()} onCreated={onCreated} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/app/ }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
     await user.upload(
       screen.getByLabelText('Attach files'),
       new File(['%PDF'], 'spec.pdf', { type: 'application/pdf' })
@@ -163,7 +163,7 @@ describe('NewVideoModal', () => {
     expect(upload[0]).toBe('/api/attachments?name=logo.png')
     expect(upload[1].headers['Content-Type']).toBe('image/png')
     expect(JSON.parse(createCall()[0][1].body).brief.attachments).toEqual([
-      { name: 'spec.pdf', text: 'Refund rules' },
+      { name: 'spec.pdf', text: 'Sharing rules' },
       { name: 'logo.png', imageId: 'img-1' },
     ])
   })
@@ -180,16 +180,16 @@ describe('NewVideoModal', () => {
   })
 
   it('shows the error the server returns', async () => {
-    mockApi({ 'POST /api/videos': respond({ error: 'The repo reveni/app is not available.' }, 400) })
+    mockApi({ 'POST /api/videos': respond({ error: 'The repo acme/shop is not available.' }, 400) })
     const onCreated = vi.fn()
     const user = userEvent.setup()
     render(<NewVideoModal token="tok" onLogout={vi.fn()} onClose={vi.fn()} onCreated={onCreated} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/app/ }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
     await user.click(screen.getByRole('button', { name: 'Create video' }))
 
-    expect(await screen.findByText('The repo reveni/app is not available.')).toBeInTheDocument()
+    expect(await screen.findByText('The repo acme/shop is not available.')).toBeInTheDocument()
     expect(onCreated).not.toHaveBeenCalled()
   })
 
@@ -199,8 +199,8 @@ describe('NewVideoModal', () => {
     const user = userEvent.setup()
     render(<NewVideoModal token="tok" onLogout={onLogout} onClose={vi.fn()} onCreated={vi.fn()} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Refunds')
-    await user.click(await screen.findByRole('checkbox', { name: /reveni\/app/ }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
     await user.click(screen.getByRole('button', { name: 'Create video' }))
 
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
