@@ -1,15 +1,13 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import {
+  BRANCH_CODE_NOTE,
   FORMAT_DESCRIPTIONS,
   LANGUAGE_NAMES,
-  renderBriefChangeLines,
   renderDocuments,
   renderImages,
 } from './storyboard-prompt.js'
-import { listBriefChanges } from './brief-changes.js'
-import { renderMessageAttachments } from './message-attachments.js'
-import { describeSources, groupPathsByRepo } from './sources.js'
+import { groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
@@ -180,7 +178,7 @@ function describePullRequest(source, isBranchRead) {
 
   const { repo, number } = source
   const reading = isBranchRead
-    ? `The tools read ${repo} at its branch, so the screens show what it changes, even when it is not merged yet.`
+    ? `The tools read ${repo} at its branch, so the screens show what it changes, even when it is not merged yet. ${BRANCH_CODE_NOTE}`
     : `Its branch could not be read: ${repo} is read as it is on its default branch.`
 
   return `\n- Pull request: #${number} of ${repo}. ${reading}`

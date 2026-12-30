@@ -257,6 +257,7 @@ describe('composeVideo', () => {
   describe('from a pull request', () => {
     function pullRequestJob() {
       const base = job()
+
       return job({
         video: {
           ...base.video,

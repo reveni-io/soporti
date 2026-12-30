@@ -83,6 +83,7 @@ describe('parseBrief', () => {
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
     const message = 'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
+
     getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))
 
     const hidden = await parseBrief(validBrief({ idea: 'https://github.com/acme/secret/pull/1' }), 7)

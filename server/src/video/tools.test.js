@@ -433,6 +433,7 @@ describe('asset tools', () => {
     const result = await invokeJson('copy_repo_asset', { repo: 'acme/web', path: 'public/logo.svg', name: 'logo.svg' })
 
     expect(result).toMatchObject({ name: 'logo.svg' })
+    expect(readBinaryFileAt).toHaveBeenCalledTimes(1)
     expect(readBinaryFileAt).toHaveBeenCalledWith(BRANCH_WORKTREE, 'public/logo.svg', {
       maxBytes: 2 * MB,
     })
@@ -751,6 +752,7 @@ describe('check_video source files', () => {
 
     await readFile({ repo: 'acme/web', path: 'views/checkout' })
 
+    expect(hashFilesAt).toHaveBeenCalledTimes(1)
     expect(hashFilesAt).toHaveBeenCalledWith(BRANCH_WORKTREE, ['views/checkout'])
     expect(hashFiles).not.toHaveBeenCalled()
     expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: VIEW_SHA })

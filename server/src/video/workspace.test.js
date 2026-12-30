@@ -34,6 +34,7 @@ describe('withBriefWorkspace', () => {
 
   it('reads the repo of the pull request at its branch and releases the copy at the end', async () => {
     const release = vi.fn()
+
     pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
 
     const paths = await withBriefWorkspace(BRIEF, async ({ workspaceFor }) => {
