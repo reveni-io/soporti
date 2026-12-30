@@ -5,6 +5,7 @@ import {
   describeRunning,
   describeStep,
   describeTime,
+  findAgentOfStep,
   markRun,
   formatValues,
   runStatus,
@@ -50,6 +51,17 @@ describe('formatValues', () => {
     const body = '2026-12-30T10:19:38Z ERROR payment failed'
 
     expect(formatValues({ body })).toBe(`body: ${body}`)
+  })
+})
+
+describe('findAgentOfStep', () => {
+  it('finds the agent that took a step, and nothing for a step of another block', () => {
+    const agent = { id: 'b', type: 'agent', values: { sources: ['zendesk'] } }
+    const blocks = [agent, { id: 'c', type: 'condition', values: {} }]
+
+    expect(findAgentOfStep({ blockId: 'b' }, blocks)).toEqual(agent)
+    expect(findAgentOfStep({ blockId: 'c' }, blocks)).toBeNull()
+    expect(findAgentOfStep({ blockId: 'gone' }, blocks)).toBeNull()
   })
 })
 

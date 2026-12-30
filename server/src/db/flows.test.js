@@ -67,6 +67,7 @@ describe('listFlows', () => {
       sql: '"flows"."user_id" = $1',
       params: [7],
     })
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -80,6 +81,7 @@ describe('getFlow', () => {
       params: [3, 7],
     })
     expect(await getFlow(3, 8)).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
   })
 })
 
@@ -88,6 +90,7 @@ describe('createFlow', () => {
     queue = [[ROW]]
 
     expect(await createFlow(7, { name: ROW.name, graph: GRAPH })).toEqual(ROW)
+    expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual({ userId: 7, name: ROW.name, graph: GRAPH })
   })
 })
@@ -97,6 +100,7 @@ describe('updateFlow', () => {
     queue = [[ROW]]
 
     expect(await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true })).toEqual(ROW)
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
@@ -109,6 +113,7 @@ describe('updateFlow', () => {
 
     await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: false })
 
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, enabled: false, updatedAt: expect.any(Date) })
   })
 })
@@ -118,6 +123,7 @@ describe('setFlowEnabled', () => {
     queue = [[{ ...ROW, enabled: true }]]
 
     expect(await setFlowEnabled(3, 7, true)).toEqual({ ...ROW, enabled: true })
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({
       enabled: true,
       triggerCheckedAt: expect.any(Date),
@@ -140,6 +146,7 @@ describe('deleteFlow', () => {
       params: [3, 7],
     })
     expect(await deleteFlow(3, 8)).toBe(false)
+    expect(calls.map(call => call.op)).toEqual(['delete', 'delete'])
   })
 })
 
@@ -158,6 +165,7 @@ describe('setFlowCheckedAt', () => {
 
     await setFlowCheckedAt(3, checkedAt)
 
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
   })
 })

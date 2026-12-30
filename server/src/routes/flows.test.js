@@ -314,6 +314,7 @@ describe('flows routes', () => {
 
   describe('GET /:id/runs', () => {
     it('returns the runs of the flow and its graph as it is now', async () => {
+      getFlow.mockResolvedValue(FLOW)
       listFlowRuns.mockResolvedValue({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
 
       const res = await request(app).get('/3/runs')
@@ -322,9 +323,22 @@ describe('flows routes', () => {
       expect(res.body).toEqual({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
       expect(listFlowRuns).toHaveBeenCalledTimes(1)
       expect(listFlowRuns).toHaveBeenCalledWith(3, 1)
+      expect(getFlow).toHaveBeenCalledTimes(1)
+      expect(getFlow).toHaveBeenCalledWith(3, 1)
+    })
+
+    it('returns 404 for a flow that is missing or not yours, without reading runs', async () => {
+      getFlow.mockResolvedValue(null)
+
+      const res = await request(app).get('/3/runs')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Flow not found.' })
+      expect(listFlowRuns).not.toHaveBeenCalled()
     })
 
     it('returns 500 when the DB fails', async () => {
+      getFlow.mockResolvedValue(FLOW)
       listFlowRuns.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).get('/3/runs')
@@ -660,6 +674,7 @@ describe('flows routes', () => {
 
   describe('DELETE /:id/tests', () => {
     it('stops the tests still running or waiting for an answer and clears their saved state', async () => {
+      getFlow.mockResolvedValue(FLOW)
       stopLiveFlowTests.mockResolvedValue([11])
 
       const res = await request(app).delete('/3/tests')
@@ -671,7 +686,20 @@ describe('flows routes', () => {
       expect(forgetFlowRuns).toHaveBeenCalledWith([11])
     })
 
+    it('returns 404 for a flow that is missing or not yours, and stops nothing', async () => {
+      getFlow.mockResolvedValue(null)
+
+      const res = await request(app).delete('/3/tests')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Flow not found.' })
+      expect(getFlow).toHaveBeenCalledTimes(1)
+      expect(getFlow).toHaveBeenCalledWith(3, 1)
+      expect(stopLiveFlowTests).not.toHaveBeenCalled()
+    })
+
     it('returns 500 when the DB fails', async () => {
+      getFlow.mockResolvedValue(FLOW)
       stopLiveFlowTests.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).delete('/3/tests')

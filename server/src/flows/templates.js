@@ -5,6 +5,7 @@ import { getConfigValue, setConfigValue } from '../db/app-config.js'
 const TEMPLATES_KEY = 'flow_templates'
 const PERSONAL_VALUES = {
   zendesk_tickets: { view: null },
+  schedule: { timezone: '' },
   bot: { bot: null },
   guard: { guard: null },
   shortcut_story: { team: null },

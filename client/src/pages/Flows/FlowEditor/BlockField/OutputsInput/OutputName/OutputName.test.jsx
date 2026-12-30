@@ -8,6 +8,7 @@ describe('OutputName', () => {
     const onRename = vi.fn()
 
     render(<OutputName name="summary" isTaken={() => false} onRename={onRename} onRemove={vi.fn()} />)
+
     await userEvent.clear(screen.getByRole('textbox', { name: 'Field name' }))
     await userEvent.paste('Next Step')
 
@@ -19,6 +20,7 @@ describe('OutputName', () => {
     const onRename = vi.fn()
 
     render(<OutputName name="b" isTaken={candidate => candidate === 'a'} onRename={onRename} onRemove={vi.fn()} />)
+
     await userEvent.clear(screen.getByRole('textbox', { name: 'Field name' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Field name' }), 'a')
 
@@ -31,6 +33,7 @@ describe('OutputName', () => {
     const onRemove = vi.fn()
 
     render(<OutputName name="summary" isTaken={() => false} onRename={vi.fn()} onRemove={onRemove} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Remove summary' }))
 
     expect(onRemove).toHaveBeenCalledTimes(1)

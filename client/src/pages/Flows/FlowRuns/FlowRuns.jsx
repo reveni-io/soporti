@@ -13,6 +13,7 @@ import {
   describeRunning,
   describeStep,
   describeTime,
+  findAgentOfStep,
   formatValues,
   markRun,
   runStatus,
@@ -20,6 +21,7 @@ import {
 } from '../run-summary.js'
 import './FlowRuns.css'
 
+const STEP_DETAIL_LABEL = 'What the block got and gave'
 const MISSING_RUN =
   'The run that link opens is not in this list: tests and older runs are left out. This is the newest one.'
 
@@ -154,18 +156,17 @@ function StepButton({ title, told, time, isPicked, onPick }) {
 }
 
 function StepDetail({ step, blocks, describeSources }) {
-  if (!step) return <div className="flow-runs__values flow-runs__values--empty" />
+  if (!step) return <aside className="flow-runs__values flow-runs__values--empty" aria-label={STEP_DETAIL_LABEL} />
 
-  const block = blocks.find(other => other.id === step.blockId)
-  const isAgent = block?.type === 'agent'
+  const agent = findAgentOfStep(step, blocks)
 
   return (
-    <aside className="flow-runs__values" aria-label="What the block got and gave">
+    <aside className="flow-runs__values" aria-label={STEP_DETAIL_LABEL}>
       <h2 className="flow-runs__title">{describeStep(step, blocks).title}</h2>
       {step.got && <p className="flow-runs__label">Got</p>}
       {step.got && <pre className="flow-values">{step.got}</pre>}
-      {isAgent && <p className="flow-runs__label">Looked at</p>}
-      {isAgent && <p>{describeSources(block.values?.sources ?? [])}</p>}
+      {agent && <p className="flow-runs__label">Looked at</p>}
+      {agent && <p>{describeSources(agent.values?.sources ?? [])}</p>}
       <p className="flow-runs__label">{step.error ? 'Error' : 'Gave'}</p>
       <pre className="flow-values">{step.error ?? formatValues(step.values)}</pre>
     </aside>

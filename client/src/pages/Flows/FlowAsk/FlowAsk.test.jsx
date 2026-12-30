@@ -9,32 +9,6 @@ const SPACES_RE = /\s+/g
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 const CREATED = '2026-12-18T17:20:00.000Z'
 const EXPIRES = '2026-12-19T17:20:00.000Z'
-const APPROVAL = {
-  id: 5,
-  runId: 11,
-  kind: 'approval',
-  title: 'Send this reply?',
-  text: 'We will confirm the deletion within 30 days.',
-  isEditable: true,
-  answer: null,
-  flowName: 'Legal reply, checked',
-  createdAt: CREATED,
-  expiresAt: EXPIRES,
-  flowId: null,
-  wrote: null,
-  next: [],
-  canDraftAgain: false,
-}
-const QUESTION = {
-  ...APPROVAL,
-  id: 6,
-  kind: 'question',
-  title: 'Ask the team',
-  text: 'Do we refund without the box?',
-  isEditable: false,
-  expiresAt: null,
-}
-
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -58,7 +32,23 @@ beforeEach(() => {
 
 describe('FlowAsk', () => {
   it('says yes to what goes on, with the changes made to it', async () => {
-    mockApi(APPROVAL, body => respond({ ask: { ...APPROVAL, answer: { port: body.answer, text: body.text } } }))
+    const ask = {
+      id: 5,
+      runId: 11,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will confirm the deletion within 30 days.',
+      isEditable: true,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: EXPIRES,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+    }
+    mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer, text: body.text } } }))
 
     render(
       <MemoryRouter>
@@ -77,12 +67,29 @@ describe('FlowAsk', () => {
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(postedBodies()).toEqual([{ answer: 'yes', text: 'Done within 30 days.' }])
     expect(global.fetch.mock.calls.at(-1)[0]).toMatch(ANSWER_URL_RE)
+    expect(global.fetch.mock.calls.at(-1)[1].headers.Authorization).toBe('Bearer tok')
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
     expect(screen.getByRole('status')).toHaveTextContent('Done within 30 days.')
   })
 
   it('answers a question once something is written', async () => {
-    mockApi(QUESTION, body => respond({ ask: { ...QUESTION, answer: body } }))
+    const ask = {
+      id: 6,
+      runId: 11,
+      kind: 'question',
+      title: 'Ask the team',
+      text: 'Do we refund without the box?',
+      isEditable: false,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: null,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+    }
+    mockApi(ask, body => respond({ ask: { ...ask, answer: body } }))
 
     render(
       <MemoryRouter>
@@ -103,7 +110,22 @@ describe('FlowAsk', () => {
   })
 
   it('sends a draft back with a note, and shows what the customer wrote and the run', async () => {
-    const ask = { ...APPROVAL, flowId: 3, wrote: { who: 'Marta', text: 'Delete my data.' }, canDraftAgain: true }
+    const ask = {
+      id: 5,
+      runId: 11,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will confirm the deletion within 30 days.',
+      isEditable: true,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: EXPIRES,
+      flowId: 3,
+      wrote: { who: 'Marta', text: 'Delete my data.' },
+      next: [],
+      canDraftAgain: true,
+    }
     mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer, note: body.note } } }))
 
     render(
@@ -132,9 +154,20 @@ describe('FlowAsk', () => {
 
   it('stops the run from a question and says what comes after an answer', async () => {
     const ask = {
-      ...QUESTION,
+      id: 6,
+      runId: 11,
+      kind: 'question',
+      title: 'Ask the team',
+      text: 'Do we refund without the box?',
+      isEditable: false,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: null,
+      flowId: null,
       wrote: { who: '', text: 'Where is my parcel?' },
       next: ['Leave the reply', 'Tell the team'],
+      canDraftAgain: false,
     }
     mockApi(ask, body => respond({ ask: { ...ask, answer: { stop: body.stop } } }))
 
@@ -159,7 +192,23 @@ describe('FlowAsk', () => {
   })
 
   it('says when nobody answered in time', async () => {
-    mockApi({ ...QUESTION, answer: { late: true } })
+    const ask = {
+      id: 6,
+      runId: 11,
+      kind: 'question',
+      title: 'Ask the team',
+      text: 'Do we refund without the box?',
+      isEditable: false,
+      answer: { late: true },
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: null,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+    }
+    mockApi(ask)
 
     render(
       <MemoryRouter>
@@ -176,7 +225,23 @@ describe('FlowAsk', () => {
   })
 
   it('says when the run ended before anyone answered', async () => {
-    mockApi({ ...QUESTION, answer: { closed: true } })
+    const ask = {
+      id: 6,
+      runId: 11,
+      kind: 'question',
+      title: 'Ask the team',
+      text: 'Do we refund without the box?',
+      isEditable: false,
+      answer: { closed: true },
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: null,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+    }
+    mockApi(ask)
 
     render(
       <MemoryRouter>
@@ -203,7 +268,24 @@ describe('FlowAsk', () => {
 
   it('says what the guard decided, on which try and what it warned about', async () => {
     const passed = { name: 'Legal', passed: true, tries: 2, warnings: 'Gives the legal basis?: no' }
-    mockApi({ ...APPROVAL, guard: passed }, () => respond({}))
+    const ask = {
+      id: 5,
+      runId: 11,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will confirm the deletion within 30 days.',
+      isEditable: true,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: EXPIRES,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+      guard: passed,
+    }
+    mockApi(ask, () => respond({}))
 
     const { unmount } = render(
       <MemoryRouter>
@@ -217,7 +299,7 @@ describe('FlowAsk', () => {
 
     unmount()
 
-    mockApi({ ...APPROVAL, guard: { ...passed, tries: 1, warnings: '' } }, () => respond({}))
+    mockApi({ ...ask, guard: { ...passed, tries: 1, warnings: '' } }, () => respond({}))
 
     const { unmount: unmountFirst } = render(
       <MemoryRouter>
@@ -229,7 +311,7 @@ describe('FlowAsk', () => {
 
     unmountFirst()
 
-    mockApi({ ...APPROVAL, guard: { ...passed, passed: false } }, () => respond({}))
+    mockApi({ ...ask, guard: { ...passed, passed: false } }, () => respond({}))
 
     render(
       <MemoryRouter>

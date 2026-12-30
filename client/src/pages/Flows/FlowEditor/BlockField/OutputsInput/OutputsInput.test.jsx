@@ -8,6 +8,7 @@ describe('OutputsInput', () => {
     const onChange = vi.fn()
 
     const { rerender } = render(<OutputsInput onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
 
     expect(onChange).toHaveBeenCalledTimes(1)

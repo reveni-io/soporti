@@ -18,7 +18,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     },
     [flowId, runId]
   )
-  const { data, setData, error, reload } = usePolledResource(fetchTest, {
+  const { data, replaceData, error, reload } = usePolledResource(fetchTest, {
     token,
     intervalMs: POLL_MS,
     shouldPoll: isTestLive,
@@ -47,7 +47,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
       await flush()
       const { run } = await testFlow(token, flowId, sample)
 
-      setData({ run, ask: null })
+      replaceData({ run, ask: null })
       setRunId(run.id)
     })
   }
@@ -60,7 +60,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
   }
 
   function markAnswered() {
-    setData(current => ({ run: { ...current.run, status: FLOW_RUN_RUNNING }, ask: null }))
+    replaceData(current => ({ run: { ...current.run, status: FLOW_RUN_RUNNING }, ask: null }))
   }
 
   function forBlock(block) {

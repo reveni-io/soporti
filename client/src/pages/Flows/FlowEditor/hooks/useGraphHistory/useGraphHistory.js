@@ -20,6 +20,10 @@ export function useGraphHistory({ nodes, edges, setNodes, setEdges }) {
     setSnapshots(current => [...current, graph].slice(-MAX_STEPS))
   }
 
+  function endGesture() {
+    lastKey.current = null
+  }
+
   function undo() {
     const previous = snapshots.at(-1)
 
@@ -32,5 +36,5 @@ export function useGraphHistory({ nodes, edges, setNodes, setEdges }) {
     setEdges(previous.lines.map(toEdge))
   }
 
-  return { remember, undo, canUndo: snapshots.length > 0 }
+  return { remember, endGesture, undo, canUndo: snapshots.length > 0 }
 }

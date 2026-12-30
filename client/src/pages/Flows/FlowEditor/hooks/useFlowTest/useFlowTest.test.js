@@ -55,6 +55,31 @@ describe('useFlowTest', () => {
     expect(result.current.test).toEqual({ run: { ...RUN, status: 'running' }, ask: null })
   })
 
+  it('keeps an answer given here when a check sent before it comes back still waiting', async () => {
+    const waiting = { run: { ...RUN, status: 'waiting' }, ask: ASK }
+    let answerCheck = null
+    const polls = [() => respond(waiting), () => new Promise(resolve => (answerCheck = resolve))]
+    mockApi({
+      'POST /api/flows/3/tests': respond({ run: { ...RUN, status: 'waiting' } }),
+      'GET /api/flows/3/tests/11': () => polls.shift()(),
+    })
+    const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
+
+    await act(() => result.current.start(SAMPLE))
+    await waitFor(() => expect(result.current.test.ask).toEqual(ASK))
+    await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
+    act(() => result.current.markAnswered())
+    await act(async () => {
+      answerCheck(respond(waiting))
+    })
+
+    expect(result.current.test).toEqual({ run: { ...RUN, status: 'running' }, ask: null })
+    const checks = global.fetch.mock.calls.filter(([url]) => url.endsWith('/api/flows/3/tests/11'))
+
+    expect(checks).toHaveLength(2)
+    expect(checks[1][1]).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+  })
+
   it('gives each block what the test asks and what it did there', async () => {
     const steps = [{ blockId: 'n', values: { text: 'Thanks, Alex.' } }]
     mockApi({ 'POST /api/flows/3/tests': respond({ run: { ...RUN, status: 'waiting', steps } }) })

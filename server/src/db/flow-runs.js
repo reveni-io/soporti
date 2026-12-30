@@ -202,15 +202,14 @@ export async function claimAnsweredFlowRun(id) {
   return row ?? null
 }
 
-export async function listAnsweredFlowRunIds() {
+export async function listAnsweredFlowRuns() {
   const db = getDb()
-  const rows = await db
-    .select({ id: flowRuns.id })
+
+  return db
+    .select({ id: flowRuns.id, flowId: flowRuns.flowId })
     .from(flowRuns)
     .where(and(eq(flowRuns.status, FLOW_RUN_WAITING), exists(unusedAnswersOf(db, flowRuns.id))))
     .orderBy(flowRuns.id)
-
-  return rows.map(row => row.id)
 }
 
 export async function listWaitingFlowRunIds(flowId, userId) {

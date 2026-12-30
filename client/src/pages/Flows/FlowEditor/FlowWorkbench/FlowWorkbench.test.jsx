@@ -4,53 +4,55 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
-vi.mock('@xyflow/react', async importOriginal => ({
-  ...(await importOriginal()),
-  ReactFlow: function ReactFlow({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) {
-    return (
-      <div>
-        {nodes.map(node => (
+vi.mock('@xyflow/react', async importOriginal => {
+  return {
+    ...(await importOriginal()),
+    ReactFlow: function ReactFlow({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) {
+      return (
+        <div>
+          {nodes.map(node => (
+            <button
+              key={`move-${node.id}`}
+              type="button"
+              onClick={() => {
+                onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
+              }}
+            >
+              Move {node.data.block.title}
+            </button>
+          ))}
+          {edges.map(edge => (
+            <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
+              Delete line {edge.id}
+            </button>
+          ))}
+          {nodes.map(node => (
+            <button
+              key={node.id}
+              type="button"
+              onClick={() => {
+                onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
+              }}
+            >
+              {node.data.block.title}
+            </button>
+          ))}
+          <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
+            Draw a line
+          </button>
           <button
-            key={`move-${node.id}`}
             type="button"
             onClick={() => {
-              onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
+              onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
             }}
           >
-            Move {node.data.block.title}
+            Drop a line
           </button>
-        ))}
-        {edges.map(edge => (
-          <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
-            Delete line {edge.id}
-          </button>
-        ))}
-        {nodes.map(node => (
-          <button
-            key={node.id}
-            type="button"
-            onClick={() => {
-              onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
-            }}
-          >
-            {node.data.block.title}
-          </button>
-        ))}
-        <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
-          Draw a line
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
-          }}
-        >
-          Drop a line
-        </button>
-      </div>
-    )
-  },
-}))
+        </div>
+      )
+    },
+  }
+})
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
@@ -108,6 +110,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
 
     expect(await screen.findByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
@@ -132,6 +135,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
     await userEvent.clear(screen.getByRole('textbox', { name: 'Field name' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Field name' }), '2')
@@ -154,6 +158,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, enabled: true }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
 
     expect(await screen.findByText(/The flow is off: this change left it incomplete/)).toBeInTheDocument()
@@ -172,6 +177,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
     await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
 
@@ -194,6 +200,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
     await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
     await screen.findByRole('switch', { name: 'On' })
@@ -213,6 +220,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={onLogout} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
@@ -233,6 +241,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Draw a line' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
     await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
@@ -268,6 +277,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, graph: { blocks, lines } }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Does it hold?' }))
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
     await userEvent.click(screen.getByRole('button', { name: '5 times' }))
@@ -295,6 +305,7 @@ describe('FlowWorkbench', () => {
         </Routes>
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
@@ -312,6 +323,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }))
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
@@ -337,6 +349,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, graph }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
     await screen.findByText(
       'The test reached the end. Pick a block to see what it gave.',
@@ -388,6 +401,7 @@ describe('FlowWorkbench', () => {
         <FlowWorkbench flow={{ ...FLOW, graph }} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Move Triage' }))
     await userEvent.click(screen.getByRole('button', { name: /^Delete line/ }))
 
@@ -418,6 +432,7 @@ describe('FlowWorkbench', () => {
         />
       </MemoryRouter>
     )
+
     await userEvent.click(await screen.findByRole('button', { name: 'Drop a line' }))
 
     expect(screen.queryByRole('region', { name: 'Starts' })).toBeNull()

@@ -55,7 +55,7 @@ const {
   stopLiveFlowTests,
   markFlowRunContinued,
   clearFlowRunContinued,
-  listAnsweredFlowRunIds,
+  listAnsweredFlowRuns,
 } = await import('./flow-runs.js')
 
 function render(sql) {
@@ -160,14 +160,18 @@ describe('listFlowRuns', () => {
   })
 
   it('gives each run the graph it ran with only when the flow changed since, and whether it went on', async () => {
-    queue = [[ROW]]
+    const ranWith = { blocks: [{ id: 'a' }], lines: [] }
+    const continuedAt = new Date('2026-12-30T10:00:00Z')
+    queue = [[{ ...ROW, graph: ranWith, continuedAt, flowGraph: GRAPH }]]
 
-    await listFlowRuns(3, 7)
+    const { graph, runs } = await listFlowRuns(3, 7)
 
+    expect(graph).toEqual(GRAPH)
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ graph: ranWith, continuedAt })
+    expect(runs[0]).not.toHaveProperty('flowGraph')
+    expect(calls).toHaveLength(1)
     expect(render(calls[0].columns.graph).sql).toBe('nullif("flow_runs"."graph", "flows"."graph")')
-    expect(calls[0].columns.flowGraph.name).toBe('graph')
-    expect(calls[0].columns.flowGraph.table).toBeDefined()
-    expect(calls[0].columns.continuedAt.name).toBe('continued_at')
   })
 })
 
@@ -245,11 +249,19 @@ describe('claimAnsweredFlowRun', () => {
   })
 })
 
-describe('listAnsweredFlowRunIds', () => {
-  it('returns the waiting runs with an answer nobody went on with', async () => {
-    queue = [[{ id: 11 }, { id: 14 }]]
+describe('listAnsweredFlowRuns', () => {
+  it('returns the waiting runs with an answer nobody went on with, and their flows', async () => {
+    queue = [
+      [
+        { id: 11, flowId: 3 },
+        { id: 14, flowId: 4 },
+      ],
+    ]
 
-    expect(await listAnsweredFlowRunIds()).toEqual([11, 14])
+    expect(await listAnsweredFlowRuns()).toEqual([
+      { id: 11, flowId: 3 },
+      { id: 14, flowId: 4 },
+    ])
 
     const [runs, answered] = calls
     expect(render(runs.steps.where).sql).toBe('("flow_runs"."status" = $1 and exists $2)')

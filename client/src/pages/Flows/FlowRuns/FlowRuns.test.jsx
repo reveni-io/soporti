@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowRuns from './FlowRuns.jsx'
@@ -37,6 +37,7 @@ vi.mock('@xyflow/react', async () => {
   }
 })
 
+const RUNS_POLL_MS = 3000
 const FLOW = {
   id: 3,
   name: 'Urgent tickets to Slack',
@@ -87,6 +88,10 @@ function mockApi(routes) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('FlowRuns', () => {
@@ -209,6 +214,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.type(await screen.findByRole('textbox', { name: 'Zendesk ticket' }), '48209')
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
@@ -318,21 +324,34 @@ describe('FlowRuns', () => {
   })
 
   it('keeps the place of what a block gave before any block finished, so the diagram does not shrink when one does', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const started = { ...DONE, status: 'running', steps: [] }
+    const finished = { ...started, steps: DONE.steps.slice(0, 1) }
+    const responses = [respond({ graph: FLOW.graph, runs: [started] })]
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [started] }),
+      'GET /api/flows/3/runs': () => responses.shift() ?? respond({ graph: FLOW.graph, runs: [finished] }),
     })
 
-    const { container } = render(
+    render(
       <MemoryRouter>
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
     expect(await screen.findByText('No block has finished yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('complementary', { name: 'What the block got and gave' })).toBeNull()
-    expect(container.querySelector('.flow-runs__values')).toBeInTheDocument()
+
+    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const diagram = screen.getByRole('region', { name: 'Flow' })
+
+    expect(detail).toBeEmptyDOMElement()
+    expect(within(diagram).getByText('Fits a, b, c')).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(RUNS_POLL_MS))
+
+    expect(await within(detail).findByText('Gave')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toBe(detail)
+    expect(within(diagram).getByText('Fits a, b, c')).toBeInTheDocument()
   })
 
   it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {

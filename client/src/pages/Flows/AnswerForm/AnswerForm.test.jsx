@@ -27,6 +27,7 @@ describe('AnswerForm', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...APPROVAL, answer: { port: 'no' } } }))
 
     render(<AnswerForm ask={APPROVAL} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -42,6 +43,7 @@ describe('AnswerForm', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
     render(<AnswerForm ask={QUESTION} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Yes')
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
 

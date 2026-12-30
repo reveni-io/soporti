@@ -222,6 +222,8 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
 
 router.get('/:id/runs', async (req, res) => {
   try {
+    if (!(await getFlow(req.flowId, req.user.id))) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
     res.json(await listFlowRuns(req.flowId, req.user.id))
   } catch (err) {
     console.error('Failed to list the runs of a flow:', err)
@@ -334,6 +336,8 @@ router.get('/:id/tests/:runId', async (req, res) => {
 
 router.delete('/:id/tests', refuseWhileImpersonating, async (req, res) => {
   try {
+    if (!(await getFlow(req.flowId, req.user.id))) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
     await stopTests(req.flowId, req.user.id)
 
     res.json({ ok: true })

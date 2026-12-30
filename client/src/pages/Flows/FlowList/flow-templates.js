@@ -1,6 +1,7 @@
 import {
   FLOW_GMAIL_SEND,
   FLOW_NO_PORT,
+  FLOW_OPERATOR_IS,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_SPENT_PORT,
@@ -73,7 +74,7 @@ function triageAndTell() {
         title: 'Is it urgent?',
         ref: 'urgent',
         column: 2,
-        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       }),
       place('slack_message', {
         id: 'b4',
@@ -132,7 +133,7 @@ function writeThenAttack() {
         title: 'Do they agree?',
         ref: 'agreed',
         column: 3,
-        values: { field: '@review.verdict', operator: 'is', value: 'agree' },
+        values: { field: '@review.verdict', operator: FLOW_OPERATOR_IS, value: 'agree' },
       }),
       place('zendesk_note', {
         id: 'b5',
@@ -277,7 +278,7 @@ function lookItUp() {
         title: 'Did the docs say?',
         ref: 'said',
         column: 2,
-        values: { field: '@lookup.found', operator: 'is', value: 'yes' },
+        values: { field: '@lookup.found', operator: FLOW_OPERATOR_IS, value: 'yes' },
       }),
       place('zendesk_note', {
         id: 'b4',

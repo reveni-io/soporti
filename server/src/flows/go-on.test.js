@@ -34,6 +34,19 @@ describe('findGoOnStart', () => {
     })
   })
 
+  it('leaves a field no agent or bot wrote as it was, even when an approval showed it whole', () => {
+    const graph = {
+      ...GRAPH,
+      blocks: GRAPH.blocks.map(block => (block.id === 'q' ? { ...block, values: { text: '@ticket.id' } } : block)),
+    }
+    const steps = [STEPS[0], { blockId: 'q', port: 'yes', values: { text: '9' } }, STEPS[3]]
+
+    expect(findGoOnStart(graph, { status: 'failed', steps }).outputs).toEqual({
+      ticket: { id: '7' },
+      yes: { text: '9' },
+    })
+  })
+
   it('also starts the blocks the failure left to run that are still in the flow, wherever its step was saved', () => {
     const steps = [STEPS[0], { blockId: 's', error: 'not_in_channel', pending: ['q', 'gone'] }, STEPS[1]]
 

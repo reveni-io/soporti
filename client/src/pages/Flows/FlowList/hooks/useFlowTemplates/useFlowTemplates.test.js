@@ -4,16 +4,18 @@ import { useFlowTemplates } from './useFlowTemplates.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const TEMPLATES_URL_RE = /\/api\/flows\/templates$/
-const GRAPH = { blocks: [{ id: 'a', type: 'gmail_emails' }], lines: [] }
+const GRAPH = { blocks: [{ id: 'a', type: 'gmail_emails', values: {} }], lines: [] }
 
 describe('useFlowTemplates', () => {
   it('puts the flows an admin shared before the ones that come with Soporti', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
-        templates: [{ id: 'a1', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }],
-      }),
+      json: async () => {
+        return {
+          templates: [{ id: 'a1', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }],
+        }
+      },
     })
 
     const { result } = renderHook(() => useFlowTemplates('tok', vi.fn()))
@@ -32,8 +34,32 @@ describe('useFlowTemplates', () => {
 
     expect(shared).toMatchObject({ key: 'a1', name: 'Legal replies', about: 'Answers legal emails.' })
     expect(shared.uses).toBe('Shared in Soporti')
-    expect(shared.build()).toBe(GRAPH)
+    expect(shared.build()).toEqual(GRAPH)
     expect(builtIn).toEqual(FLOW_TEMPLATES)
+  })
+
+  it('gives a shared schedule the time zone of whoever makes the flow, and keeps one the template set', async () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'schedule', values: { repeats: 'weekdays', at: '09:00', timezone: '' } },
+        { id: 'b', type: 'schedule', values: { repeats: 'weekdays', at: '18:00', timezone: 'America/Lima' } },
+      ],
+      lines: [],
+    }
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ templates: [{ id: 'a1', name: 'Morning', about: 'Every morning.', graph }] }),
+    })
+
+    const { result } = renderHook(() => useFlowTemplates('tok', vi.fn()))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(result.current.templates[0].build().blocks.map(block => block.values.timezone)).toEqual([
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      'America/Lima',
+    ])
   })
 
   it('keeps the ones that come with Soporti when the shared ones cannot load, and logs out when the session is gone', async () => {

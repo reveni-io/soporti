@@ -50,9 +50,9 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function setTries(blockId, max) {
-    const changes = edges.some(edge => edge.source === blockId && edge.data.line.max && edge.data.line.max !== max)
+    const isChanging = edges.some(edge => edge.source === blockId && edge.data.line.max && edge.data.line.max !== max)
 
-    if (!changes) return
+    if (!isChanging) return
 
     history.remember()
     setEdges(current => withTries(current, blockId, max))
@@ -64,12 +64,14 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function changeNodes(changes) {
-    const moved = changes.find(change => change.type === 'position' && change.dragging)
+    const moved = changes.find(change => change.type === 'position')
+    const isDropped = changes.some(change => change.type === 'position' && change.dragging === false)
 
     if (moved) history.remember(`move:${moved.id}`)
     if (changes.some(change => change.type === 'remove')) history.remember()
 
     onNodesChange(changes)
+    if (isDropped) history.endGesture()
   }
 
   function changeEdges(changes) {

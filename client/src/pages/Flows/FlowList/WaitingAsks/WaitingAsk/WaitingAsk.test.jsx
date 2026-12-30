@@ -38,6 +38,7 @@ describe('WaitingAsk', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'We will delete your data.' })
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
   it('sends only the no when the text cannot change, and says when it fails', async () => {

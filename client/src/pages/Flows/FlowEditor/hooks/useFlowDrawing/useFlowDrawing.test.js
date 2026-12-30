@@ -40,6 +40,49 @@ describe('useFlowDrawing', () => {
     expect(result.current.canUndo).toBe(true)
   })
 
+  it('undoes each drag of the same block on its own', () => {
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines: [] }))
+
+    act(() => result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 400, y: 200 }, dragging: true }]))
+    act(() => result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 420, y: 220 }, dragging: true }]))
+    act(() => result.current.changeNodes([{ type: 'position', id: 'b', dragging: false }]))
+    act(() => result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 600, y: 300 }, dragging: true }]))
+    act(() => result.current.changeNodes([{ type: 'position', id: 'b', dragging: false }]))
+
+    expect(result.current.graph.blocks[1]).toMatchObject({ x: 600, y: 300 })
+
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks[1]).toMatchObject({ x: 420, y: 220 })
+
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks).toEqual([START, SLACK])
+    expect(result.current.canUndo).toBe(false)
+  })
+
+  it('undoes each arrow key move of a block on its own', () => {
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines: [] }))
+
+    act(() =>
+      result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 365, y: 200 }, dragging: false }])
+    )
+    act(() =>
+      result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 370, y: 200 }, dragging: false }])
+    )
+
+    expect(result.current.graph.blocks[1]).toMatchObject({ x: 370, y: 200 })
+
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks[1]).toMatchObject({ x: 365, y: 200 })
+
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks).toEqual([START, SLACK])
+    expect(result.current.canUndo).toBe(false)
+  })
+
   it('undoes a block deleted on the canvas, with its lines, in one step', () => {
     const lines = [{ from: 'a', port: 'out', to: 'b', max: null }]
     const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK], lines }))

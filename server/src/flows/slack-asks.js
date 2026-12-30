@@ -28,10 +28,10 @@ const ANSWERED = {
 }
 const NOT_YOURS = 'This is not yours to answer, or it is gone. Open it in Soporti.'
 const ALREADY_ANSWERED = 'This already has an answer.'
-const TOO_LONG = 'This is too long to read in Slack. Read it whole and answer it in Soporti.'
+const NOT_WHOLE = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
 const OPEN_LABELS = {
   whole: 'Read it or change it in Soporti',
-  cut: 'Too long for Slack: read it whole and answer in Soporti',
+  cut: 'Not all of it shows in Slack: read it whole and answer in Soporti',
   question: 'Answer in Soporti',
 }
 const FAILED = 'Could not save your answer. Answer it in Soporti.'
@@ -68,7 +68,7 @@ function roomFor(ask) {
 }
 
 function isShownWhole(ask) {
-  return quote(ask.text).length <= roomFor(ask)
+  return redactSecrets(ask.text) === ask.text && quote(ask.text).length <= roomFor(ask)
 }
 
 function openLabelOf(ask, isWhole) {
@@ -140,7 +140,7 @@ async function answerFromSlack({ ack, action, body, client, respond }) {
     const ask = await findAskOf(client, { askId: Number(action.value), slackUserId: body.user.id })
 
     if (!ask) return tellOnlyYou(respond, NOT_YOURS)
-    if (!ask.answeredAt && !isShownWhole(ask)) return tellOnlyYou(respond, TOO_LONG)
+    if (!ask.answeredAt && !isShownWhole(ask)) return tellOnlyYou(respond, NOT_WHOLE)
 
     await respond({ replace_original: true, text: await saveAnswer(ask, port) })
   } catch (err) {

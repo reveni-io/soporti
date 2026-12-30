@@ -234,10 +234,11 @@ describe('index.js app setup', () => {
       await vi.waitFor(() => expect(startVideoRunner).toHaveBeenCalledTimes(1))
     })
 
-    it('starts the flow poller, which fails the runs a restart interrupted', async () => {
+    it('starts the flow poller when the server boots', async () => {
       const { startFlowPoller } = await import('./flows/poller.js')
 
       await vi.waitFor(() => expect(startFlowPoller).toHaveBeenCalledTimes(1))
+      expect(startFlowPoller).toHaveBeenCalledWith()
     })
 
     it('fails the chart generations a restart interrupted', async () => {

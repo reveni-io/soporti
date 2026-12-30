@@ -52,6 +52,12 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
     }
   }, [])
 
+  const replaceData = useCallback(update => {
+    requestsRef.current += 1
+    appliedRef.current = requestsRef.current
+    setData(update)
+  }, [])
+
   const reload = useCallback(async () => {
     if (!token) return
 
@@ -88,5 +94,5 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
     }
   }, [isPolling, refresh, intervalMs])
 
-  return { data, setData, loading, error, reload }
+  return { data, setData, replaceData, loading, error, reload }
 }

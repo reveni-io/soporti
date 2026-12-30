@@ -13,6 +13,7 @@ describe('ChipGroup', () => {
     const onPick = vi.fn()
 
     render(<ChipGroup label="Wait for" options={OPTIONS} isOn={value => value === 'day'} onPick={onPick} />)
+
     await userEvent.click(screen.getByRole('button', { name: '1 hour' }))
 
     expect(screen.getByRole('group', { name: 'Wait for' })).toBeInTheDocument()

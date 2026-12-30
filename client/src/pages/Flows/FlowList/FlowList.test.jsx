@@ -316,6 +316,7 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={onLogout} />
       </MemoryRouter>
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 
     expect(await screen.findByText('Failed.')).toBeInTheDocument()

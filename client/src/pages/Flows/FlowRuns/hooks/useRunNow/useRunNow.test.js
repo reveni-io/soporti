@@ -27,6 +27,7 @@ describe('useRunNow', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '123' })
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 8 })

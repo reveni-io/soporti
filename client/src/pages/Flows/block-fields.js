@@ -4,6 +4,9 @@ import {
   FLOW_GMAIL_DRAFT,
   FLOW_GMAIL_SEND,
   FLOW_INTEGRATION_PREFIX,
+  FLOW_OPERATOR_CONTAINS,
+  FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_SHORTCUT_BUG,
   FLOW_SHORTCUT_COMMENT,
   FLOW_SHORTCUT_FEATURE,
@@ -44,9 +47,9 @@ const GMAIL_ACTION_OPTIONS = [
   { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
 const OPERATOR_OPTIONS = [
-  { value: 'is', name: 'is' },
-  { value: 'is_not', name: 'is not' },
-  { value: 'contains', name: 'contains' },
+  { value: FLOW_OPERATOR_IS, name: 'is' },
+  { value: FLOW_OPERATOR_IS_NOT, name: 'is not' },
+  { value: FLOW_OPERATOR_CONTAINS, name: 'contains' },
 ]
 const SHORTCUT_OPTIONS = [
   { value: FLOW_SHORTCUT_BUG, name: 'New bug' },

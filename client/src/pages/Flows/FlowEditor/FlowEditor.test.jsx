@@ -3,10 +3,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
-vi.mock('@xyflow/react', async importOriginal => ({
-  ...(await importOriginal()),
-  ReactFlow: () => <div />,
-}))
+vi.mock('@xyflow/react', async importOriginal => {
+  return {
+    ...(await importOriginal()),
+    ReactFlow: () => <div />,
+  }
+})
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }

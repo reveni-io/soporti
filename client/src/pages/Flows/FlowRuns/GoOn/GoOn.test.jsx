@@ -50,6 +50,7 @@ describe('GoOn', () => {
         onStale={vi.fn()}
       />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
 
     expect(await screen.findByText('Only a run that failed at a block can go on from it.')).toBeInTheDocument()
@@ -81,6 +82,7 @@ describe('GoOn', () => {
     const { rerender } = render(
       <GoOn flowId={3} graph={GRAPH} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
     rerender(
       <GoOn flowId={3} graph={GRAPH} run={{ ...FAILED, id: 10 }} token="tok" onLogout={vi.fn()} onStarted={onStarted} />
@@ -110,6 +112,7 @@ describe('GoOn', () => {
         onStale={onStale}
       />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
     rerender(
       <GoOn

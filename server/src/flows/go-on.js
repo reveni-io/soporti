@@ -1,5 +1,5 @@
 import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_NOTES_KEY, FLOW_RUN_FAILED } from '../constants.js'
-import { findDraftingAgent, wholeReferenceOf } from './graph.js'
+import { findDraftingAgent, findEditableField } from './graph.js'
 
 function withNote(outputs, { step, block, graph }) {
   const notes = outputs[FLOW_NOTES_KEY] ?? {}
@@ -19,7 +19,7 @@ function applyStep(outputs, { step, graph }) {
   if (!block || step.error) return outputs
 
   const given = withNote({ ...outputs, [block.ref]: step.values }, { step, block, graph })
-  const edited = block.type === FLOW_APPROVAL_BLOCK ? wholeReferenceOf(block) : null
+  const edited = block.type === FLOW_APPROVAL_BLOCK ? findEditableField(graph, block) : null
 
   if (!edited || !given[edited.ref]) return given
 

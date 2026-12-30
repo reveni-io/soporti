@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useFlowActions } from './useFlowActions.js'
 
+const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW = { id: 3, enabled: false }
 
 function respond(body, status = 200) {
@@ -41,6 +42,8 @@ describe('useFlowActions', () => {
 
     expect(order).toEqual(['flush', 'patch'])
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ enabled: true })
     expect(result.current.enabled).toBe(true)
     expect(result.current.notice).toBeNull()
@@ -92,7 +95,10 @@ describe('useFlowActions', () => {
     await act(() => result.current.remove())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'DELETE' })
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOW_URL_RE), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(result.current.path).toBe('/flows')
     expect(result.current.isDeleting).toBe(false)
   })

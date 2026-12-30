@@ -28,6 +28,7 @@ describe('BlockInspector', () => {
     const onChange = vi.fn()
 
     render(<BlockInspector block={HOLDS} graph={GRAPH} onChange={onChange} />)
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Block name' }), '!')
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
 
@@ -64,6 +65,7 @@ describe('BlockInspector', () => {
     const onRemoveLine = vi.fn()
 
     render(<BlockInspector block={HOLDS} graph={GRAPH} onRemoveLine={onRemoveLine} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Leave the reply' }))
 
     const goesTo = screen.getByRole('region', { name: 'Goes to' })
@@ -78,6 +80,7 @@ describe('BlockInspector', () => {
     const onSetTries = vi.fn()
 
     const { rerender } = render(<BlockInspector block={HOLDS} graph={GRAPH} onSetTries={onSetTries} />)
+
     await userEvent.click(screen.getByRole('button', { name: '3 times' }))
 
     expect(screen.getByRole('button', { name: '2 times' })).toHaveAttribute('aria-pressed', 'true')
@@ -97,6 +100,7 @@ describe('BlockInspector', () => {
     const onRemove = vi.fn()
 
     render(<BlockInspector block={NOTE} graph={GRAPH} onRemove={onRemove} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
 
     expect(screen.getByText('the flow ends here')).toBeInTheDocument()
@@ -109,6 +113,7 @@ describe('BlockInspector', () => {
     const onConnectFrom = vi.fn()
 
     render(<BlockInspector block={HOLDS} graph={GRAPH} onConnectFrom={onConnectFrom} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Connect No to another block' }))
 
     expect(onConnectFrom).toHaveBeenCalledTimes(1)
@@ -128,6 +133,7 @@ describe('BlockInspector', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
     render(<BlockInspector block={NOTE} graph={GRAPH} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
     await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
 

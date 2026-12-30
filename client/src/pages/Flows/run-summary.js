@@ -1,5 +1,6 @@
 import {
   FLOW_AGAIN_PORT,
+  FLOW_AGENT_BLOCK,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
   FLOW_RUN_DONE,
@@ -58,6 +59,12 @@ function showValue(value) {
   if (ISO_TIME_RE.test(value)) return formatWhen(value)
 
   return value
+}
+
+export function findAgentOfStep(step, blocks) {
+  const block = blocks.find(other => other.id === step.blockId)
+
+  return block?.type === FLOW_AGENT_BLOCK ? block : null
 }
 
 export function formatValues(values) {

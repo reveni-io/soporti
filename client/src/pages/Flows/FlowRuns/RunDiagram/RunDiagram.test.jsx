@@ -3,34 +3,36 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RunDiagram from './RunDiagram.jsx'
 
-vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick }) => {
-    return (
-      <div>
-        {edges.map(edge => (
-          <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
-        ))}
-        {nodes.map(node => {
-          const NodeComponent = nodeTypes[node.type]
+vi.mock('@xyflow/react', () => {
+  return {
+    ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick }) => {
+      return (
+        <div>
+          {edges.map(edge => (
+            <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+          ))}
+          {nodes.map(node => {
+            const NodeComponent = nodeTypes[node.type]
 
-          return (
-            <div key={node.id}>
-              <NodeComponent data={node.data} />
-              <button type="button" onClick={event => onNodeClick(event, node)}>
-                Open {node.id}
-              </button>
-            </div>
-          )
-        })}
-      </div>
-    )
-  },
-  Background: () => null,
-  Controls: () => null,
-  Handle: () => null,
-  Position: { Left: 'left', Right: 'right' },
-  useUpdateNodeInternals: () => vi.fn(),
-}))
+            return (
+              <div key={node.id}>
+                <NodeComponent data={node.data} />
+                <button type="button" onClick={event => onNodeClick(event, node)}>
+                  Open {node.id}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )
+    },
+    Background: () => null,
+    Controls: () => null,
+    Handle: () => null,
+    Position: { Left: 'left', Right: 'right' },
+    useUpdateNodeInternals: () => vi.fn(),
+  }
+})
 
 const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
 const SLACK = { id: 's', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 280, y: 0, values: {} }
@@ -54,6 +56,7 @@ describe('RunDiagram', () => {
         onPickBlock={onPickBlock}
       />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Open s' }))
 
     expect(screen.getByRole('region', { name: 'Flow' })).toHaveTextContent('Leave a note')

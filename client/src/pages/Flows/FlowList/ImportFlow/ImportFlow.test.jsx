@@ -15,6 +15,7 @@ describe('ImportFlow', () => {
     const onImport = vi.fn()
 
     render(<ImportFlow onImport={onImport} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
     await paste('{ "name": ')
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
@@ -32,6 +33,7 @@ describe('ImportFlow', () => {
     const onImport = vi.fn()
 
     render(<ImportFlow onImport={onImport} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
     await paste(JSON.stringify({ name: ' Legal replies ', graph: GRAPH }))
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))

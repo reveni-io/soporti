@@ -29,13 +29,15 @@ describe('useSourceNames', () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
-        integrations: [
-          { id: 'notion', name: 'Notion', selectable: true },
-          { id: 'shopify', name: 'Shopify', selectable: true },
-          { id: 'web', name: 'Web', selectable: false },
-        ],
-      }),
+      json: async () => {
+        return {
+          integrations: [
+            { id: 'notion', name: 'Notion', selectable: true },
+            { id: 'shopify', name: 'Shopify', selectable: true },
+            { id: 'web', name: 'Web', selectable: false },
+          ],
+        }
+      },
     })
     const onLogout = vi.fn()
 

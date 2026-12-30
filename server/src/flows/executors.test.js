@@ -394,6 +394,16 @@ describe('createExecutor', () => {
       })
     })
 
+    it('lets nobody edit a whole field that no agent or bot wrote, so a yes leaves it as it was', async () => {
+      interrupt.mockReturnValue({ port: 'yes', text: 'Changed.' })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@ticket.body' }), OUTPUTS)
+
+      expect(interrupt).toHaveBeenCalledTimes(1)
+      expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: TRIGGER.body, isEditable: false })
+      expect(result).toEqual({ values: { text: TRIGGER.body }, port: 'yes', updates: {}, waited: undefined })
+    })
+
     it('keeps the text it showed when a no on a text that could be edited brings none', async () => {
       interrupt.mockReturnValue({ port: 'no' })
 

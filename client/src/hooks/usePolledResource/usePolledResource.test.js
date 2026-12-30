@@ -193,12 +193,39 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(both)
   })
 
+  it('keeps data replaced here over an answer to a request sent before it', async () => {
+    const replaced = { videos: [...RUNNING.videos, { id: 'c', status: 'running' }] }
+    let answerPoll = null
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(RUNNING))
+      .mockImplementationOnce(() => new Promise(resolve => (answerPoll = resolve)))
+
+    const { result } = renderHook(() =>
+      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    )
+    await advance(0)
+    await advance(INTERVAL_MS)
+    act(() => result.current.replaceData(replaced))
+    await act(async () => {
+      answerPoll(respond(RUNNING))
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
+    expect(result.current.data).toEqual(replaced)
+  })
+
   it('does not reload without a token', async () => {
     global.fetch = vi.fn()
 
     const { result } = renderHook(() =>
       usePolledResource(listVideos, { token: null, intervalMs: INTERVAL_MS, shouldPoll: isRunning })
     )
+
     await act(async () => {
       await result.current.reload()
     })

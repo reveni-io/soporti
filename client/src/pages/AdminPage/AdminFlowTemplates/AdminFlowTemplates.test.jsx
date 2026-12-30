@@ -74,6 +74,7 @@ describe('AdminFlowTemplates', () => {
     })
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
     expect(screen.getByText('Stop sharing “Legal replies”?')).toBeInTheDocument()

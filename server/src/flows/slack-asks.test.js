@@ -85,7 +85,28 @@ describe('buildAskMessage', () => {
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text).toContain('x…\n<')
-    expect(blocks[0].text.text).toMatch(/\|Too long for Slack: read it whole and answer in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(/\|Not all of it shows in Slack: read it whole and answer in Soporti>$/)
+  })
+
+  it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
+    const text = `Send the key sk-${'a'.repeat(24)} to the customer?`
+    const [, handler] = captureHandler()
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, text })
+
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text })
+    const { respond } = await click(handler)
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].text.text).not.toContain('sk-aaaa')
+    expect(blocks[0].text.text).toMatch(/\|Not all of it shows in Slack: read it whole and answer in Soporti>$/)
+    expect(answerFlowAsk).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      response_type: 'ephemeral',
+      replace_original: false,
+      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
+    })
   })
 
   it('hides a secret written in the name of the flow or the block', () => {
@@ -184,7 +205,7 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
       replace_original: false,
-      text: 'This is too long to read in Slack. Read it whole and answer it in Soporti.',
+      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
     })
   })
 

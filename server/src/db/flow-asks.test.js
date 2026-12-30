@@ -85,6 +85,7 @@ describe('listUntoldFlowAsks', () => {
     expect(sql).toContain('"flow_asks"."notified_at" is null')
     expect(sql).toContain('"flow_asks"."kind" <> $2')
     expect(params).toEqual([11, 'wait'])
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -94,6 +95,7 @@ describe('markFlowAskTold', () => {
 
     expect(calls[0].steps.set).toEqual({ notifiedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where).params).toEqual([21])
+    expect(calls.map(call => call.op)).toEqual(['update'])
   })
 })
 
@@ -106,6 +108,7 @@ describe('listOpenFlowAsks', () => {
       sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and "flow_runs"."status" = $3 and "flow_runs"."is_test" = $4)',
       params: [9, 'wait', 'waiting', false],
     })
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -128,6 +131,7 @@ describe('getFlowAsk', () => {
       params: [21, 9, 'wait'],
     })
     expect(await getFlowAsk(21, 8)).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
   })
 
   it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
@@ -138,6 +142,7 @@ describe('getFlowAsk', () => {
     expect(new PgDialect().sqlToQuery(calls[0].columns.graph).sql).toBe(
       'coalesce("flow_runs"."graph", "flows"."graph")'
     )
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -148,6 +153,7 @@ describe('answerFlowAsk', () => {
     expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({ ...ASK, answer: { port: 'yes' } })
     expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
     expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
   })
 
   it('takes the answer only while the question has no deadline or it has not passed', async () => {
@@ -158,6 +164,7 @@ describe('answerFlowAsk', () => {
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
     expect(sql).toContain('("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3)')
     expect(params[2]).toBe(calls[0].steps.set.answeredAt.toISOString())
+    expect(calls.map(call => call.op)).toEqual(['update'])
   })
 })
 
@@ -216,6 +223,7 @@ describe('answerLateFlowAsks', () => {
       sql: '("flow_asks"."expires_at" < $1 and "flow_asks"."answered_at" is null)',
       params: [now.toISOString()],
     })
+    expect(calls.map(call => call.op)).toEqual(['update'])
   })
 })
 
@@ -231,6 +239,7 @@ describe('readFlowAnswers', () => {
       params: [11],
     })
     expect(calls.filter(call => call.steps.set)).toEqual([])
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
 
@@ -242,5 +251,6 @@ describe('markFlowAnswersUsed', () => {
     expect(calls[0].steps.set).toEqual({ resumedAt: expect.any(Date) })
     expect(sql).toContain('"flow_asks"."interrupt_id" in ($2, $3)')
     expect(params).toEqual([11, 'i1', 'i2'])
+    expect(calls.map(call => call.op)).toEqual(['update'])
   })
 })

@@ -9,6 +9,7 @@ describe('BlockPalette', () => {
     const onClose = vi.fn()
 
     render(<BlockPalette hasStart={false} onAdd={onAdd} onClose={onClose} />)
+
     await userEvent.click(screen.getByRole('button', { name: /Ask for a yes/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 

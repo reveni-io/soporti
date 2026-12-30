@@ -1,4 +1,4 @@
-import { FLOW_LIVE_RUN_STATUSES, FLOW_RUN_DONE } from '../../../constants.js'
+import { FLOW_LIVE_RUN_STATUSES, FLOW_RUN_DONE, FLOW_WAIT_BLOCK } from '../../../constants.js'
 import { formatValues, markRun, runStatus } from '../run-summary.js'
 import { WAIT_TIMES } from '../block-fields.js'
 
@@ -27,7 +27,7 @@ function waitTimeName(value) {
 export function describeTestStep(step, block) {
   if (step.error) return `Failed: ${step.error}`
   if (SENDER_TYPES.has(block.type)) return `Not sent, this is a test.\n\n${step.values.text}`
-  if (block.type === 'wait') return `A test doesn’t wait. For real: ${waitTimeName(block.values.time)}.`
+  if (block.type === FLOW_WAIT_BLOCK) return `A test doesn’t wait. For real: ${waitTimeName(block.values.time)}.`
 
   return formatValues(step.values)
 }

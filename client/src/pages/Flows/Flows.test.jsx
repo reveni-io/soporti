@@ -38,8 +38,17 @@ describe('Flows', () => {
   })
 
   it('shows the runs of the flow it is given', async () => {
+    const run = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
     global.fetch = vi.fn().mockImplementation(url => {
-      if (url.endsWith('/api/flows/3/runs')) return Promise.resolve(respond({ runs: [] }))
+      if (url.endsWith('/api/flows/3/runs'))
+        return Promise.resolve(respond({ graph: { blocks: [], lines: [] }, runs: [run] }))
       return Promise.resolve(respond({ flow: { id: 3, name: 'Triage', graph: { blocks: [], lines: [] } } }))
     })
 
@@ -49,7 +58,8 @@ describe('Flows', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
   })
 
   it('shows the question of the link', async () => {

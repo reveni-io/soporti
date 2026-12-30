@@ -30,6 +30,7 @@ describe('BlockField', () => {
         onChange={onChange}
       />
     )
+
     await userEvent.click(screen.getByRole('button', { name: '@triage.summary' }))
     await userEvent.tripleClick(screen.getByRole('textbox', { name: 'Message' }))
     await userEvent.paste('Hi')
@@ -61,6 +62,7 @@ describe('BlockField', () => {
     const onChange = vi.fn()
 
     render(<BlockField field={fieldOf('question', 'who')} values={{}} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('textbox', { name: 'Who answers' }))
     await userEvent.paste('ana@example.com')
 
@@ -72,6 +74,7 @@ describe('BlockField', () => {
     const onChange = vi.fn()
 
     render(<BlockField field={fieldOf('approval', 'wait')} values={{}} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'No limit' }))
 
     expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
@@ -85,6 +88,7 @@ describe('BlockField', () => {
     const field = fieldOf('condition', 'field')
 
     const { rerender } = render(<BlockField field={field} values={{}} data={['@triage.urgency']} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: '@triage.urgency' }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -128,6 +132,7 @@ describe('BlockField', () => {
     const { rerender } = render(
       <BlockField field={field} values={{ repeats: 'monthly', day: 28 }} data={[]} onChange={onChange} />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
     rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
@@ -145,6 +150,7 @@ describe('BlockField', () => {
     const field = fieldOf('schedule', 'repeats')
 
     render(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Every day' }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -155,6 +161,7 @@ describe('BlockField', () => {
     const onChange = vi.fn()
 
     render(<BlockField field={fieldOf('schedule', 'at')} values={{}} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByLabelText('At'))
     await userEvent.paste('09:30')
 
@@ -169,6 +176,7 @@ describe('BlockField', () => {
     const { rerender } = render(
       <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} token="tok" onChange={onChange} />
     )
+
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)

@@ -4,45 +4,48 @@ import userEvent from '@testing-library/user-event'
 import FlowCanvas from './FlowCanvas.jsx'
 import { toEdge, toNode } from '../../flow-graph.js'
 
-vi.mock('@xyflow/react', () => ({
-  ReactFlow: function ReactFlow({ nodes, edges, nodeTypes, isValidConnection, onConnect, onConnectEnd }) {
-    return (
-      <div data-testid="flow">
-        {edges.map(edge => (
-          <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
-        ))}
-        {nodes.map(node => {
-          const NodeComponent = nodeTypes[node.type]
+vi.mock('@xyflow/react', () => {
+  return {
+    ReactFlow: function ReactFlow({ nodes, edges, nodeTypes, isValidConnection, onConnect, onConnectEnd }) {
+      return (
+        <div data-testid="flow">
+          {edges.map(edge => (
+            <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+          ))}
+          {nodes.map(node => {
+            const NodeComponent = nodeTypes[node.type]
 
-          return <NodeComponent key={node.id} data={node.data} selected={node.selected} />
-        })}
-        <button
-          type="button"
-          onClick={() => {
-            const connection = { source: 'b', sourceHandle: 'out', target: 'a' }
-            if (!isValidConnection(connection)) onConnect({ source: 'b', sourceHandle: 'out', target: 'c' })
-          }}
-        >
-          Draw a line
-        </button>
-        <button
-          type="button"
-          onClick={() => onConnectEnd(null, { toNode: { id: 'c' }, fromHandle: { type: 'source' } })}
-        >
-          Drop a line on a block
-        </button>
-        <button type="button" onClick={() => onConnectEnd(null, { toNode: null, fromHandle: { type: 'target' } })}>
-          Drop a line from an entry
-        </button>
-      </div>
-    )
-  },
-  Background: () => null,
-  Controls: () => null,
-  Handle: ({ id, children }) => <span data-testid={`port-${id ?? 'in'}`}>{children}</span>,
-  Position: { Left: 'left', Right: 'right' },
-  useUpdateNodeInternals: () => vi.fn(),
-}))
+            return <NodeComponent key={node.id} data={node.data} selected={node.selected} />
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              const connection = { source: 'b', sourceHandle: 'out', target: 'a' }
+
+              if (!isValidConnection(connection)) onConnect({ source: 'b', sourceHandle: 'out', target: 'c' })
+            }}
+          >
+            Draw a line
+          </button>
+          <button
+            type="button"
+            onClick={() => onConnectEnd(null, { toNode: { id: 'c' }, fromHandle: { type: 'source' } })}
+          >
+            Drop a line on a block
+          </button>
+          <button type="button" onClick={() => onConnectEnd(null, { toNode: null, fromHandle: { type: 'target' } })}>
+            Drop a line from an entry
+          </button>
+        </div>
+      )
+    },
+    Background: () => null,
+    Controls: () => null,
+    Handle: ({ id, children }) => <span data-testid={`port-${id ?? 'in'}`}>{children}</span>,
+    Position: { Left: 'left', Right: 'right' },
+    useUpdateNodeInternals: () => vi.fn(),
+  }
+})
 
 const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
 const CHECK = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 0, y: 0, values: {} }

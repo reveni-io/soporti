@@ -1,6 +1,6 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
-import { listAnsweredFlowRunIds } from '../db/flow-runs.js'
+import { listAnsweredFlowRuns } from '../db/flow-runs.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
 import { LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
@@ -39,8 +39,8 @@ async function countFailure(flow, item) {
   return true
 }
 
-function hasRoom(flow) {
-  return (runningByFlow.get(flow.id) ?? 0) < MAX_RUNNING_PER_FLOW
+function hasRoom(flowId) {
+  return (runningByFlow.get(flowId) ?? 0) < MAX_RUNNING_PER_FLOW
 }
 
 function countRunning(flowId, change) {
@@ -62,9 +62,9 @@ function slotFreed(finished) {
   })
 }
 
-function trackRun(flow, finished) {
-  countRunning(flow.id, 1)
-  slotFreed(finished).then(() => countRunning(flow.id, -1))
+function trackRun(flowId, finished) {
+  countRunning(flowId, 1)
+  slotFreed(finished).then(() => countRunning(flowId, -1))
 }
 
 async function startItem(flow, source, item) {
@@ -75,7 +75,7 @@ async function startItem(flow, source, item) {
 
     const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
 
-    trackRun(flow, finished)
+    trackRun(flow.id, finished)
     itemFailures.delete(failureKey(flow, item))
 
     return true
@@ -87,7 +87,7 @@ async function startItem(flow, source, item) {
 }
 
 async function runItem(flow, source, item) {
-  if (!hasRoom(flow)) return false
+  if (!hasRoom(flow.id)) return false
 
   try {
     return await startItem(flow, source, item)
@@ -125,20 +125,22 @@ async function pollFlowOnce(flow) {
   }
 }
 
-async function continueAnsweredRun(runId) {
-  try {
-    await continueFlowRun(runId)
-  } catch (err) {
-    console.error(`[flows] Failed to go on with answered run ${runId}:`, err.message)
-  }
+function continueAnsweredRun(run) {
+  if (!hasRoom(run.flowId)) return
+
+  const finished = continueFlowRun(run.id).catch(err => {
+    console.error(`[flows] Failed to go on with answered run ${run.id}:`, err.message)
+  })
+
+  trackRun(run.flowId, finished)
 }
 
 async function continueAnsweredRuns() {
   await answerLateFlowAsks(new Date())
 
-  const runIds = await listAnsweredFlowRunIds()
+  const runs = await listAnsweredFlowRuns()
 
-  for (const runId of runIds) await continueAnsweredRun(runId)
+  runs.forEach(continueAnsweredRun)
 }
 
 async function listFlowsToCheck() {

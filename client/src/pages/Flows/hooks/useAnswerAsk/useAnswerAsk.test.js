@@ -15,6 +15,7 @@ describe('useAnswerAsk', () => {
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+
     await act(() => result.current.answer(21, { port: 'yes', text: 'Done within 30 days.' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -30,6 +31,7 @@ describe('useAnswerAsk', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: ASK }))
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
+
     await act(() => result.current.answer(21, { port: 'no', text: 'Done within 30 days.', isEditable: false }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -41,6 +43,7 @@ describe('useAnswerAsk', () => {
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+
     await act(() => result.current.answer(21, { port: 'yes' }))
 
     expect(result.current).toMatchObject({ error: 'This question already has an answer.', isSending: false })
@@ -55,6 +58,7 @@ describe('useAnswerAsk', () => {
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+
     await act(() => result.current.answer(21, { port: 'yes' }))
     await act(() => result.current.answer(21, { port: 'yes' }))
 
@@ -68,6 +72,7 @@ describe('useAnswerAsk', () => {
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout, onAnswered: vi.fn() }))
+
     await act(() => result.current.answer(21, { port: 'yes' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

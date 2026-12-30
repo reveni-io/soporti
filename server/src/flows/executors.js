@@ -17,14 +17,16 @@ import {
   FLOW_START_KIND,
   FLOW_NO_PORT,
   FLOW_NOTES_KEY,
+  FLOW_OPERATOR_CONTAINS,
+  FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_QUESTION_BLOCK,
   FLOW_SHORTCUT_COMMENT,
-  FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
 } from '../constants.js'
 import { findBlock } from './blocks.js'
-import { findDraftingAgent } from './graph.js'
+import { findDraftingAgent, findEditableField } from './graph.js'
 import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
 
@@ -34,9 +36,9 @@ const ZENDESK_WRITES_OFF =
 const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
 
 const COMPARISONS = {
-  is: (actual, expected) => actual === expected,
-  is_not: (actual, expected) => actual !== expected,
-  contains: (actual, expected) => actual.includes(expected),
+  [FLOW_OPERATOR_IS]: (actual, expected) => actual === expected,
+  [FLOW_OPERATOR_IS_NOT]: (actual, expected) => actual !== expected,
+  [FLOW_OPERATOR_CONTAINS]: (actual, expected) => actual.includes(expected),
 }
 
 const OUTSIDE_OPEN = '<outside_text'
@@ -243,14 +245,6 @@ async function findWhoAnswers(block, run) {
   return user.id
 }
 
-function findEditedField(text, run) {
-  const match = FLOW_WHOLE_REFERENCE_RE.exec(text.trim())
-
-  if (!match || !run.refs.includes(match[1])) return null
-
-  return { ref: match[1], field: match[2] }
-}
-
 function cannotSendBack(block) {
   return `No agent can write "${block.title}" again: it left the flow, or more than checks now stand between them.`
 }
@@ -267,7 +261,7 @@ function sendBack(block, run, { text, note }) {
 
 async function askForYes(block, run) {
   const text = run.fill(block.values.text)
-  const edited = findEditedField(block.values.text, run)
+  const edited = findEditableField(run.graph, block)
   const userId = await findWhoAnswers(block, run)
   const answer = interrupt({ blockId: block.id, userId, text, isEditable: Boolean(edited) })
 

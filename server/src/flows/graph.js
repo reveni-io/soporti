@@ -8,10 +8,11 @@ import {
   FLOW_SPENT_PORT,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
+  FLOW_NAME_RE,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
 } from '../constants.js'
-import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
+import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 import { listReferencedRefs, usesReferences } from './references.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
@@ -303,10 +304,17 @@ export function findFlowProblem(graph, { testing = false } = {}) {
   return findUnapprovedSend(graph, start)
 }
 
-export function wholeReferenceOf(block) {
+function wholeReferenceOf(block) {
   const match = FLOW_WHOLE_REFERENCE_RE.exec(block?.values?.text?.trim() ?? '')
 
   return match ? { ref: match[1], field: match[2] } : null
+}
+
+export function findEditableField(graph, block) {
+  const reference = wholeReferenceOf(block)
+  const writer = reference ? graph.blocks.find(candidate => candidate.ref === reference.ref) : null
+
+  return writer && findBlock(writer.type)?.kind === FLOW_THINK_KIND ? reference : null
 }
 
 export function findDraftingAgent(graph, blockId) {

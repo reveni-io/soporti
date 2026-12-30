@@ -30,6 +30,7 @@ describe('RunNow', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '48213' })
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 7, status: 'running' })
@@ -40,6 +41,7 @@ describe('RunNow', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Fill in "At" in "Every Friday".' }, 422))
 
     render(<RunNow flow={SCHEDULED_FLOW} token="tok" onStarted={vi.fn()} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
     expect(screen.queryByRole('textbox', { name: 'Zendesk ticket' })).toBeNull()
@@ -52,6 +54,7 @@ describe('RunNow', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
     render(<RunNow flow={SCHEDULED_FLOW} token="tok" onLogout={onLogout} onStarted={onStarted} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

@@ -29,6 +29,7 @@ describe('SendBack', () => {
     expect(onAnswered).toHaveBeenCalledWith(answered)
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'again', note: 'Shorter.' })
   })
 
@@ -36,6 +37,7 @@ describe('SendBack', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
     render(<SendBack ask={ASK} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.{Enter}')
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()

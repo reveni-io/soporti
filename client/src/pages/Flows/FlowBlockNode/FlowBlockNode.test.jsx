@@ -4,17 +4,19 @@ import FlowBlockNode from './FlowBlockNode.jsx'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
 
-vi.mock('@xyflow/react', () => ({
-  Handle: function Handle({ type, id, children, style }) {
-    return (
-      <span data-testid={`${type}-${id ?? 'in'}`} data-top={style?.top}>
-        {children}
-      </span>
-    )
-  },
-  Position: { Left: 'left', Right: 'right' },
-  useUpdateNodeInternals: () => updateNodeInternals,
-}))
+vi.mock('@xyflow/react', () => {
+  return {
+    Handle: function Handle({ type, id, children, style }) {
+      return (
+        <span data-testid={`${type}-${id ?? 'in'}`} data-top={style?.top}>
+          {children}
+        </span>
+      )
+    },
+    Position: { Left: 'left', Right: 'right' },
+    useUpdateNodeInternals: () => updateNodeInternals,
+  }
+})
 
 describe('FlowBlockNode', () => {
   it('shows the block with a dot for each way out, labelled when there are several', () => {

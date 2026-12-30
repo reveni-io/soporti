@@ -87,6 +87,7 @@ describe('flow templates', () => {
         { id: 'd', type: 'shortcut_story', values: { how: 'file', team: { id: 'uuid', title: 'Ops' }, text: 'x' } },
         { id: 'e', type: 'approval', values: { who: 'lead@example.com', text: 'Send it?' } },
         { id: 'f', type: 'slack_message', values: { channel: 'support', text: 'Done' } },
+        { id: 'g', type: 'schedule', values: { repeats: 'weekdays', at: '09:00', timezone: 'Europe/Madrid' } },
       ],
       lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
     }
@@ -102,6 +103,7 @@ describe('flow templates', () => {
       { how: 'file', team: null, text: 'x' },
       { who: '', text: 'Send it?' },
       { channel: 'support', text: 'Done' },
+      { repeats: 'weekdays', at: '09:00', timezone: '' },
     ])
     expect(added.graph.lines).toEqual(graph.lines)
     expect(listed.graph).toEqual(added.graph)

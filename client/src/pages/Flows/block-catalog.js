@@ -1,16 +1,21 @@
 import {
+  FLOW_AGENT_BLOCK,
   FLOW_ASK_APPROVAL,
   FLOW_DECIDE_KIND,
   FLOW_DO_KIND,
+  FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_PAUSE_KIND,
   FLOW_RUN_PARAM,
+  FLOW_SCHEDULE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
+  FLOW_WAIT_BLOCK,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_DAILY,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
@@ -21,9 +26,9 @@ import { ROUTES } from '../../router/constants.js'
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 const START_DESCRIPTIONS = {
-  zendesk_tickets: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
-  gmail_emails: values => `Gmail, ${values.query || 'no search yet'}`,
-  schedule: values => `${REPEATS[values.repeats] ?? REPEATS[SCHEDULE_HOURLY]} at ${values.at || '--:--'}`,
+  [FLOW_ZENDESK_TICKETS_BLOCK]: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
+  [FLOW_GMAIL_EMAILS_BLOCK]: values => `Gmail, ${values.query || 'no search yet'}`,
+  [FLOW_SCHEDULE_BLOCK]: values => `${REPEATS[values.repeats] ?? REPEATS[SCHEDULE_HOURLY]} at ${values.at || '--:--'}`,
 }
 
 export const BLOCK_KINDS = [
@@ -39,7 +44,7 @@ export const BLOCK_KINDS = [
 ]
 
 export const BLOCK_TYPES = {
-  zendesk_tickets: {
+  [FLOW_ZENDESK_TICKETS_BLOCK]: {
     kind: FLOW_START_KIND,
     name: 'Zendesk tickets',
     hint: 'Runs with each ticket in a view',
@@ -47,7 +52,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'ticket',
   },
-  gmail_emails: {
+  [FLOW_GMAIL_EMAILS_BLOCK]: {
     kind: FLOW_START_KIND,
     name: 'New emails',
     hint: 'Runs with each Gmail email that matches a search',
@@ -56,7 +61,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'email',
   },
-  schedule: {
+  [FLOW_SCHEDULE_BLOCK]: {
     kind: FLOW_START_KIND,
     name: 'Schedule',
     hint: 'At a time, in your time zone',
@@ -64,7 +69,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'run',
   },
-  agent: {
+  [FLOW_AGENT_BLOCK]: {
     kind: FLOW_THINK_KIND,
     name: 'Agent',
     hint: 'Reads your sources and answers with the fields you ask for',
@@ -112,7 +117,7 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'question',
   },
-  wait: {
+  [FLOW_WAIT_BLOCK]: {
     kind: FLOW_PAUSE_KIND,
     name: 'Wait',
     hint: 'Goes on after some time',
@@ -198,7 +203,7 @@ export function flowRunPath(flowId, runId) {
 }
 
 export function startsFromTicket(graph) {
-  return graph.blocks.some(block => block.type === 'zendesk_tickets')
+  return graph.blocks.some(block => block.type === FLOW_ZENDESK_TICKETS_BLOCK)
 }
 
 export function isStartBlock(block) {

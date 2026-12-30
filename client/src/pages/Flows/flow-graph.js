@@ -49,11 +49,9 @@ export function toEdge(line) {
 
 export function toGraph(nodes, edges) {
   return {
-    blocks: nodes.map(node => ({
-      ...node.data.block,
-      x: Math.round(node.position.x),
-      y: Math.round(node.position.y),
-    })),
+    blocks: nodes.map(node => {
+      return { ...node.data.block, x: Math.round(node.position.x), y: Math.round(node.position.y) }
+    }),
     lines: edges.map(edge => edge.data.line),
   }
 }
@@ -167,14 +165,11 @@ export function linesOutOf(block, graph) {
 }
 
 function markNodes(nodes, { lines, marks }) {
-  return nodes.map(node => ({
-    ...node,
-    data: {
-      ...node.data,
-      ports: portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) }),
-      mark: marks?.blocks[node.id] ?? null,
-    },
-  }))
+  return nodes.map(node => {
+    const ports = portsOf(node.data.block, { lines, isSelected: Boolean(node.selected) })
+
+    return { ...node, data: { ...node.data, ports, mark: marks?.blocks[node.id] ?? null } }
+  })
 }
 
 function markEdges(edges, marks) {

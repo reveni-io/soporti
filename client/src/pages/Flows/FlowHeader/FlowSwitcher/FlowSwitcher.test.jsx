@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { FLOW_VIEW_EDITOR, FLOW_VIEW_RUNS } from '../../../../constants.js'
+import { flowRunsPath } from '../../block-catalog.js'
 import FlowSwitcher from './FlowSwitcher.jsx'
 
 const FLOWS_URL_RE = /\/api\/flows$/
@@ -32,7 +33,7 @@ describe('FlowSwitcher', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
 
-    expect(screen.getByRole('link', { name: /Release notes/ })).toHaveAttribute('href', '/flows/4/runs')
+    expect(screen.getByRole('link', { name: /Release notes/ })).toHaveAttribute('href', flowRunsPath(4))
     expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull()
 
     await userEvent.keyboard('{Escape}')

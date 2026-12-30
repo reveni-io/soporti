@@ -26,6 +26,7 @@ describe('PickedInput', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
 
     render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} token="tok" onChange={onChange} />)
+
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'View' }), 'Escalations')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -42,6 +43,7 @@ describe('PickedInput', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))
 
     render(<PickedInput field={fieldOf('guard', 'guard')} token="tok" onChange={onChange} />)
+
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -58,6 +60,7 @@ describe('PickedInput', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
 
     render(<PickedInput field={fieldOf('bot', 'bot')} value={null} token="tok" onChange={onChange} />)
+
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)

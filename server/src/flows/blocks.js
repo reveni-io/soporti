@@ -7,7 +7,11 @@ import {
   FLOW_EACH_MESSAGE_MODE,
   FLOW_GMAIL_SEND,
   FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_NAME_RE,
   FLOW_NO_PORT,
+  FLOW_OPERATOR_CONTAINS,
+  FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_PAUSE_KIND,
@@ -26,8 +30,6 @@ import {
 import { isGuardId } from '../jev/documents.js'
 import { isValidTimezone } from '../schedules/next-run.js'
 
-export const FLOW_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
-
 const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
 const NUMERIC_ID_RE = /^\d{1,20}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,7 +42,7 @@ const ZENDESK_MODES = ['ticket', FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = ['thread', FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = ['draft', FLOW_GMAIL_SEND]
 const SHORTCUT_ACTIONS = ['bug', 'feature', FLOW_SHORTCUT_COMMENT]
-const CONDITION_OPERATORS = ['is', 'is_not', 'contains']
+const CONDITION_OPERATORS = [FLOW_OPERATOR_IS, FLOW_OPERATOR_IS_NOT, FLOW_OPERATOR_CONTAINS]
 
 function parseText(maxLength) {
   return value => {
