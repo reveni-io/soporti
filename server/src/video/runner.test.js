@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), rm: vi.fn() }))
+vi.mock('../config.js', () => ({ default: { video: { sharedSlot: false } } }))
 vi.mock('../db/video-versions.js', () => {
   return {
     claimNextVersion: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('./progress.js', async importOriginal => {
 })
 
 const { readFile, rm } = await import('node:fs/promises')
+const { default: config } = await import('../config.js')
 const versions = await import('../db/video-versions.js')
 const exportsDb = await import('../db/video-exports.js')
 const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js')
@@ -112,6 +114,7 @@ function hangUntilAborted() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  config.video.sharedSlot = false
   reporter = { update: vi.fn(), step: vi.fn(), event: vi.fn(), close: vi.fn().mockResolvedValue(undefined) }
   createProgressReporter.mockReturnValue(reporter)
   versions.requeueInterruptedVersions.mockResolvedValue(0)
@@ -356,7 +359,32 @@ describe('video runner', () => {
     expect(notifyExportOutcome).not.toHaveBeenCalled()
   })
 
-  it('runs one job at a time, compositions before exports, and claims the next when one ends', async () => {
+  it('composes a version while an MP4 exports, one job of each type at a time', async () => {
+    let finishExport
+    let finishComposition
+    renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
+    composeVideo.mockImplementationOnce(() => new Promise(resolve => (finishComposition = resolve)))
+    queueExports(exportJob({ id: 1 }), exportJob({ id: 2 }))
+    queueVersions(job({ id: 3 }), job({ id: 4 }))
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(composeVideo).toHaveBeenCalledTimes(1))
+    wakeVideoRunner()
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    expect(renderVideo).toHaveBeenCalledTimes(1)
+    expect(composeVideo).toHaveBeenCalledTimes(1)
+
+    finishComposition({ summary: 'Composed.', durationMs: 9000 })
+    finishExport(renderResult())
+    await settle(4)
+    expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3, 4])
+    expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
+  })
+
+  it('runs one job at a time, compositions before exports, when the slot is shared', async () => {
+    config.video.sharedSlot = true
     let finishExport
 
     renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
