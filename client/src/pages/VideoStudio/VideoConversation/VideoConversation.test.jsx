@@ -63,6 +63,7 @@ describe('VideoConversation', () => {
       pendingRequest: null,
       versions: [{ version: 2, status, phase, previewReady: false }],
     }
+
     render(<VideoConversation video={video} token="tok" busy={false} onSend={onSend} onRetry={vi.fn()} />)
 
     expect(
@@ -99,6 +100,7 @@ describe('VideoConversation', () => {
       pendingRequest: 'Slower outro',
       versions: [{ version: 2, status: 'failed', phase: null, previewReady: false }],
     }
+
     render(<VideoConversation video={video} token="tok" busy={false} onSend={onSend} onRetry={vi.fn()} />)
 
     expect(
