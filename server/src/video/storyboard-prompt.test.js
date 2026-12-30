@@ -7,10 +7,10 @@ const GONE_ID = '22222222-2222-4222-8222-222222222222'
 function video(overrides = {}) {
   return {
     brief: {
-      idea: 'Refunds in one click',
-      repos: ['reveni/dashboard', 'reveni/api'],
+      idea: 'Share a report in one click',
+      repos: ['acme/shop', 'acme/api'],
       path: null,
-      audience: 'merchants',
+      audience: 'customers',
       language: 'es',
       format: '9:16',
       durationSeconds: 30,
@@ -27,9 +27,10 @@ describe('buildStoryboardPrompt', () => {
   it('describes the brief and asks for a first draft', () => {
     const prompt = buildStoryboardPrompt(video(), new Set())
 
-    expect(prompt).toContain('- Idea: Refunds in one click')
-    expect(prompt).toContain('- Repositories: reveni/dashboard, reveni/api')
+    expect(prompt).toContain('- Idea: Share a report in one click')
+    expect(prompt).toContain('- Repositories: acme/shop, acme/api')
     expect(prompt).toContain('- Folder: none, the whole repositories')
+    expect(prompt).toContain('- Audience: people who use the product')
     expect(prompt).toContain('- Language: Spanish (es)')
     expect(prompt).toContain('- Format: 9:16 (1080×1920, vertical)')
     expect(prompt).toContain('- Duration: 30 seconds')
@@ -41,20 +42,20 @@ describe('buildStoryboardPrompt', () => {
 
   it('inlines the documents and lists the images with their availability', () => {
     const attachments = [
-      { name: 'spec.pdf', text: 'Refund flow spec' },
+      { name: 'spec.pdf', text: 'Sharing flow spec' },
       { name: 'screen.png', imageId: IMAGE_ID },
       { name: 'old.png', imageId: GONE_ID },
     ]
 
     const prompt = buildStoryboardPrompt(video({ brief: { ...video().brief, attachments } }), new Set([IMAGE_ID]))
 
-    expect(prompt).toContain('### spec.pdf\n\nRefund flow spec')
+    expect(prompt).toContain('### spec.pdf\n\nSharing flow spec')
     expect(prompt).toContain('- screen.png (attached below)')
     expect(prompt).toContain('- old.png (no longer available)')
   })
 
   it('includes the current storyboard and the conversation, and asks to revise on a new message', () => {
-    const storyboard = { title: 'Reembolsos', scenes: [] }
+    const storyboard = { title: 'Informes', scenes: [] }
     const messages = [
       { role: 'assistant', content: 'Aquí está.' },
       { role: 'user', content: 'Más corto el inicio' },
@@ -62,14 +63,14 @@ describe('buildStoryboardPrompt', () => {
 
     const prompt = buildStoryboardPrompt(video({ storyboard, messages }), new Set())
 
-    expect(prompt).toContain('"title": "Reembolsos"')
+    expect(prompt).toContain('"title": "Informes"')
     expect(prompt).toContain('**You:** Aquí está.\n\n**User:** Más corto el inicio')
     expect(prompt).toContain("Revise the current storyboard to answer the user's last message.")
   })
 
   it('asks for a draft that takes the messages into account when there is no storyboard yet', () => {
     const prompt = buildStoryboardPrompt(
-      video({ messages: [{ role: 'user', content: 'Focus on Shopify' }] }),
+      video({ messages: [{ role: 'user', content: 'Focus on the editor' }] }),
       new Set()
     )
 
@@ -78,7 +79,7 @@ describe('buildStoryboardPrompt', () => {
 
   it('asks to draft again when the last message is the assistant reply', () => {
     const prompt = buildStoryboardPrompt(
-      video({ storyboard: { title: 'Reembolsos' }, messages: [{ role: 'assistant', content: 'Listo.' }] }),
+      video({ storyboard: { title: 'Informes' }, messages: [{ role: 'assistant', content: 'Listo.' }] }),
       new Set()
     )
 

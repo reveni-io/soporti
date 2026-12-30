@@ -45,12 +45,12 @@ const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
 function video(overrides = {}) {
   return {
     id: VIDEO_ID,
-    title: 'Refunds in one click',
+    title: 'Share a report in one click',
     brief: {
-      idea: 'Refunds in one click',
-      repos: ['reveni/dashboard'],
+      idea: 'Share a report in one click',
+      repos: ['acme/shop'],
       path: null,
-      audience: 'merchants',
+      audience: 'customers',
       language: 'en',
       format: '16:9',
       durationSeconds: 30,
@@ -71,8 +71,8 @@ function agentOutput(scenes, overrides = {}) {
   return {
     reply: '  Here is a first storyboard.  ',
     storyboard: {
-      title: 'Refunds',
-      summary: 'Refund an order in one click.',
+      title: 'Reports',
+      summary: 'Share a report in one click.',
       durationSeconds: 30,
       scenes,
       music: { style: 'lo-fi house', bpm: 112, mood: 'warm' },
@@ -105,14 +105,14 @@ beforeEach(() => {
 
 describe('startStoryboardDraft', () => {
   it('runs the agent with the video model and the brief repos, then saves the storyboard and the reply', async () => {
-    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Refund')]) })
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Share')]) })
 
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
     expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
     expect(resolveModelForAgent).toHaveBeenCalledWith(SELECTION)
-    expect(buildRepoTools).toHaveBeenCalledWith(['reveni/dashboard'])
+    expect(buildRepoTools).toHaveBeenCalledWith(['acme/shop'])
     expect(Agent.mock.calls[0][0]).toMatchObject({
       model: 'the-model',
       tools: ['repo-tools'],
@@ -123,7 +123,7 @@ describe('startStoryboardDraft', () => {
     expect(traceAgentRun.mock.calls[0][0]).toEqual({
       sessionId: VIDEO_ID,
       userId: 7,
-      question: 'Refunds in one click',
+      question: 'Share a report in one click',
       effort: 'max',
     })
     expect(runStreamed).toHaveBeenCalledTimes(1)
@@ -131,8 +131,8 @@ describe('startStoryboardDraft', () => {
     expect(runStreamed.mock.calls[0][2]).toMatchObject({ maxTurns: 80 })
     expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard).toHaveBeenCalledWith(VIDEO_ID, 7, {
-      title: 'Refunds',
-      storyboard: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Refund')]).storyboard,
+      title: 'Reports',
+      storyboard: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Share')]).storyboard,
       reply: 'Here is a first storyboard.',
     })
     expect(failStoryboard).not.toHaveBeenCalled()
@@ -160,7 +160,7 @@ describe('startStoryboardDraft', () => {
   it('sends the images of the brief that are still stored as input images', async () => {
     const attachments = [
       { name: 'screen.png', imageId: IMAGE_ID },
-      { name: 'spec.pdf', text: 'Refund spec' },
+      { name: 'spec.pdf', text: 'Sharing spec' },
     ]
     getVideo.mockResolvedValue(video({ brief: { ...video().brief, attachments } }))
     getAttachmentImages.mockResolvedValue(new Map([[IMAGE_ID, 'data:image/png;base64,aGk=']]))
@@ -172,7 +172,7 @@ describe('startStoryboardDraft', () => {
     expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID], 7)
     const [message] = runStreamed.mock.calls[0][1]
     expect(message.content[0].text).toContain('- screen.png (attached below)')
-    expect(message.content[0].text).toContain('### spec.pdf\n\nRefund spec')
+    expect(message.content[0].text).toContain('### spec.pdf\n\nSharing spec')
     expect(message.content[1]).toEqual({ type: 'input_image', image: 'data:image/png;base64,aGk=' })
   })
 

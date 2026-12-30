@@ -13,7 +13,7 @@ const { notifyUser } = await import('../push/notify.js')
 const { notifyVersionOutcome } = await import('./notify.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
-const JOB = { videoId: VIDEO_ID, version: 2, video: { userId: 7, title: 'Refunds in one click' } }
+const JOB = { videoId: VIDEO_ID, version: 2, video: { userId: 7, title: 'Share a report in one click' } }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -32,7 +32,7 @@ describe('notifyVersionOutcome', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U0123ABCD', email: 'ana@acme.com' },
-      `Your video *Refunds in one click* is ready: version 2, 1:02.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
+      `Your video *Share a report in one click* is ready: version 2, 1:02.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
     )
   })
 
@@ -52,7 +52,7 @@ describe('notifyVersionOutcome', () => {
 
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U0123ABCD', email: 'ana@acme.com' },
-      `Version 2 of your video *Refunds in one click* failed: The page threw on boot.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
+      `Version 2 of your video *Share a report in one click* failed: The page threw on boot.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
     )
   })
 
@@ -94,7 +94,7 @@ describe('notifyVersionOutcome', () => {
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Your video is ready',
-      body: '"Refunds in one click", version 2 (1:02).',
+      body: '"Share a report in one click", version 2 (1:02).',
       url: `/videos/${VIDEO_ID}`,
       tag: `video-${VIDEO_ID}`,
     })
@@ -106,7 +106,7 @@ describe('notifyVersionOutcome', () => {
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'A video version failed',
-      body: 'Version 2 of "Refunds in one click" failed: The page threw on boot.',
+      body: 'Version 2 of "Share a report in one click" failed: The page threw on boot.',
       url: `/videos/${VIDEO_ID}`,
       tag: `video-${VIDEO_ID}`,
     })

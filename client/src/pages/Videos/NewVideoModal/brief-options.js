@@ -1,5 +1,5 @@
 export const AUDIENCE_OPTIONS = [
-  { value: 'merchants', label: 'Merchants' },
+  { value: 'customers', label: 'Customers' },
   { value: 'internal', label: 'Internal team' },
   { value: 'sales', label: 'Sales' },
   { value: 'developers', label: 'Developers' },
@@ -30,7 +30,7 @@ export const DEFAULT_BRIEF = {
   idea: '',
   repos: [],
   path: '',
-  audience: 'merchants',
+  audience: 'customers',
   language: 'en',
   format: '16:9',
   durationSeconds: 30,

@@ -33,7 +33,7 @@ describe('Videos', () => {
         videos: [
           {
             id: VIDEO_ID,
-            title: 'Liquid email templates',
+            title: 'Email templates',
             status: 'running',
             phase: 'rendering',
             progress: 40,
@@ -55,10 +55,10 @@ describe('Videos', () => {
 
     expect(screen.getByRole('heading', { name: 'Videos' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to chat' })).toHaveAttribute('href', '/chat')
-    expect(await screen.findByRole('heading', { name: 'Liquid email templates' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Email templates' })).toBeInTheDocument()
     expect(screen.getByText('9:16 · ~30s')).toBeInTheDocument()
     expect(screen.getByText('Generating · Rendering · 40%')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /liquid email templates/i })).toHaveAttribute('href', `/videos/${VIDEO_ID}`)
+    expect(screen.getByRole('link', { name: /email templates/i })).toHaveAttribute('href', `/videos/${VIDEO_ID}`)
   })
 
   it('shows the empty state when there are no videos', async () => {
@@ -118,8 +118,8 @@ describe('Videos', () => {
     const user = userEvent.setup()
     mockApi({
       'GET /api/videos': respond({ videos: [] }),
-      'GET /api/repos': respond({ repos: [{ fullName: 'reveni/app' }] }),
-      'POST /api/videos': respond({ video: { id: VIDEO_ID, title: 'Refunds', stage: 'drafting' } }, 201),
+      'GET /api/repos': respond({ repos: [{ fullName: 'acme/shop' }] }),
+      'POST /api/videos': respond({ video: { id: VIDEO_ID, title: 'Reports', stage: 'drafting' } }, 201),
     })
 
     render(
@@ -131,8 +131,8 @@ describe('Videos', () => {
       </MemoryRouter>
     )
     await user.click(screen.getByRole('button', { name: 'New video' }))
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'How refunds work')
-    await user.click(await screen.findByRole('checkbox', { name: 'reveni/app' }))
+    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'How sharing works')
+    await user.click(await screen.findByRole('checkbox', { name: 'acme/shop' }))
     await user.click(screen.getByRole('button', { name: 'Create video' }))
 
     expect(await screen.findByText('Studio page')).toBeInTheDocument()

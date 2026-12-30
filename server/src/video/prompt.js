@@ -1,6 +1,12 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
-import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
+import {
+  AUDIENCE_LABELS,
+  FORMAT_DESCRIPTIONS,
+  LANGUAGE_NAMES,
+  renderDocuments,
+  renderImages,
+} from './storyboard-prompt.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
 
@@ -67,7 +73,7 @@ export const VIDEO_INSTRUCTIONS = `You are Soporti's video studio: a motion desi
    - the structure of the screen (header, sidebar, cards, tables, forms, modals), the real labels and button texts, and the copy from the locale files in the brief's language;
    - the design tokens: brand colors, neutrals, status colors, font families and weights, type scale, radii, borders, shadows and spacing (CSS variables, Tailwind or theme config, SCSS variables, design-system packages);
    - the brand assets: the font files (woff2 first) and the logo and icon SVGs. Copy them into the video with \`copy_repo_asset\` and use them through \`@font-face { src: url("assets/<name>") }\`, \`url("assets/<name>")\` and \`R.asset('<name>')\`. When the repo loads a font from a CDN and has no file, fall back to the closest system stack rather than another typeface.
-   Read in batches: every turn costs a full round of thinking, so once you know which files you need, open all of them in the same turn (many tool calls at once) instead of one or two per turn. The whole reading should take a handful of turns, not dozens. Tell the user what you are building on with \`report_progress\` (e.g. "Recreating the returns table from apps/dashboard/src/Returns/Table.jsx").
+   Read in batches: every turn costs a full round of thinking, so once you know which files you need, open all of them in the same turn (many tool calls at once) instead of one or two per turn. The whole reading should take a handful of turns, not dozens. Tell the user what you are building on with \`report_progress\` (e.g. "Recreating the orders table from apps/dashboard/src/Orders/Table.jsx").
 2. **Plan in files, not in your head.** A decision only lasts once it is written in a project file, so write \`data.js\` as soon as you know the screens: every piece of copy and the whole timeline \`T\` (see Project layout). It is the plan of the video. Then write \`project.json\` and the other files one by one, each built on \`data.js\`. Write each file in the turn you work it out, instead of drafting the whole video before your first write: get it on disk, then improve it with \`check_video\` and \`preview_frames\`. Write whole files with \`write_project_file\` and change parts of them with \`edit_project_file\`.
 3. **Check the page** with \`check_video\` and fix every error until it reports none. Fix the warnings too unless you have a reason not to.
 4. **Watch the video.** Call \`preview_frames\` with instants across every scene: its first fully readable moment, its middle, the end of each transition, the impact and the outro. Look at the frames like a demanding art director: is every text readable and inside the frame, does the UI look like the real product, is anything overlapping, cut off, misaligned, empty or off-brand, is there one clear focal point? Fix what is off and look again.
@@ -137,12 +143,6 @@ When the video is done, write a short message for the user in the language of th
 
 ${KIT_REFERENCE_SECTION}`
 
-const AUDIENCE_LABELS = {
-  merchants: 'merchants using the product',
-  internal: 'the company itself',
-  sales: 'the sales team and their prospects',
-  developers: 'developers',
-}
 const SMOOTH_FPS_MAX_SECONDS = 30
 const EXAMPLE_CAPTION_WORDS = 6
 

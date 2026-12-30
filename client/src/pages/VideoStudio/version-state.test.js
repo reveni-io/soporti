@@ -33,7 +33,7 @@ describe('version-state', () => {
   })
 
   it('names the downloaded file after the title and the version', () => {
-    expect(videoFileName('Liquid email templates!', 2)).toBe('liquid-email-templates-v2.mp4')
+    expect(videoFileName('Email templates!', 2)).toBe('email-templates-v2.mp4')
     expect(videoFileName('¿Qué?', 1)).toBe('qu-v1.mp4')
     expect(videoFileName('***', 3)).toBe('video-v3.mp4')
   })

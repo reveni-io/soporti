@@ -1,6 +1,6 @@
 export const storyboardFixture = {
-  title: 'Liquid email templates',
-  summary: 'A merchant writes a template and sends the first email.',
+  title: 'Email templates',
+  summary: 'A customer writes a template and sends the first email.',
   durationSeconds: 30,
   scenes: [
     {
@@ -25,15 +25,15 @@ export const storyboardFixture = {
 
 export const storyboardVideoFixture = {
   id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601',
-  title: 'Liquid email templates',
+  title: 'Email templates',
   status: 'storyboard',
   stage: 'storyboard',
-  brief: { idea: 'Liquid templates', repos: ['reveni/app'], format: '16:9', durationSeconds: 30 },
+  brief: { idea: 'Email templates', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 },
   storyboard: storyboardFixture,
   storyboardError: null,
   parentVideoId: null,
   messages: [
-    { id: 1, role: 'user', content: 'Explain Liquid templates', version: null, createdAt: '2026-10-30T10:00:00Z' },
+    { id: 1, role: 'user', content: 'Explain email templates', version: null, createdAt: '2026-10-30T10:00:00Z' },
     {
       id: 2,
       role: 'assistant',

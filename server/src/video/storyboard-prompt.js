@@ -1,6 +1,6 @@
 import { VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER } from '../constants.js'
 
-export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one merchant. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
+export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
 ## Ground every scene in the real product
 
@@ -21,7 +21,7 @@ You have read-only tools over the repositories of the brief. Use them before you
 - \`title\` names the video and \`summary\` tells in one or two sentences what the viewer takes away. Both in the brief's language.
 - \`durationSeconds\` is the requested duration.
 
-Compose for the brief's format: 16:9 leaves room for a UI next to a headline, 1:1 and 9:16 need one focal element at a time and larger text. Write for the audience: merchants care about what they get and how little effort it takes, sales about outcomes they can pitch, developers about how it works, and internal viewers about what changed and why.
+Compose for the brief's format: 16:9 leaves room for a UI next to a headline, 1:1 and 9:16 need one focal element at a time and larger text. Write for the audience: customers care about what they get and how little effort it takes, sales about outcomes they can pitch, developers about how it works, and internal viewers about what changed and why.
 
 ## Your reply
 
@@ -39,6 +39,13 @@ const PACE_GUIDES = {
 
 export const LANGUAGE_NAMES = { en: 'English', es: 'Spanish' }
 
+export const AUDIENCE_LABELS = {
+  customers: 'people who use the product',
+  internal: 'the company itself',
+  sales: 'the sales team and their prospects',
+  developers: 'developers',
+}
+
 export const FORMAT_DESCRIPTIONS = {
   '16:9': '16:9 (1920×1080, landscape)',
   '1:1': '1:1 (1080×1080, square)',
@@ -53,7 +60,7 @@ function renderBrief(brief) {
 - Idea: ${brief.idea}
 - Repositories: ${brief.repos.join(', ')}
 - Folder: ${brief.path ?? 'none, the whole repositories'}
-- Audience: ${brief.audience}
+- Audience: ${AUDIENCE_LABELS[brief.audience]}
 - Language: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${FORMAT_DESCRIPTIONS[brief.format]}
 - Duration: ${brief.durationSeconds} seconds
