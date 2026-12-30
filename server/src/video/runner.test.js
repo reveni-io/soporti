@@ -403,6 +403,7 @@ describe('video runner', () => {
 
     expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3])
     expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
+    expect(renderVideo).toHaveBeenCalledTimes(2)
     expect(composeVideo.mock.invocationCallOrder[0]).toBeLessThan(renderVideo.mock.invocationCallOrder[1])
   })
 

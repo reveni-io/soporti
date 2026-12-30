@@ -387,8 +387,9 @@ for the model, but its checks and frames open one more Chromium (~450 MB) next
 to the export's workers. Measured with the kit example
 (`server/src/video/__fixtures__/example-project.js`, 7 s at 30 fps, no model or
 network) inside `systemd-run --user --scope -p CPUQuota=100% -p MemoryMax=2G`
-pinned to one core, which stands for a 1 vCPU / 2 GB instance with one render
-worker, twice:
+pinned to one core, twice. That is a cgroup emulation of a 1 vCPU / 2 GB
+instance with one render worker, run on a shared 8-core host, not a measurement
+on a real small instance:
 
 | Run | Export | Check + 12-frame sheet | Peak memory |
 |---|---|---|---|
@@ -396,12 +397,12 @@ worker, twice:
 | Composition tools alone | — | 1.3 s + 7.2 s | 454 MB |
 | Both at once | 154 s | 2.5 s + 22.5 s | 951–966 MB |
 
-Both fit in 2 GB with room to spare, so the side-by-side default holds on the
-smallest instance: the export barely slows down, and while it runs a
+Both fit in 2 GB with room to spare, so side by side is the default on the
+smallest instance too: the export barely slows down, and while it runs a
 composition's checks and frames take about three times longer. The host was
-shared with other work during the runs, so read the times as a ceiling. Set
-`VIDEO_SHARED_SLOT=true` to go back to one job at a time, compositions first,
-on a machine with less memory.
+shared with other work during the runs (load average 7–18), so read the times
+as a ceiling. If a real small instance runs short of memory, set
+`VIDEO_SHARED_SLOT=true` to go back to one job at a time, compositions first.
 
 | Variable | Default | Description |
 |---|---|---|
