@@ -42,7 +42,9 @@ const DEFAULT_SHEET_COLUMNS = 4
 const MAX_NOTE_LENGTH = 200
 const EMBEDDED_PREVIEW_LENGTH = 40
 const DATA_URI_RE = /^data:([^;,]+);base64,(.*)$/s
-const UNREAD_SOURCES_ERROR = "The storyboard's screens are built from files the video agent has not opened yet:"
+const UNREAD_SOURCES_ERROR = "These files of the storyboard's screens were never opened:"
+const OPEN_SOURCES_STEP =
+  'Open every file the first error lists with get_file_contents, all in one turn, and make the screens match them.'
 
 const PATH_PARAM = z.string().describe('Project file path, e.g. "scenes.js" or "ui/table.js".')
 const ASSET_NAME_PARAM = z
@@ -339,8 +341,8 @@ async function inspectVersion(ctx) {
 function withUnreadSources(report, pendingSources) {
   if (pendingSources.size === 0) return report
 
-  const error = `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}. Open them all with get_file_contents in one turn and make the screens match them.`
-  return { ...report, ok: false, errors: [error, ...report.errors] }
+  const error = `${UNREAD_SOURCES_ERROR} ${describeSources(pendingSources.values())}.`
+  return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
 }
 
 export async function runVideoCheck(ctx) {
@@ -355,6 +357,7 @@ function summarizeCheck(report) {
   return json({
     ok: report.ok,
     errors: report.errors,
+    nextStep: report.nextStep,
     warnings: report.warnings,
     meta: report.meta,
     cues: { total: report.cues.length, byType: countCueTypes(report.cues) },

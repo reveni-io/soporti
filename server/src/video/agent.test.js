@@ -58,6 +58,9 @@ const { composeVideo } = await import('./agent.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const CART = { repo: 'acme/web', path: 'screens/cart' }
+const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
+const ROW = { repo: 'acme/web', path: 'screens/row' }
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
@@ -274,10 +277,6 @@ describe('composeVideo', () => {
   })
 
   describe('source files of the storyboard', () => {
-    const CART = { repo: 'acme/web', path: 'screens/cart' }
-    const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
-    const ROW = { repo: 'acme/web', path: 'screens/row' }
-
     function withSources(overrides = {}) {
       const base = job(overrides)
       const scenes = [
@@ -301,6 +300,7 @@ describe('composeVideo', () => {
     it('lists every source file once, requires them all and checks they still exist', async () => {
       await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
 
+      expect(listReadSources).toHaveBeenCalledTimes(1)
       expect(listReadSources).toHaveBeenCalledWith(41)
       expect(filterExistingFiles).toHaveBeenCalledTimes(1)
       expect(filterExistingFiles).toHaveBeenCalledWith('acme/web', [
@@ -335,6 +335,7 @@ describe('composeVideo', () => {
         reporter,
       })
 
+      expect(filterExistingFiles).toHaveBeenCalledTimes(1)
       expect(filterExistingFiles).toHaveBeenCalledWith('acme/web', ['screens/row'])
       expect(listedFiles('Files to open first')).toBe('- acme/web\n  - `screens/row`')
     })
@@ -390,13 +391,13 @@ describe('composeVideo', () => {
       checksAs({
         ok: false,
         errors: [
-          "The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row). Open them all with get_file_contents in one turn and make the screens match them.",
+          "These files of the storyboard's screens were never opened: acme/web (screens/row).",
           'update(t) threw at 2 s.',
         ],
       })
 
       await expect(composeVideo(withSources(), { signal: new AbortController().signal, reporter })).rejects.toThrow(
-        "The video did not pass its last check: The storyboard's screens are built from files the video agent has not opened yet: acme/web (screens/row). Open them all with get_file_contents in one turn and make the screens match them. (and 1 more problem)"
+        "The video did not pass its last check: These files of the storyboard's screens were never opened: acme/web (screens/row). (and 1 more problem)"
       )
     })
   })

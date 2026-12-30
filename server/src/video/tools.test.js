@@ -549,9 +549,12 @@ describe('check_video source files', () => {
 
     expect(result.ok).toBe(false)
     expect(result.errors).toEqual([
-      "The storyboard's screens are built from files the video agent has not opened yet: acme/web (views/checkout, views/checkout.styles); acme/ui (button/index). Open them all with get_file_contents in one turn and make the screens match them.",
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout, views/checkout.styles); acme/ui (button/index).",
       'update(t) threw at 2 s.',
     ])
+    expect(result.nextStep).toBe(
+      'Open every file the first error lists with get_file_contents, all in one turn, and make the screens match them.'
+    )
     expect(ctx.state.lastCheck.ok).toBe(false)
   })
 
@@ -565,6 +568,7 @@ describe('check_video source files', () => {
     expect(addReadSource).toHaveBeenCalledWith(41, VIEW)
     expect(ctx.state.revision).toBe(1)
     expect(result).toMatchObject({ ok: true, errors: [] })
+    expect(result.nextStep).toBeUndefined()
   })
 
   it('forgets the last check when a source file is read, so the final files are checked again', async () => {
