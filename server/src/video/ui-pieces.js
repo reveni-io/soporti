@@ -2,7 +2,6 @@ import { normalizeSourcePath, sourceKey } from './sources.js'
 
 const UI_PIECES_FOLDER = 'ui/'
 const UI_PIECES_MANIFEST = 'ui/pieces.json'
-export const UI_TOKENS_FILE = 'ui/tokens.css'
 const MAX_DRAWS_LENGTH = 200
 const MAX_PIECE_SOURCES = 12
 
@@ -70,9 +69,13 @@ function parsePiece(file, entry, { files, repos }) {
   return { value: { file, draws, sources: sources.value } }
 }
 
+export function listUiFiles(files) {
+  return Object.keys(files).filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST)
+}
+
 function findUndeclaredFiles(files, manifest) {
-  return Object.keys(files)
-    .filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST && !Object.hasOwn(manifest, path))
+  return listUiFiles(files)
+    .filter(path => !Object.hasOwn(manifest, path))
     .map(path => {
       return `"${path}" is under ${UI_PIECES_FOLDER} but ${UI_PIECES_MANIFEST} does not declare it: declare what it draws and its sources, or move it out of ${UI_PIECES_FOLDER}.`
     })

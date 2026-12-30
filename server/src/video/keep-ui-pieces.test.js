@@ -231,6 +231,44 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css', 'ui/header.js'])
   })
 
+  it('counts a declared piece that is not valid, and a file of ui/ that is not declared, as left out', () => {
+    const files = {
+      ...project({ 'ui/table.js': TABLE_JS, 'ui/order-row.js': 'R.UI.orderRow = p => R.UI.table(p, [])' }),
+      'ui/pieces.json': manifest({
+        ...JSON.parse(project()['ui/pieces.json']),
+        'ui/order-row.js': { draws: 'An order row', sources: [TABLE] },
+      }),
+    }
+    const tokensWithoutSources = {
+      ...project(),
+      'ui/pieces.json': manifest({
+        ...JSON.parse(project()['ui/pieces.json']),
+        'ui/tokens.css': { draws: 'Brand colors', sources: [] },
+      }),
+    }
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+    expect(keptFiles(collect({ files: tokensWithoutSources }))).toEqual([])
+  })
+
+  it('leaves out a piece holding a long unbroken run of letters and digits, which could be encoded text', () => {
+    const files = withPiece('ui/badge.js', `R.UI.badge = p => p.dataset.k = '${'4e6f72746877696e64'.repeat(3)}'`, {
+      draws: 'A badge',
+      sources: [BUTTON],
+    })
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('leaves out a piece holding a private word with its letters joined by dashes', () => {
+    const files = withPiece('ui/brand.js', "R.setText(n, 'N-o-r-t-h-w-i-n-d')", {
+      draws: 'The brand',
+      sources: [BUTTON],
+    })
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
   it('leaves out a piece holding a single name the brief mentions', () => {
     const files = withPiece('ui/brand.js', "R.setText(n, 'Contoso')", { draws: 'The brand', sources: [BUTTON] })
     const brief = { ...video().brief, idea: 'Show how Contoso agents issue refunds' }

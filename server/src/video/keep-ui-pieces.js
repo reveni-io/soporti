@@ -3,8 +3,8 @@ import { listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText, toWords } from './private-text.js'
 import { mapReadSources, sourceKey } from './sources.js'
-import { parseUiPieces, UI_TOKENS_FILE } from './ui-pieces.js'
-import { CSS_ASSET_URL_RE } from '../constants.js'
+import { listUiFiles, parseUiPieces } from './ui-pieces.js'
+import { CSS_ASSET_URL_RE, UI_TOKENS_FILE } from '../constants.js'
 
 const JS_ASSET_RE = /R\.asset\(\s*(['"`])([^'"`]+)\1\s*\)/g
 const ASSET_MENTION_RE = /R\.asset\(|assets\//
@@ -13,6 +13,7 @@ const DATA_FOLDER = 'data/'
 const FILE_NAME_GLUE_RE = /[-_]/g
 const FOLDER_RE = /^.*\//
 const EXTENSION_RE = /\.[^.]*$/
+const ENCODED_RUN_RE = /[\p{L}\p{N}]{40,}/u
 
 function findAssetNames(content) {
   const names = new Set()
@@ -59,7 +60,7 @@ function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
 
-  if (!sources || !pieceAssets) return null
+  if (!sources || !pieceAssets || ENCODED_RUN_RE.test(content)) return null
   if (holdsPrivateNames({ piece, content, pieceAssets }, privateText)) return null
 
   return { repo: sources[0].repo, folder, file: piece.file, draws: piece.draws, content, sources, assets: pieceAssets }
@@ -86,13 +87,15 @@ function withoutDependents(kept, leftOut) {
   )
 }
 
-function keepSelfContained(pieces, candidates) {
-  const leftOut = pieces.filter((_piece, index) => !candidates[index])
-  if (leftOut.some(piece => piece.file === UI_TOKENS_FILE)) return []
+function keepSelfContained(uiFiles, candidates) {
+  const candidateFiles = new Set(candidates.map(piece => piece.file))
+  const leftOut = uiFiles.filter(file => !candidateFiles.has(file))
 
-  const kept = candidates.filter(Boolean).map(piece => ({ piece, names: namesIn(piece.content) }))
+  if (leftOut.includes(UI_TOKENS_FILE)) return []
 
-  return withoutDependents(kept, new Set(leftOut.map(piece => pieceName(piece.file)))).map(item => item.piece)
+  const kept = candidates.map(piece => ({ piece, names: namesIn(piece.content) }))
+
+  return withoutDependents(kept, new Set(leftOut.map(pieceName))).map(item => item.piece)
 }
 
 function videoData(files) {
@@ -113,9 +116,9 @@ export function collectUiPieces({ video, files, assets, readSources, requests })
     folder: brief.path ?? '',
   }
 
-  const candidates = pieces.map(piece => toKeptPiece(piece, context))
+  const candidates = pieces.map(piece => toKeptPiece(piece, context)).filter(Boolean)
 
-  return { total: pieces.length, kept: keepSelfContained(pieces, candidates) }
+  return { total: pieces.length, kept: keepSelfContained(listUiFiles(files), candidates) }
 }
 
 export async function keepUiPieces(job) {

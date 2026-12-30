@@ -4,7 +4,10 @@ const GLUE_CHARACTERS = new Set(['-', '_'])
 const LETTER_RE = /\p{L}/gu
 const CAPITALIZED_RE = /^\p{Lu}\p{Ll}/u
 const UPPERCASE_START_RE = /^\p{Lu}/u
-const STRING_LITERAL_RE = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g
+const QUOTES = new Set(["'", '"', '`'])
+const MULTILINE_QUOTE = '`'
+const ESCAPE = '\\'
+const LINE_BREAK = '\n'
 const COLOR_PREFIX = '#'
 const PHRASE_WORDS = 3
 const MIN_PHRASE_WORDS = 2
@@ -80,8 +83,34 @@ function phrasesOfLiteral(literal) {
   return isDistinctiveWord(literal, words) ? words : phrasesOf(literal)
 }
 
+function scanLiteral(code, start) {
+  const quote = code[start]
+  let index = start + 1
+
+  while (index < code.length) {
+    const character = code[index]
+
+    if (character === quote) return { end: index + 1, value: code.slice(start + 1, index) }
+    if (character === LINE_BREAK && quote !== MULTILINE_QUOTE) return { end: index + 1, value: null }
+
+    index += character === ESCAPE ? 2 : 1
+  }
+
+  return { end: code.length, value: null }
+}
+
 function stringLiterals(code) {
-  return [...code.matchAll(STRING_LITERAL_RE)].map(match => match[1] ?? match[2] ?? match[3])
+  const literals = []
+  let index = 0
+
+  while (index < code.length) {
+    const literal = QUOTES.has(code[index]) ? scanLiteral(code, index) : { end: index + 1, value: null }
+
+    if (literal.value !== null) literals.push(literal.value)
+    index = literal.end
+  }
+
+  return literals
 }
 
 function stringsIn(value) {
@@ -99,8 +128,15 @@ export function buildPrivateText({ video, requests, data }) {
   return new Set([...prose.flatMap(phrasesOfProse), ...stringLiterals(data ?? '').flatMap(phrasesOfLiteral)])
 }
 
+function unglue(word) {
+  return [...word].filter(character => !GLUE_CHARACTERS.has(character)).join('')
+}
+
 export function holdsPrivateText(text, privateText) {
   const words = toWords(text)
+  const holdsGroup = [1, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => {
+    return groupsOf(words, size).some(group => privateText.has(group))
+  })
 
-  return [1, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => groupsOf(words, size).some(group => privateText.has(group)))
+  return holdsGroup || words.some(word => privateText.has(unglue(word)))
 }

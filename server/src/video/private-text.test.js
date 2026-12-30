@@ -75,6 +75,14 @@ describe('buildPrivateText', () => {
     expect([...privateTextOf({ storyboard })].some(phrase => phrase.includes('order'))).toBe(false)
   })
 
+  it('reads escaped quotes inside a string literal of the data and skips a string left open at the end of its line', () => {
+    const text = privateTextOf({ data: `R.DATA = { a: 'Contoso\\'s', b: "open\n c: 'Fabrikam' }` })
+
+    expect(text.has('contoso s')).toBe(true)
+    expect(text.has('fabrikam')).toBe(true)
+    expect(text.has('open')).toBe(false)
+  })
+
   it('takes the string literals of the data, a distinctive single word included', () => {
     const data = `R.DATA = { name: "Lucía", full: 'Lucía Gómez', line: \`Refunds in two clicks\`, short: 'ok', hex: '#ff5a00', n: '42' }`
 
@@ -123,5 +131,15 @@ describe('reading text made to be slow', () => {
 
     expect(performance.now() - start).toBeLessThan(1000)
     expect(holds).toBe(false)
+  })
+
+  it('reads a data file full of escaped quotes that never close in well under a second', () => {
+    const data = `${"\\'".repeat(300_000)}\n${'\\"'.repeat(300_000)}\n\`${'\\`'.repeat(300_000)}`
+    const start = performance.now()
+
+    const text = buildPrivateText({ video: video(), requests: [], data })
+
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(text.size).toBeGreaterThan(0)
   })
 })
