@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
-import { STORYBOARD_NOTICE_FIELDS, completeReply } from './storyboard-notices.js'
+import { STORYBOARD_NOTICE_FIELDS, completeReply, storyboardNotices } from './storyboard-notices.js'
 
 const MISSING_LINE =
   'Not in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, create a new video with them attached.'
@@ -16,6 +16,18 @@ describe('STORYBOARD_NOTICE_FIELDS', () => {
     expect(schema.parse(output)).toEqual(output)
     expect(schema.safeParse({ missingImages: ['Acme Pay'] }).success).toBe(false)
     expect(schema.safeParse({}).success).toBe(false)
+  })
+})
+
+describe('storyboardNotices', () => {
+  it('keeps each list of missing things without blanks or repeats, whether or not the reply names them', () => {
+    const output = {
+      reply: 'I cannot find the Acme Pay logo.',
+      missingImages: [' Acme Pay ', 'Acme Pay', 'team photo', ''],
+      missingLibraries: [],
+    }
+
+    expect(storyboardNotices(output)).toEqual({ missingImages: ['Acme Pay', 'team photo'], missingLibraries: [] })
   })
 })
 

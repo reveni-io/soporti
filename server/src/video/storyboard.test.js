@@ -65,8 +65,18 @@ function video(overrides = {}) {
   }
 }
 
+const SCENE_ID_RE = /^[0-9a-f]{8}$/
+
 function scene(start, end, title, sources = []) {
-  return { start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
+  return { id: '', start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
+}
+
+function keptScene(id, start, end, title) {
+  return { ...scene(start, end, title), id }
+}
+
+function withNewId(item) {
+  return { ...item, id: expect.stringMatching(SCENE_ID_RE) }
 }
 
 function agentOutput(scenes, overrides = {}) {
@@ -137,7 +147,11 @@ describe('startStoryboardDraft', () => {
     expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard).toHaveBeenCalledWith(VIDEO_ID, 7, {
       title: 'Reports',
-      storyboard: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Share')]).storyboard,
+      storyboard: {
+        ...agentOutput([]).storyboard,
+        scenes: [withNewId(scene(0, 6, 'Hook')), withNewId(scene(6, 30, 'Share'))],
+      },
+      notices: { missingImages: [], missingLibraries: [] },
       reply: 'Here is a first storyboard.',
     })
     expect(failStoryboard).not.toHaveBeenCalled()
@@ -169,6 +183,94 @@ describe('startStoryboardDraft', () => {
     expect(saveStoryboard.mock.calls[0][2].reply).toBe(
       'Here is a first storyboard.\n\nNot in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, create a new video with them attached.'
     )
+  })
+
+  it('saves the missing images and libraries apart from the reply, without blanks or repeats', async () => {
+    runStreamed.mockResolvedValue({
+      finalOutput: {
+        ...agentOutput([scene(0, 30, 'Only')]),
+        missingImages: [' Acme Pay ', 'Acme Pay', ''],
+        missingLibraries: ['@acme/kit'],
+      },
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard.mock.calls[0][2].notices).toEqual({
+      missingImages: ['Acme Pay'],
+      missingLibraries: ['@acme/kit'],
+    })
+  })
+
+  it('gives every scene a new id of its own on a first draft, whatever the agent wrote', async () => {
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([keptScene('made-up', 0, 10, 'One'), scene(10, 20, 'Two'), scene(20, 30, 'Three')]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
+    expect(ids).toEqual([
+      expect.stringMatching(SCENE_ID_RE),
+      expect.stringMatching(SCENE_ID_RE),
+      expect.stringMatching(SCENE_ID_RE),
+    ])
+    expect(new Set(ids).size).toBe(3)
+  })
+
+  it('keeps the id of every scene it kept and gives a new one to an unknown or repeated id', async () => {
+    const current = {
+      durationSeconds: 30,
+      scenes: [keptScene('aaaa1111', 0, 15, 'Hook'), keptScene('bbbb2222', 15, 30, 'End')],
+    }
+    getVideo.mockResolvedValue(video({ storyboard: current }))
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([
+        keptScene('aaaa1111', 0, 8, 'Hook'),
+        keptScene('cccc3333', 8, 16, 'New'),
+        keptScene('aaaa1111', 16, 24, 'Copy'),
+        keptScene('bbbb2222', 24, 30, 'End'),
+      ]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
+    expect(ids[0]).toBe('aaaa1111')
+    expect(ids[3]).toBe('bbbb2222')
+    expect(ids[1]).toMatch(SCENE_ID_RE)
+    expect(ids[2]).toMatch(SCENE_ID_RE)
+    expect(new Set(ids).size).toBe(4)
+    expect(ids.slice(1, 3)).not.toContain('cccc3333')
+  })
+
+  it('keeps the length the agent gives a revision instead of stretching it back to the brief', async () => {
+    getVideo.mockResolvedValue(
+      video({ storyboard: { durationSeconds: 24, scenes: [keptScene('aaaa1111', 0, 24, 'Only')] } })
+    )
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([keptScene('aaaa1111', 0, 10, 'Hook'), scene(10, 24, 'End')], { durationSeconds: 24 }),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    expect(storyboard.durationSeconds).toBe(24)
+    expect(storyboard.scenes.at(-1).end).toBe(24)
+  })
+
+  it('keeps the length of a revision within 5 and 90 seconds', async () => {
+    getVideo.mockResolvedValue(video({ storyboard: { durationSeconds: 30, scenes: [scene(0, 30, 'Only')] } }))
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 200, 'Only')], { durationSeconds: 200 }) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard.mock.calls[0][2].storyboard.durationSeconds).toBe(90)
   })
 
   it('makes the scenes contiguous from 0 and fits them to the requested duration', async () => {

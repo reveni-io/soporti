@@ -3,7 +3,17 @@ import { and, asc, desc, eq, notInArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
 import { videoMessages, videos } from './schema.js'
-import { VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER, VIDEO_STAGE_DRAFTING, VIDEO_STAGE_STORYBOARD } from '../constants.js'
+import { withSceneIds } from '../video/scenes.js'
+import {
+  VIDEO_RESULT_CONFLICT,
+  VIDEO_RESULT_INVALID,
+  VIDEO_RESULT_NOT_FOUND,
+  VIDEO_RESULT_OK,
+  VIDEO_ROLE_ASSISTANT,
+  VIDEO_ROLE_USER,
+  VIDEO_STAGE_DRAFTING,
+  VIDEO_STAGE_STORYBOARD,
+} from '../constants.js'
 
 const summaryColumns = {
   id: videos.id,
@@ -18,6 +28,7 @@ const parentVideos = alias(videos, 'parent_videos')
 const detailColumns = {
   ...summaryColumns,
   storyboard: videos.storyboard,
+  storyboardNotices: videos.storyboardNotices,
   storyboardError: videos.storyboardError,
   parentVideoId: videos.parentVideoId,
   createdAt: videos.createdAt,
@@ -67,7 +78,7 @@ export async function getVideo(id, userId) {
     .where(eq(videoMessages.videoId, id))
     .orderBy(asc(videoMessages.id))
 
-  return { ...video, messages }
+  return { ...video, storyboard: withSceneIds(video.storyboard), messages }
 }
 
 export async function claimStoryboardDraft(id, userId, { request = null } = {}) {
@@ -85,11 +96,18 @@ export async function claimStoryboardDraft(id, userId, { request = null } = {}) 
   })
 }
 
-export async function saveStoryboard(id, userId, { title, storyboard, reply }) {
+export async function saveStoryboard(id, userId, { title, storyboard, notices, reply }) {
   return getDb().transaction(async tx => {
     const [saved] = await tx
       .update(videos)
-      .set({ title, storyboard, stage: VIDEO_STAGE_STORYBOARD, storyboardError: null, updatedAt: new Date() })
+      .set({
+        title,
+        storyboard,
+        storyboardNotices: notices,
+        stage: VIDEO_STAGE_STORYBOARD,
+        storyboardError: null,
+        updatedAt: new Date(),
+      })
       .where(ownedVideoInStage(id, userId, VIDEO_STAGE_DRAFTING))
       .returning({ id: videos.id })
     if (!saved) return false
@@ -97,6 +115,27 @@ export async function saveStoryboard(id, userId, { title, storyboard, reply }) {
     await tx.insert(videoMessages).values({ videoId: id, role: VIDEO_ROLE_ASSISTANT, content: reply })
 
     return true
+  })
+}
+
+export async function editStoryboard(id, userId, applyEdit) {
+  return getDb().transaction(async tx => {
+    const [video] = await tx
+      .select({ stage: videos.stage, storyboard: videos.storyboard })
+      .from(videos)
+      .where(ownedVideo(id, userId))
+      .for('update')
+      .limit(1)
+    if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
+    if (video.stage !== VIDEO_STAGE_STORYBOARD || !video.storyboard) {
+      return { status: VIDEO_RESULT_CONFLICT, stage: video.stage }
+    }
+
+    const edited = applyEdit(withSceneIds(video.storyboard))
+    if (edited.error) return { status: VIDEO_RESULT_INVALID, error: edited.error }
+
+    await tx.update(videos).set({ storyboard: edited.value, updatedAt: new Date() }).where(ownedVideo(id, userId))
+    return { status: VIDEO_RESULT_OK }
   })
 }
 

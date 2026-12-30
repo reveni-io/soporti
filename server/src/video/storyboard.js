@@ -9,15 +9,21 @@ import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } 
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
 import { verifySceneSources } from './sources.js'
-import { STORYBOARD_NOTICE_FIELDS, completeReply } from './storyboard-notices.js'
+import { STORYBOARD_NOTICE_FIELDS, completeReply, storyboardNotices } from './storyboard-notices.js'
 import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
-import { AGENT_CHANNEL_VIDEO_STORYBOARD, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { assignSceneIds, roundTime } from './scenes.js'
+import {
+  AGENT_CHANNEL_VIDEO_STORYBOARD,
+  AGENT_RUN_TRACING,
+  MAX_VIDEO_DURATION_SECONDS,
+  MIN_VIDEO_DURATION_SECONDS,
+  TOOL_NOT_FOUND_BEHAVIOR,
+} from '../constants.js'
 
 const AGENT_NAME = 'Video storyboard'
 const STORYBOARD_MAX_TURNS = 80
 const WRAP_UP_TURNS = 1
 const MIN_SCENE_SECONDS = 0.5
-const TIME_STEPS_PER_SECOND = 10
 
 const NO_OUTPUT_ERROR = 'The storyboard agent returned no storyboard.'
 const NOT_CONFIGURED_ERROR =
@@ -30,6 +36,7 @@ const INTERRUPTED_ERROR = 'The storyboard was interrupted by a restart. Try agai
 const SOURCE_SCHEMA = z.object({ repo: z.string(), path: z.string() })
 
 const SCENE_SCHEMA = z.object({
+  id: z.string(),
   start: z.number(),
   end: z.number(),
   title: z.string(),
@@ -55,10 +62,6 @@ const activeDrafts = new Map()
 
 class StoryboardError extends Error {}
 
-function roundTime(seconds) {
-  return Math.round(seconds * TIME_STEPS_PER_SECOND) / TIME_STEPS_PER_SECOND
-}
-
 function retimeScenes(scenes, durationSeconds) {
   const ordered = [...scenes].sort((a, b) => a.start - b.start)
   const lengths = ordered.map(scene => Math.max(scene.end - scene.start, MIN_SCENE_SECONDS))
@@ -74,12 +77,21 @@ function retimeScenes(scenes, durationSeconds) {
   })
 }
 
-async function normalizeStoryboard(storyboard, { durationSeconds, repos }) {
+function targetDuration(storyboard, video) {
+  if (!video.storyboard) return video.brief.durationSeconds
+
+  const durationSeconds = roundTime(storyboard.durationSeconds)
+  return Math.min(Math.max(durationSeconds, MIN_VIDEO_DURATION_SECONDS), MAX_VIDEO_DURATION_SECONDS)
+}
+
+async function normalizeStoryboard(storyboard, video) {
   if (storyboard.scenes.length === 0) throw new StoryboardError(NO_SCENES_ERROR)
 
-  const scenes = await verifySceneSources(retimeScenes(storyboard.scenes, durationSeconds), repos)
+  const durationSeconds = targetDuration(storyboard, video)
+  const knownIds = new Set(video.storyboard?.scenes.map(scene => scene.id))
+  const scenes = assignSceneIds(retimeScenes(storyboard.scenes, durationSeconds), knownIds)
 
-  return { ...storyboard, durationSeconds, scenes }
+  return { ...storyboard, durationSeconds, scenes: await verifySceneSources(scenes, video.brief.repos) }
 }
 
 async function buildStoryboardAgent(brief) {
@@ -157,9 +169,14 @@ async function draftStoryboard(videoId, userId, signal) {
   if (!video) return null
 
   const output = await runStoryboardAgent(video, { userId, signal })
-  const storyboard = await normalizeStoryboard(output.storyboard, video.brief)
+  const storyboard = await normalizeStoryboard(output.storyboard, video)
 
-  return { title: storyboard.title.trim() || video.title, storyboard, reply: completeReply(output) }
+  return {
+    title: storyboard.title.trim() || video.title,
+    storyboard,
+    notices: storyboardNotices(output),
+    reply: completeReply(output),
+  }
 }
 
 async function attemptDraft(videoId, userId, signal) {

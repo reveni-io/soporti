@@ -221,6 +221,7 @@ export const VIDEO_RESULT_OK = 'ok'
 export const VIDEO_RESULT_NOT_FOUND = 'not_found'
 export const VIDEO_RESULT_BUSY = 'busy'
 export const VIDEO_RESULT_CONFLICT = 'conflict'
+export const VIDEO_RESULT_INVALID = 'invalid'
 export const VIDEO_RESULT_IDLE = 'idle'
 export const VIDEO_RESULT_CANCELLED = 'cancelled'
 export const VIDEO_RESULT_CANCELLING = 'cancelling'
@@ -232,6 +233,8 @@ export const VIDEO_AUDIENCE_LABELS = {
   developers: 'developers',
 }
 export const MAX_VIDEO_SCENE_SOURCES = 8
+export const MIN_VIDEO_DURATION_SECONDS = 5
+export const MAX_VIDEO_DURATION_SECONDS = 90
 
 export const ANALYTICS_STATUS_GENERATING = 'generating'
 export const ANALYTICS_STATUS_READY = 'ready'

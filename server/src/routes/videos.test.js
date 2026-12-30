@@ -9,6 +9,7 @@ vi.mock('../db/videos.js', () => {
     createVideo: vi.fn(),
     getVideo: vi.fn(),
     claimStoryboardDraft: vi.fn(),
+    editStoryboard: vi.fn(),
     deleteVideo: vi.fn(),
   }
 })
@@ -36,7 +37,8 @@ vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn() }
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 
-const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, deleteVideo } = await import('../db/videos.js')
+const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
+  await import('../db/videos.js')
 const versions = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
 const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
@@ -56,6 +58,7 @@ function videoRow(overrides = {}) {
     stage: 'storyboard',
     brief: BRIEF,
     storyboard: null,
+    storyboardNotices: null,
     storyboardError: null,
     parentVideoId: null,
     createdAt: TIMESTAMP,
@@ -171,7 +174,8 @@ describe('videos routes', () => {
   describe('GET /:id', () => {
     it('returns the detail of an owned video', async () => {
       const messages = [{ id: 1, role: 'assistant', content: 'Here it is.', version: null, createdAt: TIMESTAMP }]
-      getVideo.mockResolvedValue(videoRow({ storyboardError: 'Try again.', messages }))
+      const storyboardNotices = { missingImages: ['Acme Pay'], missingLibraries: ['@acme/kit'] }
+      getVideo.mockResolvedValue(videoRow({ storyboardError: 'Try again.', storyboardNotices, messages }))
 
       const res = await request(app).get(`/${VIDEO_ID}`)
 
@@ -183,6 +187,7 @@ describe('videos routes', () => {
         stage: 'storyboard',
         brief: BRIEF,
         storyboard: null,
+        storyboardNotices,
         storyboardError: 'Try again.',
         parentVideoId: null,
         messages,
@@ -329,6 +334,109 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/storyboard`)
 
       expect(res.status).toBe(500)
+    })
+  })
+
+  describe('PUT /:id/storyboard', () => {
+    const STORYBOARD = {
+      title: 'Reports',
+      durationSeconds: 30,
+      scenes: [
+        { id: 'hook', start: 0, end: 10, title: 'Hook', visual: 'Logo', onScreenText: 'Reports', sources: [] },
+        { id: 'share', start: 10, end: 30, title: 'Share', visual: 'Button', onScreenText: 'Share', sources: [] },
+      ],
+    }
+    const EDIT = {
+      scenes: [
+        { id: 'share', onScreenText: 'Share it', durationSeconds: 12 },
+        { id: 'hook', onScreenText: 'Reports', durationSeconds: 4.5 },
+      ],
+    }
+
+    function editAgainst(storyboard) {
+      editStoryboard.mockImplementation(async (_id, _userId, applyEdit) => {
+        const edited = applyEdit(storyboard)
+        if (edited.error) return { status: 'invalid', error: edited.error }
+
+        getVideo.mockResolvedValue(videoRow({ storyboard: edited.value }))
+        return { status: 'ok' }
+      })
+    }
+
+    it('saves the scenes in the new order with their text and length and returns the detail', async () => {
+      editAgainst(STORYBOARD)
+
+      const res = await request(app).put(`/${VIDEO_ID}/storyboard`).send(EDIT)
+
+      expect(res.status).toBe(200)
+      expect(editStoryboard).toHaveBeenCalledTimes(1)
+      expect(editStoryboard).toHaveBeenCalledWith(VIDEO_ID, 7, expect.any(Function))
+      expect(res.body.video.storyboard).toEqual({
+        ...STORYBOARD,
+        durationSeconds: 16.5,
+        scenes: [
+          { ...STORYBOARD.scenes[1], onScreenText: 'Share it', start: 0, end: 12 },
+          { ...STORYBOARD.scenes[0], start: 12, end: 16.5 },
+        ],
+      })
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 for an invalid edit without touching the video', async () => {
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/storyboard`)
+        .send({ scenes: [{ id: 'hook', onScreenText: 'Hi', durationSeconds: 2 }] })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'The video must last from 5 to 90 seconds in total.' })
+      expect(editStoryboard).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 when a scene is no longer in the storyboard', async () => {
+      editAgainst(STORYBOARD)
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/storyboard`)
+        .send({ scenes: [{ id: 'ghost', onScreenText: 'Boo', durationSeconds: 10 }] })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'A scene of the edit is no longer in the storyboard.' })
+    })
+
+    it('returns 404 for a video that is missing or owned by someone else', async () => {
+      editStoryboard.mockResolvedValue({ status: 'not_found' })
+
+      const res = await request(app).put(`/${VIDEO_ID}/storyboard`).send(EDIT)
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Video not found.' })
+    })
+
+    it('returns 409 while the storyboard is drafted again, in production or before there is one', async () => {
+      const cases = [
+        ['drafting', 'The storyboard is still being drafted. Wait for it to finish.'],
+        ['production', 'The video is already in production: its storyboard can no longer be edited.'],
+        ['storyboard', 'The video has no storyboard to edit yet.'],
+      ]
+
+      for (const [stage, error] of cases) {
+        editStoryboard.mockResolvedValueOnce({ status: 'conflict', stage })
+
+        const res = await request(app).put(`/${VIDEO_ID}/storyboard`).send(EDIT)
+
+        expect(res.status).toBe(409)
+        expect(res.body).toEqual({ error })
+      }
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      editStoryboard.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).put(`/${VIDEO_ID}/storyboard`).send(EDIT)
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to save the storyboard.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
     })
   })
 

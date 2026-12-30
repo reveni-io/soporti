@@ -511,6 +511,7 @@ export const videos = pgTable(
     title: text('title').notNull(),
     brief: jsonb('brief').notNull(),
     storyboard: jsonb('storyboard'),
+    storyboardNotices: jsonb('storyboard_notices'),
     stage: text('stage').notNull(),
     storyboardError: text('storyboard_error'),
     parentVideoId: uuid('parent_video_id').references(() => videos.id, { onDelete: 'set null' }),

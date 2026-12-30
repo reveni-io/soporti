@@ -17,11 +17,14 @@ const NOTICES = [
 
 export const STORYBOARD_NOTICE_FIELDS = Object.fromEntries(NOTICES.map(notice => [notice.field, z.array(z.string())]))
 
+function uniqueNames(names) {
+  return [...new Set(names.map(name => name.trim()).filter(Boolean))]
+}
+
 function findUnnamed(names, reply) {
   const text = reply.toLocaleLowerCase()
-  const listed = [...new Set(names.map(name => name.trim()).filter(Boolean))]
 
-  return listed.filter(name => !text.includes(name.toLocaleLowerCase()))
+  return uniqueNames(names).filter(name => !text.includes(name.toLocaleLowerCase()))
 }
 
 function describeUnnamed(notice, output) {
@@ -30,6 +33,10 @@ function describeUnnamed(notice, output) {
   if (unnamed.length === 0) return null
 
   return notice.describe(unnamed)
+}
+
+export function storyboardNotices(output) {
+  return Object.fromEntries(NOTICES.map(notice => [notice.field, uniqueNames(output[notice.field])]))
 }
 
 export function completeReply(output) {

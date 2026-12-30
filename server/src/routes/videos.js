@@ -1,5 +1,12 @@
 import { Router } from 'express'
-import { claimStoryboardDraft, createVideo, deleteVideo, getVideo, listVideoSummaries } from '../db/videos.js'
+import {
+  claimStoryboardDraft,
+  createVideo,
+  deleteVideo,
+  editStoryboard,
+  getVideo,
+  listVideoSummaries,
+} from '../db/videos.js'
 import {
   cancelLatestVersion,
   createChangeRequest,
@@ -19,6 +26,7 @@ import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
 import { briefTitle, parseBrief } from '../video/brief.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
+import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
@@ -29,9 +37,11 @@ import {
   VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CONFLICT,
   VIDEO_RESULT_IDLE,
+  VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_STAGE_DRAFTING,
   VIDEO_STAGE_PRODUCTION,
+  VIDEO_STAGE_STORYBOARD,
   VIDEO_STATUS_QUEUED,
 } from '../constants.js'
 
@@ -51,6 +61,12 @@ const IDLE_ERROR = 'No version is queued or running.'
 const REQUEUE_CONFLICTS = {
   retry: 'Only a failed or cancelled version can be retried.',
   render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
+}
+
+const EDIT_CONFLICTS = {
+  [VIDEO_STAGE_DRAFTING]: DRAFTING_CONFLICT_ERROR,
+  [VIDEO_STAGE_STORYBOARD]: 'The video has no storyboard to edit yet.',
+  [VIDEO_STAGE_PRODUCTION]: 'The video is already in production: its storyboard can no longer be edited.',
 }
 
 const STAGE_CONFLICTS = {
@@ -233,6 +249,25 @@ router.post('/:id/storyboard', async (req, res) => {
   } catch (err) {
     console.error('Failed to draft a storyboard again:', err)
     res.status(500).json({ error: 'Failed to draft the storyboard again.' })
+  }
+})
+
+router.put('/:id/storyboard', async (req, res) => {
+  const edit = parseStoryboardEdit(req.body)
+  if (edit.error) return res.status(400).json({ error: edit.error })
+
+  try {
+    const result = await editStoryboard(req.params.id, req.user.id, storyboard => {
+      return applyStoryboardEdit(storyboard, edit.value)
+    })
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EDIT_CONFLICTS[result.stage] })
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(400).json({ error: result.error })
+
+    await sendDetail(res, 200, req.params.id, req.user.id)
+  } catch (err) {
+    console.error('Failed to save an edited storyboard:', err)
+    res.status(500).json({ error: 'Failed to save the storyboard.' })
   }
 })
 

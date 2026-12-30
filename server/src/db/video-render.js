@@ -97,6 +97,7 @@ export function toVideoDetail(video, { versions = [], frames = [], queuePosition
     stage: video.stage,
     brief: video.brief,
     storyboard: video.storyboard,
+    storyboardNotices: video.storyboardNotices,
     storyboardError: video.storyboardError,
     parentVideoId: video.parentVideoId,
     messages: video.messages,
