@@ -9,8 +9,10 @@ describe('useFlowAsk', () => {
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useFlowAsk('tok', 5, onLogout))
+
     expect(result.current.loading).toBe(true)
     await waitFor(() => expect(result.current.ask).toEqual({ id: 5 }))
+
     act(() => result.current.setAsk({ id: 5, answer: { port: 'yes' } }))
 
     expect(result.current.ask).toEqual({ id: 5, answer: { port: 'yes' } })

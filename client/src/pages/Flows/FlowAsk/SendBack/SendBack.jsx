@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { FLOW_AGAIN_PORT } from '../../../../constants.js'
 import { useAnswerAsk } from '../../hooks/useAnswerAsk/useAnswerAsk.js'
 import './SendBack.css'
 
@@ -11,7 +12,7 @@ export default function SendBack({ ask, token, onLogout, onAnswered }) {
 
   function handleSubmit(event) {
     event.preventDefault()
-    answer(ask.id, { answer: 'again', note })
+    answer(ask.id, { port: FLOW_AGAIN_PORT, note })
   }
 
   return (

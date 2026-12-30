@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../zendesk/client.js', () => ({ getNewestComments: vi.fn(), getTicket: vi.fn() }))
-vi.mock('../schedules/zendesk-input.js', () => ({ findCandidates: vi.fn() }))
+vi.mock('../schedules/zendesk-input.js', async importOriginal => ({
+  ...(await importOriginal()),
+  findCandidates: vi.fn(),
+}))
 
 const { getNewestComments, getTicket } = await import('../zendesk/client.js')
 const { findCandidates } = await import('../schedules/zendesk-input.js')
@@ -13,6 +16,10 @@ const TICKET = {
   subject: 'My order arrived broken',
   requester: { name: 'Marta', email: 'marta@example.com' },
 }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
 
 describe('readTicketTrigger', () => {
   it('takes the last message the customer wrote', async () => {
@@ -33,6 +40,7 @@ describe('readTicketTrigger', () => {
       customer: 'Marta',
       body: 'I need them on Friday.',
     })
+    expect(getTicket).toHaveBeenCalledTimes(1)
     expect(getTicket).toHaveBeenCalledWith(7, '48213')
   })
 
@@ -85,6 +93,7 @@ describe('findTicketItems', () => {
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
 
     expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213' }], checkedUntil: null })
+    expect(findCandidates).toHaveBeenCalledTimes(1)
     expect(findCandidates).toHaveBeenCalledWith(
       7,
       { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
@@ -99,5 +108,17 @@ describe('findTicketItems', () => {
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
 
     expect(result).toEqual({ items: [{ key: 'zendesk:48213:901', ref: '48213' }], checkedUntil: uncheckedSince })
+  })
+
+  it('logs when the view had more tickets than it could check', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const notice = 'Support inbox has more tickets than one run reads: only the newest ones were checked.'
+    findCandidates.mockResolvedValue({ candidates: [], notices: [notice], uncheckedSince: null })
+
+    await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Zendesk view of user 7:', notice)
+    consoleError.mockRestore()
   })
 })

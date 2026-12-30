@@ -17,18 +17,28 @@ import {
   markRun,
   runStatus,
   runTitle,
-} from './run-summary.js'
+} from '../run-summary.js'
 import './FlowRuns.css'
+
+const MISSING_RUN =
+  'The run that link opens is not in this list: tests and older runs are left out. This is the newest one.'
 
 export default function FlowRuns({ flowId, token, onLogout }) {
   const { flow, loading, error } = useFlow(token, flowId, onLogout)
-  const { runs, error: runsError, reload } = useFlowRuns(token, flowId, onLogout)
+  const {
+    runs,
+    graph: flowGraph,
+    loading: runsLoading,
+    error: runsError,
+    reload,
+  } = useFlowRuns(token, flowId, onLogout)
   const { describeSources } = useSourceNames(token, onLogout)
   const selection = useRunSelection({ runs, reload })
   const { run } = selection
+  const graph = run?.graph ?? flowGraph
 
-  if (loading) return <p className="flow-runs__muted">Loading...</p>
-  if (error) return <p className="alert alert--error flow-runs__muted">{error}</p>
+  if (loading || runsLoading) return <p className="flow-runs__wait">Loading...</p>
+  if (error) return <p className="alert alert--error flow-runs__notice">{error}</p>
 
   return (
     <div className="flow-runs">
@@ -38,11 +48,13 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.takeStarted} />
       </FlowHeader>
       {runsError && <p className="alert alert--error flow-runs__notice">{runsError}</p>}
+      {selection.isPickedMissing && <p className="note flow-runs__notice">{MISSING_RUN}</p>}
       <RunBody
         runs={runs}
         run={run}
         step={selection.step}
-        graph={flow.graph}
+        graph={graph}
+        hasRunsError={Boolean(runsError)}
         describeSources={describeSources}
         onPickRun={selection.pickRun}
         onPickStep={selection.pickStep}
@@ -51,11 +63,13 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         {run && (
           <GoOn
             key={run.id}
-            flow={flow}
+            flowId={flow.id}
             run={run}
+            graph={flowGraph}
             token={token}
             onLogout={onLogout}
             onStarted={selection.takeStarted}
+            onStale={reload}
           />
         )}
       </RunBody>
@@ -63,8 +77,20 @@ export default function FlowRuns({ flowId, token, onLogout }) {
   )
 }
 
-function RunBody({ runs, run, step, graph, describeSources, onPickRun, onPickStep, onPickBlock, children }) {
-  if (!run) return <p className="flow-runs__muted">No runs yet. Run it now, or turn it on and it runs on its own.</p>
+function RunBody({
+  runs,
+  run,
+  step,
+  graph,
+  hasRunsError,
+  describeSources,
+  onPickRun,
+  onPickStep,
+  onPickBlock,
+  children,
+}) {
+  if (!run && hasRunsError) return null
+  if (!run) return <p className="flow-runs__wait">No runs yet. Run it now, or turn it on and it runs on its own.</p>
 
   const { blocks } = graph
   const steps = run.steps ?? []
@@ -94,7 +120,7 @@ function RunBody({ runs, run, step, graph, describeSources, onPickRun, onPickSte
         <h2 className="flow-runs__title">{runTitle(run)}</h2>
         <p className={`flow-runs__state flow-runs__state--${status.tone}`}>{status.label}</p>
         {children}
-        <RunDiagram graph={graph} marks={markRun(run)} onPickBlock={onPickBlock} />
+        <RunDiagram key={`diagram-${run.id}`} graph={graph} marks={markRun(run)} onPickBlock={onPickBlock} />
         {steps.length === 0 && <p className="flow-runs__muted">No block has finished yet.</p>}
         {steps.map((ran, index) => {
           const shown = describeStep(ran, blocks)

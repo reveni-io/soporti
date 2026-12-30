@@ -5,10 +5,13 @@ import { MemoryRouter } from 'react-router-dom'
 import FlowAsk from './FlowAsk.jsx'
 import { formatWhen } from '../block-catalog.js'
 
+const SPACES_RE = /\s+/g
+const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 const CREATED = '2026-12-18T17:20:00.000Z'
 const EXPIRES = '2026-12-19T17:20:00.000Z'
 const APPROVAL = {
   id: 5,
+  runId: 11,
   kind: 'approval',
   title: 'Send this reply?',
   text: 'We will confirm the deletion within 30 days.',
@@ -63,15 +66,17 @@ describe('FlowAsk', () => {
       </MemoryRouter>
     )
     const text = await screen.findByRole('textbox', { name: 'What goes on. You can change it.' })
-    const deadline = `With no answer by ${formatWhen(EXPIRES)}, it counts as a No.`.replace(/\s+/g, ' ')
+    const deadline = `With no answer by ${formatWhen(EXPIRES)}, it counts as a No.`.replace(SPACES_RE, ' ')
+
     expect(screen.getByText(deadline)).toBeInTheDocument()
+
     await userEvent.clear(text)
     await userEvent.type(text, 'Done within 30 days.')
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(postedBodies()).toEqual([{ answer: 'yes', text: 'Done within 30 days.' }])
-    expect(global.fetch.mock.calls.at(-1)[0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
+    expect(global.fetch.mock.calls.at(-1)[0]).toMatch(ANSWER_URL_RE)
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
     expect(screen.getByRole('status')).toHaveTextContent('Done within 30 days.')
   })
@@ -85,7 +90,9 @@ describe('FlowAsk', () => {
       </MemoryRouter>
     )
     const answer = await screen.findByRole('button', { name: 'Answer and go on' })
+
     expect(answer).toBeDisabled()
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Yes, if unused.')
     await userEvent.click(answer)
 
@@ -105,10 +112,15 @@ describe('FlowAsk', () => {
       </MemoryRouter>
     )
     const wrote = await screen.findByRole('region', { name: 'What started it' })
+
     expect(wrote).toHaveTextContent('Marta wrote')
     expect(wrote).toHaveTextContent('Delete my data.')
-    expect(screen.getByRole('link', { name: 'See every step of this run' })).toHaveAttribute('href', '/flows/3/runs')
+    expect(screen.getByRole('link', { name: 'See every step of this run' })).toHaveAttribute(
+      'href',
+      '/flows/3/runs?run=11'
+    )
     expect(screen.queryByRole('region', { name: 'When you answer' })).toBeNull()
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
     await userEvent.click(screen.getByRole('button', { name: 'Draft it again' }))
 
@@ -131,6 +143,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={6} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(await screen.findByRole('region', { name: 'When you answer' })).toHaveTextContent(
       'It goes on to “Leave the reply” and “Tell the team” with what you write.'
     )
@@ -138,6 +151,7 @@ describe('FlowAsk', () => {
     expect(
       screen.getByText('Write it as you would tell a colleague. The next blocks use it as it is.')
     ).toBeInTheDocument()
+
     await userEvent.click(screen.getByRole('button', { name: 'Stop here' }))
 
     expect(postedBodies()).toEqual([{ stop: true, text: '' }])
@@ -197,8 +211,10 @@ describe('FlowAsk', () => {
       </MemoryRouter>
     )
     const panel = await screen.findByRole('region', { name: 'The guard' })
+
     expect(panel).toHaveTextContent('The Legal guard passes it')
     expect(panel).toHaveTextContent('On try 2. Before, it warned: Gives the legal basis?: no')
+
     unmount()
 
     mockApi({ ...APPROVAL, guard: { ...passed, tries: 1, warnings: '' } }, () => respond({}))
@@ -207,7 +223,9 @@ describe('FlowAsk', () => {
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(await screen.findByRole('region', { name: 'The guard' })).toHaveTextContent('On the first try.')
+
     unmountFirst()
 
     mockApi({ ...APPROVAL, guard: { ...passed, passed: false } }, () => respond({}))
@@ -217,6 +235,7 @@ describe('FlowAsk', () => {
       </MemoryRouter>
     )
     const warned = await screen.findByRole('region', { name: 'The guard' })
+
     expect(warned).toHaveTextContent('The Legal guard warns')
     expect(warned).toHaveTextContent('It warns: Gives the legal basis?: no')
   })

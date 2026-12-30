@@ -4,15 +4,6 @@
   gap: var(--sp1);
 }
 
-.outputs-input__field {
-  display: flex;
-  gap: var(--sp1);
-}
-
-.outputs-input__name {
-  font-family: var(--font-mono);
-}
-
 .outputs-input__add {
   align-self: flex-start;
 }

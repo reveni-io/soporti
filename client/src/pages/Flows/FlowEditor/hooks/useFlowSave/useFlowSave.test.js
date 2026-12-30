@@ -4,12 +4,11 @@ import { useFlowSave } from './useFlowSave.js'
 
 const SAVE_DELAY_MS = 700
 const GRAPH = { blocks: [], lines: [] }
+const FIRST = { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
-
-const FIRST = { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
 
 describe('useFlowSave', () => {
   beforeEach(() => {
@@ -29,8 +28,11 @@ describe('useFlowSave', () => {
     )
 
     expect(result.current).toMatchObject({ isSaving: false, error: null })
+
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+
     expect(result.current.isSaving).toBe(true)
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -74,7 +76,9 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
     rerender(FIRST.initialProps)
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     expect(global.fetch).toHaveBeenCalledTimes(1)
+
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
     await act(() => vi.advanceTimersByTimeAsync(0))
 
@@ -99,7 +103,9 @@ describe('useFlowSave', () => {
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
 
     expect(result.current.isSaving).toBe(true)
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     expect(result.current.isSaving).toBe(false)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Third'])
   })
@@ -131,11 +137,14 @@ describe('useFlowSave', () => {
 
     rerender({ draft: { name: '', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     expect(result.current.error).toBe('The flow needs a name of up to 80 characters.')
 
     rerender({ draft: { name: 'T', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 
   it('saves what is left when the editor closes before the pause ends', async () => {
@@ -164,6 +173,8 @@ describe('useFlowSave', () => {
     unmount()
 
     await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3$/)
   })
 })

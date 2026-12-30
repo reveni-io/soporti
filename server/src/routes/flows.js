@@ -1,34 +1,38 @@
 import { Router } from 'express'
-import { FLOW_RUN_WAITING } from '../constants.js'
+import { FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, LLM_CHANNEL_BOTS } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
   listWaitingFlowRunIds,
-  stopWaitingFlowTests,
+  clearFlowRunContinued,
+  markFlowRunContinued,
+  stopLiveFlowTests,
 } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { NoEmailMatchError } from '../flows/gmail-trigger.js'
-import { findFlowProblem, isStart, parseFlowGraph } from '../flows/graph.js'
+import { findFlowProblem, isStart, needsModel, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
+import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
-const NAME_MAX_LENGTH = 80
 const TICKET_MAX_LENGTH = 200
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
+const NO_MODEL =
+  'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
 
 function parseFlowInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
 
-  if (!name || name.length > NAME_MAX_LENGTH) {
-    return { error: `The flow needs a name of up to ${NAME_MAX_LENGTH} characters.` }
+  if (!name || name.length > FLOW_NAME_MAX_LENGTH) {
+    return { error: `The flow needs a name of up to ${FLOW_NAME_MAX_LENGTH} characters.` }
   }
 
   const graph = parseFlowGraph(body.graph)
@@ -67,7 +71,16 @@ function parseSample(body) {
 }
 
 async function stopTests(flowId, userId) {
-  await forgetFlowRuns(await stopWaitingFlowTests(flowId, userId))
+  await forgetFlowRuns(await stopLiveFlowTests(flowId, userId))
+}
+
+async function startGoOnRun(flow, { failed, start, userId }) {
+  try {
+    return await startFlowRun(flow, { userId, trigger: failed.trigger, start })
+  } catch (err) {
+    await clearFlowRunContinued(failed.id)
+    throw err
+  }
 }
 
 async function readManualTrigger(source, { userId, ticket, start }) {
@@ -86,9 +99,14 @@ async function findFlow(req, { mustRun, testing = false }) {
 
   if (!flow) return { refusal: { status: 404, error: FLOW_NOT_FOUND } }
 
-  const problem = mustRun ? findFlowProblem(flow.graph, { testing }) : null
+  if (!mustRun) return { flow }
+
+  const problem = findFlowProblem(flow.graph, { testing })
 
   if (problem) return { refusal: { status: 422, error: problem } }
+  if (needsModel(flow.graph) && !(await isChannelConfigured(LLM_CHANNEL_BOTS))) {
+    return { refusal: { status: 422, error: NO_MODEL } }
+  }
 
   return { flow }
 }
@@ -204,7 +222,7 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
 
 router.get('/:id/runs', async (req, res) => {
   try {
-    res.json({ runs: await listFlowRuns(req.flowId, req.user.id) })
+    res.json(await listFlowRuns(req.flowId, req.user.id))
   } catch (err) {
     console.error('Failed to list the runs of a flow:', err)
     res.status(500).json({ error: 'Failed to list the runs of the flow.' })
@@ -258,7 +276,12 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
 
     if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
 
-    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: failed.trigger, start })
+    const isFirstGoOn = await markFlowRunContinued(failed.id, { flowId: req.flowId, userId: req.user.id })
+
+    if (!isFirstGoOn)
+      return res.status(409).json({ error: 'This run already went on from that block: open the newer run.' })
+
+    const { run } = await startGoOnRun(flow, { failed, start, userId: req.user.id })
 
     res.status(202).json({ run })
   } catch (err) {

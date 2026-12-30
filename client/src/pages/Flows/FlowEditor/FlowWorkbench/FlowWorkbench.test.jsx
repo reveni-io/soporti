@@ -1,56 +1,60 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal()),
-  ReactFlow: ({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) => (
-    <div>
-      {nodes.map(node => (
+  ReactFlow: function ReactFlow({ nodes, edges, onConnect, onConnectEnd, onNodesChange, onEdgesChange }) {
+    return (
+      <div>
+        {nodes.map(node => (
+          <button
+            key={`move-${node.id}`}
+            type="button"
+            onClick={() => {
+              onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
+            }}
+          >
+            Move {node.data.block.title}
+          </button>
+        ))}
+        {edges.map(edge => (
+          <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
+            Delete line {edge.id}
+          </button>
+        ))}
+        {nodes.map(node => (
+          <button
+            key={node.id}
+            type="button"
+            onClick={() => {
+              onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
+            }}
+          >
+            {node.data.block.title}
+          </button>
+        ))}
+        <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
+          Draw a line
+        </button>
         <button
-          key={`move-${node.id}`}
           type="button"
-          onClick={() =>
-            onNodesChange([{ type: 'position', id: node.id, position: { x: 900, y: 40 }, dragging: true }])
-          }
+          onClick={() => {
+            onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
+          }}
         >
-          Move {node.data.block.title}
+          Drop a line
         </button>
-      ))}
-      {edges.map(edge => (
-        <button key={edge.id} type="button" onClick={() => onEdgesChange([{ type: 'remove', id: edge.id }])}>
-          Delete line {edge.id}
-        </button>
-      ))}
-      {nodes.map(node => (
-        <button
-          key={node.id}
-          type="button"
-          onClick={() =>
-            onNodesChange(nodes.map(other => ({ type: 'select', id: other.id, selected: other === node })))
-          }
-        >
-          {node.data.block.title}
-        </button>
-      ))}
-      <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
-        Draw a line
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
-        }
-      >
-        Drop a line
-      </button>
-    </div>
-  ),
+      </div>
+    )
+  },
 }))
 
 const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+const AFTER_SAVE_DELAY_MS = 800
+const TEST_END_TIMEOUT_MS = 4000
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -110,6 +114,7 @@ describe('FlowWorkbench', () => {
 
     mockApi({ 'PATCH /api/flows/3': respond({ error: 'Add a block that starts the flow.' }, 422) })
     await userEvent.click(screen.getByRole('switch', { name: 'On' }))
+
     expect(await screen.findByText('Add a block that starts the flow.')).toBeInTheDocument()
   })
 
@@ -128,7 +133,9 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
     await userEvent.clear(screen.getByRole('textbox', { name: 'Field name' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Field name' }), '2')
+
     expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveValue('2')
+
     await userEvent.click(screen.getByRole('button', { name: 'Try to break it' }))
 
     expect(screen.getByRole('textbox', { name: 'Field name' })).toHaveValue('answer')
@@ -167,9 +174,32 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
 
     expect(await screen.findByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
+
     const writes = global.fetch.mock.calls.map(([, options]) => options?.method).filter(method => method !== 'GET')
+
     expect(writes).toEqual(['PUT', 'PATCH'])
     expect(JSON.parse(callsTo('PUT')[0][1].body).name).toBe('Urgent tickets!')
+  })
+
+  it('keeps the flow on when the save waiting for its turn finds nothing left to write', async () => {
+    mockApi({
+      'PUT /api/flows/3': options => respond({ flow: { ...FLOW, ...JSON.parse(options.body) } }),
+      'PATCH /api/flows/3': respond({ flow: { ...FLOW, enabled: true } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={FLOW} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
+    await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
+    await screen.findByRole('switch', { name: 'On' })
+    await act(() => new Promise(resolve => setTimeout(resolve, AFTER_SAVE_DELAY_MS)))
+
+    expect(screen.getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByText(/The flow is off/)).not.toBeInTheDocument()
+    expect(callsTo('PUT')).toHaveLength(1)
   })
 
   it('logs out when the session is gone while turning it on', async () => {
@@ -184,6 +214,7 @@ describe('FlowWorkbench', () => {
     await userEvent.click(await screen.findByRole('switch', { name: 'Off' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 
   it('saves the blocks added and the lines drawn', async () => {
@@ -302,7 +333,11 @@ describe('FlowWorkbench', () => {
       </MemoryRouter>
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
-    await screen.findByText('The test reached the end. Pick a block to see what it gave.', {}, { timeout: 4000 })
+    await screen.findByText(
+      'The test reached the end. Pick a block to see what it gave.',
+      {},
+      { timeout: TEST_END_TIMEOUT_MS }
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
 
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')
@@ -321,9 +356,12 @@ describe('FlowWorkbench', () => {
       </MemoryRouter>
     )
     const undo = await screen.findByRole('button', { name: 'Undo' })
+
     expect(undo).toBeDisabled()
+
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
     await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+
     expect(screen.getByRole('button', { name: 'Zendesk tickets' })).toBeInTheDocument()
 
     await userEvent.click(undo)
@@ -347,12 +385,15 @@ describe('FlowWorkbench', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Move Triage' }))
     await userEvent.click(screen.getByRole('button', { name: /^Delete line/ }))
+
     expect(screen.queryByRole('button', { name: /^Delete line/ })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
     expect(screen.getByRole('button', { name: /^Delete line/ })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
   })
 
@@ -373,14 +414,19 @@ describe('FlowWorkbench', () => {
       </MemoryRouter>
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Drop a line' }))
+
     expect(screen.queryByRole('region', { name: 'Starts' })).toBeNull()
+
     await userEvent.click(within(screen.getByRole('region', { name: 'Already in this flow' })).getByRole('button'))
+
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
     expect(JSON.parse(callsTo('PUT')[0][1].body).graph.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
 
     await userEvent.click(screen.getByRole('button', { name: 'New tickets' }))
     await userEvent.click(screen.getByRole('button', { name: 'Connect to another block' }))
+
     expect(screen.queryByRole('region', { name: 'Already in this flow' })).toBeNull()
+
     await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
 
     expect(screen.queryByRole('dialog', { name: 'What comes next?' })).toBeNull()

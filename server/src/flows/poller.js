@@ -1,5 +1,6 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
+import { listAnsweredFlowRunIds } from '../db/flow-runs.js'
 import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
 import { LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
@@ -114,6 +115,7 @@ async function pollFlowOnce(flow) {
   if (pollingFlows.has(flow.id)) return
 
   pollingFlows.add(flow.id)
+
   try {
     await pollFlow(flow)
   } catch (err) {
@@ -123,18 +125,20 @@ async function pollFlowOnce(flow) {
   }
 }
 
-async function continueLateRun(runId) {
+async function continueAnsweredRun(runId) {
   try {
     await continueFlowRun(runId)
   } catch (err) {
-    console.error(`[flows] Failed to go on with run ${runId} after its question timed out:`, err.message)
+    console.error(`[flows] Failed to go on with answered run ${runId}:`, err.message)
   }
 }
 
-async function continueLateRuns() {
-  const runIds = await answerLateFlowAsks(new Date())
+async function continueAnsweredRuns() {
+  await answerLateFlowAsks(new Date())
 
-  for (const runId of runIds) await continueLateRun(runId)
+  const runIds = await listAnsweredFlowRunIds()
+
+  for (const runId of runIds) await continueAnsweredRun(runId)
 }
 
 async function listFlowsToCheck() {
@@ -146,7 +150,7 @@ async function listFlowsToCheck() {
 }
 
 export async function runFlowPollOnce() {
-  await continueLateRuns()
+  await continueAnsweredRuns()
 
   const flows = await listFlowsToCheck()
 

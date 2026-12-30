@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
 
-function makeChain(op) {
-  const call = { op, steps: {} }
+function makeChain(op, columns) {
+  const call = { op, columns, steps: {} }
   calls.push(call)
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
     leftJoin: () => chain,
-    where: () => chain,
+    where: condition => {
+      call.steps.where = condition
+      return chain
+    },
     orderBy: () => chain,
     limit: () => chain,
     set: v => {
@@ -30,7 +34,7 @@ function makeChain(op) {
 
 vi.mock('./index.js', () => ({
   getDb: () => ({
-    select: () => makeChain('select'),
+    select: columns => makeChain('select', columns),
     selectDistinctOn: () => makeChain('select'),
     insert: () => makeChain('insert'),
     update: () => makeChain('update'),
@@ -47,8 +51,15 @@ const {
   listInterruptedFlowRuns,
   listWaitingFlowRunIds,
   getFlowRun,
-  stopWaitingFlowTests,
+  stopLiveFlowTests,
+  markFlowRunContinued,
+  clearFlowRunContinued,
+  listAnsweredFlowRunIds,
 } = await import('./flow-runs.js')
+
+function render(sql) {
+  return new PgDialect().sqlToQuery(sql)
+}
 
 const TRIGGER = { id: '48213' }
 const ROW = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
@@ -89,10 +100,14 @@ describe('createFlowRun', () => {
 })
 
 describe('finishFlowRun', () => {
-  it('stores how the run ended and when', async () => {
+  it('stores how the run ended and when, unless someone stopped it meanwhile', async () => {
     await finishFlowRun(11, { status: 'done', steps: [], error: null })
 
     expect(calls[0].steps.set).toEqual({ status: 'done', steps: [], error: null, finishedAt: expect.any(Date) })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" <> $2)',
+      params: [11, 'stopped'],
+    })
   })
 
   it('keeps the steps already stored when the end brings none', async () => {
@@ -107,20 +122,48 @@ describe('finishFlowRun', () => {
 })
 
 describe('listFlowRuns', () => {
-  it('returns the runs from the DB, each with the blocks it waits on', async () => {
+  it('returns the runs of a flow the user owns, each with the blocks it waits on, tests left out', async () => {
     const waiting = { ...ROW, id: 12, status: 'waiting' }
-    queue = [[ROW, waiting], [{ runId: 12, blockId: 'q' }]]
+    queue = [
+      [
+        { ...ROW, flowGraph: GRAPH },
+        { ...waiting, flowGraph: GRAPH },
+      ],
+      [{ runId: 12, blockId: 'q' }],
+    ]
 
-    expect(await listFlowRuns(3, 7)).toEqual([
-      { ...ROW, waitingAt: [] },
-      { ...waiting, waitingAt: ['q'] },
-    ])
+    expect(await listFlowRuns(3, 7)).toEqual({
+      graph: GRAPH,
+      runs: [
+        { ...ROW, waitingAt: [] },
+        { ...waiting, waitingAt: ['q'] },
+      ],
+    })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."is_test" = $3)',
+      params: [3, 7, false],
+    })
   })
 
   it('gives a run no blocks to wait on when it does not wait', async () => {
+    queue = [[{ ...ROW, flowGraph: GRAPH }]]
+
+    expect(await listFlowRuns(3, 7)).toEqual({ graph: GRAPH, runs: [{ ...ROW, waitingAt: [] }] })
+  })
+
+  it('gives no graph when the flow has no runs', async () => {
+    expect(await listFlowRuns(3, 7)).toEqual({ graph: null, runs: [] })
+  })
+
+  it('gives each run the graph it ran with only when the flow changed since, and whether it went on', async () => {
     queue = [[ROW]]
 
-    expect(await listFlowRuns(3, 7)).toEqual([{ ...ROW, waitingAt: [] }])
+    await listFlowRuns(3, 7)
+
+    expect(render(calls[0].columns.graph).sql).toBe('nullif("flow_runs"."graph", "flows"."graph")')
+    expect(calls[0].columns.flowGraph.name).toBe('graph')
+    expect(calls[0].columns.flowGraph.table).toBeDefined()
+    expect(calls[0].columns.continuedAt.name).toBe('continued_at')
   })
 })
 
@@ -151,10 +194,13 @@ describe('listLastFlowRuns', () => {
 })
 
 describe('waitFlowRun', () => {
-  it('marks the run as waiting and keeps the steps so far', async () => {
-    await waitFlowRun(11, { steps: [{ blockId: 'a' }] })
+  it('marks the run as waiting and keeps the steps so far, unless someone stopped it meanwhile', async () => {
+    queue = [[{ id: 11 }], []]
 
+    expect(await waitFlowRun(11, { steps: [{ blockId: 'a' }] })).toBe(true)
+    expect(await waitFlowRun(11, { steps: [{ blockId: 'a' }] })).toBe(false)
     expect(calls[0].steps.set).toEqual({ status: 'waiting', steps: [{ blockId: 'a' }] })
+    expect(render(calls[0].steps.where).params).toEqual([11, 'stopped'])
   })
 })
 
@@ -170,6 +216,50 @@ describe('claimAnsweredFlowRun', () => {
     queue = [[]]
 
     expect(await claimAnsweredFlowRun(11)).toBeNull()
+
+    const [claim, answered] = calls
+    expect(render(claim.steps.where).sql).toBe('("flow_runs"."id" = $1 and "flow_runs"."status" = $2 and exists $3)')
+    expect(render(claim.steps.where).params.slice(0, 2)).toEqual([11, 'waiting'])
+    expect(render(answered.steps.where)).toEqual({
+      sql: '("flow_asks"."run_id" = $1 and "flow_asks"."answered_at" is not null and "flow_asks"."resumed_at" is null)',
+      params: [11],
+      typings: expect.any(Array),
+    })
+  })
+})
+
+describe('listAnsweredFlowRunIds', () => {
+  it('returns the waiting runs with an answer nobody went on with', async () => {
+    queue = [[{ id: 11 }, { id: 14 }]]
+
+    expect(await listAnsweredFlowRunIds()).toEqual([11, 14])
+
+    const [runs, answered] = calls
+    expect(render(runs.steps.where).sql).toBe('("flow_runs"."status" = $1 and exists $2)')
+    expect(render(runs.steps.where).params[0]).toBe('waiting')
+    expect(render(answered.steps.where).sql).toBe(
+      '("flow_asks"."run_id" = "flow_runs"."id" and "flow_asks"."answered_at" is not null and "flow_asks"."resumed_at" is null)'
+    )
+  })
+})
+
+describe('markFlowRunContinued', () => {
+  it('marks a failed run of the user as gone on from, once', async () => {
+    queue = [[{ id: 11 }], []]
+
+    expect(await markFlowRunContinued(11, { flowId: 3, userId: 7 })).toBe(true)
+    expect(await markFlowRunContinued(11, { flowId: 3, userId: 7 })).toBe(false)
+
+    const [owned, mark] = calls
+    expect(mark.steps.set).toEqual({ continuedAt: expect.any(Date) })
+    expect(render(mark.steps.where).sql).toBe(
+      '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flow_runs"."status" = $3 and "flow_runs"."continued_at" is null and exists $4)'
+    )
+    expect(render(mark.steps.where).params.slice(0, 3)).toEqual([11, 3, 'failed'])
+    expect(render(owned.steps.where)).toMatchObject({
+      sql: '("flows"."id" = "flow_runs"."flow_id" and "flows"."user_id" = $1)',
+      params: [7],
+    })
   })
 })
 
@@ -186,27 +276,52 @@ describe('listWaitingFlowRunIds', () => {
     queue = [[{ id: 11 }, { id: 12 }]]
 
     expect(await listWaitingFlowRunIds(3, 1)).toEqual([11, 12])
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."status" = $3)',
+      params: [3, 1, 'waiting'],
+    })
   })
 })
 
 describe('getFlowRun', () => {
-  it('returns the test run of the flow, or null when there is none', async () => {
+  it('returns the test run of a flow the user owns, or null when there is none', async () => {
     queue = [[{ ...ROW, isTest: true }], []]
 
     expect(await getFlowRun(11, { flowId: 3, userId: 1, isTest: true })).toEqual({ ...ROW, isTest: true })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flows"."user_id" = $3 and "flow_runs"."is_test" = $4)',
+      params: [11, 3, 1, true],
+    })
     expect(await getFlowRun(12, { flowId: 3, userId: 1, isTest: true })).toBeNull()
   })
 })
 
-describe('stopWaitingFlowTests', () => {
-  it('stops the tests of the flow waiting for an answer and returns their ids', async () => {
+describe('stopLiveFlowTests', () => {
+  it('stops the tests of the flow still running or waiting for an answer and returns their ids', async () => {
     queue = [[{ id: 11 }]]
 
-    expect(await stopWaitingFlowTests(3, 1)).toEqual([11])
-    expect(calls[1].steps.set).toEqual({
+    expect(await stopLiveFlowTests(3, 1)).toEqual([11])
+
+    const [owned, stop] = calls
+    expect(stop.steps.set).toEqual({
       status: 'stopped',
       error: 'You stopped the test.',
       finishedAt: expect.any(Date),
     })
+    expect(render(stop.steps.where).sql).toBe(
+      '("flow_runs"."flow_id" = $1 and "flow_runs"."is_test" = $2 and "flow_runs"."status" in ($3, $4) and exists $5)'
+    )
+    expect(render(stop.steps.where).params.slice(0, 4)).toEqual([3, true, 'running', 'waiting'])
+    expect(render(owned.steps.where)).toMatchObject({ params: [1] })
+  })
+})
+
+describe('clearFlowRunContinued', () => {
+  it('lets a run go on again when the newer run could not start', async () => {
+    await clearFlowRunContinued(11)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].steps.set).toEqual({ continuedAt: null })
+    expect(render(calls[0].steps.where).params).toEqual([11])
   })
 })

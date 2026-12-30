@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { toEdge, toNode } from '../../../flow-graph.js'
 import { useGraphHistory } from './useGraphHistory.js'
-import { toEdge, toNode } from '../../flow-graph.js'
 
 const START = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
 const AGENT = { id: 'b2', type: 'agent', title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
@@ -16,22 +16,30 @@ describe('useGraphHistory', () => {
     })
 
     expect(result.current.canUndo).toBe(false)
+
     act(() => result.current.remember())
     rerender({ nodes: [toNode(START), toNode(AGENT)], edges: [toEdge(LINE)] })
     act(() => result.current.remember())
     act(() => result.current.undo())
 
+    expect(setNodes).toHaveBeenCalledTimes(1)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(START), toNode(AGENT)])
+    expect(setEdges).toHaveBeenCalledTimes(1)
     expect(setEdges).toHaveBeenLastCalledWith([toEdge(LINE)])
     expect(result.current.canUndo).toBe(true)
 
     act(() => result.current.undo())
+
+    expect(setNodes).toHaveBeenCalledTimes(2)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(START)])
+    expect(setEdges).toHaveBeenCalledTimes(2)
     expect(setEdges).toHaveBeenLastCalledWith([])
     expect(result.current.canUndo).toBe(false)
 
     act(() => result.current.undo())
+
     expect(setNodes).toHaveBeenCalledTimes(2)
+    expect(setEdges).toHaveBeenCalledTimes(2)
   })
 
   it('takes several changes of the same kind in a row as one', () => {

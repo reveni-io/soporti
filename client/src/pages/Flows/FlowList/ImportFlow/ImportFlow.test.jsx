@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImportFlow from './ImportFlow.jsx'
 
 const GRAPH = { blocks: [{ id: 'a', type: 'schedule' }], lines: [] }
 
-function paste(text) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Flow JSON' }), { target: { value: text } })
+async function paste(text) {
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Flow JSON' }))
+  await userEvent.paste(text)
 }
 
 describe('ImportFlow', () => {
@@ -15,10 +16,12 @@ describe('ImportFlow', () => {
 
     render(<ImportFlow onImport={onImport} />)
     await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
-    paste('{ "name": ')
+    await paste('{ "name": ')
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+
     expect(screen.getByText('That is not valid JSON.')).toBeInTheDocument()
-    paste('{ "name": "Legal replies" }')
+
+    await paste('{ "name": "Legal replies" }')
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
 
     expect(screen.getByText('The JSON needs a graph with "blocks" and "lines".')).toBeInTheDocument()
@@ -30,11 +33,13 @@ describe('ImportFlow', () => {
 
     render(<ImportFlow onImport={onImport} />)
     await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
-    paste(JSON.stringify({ name: ' Legal replies ', graph: GRAPH }))
+    await paste(JSON.stringify({ name: ' Legal replies ', graph: GRAPH }))
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+
     expect(screen.queryByRole('dialog')).toBeNull()
+
     await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
-    paste(JSON.stringify(GRAPH))
+    await paste(JSON.stringify(GRAPH))
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
 
     expect(onImport).toHaveBeenCalledTimes(2)

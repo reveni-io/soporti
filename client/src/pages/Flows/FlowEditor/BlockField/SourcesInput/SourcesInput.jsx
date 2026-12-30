@@ -1,6 +1,6 @@
 import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedConfig.js'
 import { getIntegrations } from '../../../../../services/services.js'
-import { sourceChoices, toggleSource } from '../../block-fields.js'
+import { sourceChoices, toggleSource } from '../../../block-fields.js'
 import ChipGroup from '../ChipGroup/ChipGroup.jsx'
 
 export default function SourcesInput({ field, value, token, onLogout, onChange }) {

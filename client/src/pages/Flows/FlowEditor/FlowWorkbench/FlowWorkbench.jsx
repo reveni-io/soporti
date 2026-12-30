@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import DeleteControl from '../../../../common/DeleteControl/DeleteControl.jsx'
+import { FLOW_VIEW_EDITOR } from '../../../../constants.js'
 import BlockInspector from '../BlockInspector/BlockInspector.jsx'
 import FlowCanvas from '../FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../../FlowHeader/FlowHeader.jsx'
@@ -29,12 +30,12 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     onSaved: actions.takeSaved,
     onLogout,
   })
-  const testing = useFlowTest({ token, flowId: flow.id, onLogout })
+  const testing = useFlowTest({ token, flowId: flow.id, flush: save.flush, onLogout })
   const { selected } = drawing
 
   return (
     <div className="flow-workbench">
-      <FlowHeader flowId={flow.id} current="editor" token={token} onLogout={onLogout}>
+      <FlowHeader flowId={flow.id} current={FLOW_VIEW_EDITOR} token={token} onLogout={onLogout}>
         <input
           className="input flow-workbench__name"
           aria-label="Flow name"

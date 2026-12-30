@@ -29,6 +29,7 @@ vi.mock('@xyflow/react', () => ({
   Controls: () => null,
   Handle: () => null,
   Position: { Left: 'left', Right: 'right' },
+  useUpdateNodeInternals: () => vi.fn(),
 }))
 
 const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }

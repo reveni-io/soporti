@@ -1,5 +1,5 @@
-import { listFlows } from '../../../../services/services.js'
-import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
+import { listFlows } from '../../services/services.js'
+import { usePolledResource } from '../usePolledResource/usePolledResource.js'
 
 const NO_FLOWS = []
 

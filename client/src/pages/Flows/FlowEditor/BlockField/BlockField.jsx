@@ -1,4 +1,4 @@
-import { SCHEDULE_WEEKLY } from '../../../../constants.js'
+import { FLOW_FIRST_DAY, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKLY, WEEKDAY_LABELS } from '../../../../constants.js'
 import ChipGroup from './ChipGroup/ChipGroup.jsx'
 import OutputsInput from './OutputsInput/OutputsInput.jsx'
 import PickedInput from './PickedInput/PickedInput.jsx'
@@ -8,13 +8,24 @@ import './BlockField.css'
 const TRAILING_SPACE_RE = /\s$/
 const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
 const AREA_ROWS = 5
-const FIRST_DAY = 1
-const MONTH_DAY_MAX = 28
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const WEEKDAY_OPTIONS = WEEKDAYS.map((name, index) => ({ value: index, name }))
-const MONTH_DAY_OPTIONS = Array.from({ length: MONTH_DAY_MAX }, (_, index) => {
-  return { value: index + FIRST_DAY, name: String(index + FIRST_DAY) }
+const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((name, index) => ({ value: index, name }))
+const MONTH_DAY_OPTIONS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, index) => {
+  return { value: index + FLOW_FIRST_DAY, name: String(index + FLOW_FIRST_DAY) }
 })
+const FIELD_INPUTS = {
+  text: TextInput,
+  time: TimeInput,
+  area: AreaInput,
+  pick: PickInput,
+  ref: RefInput,
+  day: DayInput,
+  view: PickedInput,
+  bot: PickedInput,
+  team: PickedInput,
+  guard: PickedInput,
+  sources: SourcesInput,
+  outputs: OutputsInput,
+}
 
 function TextInput({ field, value, onChange }) {
   return (
@@ -105,7 +116,7 @@ function DayInput({ field, value, values, onChange }) {
     <select
       className="input"
       aria-label={field.label}
-      value={value ?? FIRST_DAY}
+      value={value ?? FLOW_FIRST_DAY}
       onChange={event => onChange(Number(event.target.value))}
     >
       {options.map(option => (
@@ -115,21 +126,6 @@ function DayInput({ field, value, values, onChange }) {
       ))}
     </select>
   )
-}
-
-const FIELD_INPUTS = {
-  text: TextInput,
-  time: TimeInput,
-  area: AreaInput,
-  pick: PickInput,
-  ref: RefInput,
-  day: DayInput,
-  view: PickedInput,
-  bot: PickedInput,
-  team: PickedInput,
-  guard: PickedInput,
-  sources: SourcesInput,
-  outputs: OutputsInput,
 }
 
 export default function BlockField({ field, values, data, about = {}, token, onLogout, onChange }) {

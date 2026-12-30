@@ -27,11 +27,14 @@ describe('notifyFlowAsk', () => {
   it('tells who has to answer on Slack and with a notification, with a link to answer', async () => {
     await notifyFlowAsk(FLOW, ASK)
 
+    expect(buildAskMessage).toHaveBeenCalledTimes(1)
     expect(buildAskMessage).toHaveBeenCalledWith(FLOW, ASK)
+    expect(postDirectBlocks).toHaveBeenCalledTimes(1)
     expect(postDirectBlocks).toHaveBeenCalledWith(
       { slackId: 'U9', email: 'lead@example.com' },
       { text: 'Send it?', blocks: [] }
     )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: 'Urgent tickets',
       body: 'Send it?',
@@ -49,6 +52,12 @@ describe('notifyFlowAsk', () => {
 
     expect(postDirectBlocks).not.toHaveBeenCalled()
     expect(notifyUser).toHaveBeenCalledTimes(2)
+    expect(notifyUser).toHaveBeenCalledWith(9, {
+      title: 'Urgent tickets',
+      body: 'Send it?',
+      url: '/flows/asks/21',
+      tag: 'flow-ask-21',
+    })
   })
 
   it('logs when Slack fails and still sends the notification', async () => {
@@ -59,6 +68,12 @@ describe('notifyFlowAsk', () => {
 
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 9 on Slack about ask 21: user_not_found')
     expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(9, {
+      title: 'Urgent tickets',
+      body: 'Send it?',
+      url: '/flows/asks/21',
+      tag: 'flow-ask-21',
+    })
     consoleLog.mockRestore()
   })
 })
@@ -75,11 +90,14 @@ describe('notifyFlowEnded', () => {
 
     await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'stopped', reason })
 
+    expect(findUserById).toHaveBeenCalledTimes(1)
     expect(findUserById).toHaveBeenCalledWith(7)
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
       `*Urgent tickets* stopped. ${reason}\nhttps://soporti.example.com/flows/3/runs`
     )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets stopped',
       body: reason,
@@ -96,6 +114,12 @@ describe('notifyFlowEnded', () => {
 
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 7 on Slack about run 11: user_not_found')
     expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets failed',
+      body: 'Slack said no.',
+      url: '/flows/3/runs',
+      tag: 'flow-run-11',
+    })
     consoleLog.mockRestore()
   })
 })

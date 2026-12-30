@@ -8,7 +8,11 @@ const GRAPH = {
     { id: 'q', type: 'approval', ref: 'yes', values: { text: '@draft.reply' } },
     { id: 's', type: 'slack_message', ref: 'slack', values: {} },
   ],
-  lines: [],
+  lines: [
+    { from: 'a', port: 'out', to: 'b', max: null },
+    { from: 'b', port: 'out', to: 'q', max: null },
+    { from: 'q', port: 'yes', to: 's', max: null },
+  ],
 }
 const STEPS = [
   { blockId: 'a', port: 'out', values: { id: '7' } },

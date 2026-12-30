@@ -16,8 +16,12 @@
   margin: var(--sp3) var(--sp4) 0;
 }
 
-.flow-runs__muted {
+.flow-runs__wait {
   padding: var(--sp6) var(--sp4);
+  color: var(--text-secondary);
+}
+
+.flow-runs__muted {
   color: var(--text-secondary);
 }
 

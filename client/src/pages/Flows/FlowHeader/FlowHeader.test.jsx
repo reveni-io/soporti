@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { FLOW_VIEW_RUNS } from '../../../constants.js'
 import FlowHeader from './FlowHeader.jsx'
 
 function respond(body, status = 200) {
@@ -13,7 +14,7 @@ describe('FlowHeader', () => {
 
     render(
       <MemoryRouter>
-        <FlowHeader flowId={3} current="runs" token="tok">
+        <FlowHeader flowId={3} current={FLOW_VIEW_RUNS} token="tok">
           <h1>Triage</h1>
         </FlowHeader>
       </MemoryRouter>

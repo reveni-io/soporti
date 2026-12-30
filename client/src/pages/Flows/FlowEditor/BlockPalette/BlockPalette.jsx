@@ -1,4 +1,4 @@
-import BlockIcon from '../BlockIcon/BlockIcon.jsx'
+import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import { FLOW_START_KIND } from '../../../../constants.js'
 import { BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import './BlockPalette.css'
@@ -11,10 +11,10 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
   const groups = isNext ? BLOCK_KINDS.filter(group => group.kind !== FLOW_START_KIND) : BLOCK_KINDS
 
   return (
-    <div className="block-palette card" role="dialog" aria-label={title}>
+    <div className="block-palette card card--floating" role="dialog" aria-label={title}>
       <div className="block-palette__top">
         <b>{title}</b>
-        <button type="button" className="chip" onClick={onClose}>
+        <button type="button" className="chip" onClick={() => onClose()}>
           Close
         </button>
       </div>

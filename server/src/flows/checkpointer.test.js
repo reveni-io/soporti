@@ -21,6 +21,7 @@ describe('getFlowCheckpointer', () => {
     setup.mockRejectedValueOnce(new Error('DB down')).mockResolvedValue()
 
     await expect(getFlowCheckpointer()).rejects.toThrow('DB down')
+
     const saver = await getFlowCheckpointer()
 
     expect(await getFlowCheckpointer()).toBe(saver)

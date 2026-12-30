@@ -9,7 +9,7 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
-function withRouter({ children }) {
+function RouterWrapper({ children }) {
   return (
     <MemoryRouter initialEntries={['/flows/3']}>
       <Routes>
@@ -35,7 +35,7 @@ describe('useFlowActions', () => {
       order.push('patch')
       return respond({ flow: { ...FLOW, enabled: true } })
     })
-    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok' }), { wrapper: withRouter })
+    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.toggle(flush))
 
@@ -54,24 +54,29 @@ describe('useFlowActions', () => {
       .mockResolvedValueOnce(respond({ error: 'Add a block that starts the flow.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
     const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok', onLogout }), {
-      wrapper: withRouter,
+      wrapper: RouterWrapper,
     })
 
     await act(() => result.current.toggle(flush))
+
     expect(result.current.notice).toBe('Add a block that starts the flow.')
+
     await act(() => result.current.toggle(flush))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
     expect(result.current.enabled).toBe(false)
   })
 
   it('says when a save turned the flow off', () => {
     const { result } = renderHook(() => useFlowActions({ flow: { ...FLOW, enabled: true }, token: 'tok' }), {
-      wrapper: withRouter,
+      wrapper: RouterWrapper,
     })
 
     act(() => result.current.takeSaved({ ...FLOW, enabled: true }))
+
     expect(result.current.notice).toBeNull()
+
     act(() => result.current.takeSaved({ ...FLOW, enabled: false }))
 
     expect(result.current.enabled).toBe(false)
@@ -82,7 +87,7 @@ describe('useFlowActions', () => {
 
   it('deletes the flow and goes back to the list', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
-    const { result } = renderHook(() => useActionsAndPath({ flow: FLOW, token: 'tok' }), { wrapper: withRouter })
+    const { result } = renderHook(() => useActionsAndPath({ flow: FLOW, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.remove())
 

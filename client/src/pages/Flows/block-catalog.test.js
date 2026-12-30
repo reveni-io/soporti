@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeStart, flowAskPath, flowPath } from './block-catalog.js'
+import { describeStart, flowAskPath, flowPath, flowRunPath } from './block-catalog.js'
 
 function graphWith(block) {
   return { blocks: [{ id: 'b', type: 'agent', values: {} }, block], lines: [] }
@@ -36,5 +36,6 @@ describe('flowPath', () => {
   it('builds the link to a flow', () => {
     expect(flowPath(3)).toBe('/flows/3')
     expect(flowAskPath(5)).toBe('/flows/asks/5')
+    expect(flowRunPath(3, 11)).toBe('/flows/3/runs?run=11')
   })
 })

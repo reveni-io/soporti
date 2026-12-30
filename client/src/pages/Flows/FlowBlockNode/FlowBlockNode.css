@@ -1,4 +1,4 @@
-.flow-block {
+.flow-block-node {
   display: flex;
   align-items: center;
   gap: var(--sp3);
@@ -11,45 +11,45 @@
   box-shadow: var(--shadow-card);
 }
 
-.flow-block--selected {
+.flow-block-node--selected {
   border-color: var(--accent-strong);
   box-shadow: var(--focus-ring);
 }
 
-.flow-block__text {
+.flow-block-node__text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.flow-block__title,
-.flow-block__ref {
+.flow-block-node__title,
+.flow-block-node__ref {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.flow-block__title {
+.flow-block-node__title {
   color: var(--text-primary);
   font-size: var(--fs-md);
   font-weight: 600;
 }
 
-.flow-block__ref {
+.flow-block-node__ref {
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
 }
 
-.flow-block .flow-block__in,
-.flow-block .flow-block__port {
+.flow-block-node .flow-block-node__in,
+.flow-block-node .flow-block-node__port {
   width: var(--sp3);
   height: var(--sp3);
   border: 2px solid var(--flow-block-bg);
   background: var(--flow-line);
 }
 
-.flow-block__port-label {
+.flow-block-node__port-label {
   position: absolute;
   top: 50%;
   left: calc(100% + var(--sp1));
@@ -60,7 +60,7 @@
   pointer-events: none;
 }
 
-.flow-block__mark {
+.flow-block-node__mark {
   position: absolute;
   top: calc(-1 * var(--sp3));
   right: var(--sp3);

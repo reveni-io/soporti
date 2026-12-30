@@ -1,13 +1,18 @@
 import { Router } from 'express'
 import { answerFlowAsk, findAnswerRefusal, getFlowAsk, listOpenFlowAsks } from '../db/flow-asks.js'
-import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_NO_PORT, FLOW_YES_PORT } from '../constants.js'
+import {
+  FLOW_AGAIN_PORT,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_NO_PORT,
+  FLOW_YES_PORT,
+} from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueFlowRun } from '../flows/run.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
-const TEXT_MAX_LENGTH = 4000
 const NOTE_MAX_LENGTH = 1000
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 const ALREADY_ANSWERED = 'This question already has an answer.'
@@ -16,9 +21,14 @@ function parseText(body) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
 
   if (!text) return { error: 'Write an answer.' }
-  if (text.length > TEXT_MAX_LENGTH) return { error: `The answer is too long (max ${TEXT_MAX_LENGTH} characters).` }
+  if (text.length > FLOW_LONG_TEXT_MAX_LENGTH)
+    return { error: `The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).` }
 
   return { value: text }
+}
+
+function hasText(body) {
+  return typeof body?.text === 'string' && body.text.trim() !== ''
 }
 
 function canDraftAgain(ask) {
@@ -39,6 +49,7 @@ function parseApproval(ask, body) {
   if (body?.answer === FLOW_AGAIN_PORT) return parseSendBack(ask, body)
   if (!APPROVAL_PORTS.includes(body?.answer)) return { error: 'Answer yes or no.' }
   if (!ask.isEditable) return { value: { port: body.answer } }
+  if (body.answer === FLOW_NO_PORT && !hasText(body)) return { value: { port: FLOW_NO_PORT } }
 
   const text = parseText(body)
 

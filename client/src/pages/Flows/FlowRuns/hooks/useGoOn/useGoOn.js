@@ -1,25 +1,26 @@
 import { useState } from 'react'
 import { FLOW_RUN_FAILED } from '../../../../../constants.js'
-import { goOnFlowRun, isUnauthorized } from '../../../../../services/services.js'
+import { goOnFlowRun, isConflict, isUnauthorized } from '../../../../../services/services.js'
 
 function findFailedStep(run) {
-  if (run.status !== FLOW_RUN_FAILED) return null
+  if (run.status !== FLOW_RUN_FAILED || run.continuedAt) return null
 
   return run.steps?.findLast(step => step.error) ?? null
 }
 
-export function useGoOn({ flow, run, token, onLogout, onStarted }) {
+export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStale }) {
   const [isStarting, setIsStarting] = useState(false)
   const [error, setError] = useState(null)
   const failed = findFailedStep(run)
-  const block = failed ? (flow.graph.blocks.find(other => other.id === failed.blockId) ?? null) : null
+  const { blocks } = graph
+  const block = failed ? (blocks.find(other => other.id === failed.blockId) ?? null) : null
 
   async function goOn() {
     setIsStarting(true)
     setError(null)
 
     try {
-      const { run: started } = await goOnFlowRun(token, flow.id, run.id)
+      const { run: started } = await goOnFlowRun(token, flowId, run.id)
 
       onStarted(started)
     } catch (err) {
@@ -28,6 +29,7 @@ export function useGoOn({ flow, run, token, onLogout, onStarted }) {
         return
       }
       setError(err.message)
+      if (isConflict(err)) onStale()
     } finally {
       setIsStarting(false)
     }

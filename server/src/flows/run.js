@@ -6,7 +6,14 @@ import {
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
 } from '../constants.js'
-import { closeFlowAsks, createFlowAsks, takeFlowAnswers } from '../db/flow-asks.js'
+import {
+  closeFlowAsks,
+  createFlowAsks,
+  listUntoldFlowAsks,
+  markFlowAnswersUsed,
+  markFlowAskTold,
+  readFlowAnswers,
+} from '../db/flow-asks.js'
 import {
   claimAnsweredFlowRun,
   createFlowRun,
@@ -21,11 +28,14 @@ import { createExecutor } from './executors.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 
 const ERROR_MAX_LENGTH = 500
-const TEST_ASK_WAIT_MS = 3_600_000
+const RUN_BROKE =
+  'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
+
+const activeRuns = new Set()
 
 function waitMsOf(block, run) {
   if (block.type === FLOW_WAIT_BLOCK) return FLOW_WAIT_TIMES[block.values.time]
-  if (run.isTest) return TEST_ASK_WAIT_MS
+  if (run.isTest) return FLOW_ASK_WAITS.hour
 
   return FLOW_ASK_WAITS[block.values.wait]
 }
@@ -47,14 +57,24 @@ function buildAskRow(flow, run, ask) {
   }
 }
 
+async function tellAbout(flow, ask) {
+  await notifyFlowAsk(flow, ask)
+  await markFlowAskTold(ask.id)
+}
+
+async function tellWhoAnswers(flow, run) {
+  if (run.isTest) return
+
+  const untold = await listUntoldFlowAsks(run.id)
+
+  await Promise.all(untold.map(ask => tellAbout(flow, ask)))
+}
+
 async function waitForAnswers(flow, run, { steps, asks }) {
-  const created = await createFlowAsks(asks.map(ask => buildAskRow(flow, run, ask)))
+  await createFlowAsks(asks.map(ask => buildAskRow(flow, run, ask)))
+  await tellWhoAnswers(flow, run)
 
-  await waitFlowRun(run.id, { steps })
-
-  const toTell = run.isTest ? [] : created.filter(ask => ask.kind !== FLOW_WAIT_BLOCK)
-
-  await Promise.all(toTell.map(ask => notifyFlowAsk(flow, ask)))
+  if (!(await waitFlowRun(run.id, { steps }))) return forgetEndedRun(run.id)
 
   await continueFlowRun(run.id)
 }
@@ -77,8 +97,13 @@ async function endRun(flow, run, { status, steps, error }) {
   if (status !== FLOW_RUN_DONE && !run.isTest) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
 }
 
+async function forgetEndedRun(runId) {
+  await closeFlowAsks(runId)
+  await forgetRunState(runId)
+}
+
 export async function forgetFlowRuns(runIds) {
-  await Promise.all(runIds.map(forgetRunState))
+  await Promise.all(runIds.map(forgetEndedRun))
 }
 
 async function runGraph(flow, run, { answers, start }) {
@@ -86,6 +111,8 @@ async function runGraph(flow, run, { answers, start }) {
   const checkpointer = await getFlowCheckpointer()
   const threadId = threadOf(run.id)
   const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
+
+  if (answers) await markFlowAnswersUsed(run.id, Object.keys(answers))
 
   if (asks.length > 0 && !ending) return waitForAnswers(flow, run, { steps, asks })
 
@@ -95,16 +122,22 @@ async function runGraph(flow, run, { answers, start }) {
 }
 
 async function advanceRun(flow, run, { answers, start } = {}) {
+  activeRuns.add(run.id)
+
   try {
     await runGraph(flow, run, { answers, start })
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id}:`, err)
-    await endRun(flow, run, { status: FLOW_RUN_FAILED, error: err.message.slice(0, ERROR_MAX_LENGTH) })
+    await endRun(flow, run, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
+  } finally {
+    activeRuns.delete(run.id)
   }
 }
 
 async function findFlowAsStarted(run) {
   const flow = await findFlowToRun(run.flowId)
+
+  if (!flow) return null
 
   return { ...flow, graph: run.graph ?? flow.graph }
 }
@@ -124,13 +157,22 @@ export async function continueFlowRun(runId) {
   if (!run) return
 
   const flow = await findFlowAsStarted(run)
-  const answers = await takeFlowAnswers(run.id)
+
+  if (!flow) return
+
+  const answers = await readFlowAnswers(run.id)
 
   await advanceRun(flow, run, { answers })
+}
+
+async function resumeRun(run) {
+  const flow = await findFlowAsStarted(run)
+
+  if (flow) await advanceRun(flow, run)
 }
 
 export async function resumeInterruptedFlowRuns() {
   const runs = await listInterruptedFlowRuns()
 
-  for (const run of runs) await advanceRun(await findFlowAsStarted(run), run)
+  for (const run of runs.filter(candidate => !activeRuns.has(candidate.id))) await resumeRun(run)
 }

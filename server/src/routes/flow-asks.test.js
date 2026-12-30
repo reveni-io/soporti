@@ -20,7 +20,10 @@ const GRAPH = {
     { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
     { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
   ],
-  lines: [{ from: 'q', port: 'yes', to: 'n', max: null }],
+  lines: [
+    { from: 'b', port: 'out', to: 'q', max: null },
+    { from: 'q', port: 'yes', to: 'n', max: null },
+  ],
 }
 const STORED = { flowId: 3, ownerId: 9, graph: GRAPH, trigger: { customer: 'Marta', body: 'Two items are missing.' } }
 const APPROVAL = {
@@ -65,6 +68,7 @@ describe('flow asks routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.asks).toEqual([APPROVAL])
+      expect(listOpenFlowAsks).toHaveBeenCalledTimes(1)
       expect(listOpenFlowAsks).toHaveBeenCalledWith(9)
     })
 
@@ -92,6 +96,7 @@ describe('flow asks routes', () => {
         canDraftAgain: true,
         guard: null,
       })
+      expect(getFlowAsk).toHaveBeenCalledTimes(1)
       expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
     })
 
@@ -164,7 +169,22 @@ describe('flow asks routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.ask.answer).toEqual({ port: 'yes', text: 'Sorry about that.' })
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'Sorry about that.' })
+      expect(continueFlowRun).toHaveBeenCalledTimes(1)
+      expect(continueFlowRun).toHaveBeenCalledWith(11)
+    })
+
+    it('takes a no on text that can be edited without asking for a text', async () => {
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
+      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'no' } })
+
+      const res = await request(app).post('/21/answer').send({ answer: 'no', text: ' ' })
+
+      expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
+      expect(continueFlowRun).toHaveBeenCalledTimes(1)
       expect(continueFlowRun).toHaveBeenCalledWith(11)
     })
 
@@ -175,6 +195,7 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: 'ignored' })
 
       expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     })
 
@@ -185,7 +206,9 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/21/answer').send({ answer: 'again', note: ' Shorter. ' })
 
       expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
+      expect(continueFlowRun).toHaveBeenCalledTimes(1)
       expect(continueFlowRun).toHaveBeenCalledWith(11)
     })
 
@@ -196,6 +219,7 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/22/answer').send({ stop: true, text: '' })
 
       expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { stop: true })
     })
 
@@ -206,7 +230,9 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
 
       expect(res.status).toBe(200)
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
+      expect(continueFlowRun).toHaveBeenCalledTimes(1)
       expect(continueFlowRun).toHaveBeenCalledWith(12)
     })
 
@@ -296,9 +322,10 @@ describe('flow asks routes', () => {
       continueFlowRun.mockRejectedValueOnce(new Error('boom'))
 
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(200)
-      await vi.waitFor(() =>
+
+      await vi.waitFor(() => {
         expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with run 12:', expect.any(Error))
-      )
+      })
 
       answerFlowAsk.mockRejectedValueOnce(new Error('DB down'))
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(500)

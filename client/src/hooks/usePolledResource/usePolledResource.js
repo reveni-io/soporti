@@ -7,19 +7,31 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
   const [error, setError] = useState(null)
   const onLogoutRef = useRef(onLogout)
   const isMountedRef = useRef(true)
+  const requestsRef = useRef(0)
+  const appliedRef = useRef(0)
   onLogoutRef.current = onLogout
 
   const isPolling = Boolean(token) && data !== null && shouldPoll(data)
 
   const refresh = useCallback(
     async isCurrent => {
+      requestsRef.current += 1
+      const request = requestsRef.current
+
+      function takesOver() {
+        if (!isCurrent() || request < appliedRef.current) return false
+
+        appliedRef.current = request
+        return true
+      }
+
       try {
         const next = await fetchResource(token)
-        if (!isCurrent()) return
+        if (!takesOver()) return
         setData(next)
         setError(null)
       } catch (err) {
-        if (!isCurrent()) return
+        if (!takesOver()) return
         if (isUnauthorized(err)) {
           onLogoutRef.current?.()
           return

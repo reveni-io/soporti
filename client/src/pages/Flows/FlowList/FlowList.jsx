@@ -4,7 +4,7 @@ import { FLOW_RUN_FAILED } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { describeStart, flowPath } from '../block-catalog.js'
-import { useFlows } from '../hooks/useFlows/useFlows.js'
+import { useFlows } from '../../../hooks/useFlows/useFlows.js'
 import { describeLastRun } from './last-run.js'
 import { useFlowCreate } from './hooks/useFlowCreate/useFlowCreate.js'
 import { useFlowTemplates } from './hooks/useFlowTemplates/useFlowTemplates.js'
@@ -14,11 +14,14 @@ import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
 const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
+const WAIT_ROWS = ['first', 'second']
+const WAIT_CELLS = ['flow', 'start', 'last', 'state']
+
 export default function FlowList({ token, onLogout }) {
   const { flows, loading, error } = useFlows(token, onLogout)
-  const { asks, error: asksError } = useFlowAsks(token, onLogout)
+  const { asks, loading: asksLoading, error: asksError } = useFlowAsks(token, onLogout)
   const creator = useFlowCreate({ token, onLogout })
-  const { templates } = useFlowTemplates(token)
+  const { templates, loading: templatesLoading } = useFlowTemplates(token, onLogout)
 
   return (
     <div className="flow-list">
@@ -35,8 +38,13 @@ export default function FlowList({ token, onLogout }) {
           </p>
         </div>
         <div className="flow-list__actions">
-          <ImportFlow onImport={creator.create} />
-          <button type="button" className="btn btn--primary" onClick={() => creator.create(NEW_FLOW)}>
+          <ImportFlow isBusy={creator.isCreating} onImport={creator.create} />
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={creator.isCreating}
+            onClick={() => creator.create(NEW_FLOW)}
+          >
             New flow
           </button>
         </div>
@@ -44,46 +52,88 @@ export default function FlowList({ token, onLogout }) {
 
       <main className="flow-list__body">
         {creator.error && <p className="alert alert--error">{creator.error}</p>}
-        <WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />
-        <FlowTable flows={flows} loading={loading} error={error} />
-        <section aria-label="Start from one that works">
-          <h2 className="flow-list__subtitle">Start from one that works</h2>
-          <ul className="flow-list__templates">
-            {templates.map(template => (
-              <li key={template.key ?? template.name}>
-                <button
-                  type="button"
-                  className="card flow-list__template"
-                  onClick={() => creator.create({ name: template.name, graph: template.build() })}
-                >
-                  <b>{template.name}</b>
-                  <span className="flow-list__meta">{template.about}</span>
-                  <span className="flow-list__meta flow-list__uses">{template.uses}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <FlowListBody
+          isLoading={loading || asksLoading || templatesLoading}
+          flows={flows}
+          error={error}
+          waiting={<WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />}
+        >
+          <section aria-label="Start from one that works">
+            <h2 className="flow-list__subtitle">Start from one that works</h2>
+            <ul className="flow-list__templates">
+              {templates.map(template => (
+                <li key={template.key ?? template.name}>
+                  <button
+                    type="button"
+                    className="card flow-list__template"
+                    disabled={creator.isCreating}
+                    onClick={() => creator.create({ name: template.name, graph: template.build() })}
+                  >
+                    <b>{template.name}</b>
+                    <span className="flow-list__meta">{template.about}</span>
+                    <span className="flow-list__meta flow-list__uses">{template.uses}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </FlowListBody>
       </main>
     </div>
   )
 }
 
-function FlowTable({ flows, loading, error }) {
-  if (loading) return <p className="flow-list__muted">Loading...</p>
+function FlowListBody({ isLoading, flows, error, waiting, children }) {
+  if (isLoading) return <FlowTableWait />
+
+  return (
+    <>
+      {waiting}
+      <FlowTable flows={flows} error={error} />
+      {children}
+    </>
+  )
+}
+
+function FlowTableHead() {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">Flow</th>
+        <th scope="col">Starts with</th>
+        <th scope="col">Last run</th>
+        <th scope="col">State</th>
+      </tr>
+    </thead>
+  )
+}
+
+function FlowTableWait() {
+  return (
+    <table className="flow-list__table" aria-busy="true" aria-label="Loading your flows">
+      <FlowTableHead />
+      <tbody>
+        {WAIT_ROWS.map(row => (
+          <tr key={row}>
+            {WAIT_CELLS.map(cell => (
+              <td key={cell}>
+                <span className="flow-list__bar" />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function FlowTable({ flows, error }) {
   if (error) return <p className="alert alert--error">{error}</p>
   if (flows.length === 0) return <p className="flow-list__muted">No flows yet. Start one with “New flow”.</p>
 
   return (
     <table className="flow-list__table">
-      <thead>
-        <tr>
-          <th scope="col">Flow</th>
-          <th scope="col">Starts with</th>
-          <th scope="col">Last run</th>
-          <th scope="col">State</th>
-        </tr>
-      </thead>
+      <FlowTableHead />
       <tbody>
         {flows.map(flow => (
           <tr key={flow.id}>

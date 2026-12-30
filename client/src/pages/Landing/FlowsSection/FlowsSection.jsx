@@ -14,12 +14,12 @@ const POINTS = [
   {
     icon: 'subagents',
     title: 'Blocks you draw',
-    text: 'Start with the new tickets of a Zendesk view, the Gmail emails that match a search or a time of day. Add agents that read your sources, ask one of your bots, an If that picks a line, a guard that checks a text before it goes on, and blocks that post in Slack, leave a note in the ticket, file a Shortcut story, answer the email or label it for the flow that answers it. Lines can run side by side, or go back a few times until a reviewer agrees. Drop a line anywhere to pick what comes next, start from a template that already works or one your team shared, import one as JSON, and undo any change.',
+    text: 'Start with the new tickets of a Zendesk view, the Gmail emails that match a search or a time of day. Add agents that read your sources, ask one of your bots, an If that picks a line, a guard that checks a text before it goes on, and blocks that post in Slack, leave a note in the ticket, file a Shortcut story, answer the email or label it for the flow that answers it. Lines can run side by side, or go back a few times until a reviewer agrees. Drop a line anywhere to pick what comes next, start from a template that already works or one your team shared, import one as JSON, and undo your last changes to the drawing.',
   },
   {
     icon: 'check',
     title: 'A person says yes',
-    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack, with Yes and No right there, and on their devices, and goes on with their answer, also after a restart. Not happy with a draft? Send it back to the agent with a note. Or just wait a day and go on.',
+    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack, with Yes and No right there when the whole text fits, and on their devices, and goes on with their answer, also after a restart. Not happy with what the agent right before it wrote? Send it back with a note. Or just wait a day and go on.',
   },
   {
     icon: 'clock',
@@ -51,11 +51,7 @@ export default function FlowsSection() {
           />
           <dl className="lp-flows__points">
             {POINTS.map((point, index) => (
-              <div
-                key={point.title}
-                className="lp-flows__point lp-rise"
-                style={staggerStyle(FIRST_POINT_INDEX + index)}
-              >
+              <div key={point.title} className="lp-rise" style={staggerStyle(FIRST_POINT_INDEX + index)}>
                 <dt className="lp-flows__term">
                   <span className="lp-icon-tile">
                     <Icon name={point.icon} size={ICON_SIZE} />
@@ -68,7 +64,7 @@ export default function FlowsSection() {
           </dl>
         </div>
 
-        <div className="lp-flows__visual lp-rise" style={staggerStyle(2)} aria-hidden="true">
+        <div className="lp-rise" style={staggerStyle(2)} aria-hidden="true">
           <PreviewWindow title="Urgent tickets to Slack" badge="On">
             <ol className="lp-flows__blocks">
               {BLOCKS.map(block => (

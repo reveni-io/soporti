@@ -15,15 +15,33 @@ describe('useFlowTemplates', () => {
       }),
     })
 
-    const { result } = renderHook(() => useFlowTemplates('tok'))
-    await waitFor(() => expect(result.current.templates).toHaveLength(FLOW_TEMPLATES.length + 1))
+    const { result } = renderHook(() => useFlowTemplates('tok', vi.fn()))
+
+    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.templates).toHaveLength(FLOW_TEMPLATES.length + 1)
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/templates$/)
+
     const [shared, ...builtIn] = result.current.templates
+
     expect(shared).toMatchObject({ key: 'a1', name: 'Legal replies', about: 'Answers legal emails.' })
     expect(shared.uses).toBe('Shared in Soporti')
     expect(shared.build()).toBe(GRAPH)
     expect(builtIn).toEqual(FLOW_TEMPLATES)
+  })
+
+  it('keeps the ones that come with Soporti when the shared ones cannot load, and logs out when the session is gone', async () => {
+    const onLogout = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
+
+    const { result } = renderHook(() => useFlowTemplates('tok', onLogout))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.templates).toEqual(FLOW_TEMPLATES)
+    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 })

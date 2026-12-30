@@ -1,5 +1,5 @@
-import { FLOW_SPENT_PORT } from '../../../constants.js'
-import { BLOCK_TYPES, isStartBlock } from '../block-catalog.js'
+import { FLOW_NO_PORT, FLOW_PASS_PORT, FLOW_SPENT_PORT, FLOW_WARN_PORT, FLOW_YES_PORT } from '../../constants.js'
+import { BLOCK_TYPES, isStartBlock } from './block-catalog.js'
 import { dataBefore, initialValues } from './block-fields.js'
 
 const NODE_TYPE = 'block'
@@ -8,8 +8,19 @@ const FIRST_X = 48
 const FIRST_Y = 200
 const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
-const PORT_LABELS = { yes: 'Yes', no: 'No', pass: 'Passes', warn: 'Warns' }
-const PORT_ROWS = { yes: -1, no: 1, pass: -1, warn: 1, [FLOW_SPENT_PORT]: 2 }
+const PORT_LABELS = {
+  [FLOW_YES_PORT]: 'Yes',
+  [FLOW_NO_PORT]: 'No',
+  [FLOW_PASS_PORT]: 'Passes',
+  [FLOW_WARN_PORT]: 'Warns',
+}
+const PORT_ROWS = {
+  [FLOW_YES_PORT]: -1,
+  [FLOW_NO_PORT]: 1,
+  [FLOW_PASS_PORT]: -1,
+  [FLOW_WARN_PORT]: 1,
+  [FLOW_SPENT_PORT]: 2,
+}
 const ROW_HEIGHT = 120
 
 function lineKey(line) {
@@ -155,7 +166,7 @@ export function linesOutOf(block, graph) {
   }
 }
 
-export function markNodes(nodes, { lines, marks }) {
+function markNodes(nodes, { lines, marks }) {
   return nodes.map(node => ({
     ...node,
     data: {
@@ -166,8 +177,18 @@ export function markNodes(nodes, { lines, marks }) {
   }))
 }
 
-export function markEdges(edges, marks) {
+function markEdges(edges, marks) {
   return edges.map(edge => ({ ...edge, animated: Boolean(marks?.ports.has(`${edge.source}:${edge.sourceHandle}`)) }))
+}
+
+export function markGraph(nodes, edges, marks) {
+  const lines = edges.map(edge => edge.data.line)
+
+  return { nodes: markNodes(nodes, { lines, marks }), edges: markEdges(edges, marks) }
+}
+
+export function drawRun(graph, marks) {
+  return markGraph(graph.blocks.map(toNode), graph.lines.map(toEdge), marks)
 }
 
 function dropLooseOnce(edges) {

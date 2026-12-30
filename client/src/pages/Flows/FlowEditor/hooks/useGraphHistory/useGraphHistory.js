@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { toEdge, toGraph, toNode } from '../../flow-graph.js'
+import { toEdge, toGraph, toNode } from '../../../flow-graph.js'
 
 const MAX_STEPS = 40
 

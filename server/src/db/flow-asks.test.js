@@ -16,7 +16,10 @@ function makeChain(op, columns) {
     },
     orderBy: () => chain,
     limit: () => chain,
-    onConflictDoNothing: () => chain,
+    onConflictDoNothing: () => {
+      call.steps.onConflict = 'nothing'
+      return chain
+    },
     set: v => {
       call.steps.set = v
       return chain
@@ -48,7 +51,10 @@ const {
   answerLateFlowAsks,
   findAnswerRefusal,
   closeFlowAsks,
-  takeFlowAnswers,
+  readFlowAnswers,
+  markFlowAnswersUsed,
+  listUntoldFlowAsks,
+  markFlowAskTold,
 } = await import('./flow-asks.js')
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
@@ -59,11 +65,35 @@ beforeEach(() => {
 })
 
 describe('createFlowAsks', () => {
-  it('stores the asks and returns only the new ones', async () => {
+  it('stores the asks and skips the ones a rerun already stored', async () => {
+    await createFlowAsks([{ runId: 11, interruptId: 'i1' }])
+
+    expect(calls[0].op).toBe('insert')
+    expect(calls[0].steps.values).toEqual([{ runId: 11, interruptId: 'i1' }])
+    expect(calls[0].steps.onConflict).toBe('nothing')
+  })
+})
+
+describe('listUntoldFlowAsks', () => {
+  it('returns the open asks of a run nobody was told about yet, never a wait', async () => {
     queue = [[ASK]]
 
-    expect(await createFlowAsks([{ runId: 11, interruptId: 'i1' }])).toEqual([ASK])
-    expect(calls[0].steps.values).toEqual([{ runId: 11, interruptId: 'i1' }])
+    expect(await listUntoldFlowAsks(11)).toEqual([ASK])
+
+    const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+    expect(sql).toContain('"flow_asks"."answered_at" is null')
+    expect(sql).toContain('"flow_asks"."notified_at" is null')
+    expect(sql).toContain('"flow_asks"."kind" <> $2')
+    expect(params).toEqual([11, 'wait'])
+  })
+})
+
+describe('markFlowAskTold', () => {
+  it('records when whoever answers was told', async () => {
+    await markFlowAskTold(21)
+
+    expect(calls[0].steps.set).toEqual({ notifiedAt: expect.any(Date) })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where).params).toEqual([21])
   })
 })
 
@@ -72,6 +102,10 @@ describe('listOpenFlowAsks', () => {
     queue = [[{ ...ASK, flowName: 'Urgent tickets' }]]
 
     expect(await listOpenFlowAsks(9)).toEqual([{ ...ASK, flowName: 'Urgent tickets' }])
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and "flow_runs"."status" = $3 and "flow_runs"."is_test" = $4)',
+      params: [9, 'wait', 'waiting', false],
+    })
   })
 })
 
@@ -89,6 +123,10 @@ describe('getFlowAsk', () => {
     queue = [[ASK], []]
 
     expect(await getFlowAsk(21, 9)).toEqual(ASK)
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."id" = $1 and "flow_asks"."user_id" = $2 and "flow_asks"."kind" <> $3)',
+      params: [21, 9, 'wait'],
+    })
     expect(await getFlowAsk(21, 8)).toBeNull()
   })
 
@@ -153,36 +191,56 @@ describe('closeFlowAsks', () => {
   it('closes the questions of the run nobody answered, so none of them takes an answer or waits', async () => {
     await closeFlowAsks(11)
 
-    expect(calls).toHaveLength(1)
     expect(calls[0].op).toBe('update')
     expect(calls[0].steps.set).toEqual({
       answer: { closed: true },
       answeredAt: expect.any(Date),
       resumedAt: calls[0].steps.set.answeredAt,
     })
-    const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
-    expect(sql).toContain('"answered_at" is null')
-    expect(params).toEqual([11])
+
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."run_id" = $1 and "flow_asks"."answered_at" is null)',
+      params: [11],
+    })
   })
 })
 
 describe('answerLateFlowAsks', () => {
-  it('answers the asks past their time and returns each run once', async () => {
+  it('answers the open asks past their time as late', async () => {
     const now = new Date('2026-12-21T09:00:00Z')
-    queue = [[{ runId: 11 }, { runId: 11 }, { runId: 12 }]]
 
-    expect(await answerLateFlowAsks(now)).toEqual([11, 12])
+    await answerLateFlowAsks(now)
+
     expect(calls[0].steps.set).toEqual({ answer: { late: true }, answeredAt: now })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."expires_at" < $1 and "flow_asks"."answered_at" is null)',
+      params: [now.toISOString()],
+    })
   })
 })
 
-describe('takeFlowAnswers', () => {
-  it('marks the answers of a run as used and returns them by interrupt, with how long each waited', async () => {
+describe('readFlowAnswers', () => {
+  it('returns the answers of a run by interrupt, with how long each waited, and leaves them unused', async () => {
     const createdAt = new Date('2026-12-24T09:00:00Z')
     const answeredAt = new Date('2026-12-24T11:30:00Z')
     queue = [[{ interruptId: 'i1', answer: { port: 'yes' }, createdAt, answeredAt }]]
 
-    expect(await takeFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 9_000_000 } })
+    expect(await readFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 9_000_000 } })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."run_id" = $1 and "flow_asks"."answered_at" is not null and "flow_asks"."resumed_at" is null)',
+      params: [11],
+    })
+    expect(calls.filter(call => call.steps.set)).toEqual([])
+  })
+})
+
+describe('markFlowAnswersUsed', () => {
+  it('marks only the answers the run took', async () => {
+    await markFlowAnswersUsed(11, ['i1', 'i2'])
+
+    const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
     expect(calls[0].steps.set).toEqual({ resumedAt: expect.any(Date) })
+    expect(sql).toContain('"flow_asks"."interrupt_id" in ($2, $3)')
+    expect(params).toEqual([11, 'i1', 'i2'])
   })
 })

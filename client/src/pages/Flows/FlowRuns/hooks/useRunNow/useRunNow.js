@@ -10,11 +10,11 @@ export function useRunNow({ flow, token, onLogout, onStarted }) {
 
   async function start() {
     setIsStarting(true)
+    setError(null)
 
     try {
       const { run } = await runFlow(token, flow.id, ticket.trim())
 
-      setError(null)
       setTicket('')
       onStarted(run)
     } catch (err) {

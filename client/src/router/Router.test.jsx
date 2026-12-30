@@ -252,7 +252,7 @@ describe('Router', () => {
     expect(screen.getByTestId('flows-page')).toHaveTextContent('5ask')
   })
 
-  it('renders the list of flows at /flows and for an id that is not a number', () => {
+  it('renders the list of flows for a flow id that is not a number', () => {
     renderAt('/flows/abc')
     expect(screen.getByTestId('flows-page')).toBeEmptyDOMElement()
   })

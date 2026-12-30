@@ -18,6 +18,7 @@ describe('flow templates', () => {
 
     expect(await listFlowTemplates()).toEqual([])
     expect(await listFlowTemplates()).toEqual([STORED])
+    expect(getConfigValue).toHaveBeenCalledTimes(2)
     expect(getConfigValue).toHaveBeenCalledWith('flow_templates')
   })
 
@@ -50,6 +51,10 @@ describe('flow templates', () => {
     ])
 
     expect(setConfigValue).toHaveBeenCalledTimes(2)
+    expect(setConfigValue.mock.calls).toEqual([
+      ['flow_templates', [STORED, added[0]]],
+      ['flow_templates', [STORED, ...added]],
+    ])
     expect(stored).toEqual([STORED, ...added])
   })
 

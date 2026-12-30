@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { FLOW_VIEW_ASK, FLOW_VIEW_RUNS } from '../../constants.js'
 import Flows from './Flows.jsx'
 
 vi.mock('../../hooks/useAuth/useAuth.js', () => ({ useAuth: () => ({ token: 'tok', logout: vi.fn() }) }))
@@ -44,7 +45,7 @@ describe('Flows', () => {
 
     render(
       <MemoryRouter>
-        <Flows flowId={3} view="runs" />
+        <Flows flowId={3} view={FLOW_VIEW_RUNS} />
       </MemoryRouter>
     )
 
@@ -64,7 +65,7 @@ describe('Flows', () => {
 
     render(
       <MemoryRouter>
-        <Flows askId={5} view="ask" />
+        <Flows askId={5} view={FLOW_VIEW_ASK} />
       </MemoryRouter>
     )
 

@@ -1,36 +1,39 @@
+import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
 import { getThread, searchMessages } from '../gmail/client.js'
 import { findCandidates } from '../schedules/gmail-input.js'
+import { messageIdOf } from '../schedules/input-keys.js'
 
-const EACH_MESSAGE_MODE = 'message'
 const LOOK_BACK_MS = 6 * 60 * 60_000
+const NOT_FROM_ME = '-from:me'
 
 export class NoEmailMatchError extends Error {}
 
-export async function readEmailTrigger(userId, threadId) {
+export async function readEmailTrigger(userId, { threadId, messageId }) {
   const thread = await getThread(userId, threadId)
-  const newest = thread.messages.at(-1)
+  const email = thread.messages.find(message => message.id === messageId)
 
   return {
     id: thread.threadId,
     url: thread.url,
     subject: thread.subject ?? '',
-    from: newest?.from ?? '',
-    body: newest?.body ?? '',
+    from: email?.from ?? '',
+    body: email?.body ?? '',
   }
 }
 
 export async function readNewestEmail(userId, start) {
-  const { messages } = await searchMessages(userId, { query: start.values.query, maxResults: 1 })
+  const query = `(${start.values.query}) ${NOT_FROM_ME}`
+  const { messages } = await searchMessages(userId, { query, maxResults: 1 })
 
-  if (messages.length === 0) throw new NoEmailMatchError(`No email matches "${start.values.query}".`)
+  if (messages.length === 0) throw new NoEmailMatchError(`No email from someone else matches "${start.values.query}".`)
 
-  return readEmailTrigger(userId, messages[0].threadId)
+  return readEmailTrigger(userId, { threadId: messages[0].threadId, messageId: messages[0].id })
 }
 
 function toItem(candidate, mode) {
-  const key = mode === EACH_MESSAGE_MODE ? candidate.key : `thread:${candidate.ref}`
+  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `thread:${candidate.ref}`
 
-  return { key, ref: candidate.ref }
+  return { key, ref: candidate.ref, messageId: messageIdOf(candidate.key) }
 }
 
 function windowStart(since, watchedSince) {

@@ -1,5 +1,5 @@
-import { nextOutputName } from '../../block-fields.js'
-import { useOutputName } from '../../hooks/useOutputName/useOutputName.js'
+import { nextOutputName } from '../../../block-fields.js'
+import OutputName from './OutputName/OutputName.jsx'
 import './OutputsInput.css'
 
 export default function OutputsInput({ value, onChange }) {
@@ -36,30 +36,6 @@ export default function OutputsInput({ value, onChange }) {
       <button type="button" className="chip chip--pill outputs-input__add" disabled={!nextName} onClick={handleAdd}>
         Add field
       </button>
-    </div>
-  )
-}
-
-function OutputName({ name, isTaken, onRename, onRemove }) {
-  const { text, isInvalid, change } = useOutputName({ name, isTaken, onRename })
-
-  return (
-    <div>
-      <div className="outputs-input__field">
-        <input
-          className="input outputs-input__name"
-          aria-label="Field name"
-          aria-invalid={isInvalid}
-          value={text}
-          onChange={event => change(event.target.value)}
-        />
-        <button type="button" className="btn btn--secondary btn--sm" aria-label={`Remove ${name}`} onClick={onRemove}>
-          ×
-        </button>
-      </div>
-      {isInvalid && (
-        <p className="block-field__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
-      )}
     </div>
   )
 }

@@ -28,6 +28,10 @@ export function isUnauthorized(error) {
   return error?.status === 401
 }
 
+export function isConflict(error) {
+  return error?.status === 409
+}
+
 async function readJson(response) {
   try {
     return (await response.json()) ?? {}
@@ -1733,11 +1737,11 @@ export function getFlowAsk(token, id) {
   return request(`/api/flow-asks/${id}`, { token, errorMessage: 'Failed to load the question' })
 }
 
-export function answerFlowAsk(token, id, answer) {
+export function answerFlowAsk(token, id, { port, text, isEditable = true, note, stop }) {
   return request(`/api/flow-asks/${id}/answer`, {
     token,
     method: 'POST',
-    body: answer,
+    body: { answer: port, text: isEditable ? text : undefined, note, stop },
     errorMessage: 'Failed to send your answer',
   })
 }

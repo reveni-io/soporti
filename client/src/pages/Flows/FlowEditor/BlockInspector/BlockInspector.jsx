@@ -1,23 +1,17 @@
-import BlockIcon from '../BlockIcon/BlockIcon.jsx'
+import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { FLOW_SPENT_PORT } from '../../../../constants.js'
-import { askHeadline, BLOCK_TYPES } from '../../block-catalog.js'
+import { askHeadline, BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
-import { fieldsOf } from '../block-fields.js'
-import { countTimes } from '../flow-graph.js'
+import { fieldsOf } from '../../block-fields.js'
+import { countTimes } from '../../flow-graph.js'
 import { useBlockInspectorView } from '../hooks/useBlockInspectorView/useBlockInspectorView.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
 const TITLE_MAX_LENGTH = 80
 const TRIES = [1, 2, 3, 5]
-const ABOUT = {
-  start: 'Starts the flow. A flow has one of these.',
-  think: 'Only reads. Writing anywhere is the job of the blocks that do things.',
-  decide: 'Chooses which line the flow follows.',
-  pause: 'The flow stops here and goes on later, even days later.',
-  do: 'Writes outside Soporti, with exactly this text.',
-}
+const ABOUT = Object.fromEntries(BLOCK_KINDS.map(group => [group.kind, group.about]))
 
 export default function BlockInspector({
   block,
@@ -125,7 +119,7 @@ function TestAsk({ test, token, onLogout }) {
         onAnswered={test.onAnswered}
       />
       <p className="block-field__help">In a real run, whoever answers gets a Slack message and a notification.</p>
-      <button type="button" className="btn btn--secondary btn--sm" onClick={test.onStop}>
+      <button type="button" className="btn btn--secondary btn--sm" onClick={() => test.onStop()}>
         Stop the test
       </button>
     </aside>

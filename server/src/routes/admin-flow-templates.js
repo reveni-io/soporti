@@ -1,9 +1,9 @@
 import { Router } from 'express'
+import { FLOW_TEMPLATE_ID_RE } from '../constants.js'
 import { getFlow } from '../db/flows.js'
 import { addFlowTemplate, removeFlowTemplate } from '../flows/templates.js'
 
 const FLOW_ID_RE = /^\d{1,9}$/
-const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
 const ABOUT_MAX_LENGTH = 200
 
 const router = Router()
@@ -39,7 +39,7 @@ router.post('/', async (req, res) => {
 })
 
 router.delete('/:id', async (req, res) => {
-  if (!TEMPLATE_ID_RE.test(req.params.id)) return res.status(400).json({ error: 'Invalid template ID.' })
+  if (!FLOW_TEMPLATE_ID_RE.test(req.params.id)) return res.status(400).json({ error: 'Invalid template ID.' })
 
   try {
     if (!(await removeFlowTemplate(req.params.id))) return res.status(404).json({ error: 'Template not found.' })

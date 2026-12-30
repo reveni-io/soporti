@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import FlowList from './FlowList.jsx'
+import { FLOW_TEMPLATES } from './flow-templates.js'
 
 const FLOW = {
   id: 3,
@@ -19,8 +20,9 @@ function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     const path = new URL(url, 'http://localhost').pathname
     const all = { 'GET /api/flow-asks': respond({ asks: [] }), ...routes }
+    const response = all[`${options.method ?? 'GET'} ${path}`]
 
-    return Promise.resolve(all[`${options.method ?? 'GET'} ${path}`] ?? respond({}, 404))
+    return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
   })
 }
 
@@ -102,6 +104,7 @@ describe('FlowList', () => {
     expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
     expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
     expect(screen.getByRole('region', { name: 'Waiting for you' })).toHaveTextContent('Refunds, ')
+
     unmount()
 
     mockApi({ 'GET /api/flows': respond({ flows: [] }), 'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500) })
@@ -110,6 +113,7 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(await screen.findByText('Failed asks.')).toBeInTheDocument()
   })
 
@@ -120,7 +124,9 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
+
     unmount()
 
     mockApi({ 'GET /api/flows': respond({ error: 'Failed to load your flows.' }, 500) })
@@ -129,7 +135,38 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     expect(await screen.findByText('Failed to load your flows.')).toBeInTheDocument()
+  })
+
+  it('waits for the flows, what they wait for and the templates in one place shaped like the table', async () => {
+    let answerTemplates = null
+    mockApi({
+      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flows/templates': () => {
+        return new Promise(resolve => {
+          answerTemplates = resolve
+        })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => expect(answerTemplates).not.toBeNull())
+
+    expect(screen.getByRole('table', { name: 'Loading your flows' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('region', { name: 'Start from one that works' })).toBeNull()
+    expect(screen.queryByText('No flows yet. Start one with “New flow”.')).toBeNull()
+
+    answerTemplates(respond({ templates: [] }))
+
+    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Start from one that works' })).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Loading your flows' })).toBeNull()
   })
 
   it('creates a flow and opens it', async () => {
@@ -149,7 +186,43 @@ describe('FlowList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
+
     const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(posts[0][1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
+  })
+
+  it('creates one flow when New flow is clicked twice, and keeps the buttons off until it opens', async () => {
+    let answerPost = null
+    mockApi({
+      'GET /api/flows': respond({ flows: [] }),
+      'POST /api/flows': () => {
+        return new Promise(resolve => {
+          answerPost = resolve
+        })
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows']}>
+        <Routes>
+          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await userEvent.dblClick(screen.getByRole('button', { name: 'New flow' }))
+
+    expect(screen.getByRole('button', { name: 'New flow' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Import JSON' })).toBeDisabled()
+
+    answerPost(respond({ flow: { ...FLOW, id: 9 } }, 201))
+
+    expect(await screen.findByText('Editor open')).toBeInTheDocument()
+
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
     expect(posts).toHaveLength(1)
     expect(JSON.parse(posts[0][1].body)).toEqual({ name: 'New flow', graph: { blocks: [], lines: [] } })
   })
@@ -168,14 +241,20 @@ describe('FlowList', () => {
         </Routes>
       </MemoryRouter>
     )
-    const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
-    expect(templates.getAllByRole('button')).toHaveLength(6)
+    const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
+
+    expect(templates.getAllByRole('button')).toHaveLength(FLOW_TEMPLATES.length)
+
     await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
+
     const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
     expect(posts).toHaveLength(1)
+
     const created = JSON.parse(posts[0][1].body)
+
     expect(created.name).toBe('Triage and tell the team')
     expect(created.graph.blocks.map(block => block.type)).toEqual([
       'zendesk_tickets',
@@ -208,15 +287,20 @@ describe('FlowList', () => {
         <FlowList token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
-    const templates = within(screen.getByRole('region', { name: 'Start from one that works' }))
-    const shared = await templates.findByRole('button', { name: /Legal replies/ })
+    const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
+    const shared = templates.getByRole('button', { name: /Legal replies/ })
+
     expect(templates.getAllByRole('button')[0]).toBe(shared)
     expect(shared).toHaveTextContent('Answers legal emails.Shared in Soporti')
+
     await userEvent.click(shared)
 
     const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
     expect(posts).toHaveLength(1)
+
     const created = JSON.parse(posts[0][1].body)
+
     expect(created).toEqual({ name: 'Legal replies', graph })
   })
 
@@ -230,10 +314,13 @@ describe('FlowList', () => {
       </MemoryRouter>
     )
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+
     expect(await screen.findByText('Failed.')).toBeInTheDocument()
 
     mockApi({ 'POST /api/flows': respond({ error: 'Unauthorized' }, 401) })
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 })

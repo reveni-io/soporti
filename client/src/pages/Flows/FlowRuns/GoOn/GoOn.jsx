@@ -1,9 +1,18 @@
 import { useGoOn } from '../hooks/useGoOn/useGoOn.js'
 import './GoOn.css'
 
-export default function GoOn({ flow, run, token, onLogout, onStarted }) {
-  const { failed, block, isStarting, error, goOn } = useGoOn({ flow, run, token, onLogout, onStarted })
+export default function GoOn({ flowId, run, graph, token, onLogout, onStarted, onStale }) {
+  const { failed, block, isStarting, error, goOn } = useGoOn({
+    flowId,
+    run,
+    graph,
+    token,
+    onLogout,
+    onStarted,
+    onStale,
+  })
 
+  if (!block && error) return <p className="alert alert--error">{error}</p>
   if (!block) return null
 
   return (

@@ -183,6 +183,7 @@ export const flowRuns = pgTable(
     error: text('error'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    continuedAt: timestamp('continued_at', { withTimezone: true }),
   },
   table => [index('flow_runs_flow_idx').on(table.flowId, table.startedAt)]
 )
@@ -207,6 +208,7 @@ export const flowAsks = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
     resumedAt: timestamp('resumed_at', { withTimezone: true }),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [

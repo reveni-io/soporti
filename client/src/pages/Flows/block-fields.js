@@ -1,4 +1,5 @@
 import {
+  FLOW_FIRST_DAY,
   FLOW_GMAIL_SEND,
   FLOW_INTEGRATION_PREFIX,
   FLOW_SHORTCUT_COMMENT,
@@ -9,8 +10,9 @@ import {
   FLOW_TIME_WEEK,
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
-} from '../../../constants.js'
-import { REPEATS } from '../block-catalog.js'
+  WEEKDAY_LABELS,
+} from '../../constants.js'
+import { REPEATS } from './block-catalog.js'
 
 const WAIT_OPTIONS = [
   { value: FLOW_TIME_DAY, name: '1 day' },
@@ -46,8 +48,11 @@ const SHORTCUT_OPTIONS = [
   { value: FLOW_SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
-const FIRST_DAY = 1
-const LAST_WEEKDAY = 6
+const LAST_WEEKDAY = WEEKDAY_LABELS.length - 1
+const DAY_OUT_OF_RANGE = {
+  [SCHEDULE_WEEKLY]: day => day > LAST_WEEKDAY,
+  [SCHEDULE_MONTHLY]: day => day < FLOW_FIRST_DAY,
+}
 const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
@@ -189,7 +194,7 @@ const BLOCK_FIELDS = {
       label: 'What to do',
       kind: 'pick',
       options: GMAIL_ACTION_OPTIONS,
-      help: 'It answers the email that started the flow, from your Gmail. To send what an earlier block wrote, put an Ask for a yes before it.',
+      help: 'It answers the email that started the flow, from your Gmail. To send what an earlier block wrote, put an Ask for a yes on the way to it, after any agent or bot whose fields it sends.',
     },
     { key: 'text', label: 'Email', kind: 'area' },
   ],
@@ -232,9 +237,9 @@ const INITIAL_VALUES = {
 }
 
 function pickRepeats(values, repeats) {
-  const isOutOfRange = repeats === SCHEDULE_WEEKLY ? values.day > LAST_WEEKDAY : values.day < FIRST_DAY
+  const isOutOfRange = DAY_OUT_OF_RANGE[repeats]?.(values.day) ?? false
 
-  return isOutOfRange ? { ...values, repeats, day: FIRST_DAY } : { ...values, repeats }
+  return isOutOfRange ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
 }
 
 function pauseFields(textLabel, lateHelp) {

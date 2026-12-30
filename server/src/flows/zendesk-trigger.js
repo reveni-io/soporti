@@ -1,16 +1,11 @@
-import { findCandidates } from '../schedules/zendesk-input.js'
+import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
+import { findCandidates, isCustomerComment } from '../schedules/zendesk-input.js'
 import { getNewestComments, getTicket } from '../zendesk/client.js'
 
-const CUSTOMER_ROLE = 'end-user'
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
-const EACH_MESSAGE_MODE = 'message'
-
-function isFromCustomer(comment) {
-  return comment.public && comment.authorRole === CUSTOMER_ROLE
-}
 
 function findCustomerMessage(comments) {
-  return comments.findLast(isFromCustomer) ?? comments.find(comment => comment.public) ?? null
+  return comments.findLast(isCustomerComment) ?? comments.find(comment => comment.public) ?? null
 }
 
 async function readCustomerMessage(userId, ticket) {
@@ -18,7 +13,7 @@ async function readCustomerMessage(userId, ticket) {
 
   const newest = await getNewestComments(userId, ticket.id)
 
-  return newest.find(isFromCustomer) ?? findCustomerMessage(ticket.comments)
+  return newest.find(isCustomerComment) ?? findCustomerMessage(ticket.comments)
 }
 
 export async function readTicketTrigger(userId, reference) {
@@ -35,14 +30,16 @@ export async function readTicketTrigger(userId, reference) {
 }
 
 function toItem(candidate, mode) {
-  const key = mode === EACH_MESSAGE_MODE ? candidate.key : `ticket:${candidate.ref}`
+  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `ticket:${candidate.ref}`
 
   return { key, ref: candidate.ref }
 }
 
 export async function findTicketItems(userId, start, since) {
   const settings = { views: [start.values.view], statuses: OPEN_STATUSES }
-  const { candidates, uncheckedSince } = await findCandidates(userId, settings, { since })
+  const { candidates, notices, uncheckedSince } = await findCandidates(userId, settings, { since })
+
+  for (const notice of notices) console.error(`[flows] Zendesk view of user ${userId}:`, notice)
 
   return { items: candidates.map(candidate => toItem(candidate, start.values.mode)), checkedUntil: uncheckedSince }
 }

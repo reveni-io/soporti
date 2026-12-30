@@ -1,33 +1,44 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowRuns from './FlowRuns.jsx'
 
-vi.mock('@xyflow/react', () => ({
-  ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => {
-    return (
-      <div>
-        {nodes.map(node => {
-          const NodeComponent = nodeTypes[node.type]
+const diagram = vi.hoisted(() => ({ mounts: 0 }))
 
-          return (
-            <div key={node.id}>
-              <NodeComponent data={node.data} />
-              <button type="button" onClick={event => onNodeClick(event, node)}>
-                Open {node.id}
-              </button>
-            </div>
-          )
-        })}
-      </div>
-    )
-  },
-  Background: () => null,
-  Controls: () => null,
-  Handle: () => null,
-  Position: { Left: 'left', Right: 'right' },
-}))
+vi.mock('@xyflow/react', async () => {
+  const { useEffect } = await import('react')
+
+  return {
+    ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => {
+      useEffect(() => {
+        diagram.mounts += 1
+      }, [])
+
+      return (
+        <div>
+          {nodes.map(node => {
+            const NodeComponent = nodeTypes[node.type]
+
+            return (
+              <div key={node.id}>
+                <NodeComponent data={node.data} />
+                <button type="button" onClick={event => onNodeClick(event, node)}>
+                  Open {node.id}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )
+    },
+    Background: () => null,
+    Controls: () => null,
+    Handle: () => null,
+    Position: { Left: 'left', Right: 'right' },
+    useUpdateNodeInternals: () => vi.fn(),
+  }
+})
 
 const FLOW = {
   id: 3,
@@ -63,6 +74,7 @@ const DONE = {
 }
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -82,7 +94,10 @@ beforeEach(() => {
 
 describe('FlowRuns', () => {
   it('shows the last run first, with why it failed', async () => {
-    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [BROKEN, DONE] }) })
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+    })
 
     render(
       <MemoryRouter>
@@ -92,7 +107,9 @@ describe('FlowRuns', () => {
 
     expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Urgent tickets to Slack' })).toBeInTheDocument()
+
     const list = screen.getByRole('navigation', { name: 'Runs' })
+
     expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Slack said not_in_channel.')
     expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
@@ -101,7 +118,10 @@ describe('FlowRuns', () => {
   })
 
   it('opens another run and shows what each of its blocks gave', async () => {
-    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [BROKEN, DONE] }) })
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+    })
 
     render(
       <MemoryRouter>
@@ -113,6 +133,7 @@ describe('FlowRuns', () => {
     await userEvent.click(screen.getByRole('button', { name: /Triage/ }))
 
     const steps = screen.getByRole('region', { name: 'Steps' })
+
     expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to Yes')
     expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
       'urgency: high summary: Two items missing.'
@@ -140,7 +161,7 @@ describe('FlowRuns', () => {
     let runs = [failed]
     mockApi({
       'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
-      'GET /api/flows/3/runs': () => respond({ runs }),
+      'GET /api/flows/3/runs': () => respond({ graph, runs }),
       'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
       'POST /api/flows/3/runs/7/go-on': () => {
         runs = [started, failed]
@@ -154,11 +175,14 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
     const steps = await screen.findByRole('region', { name: 'Steps' })
+
     expect(screen.getByText('Off, it runs only when you run it')).toBeInTheDocument()
     expect(within(steps).getByRole('button', { name: /Triage/ })).toHaveTextContent('Took 1 min')
     expect(steps).toHaveTextContent('Not reached: “Is it urgent?”.')
+
     await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+
     expect(within(detail).getByText('Got')).toBeInTheDocument()
     expect(within(detail).getByText('Triage Charged twice')).toBeInTheDocument()
     expect(await within(detail).findByText('Notion')).toBeInTheDocument()
@@ -176,7 +200,7 @@ describe('FlowRuns', () => {
     const started = { ...DONE, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': () => respond({ runs }),
+      'GET /api/flows/3/runs': () => respond({ graph: FLOW.graph, runs }),
       'POST /api/flows/3/runs': () => {
         runs = [started, DONE]
         return respond({ run: started }, 202)
@@ -193,7 +217,9 @@ describe('FlowRuns', () => {
 
     expect(await screen.findByRole('heading', { name: 'Size question' })).toBeInTheDocument()
     expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
+
     const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
     expect(posts).toHaveLength(1)
     expect(posts[0][0]).toMatch(RUNS_URL_RE)
     expect(JSON.parse(posts[0][1].body)).toEqual({ ticket: '48209' })
@@ -202,7 +228,7 @@ describe('FlowRuns', () => {
   it('names every source an agent that was given none could read', async () => {
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ runs: [DONE] }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [DONE] }),
       'GET /api/integrations': respond({
         integrations: [
           { id: 'notion', name: 'Notion', selectable: true },
@@ -221,13 +247,17 @@ describe('FlowRuns', () => {
     await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
 
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+
     expect(within(detail).getByText('Looked at')).toBeInTheDocument()
     expect(await within(detail).findByText('Notion, Shopify')).toBeInTheDocument()
   })
 
   it('shows the flow with where the run waits, and opens what a block gave from it', async () => {
     const waiting = { ...DONE, id: 6, status: 'waiting', steps: DONE.steps.slice(0, 2), waitingAt: ['c'] }
-    mockApi({ 'GET /api/flows/3': respond({ flow: FLOW }), 'GET /api/flows/3/runs': respond({ runs: [waiting] }) })
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [waiting] }),
+    })
 
     render(
       <MemoryRouter>
@@ -237,7 +267,9 @@ describe('FlowRuns', () => {
     const diagram = await screen.findByRole('region', { name: 'Flow' })
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
     await userEvent.click(within(diagram).getByRole('button', { name: 'Open c' }))
+
     expect(within(detail).getByRole('heading', { name: 'New tickets' })).toBeInTheDocument()
+
     await userEvent.click(within(diagram).getByRole('button', { name: 'Open b' }))
 
     expect(within(diagram).getAllByText('Done')).toHaveLength(2)
@@ -245,7 +277,7 @@ describe('FlowRuns', () => {
     expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
   })
 
-  it('says when the flow has not run yet, or its runs cannot be loaded', async () => {
+  it('says why its runs cannot be loaded, without saying it never ran', async () => {
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
       'GET /api/flows/3/runs': respond({ error: 'Failed.' }, 500),
@@ -258,7 +290,166 @@ describe('FlowRuns', () => {
     )
 
     expect(await screen.findByText('Failed.')).toBeInTheDocument()
-    expect(screen.getByText('No runs yet. Run it now, or turn it on and it runs on its own.')).toBeInTheDocument()
+    expect(screen.queryByText(NO_RUNS)).toBeNull()
+  })
+
+  it('waits for the runs before it says the flow has not run yet', async () => {
+    let answerRuns = null
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': () => {
+        return new Promise(resolve => {
+          answerRuns = resolve
+        })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => expect(answerRuns).not.toBeNull())
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.queryByText(NO_RUNS)).toBeNull()
+
+    answerRuns(respond({ graph: null, runs: [] }))
+
+    expect(await screen.findByText(NO_RUNS)).toBeInTheDocument()
+  })
+
+  it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+    })
+    diagram.mounts = 0
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const list = await screen.findByRole('navigation', { name: 'Runs' })
+
+    expect(diagram.mounts).toBe(1)
+
+    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+
+    expect(diagram.mounts).toBe(2)
+  })
+
+  it('opens the run the address names', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows/3/runs?run=8']}>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'My order arrived broken' })).toBeInTheDocument()
+  })
+
+  it('says when the run the address names is not in the list, and shows the newest one', async () => {
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/flows/3/runs?run=99']}>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(
+      await screen.findByText(
+        'The run that link opens is not in this list: tests and older runs are left out. This is the newest one.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
+  })
+
+  it('draws a run that ran with the flow as it is now with the graph sent with the runs, not the one loaded first', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets saved in another tab' }], lines: [] }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph, runs: [{ ...DONE, steps: DONE.steps.slice(0, 1) }] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const steps = await screen.findByRole('region', { name: 'Steps' })
+
+    expect(within(steps).getByRole('button', { name: /Tickets saved in another tab/ })).toBeInTheDocument()
+  })
+
+  it('offers to go on only from a block the flow still has, since it goes on with the flow as it is now', async () => {
+    const asItRan = {
+      blocks: [...FLOW.graph.blocks, { id: 'x', type: 'slack_message', title: 'Tell the team' }],
+      lines: [],
+    }
+    const failed = { ...BROKEN, graph: asItRan, steps: [...BROKEN.steps, { blockId: 'x', error: 'Slack is down.' }] }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [failed] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const steps = await screen.findByRole('region', { name: 'Steps' })
+
+    expect(within(steps).getByRole('button', { name: /Tell the team/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
+  })
+
+  it('shows a run with the blocks it ran with, even after the flow changed', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets as they were' }], lines: [] }
+    const old = { ...DONE, graph, steps: DONE.steps.slice(0, 1) }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [old] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const steps = await screen.findByRole('region', { name: 'Steps' })
+
+    expect(within(steps).getByRole('button', { name: /Tickets as they were/ })).toBeInTheDocument()
+    expect(steps).not.toHaveTextContent('Not reached')
+  })
+
+  it('does not offer to go on again from a run that already went on', async () => {
+    const steps = [...BROKEN.steps, { blockId: 'b', error: 'The model timed out.' }]
+    const continued = { ...BROKEN, steps, continuedAt: '2026-12-18T12:30:00.000Z' }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [continued] }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
   })
 
   it('says when the flow cannot be loaded', async () => {

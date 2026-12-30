@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
+import { FLOW_TEMPLATE_ID_BYTES } from '../constants.js'
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
 
 const TEMPLATES_KEY = 'flow_templates'
-const TEMPLATE_ID_BYTES = 4
 const PERSONAL_VALUES = {
   zendesk_tickets: { view: null },
   bot: { bot: null },
@@ -36,6 +36,7 @@ export async function listFlowTemplates() {
 
 function oneChangeAtATime(change) {
   const result = lastChange.then(change)
+
   lastChange = result.catch(() => {})
 
   return result
@@ -43,7 +44,7 @@ function oneChangeAtATime(change) {
 
 export function addFlowTemplate({ name, about, graph }) {
   return oneChangeAtATime(async () => {
-    const template = toTemplate({ id: randomBytes(TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
+    const template = toTemplate({ id: randomBytes(FLOW_TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
 
     await setConfigValue(TEMPLATES_KEY, [...(await listFlowTemplates()), template])
 

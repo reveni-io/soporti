@@ -18,5 +18,5 @@ export function useFlowRuns(token, flowId, onLogout) {
     onLogout,
   })
 
-  return { runs: data?.runs ?? [], loading, error, reload }
+  return { runs: data?.runs ?? [], graph: data?.graph ?? null, loading, error, reload }
 }

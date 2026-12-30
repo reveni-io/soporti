@@ -19,7 +19,7 @@ function toCandidate(ticketId, comment) {
   return { key: buildItemKey(SCHEDULE_INPUT_ZENDESK, ticketId, comment.id), ref: String(ticketId) }
 }
 
-function isCustomerComment(comment) {
+export function isCustomerComment(comment) {
   return Boolean(comment?.public) && comment.authorRole === CUSTOMER_ROLE
 }
 

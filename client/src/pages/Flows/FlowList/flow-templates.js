@@ -1,5 +1,13 @@
-import { FLOW_GMAIL_SEND, FLOW_SPENT_PORT, SCHEDULE_WEEKDAYS } from '../../../constants.js'
-import { initialValues } from '../FlowEditor/block-fields.js'
+import {
+  FLOW_GMAIL_SEND,
+  FLOW_NO_PORT,
+  FLOW_PASS_PORT,
+  FLOW_SPENT_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+  SCHEDULE_WEEKDAYS,
+} from '../../../constants.js'
+import { initialValues } from '../block-fields.js'
 
 const COLUMN_WIDTH = 280
 const ROW_HEIGHT = 160
@@ -81,7 +89,12 @@ function triageAndTell() {
         values: { text: 'Triage: @triage.urgency. @triage.summary' },
       }),
     ],
-    lines: [line('b1', 'out', 'b2'), line('b2', 'out', 'b3'), line('b3', 'yes', 'b4'), line('b3', 'no', 'b5')],
+    lines: [
+      line('b1', 'out', 'b2'),
+      line('b2', 'out', 'b3'),
+      line('b3', FLOW_YES_PORT, 'b4'),
+      line('b3', FLOW_NO_PORT, 'b5'),
+    ],
   }
 }
 
@@ -139,8 +152,8 @@ function writeThenAttack() {
       line('b1', 'out', 'b2'),
       line('b2', 'out', 'b3'),
       line('b3', 'out', 'b4'),
-      line('b4', 'yes', 'b5'),
-      line('b4', 'no', 'b2', 2),
+      line('b4', FLOW_YES_PORT, 'b5'),
+      line('b4', FLOW_NO_PORT, 'b2', 2),
       line('b4', FLOW_SPENT_PORT, 'b6'),
     ],
   }
@@ -237,7 +250,7 @@ function keepTheBest() {
         values: { text: '@best.reply' },
       }),
     ],
-    lines: [...forkAndJoin(), line('b5', 'yes', 'b6')],
+    lines: [...forkAndJoin(), line('b5', FLOW_YES_PORT, 'b6')],
   }
 }
 
@@ -291,8 +304,8 @@ function lookItUp() {
     lines: [
       line('b1', 'out', 'b2'),
       line('b2', 'out', 'b3'),
-      line('b3', 'yes', 'b4'),
-      line('b3', 'no', 'b5'),
+      line('b3', FLOW_YES_PORT, 'b4'),
+      line('b3', FLOW_NO_PORT, 'b5'),
       line('b5', 'out', 'b6'),
     ],
   }
@@ -340,9 +353,9 @@ function legalReply() {
     lines: [
       line('b1', 'out', 'b2'),
       line('b2', 'out', 'b3'),
-      line('b3', 'pass', 'b4'),
-      line('b3', 'warn', 'b2', 2),
-      line('b4', 'yes', 'b5'),
+      line('b3', FLOW_PASS_PORT, 'b4'),
+      line('b3', FLOW_WARN_PORT, 'b2', 2),
+      line('b4', FLOW_YES_PORT, 'b5'),
     ],
   }
 }

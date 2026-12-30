@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RunNow from './RunNow.jsx'
 
+const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const ZENDESK_FLOW = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
 const SCHEDULED_FLOW = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
 
@@ -20,13 +21,16 @@ describe('RunNow', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: 'running' } }, 202))
 
     render(<RunNow flow={ZENDESK_FLOW} token="tok" onStarted={onStarted} />)
+
     expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled()
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Zendesk ticket' }), ' 48213 ')
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '48213' })
+    expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 7, status: 'running' })
     expect(screen.getByRole('textbox', { name: 'Zendesk ticket' })).toHaveValue('')
   })
@@ -41,13 +45,19 @@ describe('RunNow', () => {
     expect(await screen.findByText('Fill in "At" in "Every Friday".')).toBeInTheDocument()
   })
 
-  it('logs out when the session is gone', async () => {
+  it('logs out when the session is gone, without an error or a run', async () => {
     const onLogout = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
+    const onStarted = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
-    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onLogout={onLogout} onStarted={vi.fn()} />)
+    render(<RunNow flow={SCHEDULED_FLOW} token="tok" onLogout={onLogout} onStarted={onStarted} />)
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
+    expect(onStarted).not.toHaveBeenCalled()
+    expect(screen.queryByText('Unauthorized')).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/4\/runs$/)
   })
 })

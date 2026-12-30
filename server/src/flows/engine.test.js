@@ -54,6 +54,7 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('abcde')
     expect(result.ending).toBeNull()
+    expect(execute).toHaveBeenCalledTimes(5)
     expect(execute).toHaveBeenLastCalledWith(BLOCKS[4], {
       ticket: { done: 'a' },
       draft: { done: 'b' },
@@ -88,6 +89,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcde')
+    expect(execute).toHaveBeenCalledTimes(5)
     expect(execute.mock.calls.filter(([block]) => block.id === 'e')).toHaveLength(1)
     expect(execute).toHaveBeenLastCalledWith(BLOCKS[4], expect.objectContaining({ draft: { done: 'b' }, holds: {} }))
   })
@@ -108,6 +110,7 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('abcdef')
     expect(execute).toHaveBeenCalledTimes(6)
+    expect(execute).toHaveBeenLastCalledWith(BLOCKS[5], expect.objectContaining({ holds: {}, note: { done: 'e' } }))
   })
 
   it('does not make a join wait for a way the flow did not take', async () => {
@@ -132,11 +135,9 @@ describe('runFlowGraph', () => {
   })
 
   it('goes on from a failed block with the tries its loops already used', async () => {
-    const earlier = ['a', 'b', 'c', 'd', 'b', 'c', 'd', 'b'].map((blockId, index) => ({
-      blockId,
-      port: blockId === 'd' ? 'no' : 'out',
-      values: { done: blockId, index },
-    }))
+    const earlier = ['a', 'b', 'c', 'd', 'b', 'c', 'd', 'b'].map((blockId, index) => {
+      return { blockId, port: blockId === 'd' ? 'no' : 'out', values: { done: blockId, index } }
+    })
     const start = { blockIds: ['c'], steps: earlier, outputs: { ticket: { done: 'a' }, draft: { done: 'b' } } }
     const execute = executeWith(false)
 
@@ -147,6 +148,7 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('abcdbcdbcd')
     expect(execute).toHaveBeenCalledTimes(2)
+    expect(execute.mock.calls.map(([block]) => block.id)).toEqual(['c', 'd'])
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
@@ -194,16 +196,12 @@ describe('runFlowGraph', () => {
 
   it('finishes the largest flow allowed, with loops that go back the most times', async () => {
     const trigger = { id: 'a0', type: 'zendesk_tickets', title: 'New tickets' }
-    const agents = Array.from({ length: 24 }, (_, index) => ({
-      id: `a${index + 1}`,
-      type: 'agent',
-      title: `Agent ${index}`,
-    }))
-    const checks = Array.from({ length: 5 }, (_, index) => ({
-      id: `c${index}`,
-      type: 'condition',
-      title: `Check ${index}`,
-    }))
+    const agents = Array.from({ length: 24 }, (_, index) => {
+      return { id: `a${index + 1}`, type: 'agent', title: `Agent ${index}` }
+    })
+    const checks = Array.from({ length: 5 }, (_, index) => {
+      return { id: `c${index}`, type: 'condition', title: `Check ${index}` }
+    })
     const chain = [trigger, ...agents, checks[0]]
     const forward = chain
       .slice(1)
@@ -236,6 +234,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abc')
+    expect(execute).toHaveBeenCalledTimes(3)
     expect(execute.mock.calls.map(([block]) => block.id)).toEqual(['a', 'b', 'c'])
     expect(result.ending).toEqual({
       status: 'failed',
@@ -274,6 +273,7 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(failed)).toBe('abe')
     expect(start.blockIds).toEqual(['e', 'c'])
+    expect(execute).toHaveBeenCalledTimes(3)
     expect(execute.mock.calls.map(([block]) => block.id).sort()).toEqual(['c', 'e', 'f'])
     expect(execute.mock.calls.at(-1)[0].id).toBe('f')
     expect(execute.mock.calls.at(-1)[1]).toMatchObject({
@@ -341,6 +341,7 @@ describe('runFlowGraph', () => {
     const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
 
     expect(result.asks).toHaveLength(1)
+    expect(execute).toHaveBeenCalledTimes(4)
     expect(execute.mock.calls.map(([block]) => block.id).join('')).toBe('abcc')
   })
 
@@ -403,6 +404,7 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('acde')
     expect(execute).toHaveBeenCalledTimes(3)
+    expect(execute).toHaveBeenNthCalledWith(1, BLOCKS[2], { ticket: { id: '7' } })
     expect(result.steps[1]).toEqual({ blockId: 'c', port: 'out', values: { seen: '7' }, got: 'Read 7', took: 0 })
     expect(result.steps.at(-1).took).toBe(1500)
   })

@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SendBack from './SendBack.jsx'
 
+const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 const ASK = { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', isEditable: true, canDraftAgain: true }
 
 function respond(body, status = 200) {
@@ -16,15 +17,18 @@ describe('SendBack', () => {
     const onAnswered = vi.fn()
 
     render(<SendBack ask={ASK} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
+
     const again = screen.getByRole('button', { name: 'Draft it again' })
+
     expect(again).toBeDisabled()
+
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
     await userEvent.click(again)
 
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(answered)
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'again', note: 'Shorter.' })
   })
 

@@ -172,6 +172,7 @@ function findUpstream(forward, blockId) {
 
     for (const line of forward) {
       if (line.to !== current || line.from === blockId || found.has(line.from)) continue
+
       found.add(line.from)
       queue.push(line.from)
     }
@@ -198,6 +199,7 @@ function buildFlowGraph(graph, { execute, checkpointer }) {
   }
 
   stateGraph.addConditionalEdges(START, startFrom(graph.blocks.find(isStart).id), names)
+
   for (const block of graph.blocks) {
     stateGraph.addConditionalEdges(nodeName(block.id), pickTargets(block.id), [...names, END])
   }

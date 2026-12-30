@@ -1,10 +1,14 @@
-import { formatValues, markRun, runStatus } from '../FlowRuns/run-summary.js'
-import { WAIT_TIMES } from './block-fields.js'
-import { isTestLive } from './hooks/useFlowTest/useFlowTest.js'
+import { FLOW_LIVE_RUN_STATUSES, FLOW_RUN_DONE } from '../../../constants.js'
+import { formatValues, markRun, runStatus } from '../run-summary.js'
+import { WAIT_TIMES } from '../block-fields.js'
 
 const SENDER_TYPES = new Set(['slack_message', 'zendesk_note', 'gmail_reply', 'gmail_label', 'shortcut_story'])
 const IDLE = 'A test uses sample data and sends nothing.'
 const REACHED_END = 'The test reached the end. Pick a block to see what it gave.'
+
+export function isTestLive(test) {
+  return Boolean(test?.run) && FLOW_LIVE_RUN_STATUSES.has(test.run.status)
+}
 
 export function markTest(test) {
   if (!test) return null
@@ -32,7 +36,7 @@ export function describeTest(test) {
   if (!test) return IDLE
   if (test.ask) return `Stopped at “${test.ask.title}”. Answer on the right to go on.`
   if (isTestLive(test)) return 'Testing…'
-  if (test.run.status === 'done') return REACHED_END
+  if (test.run.status === FLOW_RUN_DONE) return REACHED_END
 
   return runStatus(test.run).label
 }

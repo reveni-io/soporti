@@ -1,11 +1,17 @@
 import {
+  FLOW_AGAIN_PORT,
+  FLOW_NO_PORT,
+  FLOW_PASS_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
   FLOW_RUN_RUNNING,
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
-} from '../../../constants.js'
-import { formatWhen, startTypeOf } from '../block-catalog.js'
+  FLOW_SPENT_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../../constants.js'
+import { formatWhen, startTypeOf } from './block-catalog.js'
 
 const LOOKS_FOR = {
   zendesk_tickets: 'On, looks for new tickets every 5 minutes',
@@ -24,12 +30,12 @@ const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
 const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
 const PORT_NAMES = {
-  yes: 'Went to Yes',
-  no: 'Went to No',
-  spent: 'Went out after its tries',
-  again: 'Sent back to the agent',
-  pass: 'The guard passed it',
-  warn: 'The guard warned',
+  [FLOW_YES_PORT]: 'Went to Yes',
+  [FLOW_NO_PORT]: 'Went to No',
+  [FLOW_SPENT_PORT]: 'Went out after its tries',
+  [FLOW_AGAIN_PORT]: 'Sent back to the agent',
+  [FLOW_PASS_PORT]: 'The guard passed it',
+  [FLOW_WARN_PORT]: 'The guard warned',
 }
 
 export function runTitle(run) {

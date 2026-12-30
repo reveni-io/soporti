@@ -45,3 +45,12 @@
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
 }
+
+.react-flow.flow-diagram {
+  --xy-edge-stroke-default: var(--flow-line);
+  --xy-connectionline-stroke-default: var(--flow-line);
+}
+
+.flow-line--back path {
+  stroke-dasharray: 6 6;
+}

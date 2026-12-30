@@ -1,6 +1,11 @@
 import {
   FLOW_ASK_APPROVAL,
+  FLOW_NO_PORT,
+  FLOW_PASS_PORT,
+  FLOW_RUN_PARAM,
   FLOW_START_KIND,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
   SCHEDULE_DAILY,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
@@ -9,17 +14,24 @@ import {
 } from '../../constants.js'
 import { ROUTES } from '../../router/constants.js'
 
+const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
+const START_DESCRIPTIONS = {
+  zendesk_tickets: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
+  gmail_emails: values => `Gmail, ${values.query || 'no search yet'}`,
+  schedule: values => `${REPEATS[values.repeats] ?? REPEATS[SCHEDULE_HOURLY]} at ${values.at || '--:--'}`,
+}
+
 export const BLOCK_KINDS = [
-  { kind: 'start', name: 'Starts' },
-  { kind: 'think', name: 'Thinks' },
-  { kind: 'decide', name: 'Decides' },
-  { kind: 'pause', name: 'Waits' },
-  { kind: 'do', name: 'Does' },
+  { kind: FLOW_START_KIND, name: 'Starts', about: 'Starts the flow. A flow has one of these.' },
+  { kind: 'think', name: 'Thinks', about: 'Only reads. Writing anywhere is the job of the blocks that do things.' },
+  { kind: 'decide', name: 'Decides', about: 'Chooses which line the flow follows.' },
+  { kind: 'pause', name: 'Waits', about: 'The flow stops here and goes on later, even days later.' },
+  { kind: 'do', name: 'Does', about: 'Writes outside Soporti, with exactly this text.' },
 ]
 
 export const BLOCK_TYPES = {
   zendesk_tickets: {
-    kind: 'start',
+    kind: FLOW_START_KIND,
     name: 'Zendesk tickets',
     hint: 'Runs with each ticket in a view',
     icon: 'headset',
@@ -27,7 +39,7 @@ export const BLOCK_TYPES = {
     ref: 'ticket',
   },
   gmail_emails: {
-    kind: 'start',
+    kind: FLOW_START_KIND,
     name: 'New emails',
     hint: 'Runs with each Gmail email that matches a search',
     icon: 'gmail',
@@ -36,7 +48,7 @@ export const BLOCK_TYPES = {
     ref: 'email',
   },
   schedule: {
-    kind: 'start',
+    kind: FLOW_START_KIND,
     name: 'Schedule',
     hint: 'At a time, in your time zone',
     icon: 'clock',
@@ -64,7 +76,7 @@ export const BLOCK_TYPES = {
     name: 'If / else',
     hint: 'Compares a field and picks a line. It calls no model.',
     icon: 'help-circle',
-    ports: ['yes', 'no'],
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     ref: 'check',
   },
   guard: {
@@ -72,7 +84,7 @@ export const BLOCK_TYPES = {
     name: 'Guard',
     hint: 'A guard checks the text before it goes on, and it passes or warns',
     icon: 'shield',
-    ports: ['pass', 'warn'],
+    ports: [FLOW_PASS_PORT, FLOW_WARN_PORT],
     ref: 'guard',
   },
   approval: {
@@ -80,7 +92,7 @@ export const BLOCK_TYPES = {
     name: 'Ask for a yes',
     hint: 'Shows someone what is about to go out, and they can edit it',
     icon: 'check',
-    ports: ['yes', 'no'],
+    ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     ref: 'approval',
   },
   question: {
@@ -144,20 +156,12 @@ export const BLOCK_TYPES = {
   },
 }
 
-const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
-
 export const REPEATS = {
   [SCHEDULE_HOURLY]: 'Every hour',
   [SCHEDULE_DAILY]: 'Every day',
   [SCHEDULE_WEEKDAYS]: 'Weekdays',
   [SCHEDULE_WEEKLY]: 'Every week',
   [SCHEDULE_MONTHLY]: 'Every month',
-}
-
-const START_DESCRIPTIONS = {
-  zendesk_tickets: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
-  gmail_emails: values => `Gmail, ${values.query || 'no search yet'}`,
-  schedule: values => `${REPEATS[values.repeats] ?? REPEATS.hourly} at ${values.at || '--:--'}`,
 }
 
 export function flowPath(id) {
@@ -178,6 +182,10 @@ export function askHeadline(ask) {
 
 export function flowRunsPath(id) {
   return ROUTES.FLOW_RUNS.replace(':flowId', id)
+}
+
+export function flowRunPath(flowId, runId) {
+  return `${flowRunsPath(flowId)}?${new URLSearchParams({ [FLOW_RUN_PARAM]: runId })}`
 }
 
 export function startsFromTicket(graph) {

@@ -9,12 +9,15 @@ describe('useOutputName', () => {
     const { result } = renderHook(() => useOutputName({ name: 'answer', isTaken, onRename }))
 
     act(() => result.current.change('Summary'))
+
     expect(result.current).toMatchObject({ text: 'summary', isInvalid: true })
 
     act(() => result.current.change('2nd'))
+
     expect(result.current).toMatchObject({ text: '2nd', isInvalid: true })
 
     act(() => result.current.change('Reply Text'))
+
     expect(onRename).toHaveBeenCalledTimes(1)
     expect(onRename).toHaveBeenCalledWith('reply_text')
   })

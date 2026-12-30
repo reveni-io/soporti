@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockField from './BlockField.jsx'
-import { fieldsOf } from '../block-fields.js'
+import { fieldsOf } from '../../block-fields.js'
 
 const TEAMS_URL_RE = /\/api\/user\/shortcut\/teams$/
 
@@ -31,7 +31,8 @@ describe('BlockField', () => {
       />
     )
     await userEvent.click(screen.getByRole('button', { name: '@triage.summary' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Hi' } })
+    await userEvent.tripleClick(screen.getByRole('textbox', { name: 'Message' }))
+    await userEvent.paste('Hi')
 
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, { text: 'Urgent: @triage.summary' })
@@ -56,11 +57,12 @@ describe('BlockField', () => {
     )
   })
 
-  it('says who answers', () => {
+  it('says who answers', async () => {
     const onChange = vi.fn()
 
     render(<BlockField field={fieldOf('question', 'who')} values={{}} data={[]} onChange={onChange} />)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Who answers' }), { target: { value: 'ana@example.com' } })
+    await userEvent.click(screen.getByRole('textbox', { name: 'Who answers' }))
+    await userEvent.paste('ana@example.com')
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ who: 'ana@example.com' })
@@ -84,10 +86,12 @@ describe('BlockField', () => {
 
     const { rerender } = render(<BlockField field={field} values={{}} data={['@triage.urgency']} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: '@triage.urgency' }))
+
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ field: '@triage.urgency' })
 
     rerender(<BlockField field={field} values={{}} data={[]} onChange={onChange} />)
+
     expect(screen.getByText('Join a block before this one to look at what it gives.')).toBeInTheDocument()
   })
 
@@ -98,16 +102,21 @@ describe('BlockField', () => {
     const { rerender, container } = render(
       <BlockField field={field} values={{ repeats: 'daily' }} data={[]} onChange={onChange} />
     )
+
     expect(container).toBeEmptyDOMElement()
 
     rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 1 }} data={[]} onChange={onChange} />)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
+
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith({ repeats: 'weekly', day: 5 })
 
     rerender(<BlockField field={field} values={{ repeats: 'monthly' }} data={[]} onChange={onChange} />)
+
     expect(screen.getAllByRole('option')).toHaveLength(28)
+
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '15')
+
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenLastCalledWith({ repeats: 'monthly', day: 15 })
   })
@@ -131,11 +140,23 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 3 })
   })
 
-  it('sets the time a schedule runs at', () => {
+  it('keeps the day when the new cadence has none, so it is still there when the day comes back', async () => {
+    const onChange = vi.fn()
+    const field = fieldOf('schedule', 'repeats')
+
+    render(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Every day' }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ repeats: 'daily', day: 0 })
+  })
+
+  it('sets the time a schedule runs at', async () => {
     const onChange = vi.fn()
 
     render(<BlockField field={fieldOf('schedule', 'at')} values={{}} data={[]} onChange={onChange} />)
-    fireEvent.change(screen.getByLabelText('At'), { target: { value: '09:30' } })
+    await userEvent.click(screen.getByLabelText('At'))
+    await userEvent.paste('09:30')
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ at: '09:30' })
@@ -149,6 +170,7 @@ describe('BlockField', () => {
       <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} token="tok" onChange={onChange} />
     )
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
+
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(TEAMS_URL_RE)
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -163,6 +185,7 @@ describe('BlockField', () => {
         onChange={onChange}
       />
     )
+
     expect(screen.getByRole('textbox', { name: 'Story' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
   })

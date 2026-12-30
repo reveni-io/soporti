@@ -1,21 +1,24 @@
-import { useState } from 'react'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
-import { deleteFlowTemplate, getFlowTemplates, listFlows, shareFlowTemplate } from '../../../services/services.js'
+import { deleteFlowTemplate, getFlowTemplates } from '../../../services/services.js'
 import { useAuthedConfig } from '../../../hooks/useAuthedConfig/useAuthedConfig.js'
+import { useFlows } from '../../../hooks/useFlows/useFlows.js'
 import { useSaveField } from '../../../hooks/useSaveField/useSaveField.js'
 import AdminSection from '../AdminSection/AdminSection.jsx'
 import AdminSectionStatus from '../AdminSectionStatus/AdminSectionStatus.jsx'
+import { useShareFlowTemplate } from '../hooks/useShareFlowTemplate/useShareFlowTemplate.js'
 
 const TITLE = 'Flow templates'
 const ABOUT_MAX_LENGTH = 200
 
 export default function AdminFlowTemplates({ token, onLogout }) {
   const { config: shared, error: sharedError, reload } = useAuthedConfig(getFlowTemplates, token, onLogout)
-  const { config: own, error: ownError } = useAuthedConfig(listFlows, token, onLogout)
+  const { flows, loading: flowsLoading, error: flowsError } = useFlows(token, onLogout)
   const remover = useSaveField(onLogout)
+  const sharing = useShareFlowTemplate({ token, onLogout, onShared: reload })
 
-  const loadError = sharedError ?? ownError
-  if (loadError || !shared || !own) return <AdminSectionStatus title={TITLE} error={loadError} />
+  const loadError = sharedError ?? flowsError
+
+  if (loadError || !shared || flowsLoading) return <AdminSectionStatus title={TITLE} error={loadError} />
 
   async function handleDelete(id) {
     if (await remover.save(() => deleteFlowTemplate(token, id))) reload()
@@ -61,28 +64,19 @@ export default function AdminFlowTemplates({ token, onLogout }) {
           </table>
         </div>
       )}
-      <ShareForm flows={own.flows} token={token} onLogout={onLogout} onShared={reload} />
+      <ShareForm flows={flows} sharing={sharing} />
     </AdminSection>
   )
 }
 
-function ShareForm({ flows, token, onLogout, onShared }) {
-  const [flowId, setFlowId] = useState('')
-  const [about, setAbout] = useState('')
-  const { saving, error, save } = useSaveField(onLogout)
+function ShareForm({ flows, sharing }) {
+  const { flowId, setFlowId, about, setAbout, saving, error, canShare, share } = sharing
 
   if (flows.length === 0) return <p className="admin__muted">Draw a flow in Flows to share it here.</p>
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault()
-
-    const isShared = await save(() => shareFlowTemplate(token, { flowId: Number(flowId), about }))
-
-    if (!isShared) return
-
-    setFlowId('')
-    setAbout('')
-    onShared()
+    share()
   }
 
   return (
@@ -112,7 +106,7 @@ function ShareForm({ flows, token, onLogout, onShared }) {
           onChange={event => setAbout(event.target.value)}
           disabled={saving}
         />
-        <button className="btn btn--primary" type="submit" disabled={saving || !flowId || !about.trim()}>
+        <button className="btn btn--primary" type="submit" disabled={saving || !canShare}>
           {saving ? 'Sharing...' : 'Share with everyone'}
         </button>
       </form>

@@ -58,7 +58,7 @@
   align-self: flex-start;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .block-inspector {
     width: auto;
     border-top: 1px solid var(--border-default);

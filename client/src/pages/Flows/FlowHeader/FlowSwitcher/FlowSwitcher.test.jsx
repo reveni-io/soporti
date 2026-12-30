@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { FLOW_VIEW_EDITOR, FLOW_VIEW_RUNS } from '../../../../constants.js'
 import FlowSwitcher from './FlowSwitcher.jsx'
 
 const FLOWS_URL_RE = /\/api\/flows$/
@@ -25,7 +26,7 @@ describe('FlowSwitcher', () => {
 
     render(
       <MemoryRouter>
-        <FlowSwitcher flowId={3} current="runs" token="tok" onLogout={vi.fn()} />
+        <FlowSwitcher flowId={3} current={FLOW_VIEW_RUNS} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
@@ -35,26 +36,31 @@ describe('FlowSwitcher', () => {
     expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull()
 
     await userEvent.keyboard('{Escape}')
+
     expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Other flows' }))
     await userEvent.click(screen.getByRole('link', { name: /Release notes/ }))
+
     expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
   })
 
-  it('shows nothing when there is no other flow', async () => {
+  it('keeps its place in the header but offers nothing while loading or when there is no other flow', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flows: [FLOWS[0]] }))
 
     render(
       <MemoryRouter>
-        <FlowSwitcher flowId={3} current="editor" token="tok" onLogout={vi.fn()} />
+        <FlowSwitcher flowId={3} current={FLOW_VIEW_EDITOR} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
+    expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
 
     await settle()
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
     expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
   })
 })

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useGoOn } from './useGoOn.js'
 
-const FLOW = { id: 3, graph: { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }] } }
+const GRAPH = { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }], lines: [] }
 const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
 
 function respond(body, status = 200) {
@@ -11,27 +11,51 @@ function respond(body, status = 200) {
 
 describe('useGoOn', () => {
   it('finds the block a run failed at, and none for a run that did not fail there', () => {
-    const { result, rerender } = renderHook(({ run }) => useGoOn({ flow: FLOW, run, token: 'tok' }), {
+    const { result, rerender } = renderHook(({ run }) => useGoOn({ flowId: 3, run, graph: GRAPH, token: 'tok' }), {
       initialProps: { run: FAILED },
     })
 
-    expect(result.current.block).toEqual(FLOW.graph.blocks[0])
+    expect(result.current.block).toEqual(GRAPH.blocks[0])
     expect(result.current.failed).toEqual(FAILED.steps[0])
 
     rerender({ run: { ...FAILED, status: 'done' } })
+
     expect(result.current.block).toBeNull()
 
     rerender({ run: { ...FAILED, steps: [{ blockId: 'gone', error: 'Failed.' }] } })
+
     expect(result.current.block).toBeNull()
 
     rerender({ run: { ...FAILED, steps: [...FAILED.steps, { blockId: 'b', port: 'out', values: {} }] } })
+
     expect(result.current.failed).toEqual(FAILED.steps[0])
   })
 
-  it('can go on again after a run it started fails once more', async () => {
+  it('reloads the runs when another tab already went on from that run', async () => {
+    const error = 'This run already went on from that block: open the newer run.'
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error }, 409))
+      .mockResolvedValueOnce(respond({ error: 'Down.' }, 500))
+    const onStale = vi.fn()
+    const { result } = renderHook(() => useGoOn({ flowId: 3, run: FAILED, graph: GRAPH, token: 'tok', onStale }))
+
+    await act(() => result.current.goOn())
+
+    expect(result.current.error).toBe(error)
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(onStale).toHaveBeenCalledWith()
+
+    await act(() => result.current.goOn())
+
+    expect(result.current.error).toBe('Down.')
+    expect(onStale).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands over the run it started and is ready to go on again', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
     const onStarted = vi.fn()
-    const { result } = renderHook(() => useGoOn({ flow: FLOW, run: FAILED, token: 'tok', onStarted }))
+    const { result } = renderHook(() => useGoOn({ flowId: 3, run: FAILED, graph: GRAPH, token: 'tok', onStarted }))
 
     await act(() => result.current.goOn())
 

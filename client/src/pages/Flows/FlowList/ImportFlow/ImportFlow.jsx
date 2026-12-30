@@ -26,7 +26,7 @@ function parseFlowJson(text) {
   return { value: { name, graph } }
 }
 
-export default function ImportFlow({ onImport }) {
+export default function ImportFlow({ isBusy, onImport }) {
   const [isOpen, setIsOpen] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState(null)
@@ -46,7 +46,7 @@ export default function ImportFlow({ onImport }) {
 
   return (
     <>
-      <button type="button" className="btn btn--secondary" onClick={() => setIsOpen(true)}>
+      <button type="button" className="btn btn--secondary" disabled={isBusy} onClick={() => setIsOpen(true)}>
         Import JSON
       </button>
       {isOpen && (
@@ -57,7 +57,7 @@ export default function ImportFlow({ onImport }) {
               a new flow, off until you turn it on.
             </p>
             <textarea
-              className="textarea import-flow__json"
+              className="textarea textarea--code"
               aria-label="Flow JSON"
               rows={JSON_ROWS}
               placeholder={EXAMPLE}

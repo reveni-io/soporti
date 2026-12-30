@@ -48,15 +48,19 @@ describe('AdminFlowTemplates', () => {
     })
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+
     expect(await screen.findByRole('cell', { name: 'Answers legal emails.' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
+
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
 
     expect(await screen.findByRole('cell', { name: 'Sums up the day.' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What it does' })).toHaveValue('')
+
     const [[, posted]] = callsTo('POST', '/api/admin/flow-templates')
+
     expect(JSON.parse(posted.body)).toEqual({ flowId: 3, about: 'Sums up the day.' })
   })
 
@@ -74,6 +78,7 @@ describe('AdminFlowTemplates', () => {
     expect(screen.getByText('Stop sharing “Legal replies”?')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
     await waitFor(() => expect(callsTo('GET', '/api/flows/templates')).toHaveLength(2))
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
@@ -88,8 +93,10 @@ describe('AdminFlowTemplates', () => {
     mockApi({ 'GET /api/flows/templates': respond({ templates: [] }), 'GET /api/flows': respond({ flows: [] }) })
 
     const { unmount } = render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+
     expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
     expect(screen.getByText('Draw a flow in Flows to share it here.')).toBeInTheDocument()
+
     unmount()
 
     mockApi({

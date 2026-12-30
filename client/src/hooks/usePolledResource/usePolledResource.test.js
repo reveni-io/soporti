@@ -160,6 +160,34 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(RUNNING)
   })
 
+  it('keeps a newer answer when an older request lands after it', async () => {
+    const both = { videos: [...RUNNING.videos, { id: 'b', status: 'running' }] }
+    let answerPoll = null
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(RUNNING))
+      .mockImplementationOnce(() => new Promise(resolve => (answerPoll = resolve)))
+      .mockResolvedValueOnce(respond(both))
+
+    const { result } = renderHook(() =>
+      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    )
+    await advance(0)
+    await advance(INTERVAL_MS)
+    await act(async () => {
+      await result.current.reload()
+    })
+
+    expect(result.current.data).toEqual(both)
+
+    await act(async () => {
+      answerPoll(respond(RUNNING))
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(result.current.data).toEqual(both)
+  })
+
   it('does not reload without a token', async () => {
     global.fetch = vi.fn()
 

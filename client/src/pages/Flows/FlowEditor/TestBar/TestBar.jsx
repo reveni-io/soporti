@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { describeTest } from '../flow-test.js'
-import { isTestLive } from '../hooks/useFlowTest/useFlowTest.js'
+import { describeTest, isTestLive } from '../flow-test.js'
 import './TestBar.css'
 
 const SAMPLE_TICKET = {

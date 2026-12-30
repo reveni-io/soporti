@@ -14,44 +14,56 @@ const THREAD = {
   messages: [
     { id: 'm1', from: 'Alex <alex@example.com>', body: 'Please delete everything.' },
     { id: 'm2', from: 'Alex <alex@example.com>', body: 'Any news?' },
+    { id: 'm3', from: 'Support <support@example.com>', body: 'We are on it.' },
+    { id: 'm4', from: 'Support <support@example.com>', body: 'Half a reply', draft: true },
   ],
 }
 const START = { values: { query: 'label:legal', mode: 'thread' } }
 
 describe('readEmailTrigger', () => {
-  it('takes the newest email of the thread', async () => {
+  it('reads the email that started the flow, not a later reply or draft of the thread', async () => {
     getThread.mockResolvedValue(THREAD)
 
-    expect(await readEmailTrigger(7, 't1')).toEqual({
+    expect(await readEmailTrigger(7, { threadId: 't1', messageId: 'm2' })).toEqual({
       id: 't1',
       url: THREAD.url,
       subject: 'Delete my data',
       from: 'Alex <alex@example.com>',
       body: 'Any news?',
     })
+    expect(getThread).toHaveBeenCalledTimes(1)
     expect(getThread).toHaveBeenCalledWith(7, 't1')
   })
 
-  it('leaves the fields empty when the thread has no email', async () => {
+  it('leaves the fields empty when the email is no longer in the thread', async () => {
     getThread.mockResolvedValue({ ...THREAD, subject: undefined, messages: [] })
 
-    expect(await readEmailTrigger(7, 't1')).toMatchObject({ subject: '', from: '', body: '' })
+    expect(await readEmailTrigger(7, { threadId: 't1', messageId: 'm2' })).toMatchObject({
+      subject: '',
+      from: '',
+      body: '',
+    })
   })
 })
 
 describe('readNewestEmail', () => {
-  it('reads the thread of the newest email that matches the search', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('reads the newest email from someone else that matches the search', async () => {
     searchMessages.mockResolvedValue({ messages: [{ id: 'm2', threadId: 't1' }] })
     getThread.mockResolvedValue(THREAD)
 
     expect(await readNewestEmail(7, START)).toMatchObject({ id: 't1', body: 'Any news?' })
-    expect(searchMessages).toHaveBeenCalledWith(7, { query: 'label:legal', maxResults: 1 })
+    expect(searchMessages).toHaveBeenCalledTimes(1)
+    expect(searchMessages).toHaveBeenCalledWith(7, { query: '(label:legal) -from:me', maxResults: 1 })
   })
 
   it('says when no email matches', async () => {
     searchMessages.mockResolvedValue({ messages: [] })
 
-    await expect(readNewestEmail(7, START)).rejects.toThrow('No email matches "label:legal".')
+    await expect(readNewestEmail(7, START)).rejects.toThrow('No email from someone else matches "label:legal".')
     await expect(readNewestEmail(7, START)).rejects.toBeInstanceOf(NoEmailMatchError)
   })
 })
@@ -70,8 +82,9 @@ describe('findEmailItems', () => {
     const perThread = await findEmailItems(7, START, SINCE)
     const perEmail = await findEmailItems(7, { values: { ...START.values, mode: 'message' } }, SINCE)
 
-    expect(perThread).toEqual({ items: [{ key: 'thread:t1', ref: 't1' }], checkedUntil: null })
-    expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1' }])
+    expect(perThread).toEqual({ items: [{ key: 'thread:t1', ref: 't1', messageId: 'm2' }], checkedUntil: null })
+    expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1', messageId: 'm2' }])
+    expect(findCandidates).toHaveBeenCalledTimes(2)
     expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
   })
 
@@ -82,6 +95,7 @@ describe('findEmailItems', () => {
     await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-21T07:30:00Z') })
     await findEmailItems(7, START, SINCE, { watchedSince: new Date('2026-12-21T09:02:00Z') })
 
+    expect(findCandidates).toHaveBeenCalledTimes(3)
     expect(findCandidates.mock.calls.map(([, , window]) => window.since.toISOString())).toEqual([
       '2026-12-21T03:00:00.000Z',
       '2026-12-21T07:30:00.000Z',
@@ -96,7 +110,7 @@ describe('findEmailItems', () => {
 
     const found = await findEmailItems(7, START, SINCE)
 
-    expect(found.items).toEqual([{ key: 'thread:t1', ref: 't1' }])
+    expect(found.items).toEqual([{ key: 'thread:t1', ref: 't1', messageId: 'm2' }])
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Gmail search of user 7:', notice)
     consoleError.mockRestore()

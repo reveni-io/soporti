@@ -1,10 +1,11 @@
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
-import { FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
 const STOPPED_TEST = 'You stopped the test.'
+const LIVE_STATUSES = [FLOW_RUN_RUNNING, FLOW_RUN_WAITING]
 
 const runColumns = {
   id: flowRuns.id,
@@ -16,6 +17,7 @@ const runColumns = {
   error: flowRuns.error,
   startedAt: flowRuns.startedAt,
   finishedAt: flowRuns.finishedAt,
+  continuedAt: flowRuns.continuedAt,
 }
 
 const resumeColumns = { ...runColumns, graph: flowRuns.graph }
@@ -32,8 +34,12 @@ function endValues({ status, steps, error }) {
   return steps === undefined ? ended : { ...ended, steps }
 }
 
+function isNotStopped(id) {
+  return and(eq(flowRuns.id, id), ne(flowRuns.status, FLOW_RUN_STOPPED))
+}
+
 export async function finishFlowRun(id, end) {
-  await getDb().update(flowRuns).set(endValues(end)).where(eq(flowRuns.id, id))
+  await getDb().update(flowRuns).set(endValues(end)).where(isNotStopped(id))
 }
 
 function toLastRun({ steps, ...run }) {
@@ -79,19 +85,20 @@ async function listWaitingBlocks(runIds) {
 }
 
 export async function listFlowRuns(flowId, userId) {
-  const runs = await getDb()
-    .select(runColumns)
+  const graphIfChanged = sql`nullif(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph)
+  const rows = await getDb()
+    .select({ ...runColumns, graph: graphIfChanged, flowGraph: flows.graph })
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, false)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
-  const waiting = await listWaitingBlocks(runs.filter(run => run.status === FLOW_RUN_WAITING).map(run => run.id))
+  const waiting = await listWaitingBlocks(rows.filter(row => row.status === FLOW_RUN_WAITING).map(row => row.id))
+  const runs = rows.map(({ flowGraph: _flowGraph, ...run }) => {
+    return { ...run, waitingAt: waiting.filter(ask => ask.runId === run.id).map(ask => ask.blockId) }
+  })
 
-  return runs.map(run => ({
-    ...run,
-    waitingAt: waiting.filter(ask => ask.runId === run.id).map(ask => ask.blockId),
-  }))
+  return { graph: rows[0]?.flowGraph ?? null, runs }
 }
 
 export async function getFlowRun(id, { flowId, userId, isTest }) {
@@ -104,18 +111,52 @@ export async function getFlowRun(id, { flowId, userId, isTest }) {
   return row ?? null
 }
 
-export async function stopWaitingFlowTests(flowId, userId) {
-  const db = getDb()
-  const owned = db
+function flowOwnedBy(db, userId) {
+  return db
     .select({ id: flows.id })
     .from(flows)
     .where(and(eq(flows.id, flowRuns.flowId), eq(flows.userId, userId)))
+}
+
+export async function markFlowRunContinued(id, { flowId, userId }) {
+  const db = getDb()
+  const owned = flowOwnedBy(db, userId)
+
+  const [row] = await db
+    .update(flowRuns)
+    .set({ continuedAt: new Date() })
+    .where(
+      and(
+        eq(flowRuns.id, id),
+        eq(flowRuns.flowId, flowId),
+        eq(flowRuns.status, FLOW_RUN_FAILED),
+        isNull(flowRuns.continuedAt),
+        exists(owned)
+      )
+    )
+    .returning({ id: flowRuns.id })
+
+  return Boolean(row)
+}
+
+export async function clearFlowRunContinued(id) {
+  await getDb().update(flowRuns).set({ continuedAt: null }).where(eq(flowRuns.id, id))
+}
+
+export async function stopLiveFlowTests(flowId, userId) {
+  const db = getDb()
+  const owned = flowOwnedBy(db, userId)
 
   const rows = await db
     .update(flowRuns)
     .set({ status: FLOW_RUN_STOPPED, error: STOPPED_TEST, finishedAt: new Date() })
     .where(
-      and(eq(flowRuns.flowId, flowId), eq(flowRuns.isTest, true), eq(flowRuns.status, FLOW_RUN_WAITING), exists(owned))
+      and(
+        eq(flowRuns.flowId, flowId),
+        eq(flowRuns.isTest, true),
+        inArray(flowRuns.status, LIVE_STATUSES),
+        exists(owned)
+      )
     )
     .returning({ id: flowRuns.id })
 
@@ -123,23 +164,42 @@ export async function stopWaitingFlowTests(flowId, userId) {
 }
 
 export async function waitFlowRun(id, { steps }) {
-  await getDb().update(flowRuns).set({ status: FLOW_RUN_WAITING, steps }).where(eq(flowRuns.id, id))
+  const rows = await getDb()
+    .update(flowRuns)
+    .set({ status: FLOW_RUN_WAITING, steps })
+    .where(isNotStopped(id))
+    .returning({ id: flowRuns.id })
+
+  return rows.length > 0
+}
+
+function unusedAnswersOf(db, runId) {
+  return db
+    .select({ id: flowAsks.id })
+    .from(flowAsks)
+    .where(and(eq(flowAsks.runId, runId), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
 }
 
 export async function claimAnsweredFlowRun(id) {
   const db = getDb()
-  const answered = db
-    .select({ id: flowAsks.id })
-    .from(flowAsks)
-    .where(and(eq(flowAsks.runId, id), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
-
   const [row] = await db
     .update(flowRuns)
     .set({ status: FLOW_RUN_RUNNING })
-    .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_WAITING), exists(answered)))
+    .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_WAITING), exists(unusedAnswersOf(db, id))))
     .returning(resumeColumns)
 
   return row ?? null
+}
+
+export async function listAnsweredFlowRunIds() {
+  const db = getDb()
+  const rows = await db
+    .select({ id: flowRuns.id })
+    .from(flowRuns)
+    .where(and(eq(flowRuns.status, FLOW_RUN_WAITING), exists(unusedAnswersOf(db, flowRuns.id))))
+    .orderBy(flowRuns.id)
+
+  return rows.map(row => row.id)
 }
 
 export async function listWaitingFlowRunIds(flowId, userId) {

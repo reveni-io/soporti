@@ -5,21 +5,23 @@ const SAVE_DELAY_MS = 700
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
-async function writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, writtenRef }) {
+async function writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, mountedRef, callbacksRef }) {
+  let written = null
+
   busyRef.current = true
   try {
     while (pendingRef.current !== savedRef.current) {
       const sent = pendingRef.current
-      const written = await updateFlow(token, flowId, JSON.parse(sent))
+      const response = await updateFlow(token, flowId, JSON.parse(sent))
 
       savedRef.current = sent
-      writtenRef.current = written.flow
+      written = response.flow
     }
   } finally {
     busyRef.current = false
   }
 
-  return writtenRef.current
+  if (written && mountedRef.current) callbacksRef.current.onSaved?.(written)
 }
 
 export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
@@ -28,7 +30,6 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   const savedRef = useRef(serialized)
   const pendingRef = useRef(serialized)
   const busyRef = useRef(false)
-  const writtenRef = useRef(null)
   const queueRef = useRef(Promise.resolve())
   const mountedRef = useRef(true)
   const callbacksRef = useRef({ onSaved, onLogout })
@@ -37,7 +38,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
 
   const flush = useCallback(() => {
     const write = queueRef.current.then(() => {
-      return writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, writtenRef })
+      return writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, mountedRef, callbacksRef })
     })
 
     queueRef.current = write.catch(() => null)
@@ -56,11 +57,10 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
 
     const timer = setTimeout(async () => {
       try {
-        const flow = await flush()
+        await flush()
 
         if (!active || !mountedRef.current) return
 
-        if (flow) callbacksRef.current.onSaved(flow)
         setStatus(SAVED)
       } catch (err) {
         if (!mountedRef.current) return

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import FlowsSection from './FlowsSection.jsx'
 
 describe('FlowsSection', () => {
@@ -16,9 +16,11 @@ describe('FlowsSection', () => {
   })
 
   it('shows a flow that tells the team about urgent tickets, waiting for a yes', () => {
-    const { container } = render(<FlowsSection />)
+    render(<FlowsSection />)
 
-    expect(container.querySelectorAll('.lp-flows__block')).toHaveLength(4)
+    expect(within(screen.getByRole('list', { hidden: true })).getAllByRole('listitem', { hidden: true })).toHaveLength(
+      4
+    )
     expect(screen.getByText('Tell the team')).toBeInTheDocument()
     expect(screen.getByText('Waiting for you: “Send this reply?” Yes or No')).toBeInTheDocument()
   })

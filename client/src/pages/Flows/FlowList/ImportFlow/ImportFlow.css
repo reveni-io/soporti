@@ -9,11 +9,6 @@
   font-size: var(--fs-sm);
 }
 
-.import-flow__json {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-}
-
 .import-flow__submit {
   align-self: flex-end;
 }

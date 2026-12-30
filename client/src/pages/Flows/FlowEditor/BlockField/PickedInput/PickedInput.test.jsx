@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PickedInput from './PickedInput.jsx'
-import { fieldsOf } from '../../block-fields.js'
+import { fieldsOf } from '../../../block-fields.js'
 
 const VIEWS_URL_RE = /\/api\/user\/zendesk\/views$/
 const GUARDS_URL_RE = /\/api\/user\/guards$/

@@ -17,6 +17,7 @@ describe('BlockPalette', () => {
     expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd).toHaveBeenCalledWith('approval')
     expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledWith()
   })
 
   it('does not offer a second start when the flow has one', () => {

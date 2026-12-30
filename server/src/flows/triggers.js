@@ -18,7 +18,7 @@ const SOURCES = {
     needsSample: true,
     unreadable: 'Could not read the newest email that matches the Gmail search of the flow.',
     findItems: findEmailItems,
-    readItem: (userId, item) => readEmailTrigger(userId, item.ref),
+    readItem: (userId, item) => readEmailTrigger(userId, { threadId: item.ref, messageId: item.messageId }),
     readManual: (userId, _ticket, start) => readNewestEmail(userId, start),
     readSample: ({ subject, customer, body }) => ({ id: '', url: '', subject, from: customer, body }),
   },

@@ -4,11 +4,6 @@
   min-height: 0;
 }
 
-.flow-canvas .react-flow {
-  --xy-edge-stroke-default: var(--flow-line);
-  --xy-connectionline-stroke-default: var(--flow-line);
-}
-
 .flow-canvas__empty {
   position: absolute;
   top: 50%;
@@ -23,8 +18,4 @@
   top: var(--sp4);
   left: var(--sp4);
   z-index: 5;
-}
-
-.flow-line--back path {
-  stroke-dasharray: 6 6;
 }

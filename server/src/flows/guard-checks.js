@@ -1,8 +1,7 @@
+import { FLOW_GUARD_BLOCK, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../constants.js'
 import { checkContent } from '../guards/check.js'
 import { listUsableGuards } from '../guards/registry.js'
 
-const GUARD_TYPE = 'guard'
-const PASS_PORT = 'pass'
 const DEFAULT_REQUEST = 'Check this text before it goes out.'
 
 function describeWarnings(result) {
@@ -28,22 +27,22 @@ export async function checkWithGuard(block, run) {
   const result = await checkContent(guard, { request: run.trigger.body?.trim() || DEFAULT_REQUEST, content: text })
   const passes = Boolean(result.review) && result.warnings === 0
 
-  return { values: { warnings: describeWarnings(result) }, port: passes ? PASS_PORT : 'warn', got: text }
+  return { values: { warnings: describeWarnings(result) }, port: passes ? FLOW_PASS_PORT : FLOW_WARN_PORT, got: text }
 }
 
 export function summarizeGuardChecks(graph, steps) {
-  const guards = new Map(graph.blocks.filter(block => block.type === GUARD_TYPE).map(block => [block.id, block]))
+  const guards = new Map(graph.blocks.filter(block => block.type === FLOW_GUARD_BLOCK).map(block => [block.id, block]))
   const checks = (steps ?? []).filter(step => guards.has(step.blockId) && step.port)
   const last = checks.at(-1)
 
   if (!last) return null
 
   const tries = checks.filter(step => step.blockId === last.blockId)
-  const warned = tries.findLast(step => step.port !== PASS_PORT)
+  const warned = tries.findLast(step => step.port !== FLOW_PASS_PORT)
 
   return {
     name: guards.get(last.blockId).values.guard?.title ?? '',
-    passed: last.port === PASS_PORT,
+    passed: last.port === FLOW_PASS_PORT,
     tries: tries.length,
     warnings: warned?.values.warnings ?? '',
   }

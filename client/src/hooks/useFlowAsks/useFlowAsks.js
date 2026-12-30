@@ -8,12 +8,12 @@ function always() {
 }
 
 export function useFlowAsks(token, onLogout) {
-  const { data, error, reload } = usePolledResource(listFlowAsks, {
+  const { data, loading, error, reload } = usePolledResource(listFlowAsks, {
     token,
     intervalMs: POLL_MS,
     shouldPoll: always,
     onLogout,
   })
 
-  return { asks: data?.asks ?? [], error, reload }
+  return { asks: data?.asks ?? [], loading, error, reload }
 }

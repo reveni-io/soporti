@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -8,7 +9,10 @@ function makeChain(op) {
   calls.push(call)
   const chain = {
     from: () => chain,
-    where: () => chain,
+    where: condition => {
+      call.steps.where = condition
+      return chain
+    },
     orderBy: () => chain,
     limit: () => chain,
     set: v => {
@@ -55,18 +59,27 @@ beforeEach(() => {
 })
 
 describe('listFlows', () => {
-  it('returns the rows from the DB', async () => {
+  it('returns the flows of the user', async () => {
     queue = [[ROW]]
 
     expect(await listFlows(7)).toEqual([ROW])
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '"flows"."user_id" = $1',
+      params: [7],
+    })
   })
 })
 
 describe('getFlow', () => {
-  it('returns the row when found', async () => {
-    queue = [[ROW]]
+  it('returns the flow only when the user owns it, or null', async () => {
+    queue = [[ROW], []]
 
     expect(await getFlow(3, 7)).toEqual(ROW)
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
+    expect(await getFlow(3, 8)).toBeNull()
   })
 })
 
@@ -85,6 +98,10 @@ describe('updateFlow', () => {
 
     expect(await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true })).toEqual(ROW)
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt: expect.any(Date) })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
   })
 
   it('turns the flow off when it cannot run', async () => {
@@ -106,14 +123,23 @@ describe('setFlowEnabled', () => {
       triggerCheckedAt: expect.any(Date),
       updatedAt: expect.any(Date),
     })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
   })
 })
 
 describe('deleteFlow', () => {
-  it('returns true when a row was deleted', async () => {
-    queue = [[{ id: 3 }]]
+  it('deletes the flow only when the user owns it, and says whether it did', async () => {
+    queue = [[{ id: 3 }], []]
 
     expect(await deleteFlow(3, 7)).toBe(true)
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
+    expect(await deleteFlow(3, 8)).toBe(false)
   })
 })
 

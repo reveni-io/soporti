@@ -14,11 +14,14 @@ describe('useFlow', () => {
       .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
 
     const { result } = renderHook(() => useFlow('tok', 3, onLogout))
+
     await waitFor(() => expect(result.current.loading).toBe(false))
+
     renderHook(() => useFlow('tok', 4, onLogout))
 
     expect(result.current.flow).toEqual({ id: 3, name: 'Triage' })
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[0][0]).toMatch(FIRST_FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][0]).toMatch(SECOND_FLOW_URL_RE)

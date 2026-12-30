@@ -77,6 +77,11 @@ export const FLOW_TIME_WEEK = 'week'
 export const FLOW_TIME_NONE = 'none'
 export const FLOW_START_KIND = 'start'
 export const FLOW_SPENT_PORT = 'spent'
+export const FLOW_YES_PORT = 'yes'
+export const FLOW_NO_PORT = 'no'
+export const FLOW_AGAIN_PORT = 'again'
+export const FLOW_PASS_PORT = 'pass'
+export const FLOW_WARN_PORT = 'warn'
 export const FLOW_INTEGRATION_PREFIX = 'integration:'
 export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
@@ -88,8 +93,11 @@ export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
 export const FLOW_ASK_APPROVAL = 'approval'
 export const FLOW_ASK_QUESTION = 'question'
+export const FLOW_VIEW_EDITOR = 'editor'
 export const FLOW_VIEW_RUNS = 'runs'
 export const FLOW_VIEW_ASK = 'ask'
+export const FLOW_RUN_PARAM = 'run'
+export const FLOW_FIRST_DAY = 1
 
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,
@@ -257,3 +265,6 @@ export const PERCENT = 100
 
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
+
+export const FLOW_MIN_ZOOM = 0.25
+export const FLOW_FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1, minZoom: FLOW_MIN_ZOOM }

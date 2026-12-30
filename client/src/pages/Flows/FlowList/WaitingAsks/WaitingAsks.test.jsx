@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import WaitingAsks from './WaitingAsks.jsx'
 
@@ -23,42 +22,36 @@ const QUESTION = {
   createdAt: CREATED_AT,
 }
 
-function respond(body, status = 200) {
-  return { ok: status < 400, status, json: async () => body }
-}
-
 describe('WaitingAsks', () => {
-  it('answers a yes or no right from the list and sends what the flow wrote', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...APPROVAL, answer: { port: 'yes' } } }))
-
+  it('lists everything that waits for you', () => {
     render(
       <MemoryRouter>
         <WaitingAsks asks={[APPROVAL, QUESTION]} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
-    expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/flows/asks/6')
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/5\/answer$/)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'We will delete your data.' })
+    expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
   })
 
-  it('sends only the no when the text cannot change, and says when it fails', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
-
-    render(
+  it('shows why the list could not load, and nothing when nothing waits', () => {
+    const { rerender } = render(
       <MemoryRouter>
-        <WaitingAsks asks={[{ ...APPROVAL, isEditable: false }]} token="tok" onLogout={vi.fn()} />
+        <WaitingAsks asks={[]} error="Failed to load what waits for you" token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
-    await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
-    expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
-    expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled()
+    expect(screen.getByText('Failed to load what waits for you')).toBeInTheDocument()
+
+    rerender(
+      <MemoryRouter>
+        <WaitingAsks asks={[]} error={null} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
+    expect(screen.queryByText('Failed to load what waits for you')).toBeNull()
   })
 })

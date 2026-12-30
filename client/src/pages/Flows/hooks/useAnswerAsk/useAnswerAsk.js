@@ -5,11 +5,12 @@ export function useAnswerAsk({ token, onLogout, onAnswered }) {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState(null)
 
-  async function answer(askId, body) {
+  async function answer(askId, reply) {
     setIsSending(true)
+    setError(null)
 
     try {
-      const { ask } = await answerFlowAsk(token, askId, body)
+      const { ask } = await answerFlowAsk(token, askId, reply)
 
       onAnswered(ask)
     } catch (err) {

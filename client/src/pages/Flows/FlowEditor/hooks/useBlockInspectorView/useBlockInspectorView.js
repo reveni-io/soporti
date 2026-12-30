@@ -1,5 +1,5 @@
-import { dataFor, describeData } from '../../block-fields.js'
-import { linesOutOf } from '../../flow-graph.js'
+import { dataFor, describeData } from '../../../block-fields.js'
+import { linesOutOf } from '../../../flow-graph.js'
 
 const NO_BLOCK = { data: [], about: {}, lines: null }
 

@@ -47,6 +47,7 @@ import {
   getVideoFrame,
   getVideoPreview,
   getVideoThumbnail,
+  isConflict,
   isUnauthorized,
   listVideos,
   markBotRead,
@@ -253,6 +254,14 @@ describe('isUnauthorized', () => {
     expect(isUnauthorized(new ApiError('nope', 403))).toBe(false)
     expect(isUnauthorized(new Error('boom'))).toBe(false)
     expect(isUnauthorized(null)).toBe(false)
+  })
+})
+
+describe('isConflict', () => {
+  it('is true only for a 409', () => {
+    expect(isConflict(new ApiError('taken', 409))).toBe(true)
+    expect(isConflict(new ApiError('nope', 404))).toBe(false)
+    expect(isConflict(null)).toBe(false)
   })
 })
 

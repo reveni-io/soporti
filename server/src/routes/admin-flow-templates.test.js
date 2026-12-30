@@ -37,7 +37,9 @@ describe('admin flow templates routes', () => {
 
       expect(res.status).toBe(201)
       expect(res.body).toEqual({ template: TEMPLATE })
+      expect(getFlow).toHaveBeenCalledTimes(1)
       expect(getFlow).toHaveBeenCalledWith(3, 1)
+      expect(addFlowTemplate).toHaveBeenCalledTimes(1)
       expect(addFlowTemplate).toHaveBeenCalledWith({
         name: 'Legal replies',
         about: 'Answers legal emails.',

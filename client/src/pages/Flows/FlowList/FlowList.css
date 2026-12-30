@@ -82,6 +82,14 @@
   border-bottom: none;
 }
 
+.flow-list__bar {
+  display: block;
+  width: 60%;
+  height: var(--sp3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
 .flow-list__name {
   color: var(--text-primary);
   font-weight: 600;

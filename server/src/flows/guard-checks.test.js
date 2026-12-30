@@ -56,6 +56,7 @@ describe('checkWithGuard', () => {
 
     expect(result.port).toBe('warn')
     expect(result.values.warnings).toBe('Gives the legal basis?: no\nPromises a date?: no answer')
+    expect(checkContent).toHaveBeenCalledTimes(1)
     expect(checkContent.mock.calls[0][1].request).toBe('Check this text before it goes out.')
   })
 

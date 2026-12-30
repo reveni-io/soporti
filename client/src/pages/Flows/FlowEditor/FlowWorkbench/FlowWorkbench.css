@@ -5,7 +5,7 @@
   background: var(--bg-app);
 }
 
-.flow-workbench__name {
+.input.flow-workbench__name {
   flex: 0 1 24rem;
   font-family: var(--font-heading);
   font-size: var(--fs-lg);
@@ -35,7 +35,7 @@
   min-height: 0;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .flow-workbench {
     height: auto;
   }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockInspector from './BlockInspector.jsx'
 
@@ -26,12 +26,12 @@ describe('BlockInspector', () => {
     const onChange = vi.fn()
 
     render(<BlockInspector block={HOLDS} graph={GRAPH} onChange={onChange} />)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Block name' }), { target: { value: 'Holds?' } })
+    await userEvent.type(screen.getByRole('textbox', { name: 'Block name' }), '!')
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))
 
     expect(screen.getByText('Chooses which line the flow follows.')).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Holds?' })
+    expect(onChange).toHaveBeenNthCalledWith(1, { ...HOLDS, title: 'Does it hold?!' })
     expect(onChange).toHaveBeenNthCalledWith(2, { ...HOLDS, values: { field: '@draft.reply' } })
   })
 
@@ -52,6 +52,7 @@ describe('BlockInspector', () => {
       '@draft.reply is what “Write the reply” gives back as reply.'
     )
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/integrations$/)
   })
 
   it('says where each way out goes and removes a line', async () => {
@@ -61,6 +62,7 @@ describe('BlockInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove the line to Leave the reply' }))
 
     const goesTo = screen.getByRole('region', { name: 'Goes to' })
+
     expect(goesTo).toHaveTextContent('Yes: Leave the reply')
     expect(goesTo).toHaveTextContent('No: Write the reply (back, up to 2 times)')
     expect(onRemoveLine).toHaveBeenCalledTimes(1)
@@ -82,6 +84,7 @@ describe('BlockInspector', () => {
     rerender(
       <BlockInspector block={HOLDS} graph={{ ...GRAPH, lines: [...GRAPH.lines, spent] }} onSetTries={onSetTries} />
     )
+
     expect(screen.getByRole('region', { name: 'It can go back' })).toHaveTextContent('After 2: Leave the reply')
   })
 
@@ -126,9 +129,11 @@ describe('BlockInspector', () => {
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/21\/answer$/)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)
     expect(onStop).toHaveBeenCalledTimes(1)
+    expect(onStop).toHaveBeenCalledWith()
   })
 })

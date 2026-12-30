@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SourcesInput from './SourcesInput.jsx'
-import { fieldsOf } from '../../block-fields.js'
+import { fieldsOf } from '../../../block-fields.js'
 
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const FIELD = fieldsOf('agent').find(field => field.key === 'sources')
@@ -26,14 +26,17 @@ describe('SourcesInput', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ integrations: INTEGRATIONS }))
 
     const { rerender } = render(<SourcesInput field={FIELD} token="tok" onChange={onChange} />)
+
     expect(screen.getByText('Loading your sources…')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Shopify' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'Web' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
 
+    await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
     rerender(<SourcesInput field={FIELD} value={['integration:shopify']} token="tok" onChange={onChange} />)
+
     expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'false')
+
     await userEvent.click(screen.getByRole('button', { name: 'Shopify' }))
     await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
 

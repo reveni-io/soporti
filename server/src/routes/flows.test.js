@@ -16,16 +16,27 @@ vi.mock('../db/flow-runs.js', () => ({
   listFlowRuns: vi.fn(),
   listLastFlowRuns: vi.fn(),
   listWaitingFlowRunIds: vi.fn(),
-  stopWaitingFlowTests: vi.fn(),
+  clearFlowRunContinued: vi.fn(),
+  markFlowRunContinued: vi.fn(),
+  stopLiveFlowTests: vi.fn(),
 }))
 vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
+vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
-const { getFlowRun, listFlowRuns, listLastFlowRuns, listWaitingFlowRunIds, stopWaitingFlowTests } =
-  await import('../db/flow-runs.js')
+const {
+  clearFlowRunContinued,
+  getFlowRun,
+  listFlowRuns,
+  listLastFlowRuns,
+  listWaitingFlowRunIds,
+  markFlowRunContinued,
+  stopLiveFlowTests,
+} = await import('../db/flow-runs.js')
+const { isChannelConfigured } = await import('../llm/model.js')
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
@@ -55,6 +66,8 @@ describe('flows routes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    isChannelConfigured.mockResolvedValue(true)
+    markFlowRunContinued.mockResolvedValue(true)
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -94,7 +107,9 @@ describe('flows routes', () => {
         { ...FLOW, lastRun },
         { ...other, lastRun: null },
       ])
+      expect(listFlows).toHaveBeenCalledTimes(1)
       expect(listFlows).toHaveBeenCalledWith(1)
+      expect(listLastFlowRuns).toHaveBeenCalledTimes(1)
       expect(listLastFlowRuns).toHaveBeenCalledWith(1)
     })
 
@@ -122,6 +137,7 @@ describe('flows routes', () => {
       const res = await request(app).get('/3')
 
       expect(res.status).toBe(404)
+      expect(getFlow).toHaveBeenCalledTimes(1)
       expect(getFlow).toHaveBeenCalledWith(3, 1)
     })
 
@@ -189,8 +205,11 @@ describe('flows routes', () => {
     it('saves a flow that cannot run yet so that it gets turned off', async () => {
       updateFlow.mockResolvedValue(FLOW)
 
-      await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
 
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ flow: FLOW })
+      expect(updateFlow).toHaveBeenCalledTimes(1)
       expect(updateFlow).toHaveBeenCalledWith(3, 1, { name: FLOW.name, graph: EMPTY_GRAPH, isReady: false })
     })
 
@@ -237,6 +256,30 @@ describe('flows routes', () => {
       expect(setFlowEnabled).not.toHaveBeenCalled()
     })
 
+    it('refuses to turn on a flow with an agent when Soporti has no LLM to run it', async () => {
+      const agent = {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 0,
+        y: 0,
+        values: { prompt: 'Read it', sources: [], outputs: ['urgency'] },
+      }
+      getFlow.mockResolvedValue({ ...FLOW, graph: { ...READY_GRAPH, blocks: [...READY_GRAPH.blocks, agent] } })
+      isChannelConfigured.mockResolvedValue(false)
+
+      const res = await request(app).patch('/3').send({ enabled: true })
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toBe(
+        'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
+      )
+      expect(isChannelConfigured).toHaveBeenCalledTimes(1)
+      expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+      expect(setFlowEnabled).not.toHaveBeenCalled()
+    })
+
     it('turns on a flow that can run', async () => {
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
       setFlowEnabled.mockResolvedValue({ ...FLOW, graph: READY_GRAPH, enabled: true })
@@ -256,6 +299,7 @@ describe('flows routes', () => {
       const res = await request(app).patch('/3').send({ enabled: false })
 
       expect(res.status).toBe(200)
+      expect(setFlowEnabled).toHaveBeenCalledTimes(1)
       expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, false)
     })
 
@@ -269,13 +313,14 @@ describe('flows routes', () => {
   })
 
   describe('GET /:id/runs', () => {
-    it('returns the runs of the flow', async () => {
-      listFlowRuns.mockResolvedValue([{ id: 11, status: 'done' }])
+    it('returns the runs of the flow and its graph as it is now', async () => {
+      listFlowRuns.mockResolvedValue({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
 
       const res = await request(app).get('/3/runs')
 
       expect(res.status).toBe(200)
-      expect(res.body.runs).toEqual([{ id: 11, status: 'done' }])
+      expect(res.body).toEqual({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
+      expect(listFlowRuns).toHaveBeenCalledTimes(1)
       expect(listFlowRuns).toHaveBeenCalledWith(3, 1)
     })
 
@@ -309,7 +354,9 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running' })
+      expect(findTriggerSource).toHaveBeenCalledTimes(1)
       expect(findTriggerSource).toHaveBeenCalledWith(READY_GRAPH)
+      expect(readManual).toHaveBeenCalledTimes(1)
       expect(readManual).toHaveBeenCalledWith(1, '48213', READY_GRAPH.blocks[0])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith({ ...FLOW, graph: READY_GRAPH }, { userId: 1, trigger: TRIGGER })
@@ -324,6 +371,7 @@ describe('flows routes', () => {
       const res = await request(app).post('/3/runs').send({})
 
       expect(res.status).toBe(202)
+      expect(readManual).toHaveBeenCalledTimes(1)
       expect(readManual).toHaveBeenCalledWith(1, '', READY_GRAPH.blocks[0])
     })
 
@@ -387,6 +435,7 @@ describe('flows routes', () => {
       expect(res.status).toBe(422)
       expect(res.body).toEqual({ error: 'No email matches "label:legal".' })
       expect(readManual).toHaveBeenCalledTimes(1)
+      expect(readManual).toHaveBeenCalledWith(1, '', READY_GRAPH.blocks[0])
       expect(startFlowRun).not.toHaveBeenCalled()
     })
 
@@ -415,7 +464,10 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 12, status: 'running' })
+      expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: false })
+      expect(markFlowRunContinued).toHaveBeenCalledTimes(1)
+      expect(markFlowRunContinued).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
         { ...FLOW, graph: READY_GRAPH },
@@ -429,10 +481,37 @@ describe('flows routes', () => {
 
       expect((await request(app).post('/3/runs/x/go-on')).status).toBe(400)
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(404)
+
       const res = await request(app).post('/3/runs/11/go-on')
       expect(res.status).toBe(409)
       expect(res.body.error).toBe('Only a run that failed at a block can go on from it.')
       expect(startFlowRun).not.toHaveBeenCalled()
+    })
+
+    it('goes on only once from the same failed run', async () => {
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlowRun.mockResolvedValue(FAILED)
+      markFlowRunContinued.mockResolvedValue(false)
+
+      const res = await request(app).post('/3/runs/11/go-on')
+
+      expect(res.status).toBe(409)
+      expect(res.body.error).toBe('This run already went on from that block: open the newer run.')
+      expect(startFlowRun).not.toHaveBeenCalled()
+    })
+
+    it('lets the run go on again when the newer run could not start', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlowRun.mockResolvedValue(FAILED)
+      startFlowRun.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).post('/3/runs/11/go-on')
+
+      expect(res.status).toBe(500)
+      expect(clearFlowRunContinued).toHaveBeenCalledTimes(1)
+      expect(clearFlowRunContinued).toHaveBeenCalledWith(11)
+      consoleError.mockRestore()
     })
 
     it('refuses a flow that cannot run, and returns 500 when it breaks', async () => {
@@ -453,7 +532,7 @@ describe('flows routes', () => {
     beforeEach(() => {
       findTriggerSource.mockReturnValue({ needsSample: true, readSample })
       getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      stopWaitingFlowTests.mockResolvedValue([9])
+      stopLiveFlowTests.mockResolvedValue([9])
       startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running', isTest: true }, finished: Promise.resolve() })
     })
 
@@ -464,7 +543,9 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running', isTest: true })
-      expect(stopWaitingFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
+      expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
       expect(forgetFlowRuns).toHaveBeenCalledWith([9])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
@@ -479,6 +560,7 @@ describe('flows routes', () => {
       const res = await request(app).post('/3/tests').send({})
 
       expect(res.status).toBe(202)
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(expect.anything(), {
         userId: 1,
         trigger: { at: 'now', since: '' },
@@ -494,6 +576,10 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(202)
       expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(
+        { ...FLOW, graph: { blocks: [start], lines: [] } },
+        { userId: 1, trigger: { id: '', url: '', ...SAMPLE }, isTest: true }
+      )
     })
 
     it('refuses an empty or too long sample ticket', async () => {
@@ -538,7 +624,9 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ASK })
+      expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: true })
+      expect(findOpenFlowAsk).toHaveBeenCalledTimes(1)
       expect(findOpenFlowAsk).toHaveBeenCalledWith(11)
     })
 
@@ -571,18 +659,20 @@ describe('flows routes', () => {
   })
 
   describe('DELETE /:id/tests', () => {
-    it('stops the tests waiting for an answer and clears their saved state', async () => {
-      stopWaitingFlowTests.mockResolvedValue([11])
+    it('stops the tests still running or waiting for an answer and clears their saved state', async () => {
+      stopLiveFlowTests.mockResolvedValue([11])
 
       const res = await request(app).delete('/3/tests')
 
       expect(res.status).toBe(200)
-      expect(stopWaitingFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
+      expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
       expect(forgetFlowRuns).toHaveBeenCalledWith([11])
     })
 
     it('returns 500 when the DB fails', async () => {
-      stopWaitingFlowTests.mockRejectedValue(new Error('boom'))
+      stopLiveFlowTests.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).delete('/3/tests')
 
@@ -598,8 +688,11 @@ describe('flows routes', () => {
       const res = await request(app).delete('/3')
 
       expect(res.status).toBe(200)
+      expect(listWaitingFlowRunIds).toHaveBeenCalledTimes(1)
       expect(listWaitingFlowRunIds).toHaveBeenCalledWith(3, 1)
+      expect(deleteFlow).toHaveBeenCalledTimes(1)
       expect(deleteFlow).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
       expect(forgetFlowRuns).toHaveBeenCalledWith([11, 12])
     })
 

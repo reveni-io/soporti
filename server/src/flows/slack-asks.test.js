@@ -68,16 +68,24 @@ describe('buildAskMessage', () => {
     const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'x'.repeat(3000) })
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0].text.text).toHaveLength(3000)
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
     expect(blocks[0].text.text).toContain('x…\n<')
     expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
   })
 
   it('keeps a long text of many short lines within what Slack takes, quote marks included', () => {
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: 'ok\n'.repeat(1333) })
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'ok\n'.repeat(1333) })
 
     expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
-    expect(blocks[0].text.text).toMatch(/\|Read it or change it in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
+  })
+
+  it('offers no buttons for an approval too long to show whole, only the link to read it in Soporti', () => {
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: 'x'.repeat(2900) })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].text.text).toContain('x…\n<')
+    expect(blocks[0].text.text).toMatch(/\|Too long for Slack: read it whole and answer in Soporti>$/)
   })
 
   it('hides a secret written in the name of the flow or the block', () => {
@@ -95,7 +103,7 @@ describe('buildAskMessage', () => {
   it('shows a mention in the name of the flow or the block as plain text, and never cuts what stands for a sign', () => {
     const { blocks } = buildAskMessage(
       { ...FLOW, name: '<!here> Legal' },
-      { ...APPROVAL, title: '<!channel>', text: `${'x'.repeat(2845)}${'&'.repeat(20)}` }
+      { ...APPROVAL, title: '<!channel>', text: `${'x'.repeat(2440)}${'&'.repeat(20)}` }
     )
 
     expect(blocks[0].text.text).toContain('*&lt;!here&gt; Legal* needs a yes or a no from you at "&lt;!channel&gt;".')
@@ -126,14 +134,70 @@ describe('registerFlowAskActions', () => {
 
     expect(actionId.test('flow_ask_no')).toBe(true)
     expect(ack).toHaveBeenCalledTimes(1)
+    expect(client.users.info).toHaveBeenCalledTimes(1)
     expect(client.users.info).toHaveBeenCalledWith({ user: 'U9' })
+    expect(getFlowAsk).toHaveBeenCalledTimes(1)
     expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
+    expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
+    expect(continueFlowRun).toHaveBeenCalledTimes(1)
     expect(continueFlowRun).toHaveBeenCalledWith(11)
+    expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
       text: '*Legal reply*: You said yes. The flow goes on through Yes.',
     })
+  })
+
+  it('offers buttons only for a text that fits whole whatever the flow is renamed to, and takes their answer after a rename', async () => {
+    const [, handler] = captureHandler()
+    const text = 'x'.repeat(2400)
+    const widest = '&'.repeat(80)
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, text, flowName: widest })
+    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+
+    expect(buildAskMessage(FLOW, { ...APPROVAL, text }).blocks).toHaveLength(2)
+    expect(buildAskMessage(FLOW, { ...APPROVAL, text: 'x'.repeat(2600) }).blocks).toHaveLength(1)
+
+    const { respond } = await click(handler)
+
+    expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text })
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: `*${'&amp;'.repeat(80)}*: You said yes. The flow goes on through Yes.`,
+    })
+  })
+
+  it('takes no answer from a button on an approval too long to show whole, and keeps the message with its link', async () => {
+    const [, handler] = captureHandler()
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, text: 'x'.repeat(2900) })
+
+    const { respond } = await click(handler)
+
+    expect(answerFlowAsk).not.toHaveBeenCalled()
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      response_type: 'ephemeral',
+      replace_original: false,
+      text: 'This is too long to read in Slack. Read it whole and answer it in Soporti.',
+    })
+  })
+
+  it('says a too long approval already has an answer when it has one', async () => {
+    const [, handler] = captureHandler()
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, text: 'x'.repeat(2900), answeredAt: new Date('2026-12-21T09:00:00Z') })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler)
+
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
   })
 
   it('hides a secret written in the name of the flow when it says what was answered', async () => {
@@ -158,8 +222,10 @@ describe('registerFlowAskActions', () => {
 
     const { respond } = await click(handler, { port: 'no' })
 
+    expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
   })
 
@@ -218,11 +284,13 @@ describe('registerFlowAskActions', () => {
     getFlowAsk.mockRejectedValueOnce(new Error('DB down'))
     const failed = await click(handler)
 
+    expect(refused.respond).toHaveBeenCalledTimes(1)
     expect(refused.respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
       replace_original: false,
       text: 'This is not yours to answer, or it is gone. Open it in Soporti.',
     })
+    expect(failed.respond).toHaveBeenCalledTimes(1)
     expect(failed.respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
       replace_original: false,

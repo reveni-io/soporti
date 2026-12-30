@@ -13,7 +13,9 @@ describe('useFlowDrawing', () => {
     act(() => result.current.add('slack_message'))
 
     expect(result.current.startType).toBe('zendesk_tickets')
+
     const [, added] = result.current.graph.blocks
+
     expect(added.type).toBe('slack_message')
     expect(result.current.selected).toEqual(added)
     expect(result.current.graph.lines).toEqual([{ from: 'a', port: 'out', to: added.id, max: null }])
@@ -47,9 +49,11 @@ describe('useFlowDrawing', () => {
       result.current.changeNodes([{ type: 'remove', id: 'b' }])
       result.current.changeEdges([{ type: 'remove', id: edge.id }])
     })
+
     expect(result.current.graph).toEqual({ blocks: [START], lines: [] })
 
     act(() => result.current.undo())
+
     expect(result.current.graph).toEqual({ blocks: [START, SLACK], lines })
     expect(result.current.canUndo).toBe(false)
   })
@@ -73,13 +77,16 @@ describe('useFlowDrawing', () => {
 
     act(() => result.current.connect({ source: 'a', sourceHandle: 'out', target: 'b' }))
     act(() => result.current.changeBlock({ ...SLACK, title: 'Ping support' }))
+
     expect(result.current.graph.blocks[1].title).toBe('Ping support')
     expect(result.current.graph.lines).toHaveLength(1)
 
     act(() => result.current.removeBlock('b'))
+
     expect(result.current.graph).toEqual({ blocks: [START], lines: [] })
 
     act(() => result.current.undo())
+
     expect(result.current.graph.blocks.map(block => block.title)).toEqual(['New tickets', 'Ping support'])
     expect(result.current.graph.lines).toHaveLength(1)
     expect(result.current.canUndo).toBe(true)

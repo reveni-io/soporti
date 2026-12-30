@@ -1,21 +1,26 @@
 import {
+  FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_DECIDE_KIND,
+  FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
   FLOW_SPENT_PORT,
+  FLOW_START_KIND,
+  FLOW_THINK_KIND,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
 } from '../constants.js'
 import { FLOW_NAME_RE, findBlock, findMissingValue, parseBlockValues } from './blocks.js'
-import { usesReferences } from './references.js'
+import { listReferencedRefs, usesReferences } from './references.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
 const MAX_BLOCKS = 30
 const MAX_LINES = 60
 const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
-const AGENT_TYPE = 'agent'
-const MODEL_BLOCK_TYPES = new Set([AGENT_TYPE, 'bot'])
-const GMAIL_REPLY_TYPE = 'gmail_reply'
+const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
+const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -30,7 +35,7 @@ function spentGoesBack(title) {
 }
 
 export function isStart(block) {
-  return findBlock(block.type).kind === 'start'
+  return findBlock(block.type).kind === FLOW_START_KIND
 }
 
 function parseBlockShape(raw) {
@@ -171,6 +176,7 @@ function checkLines(lines, blocksById) {
 
   const forward = lines.filter(line => !line.max)
   const spentFirst = [...lines.filter(isSpent), ...lines.filter(line => !isSpent(line))]
+
   for (const line of spentFirst) {
     const problem = findLineProblem(line, { forward, lines, blocksById })
 
@@ -220,21 +226,22 @@ function findWrongStart(graph, start) {
 }
 
 function sendsWrittenText(block) {
-  return block.type === GMAIL_REPLY_TYPE && block.values.how === FLOW_GMAIL_SEND && usesReferences(block.values.text)
+  return (
+    block.type === FLOW_GMAIL_REPLY_BLOCK && block.values.how === FLOW_GMAIL_SEND && usesReferences(block.values.text)
+  )
 }
 
 function isUnapproved(line, blocksById) {
   return blocksById.get(line.from).type !== FLOW_APPROVAL_BLOCK || line.port !== FLOW_YES_PORT
 }
 
-function reachWithoutYes(graph, start) {
-  const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
-  const reached = new Set([start.id])
-  const queue = [start.id]
+function reachFrom(graph, fromId, canLeave) {
+  const reached = new Set([fromId])
+  const queue = [fromId]
 
   while (queue.length > 0) {
     const from = queue.shift()
-    const leaving = graph.lines.filter(line => line.from === from && isUnapproved(line, blocksById))
+    const leaving = graph.lines.filter(line => line.from === from && canLeave(line))
 
     for (const line of leaving.filter(candidate => !reached.has(candidate.to))) {
       reached.add(line.to)
@@ -245,13 +252,42 @@ function reachWithoutYes(graph, start) {
   return reached
 }
 
+function listUsedRefs(graph, text) {
+  const used = listReferencedRefs(text)
+  const echoes = graph.blocks.filter(block => block.type === FLOW_APPROVAL_BLOCK)
+  let found = echoes.filter(block => used.has(block.ref))
+
+  while (found.length > 0) {
+    const next = found.flatMap(block => [...listReferencedRefs(block.values.text ?? '')]).filter(ref => !used.has(ref))
+
+    next.forEach(ref => used.add(ref))
+    found = echoes.filter(block => next.includes(block.ref))
+  }
+
+  return used
+}
+
+function writersOf(graph, { send, start }) {
+  const used = listUsedRefs(graph, send.values.text)
+  const models = graph.blocks.filter(block => MODEL_BLOCK_TYPES.has(block.type) && used.has(block.ref))
+
+  return [start, ...models]
+}
+
+function isSentUnapproved(graph, { send, start }) {
+  const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
+
+  return writersOf(graph, { send, start }).some(writer => {
+    return reachFrom(graph, writer.id, line => isUnapproved(line, blocksById)).has(send.id)
+  })
+}
+
 function findUnapprovedSend(graph, start) {
-  const reached = reachWithoutYes(graph, start)
-  const block = graph.blocks.find(candidate => sendsWrittenText(candidate) && reached.has(candidate.id))
+  const block = graph.blocks.find(send => sendsWrittenText(send) && isSentUnapproved(graph, { send, start }))
 
   if (!block) return null
 
-  return `"${block.title}" sends an email with what earlier blocks wrote, so it needs an Ask for a yes before it, or to leave a draft.`
+  return `"${block.title}" sends what earlier blocks wrote, so it needs an Ask for a yes between them and it, or to leave a draft.`
 }
 
 export function findFlowProblem(graph, { testing = false } = {}) {
@@ -278,7 +314,36 @@ export function findDraftingAgent(graph, blockId) {
 
   if (!reference) return null
 
-  return graph.blocks.find(candidate => candidate.ref === reference.ref && candidate.type === AGENT_TYPE) ?? null
+  const agent = graph.blocks.find(candidate => candidate.ref === reference.ref && candidate.type === FLOW_AGENT_BLOCK)
+
+  if (!agent || !draftsStraightTo(graph, agent, blockId)) return null
+
+  return agent
+}
+
+function kindOf(blocksById, blockId) {
+  return findBlock(blocksById.get(blockId).type).kind
+}
+
+function runsAgainOnRedraft(line, { blocksById, leadsToYes }) {
+  if (kindOf(blocksById, line.from) === FLOW_THINK_KIND) return !isSpent(line)
+
+  return leadsToYes.has(line.to)
+}
+
+function draftsStraightTo(graph, agent, blockId) {
+  const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
+  const backwards = { lines: graph.lines.map(line => ({ ...line, from: line.to, to: line.from })) }
+  const leadsToYes = reachFrom(backwards, blockId, () => true)
+
+  if (!leadsToYes.has(agent.id)) return false
+
+  const reached = reachFrom(graph, agent.id, line => {
+    return line.from !== blockId && runsAgainOnRedraft(line, { blocksById, leadsToYes })
+  })
+  const between = graph.blocks.filter(block => reached.has(block.id) && block.id !== blockId)
+
+  return between.every(block => QUIET_KINDS.has(kindOf(blocksById, block.id)))
 }
 
 export function needsModel(graph) {

@@ -1,8 +1,12 @@
 import { getFlowTemplates } from '../../../../../services/services.js'
-import { useAuthedResource } from '../../../../../hooks/useAuthedResource/useAuthedResource.js'
+import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const NO_TEMPLATES = []
+
+function neverPoll() {
+  return false
+}
 
 function toCard(template) {
   return {
@@ -14,8 +18,14 @@ function toCard(template) {
   }
 }
 
-export function useFlowTemplates(token) {
-  const shared = useAuthedResource(getFlowTemplates, { key: 'templates', token, initialValue: NO_TEMPLATES })
+export function useFlowTemplates(token, onLogout) {
+  const { data, loading } = usePolledResource(getFlowTemplates, {
+    token,
+    intervalMs: 0,
+    shouldPoll: neverPoll,
+    onLogout,
+  })
+  const shared = data?.templates ?? NO_TEMPLATES
 
-  return { templates: [...shared.map(toCard), ...FLOW_TEMPLATES] }
+  return { templates: [...shared.map(toCard), ...FLOW_TEMPLATES], loading }
 }

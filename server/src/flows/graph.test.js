@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findFlowProblem, parseFlowGraph } from './graph.js'
+import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
 const TICKETS = {
   id: 'a',
@@ -178,11 +178,49 @@ describe('findFlowProblem', () => {
     ]
     const throughNo = [...throughYes.slice(0, 2), { from: 'y', port: 'no', to: 's', max: null }]
     const problem =
-      '"Send it" sends an email with what earlier blocks wrote, so it needs an Ask for a yes before it, or to leave a draft.'
+      '"Send it" sends what earlier blocks wrote, so it needs an Ask for a yes between them and it, or to leave a draft.'
+    const yesFirst = { ...yes, values: { text: '@email.body' } }
+    const agentAfterYes = [
+      { from: 'm', port: 'out', to: 'y', max: null },
+      { from: 'y', port: 'yes', to: 'a', max: null },
+      { from: 'a', port: 'out', to: 's', max: null },
+    ]
 
     expect(findFlowProblem({ blocks, lines: straight })).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughNo })).toBe(problem)
     expect(findFlowProblem({ blocks, lines: straight }, { testing: true })).toBeNull()
+    expect(findFlowProblem({ blocks: [emails, yesFirst, agent, send], lines: agentAfterYes })).toBe(problem)
+    const recheck = { ...yes, id: 'q', ref: 'recheck', values: { text: '@draft.answer' } }
+    const echoed = { ...send, values: { how: 'send', text: '@recheck.text' } }
+    const toRecheck = [...agentAfterYes.slice(0, 2), { from: 'a', port: 'out', to: 'q', max: null }]
+
+    expect(
+      findFlowProblem({
+        blocks: [emails, yesFirst, agent, recheck, echoed],
+        lines: [...toRecheck, { from: 'q', port: 'no', to: 's', max: null }],
+      })
+    ).toBe(problem)
+    expect(
+      findFlowProblem({
+        blocks: [emails, yesFirst, agent, recheck, echoed],
+        lines: [...toRecheck, { from: 'q', port: 'yes', to: 's', max: null }],
+      })
+    ).toBeNull()
+    expect(
+      findFlowProblem({
+        blocks: [emails, yesFirst, agent, { ...send, values: { how: 'send', text: 'Thanks @email.from' } }],
+        lines: agentAfterYes,
+      })
+    ).toBeNull()
+    expect(
+      findFlowProblem({
+        blocks: [emails, yesFirst, { ...send, values: { how: 'send', text: '@check.text' } }],
+        lines: [
+          { from: 'm', port: 'out', to: 'y', max: null },
+          { from: 'y', port: 'no', to: 's', max: null },
+        ],
+      })
+    ).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughYes })).toBeNull()
     expect(findFlowProblem({ blocks: [emails, agent, thanks], lines: straight })).toBeNull()
     expect(
@@ -191,5 +229,70 @@ describe('findFlowProblem', () => {
         lines: straight,
       })
     ).toBeNull()
+  })
+})
+
+describe('findDraftingAgent', () => {
+  const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+  const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
+  const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+  const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+  const blocks = [agent, guard, yes, slack]
+
+  it('finds the agent that wrote the text when only checks lie between them', () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'g', max: null },
+      { from: 'g', port: 'pass', to: 'y', max: null },
+      { from: 'g', port: 'warn', to: 'a', max: 2 },
+      { from: 'g', port: 'spent', to: 's', max: null },
+      { from: 'y', port: 'yes', to: 's', max: null },
+    ]
+
+    expect(findDraftingAgent({ blocks, lines }, 'y')).toBe(agent)
+  })
+
+  it('finds none when drafting again would post or send something again on the way', () => {
+    const through = [
+      { from: 'a', port: 'out', to: 's', max: null },
+      { from: 's', port: 'out', to: 'y', max: null },
+    ]
+    const beside = [
+      { from: 'a', port: 'out', to: 'y', max: null },
+      { from: 'a', port: 'out', to: 's', max: null },
+    ]
+
+    const afterIf = [
+      { from: 'a', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'yes', to: 's', max: null },
+      { from: 'c', port: 'no', to: 'y', max: null },
+      { from: 's', port: 'out', to: 'y', max: null },
+    ]
+    const condition = { id: 'c', type: 'condition', title: 'Is it long?', ref: 'long', values: {} }
+
+    expect(findDraftingAgent({ blocks, lines: through }, 'y')).toBeNull()
+    expect(findDraftingAgent({ blocks, lines: beside }, 'y')).toBeNull()
+    expect(findDraftingAgent({ blocks: [...blocks, condition], lines: afterIf }, 'y')).toBeNull()
+  })
+
+  it('finds it when an If or the tries of a guard lead to the yes, whatever their other ways do', () => {
+    const condition = { id: 'c', type: 'condition', title: 'Is it long?', ref: 'long', values: {} }
+    const branches = [
+      { from: 'a', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'yes', to: 'y', max: null },
+      { from: 'c', port: 'no', to: 's', max: null },
+    ]
+    const afterTries = [
+      { from: 'a', port: 'out', to: 'g', max: null },
+      { from: 'g', port: 'warn', to: 'a', max: 2 },
+      { from: 'g', port: 'pass', to: 's', max: null },
+      { from: 'g', port: 'spent', to: 'y', max: null },
+    ]
+
+    expect(findDraftingAgent({ blocks: [...blocks, condition], lines: branches }, 'y')).toBe(agent)
+    expect(findDraftingAgent({ blocks, lines: afterTries }, 'y')).toBe(agent)
+  })
+
+  it('finds none when the agent does not lead to the yes', () => {
+    expect(findDraftingAgent({ blocks, lines: [] }, 'y')).toBeNull()
   })
 })

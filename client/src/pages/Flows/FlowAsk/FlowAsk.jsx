@@ -1,19 +1,26 @@
 import { Link } from 'react-router-dom'
-import { FLOW_ASK_QUESTION } from '../../../constants.js'
+import {
+  FLOW_AGAIN_PORT,
+  FLOW_ASK_QUESTION,
+  FLOW_NO_PORT,
+  FLOW_PASS_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import AnswerForm from '../AnswerForm/AnswerForm.jsx'
-import { askHeadline, flowRunsPath, formatWhen } from '../block-catalog.js'
+import { askHeadline, flowRunPath, formatWhen } from '../block-catalog.js'
 import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
 import SendBack from './SendBack/SendBack.jsx'
 import './FlowAsk.css'
 
 const ANSWERED = {
-  yes: 'You said yes. The flow goes on through Yes.',
-  no: 'You said no. The flow goes on through No.',
+  [FLOW_YES_PORT]: 'You said yes. The flow goes on through Yes.',
+  [FLOW_NO_PORT]: 'You said no. The flow goes on through No.',
   text: 'The flow goes on with your answer.',
   late: 'Nobody answered in time.',
   closed: 'The run ended before anyone answered.',
-  again: 'Back with the agent. It writes another draft with your note, and you get a new notice.',
+  [FLOW_AGAIN_PORT]: 'Back with the agent. It writes another draft with your note, and you get a new notice.',
   stop: 'You stopped the run here. Nothing was written, and the run stays in Runs.',
 }
 
@@ -67,7 +74,10 @@ function GuardPanel({ guard }) {
   const verdict = guard.passed ? 'passes it' : 'warns'
 
   return (
-    <section className={`flow-ask__panel flow-ask__panel--${guard.passed ? 'pass' : 'warn'}`} aria-label="The guard">
+    <section
+      className={`flow-ask__panel flow-ask__panel--${guard.passed ? FLOW_PASS_PORT : FLOW_WARN_PORT}`}
+      aria-label="The guard"
+    >
       <h2 className="flow-ask__panel-title">{`The ${guard.name} guard ${verdict}`}</h2>
       <p className="flow-ask__quote">{describeGuardTries(guard)}</p>
     </section>
@@ -83,7 +93,7 @@ function WrotePanel({ ask }) {
         <h2 className="flow-ask__panel-title">{ask.wrote.who ? `${ask.wrote.who} wrote` : 'They wrote'}</h2>
       )}
       {ask.wrote && <p className="flow-ask__quote">{ask.wrote.text}</p>}
-      {ask.flowId && <Link to={flowRunsPath(ask.flowId)}>See every step of this run</Link>}
+      {ask.flowId && <Link to={flowRunPath(ask.flowId, ask.runId)}>See every step of this run</Link>}
     </section>
   )
 }

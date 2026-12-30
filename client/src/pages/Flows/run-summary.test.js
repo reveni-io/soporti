@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatWhen } from '../block-catalog.js'
+import { formatWhen } from './block-catalog.js'
 import {
   describeNotReached,
   describeRunning,

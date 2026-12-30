@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../constants.js'
+import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../constants.js'
 import { formatWhen } from '../block-catalog.js'
 import { useAnswerAsk } from '../hooks/useAnswerAsk/useAnswerAsk.js'
 import './AnswerForm.css'
@@ -16,7 +16,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
   const textId = useId()
 
   function handleAnswer(answer) {
-    send(ask.id, canWrite ? { ...answer, text } : answer)
+    send(ask.id, { ...answer, text, isEditable: canWrite })
   }
 
   return (
@@ -43,7 +43,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
             type="button"
             className="btn btn--primary"
             disabled={isSending}
-            onClick={() => handleAnswer({ answer: 'yes' })}
+            onClick={() => handleAnswer({ port: FLOW_YES_PORT })}
           >
             Yes, go on
           </button>
@@ -53,7 +53,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
             type="button"
             className="btn btn--secondary"
             disabled={isSending}
-            onClick={() => handleAnswer({ answer: 'no' })}
+            onClick={() => handleAnswer({ port: FLOW_NO_PORT })}
           >
             No
           </button>

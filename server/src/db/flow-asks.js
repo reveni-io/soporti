@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { FLOW_ASK_CLOSED, FLOW_ASK_TOO_LATE, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -30,7 +30,25 @@ function selectAsks(extraColumns = {}) {
 }
 
 export async function createFlowAsks(asks) {
-  return getDb().insert(flowAsks).values(asks).onConflictDoNothing().returning(askColumns)
+  await getDb().insert(flowAsks).values(asks).onConflictDoNothing()
+}
+
+export async function listUntoldFlowAsks(runId) {
+  return getDb()
+    .select(askColumns)
+    .from(flowAsks)
+    .where(
+      and(
+        eq(flowAsks.runId, runId),
+        isNull(flowAsks.answeredAt),
+        isNull(flowAsks.notifiedAt),
+        ne(flowAsks.kind, FLOW_WAIT_BLOCK)
+      )
+    )
+}
+
+export async function markFlowAskTold(id) {
+  await getDb().update(flowAsks).set({ notifiedAt: new Date() }).where(eq(flowAsks.id, id))
 }
 
 export async function listOpenFlowAsks(userId) {
@@ -108,30 +126,33 @@ export async function answerFlowAsk(id, userId, answer) {
 }
 
 export async function answerLateFlowAsks(now) {
-  const rows = await getDb()
+  await getDb()
     .update(flowAsks)
     .set({ answer: LATE_ANSWER, answeredAt: now })
     .where(and(lt(flowAsks.expiresAt, now), isNull(flowAsks.answeredAt)))
-    .returning({ runId: flowAsks.runId })
-
-  return [...new Set(rows.map(row => row.runId))]
 }
 
 function withWait(row) {
   return { ...row.answer, waited: row.answeredAt.getTime() - row.createdAt.getTime() }
 }
 
-export async function takeFlowAnswers(runId) {
+export async function readFlowAnswers(runId) {
   const rows = await getDb()
-    .update(flowAsks)
-    .set({ resumedAt: new Date() })
-    .where(and(eq(flowAsks.runId, runId), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
-    .returning({
+    .select({
       interruptId: flowAsks.interruptId,
       answer: flowAsks.answer,
       createdAt: flowAsks.createdAt,
       answeredAt: flowAsks.answeredAt,
     })
+    .from(flowAsks)
+    .where(and(eq(flowAsks.runId, runId), isNotNull(flowAsks.answeredAt), isNull(flowAsks.resumedAt)))
 
   return Object.fromEntries(rows.map(row => [row.interruptId, withWait(row)]))
+}
+
+export async function markFlowAnswersUsed(runId, interruptIds) {
+  await getDb()
+    .update(flowAsks)
+    .set({ resumedAt: new Date() })
+    .where(and(eq(flowAsks.runId, runId), inArray(flowAsks.interruptId, interruptIds), isNull(flowAsks.resumedAt)))
 }

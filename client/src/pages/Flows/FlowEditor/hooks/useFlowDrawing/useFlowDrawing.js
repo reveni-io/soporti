@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { applyEdgeChanges, useEdgesState, useNodesState } from '@xyflow/react'
-import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, withTries } from '../../flow-graph.js'
+import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, withTries } from '../../../flow-graph.js'
 import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
 

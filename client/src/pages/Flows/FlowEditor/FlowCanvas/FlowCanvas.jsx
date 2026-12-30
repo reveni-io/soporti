@@ -1,14 +1,14 @@
 import { Background, Controls, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { isStartBlock } from '../../block-catalog.js'
+import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM } from '../../../../constants.js'
 import BlockPalette from '../BlockPalette/BlockPalette.jsx'
-import FlowBlockNode from '../FlowBlockNode/FlowBlockNode.jsx'
-import { canConnect, markEdges, markNodes, nextTargets } from '../flow-graph.js'
+import FlowBlockNode from '../../FlowBlockNode/FlowBlockNode.jsx'
+import { canConnect } from '../../flow-graph.js'
+import { useCanvasView } from '../hooks/useCanvasView/useCanvasView.js'
 import './FlowCanvas.css'
 
 const NODE_TYPES = { block: FlowBlockNode }
-const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 }
 const ADD_ICON_SIZE = 16
 
 export default function FlowCanvas({
@@ -24,9 +24,7 @@ export default function FlowCanvas({
   onPick,
   children,
 }) {
-  const lines = edges.map(edge => edge.data.line)
-  const shownNodes = markNodes(nodes, { lines, marks })
-  const shownEdges = markEdges(edges, marks)
+  const { lines, shownNodes, shownEdges, hasStart, targets } = useCanvasView({ nodes, edges, marks, palette })
 
   function handleConnectEnd(_event, connection) {
     if (connection.toNode || connection.fromHandle?.type !== 'source') return
@@ -45,6 +43,7 @@ export default function FlowCanvas({
   return (
     <section className="flow-canvas" aria-label="Canvas">
       <ReactFlow
+        className="flow-diagram"
         nodes={shownNodes}
         edges={shownEdges}
         nodeTypes={NODE_TYPES}
@@ -54,7 +53,8 @@ export default function FlowCanvas({
         onConnectEnd={handleConnectEnd}
         isValidConnection={isValidConnection}
         fitView
-        fitViewOptions={FIT_VIEW_OPTIONS}
+        minZoom={FLOW_MIN_ZOOM}
+        fitViewOptions={FLOW_FIT_VIEW_OPTIONS}
       >
         <Background />
         <Controls position="top-right" showInteractive={false} />
@@ -72,8 +72,8 @@ export default function FlowCanvas({
       {palette && (
         <BlockPalette
           isNext={Boolean(palette.from)}
-          hasStart={nodes.some(node => isStartBlock(node.data.block))}
-          targets={nextTargets(nodes, lines, palette)}
+          hasStart={hasStart}
+          targets={targets}
           onAdd={onAdd}
           onPick={onPick}
           onClose={() => onPalette(null)}

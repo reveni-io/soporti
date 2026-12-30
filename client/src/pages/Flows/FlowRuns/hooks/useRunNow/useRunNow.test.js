@@ -20,7 +20,9 @@ describe('useRunNow', () => {
     expect(result.current.canStart).toBe(false)
 
     act(() => result.current.setTicket(' 123 '))
+
     expect(result.current.canStart).toBe(true)
+
     await act(() => result.current.start())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -31,7 +33,7 @@ describe('useRunNow', () => {
     expect(result.current.ticket).toBe('')
   })
 
-  it('says why the run did not start, and logs out when the session is gone', async () => {
+  it('says why the run did not start, clears it on the next try, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
     const onStarted = vi.fn()
     global.fetch = vi
@@ -41,11 +43,15 @@ describe('useRunNow', () => {
     const { result } = renderHook(() => useRunNow({ flow: ON_SCHEDULE, token: 'tok', onLogout, onStarted }))
 
     expect(result.current.canStart).toBe(true)
+
     await act(() => result.current.start())
+
     expect(result.current.error).toBe('The flow is not ready.')
     expect(result.current.isStarting).toBe(false)
 
     await act(() => result.current.start())
+
+    expect(result.current.error).toBeNull()
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
     expect(onStarted).not.toHaveBeenCalled()

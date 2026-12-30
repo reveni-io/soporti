@@ -2,6 +2,10 @@
   position: relative;
 }
 
+.flow-switcher--empty {
+  visibility: hidden;
+}
+
 .flow-switcher__menu {
   position: absolute;
   top: calc(100% + var(--sp2));
