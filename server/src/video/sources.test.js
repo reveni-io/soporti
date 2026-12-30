@@ -143,4 +143,20 @@ describe('verifySceneSources', () => {
     expect(consoleError.mock.calls[0][1]).toBe('acme/ui')
     consoleError.mockRestore()
   })
+
+  it('logs only the masked message of a failed clone, never the git error that holds the token', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const gitError = new Error('Command failed: git clone https://x-access-token:secret@github.com/acme/shop.git')
+    filterExistingFiles.mockRejectedValue(new Error('Clone failed for acme/shop: ***', { cause: gitError }))
+
+    await verifySceneSources([scene('Home', [{ repo: 'acme/shop', path: 'pages/home' }])], REPOS)
+
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError.mock.calls[0]).toEqual([
+      '[videos] Failed to check the source files of a storyboard in a repository:',
+      'acme/shop',
+      'Clone failed for acme/shop: ***',
+    ])
+    consoleError.mockRestore()
+  })
 })

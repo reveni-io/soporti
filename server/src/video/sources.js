@@ -18,6 +18,7 @@ function normalizeSources(sources, repos) {
     .map(source => ({ repo: source.repo.trim(), path: normalizeSourcePath(source.path) }))
     .filter(source => {
       const key = sourceKey(source)
+
       if (!source.path || !repos.includes(source.repo) || seen.has(key)) return false
 
       seen.add(key)
@@ -27,6 +28,7 @@ function normalizeSources(sources, repos) {
 
 function groupPathsByRepo(sources) {
   const groups = new Map()
+
   for (const { repo, path } of sources) {
     if (!groups.has(repo)) groups.set(repo, new Set())
     groups.get(repo).add(path)
@@ -39,7 +41,7 @@ async function keepExistingPaths(repo, paths) {
   try {
     return new Set(await filterExistingFiles(repo, [...paths]))
   } catch (err) {
-    console.error('[videos] Failed to check the source files of a storyboard in a repository:', repo, err)
+    console.error('[videos] Failed to check the source files of a storyboard in a repository:', repo, err.message)
     return paths
   }
 }

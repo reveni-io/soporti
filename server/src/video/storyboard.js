@@ -78,6 +78,7 @@ async function normalizeStoryboard(storyboard, { durationSeconds, repos }) {
   if (storyboard.scenes.length === 0) throw new StoryboardError(NO_SCENES_ERROR)
 
   const scenes = await verifySceneSources(retimeScenes(storyboard.scenes, durationSeconds), repos)
+
   return { ...storyboard, durationSeconds, scenes }
 }
 

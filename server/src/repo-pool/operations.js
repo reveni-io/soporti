@@ -158,6 +158,7 @@ export function filterExistingFiles(repoFullName, paths) {
 async function isFileAt(localPath, path) {
   try {
     const target = await resolveInsideClone(localPath, sanitizePath(path))
+
     return (await stat(target)).isFile()
   } catch {
     return false
