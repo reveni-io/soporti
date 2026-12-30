@@ -189,6 +189,12 @@ function describeChangedFile(file) {
   return `- ${file.status} ${file.path} (+${file.additions} -${file.deletions})`
 }
 
+function describeMoreFiles({ moreFiles, isFileListCut }) {
+  if (isFileListCut) return `- and more than ${moreFiles} more: the list of changed files is cut`
+
+  return `- and ${moreFiles} more`
+}
+
 function renderPullRequestContent(pullRequest) {
   const lines = [
     `Title: ${pullRequest.title}`,
@@ -201,7 +207,8 @@ function renderPullRequestContent(pullRequest) {
     'Changed files:',
     ...pullRequest.files.map(describeChangedFile),
   ]
-  if (pullRequest.moreFiles > 0) lines.push(`- and ${pullRequest.moreFiles} more`)
+
+  if (pullRequest.moreFiles > 0) lines.push(describeMoreFiles(pullRequest))
 
   return fenced(lines.join('\n'))
 }

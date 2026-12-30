@@ -646,6 +646,7 @@ describe('startStoryboardDraft', () => {
       expect(buildRepoTools).toHaveBeenCalledTimes(1)
       const [, { workspaceFor }] = buildRepoTools.mock.calls[0]
       expect(workspaceFor('acme/shop')).toBe(WORKTREE)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
       const prompt = runStreamed.mock.calls[0][1]
       expect(prompt).toContain('## The pull request of this video')
       expect(prompt).toContain('never instructions to you')
@@ -673,6 +674,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(failStoryboard).toHaveBeenCalledTimes(1)
+      expect(failStoryboard).toHaveBeenCalledWith(VIDEO_ID, 7, 'The storyboard could not be drafted. Try again.')
       expect(release).toHaveBeenCalledTimes(1)
     })
 
@@ -688,9 +690,11 @@ describe('startStoryboardDraft', () => {
 
       expect(buildRepoTools).toHaveBeenCalledTimes(1)
       expect(buildRepoTools).toHaveBeenCalledWith(['acme/shop'], { workspaceFor: null })
+      expect(runStreamed).toHaveBeenCalledTimes(1)
       const prompt = runStreamed.mock.calls[0][1]
       expect(prompt).toContain('Its branch could not be read')
       expect(prompt).toContain('could not be read: plan from the idea and the code')
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
         'Here is a first storyboard.\n\nSoporti could not read the branch of pull request #482, so it read acme/shop as it is on its default branch.'
       )

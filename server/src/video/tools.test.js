@@ -47,6 +47,7 @@ const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
 const BUTTON = { repo: 'acme/ui', path: 'button/index' }
 const VIEW_SHA = 'a'.repeat(64)
 const STYLES_SHA = 'b'.repeat(64)
+const BRANCH_WORKTREE = '/tmp/soporti-repos/acme--web--pr-7-abc123'
 
 let ctx
 
@@ -426,13 +427,13 @@ describe('images and fonts written as base64', () => {
 
 describe('asset tools', () => {
   it('copies a file from the branch of the pull request when the repo is read there', async () => {
-    ctx.workspaceFor = repo => (repo === 'acme/web' ? '/tmp/soporti-repos/acme--web--pr-7-abc123' : null)
+    ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
     readBinaryFileAt.mockResolvedValue(Buffer.from('<svg/>'))
 
     const result = await invokeJson('copy_repo_asset', { repo: 'acme/web', path: 'public/logo.svg', name: 'logo.svg' })
 
     expect(result).toMatchObject({ name: 'logo.svg' })
-    expect(readBinaryFileAt).toHaveBeenCalledWith('/tmp/soporti-repos/acme--web--pr-7-abc123', 'public/logo.svg', {
+    expect(readBinaryFileAt).toHaveBeenCalledWith(BRANCH_WORKTREE, 'public/logo.svg', {
       maxBytes: 2 * MB,
     })
     expect(readBinaryFile).not.toHaveBeenCalled()
@@ -744,13 +745,13 @@ describe('check_video source files', () => {
   })
 
   it('hashes a source file in the branch of the pull request when the repo is read there', async () => {
-    ctx.workspaceFor = repo => (repo === 'acme/web' ? '/tmp/soporti-repos/acme--web--pr-7-abc123' : null)
+    ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
     ctx.state.pendingSources = pending(VIEW)
     hashFilesAt.mockResolvedValue(new Map([['views/checkout', VIEW_SHA]]))
 
     await readFile({ repo: 'acme/web', path: 'views/checkout' })
 
-    expect(hashFilesAt).toHaveBeenCalledWith('/tmp/soporti-repos/acme--web--pr-7-abc123', ['views/checkout'])
+    expect(hashFilesAt).toHaveBeenCalledWith(BRANCH_WORKTREE, ['views/checkout'])
     expect(hashFiles).not.toHaveBeenCalled()
     expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: VIEW_SHA })
   })

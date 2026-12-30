@@ -15,6 +15,7 @@ function details(overrides = {}) {
     mergedAt: null,
     headRef: 'feat/recurring-orders',
     files: [{ filename: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0, patch: '+code' }],
+    filesTruncated: false,
     ...overrides,
   }
 }
@@ -81,6 +82,7 @@ describe('loadPullRequest', () => {
       branch: 'feat/recurring-orders',
       files: [{ path: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0 }],
       moreFiles: 0,
+      isFileListCut: false,
     })
     expect(getPullRequestDetails).toHaveBeenCalledTimes(1)
     expect(getPullRequestDetails).toHaveBeenCalledWith('acme/shop', 482)
@@ -93,6 +95,7 @@ describe('loadPullRequest', () => {
       additions: 1,
       deletions: 1,
     }))
+
     getPullRequestDetails.mockResolvedValue(
       details({ body: 'word '.repeat(2000), state: 'closed', mergedAt: '2026-12-01T10:00:00Z', files })
     )
@@ -104,6 +107,13 @@ describe('loadPullRequest', () => {
     expect(pullRequest.state).toBe('merged')
     expect(pullRequest.files).toHaveLength(60)
     expect(pullRequest.moreFiles).toBe(5)
+    expect(pullRequest.isFileListCut).toBe(false)
+  })
+
+  it('says when GitHub cut the list of changed files', async () => {
+    getPullRequestDetails.mockResolvedValue(details({ files: [], filesTruncated: true }))
+
+    expect((await loadPullRequest(SOURCE)).isFileListCut).toBe(true)
   })
 
   it('returns nothing when the pull request cannot be read', async () => {

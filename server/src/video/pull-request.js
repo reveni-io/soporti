@@ -62,6 +62,7 @@ export async function loadPullRequest(source) {
       branch: details.headRef,
       files: details.files.slice(0, MAX_LISTED_FILES).map(toChangedFile),
       moreFiles: Math.max(details.files.length - MAX_LISTED_FILES, 0),
+      isFileListCut: details.filesTruncated,
     }
   } catch (err) {
     console.error(

@@ -194,9 +194,11 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
   const link = findPullRequestLink(idea)
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
   const repos = parseRepos(brief.repos, { availableRepos, isRequired: !link })
+
   if (repos.error) return repos
 
   const source = await parseSource(link, { repos: repos.value, availableRepos })
+
   if (source.error) return source
 
   return {
