@@ -54,6 +54,9 @@ vi.mock('../pages/Videos/Videos.jsx', () => ({
 vi.mock('../pages/VideoStudio/VideoStudio.jsx', () => ({
   default: ({ id }) => <div data-testid="video-studio">{id}</div>,
 }))
+vi.mock('../pages/VideoBrief/VideoBrief.jsx', () => ({
+  default: () => <div data-testid="video-brief" />,
+}))
 vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
@@ -199,6 +202,12 @@ describe('Router', () => {
     renderAt('/videos/3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601')
     expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('video-studio'))
     expect(screen.getByTestId('video-studio')).toHaveTextContent('3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601')
+  })
+
+  it('renders the brief of a new video behind the sign-in gate at /videos/new', () => {
+    renderAt('/videos/new')
+    expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('video-brief'))
+    expect(screen.queryByTestId('landing-page')).toBeNull()
   })
 
   it('falls back to the landing page for a video id that is not a uuid', () => {

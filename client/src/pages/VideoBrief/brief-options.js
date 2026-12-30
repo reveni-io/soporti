@@ -1,3 +1,5 @@
+import { VIDEO_FORMAT_NAMES } from '../../constants.js'
+
 export const AUDIENCE_OPTIONS = [
   { value: 'customers', label: 'Customers' },
   { value: 'internal', label: 'Internal team' },
@@ -10,13 +12,10 @@ export const LANGUAGE_OPTIONS = [
   { value: 'es', label: 'Spanish' },
 ]
 
-export const FORMAT_OPTIONS = [
-  { value: '16:9', label: '16:9' },
-  { value: '1:1', label: '1:1' },
-  { value: '9:16', label: '9:16' },
-]
+export const FORMAT_OPTIONS = ['16:9', '1:1', '9:16'].map(value => ({ value, name: VIDEO_FORMAT_NAMES[value] }))
 
-export const DURATION_OPTIONS = [10, 20, 30, 60, 90].map(seconds => ({ value: seconds, label: `~${seconds} s` }))
+export const MIN_DURATION_SECONDS = 5
+export const MAX_DURATION_SECONDS = 90
 
 export const PACE_OPTIONS = [
   { value: 'relaxed', label: 'Relaxed' },
@@ -24,7 +23,11 @@ export const PACE_OPTIONS = [
   { value: 'fast', label: 'Fast' },
 ]
 
-export const PACE_HINT = 'Relaxed: on-screen text stays long enough to read.'
+export const PACE_HINTS = {
+  relaxed: 'Text stays on screen long enough to read twice.',
+  normal: 'Text stays long enough to read once, with time to spare.',
+  fast: 'Quick cuts, for social posts.',
+}
 
 export const DEFAULT_BRIEF = {
   idea: '',

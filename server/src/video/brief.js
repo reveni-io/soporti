@@ -9,6 +9,8 @@ const MAX_PATH_LENGTH = 300
 const MAX_ATTACHMENTS = 5
 const MAX_DOCUMENT_CHARS = 20_000
 const MAX_TITLE_LENGTH = 80
+const MIN_DURATION_SECONDS = 5
+const MAX_DURATION_SECONDS = 90
 const ELLIPSIS = '…'
 const SLASH = '/'
 const INVALID_PATH_ERROR = 'The folder must be a path inside the repo, like "apps/dashboard/src".'
@@ -21,7 +23,6 @@ const CHOICE_FIELDS = {
   audience: ['customers', 'internal', 'sales', 'developers'],
   language: ['en', 'es'],
   format: ['16:9', '1:1', '9:16'],
-  durationSeconds: [10, 20, 30, 60, 90],
   pace: ['relaxed', 'normal', 'fast'],
 }
 
@@ -69,6 +70,16 @@ function parsePath(value) {
   if (!PATH_RE.test(path) || DOT_SEGMENT_RE.test(path)) return { error: INVALID_PATH_ERROR }
 
   return { value: path }
+}
+
+function parseDuration(value) {
+  if (!Number.isInteger(value) || value < MIN_DURATION_SECONDS || value > MAX_DURATION_SECONDS) {
+    return {
+      error: `"durationSeconds" must be a whole number of seconds from ${MIN_DURATION_SECONDS} to ${MAX_DURATION_SECONDS}.`,
+    }
+  }
+
+  return { value }
 }
 
 function parseVoiceover(value) {
@@ -139,10 +150,21 @@ function parseSyncFields(brief) {
   const choices = parseChoices(brief)
   if (choices.error) return choices
 
+  const durationSeconds = parseDuration(brief.durationSeconds)
+  if (durationSeconds.error) return durationSeconds
+
   const voiceover = parseVoiceover(brief.voiceover)
   if (voiceover.error) return voiceover
 
-  return { value: { idea: idea.value, path: path.value, ...choices.value, voiceover: voiceover.value } }
+  return {
+    value: {
+      idea: idea.value,
+      path: path.value,
+      durationSeconds: durationSeconds.value,
+      ...choices.value,
+      voiceover: voiceover.value,
+    },
+  }
 }
 
 export async function parseBrief(brief, userId) {

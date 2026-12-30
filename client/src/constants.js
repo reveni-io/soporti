@@ -221,6 +221,7 @@ export const ACTIVE_VIDEO_STATUSES = ['drafting', 'queued', 'running']
 export const GENERATING_VIDEO_STATUSES = ['queued', 'running']
 export const VIDEO_FORMAT_NAMES = { '16:9': 'Wide', '1:1': 'Square', '9:16': 'Tall' }
 export const VIDEO_MAX_ATTACHMENTS = 5
+export const VIDEO_STEPS = { BRIEF: 'brief', STORYBOARD: 'storyboard', VIDEO: 'video' }
 
 export const ANALYTICS_STATUS = { GENERATING: 'generating', READY: 'ready', FAILED: 'failed' }
 export const ANALYTICS_PROMPT_MAX_LENGTH = 2000

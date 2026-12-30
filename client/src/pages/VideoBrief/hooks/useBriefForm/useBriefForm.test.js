@@ -36,7 +36,7 @@ describe('useBriefForm', () => {
     await act(() => result.current.submit([]))
 
     expect(result.current.errors).toEqual({
-      idea: 'Describe what the video should tell.',
+      idea: 'Say what you want to show.',
       repos: 'Pick at least one repo.',
     })
     expect(global.fetch).not.toHaveBeenCalled()

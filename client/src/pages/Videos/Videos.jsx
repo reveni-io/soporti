@@ -1,25 +1,18 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useVideos } from '../../hooks/useVideos/useVideos.js'
 import { ROUTES } from '../../router/constants.js'
 import Icon from '../../common/Icon/Icon.jsx'
 import VideoGrid from './VideoGrid/VideoGrid.jsx'
-import NewVideoModal from './NewVideoModal/NewVideoModal.jsx'
 import './Videos.css'
 
 const BACK_ICON_SIZE = 20
 
 export default function Videos() {
   const { token, logout } = useAuth()
-  const navigate = useNavigate()
   const { videos, loading, error } = useVideos(token, logout)
-  const [isCreating, setIsCreating] = useState(false)
   const [query, setQuery] = useState('')
-
-  function handleCreated(video) {
-    navigate(ROUTES.VIDEO.replace(':id', video.id))
-  }
 
   return (
     <div className="videos">
@@ -37,18 +30,14 @@ export default function Videos() {
           value={query}
           onChange={event => setQuery(event.target.value)}
         />
-        <button type="button" className="btn btn--primary" onClick={() => setIsCreating(true)}>
+        <Link className="btn btn--primary videos__new" to={ROUTES.VIDEO_NEW}>
           New video
-        </button>
+        </Link>
       </header>
 
       <main className="videos__body">
         <VideoGrid videos={videos} query={query} loading={loading} error={error} token={token} onLogout={logout} />
       </main>
-
-      {isCreating && (
-        <NewVideoModal token={token} onLogout={logout} onClose={() => setIsCreating(false)} onCreated={handleCreated} />
-      )}
     </div>
   )
 }

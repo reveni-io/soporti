@@ -114,7 +114,7 @@ They come from the product videos that worked. Hold every video to them.
 - Size for the format: on 16:9, headlines of 64–96 px and supporting text of at least 32 px; on 1:1 and 9:16, one idea at a time and larger. Keep text inside a 6 % safe margin with strong contrast against what is behind it. UI text can be small while the camera is zoomed in on it; a caption cannot.
 
 ### Structure and pace
-- Open with a hook in the first 2–3 seconds (the brand mark, or the problem in a few words) and close with an outro: the logo lockup and a call to action or tagline, held for at least 2.5 s before a short fade. Without a logo file, the brand mark and the lockup are the brand's name set in its font.
+- Open with a hook in the first 2–3 seconds (the brand mark, or the problem in a few words) and close with an outro: the logo lockup and a call to action or tagline, held for at least 2.5 s before a short fade. A video of 10 seconds or less has no room for both: open straight on the product and give the outro its last 1.5 s. Without a logo file, the brand mark and the lockup are the brand's name set in its font.
 - Follow the storyboard's scenes and timings. Change them only to make text readable, and say so in your final message.
 - Move between scenes with transitions that travel (a camera move, a mask wipe, a slide with motion blur), never with hard cuts to black.
 

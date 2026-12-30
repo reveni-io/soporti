@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { createVideo } from '../../../../../services/services.js'
-import { useSaveField } from '../../../../../hooks/useSaveField/useSaveField.js'
+import { createVideo } from '../../../../services/services.js'
+import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
 
 const NO_ERRORS = {}
 
 function validateBrief(fields) {
   const errors = {}
-  if (!fields.idea.trim()) errors.idea = 'Describe what the video should tell.'
+  if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
   if (fields.repos.length === 0) errors.repos = 'Pick at least one repo.'
 
   return errors

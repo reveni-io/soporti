@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { uploadAttachment } from '../../../../../services/services.js'
-import { useSaveField } from '../../../../../hooks/useSaveField/useSaveField.js'
+import { uploadAttachment } from '../../../../services/services.js'
+import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import {
   ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENT_MB,
   VIDEO_MAX_ATTACHMENTS,
-} from '../../../../../constants.js'
+} from '../../../../constants.js'
 
 const SUPPORTED_FILES = 'a PDF, Word, Excel or CSV file, or an image'
 
