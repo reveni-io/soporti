@@ -22,6 +22,10 @@ function validateBrief(fields, source) {
   return errors
 }
 
+function linkOf(idea) {
+  return idea.match(LINK_RE)?.[0] ?? null
+}
+
 function toSource(answer) {
   return { pullRequest: answer.source, error: answer.sourceError }
 }
@@ -81,6 +85,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
+  const linkRef = useRef(null)
   const { saving, error, save } = useSaveField(onLogout)
   const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
@@ -113,6 +118,13 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     if (name === 'repos') setRepoMatch(previous => ({ ...previous, isNoRepoMatch: false }))
   }
 
+  function forgetSourceOfAnotherLink(link) {
+    if (link === linkRef.current) return
+
+    linkRef.current = link
+    setSource(NO_SOURCE)
+  }
+
   function setIdea(idea) {
     const isImmediate = isLinkPastedRef.current
 
@@ -121,7 +133,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
     setIsFilledIn(false)
-    if (!LINK_RE.test(idea)) setSource(NO_SOURCE)
+    forgetSourceOfAnotherLink(linkOf(idea))
     suggestion.request(idea, { isImmediate })
   }
 

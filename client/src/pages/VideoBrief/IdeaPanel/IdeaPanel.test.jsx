@@ -3,13 +3,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IdeaPanel from './IdeaPanel.jsx'
 
-const PULL_REQUEST = {
-  kind: 'pull-request',
-  repo: 'acme/shop',
-  number: 482,
-  title: 'Add recurring orders',
-  branch: 'feat/recurring-orders',
-}
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -40,7 +33,13 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea="https://example.com/acme/shop/pull/482"
-        source={PULL_REQUEST}
+        source={{
+          kind: 'pull-request',
+          repo: 'acme/shop',
+          number: 482,
+          title: 'Add recurring orders',
+          branch: 'feat/recurring-orders',
+        }}
         error={null}
         submitting={false}
         uploads={UPLOADS}

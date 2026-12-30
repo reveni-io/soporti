@@ -4,11 +4,6 @@ import { useBriefForm } from './useBriefForm.js'
 
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601' }
 const TYPING_PAUSE_MS = 800
-
-function respond(body, status = 200) {
-  return { ok: status < 400, status, json: async () => body }
-}
-
 const PULL_REQUEST = {
   kind: 'pull-request',
   repo: 'acme/shop',
@@ -17,6 +12,10 @@ const PULL_REQUEST = {
   branch: 'feat/recurring-orders',
 }
 const UNAVAILABLE = 'Soporti cannot open that pull request.'
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
 
 function serve({ suggestion = null, source = null, sourceError = null, suggestionStatus = 200 } = {}) {
   return vi.fn(async url => {
@@ -313,6 +312,24 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
     act(() => result.current.setIdea('Recurring orders'))
 
+    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+  })
+
+  it('forgets the card of a pull request as soon as another link replaces it, even when its answer fails', async () => {
+    global.fetch = serve({ source: PULL_REQUEST })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.setIdea('https://example.com/acme/shop/pull/482 on the account page'))
+
+    expect(result.current.source.pullRequest).toEqual(PULL_REQUEST)
+
+    global.fetch = serve({ suggestionStatus: 500 })
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/9'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/9'))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(result.current.source).toEqual({ pullRequest: null, error: null })
   })
 

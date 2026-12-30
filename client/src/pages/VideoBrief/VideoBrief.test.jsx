@@ -466,6 +466,7 @@ describe('VideoBrief', () => {
     await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
 
     expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(1)
     expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({
       idea: 'https://example.com/acme/shop/pull/482',
       repos: ['acme/shop'],

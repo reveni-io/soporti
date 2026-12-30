@@ -125,9 +125,14 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
 async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal }) {
   if (!isConfigured) return null
 
-  const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
+  try {
+    const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
 
-  return output ? parseSuggestion(output, repos) : null
+    return output ? parseSuggestion(output, repos) : null
+  } catch (err) {
+    if (!signal.aborted) console.error('[videos] Failed to deduce a video brief:', err)
+    return null
+  }
 }
 
 function resolveSource(link, repos) {
@@ -157,6 +162,16 @@ function toAnswer(suggestion, source) {
   }
 }
 
+async function listReposWithin(signal) {
+  try {
+    return await listRepos({ signal })
+  } catch (err) {
+    if (signal.aborted) return null
+
+    throw err
+  }
+}
+
 export async function suggestBrief(idea, { userId, signal }) {
   const link = findPullRequestLink(idea)
   const isConfigured = await isVideoConfigured()
@@ -164,18 +179,14 @@ export async function suggestBrief(idea, { userId, signal }) {
   if (!isConfigured && !link) return NO_ANSWER
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
+  const repos = await listReposWithin(limited)
 
-  try {
-    const repos = await listRepos({ signal: limited })
-    const [suggestion, source] = await Promise.all([
-      deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
-      resolveSource(link, repos),
-    ])
+  if (!repos) return NO_ANSWER
 
-    return toAnswer(suggestion, source)
-  } catch (err) {
-    if (limited.aborted || err.message === NO_OUTPUT_ERROR) return NO_ANSWER
+  const [suggestion, source] = await Promise.all([
+    deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
+    resolveSource(link, repos),
+  ])
 
-    throw err
-  }
+  return toAnswer(suggestion, source)
 }

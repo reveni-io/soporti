@@ -38,6 +38,7 @@ const REPOS = [
   { fullName: 'acme/ui', description: 'Buttons, tables and forms', language: 'TypeScript' },
   { fullName: 'acme/api', description: 'Orders and payments', language: 'Python' },
 ]
+const LINK = 'https://github.com/Acme/Shop/pull/482 as a vertical clip'
 const NOTHING_SAID = {
   repos: [],
   candidates: [],
@@ -133,16 +134,15 @@ describe('suggestBrief', () => {
   })
 
   it('answers that nothing was deduced when the model returns no brief', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     runStreamed.mockResolvedValue({ finalOutput: null })
 
-    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+    const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
-    expect(suggestion).toBeNull()
+    expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
-    expect(trackAgentRun).toHaveBeenCalledWith(
-      { channel: 'video_brief', userId: 7, signal: expect.any(AbortSignal), failureReason: expect.any(Function) },
-      expect.any(Function)
-    )
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', expect.any(Error))
   })
 
   it('drops the repos that are not available and the values outside the brief rules', async () => {
@@ -217,8 +217,6 @@ describe('suggestBrief', () => {
   })
 
   describe('from a pull request link', () => {
-    const LINK = 'https://github.com/Acme/Shop/pull/482 as a vertical clip'
-
     beforeEach(() => {
       getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
     })
@@ -251,6 +249,19 @@ describe('suggestBrief', () => {
       expect(runStreamed).not.toHaveBeenCalled()
       expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
+    })
+
+    it('keeps the pull request when the model is cancelled or runs out of time', async () => {
+      const controller = new AbortController()
+      runStreamed.mockImplementation(async () => {
+        controller.abort()
+        throw new Error('aborted')
+      })
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: controller.signal })
+
+      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
     })
 
     it('says it cannot open a pull request of a repo it cannot read, without asking GitHub', async () => {
@@ -292,19 +303,32 @@ describe('suggestBrief', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
     listRepos.mockImplementation(({ signal }) => Promise.reject(signal.reason))
 
-    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+    const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
-    expect(suggestion).toBeNull()
+    expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(listRepos).toHaveBeenCalledTimes(1)
     expect(listRepos.mock.calls[0][0].signal.aborted).toBe(true)
     expect(runStreamed).not.toHaveBeenCalled()
   })
 
-  it('lets any other failure reach the caller', async () => {
-    runStreamed.mockRejectedValue(new Error('provider exploded'))
+  it('logs a failure of the model and answers that nothing was deduced, so the form keeps working by hand', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = new Error('provider exploded')
+    runStreamed.mockRejectedValue(failure)
+
+    const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', failure)
+    consoleError.mockRestore()
+  })
+
+  it('lets a failure to list the repos reach the caller', async () => {
+    listRepos.mockRejectedValue(new Error('Bad credentials'))
 
     await expect(suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })).rejects.toThrow(
-      'provider exploded'
+      'Bad credentials'
     )
   })
 })
