@@ -15,3 +15,66 @@
 .admin-voice__file {
   display: none;
 }
+
+.admin-voice__providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp3);
+}
+
+.admin-voice__provider {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--sp1);
+  padding: var(--sp3) var(--sp4);
+  text-align: left;
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.admin-voice__provider:hover {
+  border-color: var(--border-hover);
+}
+
+.admin-voice__provider:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.admin-voice__provider:disabled {
+  cursor: progress;
+}
+
+.admin-voice__provider[aria-pressed='true'] {
+  background-color: var(--bg-accent-subtle);
+  border-color: var(--border-hover);
+  box-shadow: inset 0 0 0 1px var(--border-hover);
+}
+
+.admin-voice__provider-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-voice__provider-hint {
+  font-size: var(--fs-md);
+}
+
+.admin-voice__chosen {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-voice__provider {
+    transition: none;
+  }
+}

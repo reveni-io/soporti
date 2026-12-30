@@ -798,6 +798,56 @@ export function saveVoice(token, voice) {
   })
 }
 
+export function saveVoiceProvider(token, provider) {
+  return request('/api/admin/config/voice/provider', {
+    method: 'PUT',
+    token,
+    body: { provider },
+    errorMessage: 'Failed to save the voice provider',
+  })
+}
+
+export function saveCartesiaApiKey(token, key) {
+  return request('/api/admin/config/voice/cartesia/key', {
+    method: 'PUT',
+    token,
+    body: { key },
+    errorMessage: 'Failed to save the Cartesia API key',
+  })
+}
+
+export function saveCartesiaVoice(token, id) {
+  return request('/api/admin/config/voice/cartesia/voice', {
+    method: 'PUT',
+    token,
+    body: { id },
+    errorMessage: 'Failed to save the voice',
+  })
+}
+
+export function listVoices(token, { provider, query, language, cursor }, signal) {
+  const params = new URLSearchParams({ provider })
+
+  if (query) params.set('q', query)
+  if (language) params.set('language', language)
+  if (cursor) params.set('cursor', cursor)
+
+  return request(`/api/admin/config/voice/voices?${params}`, {
+    token,
+    signal,
+    errorMessage: 'Failed to list the voices',
+  })
+}
+
+export function getVoicePreview(token, { provider, voiceId }) {
+  const params = new URLSearchParams({ provider })
+
+  return requestBlob(`/api/admin/config/voice/voices/${encodeURIComponent(voiceId)}/preview?${params}`, {
+    token,
+    errorMessage: 'Failed to play the voice',
+  })
+}
+
 export function uploadVoiceAvatar(token, file) {
   return request('/api/admin/config/voice/avatar', {
     method: 'PUT',

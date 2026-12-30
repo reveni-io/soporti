@@ -23,7 +23,7 @@ import {
   listSpeechProviders,
 } from '../voice/registry.js'
 import { deleteVoiceAvatar, getVoiceAvatarInfo, saveVoiceAvatar } from '../db/voice-avatars.js'
-import { MAX_VOICE_AVATAR_BYTES, MAX_VOICE_AVATAR_MB, VOICE_OPTIONS } from '../constants.js'
+import { MAX_VOICE_AVATAR_BYTES, MAX_VOICE_AVATAR_MB } from '../constants.js'
 
 const router = Router()
 
@@ -132,7 +132,6 @@ router.get('/', async (_req, res) => {
       provider: getSpeechProvider(providerId).id,
       providers: listSpeechProviders(),
       voice,
-      voices: VOICE_OPTIONS,
       cartesia,
       avatar: describeAvatar(avatar),
       maxAvatarMb: MAX_VOICE_AVATAR_MB,
