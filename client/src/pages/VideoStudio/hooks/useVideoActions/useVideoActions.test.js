@@ -118,6 +118,7 @@ describe('useVideoActions', () => {
 
   it('hands the video over instead of a link while the MP4 to share is exporting', async () => {
     const exporting = { id: VIDEO_ID, status: 'ready', stage: 'production' }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ url: null, exporting: true, video: exporting }, 202))
     const onVideo = vi.fn()
 

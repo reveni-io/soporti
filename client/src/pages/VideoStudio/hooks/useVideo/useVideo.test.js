@@ -85,6 +85,7 @@ describe('useVideo', () => {
     await advance(10000)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([`/api/videos/${VIDEO_ID}`, `/api/videos/${VIDEO_ID}`])
     expect(result.current.video.versions[1].hasVideo).toBe(true)
   })
 

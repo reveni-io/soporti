@@ -64,6 +64,7 @@ describe('GenerationView', () => {
 
   it('offers no cancel for an older version, which only the latest can be', () => {
     const version = { ...readyVersionFixture, status: 'running', phase: 'composing', previewReady: false }
+
     render(
       <GenerationView
         video={VIDEO}

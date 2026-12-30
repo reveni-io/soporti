@@ -322,6 +322,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
     for (const content of [summary, message]) {
       await insertMessage(tx, { videoId: job.videoId, role: VIDEO_ROLE_ASSISTANT, content, version: job.version })
     }
+
     await touchVideo(tx, job.videoId)
 
     return true
