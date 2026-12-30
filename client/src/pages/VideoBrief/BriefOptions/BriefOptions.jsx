@@ -1,14 +1,7 @@
 import { useId } from 'react'
 import SegmentedControl from './SegmentedControl/SegmentedControl.jsx'
-import {
-  AUDIENCE_OPTIONS,
-  FORMAT_OPTIONS,
-  LANGUAGE_OPTIONS,
-  MAX_DURATION_SECONDS,
-  MIN_DURATION_SECONDS,
-  PACE_HINTS,
-  PACE_OPTIONS,
-} from '../brief-options.js'
+import { AUDIENCE_OPTIONS, FORMAT_OPTIONS, LANGUAGE_OPTIONS, PACE_HINTS, PACE_OPTIONS } from '../brief-options.js'
+import { VIDEO_MAX_DURATION_SECONDS, VIDEO_MIN_DURATION_SECONDS } from '../../../constants.js'
 import './BriefOptions.css'
 
 export default function BriefOptions({ fields, onChange }) {
@@ -95,15 +88,15 @@ function LengthField({ value, onChange }) {
         id={inputId}
         type="range"
         className="brief-options__range"
-        min={MIN_DURATION_SECONDS}
-        max={MAX_DURATION_SECONDS}
+        min={VIDEO_MIN_DURATION_SECONDS}
+        max={VIDEO_MAX_DURATION_SECONDS}
         step={1}
         value={value}
         onChange={event => onChange(Number(event.target.value))}
       />
       <div className="brief-options__bounds" aria-hidden="true">
-        <span>{MIN_DURATION_SECONDS} s</span>
-        <span>{MAX_DURATION_SECONDS} s</span>
+        <span>{VIDEO_MIN_DURATION_SECONDS} s</span>
+        <span>{VIDEO_MAX_DURATION_SECONDS} s</span>
       </div>
     </div>
   )

@@ -71,6 +71,7 @@ The brief asks for a voiceover: a voice reads a script over the video, generated
 
 When the user asks for changes, keep the \`narration\` of every scene they did not ask to change exactly as it is, word for word.`
 
+const SHORT_VIDEO_SECONDS = 10
 const PACE_GUIDES = {
   relaxed:
     'relaxed: the viewer must read every text comfortably. Keep each on-screen text up for at least 1 second plus 0.5 seconds per word, give each scene at least 4 seconds, and show one new idea at a time.',
@@ -101,6 +102,12 @@ function renderVoiceover(brief) {
   return '\n- Voiceover: yes, write the narration of every scene'
 }
 
+function describeDuration(seconds) {
+  if (seconds > SHORT_VIDEO_SECONDS) return `${seconds} seconds`
+
+  return `${seconds} seconds. A video this short has no room for the scene lengths of the pace: plan a single product scene and an outro in its last 1.5 seconds, and keep the texts to a few words.`
+}
+
 function renderBrief(brief) {
   return `## Brief
 
@@ -110,7 +117,7 @@ function renderBrief(brief) {
 - Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
 - Language: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${FORMAT_DESCRIPTIONS[brief.format]}
-- Duration: ${brief.durationSeconds} seconds
+- Duration: ${describeDuration(brief.durationSeconds)}
 - Pace: ${PACE_GUIDES[brief.pace]}${renderVoiceover(brief)}`
 }
 

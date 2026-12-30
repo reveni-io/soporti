@@ -86,6 +86,28 @@ describe('VideoBrief', () => {
     expect(createCall()).toHaveLength(0)
   })
 
+  it('clears an inline error as soon as its field is fixed', async () => {
+    mockApi()
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+    await user.type(ideaBox(), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
+
+    expect(screen.queryByText('Say what you want to show.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pick at least one repo.')).not.toBeInTheDocument()
+    expect(ideaBox()).toHaveAttribute('aria-invalid', 'false')
+    expect(createCall()).toHaveLength(0)
+  })
+
   it('creates the video with the whole brief and opens its studio', async () => {
     mockApi()
     const user = userEvent.setup()

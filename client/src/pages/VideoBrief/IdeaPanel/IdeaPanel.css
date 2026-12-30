@@ -97,7 +97,5 @@
     left: calc(var(--sp4) + var(--safe-left));
     z-index: 10;
     min-height: var(--sp12);
-    font-size: var(--fs-lg);
-    box-shadow: var(--shadow-card-hover);
   }
 }

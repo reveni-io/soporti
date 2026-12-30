@@ -14,9 +14,6 @@ export const LANGUAGE_OPTIONS = [
 
 export const FORMAT_OPTIONS = ['16:9', '1:1', '9:16'].map(value => ({ value, name: VIDEO_FORMAT_NAMES[value] }))
 
-export const MIN_DURATION_SECONDS = 5
-export const MAX_DURATION_SECONDS = 90
-
 export const PACE_OPTIONS = [
   { value: 'relaxed', label: 'Relaxed' },
   { value: 'normal', label: 'Normal' },

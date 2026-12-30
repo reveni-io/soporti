@@ -36,6 +36,12 @@ describe('BentoSection', () => {
     expect(landscapeCards[1]).toHaveTextContent(/install it on desktop or phone/i)
   })
 
+  it('says how long and in which shape a video can be', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(/renders an MP4 of 5 to 90 seconds, wide, square or tall/i)).toBeInTheDocument()
+  })
+
   it('says a bot can hand work to another one', () => {
     render(<BentoSection />)
 
