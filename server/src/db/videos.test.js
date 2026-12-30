@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { and, eq, notInArray } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -18,6 +19,10 @@ function makeChain(op, target) {
     },
     where: condition => {
       call.steps.where = condition
+      return chain
+    },
+    leftJoin: (table, condition) => {
+      call.steps.leftJoin = condition
       return chain
     },
     orderBy: () => chain,
@@ -65,6 +70,7 @@ const {
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 30 }
 const STORYBOARD = { title: 'Refunds', scenes: [] }
+const DIALECT = new PgDialect()
 
 function ownedInStage(stage) {
   return and(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)), eq(videos.stage, stage))
@@ -101,6 +107,16 @@ describe('listVideoSummaries', () => {
 
     expect(await listVideoSummaries(7)).toEqual(rows)
     expect(calls[0].steps.where).toEqual(eq(videos.userId, 7))
+  })
+
+  it('looks for the original of a variant only among the videos of the same user', async () => {
+    queue = [[]]
+
+    await listVideoSummaries(7)
+
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.leftJoin)
+    expect(sql).toContain('"parent_videos"."user_id" = $1')
+    expect(params).toEqual([7])
   })
 })
 

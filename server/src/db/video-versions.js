@@ -5,6 +5,7 @@ import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAss
 import {
   VIDEO_KIND_COMPOSE,
   VIDEO_KIND_RENDER,
+  VIDEO_PROJECT_FILE,
   VIDEO_PHASE_MUSIC,
   VIDEO_PHASE_PREPARING,
   VIDEO_RESULT_BUSY,
@@ -507,6 +508,12 @@ export async function listVersions(videoId) {
     .orderBy(desc(videoVersions.version))
 }
 
+function projectNumber(key) {
+  const pattern = String.raw`"${key}"\s*:\s*(\d+)`
+
+  return sql`substring(${videoFiles.content} from ${pattern}::text)`.mapWith(Number)
+}
+
 export async function listVersionSummaries(videoIds) {
   if (videoIds.length === 0) return []
 
@@ -517,9 +524,24 @@ export async function listVersionSummaries(videoIds) {
       status: videoVersions.status,
       phase: videoVersions.phase,
       progress: videoVersions.progress,
+      etaSeconds: videoVersions.etaSeconds,
+      previewReady: videoVersions.previewReady,
       hasThumbnail: versionColumns.hasThumbnail,
+      durationMs: videoVersions.durationMs,
+      queuedAt: videoVersions.queuedAt,
+      startedAt: videoVersions.startedAt,
+      width: projectNumber('width'),
+      height: projectNumber('height'),
     })
     .from(videoVersions)
+    .leftJoin(
+      videoFiles,
+      and(
+        eq(videoFiles.versionId, videoVersions.id),
+        eq(videoFiles.path, VIDEO_PROJECT_FILE),
+        eq(videoVersions.previewReady, true)
+      )
+    )
     .where(inArray(videoVersions.videoId, videoIds))
     .orderBy(desc(videoVersions.version))
 }

@@ -28,6 +28,7 @@ function makeChain(op, target) {
     orderBy: () => chain,
     limit: () => chain,
     innerJoin: () => chain,
+    leftJoin: (table, condition) => record('leftJoin')(condition),
     returning: () => chain,
     then: (resolve, reject) => {
       const next = queue.shift()
@@ -39,7 +40,11 @@ function makeChain(op, target) {
 }
 
 const handle = {
-  select: () => makeChain('select'),
+  select: fields => {
+    const chain = makeChain('select')
+    calls.at(-1).fields = fields
+    return chain
+  },
   insert: table => makeChain('insert', table),
   update: table => makeChain('update', table),
   delete: table => makeChain('delete', table),
@@ -484,6 +489,34 @@ describe('reads', () => {
     expect(await db.listVersionSummaries([])).toEqual([])
     expect(await db.listFrames([])).toEqual([])
     expect(calls).toHaveLength(3)
+  })
+
+  it('reads the size of the project only for versions whose preview is ready, without the file itself', async () => {
+    queue = [[]]
+
+    await db.listVersionSummaries([VIDEO_ID])
+
+    const [{ fields, steps }] = calls
+    expect(dialect.sqlToQuery(steps.leftJoin)).toMatchObject({
+      sql: '("video_files"."version_id" = "video_versions"."id" and "video_files"."path" = $1 and "video_versions"."preview_ready" = $2)',
+      params: ['project.json', true],
+    })
+    expect(Object.keys(fields)).not.toContain('content')
+    expect(dialect.sqlToQuery(fields.width.getSQL()).sql).toBe('substring("video_files"."content" from $1::text)')
+    expect(fields.width.decoder.mapFromDriverValue('1080')).toBe(1080)
+  })
+
+  it.each([
+    ['width', 1080],
+    ['height', 1920],
+  ])('finds the %s in a project.json', async (key, expected) => {
+    queue = [[]]
+    const project = JSON.stringify({ title: 'Say "width": 5', width: 1080, height: 1920, fps: 30 }, null, 2)
+
+    await db.listVersionSummaries([VIDEO_ID])
+
+    const [pattern] = dialect.sqlToQuery(calls[0].fields[key].getSQL()).params
+    expect(Number(new RegExp(pattern).exec(project)[1])).toBe(expected)
   })
 
   it('counts the place of a version in the queue', async () => {

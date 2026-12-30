@@ -1,4 +1,8 @@
-import { VIDEO_STAGE_PRODUCTION } from '../constants.js'
+import { FORMATS } from '../video/bundle.js'
+import { VIDEO_STAGE_PRODUCTION, VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING } from '../constants.js'
+
+const MS_PER_SECOND = 1000
+const START_FIELDS = { [VIDEO_STATUS_QUEUED]: 'queuedAt', [VIDEO_STATUS_RUNNING]: 'startedAt' }
 
 function deriveStatus(stage, latest) {
   if (stage !== VIDEO_STAGE_PRODUCTION || !latest) return stage
@@ -44,8 +48,25 @@ function groupFrames(frames) {
   return byVersion
 }
 
+function projectFormat(version) {
+  return FORMATS.find(format => format.width === version?.width && format.height === version?.height)?.label
+}
+
+function durationSeconds(preview, brief) {
+  if (preview?.durationMs == null) return brief.durationSeconds
+
+  return Math.round(preview.durationMs / MS_PER_SECOND)
+}
+
+function versionStartedAt(latest) {
+  const field = START_FIELDS[latest?.status]
+
+  return field ? latest[field] : null
+}
+
 export function toVideoSummary(video, versions = []) {
   const [latest] = versions
+  const preview = versions.find(version => version.previewReady)
 
   return {
     id: video.id,
@@ -53,10 +74,15 @@ export function toVideoSummary(video, versions = []) {
     status: deriveStatus(video.stage, latest),
     phase: latest?.phase ?? null,
     progress: latest?.progress ?? null,
-    format: video.brief.format,
-    durationSeconds: video.brief.durationSeconds,
+    etaSeconds: latest?.etaSeconds ?? null,
+    format: projectFormat(preview) ?? video.brief.format,
+    durationSeconds: durationSeconds(preview, video.brief),
+    repos: video.brief.repos,
+    parentVideoId: video.parentVideoId,
     latestVersion: latest?.version ?? null,
+    previewVersion: preview?.version ?? null,
     thumbnailVersion: versions.find(version => version.hasThumbnail)?.version ?? null,
+    startedAt: versionStartedAt(latest),
     updatedAt: video.updatedAt,
   }
 }

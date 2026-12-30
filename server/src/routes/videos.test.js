@@ -46,7 +46,7 @@ const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
-const BRIEF = { idea: 'Share a report in one click', format: '16:9', durationSeconds: 30 }
+const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 
 function videoRow(overrides = {}) {
@@ -99,10 +99,15 @@ describe('videos routes', () => {
           status: 'drafting',
           phase: null,
           progress: null,
+          etaSeconds: null,
           format: '16:9',
           durationSeconds: 30,
+          repos: ['acme/shop'],
+          parentVideoId: null,
           latestVersion: null,
+          previewVersion: null,
           thumbnailVersion: null,
+          startedAt: null,
           updatedAt: TIMESTAMP,
         },
       ])
@@ -377,7 +382,21 @@ describe('videos routes', () => {
         videoRow({ id: 'other', stage: 'drafting' }),
       ])
       versions.listVersionSummaries.mockResolvedValue([
-        { videoId: VIDEO_ID, version: 2, status: 'running', phase: 'rendering', progress: 40, hasThumbnail: false },
+        {
+          videoId: VIDEO_ID,
+          version: 2,
+          status: 'running',
+          phase: 'rendering',
+          progress: 40,
+          etaSeconds: 120,
+          previewReady: true,
+          hasThumbnail: false,
+          width: 1080,
+          height: 1920,
+          durationMs: null,
+          queuedAt: TIMESTAMP,
+          startedAt: '2026-11-02T10:03:00.000Z',
+        },
         { videoId: VIDEO_ID, version: 1, status: 'ready', phase: null, progress: 100, hasThumbnail: true },
       ])
 
@@ -388,8 +407,12 @@ describe('videos routes', () => {
         status: 'running',
         phase: 'rendering',
         progress: 40,
+        etaSeconds: 120,
+        format: '9:16',
         latestVersion: 2,
+        previewVersion: 2,
         thumbnailVersion: 1,
+        startedAt: '2026-11-02T10:03:00.000Z',
       })
       expect(res.body.videos[1]).toMatchObject({ status: 'drafting', latestVersion: null })
     })
