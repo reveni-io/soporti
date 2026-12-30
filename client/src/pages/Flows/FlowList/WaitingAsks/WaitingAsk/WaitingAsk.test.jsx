@@ -5,15 +5,6 @@ import { MemoryRouter } from 'react-router-dom'
 import WaitingAsk from './WaitingAsk.jsx'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
-const APPROVAL = {
-  id: 5,
-  kind: 'approval',
-  title: 'Send this reply?',
-  text: 'We will delete your data.',
-  isEditable: true,
-  flowName: 'Legal',
-  createdAt: '2026-12-18T17:20:00.000Z',
-}
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -21,12 +12,22 @@ function respond(body, status = 200) {
 
 describe('WaitingAsk', () => {
   it('answers a yes right from the list and sends what the flow wrote', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...APPROVAL, answer: { port: 'yes' } } }))
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will delete your data.',
+      isEditable: true,
+      flowName: 'Legal',
+      createdAt: '2026-12-18T17:20:00.000Z',
+    }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: 'yes' } } }))
 
     render(
       <MemoryRouter>
         <ul>
-          <WaitingAsk ask={APPROVAL} token="tok" onLogout={vi.fn()} />
+          <WaitingAsk ask={approval} token="tok" onLogout={vi.fn()} />
         </ul>
       </MemoryRouter>
     )
@@ -42,12 +43,22 @@ describe('WaitingAsk', () => {
   })
 
   it('sends only the no when the text cannot change, and says when it fails', async () => {
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will delete your data.',
+      isEditable: true,
+      flowName: 'Legal',
+      createdAt: '2026-12-18T17:20:00.000Z',
+    }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
     render(
       <MemoryRouter>
         <ul>
-          <WaitingAsk ask={{ ...APPROVAL, isEditable: false }} token="tok" onLogout={vi.fn()} />
+          <WaitingAsk ask={{ ...approval, isEditable: false }} token="tok" onLogout={vi.fn()} />
         </ul>
       </MemoryRouter>
     )
@@ -63,7 +74,16 @@ describe('WaitingAsk', () => {
   })
 
   it('links a question to its page instead of answering it here', () => {
-    const question = { ...APPROVAL, id: 6, kind: 'question', text: 'Do we refund?' }
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will delete your data.',
+      isEditable: true,
+      flowName: 'Legal',
+      createdAt: '2026-12-18T17:20:00.000Z',
+    }
+    const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund?' }
 
     render(
       <MemoryRouter>

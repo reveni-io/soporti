@@ -4,16 +4,17 @@ import { useFlowTemplates } from './useFlowTemplates.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const TEMPLATES_URL_RE = /\/api\/flows\/templates$/
-const GRAPH = { blocks: [{ id: 'a', type: 'gmail_emails', values: {} }], lines: [] }
 
 describe('useFlowTemplates', () => {
   it('puts the flows an admin shared before the ones that come with Soporti', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'gmail_emails', values: {} }], lines: [] }
+
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => {
         return {
-          templates: [{ id: 'a1', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }],
+          templates: [{ id: 'a1', name: 'Legal replies', about: 'Answers legal emails.', graph }],
         }
       },
     })
@@ -35,7 +36,7 @@ describe('useFlowTemplates', () => {
 
     expect(shared).toMatchObject({ key: 'a1', name: 'Legal replies', about: 'Answers legal emails.' })
     expect(shared.uses).toBe('Shared in Soporti')
-    expect(shared.build()).toEqual(GRAPH)
+    expect(shared.build()).toEqual(graph)
     expect(builtIn).toEqual(FLOW_TEMPLATES)
   })
 

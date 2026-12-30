@@ -162,6 +162,7 @@ export const flows = pgTable(
     enabled: boolean('enabled').notNull().default(false),
     graph: jsonb('graph').notNull(),
     triggerCheckedAt: timestamp('trigger_checked_at', { withTimezone: true }),
+    watchedSince: timestamp('watched_since', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

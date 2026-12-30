@@ -68,7 +68,7 @@ describe('createFlowAsks', () => {
   it('stores the asks and skips the ones a rerun already stored', async () => {
     await createFlowAsks([{ runId: 11, interruptId: 'i1' }])
 
-    expect(calls[0].op).toBe('insert')
+    expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual([{ runId: 11, interruptId: 'i1' }])
     expect(calls[0].steps.onConflict).toBe('nothing')
   })

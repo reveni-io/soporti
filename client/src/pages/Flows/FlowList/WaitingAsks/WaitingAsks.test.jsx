@@ -4,29 +4,30 @@ import { MemoryRouter } from 'react-router-dom'
 import WaitingAsks from './WaitingAsks.jsx'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
-const APPROVAL = {
-  id: 5,
-  kind: 'approval',
-  title: 'Send this reply?',
-  text: 'We will delete your data.',
-  isEditable: true,
-  flowName: 'Legal',
-  createdAt: CREATED_AT,
-}
-const QUESTION = {
-  id: 6,
-  kind: 'question',
-  title: 'Ask',
-  text: 'Do we refund?',
-  flowName: 'Refunds',
-  createdAt: CREATED_AT,
-}
 
 describe('WaitingAsks', () => {
   it('lists everything that waits for you', () => {
+    const approval = {
+      id: 5,
+      kind: 'approval',
+      title: 'Send this reply?',
+      text: 'We will delete your data.',
+      isEditable: true,
+      flowName: 'Legal',
+      createdAt: CREATED_AT,
+    }
+    const question = {
+      id: 6,
+      kind: 'question',
+      title: 'Ask',
+      text: 'Do we refund?',
+      flowName: 'Refunds',
+      createdAt: CREATED_AT,
+    }
+
     render(
       <MemoryRouter>
-        <WaitingAsks asks={[APPROVAL, QUESTION]} token="tok" onLogout={vi.fn()} />
+        <WaitingAsks asks={[approval, question]} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 

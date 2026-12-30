@@ -3,8 +3,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TestBar from './TestBar.jsx'
 
-const ASK = { id: 21, blockId: 'q', title: 'You say yes' }
-
 describe('TestBar', () => {
   it('tests the flow on the sample ticket, changed or not', async () => {
     const onStart = vi.fn()
@@ -53,7 +51,12 @@ describe('TestBar', () => {
     expect(screen.getByRole('button', { name: 'Testing…' })).toBeDisabled()
 
     rerender(
-      <TestBar startType="schedule" test={{ run: { status: 'waiting' }, ask: ASK }} isBusy={false} onStart={vi.fn()} />
+      <TestBar
+        startType="schedule"
+        test={{ run: { status: 'waiting' }, ask: { id: 21, blockId: 'q', title: 'You say yes' } }}
+        isBusy={false}
+        onStart={vi.fn()}
+      />
     )
 
     expect(screen.getByRole('button', { name: 'Waiting for you' })).toBeDisabled()

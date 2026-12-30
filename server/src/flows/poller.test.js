@@ -24,7 +24,7 @@ const FLOW = {
   userId: 7,
   graph: { blocks: [START, { id: 'b', type: 'agent' }], lines: [] },
   triggerCheckedAt: CHECKED_AT,
-  updatedAt: new Date('2026-12-20T18:00:00Z'),
+  watchedSince: new Date('2026-12-20T18:00:00Z'),
 }
 const findItems = vi.fn()
 const readItem = vi.fn()
@@ -72,7 +72,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(findItems).toHaveBeenCalledTimes(1)
-    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.updatedAt })
+    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
     expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
     expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
@@ -273,7 +273,7 @@ describe('runFlowPollOnce', () => {
     await first
 
     expect(findItems).toHaveBeenCalledTimes(1)
-    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.updatedAt })
+    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince })
   })
 
   it('logs when what starts a flow cannot be checked', async () => {

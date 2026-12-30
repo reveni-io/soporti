@@ -248,4 +248,26 @@ describe('postDirectBlocks', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
     expect(sentParams(0)).toEqual({ channel: 'U0123ABCD', text: 'Send it?', blocks: JSON.stringify(blocks) })
   })
+
+  it('redacts credential-shaped strings in the text of every block, and leaves the button values alone', async () => {
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz123456'
+    const blocks = [
+      { type: 'section', text: { type: 'mrkdwn', text: `The token is ${secret}` } },
+      {
+        type: 'actions',
+        elements: [
+          { type: 'button', text: { type: 'plain_text', text: 'Yes' }, action_id: 'flow_answer:yes', value: '21' },
+        ],
+      },
+    ]
+    mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
+
+    await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(sentParams(0).blocks)).toEqual([
+      { type: 'section', text: { type: 'mrkdwn', text: 'The token is [redacted]' } },
+      blocks[1],
+    ])
+  })
 })

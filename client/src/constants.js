@@ -142,6 +142,14 @@ export const SCHEDULE_FREQUENCY_OPTIONS = [
 
 export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value: SCHEDULE_ONCE, label: 'Once' }]
 
+export const FLOW_REPEATS = {
+  [SCHEDULE_HOURLY]: 'Every hour',
+  [SCHEDULE_DAILY]: 'Every day',
+  [SCHEDULE_WEEKDAYS]: 'Weekdays',
+  [SCHEDULE_WEEKLY]: 'Every week',
+  [SCHEDULE_MONTHLY]: 'Every month',
+}
+
 export const SCHEDULE_INPUT_ZENDESK = 'zendesk'
 export const SCHEDULE_INPUT_GMAIL = 'gmail'
 export const SCHEDULE_INPUT_EACH = 'each'

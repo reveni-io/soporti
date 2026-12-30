@@ -122,10 +122,11 @@ describe('updateFlow', () => {
 
     await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true, restartsTrigger: true })
 
-    const { updatedAt, triggerCheckedAt } = calls[0].steps.set
-    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt, triggerCheckedAt })
+    const { updatedAt, triggerCheckedAt, watchedSince } = calls[0].steps.set
+    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt, triggerCheckedAt, watchedSince })
     expect(triggerCheckedAt).toBeInstanceOf(Date)
     expect(triggerCheckedAt).toBe(updatedAt)
+    expect(watchedSince).toBe(updatedAt)
   })
 })
 
@@ -135,11 +136,11 @@ describe('setFlowEnabled', () => {
 
     expect(await setFlowEnabled(3, 7, true)).toEqual({ ...ROW, enabled: true })
     expect(calls.map(call => call.op)).toEqual(['update'])
-    expect(calls[0].steps.set).toEqual({
-      enabled: true,
-      triggerCheckedAt: expect.any(Date),
-      updatedAt: expect.any(Date),
-    })
+
+    const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
+    expect(calls[0].steps.set).toEqual({ enabled: true, triggerCheckedAt, watchedSince, updatedAt })
+    expect(triggerCheckedAt).toBeInstanceOf(Date)
+    expect(watchedSince).toBe(triggerCheckedAt)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
@@ -169,13 +170,13 @@ describe('listEnabledFlows', () => {
       name: ROW.name,
       graph: GRAPH,
       triggerCheckedAt: null,
-      updatedAt: new Date('2026-12-20T18:00:00Z'),
+      watchedSince: new Date('2026-12-20T18:00:00Z'),
     }
     queue = [[row]]
 
     expect(await listEnabledFlows()).toEqual([row])
     expect(calls.map(call => call.op)).toEqual(['select'])
-    expect(Object.keys(calls[0].columns)).toEqual(['id', 'userId', 'name', 'graph', 'triggerCheckedAt', 'updatedAt'])
+    expect(Object.keys(calls[0].columns)).toEqual(['id', 'userId', 'name', 'graph', 'triggerCheckedAt', 'watchedSince'])
   })
 })
 

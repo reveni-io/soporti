@@ -2,6 +2,7 @@ import config from '../config.js'
 import { FLOW_ASKS_PATH, FLOWS_PATH } from '../constants.js'
 import { findUserById } from '../db/users.js'
 import { notifyUser } from '../push/notify.js'
+import { redactSecrets } from '../review/output-guard.js'
 import { postDirectBlocks, postDirectMessage } from '../slack/client.js'
 import { isSlackConfigured } from '../slack/settings.js'
 import { plainSlackText } from './plain-text.js'
@@ -32,16 +33,17 @@ export async function notifyFlowAsk(flow, ask) {
 
   await Promise.all([
     messageOnSlack(ask.userId, { send: recipient => postDirectBlocks(recipient, message), about: `ask ${ask.id}` }),
-    notifyUser(ask.userId, { title: flow.name, body: ask.text, url: path, tag: `flow-ask-${ask.id}` }),
+    notifyUser(ask.userId, { title: flow.name, body: redactSecrets(ask.text), url: path, tag: `flow-ask-${ask.id}` }),
   ])
 }
 
 export async function notifyFlowEnded(flow, { runId, status, reason }) {
   const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
-  const message = `*${plainSlackText(flow.name)}* ${status}. ${plainSlackText(reason)}\n${config.publicUrl}${path}`
+  const shown = redactSecrets(reason)
+  const message = `*${plainSlackText(flow.name)}* ${status}. ${plainSlackText(shown)}\n${config.publicUrl}${path}`
 
   await Promise.all([
     messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about: `run ${runId}` }),
-    notifyUser(flow.userId, { title: `${flow.name} ${status}`, body: reason, url: path, tag: `flow-run-${runId}` }),
+    notifyUser(flow.userId, { title: `${flow.name} ${status}`, body: shown, url: path, tag: `flow-run-${runId}` }),
   ])
 }

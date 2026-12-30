@@ -146,6 +146,7 @@ describe('RunBody', () => {
 
     expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
     expect(detail).toHaveTextContent('GotCharged twiceLooked atNotion, ShopifyGaveurgency: high')
+    expect(describeSources).toHaveBeenCalledTimes(1)
     expect(describeSources).toHaveBeenCalledWith(['notion', 'shopify'])
   })
 

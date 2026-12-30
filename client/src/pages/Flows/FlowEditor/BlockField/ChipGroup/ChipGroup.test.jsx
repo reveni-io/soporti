@@ -3,16 +3,21 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChipGroup from './ChipGroup.jsx'
 
-const OPTIONS = [
-  { value: 'day', name: '1 day' },
-  { value: 'hour', name: '1 hour' },
-]
-
 describe('ChipGroup', () => {
   it('marks the options that are on and picks the one pressed', async () => {
     const onPick = vi.fn()
 
-    render(<ChipGroup label="Wait for" options={OPTIONS} isOn={value => value === 'day'} onPick={onPick} />)
+    render(
+      <ChipGroup
+        label="Wait for"
+        options={[
+          { value: 'day', name: '1 day' },
+          { value: 'hour', name: '1 hour' },
+        ]}
+        isOn={value => value === 'day'}
+        onPick={onPick}
+      />
+    )
 
     await userEvent.click(screen.getByRole('button', { name: '1 hour' }))
 

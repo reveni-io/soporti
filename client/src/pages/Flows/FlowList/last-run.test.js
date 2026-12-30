@@ -2,11 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { describeLastRun } from './last-run.js'
 import { formatWhen } from '../block-catalog.js'
 
-const STARTED = '2026-12-21T09:00:00.000Z'
-const GRAPH = { blocks: [{ id: 'c', title: 'Slack message' }], lines: [] }
-
 function flowWith(lastRun) {
-  return { id: 3, graph: GRAPH, lastRun }
+  return { id: 3, graph: { blocks: [{ id: 'c', title: 'Slack message' }], lines: [] }, lastRun }
 }
 
 describe('describeLastRun', () => {
@@ -15,10 +12,11 @@ describe('describeLastRun', () => {
   })
 
   it('links a run waiting on you to the question', () => {
-    const run = { status: 'waiting', startedAt: STARTED, askId: 8, askKind: 'approval', blockId: 'c' }
+    const started = '2026-12-21T09:00:00.000Z'
+    const run = { status: 'waiting', startedAt: started, askId: 8, askKind: 'approval', blockId: 'c' }
 
     expect(describeLastRun(flowWith(run))).toEqual({
-      when: formatWhen(STARTED),
+      when: formatWhen(started),
       label: 'Waiting for your yes',
       to: '/flows/asks/8',
     })
@@ -26,10 +24,11 @@ describe('describeLastRun', () => {
   })
 
   it('links every other run to the runs, naming the block a run stopped at', () => {
-    const run = { status: 'done', startedAt: STARTED, askId: null, blockId: 'c' }
+    const started = '2026-12-21T09:00:00.000Z'
+    const run = { status: 'done', startedAt: started, askId: null, blockId: 'c' }
 
     expect(describeLastRun(flowWith(run))).toEqual({
-      when: formatWhen(STARTED),
+      when: formatWhen(started),
       label: 'See what it did',
       to: '/flows/3/runs',
     })

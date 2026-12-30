@@ -19,6 +19,7 @@ import {
   FLOW_PICK_FIELD,
   FLOW_QUESTION_BLOCK,
   FLOW_REF_FIELD,
+  FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -36,7 +37,6 @@ import {
   SCHEDULE_WEEKLY,
   WEEKDAY_LABELS,
 } from '../../constants.js'
-import { REPEATS } from './block-catalog.js'
 
 const TIME_TEN_MINUTES = 'ten_minutes'
 const TIME_HOUR = 'hour'
@@ -99,7 +99,7 @@ const DAY_OUT_OF_RANGE = {
   [SCHEDULE_WEEKLY]: day => day > LAST_WEEKDAY,
   [SCHEDULE_MONTHLY]: day => day < FLOW_FIRST_DAY,
 }
-const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
+const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'customer', BODY_DATA]
 const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'from', BODY_DATA]

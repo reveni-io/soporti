@@ -59,6 +59,7 @@ describe('FlowList', () => {
     }
     const startedAt = '2026-12-21T09:00:00.000Z'
     const graph = { blocks: [...flow.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
+
     mockApi({
       'GET /api/flows': respond({
         flows: [
@@ -98,6 +99,7 @@ describe('FlowList', () => {
       graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
     }
     const createdAt = '2026-12-18T17:20:00.000Z'
+
     mockApi({
       'GET /api/flows': respond({ flows: [flow] }),
       'GET /api/flow-asks': respond({
@@ -163,6 +165,7 @@ describe('FlowList', () => {
       graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
     }
     let answerTemplates = null
+
     mockApi({
       'GET /api/flows': respond({ flows: [flow] }),
       'GET /api/flows/templates': () => {
@@ -231,6 +234,7 @@ describe('FlowList', () => {
       graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
     }
     let answerPost = null
+
     mockApi({
       'GET /api/flows': respond({ flows: [] }),
       'POST /api/flows': () => {
@@ -325,6 +329,7 @@ describe('FlowList', () => {
       ],
       lines: [],
     }
+
     mockApi({
       'GET /api/flows': respond({ flows: [] }),
       'GET /api/flows/templates': respond({
@@ -358,6 +363,7 @@ describe('FlowList', () => {
 
   it('says why a flow could not be created, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
+
     mockApi({ 'GET /api/flows': respond({ flows: [] }), 'POST /api/flows': respond({ error: 'Failed.' }, 500) })
 
     render(

@@ -2,21 +2,20 @@ import { describe, it, expect } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useBlockInspectorView } from './useBlockInspectorView.js'
 
-const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-const AGENT = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-const CHECK = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
-const GRAPH = {
-  blocks: [START, AGENT, CHECK],
-  lines: [
-    { from: 'a', port: 'out', to: 'b', max: null },
-    { from: 'b', port: 'out', to: 'c', max: null },
-    { from: 'c', port: 'no', to: 'b', max: 2 },
-  ],
-}
-
 describe('useBlockInspectorView', () => {
   it('gives what the earlier blocks hand over, what each field holds and where the block goes', () => {
-    const { result } = renderHook(() => useBlockInspectorView(CHECK, GRAPH))
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const graph = {
+      blocks: [start, agent, check],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+      ],
+    }
+    const { result } = renderHook(() => useBlockInspectorView(check, graph))
 
     expect(result.current.data).toEqual([
       '@ticket.id',
@@ -33,7 +32,18 @@ describe('useBlockInspectorView', () => {
   })
 
   it('words where each way out goes, what is left to connect and what happens once the tries run out', () => {
-    const { result } = renderHook(() => useBlockInspectorView(CHECK, GRAPH))
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const graph = {
+      blocks: [start, agent, check],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+      ],
+    }
+    const { result } = renderHook(() => useBlockInspectorView(check, graph))
     const [yes, no] = result.current.lines.ports
 
     expect(yes.leaving).toEqual([])
@@ -45,7 +55,18 @@ describe('useBlockInspectorView', () => {
   })
 
   it('words a block with one way out without naming it', () => {
-    const { result } = renderHook(() => useBlockInspectorView(AGENT, GRAPH))
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const graph = {
+      blocks: [start, agent, check],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+      ],
+    }
+    const { result } = renderHook(() => useBlockInspectorView(agent, graph))
     const [out] = result.current.lines.ports
 
     expect(out.leaving.map(leaving => leaving.text)).toEqual(['Is it urgent?'])
@@ -55,14 +76,36 @@ describe('useBlockInspectorView', () => {
   })
 
   it('puts the fields an agent seldom needs apart from the ones it always does', () => {
-    const { result } = renderHook(() => useBlockInspectorView(AGENT, GRAPH))
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const graph = {
+      blocks: [start, agent, check],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+      ],
+    }
+    const { result } = renderHook(() => useBlockInspectorView(agent, graph))
 
     expect(result.current.basic.map(field => field.key)).toEqual(['prompt'])
     expect(result.current.advanced.map(field => field.key)).toEqual(['sources', 'outputs'])
   })
 
   it('gives nothing when no block is picked', () => {
-    const { result } = renderHook(() => useBlockInspectorView(null, GRAPH))
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const graph = {
+      blocks: [start, agent, check],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+      ],
+    }
+    const { result } = renderHook(() => useBlockInspectorView(null, graph))
 
     expect(result.current).toEqual({ data: [], about: {}, lines: null, basic: [], advanced: [] })
   })

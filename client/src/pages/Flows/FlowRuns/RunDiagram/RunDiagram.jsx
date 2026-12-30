@@ -10,6 +10,10 @@ const NODE_TYPES = { [FLOW_NODE_TYPE]: FlowBlockNode }
 export default function RunDiagram({ graph, marks, onPickBlock }) {
   const { nodes, edges } = drawRun(graph, marks)
 
+  function handleNodeClick(_event, node) {
+    onPickBlock(node.id)
+  }
+
   return (
     <section className="run-diagram" aria-label="Flow">
       <ReactFlow
@@ -20,7 +24,7 @@ export default function RunDiagram({ graph, marks, onPickBlock }) {
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
-        onNodeClick={(_event, node) => onPickBlock(node.id)}
+        onNodeClick={handleNodeClick}
         fitView
         minZoom={FLOW_MIN_ZOOM}
         fitViewOptions={FLOW_FIT_VIEW_OPTIONS}

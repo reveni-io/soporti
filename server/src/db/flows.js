@@ -33,7 +33,7 @@ export async function createFlow(userId, { name, graph }) {
 function savedChanges({ name, graph, isReady, restartsTrigger }, now) {
   const changes = isReady ? { name, graph, updatedAt: now } : { name, graph, enabled: false, updatedAt: now }
 
-  return restartsTrigger ? { ...changes, triggerCheckedAt: now } : changes
+  return restartsTrigger ? { ...changes, triggerCheckedAt: now, watchedSince: now } : changes
 }
 
 export async function updateFlow(id, userId, saved) {
@@ -51,7 +51,7 @@ export async function setFlowEnabled(id, userId, enabled) {
 
   const [row] = await getDb()
     .update(flows)
-    .set({ enabled, triggerCheckedAt: enabled ? now : null, updatedAt: now })
+    .set({ enabled, triggerCheckedAt: enabled ? now : null, watchedSince: now, updatedAt: now })
     .where(ownedFlow(id, userId))
     .returning(flowColumns)
 
@@ -72,7 +72,7 @@ export async function listEnabledFlows() {
       name: flows.name,
       graph: flows.graph,
       triggerCheckedAt: flows.triggerCheckedAt,
-      updatedAt: flows.updatedAt,
+      watchedSince: flows.watchedSince,
     })
     .from(flows)
     .where(eq(flows.enabled, true))

@@ -43,6 +43,34 @@ const FIELD_INPUTS = {
   [FLOW_OUTPUTS_FIELD]: OutputsInput,
 }
 
+export default function BlockField({ field, values, data, about = {}, sources, token, onLogout, onChange }) {
+  const FieldInput = FIELD_INPUTS[field.kind]
+
+  if (field.shown && !field.shown(values)) return null
+
+  function handleChange(value) {
+    onChange(field.update ? field.update(values, value) : { ...values, [field.key]: value })
+  }
+
+  return (
+    <div className="block-field">
+      <span className="block-field__label">{field.label}</span>
+      <FieldInput
+        field={field}
+        value={values[field.key]}
+        values={values}
+        data={data}
+        about={about}
+        sources={sources}
+        token={token}
+        onLogout={onLogout}
+        onChange={handleChange}
+      />
+      {field.help && <p className="block-field__help">{field.help}</p>}
+    </div>
+  )
+}
+
 function TextInput({ field, value, onChange }) {
   return (
     <input
@@ -133,33 +161,5 @@ function DayInput({ field, value, values, onChange }) {
         </option>
       ))}
     </select>
-  )
-}
-
-export default function BlockField({ field, values, data, about = {}, sources, token, onLogout, onChange }) {
-  const FieldInput = FIELD_INPUTS[field.kind]
-
-  if (field.shown && !field.shown(values)) return null
-
-  function handleChange(value) {
-    onChange(field.update ? field.update(values, value) : { ...values, [field.key]: value })
-  }
-
-  return (
-    <div className="block-field">
-      <span className="block-field__label">{field.label}</span>
-      <FieldInput
-        field={field}
-        value={values[field.key]}
-        values={values}
-        data={data}
-        about={about}
-        sources={sources}
-        token={token}
-        onLogout={onLogout}
-        onChange={handleChange}
-      />
-      {field.help && <p className="block-field__help">{field.help}</p>}
-    </div>
   )
 }

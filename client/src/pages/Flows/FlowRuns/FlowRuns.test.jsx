@@ -38,38 +38,6 @@ vi.mock('@xyflow/react', async () => {
 })
 
 const RUNS_POLL_MS = 3000
-const FLOW = {
-  id: 3,
-  name: 'Urgent tickets to Slack',
-  graph: {
-    blocks: [
-      { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-      { id: 'b', type: 'agent', title: 'Triage' },
-      { id: 'c', type: 'condition', title: 'Is it urgent?' },
-    ],
-    lines: [],
-  },
-}
-const BROKEN = {
-  id: 9,
-  status: 'failed',
-  error: 'Slack said not_in_channel.',
-  trigger: { subject: 'Charged twice' },
-  steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
-  startedAt: '2026-12-18T12:20:00.000Z',
-}
-const DONE = {
-  id: 8,
-  status: 'done',
-  error: null,
-  trigger: { subject: 'My order arrived broken' },
-  steps: [
-    { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-    { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-    { blockId: 'c', port: 'yes', values: {} },
-  ],
-  startedAt: '2026-12-18T11:00:00.000Z',
-}
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
@@ -97,9 +65,42 @@ afterEach(() => {
 
 describe('FlowRuns', () => {
   it('shows the last run first, with why it failed', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -121,9 +122,42 @@ describe('FlowRuns', () => {
   })
 
   it('opens another run and shows what each of its blocks gave', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -145,8 +179,40 @@ describe('FlowRuns', () => {
   })
 
   it('goes on from the block that failed, after showing what each block got, read and took', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
     const failed = {
-      ...BROKEN,
+      ...broken,
       id: 7,
       steps: [
         { blockId: 'a', port: 'out', values: { subject: 'Charged twice' }, took: 20 },
@@ -155,16 +221,17 @@ describe('FlowRuns', () => {
     }
     const graph = {
       blocks: [
-        FLOW.graph.blocks[0],
-        { ...FLOW.graph.blocks[1], values: { sources: ['integration:notion'] } },
-        FLOW.graph.blocks[2],
+        flow.graph.blocks[0],
+        { ...flow.graph.blocks[1], values: { sources: ['integration:notion'] } },
+        flow.graph.blocks[2],
       ],
       lines: [],
     }
-    const started = { ...DONE, id: 10, status: 'running', steps: failed.steps.slice(0, 1) }
+    const started = { ...done, id: 10, status: 'running', steps: failed.steps.slice(0, 1) }
     let runs = [failed]
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: { ...FLOW, graph } }),
+      'GET /api/flows/3': respond({ flow: { ...flow, graph } }),
       'GET /api/flows/3/runs': () => respond({ graph, runs }),
       'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
       'POST /api/flows/3/runs/7/go-on': () => {
@@ -201,13 +268,38 @@ describe('FlowRuns', () => {
   })
 
   it('runs the flow now and opens the new run', async () => {
-    let runs = [DONE]
-    const started = { ...DONE, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    let runs = [done]
+    const started = { ...done, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': () => respond({ graph: FLOW.graph, runs }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': () => respond({ graph: flow.graph, runs }),
       'POST /api/flows/3/runs': () => {
-        runs = [started, DONE]
+        runs = [started, done]
         return respond({ run: started }, 202)
       },
     })
@@ -232,9 +324,34 @@ describe('FlowRuns', () => {
   })
 
   it('names every source an agent that was given none could read', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [DONE] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [done] }),
       'GET /api/integrations': respond({
         integrations: [
           { id: 'notion', name: 'Notion', selectable: true },
@@ -260,10 +377,35 @@ describe('FlowRuns', () => {
   })
 
   it('shows the flow with where the run waits, and opens what a block gave from it', async () => {
-    const waiting = { ...DONE, id: 6, status: 'waiting', steps: DONE.steps.slice(0, 2), waitingAt: ['c'] }
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const waiting = { ...done, id: 6, status: 'waiting', steps: done.steps.slice(0, 2), waitingAt: ['c'] }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [waiting] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [waiting] }),
     })
 
     render(
@@ -286,8 +428,21 @@ describe('FlowRuns', () => {
   })
 
   it('says why its runs cannot be loaded, without saying it never ran', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3': respond({ flow }),
       'GET /api/flows/3/runs': respond({ error: 'Failed.' }, 500),
     })
 
@@ -302,9 +457,22 @@ describe('FlowRuns', () => {
   })
 
   it('waits for the runs before it says the flow has not run yet', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
     let answerRuns = null
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3': respond({ flow }),
       'GET /api/flows/3/runs': () => {
         return new Promise(resolve => {
           answerRuns = resolve
@@ -329,13 +497,38 @@ describe('FlowRuns', () => {
   })
 
   it('keeps the place of what a block gave before any block finished, so the diagram does not shrink when one does', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const started = { ...DONE, status: 'running', steps: [] }
-    const finished = { ...started, steps: DONE.steps.slice(0, 1) }
-    const responses = [respond({ graph: FLOW.graph, runs: [started] })]
+    const started = { ...done, status: 'running', steps: [] }
+    const finished = { ...started, steps: done.steps.slice(0, 1) }
+    const responses = [respond({ graph: flow.graph, runs: [started] })]
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': () => responses.shift() ?? respond({ graph: FLOW.graph, runs: [finished] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': () => responses.shift() ?? respond({ graph: flow.graph, runs: [finished] }),
     })
 
     render(
@@ -360,12 +553,45 @@ describe('FlowRuns', () => {
   })
 
   it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {
-    const before = { blocks: FLOW.graph.blocks.slice(0, 2), lines: [] }
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const before = { blocks: flow.graph.blocks.slice(0, 2), lines: [] }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3': respond({ flow }),
       'GET /api/flows/3/runs': respond({
-        graph: FLOW.graph,
-        runs: [BROKEN, { ...DONE, graph: before, steps: DONE.steps.slice(0, 2) }],
+        graph: flow.graph,
+        runs: [broken, { ...done, graph: before, steps: done.steps.slice(0, 2) }],
       }),
     })
 
@@ -388,9 +614,42 @@ describe('FlowRuns', () => {
   })
 
   it('opens the run the address names', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -403,9 +662,42 @@ describe('FlowRuns', () => {
   })
 
   it('says when the run the address names is not in the list, and shows the newest one', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -423,10 +715,35 @@ describe('FlowRuns', () => {
   })
 
   it('draws a run that ran with the flow as it is now with the graph sent with the runs, not the one loaded first', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
     const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets saved in another tab' }], lines: [] }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph, runs: [{ ...DONE, steps: DONE.steps.slice(0, 1) }] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph, runs: [{ ...done, steps: done.steps.slice(0, 1) }] }),
     })
 
     render(
@@ -440,14 +757,35 @@ describe('FlowRuns', () => {
   })
 
   it('offers to go on only from a block the flow still has, since it goes on with the flow as it is now', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
     const asItRan = {
-      blocks: [...FLOW.graph.blocks, { id: 'x', type: 'slack_message', title: 'Tell the team' }],
+      blocks: [...flow.graph.blocks, { id: 'x', type: 'slack_message', title: 'Tell the team' }],
       lines: [],
     }
-    const failed = { ...BROKEN, graph: asItRan, steps: [...BROKEN.steps, { blockId: 'x', error: 'Slack is down.' }] }
+    const failed = { ...broken, graph: asItRan, steps: [...broken.steps, { blockId: 'x', error: 'Slack is down.' }] }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [failed] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [failed] }),
     })
 
     render(
@@ -462,11 +800,36 @@ describe('FlowRuns', () => {
   })
 
   it('shows a run with the blocks it ran with, even after the flow changed', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: 'yes', values: {} },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
     const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets as they were' }], lines: [] }
-    const old = { ...DONE, graph, steps: DONE.steps.slice(0, 1) }
+    const old = { ...done, graph, steps: done.steps.slice(0, 1) }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [old] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [old] }),
     })
 
     render(
@@ -481,11 +844,32 @@ describe('FlowRuns', () => {
   })
 
   it('does not offer to go on again from a run that already went on', async () => {
-    const steps = [...BROKEN.steps, { blockId: 'b', error: 'The model timed out.' }]
-    const continued = { ...BROKEN, steps, continuedAt: '2026-12-18T12:30:00.000Z' }
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
+          { id: 'b', type: 'agent', title: 'Triage' },
+          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        ],
+        lines: [],
+      },
+    }
+    const broken = {
+      id: 9,
+      status: 'failed',
+      error: 'Slack said not_in_channel.',
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      startedAt: '2026-12-18T12:20:00.000Z',
+    }
+    const steps = [...broken.steps, { blockId: 'b', error: 'The model timed out.' }]
+    const continued = { ...broken, steps, continuedAt: '2026-12-18T12:30:00.000Z' }
+
     mockApi({
-      'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [continued] }),
+      'GET /api/flows/3': respond({ flow }),
+      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [continued] }),
     })
 
     render(

@@ -13,6 +13,7 @@ import {
   FLOW_PASS_PORT,
   FLOW_QUESTION_BLOCK,
   FLOW_RUN_PARAM,
+  FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -22,11 +23,7 @@ import {
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
-  SCHEDULE_DAILY,
   SCHEDULE_HOURLY,
-  SCHEDULE_MONTHLY,
-  SCHEDULE_WEEKDAYS,
-  SCHEDULE_WEEKLY,
 } from '../../constants.js'
 import { ROUTES } from '../../router/constants.js'
 
@@ -38,7 +35,8 @@ const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 const START_DESCRIPTIONS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
   [FLOW_GMAIL_EMAILS_BLOCK]: values => `Gmail, ${values.query || 'no search yet'}`,
-  [FLOW_SCHEDULE_BLOCK]: values => `${REPEATS[values.repeats] ?? REPEATS[SCHEDULE_HOURLY]} at ${values.at || '--:--'}`,
+  [FLOW_SCHEDULE_BLOCK]: values =>
+    `${FLOW_REPEATS[values.repeats] ?? FLOW_REPEATS[SCHEDULE_HOURLY]} at ${values.at || '--:--'}`,
 }
 
 export const BLOCK_KINDS = [
@@ -178,14 +176,6 @@ export const BLOCK_TYPES = {
     ports: [FLOW_OUT_PORT],
     ref: 'label',
   },
-}
-
-export const REPEATS = {
-  [SCHEDULE_HOURLY]: 'Every hour',
-  [SCHEDULE_DAILY]: 'Every day',
-  [SCHEDULE_WEEKDAYS]: 'Weekdays',
-  [SCHEDULE_WEEKLY]: 'Every week',
-  [SCHEDULE_MONTHLY]: 'Every month',
 }
 
 export function flowPath(id) {

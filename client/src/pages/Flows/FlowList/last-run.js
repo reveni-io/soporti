@@ -8,6 +8,8 @@ import {
 } from '../../../constants.js'
 import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
+const FAILED_LABEL = 'Failed'
+const STOPPED_LABEL = 'Stopped'
 const ASK_LABELS = { [FLOW_ASK_APPROVAL]: 'Waiting for your yes', [FLOW_ASK_QUESTION]: 'Waiting for your answer' }
 const LIVE_LABELS = {
   [FLOW_RUN_RUNNING]: 'Running now',
@@ -17,7 +19,7 @@ const LIVE_LABELS = {
 
 function outcomeLabel(flow) {
   const run = flow.lastRun
-  const verb = run.status === FLOW_RUN_FAILED ? 'Failed' : 'Stopped'
+  const verb = run.status === FLOW_RUN_FAILED ? FAILED_LABEL : STOPPED_LABEL
   const title = flow.graph.blocks.find(block => block.id === run.blockId)?.title
 
   if (LIVE_LABELS[run.status]) return LIVE_LABELS[run.status]

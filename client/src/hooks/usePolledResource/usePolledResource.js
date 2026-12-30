@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isUnauthorized } from '../../services/services.js'
 
+const CLIENT_ERROR_MIN_STATUS = 400
+const CLIENT_ERROR_END_STATUS = 500
+
 function isPassing(err) {
-  return !(err.status >= 400 && err.status < 500)
+  return !(err.status >= CLIENT_ERROR_MIN_STATUS && err.status < CLIENT_ERROR_END_STATUS)
 }
 
 export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll, onLogout }) {

@@ -2,16 +2,15 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useAnswerAsk } from './useAnswerAsk.js'
 
-const ANSWER_URL = '/api/flow-asks/21/answer'
-const ASK = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
-
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
 describe('useAnswerAsk', () => {
   it('sends the answer and hands back the answered ask', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: ASK }))
+    const ask = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
@@ -19,16 +18,18 @@ describe('useAnswerAsk', () => {
     await act(() => result.current.answer(21, { port: 'yes', text: 'Done within 30 days.' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(ANSWER_URL)
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/flow-asks/21/answer')
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'Done within 30 days.' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
-    expect(onAnswered).toHaveBeenCalledWith(ASK)
+    expect(onAnswered).toHaveBeenCalledWith(ask)
     expect(result.current.error).toBeNull()
   })
 
   it('leaves out the text when it cannot change', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: ASK }))
+    const ask = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
 
@@ -51,10 +52,12 @@ describe('useAnswerAsk', () => {
   })
 
   it('clears the last error when the person answers again', async () => {
+    const ask = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error: 'Failed to save the answer.' }, 500))
-      .mockResolvedValueOnce(respond({ ask: ASK }))
+      .mockResolvedValueOnce(respond({ ask }))
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
@@ -64,7 +67,7 @@ describe('useAnswerAsk', () => {
 
     expect(result.current.error).toBeNull()
     expect(onAnswered).toHaveBeenCalledTimes(1)
-    expect(onAnswered).toHaveBeenCalledWith(ASK)
+    expect(onAnswered).toHaveBeenCalledWith(ask)
   })
 
   it('logs out instead of showing an error when the session is gone', async () => {

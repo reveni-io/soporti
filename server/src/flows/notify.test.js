@@ -43,6 +43,18 @@ describe('notifyFlowAsk', () => {
     })
   })
 
+  it('redacts credential-shaped strings in the text of the notification', async () => {
+    await notifyFlowAsk(FLOW, { ...ASK, text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?' })
+
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(9, {
+      title: 'Urgent tickets',
+      body: 'Send the key [redacted]?',
+      url: '/flows/asks/21',
+      tag: 'flow-ask-21',
+    })
+  })
+
   it('only sends the notification when Slack is off or the user has no way to be reached there', async () => {
     isSlackConfigured.mockResolvedValueOnce(false)
     findUserById.mockResolvedValueOnce({ id: 9, slackId: null, email: null })
@@ -101,6 +113,25 @@ describe('notifyFlowEnded', () => {
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets stopped',
       body: reason,
+      url: '/flows/3/runs',
+      tag: 'flow-run-11',
+    })
+  })
+
+  it('redacts credential-shaped strings in the reason on Slack and in the notification', async () => {
+    const reason = '"Look it up" failed: ghp_abcdefghijklmnopqrstuvwxyz123456 was refused.'
+
+    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason })
+
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      '*Urgent tickets* failed. "Look it up" failed: [redacted] was refused.\nhttps://soporti.example.com/flows/3/runs'
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets failed',
+      body: '"Look it up" failed: [redacted] was refused.',
       url: '/flows/3/runs',
       tag: 'flow-run-11',
     })
