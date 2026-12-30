@@ -25,6 +25,7 @@ vi.mock('../db/videos.js', () => {
   return { getVideo: vi.fn(), saveStoryboard: vi.fn(), failStoryboard: vi.fn(), failInterruptedStoryboards: vi.fn() }
 })
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')
 const { runStreamed } = await import('../agent/run-streamed.js')
@@ -34,6 +35,7 @@ const { trackAgentRun, traceAgentRun } = await import('../agent/run-tracking.js'
 const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { getVideo, saveStoryboard, failStoryboard, failInterruptedStoryboards } = await import('../db/videos.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
+const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } = await import('./storyboard.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -63,8 +65,8 @@ function video(overrides = {}) {
   }
 }
 
-function scene(start, end, title) {
-  return { start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh' }
+function scene(start, end, title, sources = []) {
+  return { start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
 }
 
 function agentOutput(scenes, overrides = {}) {
@@ -102,6 +104,7 @@ beforeEach(() => {
   getVideo.mockResolvedValue(video())
   saveStoryboard.mockResolvedValue(true)
   failStoryboard.mockResolvedValue(true)
+  filterExistingFiles.mockImplementation(async (_repo, paths) => paths)
 })
 
 describe('startStoryboardDraft', () => {
@@ -184,6 +187,47 @@ describe('startStoryboardDraft', () => {
       ['Second', 9.7, 29],
       ['Third', 29, 30],
     ])
+  })
+
+  it('saves the source files of each scene that exist in the repos of the brief', async () => {
+    getVideo.mockResolvedValue(video({ brief: { ...video().brief, repos: ['acme/shop'] } }))
+    filterExistingFiles.mockResolvedValue(['screens/cart'])
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([
+        scene(0, 6, 'Hook'),
+        scene(6, 30, 'Cart', [
+          { repo: 'acme/shop', path: '/screens/cart' },
+          { repo: 'acme/shop', path: 'screens/removed' },
+        ]),
+      ]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(filterExistingFiles).toHaveBeenCalledTimes(1)
+    expect(filterExistingFiles).toHaveBeenCalledWith('acme/shop', ['screens/cart', 'screens/removed'])
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    expect(storyboard.scenes.map(item => item.sources)).toEqual([[], [{ repo: 'acme/shop', path: 'screens/cart' }]])
+  })
+
+  it('saves the storyboard when the repo cannot be read to check its source files', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getVideo.mockResolvedValue(video({ brief: { ...video().brief, repos: ['acme/shop'] } }))
+    filterExistingFiles.mockRejectedValue(new Error('clone failed'))
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([scene(0, 30, 'Cart', [{ repo: 'acme/shop', path: 'screens/cart' }])]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(failStoryboard).not.toHaveBeenCalled()
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    expect(saveStoryboard.mock.calls[0][2].storyboard.scenes[0].sources).toEqual([
+      { repo: 'acme/shop', path: 'screens/cart' },
+    ])
+    consoleError.mockRestore()
   })
 
   it('sends the images of the brief that are still stored as input images', async () => {
