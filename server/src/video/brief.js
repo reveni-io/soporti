@@ -4,7 +4,7 @@ import { isValidAttachmentName } from '../documents/attachments.js'
 import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS, UUID_RE } from '../constants.js'
 
 const MAX_IDEA_LENGTH = 4000
-const MAX_REPOS = 5
+export const MAX_REPOS = 5
 const MAX_PATH_LENGTH = 300
 const MAX_ATTACHMENTS = 5
 const MAX_DOCUMENT_CHARS = 20_000
@@ -17,7 +17,7 @@ const PATH_RE = /^[\w.-]+(\/[\w.-]+)*$/
 const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
 
-const CHOICE_FIELDS = {
+export const CHOICE_FIELDS = {
   audience: ['customers', 'internal', 'sales', 'developers'],
   language: ['en', 'es'],
   format: ['16:9', '1:1', '9:16'],
@@ -28,7 +28,7 @@ function trimmedString(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-function parseIdea(value) {
+export function parseIdea(value) {
   const idea = trimmedString(value)
   if (!idea) return { error: 'Describe the idea of the video.' }
   if (idea.length > MAX_IDEA_LENGTH) return { error: `The idea is too long (max ${MAX_IDEA_LENGTH} characters).` }
@@ -58,7 +58,7 @@ function trimEdgeSlashes(path) {
   return path.slice(start, end)
 }
 
-function parsePath(value) {
+export function parsePath(value) {
   if (value === undefined || value === null) return { value: null }
   if (typeof value !== 'string') return { error: 'The folder must be a path inside the repo.' }
   if (value.length > MAX_PATH_LENGTH) return { error: INVALID_PATH_ERROR }
@@ -70,7 +70,7 @@ function parsePath(value) {
   return { value: path }
 }
 
-function parseDuration(value) {
+export function parseDuration(value) {
   if (!Number.isInteger(value) || value < MIN_VIDEO_DURATION_SECONDS || value > MAX_VIDEO_DURATION_SECONDS) {
     return {
       error: `"durationSeconds" must be a whole number of seconds from ${MIN_VIDEO_DURATION_SECONDS} to ${MAX_VIDEO_DURATION_SECONDS}.`,

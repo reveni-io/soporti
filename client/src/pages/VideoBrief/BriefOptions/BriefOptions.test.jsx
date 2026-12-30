@@ -14,7 +14,7 @@ const FIELDS = {
 
 describe('BriefOptions', () => {
   it('shows the values of the brief it is given', () => {
-    render(<BriefOptions fields={FIELDS} onChange={vi.fn()} />)
+    render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={vi.fn()} />)
 
     expect(screen.getByRole('radio', { name: 'Wide 16:9' })).toBeChecked()
     expect(screen.getByRole('slider', { name: 'Length' })).toHaveValue('45')
@@ -28,7 +28,7 @@ describe('BriefOptions', () => {
   it('names the formats and reports the one picked', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()
-    render(<BriefOptions fields={FIELDS} onChange={onChange} />)
+    render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
 
     expect(screen.getByRole('radio', { name: 'Square 1:1' })).not.toBeChecked()
 
@@ -40,7 +40,7 @@ describe('BriefOptions', () => {
 
   it('takes any whole number of seconds from 5 to 90', () => {
     const onChange = vi.fn()
-    render(<BriefOptions fields={FIELDS} onChange={onChange} />)
+    render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
     const slider = screen.getByRole('slider', { name: 'Length' })
 
     fireEvent.change(slider, { target: { value: '72' } })
@@ -55,7 +55,7 @@ describe('BriefOptions', () => {
   it('reports the audience, the language and the pace', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()
-    render(<BriefOptions fields={FIELDS} onChange={onChange} />)
+    render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Who is it for?' }), 'developers')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es')
@@ -102,5 +102,16 @@ describe('BriefOptions', () => {
     render(<BriefOptions fields={FIELDS} canSpeak={false} onChange={vi.fn()} />)
 
     expect(screen.queryByRole('switch', { name: 'Voiceover' })).not.toBeInTheDocument()
+  })
+
+  it('says while it reads what was written and once it filled the options in', () => {
+    const { rerender } = render(<BriefOptions fields={FIELDS} isFilling isFilledIn={false} onChange={vi.fn()} />)
+
+    expect(screen.getByText('Reading what you wrote…')).toBeInTheDocument()
+
+    rerender(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn onChange={vi.fn()} />)
+
+    expect(screen.getByText('Filled in from what you wrote')).toBeInTheDocument()
+    expect(screen.queryByText('Reading what you wrote…')).toBeNull()
   })
 })

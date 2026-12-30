@@ -26,7 +26,7 @@ describe('BentoSection', () => {
       'Your playbooks as /commands',
       'Ask for a chart, keep a live dashboard',
       'Ask for the fix, get a draft pull request',
-      'Product videos from a brief',
+      'Product videos from one sentence',
       'Specialists behind one assistant',
       'Soporti in your dock and in your pocket',
     ])

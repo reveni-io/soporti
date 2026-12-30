@@ -82,7 +82,7 @@ export default function BentoSection() {
           icon="video"
           kicker="Videos"
           title="Product videos from a brief"
-          description="It reads the repos and proposes a storyboard you can fix by hand, scene by scene, voiceover included. Once you approve it, it makes a video of 5 to 90 seconds, wide, square or tall, that you can watch at once, with music composed to match the scenes and, if you switch it on, a voiceover that reads a script for each scene. Changes you write while it is made go into the next version, even a new line for the voice, and the MP4 renders when you export it, with its subtitles as an .srt file when the video has a voiceover. Your videos page keeps what is still being made apart from what is ready to watch, with a search by title or repo."
+          description="Say what to show and it fills in the brief, reads the repos, proposes a storyboard you can fix by hand, scene by scene, voiceover included. Once you approve it, it makes a video of 5 to 90 seconds, wide, square or tall, that you can watch at once, with music composed to match the scenes and, if you switch it on, a voiceover that reads a script for each scene. Changes you write while it is made go into the next version, even a new line for the voice, and the MP4 renders when you export it, with its subtitles as an .srt file when the video has a voiceover. Your videos page keeps what is still being made apart from what is ready to watch, with a search by title or repo."
           isWide
           index={5}
         >

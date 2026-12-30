@@ -20,11 +20,8 @@ export default function VideoBrief() {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, logout)
-  const { fields, errors, submitting, error, setField, toggleRepo, submit } = useBriefForm({
-    token,
-    onLogout: logout,
-    onCreated: handleCreated,
-  })
+  const form = useBriefForm({ token, onLogout: logout, onCreated: handleCreated })
+  const { fields, errors } = form
   const uploads = useBriefAttachments(token, logout)
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
@@ -34,7 +31,7 @@ export default function VideoBrief() {
 
   function handleSubmit(event) {
     event.preventDefault()
-    submit(uploads.attachments)
+    form.submit(uploads.attachments)
   }
 
   return (
@@ -59,12 +56,13 @@ export default function VideoBrief() {
           <IdeaPanel
             idea={fields.idea}
             error={errors.idea}
-            submitting={submitting}
+            submitting={form.submitting}
             uploads={uploads}
             token={token}
-            onIdeaChange={value => setField('idea', value)}
+            onIdeaChange={form.setIdea}
+            onIdeaPaste={form.pasteIdea}
           />
-          {error && <p className="alert alert--error">{error}</p>}
+          {form.error && <p className="alert alert--error">{form.error}</p>}
           <RepoPicker
             repos={repos}
             loading={reposLoading}
@@ -72,13 +70,21 @@ export default function VideoBrief() {
             selected={fields.repos}
             path={fields.path}
             selectionError={errors.repos}
-            onToggle={toggleRepo}
-            onPathChange={value => setField('path', value)}
+            candidates={form.candidates}
+            isNoMatch={form.isNoRepoMatch}
+            onToggle={form.toggleRepo}
+            onPathChange={value => form.setField('path', value)}
           />
         </div>
 
         <div className="video-brief__options">
-          <BriefOptions fields={fields} canSpeak={voice?.speechReady === true} onChange={setField} />
+          <BriefOptions
+            fields={fields}
+            canSpeak={voice?.speechReady === true}
+            isFilling={form.isFilling}
+            isFilledIn={form.isFilledIn}
+            onChange={form.setField}
+          />
         </div>
       </form>
     </div>

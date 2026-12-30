@@ -38,12 +38,8 @@ vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
 vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
-vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.fn(), getAttachmentImages: vi.fn() }))
-vi.mock('../video/brief.js', async importOriginal => {
-  const { briefImageIds, parseAttachments } = await importOriginal()
-
-  return { parseBrief: vi.fn(), briefTitle: vi.fn(), briefImageIds, parseAttachments }
-})
+vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn() }))
+vi.mock('../video/brief-suggestion.js', () => ({ suggestBrief: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
@@ -66,8 +62,8 @@ const versions = await import('../db/video-versions.js')
 const videoExports = await import('../db/video-exports.js')
 const files = await import('../db/video-files.js')
 const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
-const { findOwnedAttachmentImageIds } = await import('../db/attachment-images.js')
-const { parseBrief, briefTitle } = await import('../video/brief.js')
+const { parseBrief, briefTitle, parseIdea } = await import('../video/brief.js')
+const { suggestBrief } = await import('../video/brief-suggestion.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
@@ -174,6 +170,56 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to load your videos.' })
+    })
+  })
+
+  describe('POST /brief-suggestion', () => {
+    it('fills in the brief from the idea and returns what it deduced', async () => {
+      const suggestion = { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] }
+      parseIdea.mockReturnValue({ value: 'A vertical tour of the reports page' })
+      suggestBrief.mockResolvedValue(suggestion)
+
+      const res = await request(app).post('/brief-suggestion').send({ idea: '  A vertical tour of the reports page ' })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ suggestion })
+      expect(parseIdea).toHaveBeenCalledWith('  A vertical tour of the reports page ')
+      expect(suggestBrief).toHaveBeenCalledTimes(1)
+      expect(suggestBrief).toHaveBeenCalledWith('A vertical tour of the reports page', {
+        userId: 7,
+        signal: expect.any(AbortSignal),
+      })
+    })
+
+    it('returns a null suggestion when nothing could be deduced', async () => {
+      parseIdea.mockReturnValue({ value: 'A tour' })
+      suggestBrief.mockResolvedValue(null)
+
+      const res = await request(app).post('/brief-suggestion').send({ idea: 'A tour' })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ suggestion: null })
+    })
+
+    it('rejects an invalid idea with 400 without asking the model', async () => {
+      parseIdea.mockReturnValue({ error: 'Describe the idea of the video.' })
+
+      const res = await request(app).post('/brief-suggestion').send({ idea: '' })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Describe the idea of the video.' })
+      expect(suggestBrief).not.toHaveBeenCalled()
+    })
+
+    it('returns a generic 500 when the deduction fails', async () => {
+      parseIdea.mockReturnValue({ value: 'A tour' })
+      suggestBrief.mockRejectedValue(new Error('provider exploded'))
+
+      const res = await request(app).post('/brief-suggestion').send({ idea: 'A tour' })
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to fill in the brief.' })
+      expect(consoleError).toHaveBeenCalledWith('Failed to fill in a video brief:', expect.any(Error))
     })
   })
 

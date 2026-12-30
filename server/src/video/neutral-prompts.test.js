@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as compositionPrompt from './prompt.js'
 import * as storyboardPrompt from './storyboard-prompt.js'
+import * as briefSuggestionPrompt from './brief-suggestion-prompt.js'
 import { buildVideoTools } from './tools.js'
 import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
@@ -99,9 +100,11 @@ function constantTexts() {
   return [
     ...exportedTexts(storyboardPrompt, 'storyboard-prompt.js'),
     ...exportedTexts(compositionPrompt, 'prompt.js'),
+    ...exportedTexts(briefSuggestionPrompt, 'brief-suggestion-prompt.js'),
     ['buildStoryboardTurnLimitMessage', storyboardPrompt.buildStoryboardTurnLimitMessage(80)],
     ['storyboardInstructions', storyboardPrompt.storyboardInstructions({ voiceover: true })],
     ['buildCompositionTurnLimitMessage', compositionPrompt.buildCompositionTurnLimitMessage(80)],
+    ['buildBriefSuggestionPrompt', briefSuggestionPrompt.buildBriefSuggestionPrompt(BRIEF.idea, [])],
   ]
 }
 

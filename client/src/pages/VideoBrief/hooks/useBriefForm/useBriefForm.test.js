@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBriefForm } from './useBriefForm.js'
 
@@ -8,8 +8,24 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
+function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
+  return vi.fn(async url => {
+    if (url === '/api/videos/brief-suggestion') return respond({ suggestion }, suggestionStatus)
+    return respond({ video: VIDEO }, 201)
+  })
+}
+
+function createdBrief() {
+  const call = global.fetch.mock.calls.find(([url]) => url === '/api/videos')
+  return JSON.parse(call[1].body).brief
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('useBriefForm', () => {
@@ -54,11 +70,11 @@ describe('useBriefForm', () => {
   })
 
   it('posts the brief with the attachments in the contract shape', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ video: VIDEO }, 201))
+    global.fetch = serve()
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setField('idea', 'Reports'))
+    act(() => result.current.setIdea('Reports'))
     act(() => result.current.toggleRepo('acme/shop'))
     act(() => result.current.setField('path', '   '))
     await act(() =>
@@ -70,7 +86,7 @@ describe('useBriefForm', () => {
 
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body).brief).toMatchObject({
+    expect(createdBrief()).toMatchObject({
       path: null,
       attachments: [
         { name: 'spec.pdf', text: 'Rules' },
@@ -96,16 +112,123 @@ describe('useBriefForm', () => {
   })
 
   it('exposes the server error', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Invalid brief.' }, 400))
+    global.fetch = vi.fn(async url => {
+      if (url === '/api/videos/brief-suggestion') return respond({ suggestion: null })
+      return respond({ error: 'Invalid brief.' }, 400)
+    })
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setField('idea', 'Reports'))
+    act(() => result.current.setIdea('Reports'))
     act(() => result.current.toggleRepo('acme/shop'))
     await act(() => result.current.submit([]))
 
     expect(result.current.error).toBe('Invalid brief.')
     expect(result.current.submitting).toBe(false)
     expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('fills in the fields the idea implies once the typing stops', async () => {
+    vi.useFakeTimers()
+    global.fetch = serve({
+      suggestion: { fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45 }, candidates: [] },
+    })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setIdea('A 45 s vertical tour of the shop'))
+
+    expect(result.current.isFilling).toBe(true)
+
+    await act(() => vi.advanceTimersByTimeAsync(800))
+
+    expect(result.current.fields).toMatchObject({
+      idea: 'A 45 s vertical tour of the shop',
+      repos: ['acme/shop'],
+      format: '9:16',
+      durationSeconds: 45,
+      pace: 'relaxed',
+    })
+    expect(result.current.isFilling).toBe(false)
+    expect(result.current.isFilledIn).toBe(true)
+  })
+
+  it('never changes again a field the person changed by hand', async () => {
+    vi.useFakeTimers()
+    global.fetch = serve({
+      suggestion: { fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45 }, candidates: [] },
+    })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setField('format', '1:1'))
+    act(() => result.current.toggleRepo('acme/api'))
+    act(() => result.current.setIdea('A 45 s vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(800))
+
+    expect(result.current.fields).toMatchObject({ repos: ['acme/api'], format: '1:1', durationSeconds: 45 })
+  })
+
+  it('asks right away when a link is pasted', async () => {
+    global.fetch = serve({ suggestion: { fields: {}, candidates: [] } })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/7'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/7'))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ idea: 'https://example.com/acme/shop/pull/7' })
+  })
+
+  it('waits for the deduction before it creates the video', async () => {
+    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'], pace: 'fast' }, candidates: [] } })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.setIdea('A quick tour of the shop'))
+    await act(() => result.current.submit([]))
+
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion', '/api/videos'])
+    expect(createdBrief()).toMatchObject({ idea: 'A quick tour of the shop', repos: ['acme/shop'], pace: 'fast' })
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
+  })
+
+  it('asks which repo it is about instead of picking one when it hesitates', async () => {
+    global.fetch = serve({ suggestion: { fields: {}, candidates: ['acme/shop', 'acme/ui'] } })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.setIdea('The buttons'))
+    await act(() => result.current.submit([]))
+
+    expect(result.current.candidates).toEqual(['acme/shop', 'acme/ui'])
+    expect(result.current.fields.repos).toEqual([])
+    expect(result.current.errors.repos).toBe('Pick at least one repo.')
+    expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('says when no repo fits until the person picks one', async () => {
+    global.fetch = serve({ suggestion: { fields: {}, candidates: [] } })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea('https://example.com'))
+    await act(async () => result.current.setIdea('https://example.com'))
+
+    expect(result.current.isNoRepoMatch).toBe(true)
+
+    act(() => result.current.toggleRepo('acme/shop'))
+
+    expect(result.current.isNoRepoMatch).toBe(false)
+  })
+
+  it('creates the video by hand when the deduction fails', async () => {
+    global.fetch = serve({ suggestionStatus: 500 })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.setIdea('Reports'))
+    act(() => result.current.toggleRepo('acme/shop'))
+    await act(() => result.current.submit([]))
+
+    expect(createdBrief()).toMatchObject({ idea: 'Reports', repos: ['acme/shop'], format: '16:9' })
+    expect(onCreated).toHaveBeenCalledTimes(1)
   })
 })

@@ -10,7 +10,15 @@ describe('IdeaPanel', () => {
     const onIdeaChange = vi.fn()
     const user = userEvent.setup()
     render(
-      <IdeaPanel idea="" error={null} submitting={false} uploads={UPLOADS} token="tok" onIdeaChange={onIdeaChange} />
+      <IdeaPanel
+        idea=""
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={onIdeaChange}
+        onIdeaPaste={vi.fn()}
+      />
     )
 
     await user.type(screen.getByRole('textbox', { name: 'What do you want to show?' }), 'R')
@@ -29,6 +37,7 @@ describe('IdeaPanel', () => {
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
       />
     )
 
@@ -52,9 +61,32 @@ describe('IdeaPanel', () => {
         uploads={{ ...UPLOADS, isUploading: true }}
         token="tok"
         onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
       />
     )
 
     expect(screen.getByRole('button', { name: 'Create storyboard' })).toBeDisabled()
+  })
+
+  it('reports the text that is pasted into the idea box', async () => {
+    const onIdeaPaste = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <IdeaPanel
+        idea=""
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={onIdeaPaste}
+      />
+    )
+
+    await user.click(screen.getByRole('textbox', { name: 'What do you want to show?' }))
+    await user.paste('https://example.com/acme/shop/pull/7')
+
+    expect(onIdeaPaste).toHaveBeenCalledTimes(1)
+    expect(onIdeaPaste).toHaveBeenCalledWith('https://example.com/acme/shop/pull/7')
   })
 })
