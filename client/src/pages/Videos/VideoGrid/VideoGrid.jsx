@@ -1,16 +1,16 @@
 import VideoCard from './VideoCard/VideoCard.jsx'
-import { buildLibrary } from '../video-library.js'
+import { useVideoLibrary } from '../hooks/useVideoLibrary/useVideoLibrary.js'
 import './VideoGrid.css'
 
 export default function VideoGrid({ videos, query, loading, error, token, onLogout }) {
+  const { groups, hasMatches } = useVideoLibrary(videos, query)
+
   if (loading) return <p className="video-grid__status">Loading your videos…</p>
   if (error) return <p className="alert alert--error">{error}</p>
   if (videos.length === 0) {
     return <p className="video-grid__status">No videos yet. Press New video to write the first brief.</p>
   }
-
-  const groups = buildLibrary(videos, query)
-  if (groups.length === 0) return <p className="video-grid__status">{`No videos match “${query.trim()}”.`}</p>
+  if (!hasMatches) return <p className="video-grid__status">{`No videos match “${query.trim()}”.`}</p>
 
   return (
     <div className="video-grid">

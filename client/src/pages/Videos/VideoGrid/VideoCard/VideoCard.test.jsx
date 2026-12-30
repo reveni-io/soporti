@@ -6,25 +6,6 @@ import VideoCard from './VideoCard.jsx'
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const NOW = new Date('2026-12-30T12:00:00Z')
 
-function summary(overrides) {
-  return {
-    id: VIDEO_ID,
-    title: 'Launch video',
-    status: 'ready',
-    progress: null,
-    etaSeconds: null,
-    format: '16:9',
-    durationSeconds: 30,
-    repos: ['acme/shop'],
-    parentVideoId: null,
-    previewVersion: 1,
-    thumbnailVersion: null,
-    startedAt: null,
-    updatedAt: '2026-12-30T09:00:00.000Z',
-    ...overrides,
-  }
-}
-
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -40,7 +21,21 @@ afterEach(() => {
 
 describe('VideoCard', () => {
   it('links to the studio and shows the title, the status, the format and when the storyboard was edited', () => {
-    const video = summary({ status: 'storyboard', previewVersion: null, updatedAt: '2026-12-30T11:00:00.000Z' })
+    const video = {
+      id: VIDEO_ID,
+      title: 'Launch video',
+      status: 'storyboard',
+      progress: null,
+      etaSeconds: null,
+      format: '16:9',
+      durationSeconds: 30,
+      repos: ['acme/shop'],
+      parentVideoId: null,
+      previewVersion: null,
+      thumbnailVersion: null,
+      startedAt: null,
+      updatedAt: '2026-12-30T11:00:00.000Z',
+    }
 
     render(
       <MemoryRouter>
@@ -60,15 +55,21 @@ describe('VideoCard', () => {
   })
 
   it('shows the time left, the progress and the start of a video being made', () => {
-    const video = summary({
+    const video = {
+      id: VIDEO_ID,
+      title: 'Launch video',
       status: 'running',
       progress: 58,
       etaSeconds: 120,
       format: '9:16',
       durationSeconds: 20,
+      repos: ['acme/shop'],
+      parentVideoId: null,
       previewVersion: null,
+      thumbnailVersion: null,
       startedAt: '2026-12-30T11:57:00.000Z',
-    })
+      updatedAt: '2026-12-30T09:00:00.000Z',
+    }
 
     render(
       <MemoryRouter>
@@ -85,7 +86,21 @@ describe('VideoCard', () => {
   })
 
   it('shows a bar without a value while neither the time left nor the progress is known', () => {
-    const video = summary({ status: 'running', previewVersion: null, startedAt: '2026-12-30T11:59:30.000Z' })
+    const video = {
+      id: VIDEO_ID,
+      title: 'Launch video',
+      status: 'running',
+      progress: null,
+      etaSeconds: null,
+      format: '16:9',
+      durationSeconds: 30,
+      repos: ['acme/shop'],
+      parentVideoId: null,
+      previewVersion: null,
+      thumbnailVersion: null,
+      startedAt: '2026-12-30T11:59:30.000Z',
+      updatedAt: '2026-12-30T09:00:00.000Z',
+    }
 
     render(
       <MemoryRouter>
@@ -101,7 +116,21 @@ describe('VideoCard', () => {
   })
 
   it('shows the day of a ready video and the other formats of its variants', () => {
-    const video = summary({ durationSeconds: 45, updatedAt: '2026-12-22T12:00:00.000Z' })
+    const video = {
+      id: VIDEO_ID,
+      title: 'Launch video',
+      status: 'ready',
+      progress: null,
+      etaSeconds: null,
+      format: '16:9',
+      durationSeconds: 45,
+      repos: ['acme/shop'],
+      parentVideoId: null,
+      previewVersion: 1,
+      thumbnailVersion: null,
+      startedAt: null,
+      updatedAt: '2026-12-22T12:00:00.000Z',
+    }
 
     render(
       <MemoryRouter>
@@ -117,7 +146,21 @@ describe('VideoCard', () => {
   })
 
   it('shows the thumbnail of the newest version that has one', async () => {
-    const video = summary({ thumbnailVersion: 2 })
+    const video = {
+      id: VIDEO_ID,
+      title: 'Launch video',
+      status: 'ready',
+      progress: null,
+      etaSeconds: null,
+      format: '16:9',
+      durationSeconds: 30,
+      repos: ['acme/shop'],
+      parentVideoId: null,
+      previewVersion: 1,
+      thumbnailVersion: 2,
+      startedAt: null,
+      updatedAt: '2026-12-30T09:00:00.000Z',
+    }
 
     const { container } = render(
       <MemoryRouter>

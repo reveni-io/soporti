@@ -62,9 +62,9 @@ describe('buildLibrary', () => {
   })
 
   it('finds a video by its title without minding case or accents', () => {
-    const videos = [video({ id: 'a', title: 'Pagos en un clic' }), video({ id: 'b', title: 'Monthly report' })]
+    const videos = [video({ id: 'a', title: 'Café menu' }), video({ id: 'b', title: 'Monthly report' })]
 
-    expect(titlesOf(buildLibrary(videos, '  CLÍC '))).toEqual([['Ready to watch', ['Pagos en un clic']]])
+    expect(titlesOf(buildLibrary(videos, '  CAFE '))).toEqual([['Ready to watch', ['Café menu']]])
   })
 
   it('finds a video by one of its repos and hides the groups left empty', () => {

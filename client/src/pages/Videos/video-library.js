@@ -42,6 +42,7 @@ function collectVariantFormats(videos) {
 
   for (const video of videos) {
     const original = findOriginal(video, videosById)
+
     if (original === video || !isWatchable(video) || video.format === original.format) continue
 
     formats.set(original.id, new Set([...(formats.get(original.id) ?? []), video.format]))
@@ -62,11 +63,12 @@ export function buildLibrary(videos, query) {
   const matches = needle ? videos.filter(video => matchesSearch(video, needle)) : videos
 
   return Object.values(VIDEO_GROUPS)
-    .map(group => ({
-      ...group,
-      items: matches
+    .map(group => {
+      const items = matches
         .filter(video => videoGroup(video) === group)
-        .map(video => ({ video, alsoFormats: orderFormats(variantFormats.get(video.id)) })),
-    }))
+        .map(video => ({ video, alsoFormats: orderFormats(variantFormats.get(video.id)) }))
+
+      return { ...group, items }
+    })
     .filter(group => group.items.length > 0)
 }
