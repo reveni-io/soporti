@@ -53,13 +53,11 @@ function parseSceneId(value) {
 
 function parseOnScreenText(value) {
   if (typeof value !== 'string') return { error: 'The text on screen of every scene must be text.' }
-
-  const text = value.trim()
-  if (text.length > MAX_ON_SCREEN_TEXT_LENGTH) {
+  if (value.length > MAX_ON_SCREEN_TEXT_LENGTH) {
     return { error: `The text on screen of a scene is too long (max ${MAX_ON_SCREEN_TEXT_LENGTH} characters).` }
   }
 
-  return { value: text }
+  return { value }
 }
 
 function parseSceneSteps(value) {

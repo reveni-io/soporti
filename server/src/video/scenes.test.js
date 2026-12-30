@@ -77,12 +77,12 @@ describe('withSceneIds', () => {
 })
 
 describe('parseStoryboardEdit', () => {
-  it('takes the ordered scenes with their trimmed text and their length in tenths of a second', () => {
-    const result = parseStoryboardEdit({ scenes: [edit('cart', '  One click ', 19.3), edit('hook', '', 9.66)] })
+  it('takes the ordered scenes with their text as typed and their length in tenths of a second', () => {
+    const result = parseStoryboardEdit({ scenes: [edit('cart', 'One click ', 19.3), edit('hook', '', 9.66)] })
 
     expect(result).toEqual({
       value: [
-        { id: 'cart', onScreenText: 'One click', steps: 193 },
+        { id: 'cart', onScreenText: 'One click ', steps: 193 },
         { id: 'hook', onScreenText: '', steps: 97 },
       ],
     })
