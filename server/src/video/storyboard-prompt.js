@@ -23,9 +23,15 @@ You have read-only tools over the repositories of the brief. Use them before you
 
 Compose for the brief's format: 16:9 leaves room for a UI next to a headline, 1:1 and 9:16 need one focal element at a time and larger text. Write for the audience: customers care about what they get and how little effort it takes, sales about outcomes they can pitch, developers about how it works, and internal viewers about what changed and why.
 
+## Logos and images
+
+The video agent only shows a logo or an image from a file in the repositories of the brief or attached to it. It never draws one, neither the company's own logo nor another company's (a payment provider, a social network, any other brand): without a file, it writes the name as text. So find the file of every logo and image the storyboard shows (the brand mark of the intro and the outro, the logos of other companies on screen, photos), plan the scenes with the name as text where there is none, and list in \`missingImages\` the ones that are neither in the repositories nor among the attached images: one entry each, in the user's language, with the brand's name for a logo (e.g. "Acme Pay") or a few words for any other image. Leave it empty when nothing is missing.
+
 ## Your reply
 
 \`reply\` is a short message to the user, in the language they write in (the brief's language when there is no conversation yet). For a first draft, sum up the storyboard in two or three sentences. For a revision, say what you changed and what you kept. Never repeat the storyboard scene by scene: the user sees it next to your reply.
+
+When \`missingImages\` has entries, the reply names each one as listed and says the video will show it as text unless the user creates a new video with the file attached. Images can only be attached when a video is created, so never offer to take them in this conversation. When nothing is missing, say nothing about it.
 
 When the user asks for changes, change what they ask for and keep the rest of the current storyboard as it is.`
 
@@ -68,14 +74,18 @@ export function renderDocuments(attachments) {
   return `## Attached documents\n\n${rendered.join('\n\n')}`
 }
 
-export function renderImages(attachments, availableImageIds) {
+function describeImage(image, { availableImageIds, shouldListIds }) {
+  if (!availableImageIds.has(image.imageId)) return `- ${image.name} (no longer available)`
+  if (!shouldListIds) return `- ${image.name} (attached below)`
+
+  return `- ${image.name} (attached below, imageId \`${image.imageId}\`)`
+}
+
+export function renderImages(attachments, availableImageIds, { shouldListIds = false } = {}) {
   const images = attachments.filter(attachment => attachment.imageId)
   if (images.length === 0) return null
 
-  const lines = images.map(image => {
-    const note = availableImageIds.has(image.imageId) ? 'attached below' : 'no longer available'
-    return `- ${image.name} (${note})`
-  })
+  const lines = images.map(image => describeImage(image, { availableImageIds, shouldListIds }))
   return `## Attached images\n\n${lines.join('\n')}`
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
+import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const GONE_ID = '22222222-2222-4222-8222-222222222222'
@@ -22,6 +22,19 @@ function video(overrides = {}) {
     ...overrides,
   }
 }
+
+describe('STORYBOARD_INSTRUCTIONS', () => {
+  it('asks for the logos and images that have no file, and to tell the user in the reply', () => {
+    expect(STORYBOARD_INSTRUCTIONS).toContain('## Logos and images')
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      'list in `missingImages` the ones that are neither in the repositories nor among the attached images'
+    )
+    expect(STORYBOARD_INSTRUCTIONS).toContain('Leave it empty when nothing is missing.')
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      'unless the user creates a new video with the file attached. Images can only be attached when a video is created, so never offer to take them in this conversation.'
+    )
+  })
+})
 
 describe('buildStoryboardPrompt', () => {
   it('describes the brief and asks for a first draft', () => {
@@ -52,6 +65,7 @@ describe('buildStoryboardPrompt', () => {
     expect(prompt).toContain('### spec.pdf\n\nSharing flow spec')
     expect(prompt).toContain('- screen.png (attached below)')
     expect(prompt).toContain('- old.png (no longer available)')
+    expect(prompt).not.toContain(IMAGE_ID)
   })
 
   it('includes the current storyboard and the conversation, and asks to revise on a new message', () => {
