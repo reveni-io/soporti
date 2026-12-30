@@ -30,6 +30,7 @@ vi.mock('./render.js', () => ({ renderVideo: vi.fn() }))
 vi.mock('./contact-sheet.js', () => ({ captureFrame: vi.fn() }))
 vi.mock('./thumbnail.js', () => ({ encodeThumbnail: vi.fn() }))
 vi.mock('./agent.js', () => ({ composeVideo: vi.fn() }))
+vi.mock('./keep-ui-pieces.js', () => ({ keepUiPieces: vi.fn() }))
 vi.mock('./notify.js', () => ({ notifyExportOutcome: vi.fn(), notifyVersionOutcome: vi.fn() }))
 vi.mock('./progress.js', async importOriginal => {
   const actual = await importOriginal()
@@ -46,6 +47,7 @@ const { renderVideo } = await import('./render.js')
 const { captureFrame } = await import('./contact-sheet.js')
 const { encodeThumbnail } = await import('./thumbnail.js')
 const { composeVideo } = await import('./agent.js')
+const { keepUiPieces } = await import('./keep-ui-pieces.js')
 const { notifyExportOutcome, notifyVersionOutcome } = await import('./notify.js')
 const { createProgressReporter } = await import('./progress.js')
 const { VideoProjectError } = await import('./project-error.js')
@@ -145,6 +147,7 @@ beforeEach(() => {
   readFile.mockResolvedValue(MP4)
   rm.mockResolvedValue(undefined)
   composeVideo.mockResolvedValue({ summary: 'A tour of one-click sharing.', durationMs: 62_000 })
+  keepUiPieces.mockResolvedValue(undefined)
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -250,6 +253,57 @@ describe('video runner', () => {
       save: versions.saveVersionProgress,
       onCancelRequested: expect.any(Function),
     })
+  })
+
+  it('keeps the UI pieces of a version once it is ready, before telling the owner', async () => {
+    queueVersions(job())
+
+    await startVideoRunner()
+    await settle()
+    await vi.waitFor(() => expect(notifyVersionOutcome).toHaveBeenCalledTimes(1))
+
+    expect(keepUiPieces).toHaveBeenCalledTimes(1)
+    expect(keepUiPieces).toHaveBeenCalledWith(expect.objectContaining({ id: 41, videoId: 'video-1' }))
+    expect(keepUiPieces.mock.invocationCallOrder[0]).toBeGreaterThan(
+      versions.markPreviewReady.mock.invocationCallOrder[0]
+    )
+    expect(keepUiPieces.mock.invocationCallOrder[0]).toBeLessThan(notifyVersionOutcome.mock.invocationCallOrder[0])
+  })
+
+  it('keeps no UI pieces of a version that could not be made ready, nor of an export', async () => {
+    versions.markPreviewReady.mockResolvedValue(false)
+    queueVersions(job())
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await settle(2)
+    await vi.waitFor(() => expect(notifyExportOutcome).toHaveBeenCalledTimes(1))
+
+    expect(keepUiPieces).not.toHaveBeenCalled()
+  })
+
+  it('still makes the version ready and tells the owner when its UI pieces cannot be kept, and logs why', async () => {
+    const failure = new Error('db down')
+    keepUiPieces.mockRejectedValue(failure)
+    queueVersions(job())
+
+    await startVideoRunner()
+    await settle()
+    await vi.waitFor(() => expect(notifyVersionOutcome).toHaveBeenCalledTimes(1))
+
+    expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
+    expect(versions.markPreviewReady).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 41 }),
+      expect.objectContaining({ thumbnail: JPEG })
+    )
+    expect(versions.failVersion).not.toHaveBeenCalled()
+    expect(notifyVersionOutcome).toHaveBeenCalledWith({
+      job: expect.objectContaining({ id: 41 }),
+      status: 'ready',
+      durationMs: 62_000,
+    })
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith('[videos] Failed to keep the UI pieces of a video version:', 41, failure)
   })
 
   it('exports the MP4 of a queued export and stores it, with a short notice to the owner', async () => {

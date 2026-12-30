@@ -377,10 +377,12 @@ describe('asset tools', () => {
     })
 
     expect(readBinaryFile).toHaveBeenCalledWith('acme/web', 'public/fonts/Inter-600.woff2', { maxBytes: 2 * MB })
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {
       name: 'inter-600.woff2',
       mimeType: 'font/woff2',
       data: font,
+      source: { repo: 'acme/web', path: 'public/fonts/Inter-600.woff2' },
     })
     expect(result).toEqual({
       name: 'inter-600.woff2',
@@ -390,6 +392,14 @@ describe('asset tools', () => {
       js: "R.asset('inter-600.woff2')",
     })
     expect(ctx.state.lastCheck).toBeNull()
+  })
+
+  it('keeps the repository file an asset was copied from, without a leading slash', async () => {
+    readBinaryFile.mockResolvedValue(Buffer.from('<svg/>'))
+
+    await invokeJson('copy_repo_asset', { repo: 'acme/web', path: '/public/logo.svg', name: 'logo.svg' })
+
+    expect(files.saveVideoAsset.mock.calls[0][1].source).toEqual({ repo: 'acme/web', path: 'public/logo.svg' })
   })
 
   it('refuses a repo outside the brief without reading it', async () => {
@@ -436,10 +446,12 @@ describe('asset tools', () => {
     const result = await invokeJson('use_attachment_image', { imageId: IMAGE_ID, name: 'screenshot.png' })
 
     expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID], 7)
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {
       name: 'screenshot.png',
       mimeType: 'image/png',
       data: PNG,
+      source: null,
     })
     expect(result.css).toBe('url("assets/screenshot.png")')
   })

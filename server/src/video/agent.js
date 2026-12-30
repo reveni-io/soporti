@@ -11,7 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
-import { describeSources, describeUnreadSources, resolvePendingSources, sourceKey } from './sources.js'
+import { describeSources, describeUnreadSources, mapReadSources, resolvePendingSources, sourceKey } from './sources.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, MS_PER_SECOND, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
@@ -163,8 +163,12 @@ export async function composeVideo(job, { signal, reporter }) {
   const context = await loadPromptContext(job)
   const { pending, missing, read } = context.sources
   const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
-  const readSources = new Map(read.map(source => [sourceKey(source), source.sha ?? null]))
-  const ctx = { job, reporter, signal, state: { lastCheck: null, revision: 0, pendingSources, readSources } }
+  const ctx = {
+    job,
+    reporter,
+    signal,
+    state: { lastCheck: null, revision: 0, pendingSources, readSources: mapReadSources(read) },
+  }
   const { agent, finalAnswerModelSettings, effort } = await buildComposer(ctx)
   const input = buildInput(job, context)
 

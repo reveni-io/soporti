@@ -1,0 +1,103 @@
+import { describe, it, expect } from 'vitest'
+import { buildPrivateText, holdsPrivateText } from './private-text.js'
+
+function video({ idea = 'A short tour', attachments = [], storyboard = { scenes: [] }, title = 'Tour' } = {}) {
+  return { title, brief: { idea, attachments }, storyboard }
+}
+
+function privateTextOf(options = {}) {
+  const { requests = [], data = null, ...rest } = options
+
+  return buildPrivateText({ video: video(rest), requests, data })
+}
+
+describe('buildPrivateText', () => {
+  it('takes every run of three words of the prose, lowercased and without punctuation', () => {
+    const text = privateTextOf({ idea: 'Show how an agent, quickly, issues refunds.' })
+
+    expect([...text]).toEqual([
+      'show how an',
+      'how an agent',
+      'an agent quickly',
+      'agent quickly issues',
+      'quickly issues refunds',
+    ])
+  })
+
+  it('takes a text of two words whole and leaves out a single word', () => {
+    expect([...privateTextOf({ idea: 'Refunds', title: 'Checkout demo' })]).toEqual(['checkout demo'])
+  })
+
+  it('also takes every pair of capitalized words of the prose, which names usually are', () => {
+    const text = privateTextOf({ idea: 'Our partner Northwind Traders asked for it', title: 'Demo' })
+
+    expect(text.has('northwind traders')).toBe(true)
+    expect(text.has('our partner')).toBe(false)
+  })
+
+  it('reads the title, the idea, the attached documents, the storyboard and the change requests', () => {
+    const text = privateTextOf({
+      title: 'Tour of refunds',
+      idea: 'Refund in one click',
+      attachments: [
+        { name: 'notes.pdf', text: 'Quarterly goals for support' },
+        { name: 'shot.png', imageId: 'x' },
+      ],
+      storyboard: { scenes: [{ title: 'Opening scene here', caption: ['Two clicks only'] }] },
+      requests: ['Make it faster please'],
+    })
+
+    for (const phrase of [
+      'tour of refunds',
+      'refund in one',
+      'quarterly goals for',
+      'opening scene here',
+      'two clicks only',
+      'make it faster',
+    ]) {
+      expect(text.has(phrase)).toBe(true)
+    }
+  })
+
+  it('leaves out the source files the storyboard names', () => {
+    const storyboard = { scenes: [{ title: 'Hi', sources: [{ repo: 'acme/shop', path: 'src/order/page/view' }] }] }
+
+    expect([...privateTextOf({ storyboard })].some(phrase => phrase.includes('order'))).toBe(false)
+  })
+
+  it('takes the string literals of the data, a distinctive single word included', () => {
+    const data = `R.DATA = { name: "Lucía", full: 'Lucía Gómez', line: \`Refunds in two clicks\`, short: 'ok', hex: '#ff5a00', n: '42' }`
+
+    const text = privateTextOf({ data })
+
+    expect(text.has('lucía')).toBe(true)
+    expect(text.has('lucía gómez')).toBe(true)
+    expect(text.has('refunds in two')).toBe(true)
+    expect(text.has('in two clicks')).toBe(true)
+    expect(text.has('ok')).toBe(false)
+    expect(text.has('ff5a00')).toBe(false)
+    expect(text.has('42')).toBe(false)
+  })
+})
+
+describe('holdsPrivateText', () => {
+  const text = privateTextOf({
+    idea: 'Issue a refund',
+    data: `R.DATA = { customer: 'Lucía Gómez', status: 'Pending' }`,
+  })
+
+  it('finds a private phrase whatever the case and the punctuation around it', () => {
+    expect(holdsPrivateText("R.setText(node,'ISSUE A REFUND')", text)).toBe(true)
+    expect(holdsPrivateText('label:"lucía\ngómez"', text)).toBe(true)
+    expect(holdsPrivateText("if (row.status === 'pending') return", text)).toBe(true)
+  })
+
+  it('does not take identifiers glued with dashes or underscores for words', () => {
+    expect(holdsPrivateText('.btn--issue-a-refund { color: var(--status_pending) }', text)).toBe(false)
+  })
+
+  it('finds nothing in text that shares no phrase with the private text', () => {
+    expect(holdsPrivateText('R.el("button", "btn", parent)', text)).toBe(false)
+    expect(holdsPrivateText('', text)).toBe(false)
+  })
+})

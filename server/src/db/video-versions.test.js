@@ -40,6 +40,10 @@ function makeChain(op, target) {
 }
 
 const handle = {
+  execute: query => {
+    calls.push({ op: 'execute', query })
+    return Promise.resolve(queue.shift() ?? { rows: [] })
+  },
   select: fields => {
     const chain = makeChain('select')
     calls.at(-1).fields = fields
@@ -244,7 +248,13 @@ describe('createVariant', () => {
   })
 
   it('creates a sibling in production with the assets, the files and the read sources of the newest preview', async () => {
-    const asset = { name: 'logo.svg', mimeType: 'image/svg+xml', data: Buffer.from('<svg/>'), sha256: 'abc' }
+    const asset = {
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      data: Buffer.from('<svg/>'),
+      sha256: 'abc',
+      source: { repo: 'acme/shop', path: 'public/logo.svg' },
+    }
     const readSources = [{ repo: 'acme/shop', path: 'views/refunds' }]
     queue = [
       [{ id: VIDEO_ID, userId: 7, title: 'Refunds', brief: { idea: 'x' }, storyboard: { scenes: [] } }],
@@ -349,6 +359,21 @@ describe('read sources', () => {
       params: [JSON.stringify([source])],
     })
     expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
+  })
+})
+
+describe('listVideoRequests', () => {
+  it('lists the change requests of every version of the video and of the videos it was made from', async () => {
+    queue = [{ rows: [{ request: 'Make it orange.' }, { request: 'For another shop.' }] }]
+
+    expect(await db.listVideoRequests(VIDEO_ID)).toEqual(['Make it orange.', 'For another shop.'])
+
+    const { sql, params } = dialect.sqlToQuery(calls[0].query)
+    expect(params).toEqual([VIDEO_ID])
+    expect(sql).toContain('with recursive lineage(id) as')
+    expect(sql).toContain('select "videos"."parent_video_id" from "videos"')
+    expect(sql).toContain('"video_versions"."video_id" in (select id from lineage)')
+    expect(sql).toContain('"video_versions"."request" is not null')
   })
 })
 

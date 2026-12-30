@@ -228,6 +228,7 @@ async function copyAssets(tx, { fromVideoId, toVideoId }) {
       mimeType: videoAssets.mimeType,
       data: videoAssets.data,
       sha256: videoAssets.sha256,
+      source: videoAssets.source,
     })
     .from(videoAssets)
     .where(eq(videoAssets.videoId, fromVideoId))
@@ -574,6 +575,23 @@ export async function getQueuePosition(versionId) {
     )
 
   return Math.max(position, 1)
+}
+
+export async function listVideoRequests(videoId) {
+  const { rows } = await getDb().execute(sql`
+    with recursive lineage(id) as (
+      select ${videoId}::uuid
+      union
+      select ${videos.parentVideoId} from ${videos}
+      join lineage on ${videos.id} = lineage.id
+      where ${videos.parentVideoId} is not null
+    )
+    select ${videoVersions.request} as "request"
+    from ${videoVersions}
+    where ${videoVersions.videoId} in (select id from lineage) and ${videoVersions.request} is not null
+  `)
+
+  return rows.map(row => row.request)
 }
 
 export async function getVersionSummary(videoId, version) {
