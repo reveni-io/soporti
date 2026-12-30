@@ -138,7 +138,7 @@ function RunBody({
         })}
         {notReached && <p className="flow-runs__muted">{notReached}</p>}
       </section>
-      {step && <StepDetail step={step} blocks={blocks} describeSources={describeSources} />}
+      <StepDetail step={step} blocks={blocks} describeSources={describeSources} />
     </div>
   )
 }
@@ -154,6 +154,8 @@ function StepButton({ title, told, time, isPicked, onPick }) {
 }
 
 function StepDetail({ step, blocks, describeSources }) {
+  if (!step) return <div className="flow-runs__values flow-runs__values--empty" />
+
   const block = blocks.find(other => other.id === step.blockId)
   const isAgent = block?.type === 'agent'
 

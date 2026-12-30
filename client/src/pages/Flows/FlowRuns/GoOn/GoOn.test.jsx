@@ -18,7 +18,7 @@ describe('GoOn', () => {
     render(<GoOn flowId={3} graph={GRAPH} run={FAILED} token="tok" onLogout={vi.fn()} onStarted={onStarted} />)
 
     expect(screen.getByRole('group', { name: 'It failed here' })).toHaveTextContent(
-      '“Slack message” failed. Slack said not_in_channel.'
+      '“Slack message” failed. Fix it and go on from there: the blocks before it don’t run again.'
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))

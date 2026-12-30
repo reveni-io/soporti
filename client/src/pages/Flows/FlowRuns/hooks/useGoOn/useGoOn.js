@@ -35,5 +35,5 @@ export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStal
     }
   }
 
-  return { failed, block, isStarting, error, goOn }
+  return { block, isStarting, error, goOn }
 }

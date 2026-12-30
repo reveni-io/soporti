@@ -16,7 +16,6 @@ describe('useGoOn', () => {
     })
 
     expect(result.current.block).toEqual(GRAPH.blocks[0])
-    expect(result.current.failed).toEqual(FAILED.steps[0])
 
     rerender({ run: { ...FAILED, status: 'done' } })
 
@@ -28,7 +27,7 @@ describe('useGoOn', () => {
 
     rerender({ run: { ...FAILED, steps: [...FAILED.steps, { blockId: 'b', port: 'out', values: {} }] } })
 
-    expect(result.current.failed).toEqual(FAILED.steps[0])
+    expect(result.current.block).toEqual(GRAPH.blocks[0])
   })
 
   it('reloads the runs when another tab already went on from that run', async () => {

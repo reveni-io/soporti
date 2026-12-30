@@ -13,6 +13,7 @@ import {
 } from '../../constants.js'
 import { formatWhen, startTypeOf } from './block-catalog.js'
 
+const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 const LOOKS_FOR = {
   zendesk_tickets: 'On, looks for new tickets every 5 minutes',
   gmail_emails: 'On, looks for new emails every 5 minutes',
@@ -53,7 +54,10 @@ export function runStatus(run) {
 }
 
 function showValue(value) {
-  return typeof value === 'string' ? value : JSON.stringify(value)
+  if (typeof value !== 'string') return JSON.stringify(value)
+  if (ISO_TIME_RE.test(value)) return formatWhen(value)
+
+  return value
 }
 
 export function formatValues(values) {

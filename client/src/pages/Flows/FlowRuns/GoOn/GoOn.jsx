@@ -2,7 +2,7 @@ import { useGoOn } from '../hooks/useGoOn/useGoOn.js'
 import './GoOn.css'
 
 export default function GoOn({ flowId, run, graph, token, onLogout, onStarted, onStale }) {
-  const { failed, block, isStarting, error, goOn } = useGoOn({
+  const { block, isStarting, error, goOn } = useGoOn({
     flowId,
     run,
     graph,
@@ -18,7 +18,7 @@ export default function GoOn({ flowId, run, graph, token, onLogout, onStarted, o
   return (
     <div className="go-on" role="group" aria-label="It failed here">
       <p className="go-on__text">
-        <b>“{block.title}” failed.</b> {failed.error} Fix it and go on from there: the blocks before it don’t run again.
+        <b>“{block.title}” failed.</b> Fix it and go on from there: the blocks before it don’t run again.
       </p>
       <button type="button" className="btn btn--secondary btn--sm" disabled={isStarting} onClick={goOn}>
         Go on from this block

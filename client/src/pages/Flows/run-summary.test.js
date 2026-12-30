@@ -38,6 +38,13 @@ describe('formatValues', () => {
     expect(formatValues({})).toBe('Nothing')
     expect(formatValues(undefined)).toBe('Nothing')
   })
+
+  it('writes a time the way the rest of the page does, not as it is stored', () => {
+    const at = '2026-12-30T10:19:38.000Z'
+
+    expect(formatValues({ at, since: '' })).toBe(`at: ${formatWhen(at)}\nsince: `)
+    expect(formatValues({ at })).not.toContain('T10:19')
+  })
 })
 
 describe('describeStep', () => {

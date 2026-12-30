@@ -153,4 +153,8 @@
     border: none;
     border-bottom: 1px solid var(--border-default);
   }
+
+  .flow-runs__values--empty {
+    display: none;
+  }
 }

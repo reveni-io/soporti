@@ -320,6 +320,24 @@ describe('FlowRuns', () => {
     expect(await screen.findByText(NO_RUNS)).toBeInTheDocument()
   })
 
+  it('keeps the place of what a block gave before any block finished, so the diagram does not shrink when one does', async () => {
+    const started = { ...DONE, status: 'running', steps: [] }
+    mockApi({
+      'GET /api/flows/3': respond({ flow: FLOW }),
+      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [started] }),
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('No block has finished yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'What the block got and gave' })).toBeNull()
+    expect(container.querySelector('.flow-runs__values')).toBeInTheDocument()
+  })
+
   it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
