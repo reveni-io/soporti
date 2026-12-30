@@ -5,10 +5,8 @@ import request from 'supertest'
 const transcribeSpeech = vi.fn()
 const synthesizeSpeech = vi.fn()
 const prepareSpeech = vi.fn()
-vi.mock('../voice/client.js', () => ({ transcribeSpeech, synthesizeSpeech, prepareSpeech }))
-
 const isVoiceAvailable = vi.fn()
-vi.mock('../voice/settings.js', () => ({ isVoiceAvailable }))
+vi.mock('../voice/client.js', () => ({ transcribeSpeech, synthesizeSpeech, prepareSpeech, isVoiceAvailable }))
 
 const getVoiceAvatar = vi.fn()
 const getVoiceAvatarInfo = vi.fn()

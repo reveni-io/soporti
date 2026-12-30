@@ -4,15 +4,17 @@ const getOpenAIApiKey = vi.fn()
 vi.mock('../llm/settings.js', () => ({ getOpenAIApiKey }))
 
 const getVoice = vi.fn()
-vi.mock('./settings.js', () => ({ getVoice }))
+const isVoiceEnabled = vi.fn()
+vi.mock('./settings.js', () => ({ getVoice, isVoiceEnabled }))
 
 const readAloud = vi.fn()
 const warmUpSpeech = vi.fn()
+const isReadAloudSupported = vi.fn()
 vi.mock('./realtime-speech.js', () => ({
   readAloud,
   warmUpSpeech,
+  isReadAloudSupported,
   SPEECH_MODEL: 'gpt-realtime-2.1-mini',
-  SPEECH_SAMPLE_RATE: 24_000,
 }))
 
 const traced = []
@@ -23,7 +25,8 @@ const traceVoiceCall = vi.fn(async (span, call) => {
 })
 vi.mock('./tracing.js', () => ({ traceVoiceCall }))
 
-const { prepareSpeech, synthesizeSpeech, transcribeSpeech } = await import('./client.js')
+const { getVoiceReadiness, isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } =
+  await import('./client.js')
 
 const fetchMock = vi.fn()
 
@@ -33,6 +36,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   getOpenAIApiKey.mockResolvedValue('sk-test')
   getVoice.mockResolvedValue('cedar')
+  isVoiceEnabled.mockResolvedValue(true)
+  isReadAloudSupported.mockReturnValue(true)
 })
 
 afterEach(() => {
@@ -144,8 +149,21 @@ describe('synthesizeSpeech', () => {
   it('asks for an OpenAI key in /admin when none is configured', async () => {
     getOpenAIApiKey.mockResolvedValue(null)
 
-    await expect(synthesizeSpeech('Hi', { onAudio: vi.fn() })).rejects.toThrow('configure it in /admin')
+    await expect(synthesizeSpeech('Hi', { onAudio: vi.fn() })).rejects.toThrow('configure it in /admin → LLM')
     expect(readAloud).not.toHaveBeenCalled()
+  })
+
+  it('records the reading with no usage when the provider reports none', async () => {
+    readAloud.mockResolvedValue(null)
+
+    await synthesizeSpeech('Hi', { onAudio: vi.fn(), userId: 7 })
+
+    expect(traced).toEqual([
+      {
+        span: { name: 'Voice speech', model: 'gpt-realtime-2.1-mini', userId: 7, input: 'Hi' },
+        outcome: { result: undefined, output: '0.0 s of speech', usage: null },
+      },
+    ])
   })
 })
 
@@ -163,5 +181,50 @@ describe('prepareSpeech', () => {
     await prepareSpeech()
 
     expect(warmUpSpeech).not.toHaveBeenCalled()
+  })
+})
+
+describe('getVoiceReadiness', () => {
+  it('reports that it can listen and speak with an OpenAI key on a server that can read aloud', async () => {
+    expect(await getVoiceReadiness()).toEqual({
+      listeningConfigured: true,
+      speechConfigured: true,
+      speechSupported: true,
+    })
+  })
+
+  it('reports what is missing without an OpenAI key on a server that cannot read aloud', async () => {
+    getOpenAIApiKey.mockResolvedValue(null)
+    isReadAloudSupported.mockReturnValue(false)
+
+    expect(await getVoiceReadiness()).toEqual({
+      listeningConfigured: false,
+      speechConfigured: false,
+      speechSupported: false,
+    })
+  })
+})
+
+describe('isVoiceAvailable', () => {
+  it('is available when it is on, there is an OpenAI key and the server can read aloud', async () => {
+    expect(await isVoiceAvailable()).toBe(true)
+  })
+
+  it('is unavailable while an admin has not turned it on', async () => {
+    isVoiceEnabled.mockResolvedValue(false)
+
+    expect(await isVoiceAvailable()).toBe(false)
+  })
+
+  it('is unavailable without an OpenAI key', async () => {
+    getOpenAIApiKey.mockResolvedValue(null)
+
+    expect(await isVoiceAvailable()).toBe(false)
+  })
+
+  it('is unavailable when the server cannot read answers aloud', async () => {
+    isReadAloudSupported.mockReturnValue(false)
+
+    expect(await isVoiceAvailable()).toBe(false)
   })
 })

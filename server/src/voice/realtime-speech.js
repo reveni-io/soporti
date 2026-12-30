@@ -1,6 +1,7 @@
+import { SPEECH_SAMPLE_RATE } from '../constants.js'
+
 const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
 export const SPEECH_MODEL = 'gpt-realtime-2.1-mini'
-export const SPEECH_SAMPLE_RATE = 24_000
 const SPEECH_TIMEOUT_MS = 30_000
 const COMPLETED_STATUS = 'completed'
 const AUDIO_EVENT = 'response.output_audio.delta'

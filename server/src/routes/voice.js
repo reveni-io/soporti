@@ -1,9 +1,7 @@
 import { Router, raw } from 'express'
-import { prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
-import { isVoiceAvailable } from '../voice/settings.js'
-import { SPEECH_SAMPLE_RATE } from '../voice/realtime-speech.js'
+import { isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
 import { getVoiceAvatar, getVoiceAvatarInfo } from '../db/voice-avatars.js'
-import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES } from '../constants.js'
+import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const router = Router()
 

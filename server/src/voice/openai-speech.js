@@ -1,0 +1,29 @@
+import { getOpenAIApiKey } from '../llm/settings.js'
+import { isReadAloudSupported, readAloud, SPEECH_MODEL, warmUpSpeech } from './realtime-speech.js'
+import { speechUsage } from './usage.js'
+
+export const id = 'openai'
+export const label = 'OpenAI'
+export const model = SPEECH_MODEL
+
+const NOT_CONFIGURED_MESSAGE = 'Reading answers aloud with OpenAI needs its API key: configure it in /admin → LLM.'
+
+export async function speechReadiness() {
+  return { configured: Boolean(await getOpenAIApiKey()), supported: isReadAloudSupported() }
+}
+
+export async function speak({ text, voice, signal, onAudio }) {
+  const apiKey = await getOpenAIApiKey()
+  if (!apiKey) throw new Error(NOT_CONFIGURED_MESSAGE)
+
+  const usage = await readAloud({ apiKey, text, voice, signal, onAudio })
+
+  return speechUsage(usage)
+}
+
+export async function prepare(voice) {
+  const apiKey = await getOpenAIApiKey()
+  if (!apiKey) return
+
+  warmUpSpeech({ apiKey, voice })
+}

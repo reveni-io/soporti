@@ -1,8 +1,9 @@
 import { getOpenAIApiKey } from '../llm/settings.js'
-import { readAloud, SPEECH_MODEL, SPEECH_SAMPLE_RATE, warmUpSpeech } from './realtime-speech.js'
-import { getVoice } from './settings.js'
+import { SPEECH_SAMPLE_RATE } from '../constants.js'
+import { getSpeechProvider } from './registry.js'
+import { getVoice, isVoiceEnabled } from './settings.js'
 import { traceVoiceCall } from './tracing.js'
-import { speechUsage, transcriptionUsage } from './usage.js'
+import { transcriptionUsage } from './usage.js'
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TRANSCRIPTION_MODEL = 'gpt-transcribe'
@@ -69,7 +70,8 @@ export async function transcribeSpeech({ audio, mimeType, extension, userId }) {
 }
 
 export async function synthesizeSpeech(text, { signal, onAudio, userId }) {
-  const [apiKey, voice] = await Promise.all([requireApiKey(), getVoice()])
+  const provider = getSpeechProvider()
+  const voice = await getVoice()
   let bytes = 0
 
   function forward(chunk) {
@@ -77,16 +79,29 @@ export async function synthesizeSpeech(text, { signal, onAudio, userId }) {
     onAudio(chunk)
   }
 
-  return traceVoiceCall({ name: SPEECH_SPAN, model: SPEECH_MODEL, userId, input: text }, async () => {
-    const usage = await readAloud({ apiKey, text, voice, signal, onAudio: forward })
+  return traceVoiceCall({ name: SPEECH_SPAN, model: provider.model, userId, input: text }, async () => {
+    const usage = await provider.speak({ text, voice, signal, onAudio: forward })
 
-    return { result: undefined, output: describeSpeech(bytes), usage: speechUsage(usage) }
+    return { result: undefined, output: describeSpeech(bytes), usage }
   })
 }
 
 export async function prepareSpeech() {
-  const [apiKey, voice] = await Promise.all([getOpenAIApiKey(), getVoice()])
-  if (!apiKey) return
+  await getSpeechProvider().prepare(await getVoice())
+}
 
-  warmUpSpeech({ apiKey, voice })
+export async function getVoiceReadiness() {
+  const [openAIApiKey, speech] = await Promise.all([getOpenAIApiKey(), getSpeechProvider().speechReadiness()])
+
+  return {
+    listeningConfigured: Boolean(openAIApiKey),
+    speechConfigured: speech.configured,
+    speechSupported: speech.supported,
+  }
+}
+
+export async function isVoiceAvailable() {
+  const [enabled, readiness] = await Promise.all([isVoiceEnabled(), getVoiceReadiness()])
+
+  return enabled && readiness.listeningConfigured && readiness.speechConfigured && readiness.speechSupported
 }

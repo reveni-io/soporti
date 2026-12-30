@@ -4,16 +4,8 @@ const getConfigValue = vi.fn()
 const setConfigValue = vi.fn()
 vi.mock('../db/app-config.js', () => ({ getConfigValue, setConfigValue }))
 
-const getOpenAIApiKey = vi.fn()
-vi.mock('../llm/settings.js', () => ({ getOpenAIApiKey }))
-
-const isReadAloudSupported = vi.fn()
-vi.mock('./realtime-speech.js', () => ({ isReadAloudSupported }))
-
 const {
   getVoice,
-  hasSpeechCredentials,
-  isVoiceAvailable,
   isVoiceEnabled,
   parseVoice,
   parseVoiceEnabled,
@@ -95,31 +87,5 @@ describe('voice mode switch', () => {
 
     expect(setConfigValue).toHaveBeenCalledWith('voice_enabled', true)
     expect(await isVoiceEnabled()).toBe(true)
-  })
-})
-
-describe('availability', () => {
-  it('needs an OpenAI API key for speech', async () => {
-    expect(await hasSpeechCredentials()).toBe(false)
-
-    getOpenAIApiKey.mockResolvedValue('sk-test')
-
-    expect(await hasSpeechCredentials()).toBe(true)
-  })
-
-  it('is available only when it is on, there is an OpenAI API key and the server can read aloud', async () => {
-    isReadAloudSupported.mockReturnValue(true)
-    getOpenAIApiKey.mockResolvedValue('sk-test')
-    expect(await isVoiceAvailable()).toBe(false)
-
-    await setVoiceEnabled(true)
-    expect(await isVoiceAvailable()).toBe(true)
-
-    isReadAloudSupported.mockReturnValue(false)
-    expect(await isVoiceAvailable()).toBe(false)
-
-    isReadAloudSupported.mockReturnValue(true)
-    getOpenAIApiKey.mockResolvedValue(null)
-    expect(await isVoiceAvailable()).toBe(false)
   })
 })
