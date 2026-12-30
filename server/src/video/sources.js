@@ -59,6 +59,7 @@ export async function verifySceneSources(scenes, repos) {
 
   return scenes.map((scene, index) => {
     const sources = candidates[index].filter(source => existing.get(source.repo).has(source.path))
+
     return { ...scene, sources: sources.slice(0, MAX_VIDEO_SCENE_SOURCES) }
   })
 }
