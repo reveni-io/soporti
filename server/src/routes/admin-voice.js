@@ -1,14 +1,13 @@
 import { Router, raw } from 'express'
 import {
   getVoice,
-  hasSpeechCredentials,
   isVoiceEnabled,
   parseVoice,
   parseVoiceEnabled,
   setVoice,
   setVoiceEnabled,
 } from '../voice/settings.js'
-import { isReadAloudSupported } from '../voice/realtime-speech.js'
+import { getVoiceReadiness } from '../voice/client.js'
 import { deleteVoiceAvatar, getVoiceAvatarInfo, saveVoiceAvatar } from '../db/voice-avatars.js'
 import { MAX_VOICE_AVATAR_BYTES, MAX_VOICE_AVATAR_MB, VOICE_OPTIONS } from '../constants.js'
 
@@ -36,17 +35,17 @@ function parseAvatar(body) {
 
 router.get('/', async (_req, res) => {
   try {
-    const [enabled, configured, voice, avatar] = await Promise.all([
+    const [enabled, readiness, voice, avatar] = await Promise.all([
       isVoiceEnabled(),
-      hasSpeechCredentials(),
+      getVoiceReadiness(),
       getVoice(),
       getVoiceAvatarInfo(),
     ])
 
     res.json({
       enabled,
-      configured,
-      supported: isReadAloudSupported(),
+      configured: readiness.listeningConfigured && readiness.speechConfigured,
+      supported: readiness.speechSupported,
       voice,
       voices: VOICE_OPTIONS,
       avatar: describeAvatar(avatar),

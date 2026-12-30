@@ -1,7 +1,5 @@
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
-import { getOpenAIApiKey } from '../llm/settings.js'
 import { DEFAULT_VOICE, VOICE_OPTIONS } from '../constants.js'
-import { isReadAloudSupported } from './realtime-speech.js'
 
 const VOICE_KEY = 'voice_tts_voice'
 const VOICE_ENABLED_KEY = 'voice_enabled'
@@ -51,16 +49,6 @@ export async function isVoiceEnabled() {
 
 export async function setVoiceEnabled(enabled) {
   await setCachedValue(VOICE_ENABLED_KEY, enabled)
-}
-
-export async function hasSpeechCredentials() {
-  return Boolean(await getOpenAIApiKey())
-}
-
-export async function isVoiceAvailable() {
-  const [enabled, hasCredentials] = await Promise.all([isVoiceEnabled(), hasSpeechCredentials()])
-
-  return enabled && hasCredentials && isReadAloudSupported()
 }
 
 export function _resetVoiceSettingsCacheForTests() {

@@ -3,7 +3,6 @@ import express from 'express'
 import request from 'supertest'
 
 const isVoiceEnabled = vi.fn()
-const hasSpeechCredentials = vi.fn()
 const getVoice = vi.fn()
 const setVoice = vi.fn()
 const setVoiceEnabled = vi.fn()
@@ -13,15 +12,14 @@ vi.mock('../voice/settings.js', async () => {
     parseVoice: actual.parseVoice,
     parseVoiceEnabled: actual.parseVoiceEnabled,
     isVoiceEnabled,
-    hasSpeechCredentials,
     getVoice,
     setVoice,
     setVoiceEnabled,
   }
 })
 
-const isReadAloudSupported = vi.fn()
-vi.mock('../voice/realtime-speech.js', () => ({ isReadAloudSupported }))
+const getVoiceReadiness = vi.fn()
+vi.mock('../voice/client.js', () => ({ getVoiceReadiness }))
 
 const getVoiceAvatarInfo = vi.fn()
 const saveVoiceAvatar = vi.fn()
@@ -40,8 +38,7 @@ const GLB = Buffer.concat([Buffer.from('glTF'), Buffer.alloc(16)])
 beforeEach(() => {
   vi.clearAllMocks()
   isVoiceEnabled.mockResolvedValue(true)
-  hasSpeechCredentials.mockResolvedValue(true)
-  isReadAloudSupported.mockReturnValue(true)
+  getVoiceReadiness.mockResolvedValue({ listeningConfigured: true, speechConfigured: true, speechSupported: true })
   getVoice.mockResolvedValue('ash')
   getVoiceAvatarInfo.mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -70,12 +67,22 @@ describe('GET /api/admin/config/voice', () => {
   })
 
   it('reports when the server cannot read answers aloud', async () => {
-    isReadAloudSupported.mockReturnValue(false)
+    getVoiceReadiness.mockResolvedValue({ listeningConfigured: true, speechConfigured: true, speechSupported: false })
 
     const res = await request(app).get('/api/admin/config/voice')
 
     expect(res.status).toBe(200)
+    expect(res.body.configured).toBe(true)
     expect(res.body.supported).toBe(false)
+  })
+
+  it('reports it unconfigured without the OpenAI key it needs to listen', async () => {
+    getVoiceReadiness.mockResolvedValue({ listeningConfigured: false, speechConfigured: true, speechSupported: true })
+
+    const res = await request(app).get('/api/admin/config/voice')
+
+    expect(res.status).toBe(200)
+    expect(res.body.configured).toBe(false)
   })
 
   it('reports no avatar while none is uploaded', async () => {
