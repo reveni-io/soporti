@@ -1,5 +1,6 @@
 import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
 import { findCustomerMessages, isCustomerComment } from '../schedules/zendesk-input.js'
+import { messageIdOf } from '../schedules/input-keys.js'
 import { getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
@@ -8,17 +9,23 @@ function findCustomerMessage(comments) {
   return comments.findLast(isCustomerComment) ?? comments.find(comment => comment.public) ?? null
 }
 
-async function readCustomerMessage(userId, ticket) {
-  if (!ticket.notice) return findCustomerMessage(ticket.comments)
+async function listComments(userId, ticket) {
+  if (!ticket.notice) return ticket.comments
 
   const newest = await getNewestComments(userId, ticket.id)
 
-  return newest.find(isCustomerComment) ?? findCustomerMessage(ticket.comments)
+  return [...ticket.comments, ...[...newest].reverse()]
 }
 
-export async function readTicketTrigger(userId, reference) {
+async function readCustomerMessage(userId, ticket, messageId) {
+  const comments = await listComments(userId, ticket)
+
+  return comments.find(comment => String(comment.id) === messageId) ?? findCustomerMessage(comments)
+}
+
+export async function readTicketTrigger(userId, reference, messageId = null) {
   const ticket = await getTicket(userId, reference)
-  const message = await readCustomerMessage(userId, ticket)
+  const message = await readCustomerMessage(userId, ticket, messageId)
 
   return {
     id: String(ticket.id),
@@ -32,7 +39,11 @@ export async function readTicketTrigger(userId, reference) {
 function toItem(candidate, mode) {
   const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `ticket:${candidate.ref}`
 
-  return { key, ref: candidate.ref }
+  return { key, ref: candidate.ref, messageId: messageIdOf(candidate.key) }
+}
+
+function uniqueItems(items) {
+  return [...new Map(items.map(item => [item.key, item])).values()]
 }
 
 export async function findTicketItems(userId, start, since) {
@@ -41,5 +52,7 @@ export async function findTicketItems(userId, start, since) {
 
   for (const notice of notices) console.error(`[flows] Zendesk view of user ${userId}:`, notice)
 
-  return { items: candidates.map(candidate => toItem(candidate, start.values.mode)), checkedUntil: uncheckedSince }
+  const items = candidates.map(candidate => toItem(candidate, start.values.mode))
+
+  return { items: uniqueItems(items), checkedUntil: uncheckedSince }
 }

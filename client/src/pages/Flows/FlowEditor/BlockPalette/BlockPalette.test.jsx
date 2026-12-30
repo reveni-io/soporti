@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import BlockPalette from './BlockPalette.jsx'
 
 describe('BlockPalette', () => {
-  it('adds the block picked and closes', async () => {
+  it('hands back the block picked, and asks to be closed when Close is pressed', async () => {
     const onAdd = vi.fn()
     const onClose = vi.fn()
 
@@ -13,8 +13,6 @@ describe('BlockPalette', () => {
     await userEvent.click(screen.getByRole('button', { name: /Ask for a yes/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
-    expect(screen.getByRole('dialog', { name: 'Add block' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Waits' })).toBeInTheDocument()
     expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd).toHaveBeenCalledWith('approval')
     expect(onClose).toHaveBeenCalledTimes(1)

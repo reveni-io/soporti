@@ -10,7 +10,7 @@ const SOURCES = {
     needsSample: true,
     unreadable: 'Could not read that Zendesk ticket.',
     findItems: findTicketItems,
-    readItem: (userId, item) => readTicketTrigger(userId, item.ref),
+    readItem: (userId, item) => readTicketTrigger(userId, item.ref, item.messageId),
     readManual: (userId, ticket) => readTicketTrigger(userId, ticket),
     readSample: ({ subject, customer, body }) => ({ id: '', url: '', subject, customer, body }),
   },

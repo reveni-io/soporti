@@ -48,6 +48,7 @@ describe('FlowAsk', () => {
       next: [],
       canDraftAgain: false,
     }
+
     mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer, text: body.text } } }))
 
     render(
@@ -89,6 +90,7 @@ describe('FlowAsk', () => {
       next: [],
       canDraftAgain: false,
     }
+
     mockApi(ask, body => respond({ ask: { ...ask, answer: body } }))
 
     render(
@@ -126,6 +128,7 @@ describe('FlowAsk', () => {
       next: [],
       canDraftAgain: true,
     }
+
     mockApi(ask, body => respond({ ask: { ...ask, answer: { port: body.answer, note: body.note } } }))
 
     render(
@@ -169,6 +172,7 @@ describe('FlowAsk', () => {
       next: ['Leave the reply', 'Tell the team'],
       canDraftAgain: false,
     }
+
     mockApi(ask, body => respond({ ask: { ...ask, answer: { stop: body.stop } } }))
 
     render(
@@ -208,6 +212,7 @@ describe('FlowAsk', () => {
       next: [],
       canDraftAgain: false,
     }
+
     mockApi(ask)
 
     render(
@@ -241,6 +246,7 @@ describe('FlowAsk', () => {
       next: [],
       canDraftAgain: false,
     }
+
     mockApi(ask)
 
     render(
@@ -285,6 +291,7 @@ describe('FlowAsk', () => {
       canDraftAgain: false,
       guard: passed,
     }
+
     mockApi(ask, () => respond({}))
 
     const { unmount } = render(

@@ -104,6 +104,7 @@ describe('runFlowPollOnce', () => {
     expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3 on ticket:48213:', 'Zendesk is down')
     consoleError.mockRestore()
   })
@@ -227,6 +228,7 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(3)
     expect(setFlowCheckedAt.mock.calls.map(([, at]) => at === CHECKED_AT)).toEqual([true, true, false])
     expect(setFlowCheckedAt.mock.calls[2][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+    expect(consoleError).toHaveBeenCalledTimes(4)
     expect(consoleError).toHaveBeenCalledWith('[flows] Flow 3 skips ticket:48213 after 3 failed tries.')
     consoleError.mockRestore()
   })
@@ -245,6 +247,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).toHaveBeenLastCalledWith(12)
     await vi.waitFor(() => {
       expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'No saved state')
+      expect(consoleError).toHaveBeenCalledTimes(1)
     })
     consoleError.mockRestore()
   })
@@ -279,6 +282,7 @@ describe('runFlowPollOnce', () => {
 
     await runFlowPollOnce()
 
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(
       '[flows] Failed to check what starts flow 3:',
       'Could not read the Zendesk view "Inbox"'
@@ -335,6 +339,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith('[flows] Poll failed:', 'DB down'))
+    expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'No saved state')
     consoleError.mockRestore()
   })

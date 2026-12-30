@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isUnauthorized, updateFlow } from '../../../../../services/services.js'
 
 const SAVE_DELAY_MS = 700
+const KEEPALIVE_MAX_BYTES = 65_536
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
@@ -22,6 +23,22 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, m
   }
 
   if (written && mountedRef.current) callbacksRef.current.onSaved?.(written)
+}
+
+function fitsKeepalive(body) {
+  return new TextEncoder().encode(body).length <= KEEPALIVE_MAX_BYTES
+}
+
+function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, callbacksRef }) {
+  const sent = pendingRef.current
+  if (sent === savedRef.current) return
+
+  updateFlow(token, flowId, JSON.parse(sent), { keepalive: fitsKeepalive(sent) })
+    .then(response => {
+      savedRef.current = sent
+      if (mountedRef.current) callbacksRef.current.onSaved?.(response.flow)
+    })
+    .catch(() => null)
 }
 
 export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
@@ -79,6 +96,16 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
       clearTimeout(timer)
     }
   }, [serialized, flush])
+
+  useEffect(() => {
+    function handlePageHide() {
+      saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, callbacksRef })
+    }
+
+    window.addEventListener('pagehide', handlePageHide)
+
+    return () => window.removeEventListener('pagehide', handlePageHide)
+  }, [token, flowId])
 
   useEffect(() => {
     mountedRef.current = true

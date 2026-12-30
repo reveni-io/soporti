@@ -26,7 +26,7 @@ describe('useBlockInspectorView', () => {
       '@ticket.body',
       '@triage.urgency',
     ])
-    expect(result.current.about['@ticket.body']).toBe('the last message of the customer')
+    expect(result.current.about['@ticket.body']).toBe('the message of the customer that started the run')
     expect(result.current.about['@triage.urgency']).toBe('what “Triage” gives back as urgency')
     expect(result.current.lines.back).toEqual({ from: 'c', port: 'no', to: 'b', max: 2 })
     expect(result.current.lines.ports.map(port => port.id)).toEqual(['yes', 'no'])
@@ -54,9 +54,16 @@ describe('useBlockInspectorView', () => {
     expect(result.current.lines.spent).toBeNull()
   })
 
+  it('puts the fields an agent seldom needs apart from the ones it always does', () => {
+    const { result } = renderHook(() => useBlockInspectorView(AGENT, GRAPH))
+
+    expect(result.current.basic.map(field => field.key)).toEqual(['prompt'])
+    expect(result.current.advanced.map(field => field.key)).toEqual(['sources', 'outputs'])
+  })
+
   it('gives nothing when no block is picked', () => {
     const { result } = renderHook(() => useBlockInspectorView(null, GRAPH))
 
-    expect(result.current).toEqual({ data: [], about: {}, lines: null })
+    expect(result.current).toEqual({ data: [], about: {}, lines: null, basic: [], advanced: [] })
   })
 })

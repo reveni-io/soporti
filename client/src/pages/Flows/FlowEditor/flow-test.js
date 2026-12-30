@@ -20,6 +20,10 @@ const SENDER_TYPES = new Set([
 ])
 const IDLE = 'A test uses sample data and sends nothing.'
 const REACHED_END = 'The test reached the end. Pick a block to see what it gave.'
+const TESTING = 'Testing…'
+const FAILED = 'Failed:'
+const NOT_SENT = 'Not sent, this is a test.'
+const NO_WAIT = 'A test doesn’t wait. For real:'
 
 export function isTestLive(test) {
   return Boolean(test?.run) && FLOW_LIVE_RUN_STATUSES.has(test.run.status)
@@ -40,9 +44,9 @@ function waitTimeName(value) {
 }
 
 export function describeTestStep(step, block) {
-  if (step.error) return `Failed: ${step.error}`
-  if (SENDER_TYPES.has(block.type)) return `Not sent, this is a test.\n\n${step.values.text}`
-  if (block.type === FLOW_WAIT_BLOCK) return `A test doesn’t wait. For real: ${waitTimeName(block.values.time)}.`
+  if (step.error) return `${FAILED} ${step.error}`
+  if (SENDER_TYPES.has(block.type)) return `${NOT_SENT}\n\n${step.values.text}`
+  if (block.type === FLOW_WAIT_BLOCK) return `${NO_WAIT} ${waitTimeName(block.values.time)}.`
 
   return formatValues(step.values)
 }
@@ -50,7 +54,7 @@ export function describeTestStep(step, block) {
 export function describeTest(test) {
   if (!test) return IDLE
   if (test.ask) return `Stopped at “${test.ask.title}”. Answer on the right to go on.`
-  if (isTestLive(test)) return 'Testing…'
+  if (isTestLive(test)) return TESTING
   if (test.run.status === FLOW_RUN_DONE) return REACHED_END
 
   return runStatus(test.run).label

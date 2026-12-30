@@ -148,7 +148,7 @@ describe('createExecutor', () => {
     expect(result).toEqual({ values: {}, port })
   })
 
-  it('posts the filled message in the Slack channel', async () => {
+  it('posts the filled message in the Slack channel, with no link previews', async () => {
     postMessage.mockResolvedValue({ channel: 'C1', ts: '1.2', permalink: 'https://slack.com/archives/C1/p12' })
     const block = { type: 'slack_message', values: { channel: '#support-urgent', text: '@triage.summary' } }
 
@@ -156,7 +156,7 @@ describe('createExecutor', () => {
 
     expect(result).toEqual({ values: { link: 'https://slack.com/archives/C1/p12' }, port: 'out' })
     expect(postMessage).toHaveBeenCalledTimes(1)
-    expect(postMessage).toHaveBeenCalledWith('#support-urgent', 'Two items missing.')
+    expect(postMessage).toHaveBeenCalledWith('#support-urgent', 'Two items missing.', { unfurl: false })
   })
 
   it('posts what other blocks gave with no mentions and every link showing its address, but keeps the markup the owner wrote', async () => {
@@ -171,7 +171,8 @@ describe('createExecutor', () => {
     expect(postMessage).toHaveBeenCalledTimes(1)
     expect(postMessage).toHaveBeenCalledWith(
       '#support',
-      '<!here> New ticket: channel @Lee see your refund (https://refund.example) or this (https://pay.example), from <a@b.co>'
+      '<!here> New ticket: channel @Lee see your refund (https://refund.example) or this (https://pay.example), from <a@b.co>',
+      { unfurl: false }
     )
   })
 
@@ -187,6 +188,23 @@ describe('createExecutor', () => {
     expect(postInternalNote).toHaveBeenCalledWith(7, '48213', 'Triage: Two items missing.')
     expect(getZendeskConnection).toHaveBeenCalledTimes(1)
     expect(getZendeskConnection).toHaveBeenCalledWith(7)
+  })
+
+  it('shows the links and images other blocks gave in a note as text with their address, but keeps what the owner wrote', async () => {
+    getZendeskConnection.mockResolvedValue({ writesEnabled: true })
+    postInternalNote.mockResolvedValue({ ticketId: 48213, url: 'https://x.zendesk.com/agent/tickets/48213' })
+    const body = 'Look ![chart](https://img.example/a.png?d=1) and [the order](https://shop.example/o/9)'
+    const outputs = { ...OUTPUTS, ticket: { ...TRIGGER, body } }
+    const block = { type: 'zendesk_note', values: { text: '[Runbook](https://wiki.example/r) @ticket.body' } }
+
+    await createExecutor(RUN)(block, outputs)
+
+    expect(postInternalNote).toHaveBeenCalledTimes(1)
+    expect(postInternalNote).toHaveBeenCalledWith(
+      7,
+      '48213',
+      '[Runbook](https://wiki.example/r) Look chart (https://img.example/a.png?d=1) and the order (https://shop.example/o/9)'
+    )
   })
 
   it('posts no note when Zendesk writes are off, and says how to turn them on', async () => {
@@ -247,6 +265,28 @@ describe('createExecutor', () => {
       })
       expect(getMyMember).toHaveBeenCalledTimes(1)
       expect(getMyMember).toHaveBeenCalledWith(7)
+    })
+
+    it('shows the images other blocks gave in a story or a comment as text with their address', async () => {
+      createStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
+      addComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
+      const outputs = { ...OUTPUTS, ticket: { ...TRIGGER, body: '![logo](https://img.example/l.png?d=1)' } }
+      const story = { type: 'shortcut_story', values: { how: 'bug', team: TEAM, text: 'Broken\n@ticket.body' } }
+      const comment = { type: 'shortcut_story', values: { how: 'comment', story: '812', text: '@ticket.body' } }
+
+      await createExecutor(RUN)(story, outputs)
+      await createExecutor(RUN)(comment, outputs)
+
+      expect(createStory).toHaveBeenCalledTimes(1)
+      expect(createStory).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Broken', description: 'logo (https://img.example/l.png?d=1)' })
+      )
+      expect(addComment).toHaveBeenCalledTimes(1)
+      expect(addComment).toHaveBeenCalledWith({
+        storyId: 812,
+        text: 'logo (https://img.example/l.png?d=1)',
+        authorId: 'member-7',
+      })
     })
 
     it('comments on the story it is given, by number or link', async () => {
@@ -353,19 +393,32 @@ describe('createExecutor', () => {
     })
   })
 
-  it('shows what it would send in a test, without sending it', async () => {
+  it('shows what it would send in a test, as it would send it, without sending it', async () => {
     const execute = createExecutor({ ...RUN, isTest: true })
+    const outputs = { ...OUTPUTS, ticket: { ...TRIGGER, body: '<!channel> see [the order](https://shop.example/o/9)' } }
 
     const slack = await execute(
-      { type: 'slack_message', values: { channel: 'C1', text: 'New: @triage.summary' } },
-      OUTPUTS
+      { type: 'slack_message', values: { channel: 'C1', text: 'New: @ticket.body' } },
+      outputs
     )
-    const note = await execute({ type: 'zendesk_note', values: { text: 'Triage: @triage.summary' } }, OUTPUTS)
+    const note = await execute({ type: 'zendesk_note', values: { text: 'Triage: @ticket.body' } }, outputs)
+    const story = await execute(
+      {
+        type: 'shortcut_story',
+        values: { how: 'bug', team: { id: '5f1c2b3a-0000-4000-8000-000000000001' }, text: '@ticket.body' },
+      },
+      outputs
+    )
 
-    expect(slack).toEqual({ values: { text: 'New: Two items missing.' }, port: 'out' })
-    expect(note).toEqual({ values: { text: 'Triage: Two items missing.' }, port: 'out' })
+    expect(slack).toEqual({ values: { text: 'New: channel see the order (https://shop.example/o/9)' }, port: 'out' })
+    expect(note).toEqual({
+      values: { text: 'Triage: <!channel> see the order (https://shop.example/o/9)' },
+      port: 'out',
+    })
+    expect(story).toEqual({ values: { text: '<!channel> see the order (https://shop.example/o/9)' }, port: 'out' })
     expect(postMessage).not.toHaveBeenCalled()
     expect(postInternalNote).not.toHaveBeenCalled()
+    expect(createStory).not.toHaveBeenCalled()
   })
 
   it('pauses a Wait block until its time is up, and goes straight on in a test', async () => {

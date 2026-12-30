@@ -5,7 +5,6 @@ import { useFlowSave } from './useFlowSave.js'
 const SAVE_DELAY_MS = 700
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const GRAPH = { blocks: [], lines: [] }
-const FIRST = { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -23,10 +22,9 @@ describe('useFlowSave', () => {
   it('saves a change after a short pause and hands back what the server stored', async () => {
     const onSaved = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
-    const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }),
-      FIRST
-    )
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
 
     expect(result.current).toMatchObject({ isSaving: false, error: null })
 
@@ -52,11 +50,11 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn()
     const { result, rerender } = renderHook(
       ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
-      FIRST
+      { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
-    rerender(FIRST.initialProps)
+    rerender({ draft: { name: 'Triage', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(result.current.isSaving).toBe(false)
@@ -70,14 +68,13 @@ describe('useFlowSave', () => {
       .fn()
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
       .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
-    const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }),
-      FIRST
-    )
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
 
     rerender({ draft: { name: 'Second', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
-    rerender(FIRST.initialProps)
+    rerender({ draft: { name: 'Triage', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -98,7 +95,9 @@ describe('useFlowSave', () => {
       .fn()
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
       .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
-    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), FIRST)
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
 
     rerender({ draft: { name: 'Second', graph: GRAPH } })
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
@@ -117,7 +116,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
     const { result, rerender } = renderHook(
       ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
-      FIRST
+      { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
@@ -135,7 +134,7 @@ describe('useFlowSave', () => {
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
     const { result, rerender } = renderHook(
       ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
-      FIRST
+      { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
     )
 
     rerender({ draft: { name: '', graph: GRAPH } })
@@ -154,7 +153,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
     const { rerender, unmount } = renderHook(
       ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
-      FIRST
+      { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
@@ -164,12 +163,72 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[0][1].body).toBe(JSON.stringify({ name: 'Triage tickets', graph: GRAPH }))
   })
 
+  it('saves the change still waiting for the pause with a request that outlives the page when the tab closes', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(global.fetch).not.toHaveBeenCalled()
+
+    rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+    window.dispatchEvent(new Event('pagehide'))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      keepalive: true,
+      headers: { Authorization: 'Bearer tok' },
+      body: JSON.stringify({ name: 'Triage tickets', graph: GRAPH }),
+    })
+  })
+
+  it('hands back the flow the save made on leaving got, so a page brought back with Back shows how the server left it', async () => {
+    const onSaved = vi.fn()
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
+
+    rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })
+    window.dispatchEvent(new Event('pagehide'))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false })
+  })
+
+  it('saves a flow too big for a request that outlives the page with an ordinary one when the tab closes', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'agent', values: { prompt: 'x'.repeat(70_000) } }], lines: [] }
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+      initialProps: { draft: { name: 'Triage', graph: GRAPH } },
+    })
+
+    rerender({ draft: { name: 'Triage', graph } })
+    window.dispatchEvent(new Event('pagehide'))
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Triage', graph }),
+    })
+    expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('keepalive')
+  })
+
   it('logs out when the session is gone on the save made as the editor closes', async () => {
     const onLogout = vi.fn()
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
     const { rerender, unmount } = renderHook(
       ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
-      FIRST
+      { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: GRAPH } })

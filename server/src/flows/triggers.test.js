@@ -22,16 +22,16 @@ beforeEach(() => {
 })
 
 describe('findTriggerSource', () => {
-  it('reads the Zendesk ticket of each item, and the one asked for when run by hand', async () => {
+  it('reads the Zendesk ticket and message of each item, and the ticket asked for when run by hand', async () => {
     readTicketTrigger.mockImplementation(async (_userId, ref) => ({ id: ref }))
     const source = findTriggerSource(graphStartingWith('zendesk_tickets'))
 
     expect(source.needsTicket).toBe(true)
-    expect(await source.readItem(7, { key: 'ticket:48213', ref: '48213' })).toEqual({ id: '48213' })
+    expect(await source.readItem(7, { key: 'ticket:48213', ref: '48213', messageId: '901' })).toEqual({ id: '48213' })
     expect(await source.readManual(7, '48217')).toEqual({ id: '48217' })
     expect(readTicketTrigger).toHaveBeenCalledTimes(2)
     expect(readTicketTrigger.mock.calls).toEqual([
-      [7, '48213'],
+      [7, '48213', '901'],
       [7, '48217'],
     ])
     expect(source.readSample({ subject: 'Damaged', customer: 'Alex', body: 'It broke.' })).toEqual({

@@ -133,7 +133,7 @@ describe('describeData', () => {
   const blocks = [TICKET, { ...DRAFT, title: 'Draft' }]
 
   it('says what a field holds, in words for the fixed ones and by its name for those of an agent', () => {
-    expect(describeData('@ticket.body', blocks)).toBe('the last message of the customer')
+    expect(describeData('@ticket.body', blocks)).toBe('the message of the customer that started the run')
     expect(describeData('@draft.reply', blocks)).toBe('what “Draft” gives back as reply')
     expect(describeData('@gone.text', blocks)).toBe('')
   })

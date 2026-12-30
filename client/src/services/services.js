@@ -40,7 +40,7 @@ async function readJson(response) {
   }
 }
 
-function send(path, { method = 'GET', token, body, file, contentType, signal } = {}) {
+function send(path, { method = 'GET', token, body, file, contentType, signal, keepalive } = {}) {
   const headers = {}
   if (token) headers.Authorization = `Bearer ${token}`
   if (file) headers['Content-Type'] = contentType
@@ -53,6 +53,7 @@ function send(path, { method = 'GET', token, body, file, contentType, signal } =
     headers,
     ...(payload === undefined ? {} : { body: payload }),
     ...(signal ? { signal } : {}),
+    ...(keepalive ? { keepalive } : {}),
   })
 }
 
@@ -1674,8 +1675,14 @@ export function getFlow(token, id) {
   return request(`/api/flows/${id}`, { token, errorMessage: 'Failed to load the flow' })
 }
 
-export function updateFlow(token, id, flow) {
-  return request(`/api/flows/${id}`, { method: 'PUT', token, body: flow, errorMessage: 'Failed to save the flow' })
+export function updateFlow(token, id, flow, { keepalive = false } = {}) {
+  return request(`/api/flows/${id}`, {
+    method: 'PUT',
+    token,
+    body: flow,
+    keepalive,
+    errorMessage: 'Failed to save the flow',
+  })
 }
 
 export function deleteFlow(token, id) {

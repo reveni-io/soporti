@@ -4,6 +4,7 @@ import { findUserById } from '../db/users.js'
 import { notifyUser } from '../push/notify.js'
 import { postDirectBlocks, postDirectMessage } from '../slack/client.js'
 import { isSlackConfigured } from '../slack/settings.js'
+import { plainSlackText } from './plain-text.js'
 import { buildAskMessage } from './slack-asks.js'
 
 const RUNS_VIEW = 'runs'
@@ -37,7 +38,7 @@ export async function notifyFlowAsk(flow, ask) {
 
 export async function notifyFlowEnded(flow, { runId, status, reason }) {
   const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
-  const message = `*${flow.name}* ${status}. ${reason}\n${config.publicUrl}${path}`
+  const message = `*${plainSlackText(flow.name)}* ${status}. ${plainSlackText(reason)}\n${config.publicUrl}${path}`
 
   await Promise.all([
     messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about: `run ${runId}` }),

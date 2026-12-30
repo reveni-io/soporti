@@ -1,17 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminFlowTemplates from './AdminFlowTemplates.jsx'
-
-const GRAPH = {
-  blocks: [
-    { id: 'a', type: 'gmail_emails' },
-    { id: 'b', type: 'agent' },
-  ],
-  lines: [],
-}
-const TEMPLATE = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }
-const FLOW = { id: 3, name: 'Ops digest', graph: GRAPH }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -37,12 +27,21 @@ beforeEach(() => {
 
 describe('AdminFlowTemplates', () => {
   it('lists the flows shared with everyone and shares another one of yours', async () => {
-    let templates = [TEMPLATE]
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'gmail_emails' },
+        { id: 'b', type: 'agent' },
+      ],
+      lines: [],
+    }
+    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
+    const flow = { id: 3, name: 'Ops digest', graph }
+    let templates = [template]
     mockApi({
       'GET /api/flows/templates': () => respond({ templates }),
-      'GET /api/flows': respond({ flows: [FLOW] }),
+      'GET /api/flows': respond({ flows: [flow] }),
       'POST /api/admin/flow-templates': () => {
-        templates = [TEMPLATE, { ...TEMPLATE, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
+        templates = [template, { ...template, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
         return respond({ template: templates[1] }, 201)
       },
     })
@@ -66,10 +65,23 @@ describe('AdminFlowTemplates', () => {
   })
 
   it('stops sharing a flow once you confirm, and says why sharing failed', async () => {
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'gmail_emails' },
+        { id: 'b', type: 'agent' },
+      ],
+      lines: [],
+    }
+    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
+    const flow = { id: 3, name: 'Ops digest', graph }
+    let templates = [template]
     mockApi({
-      'GET /api/flows/templates': respond({ templates: [TEMPLATE] }),
-      'GET /api/flows': respond({ flows: [FLOW] }),
-      'DELETE /api/admin/flow-templates/a1b2c3d4': respond({}),
+      'GET /api/flows/templates': () => respond({ templates }),
+      'GET /api/flows': respond({ flows: [flow] }),
+      'DELETE /api/admin/flow-templates/a1b2c3d4': () => {
+        templates = []
+        return respond({})
+      },
       'POST /api/admin/flow-templates': respond({ error: 'Flow not found.' }, 404),
     })
 
@@ -81,7 +93,9 @@ describe('AdminFlowTemplates', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
-    await waitFor(() => expect(callsTo('GET', '/api/flows/templates')).toHaveLength(2))
+    expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('cell', { name: 'Answers legal emails.' })).not.toBeInTheDocument()
+    expect(callsTo('GET', '/api/flows/templates')).toHaveLength(2)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')

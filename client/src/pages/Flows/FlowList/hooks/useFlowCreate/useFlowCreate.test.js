@@ -2,10 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import { ROUTES } from '../../../../../router/constants.js'
 import { useFlowCreate } from './useFlowCreate.js'
 
 const FLOWS_URL_RE = /\/api\/flows$/
-const ROUTER = { wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: ['/flows'] }, children) }
+const ROUTER = { wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [ROUTES.FLOWS] }, children) }
 const DRAFT = { name: 'New flow', graph: { blocks: [], lines: [] } }
 
 function respond(body, status = 200) {
@@ -42,7 +43,7 @@ describe('useFlowCreate', () => {
     await act(() => result.current.creator.create(DRAFT))
 
     expect(result.current.creator.error).toBe('Failed.')
-    expect(result.current.path).toBe('/flows')
+    expect(result.current.path).toBe(ROUTES.FLOWS)
 
     await act(() => result.current.creator.create(DRAFT))
 

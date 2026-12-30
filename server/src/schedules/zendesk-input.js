@@ -58,21 +58,21 @@ async function readView(userId, view, filters) {
 async function findLatestIfCustomer(userId, ticketId) {
   const comment = await getLatestComment(userId, ticketId)
 
-  return isCustomerComment(comment) ? comment : null
+  return isCustomerComment(comment) ? [comment] : []
 }
 
-async function findNewestCustomerComment(userId, ticketId) {
+async function findCustomerComments(userId, ticketId) {
   const comments = await getNewestComments(userId, ticketId, NEWEST_COMMENTS_CHECKED)
 
-  return comments.find(isCustomerComment) ?? null
+  return comments.filter(isCustomerComment).reverse()
 }
 
-async function checkTicket(userId, ticket, { since, findComment }) {
+async function checkTicket(userId, ticket, { since, findComments }) {
   try {
-    const comment = await findComment(userId, ticket.id)
-    if (!comment || new Date(comment.createdAt) < since) return {}
+    const comments = await findComments(userId, ticket.id)
+    const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
 
-    return { candidate: toCandidate(ticket.id, comment) }
+    return { candidates: fresh.map(comment => toCandidate(ticket.id, comment)) }
   } catch (err) {
     console.error(`[schedules] Failed to check Zendesk ticket ${ticket.id} for an input:`, err.message)
     return { uncheckedSince: new Date(ticket.updatedAt) }
@@ -99,30 +99,30 @@ function earliest(dates) {
   return new Date(Math.min(...dates.map(date => date.getTime())))
 }
 
-async function collectCandidates(userId, settings, { since, findComment }) {
+async function collectCandidates(userId, settings, { since, findComments }) {
   const filters = { statuses: settings.statuses, since }
   const views = []
   for (const view of settings.views) views.push(await readView(userId, view, filters))
 
   const checks = await mapWithConcurrency(uniqueTickets(views), CHECK_CONCURRENCY, ticket => {
-    return checkTicket(userId, ticket, { since, findComment })
+    return checkTicket(userId, ticket, { since, findComments })
   })
   const unchecked = checks.filter(check => check.uncheckedSince).map(check => check.uncheckedSince)
   const notices = settings.views.filter((_, index) => views[index].truncated).map(truncationNotice)
 
   return {
-    candidates: checks.filter(check => check.candidate).map(check => check.candidate),
+    candidates: checks.flatMap(check => check.candidates ?? []),
     notices: unchecked.length > 0 ? [...notices, uncheckedNotice(unchecked.length)] : notices,
     uncheckedSince: earliest(unchecked),
   }
 }
 
 export function findCandidates(userId, settings, { since }) {
-  return collectCandidates(userId, settings, { since, findComment: findLatestIfCustomer })
+  return collectCandidates(userId, settings, { since, findComments: findLatestIfCustomer })
 }
 
 export function findCustomerMessages(userId, settings, { since }) {
-  return collectCandidates(userId, settings, { since, findComment: findNewestCustomerComment })
+  return collectCandidates(userId, settings, { since, findComments: findCustomerComments })
 }
 
 export async function recheckCandidate(userId, row) {

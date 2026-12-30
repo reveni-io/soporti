@@ -44,6 +44,35 @@ describe('readTicketTrigger', () => {
     expect(getTicket).toHaveBeenCalledWith(7, '48213')
   })
 
+  it('reads the message an item names, so each message of the customer starts its own run', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [
+        { id: 901, public: true, authorRole: 'end-user', body: 'The box was open.' },
+        { id: 902, public: true, authorRole: 'end-user', body: 'I need them on Friday.' },
+      ],
+    })
+
+    expect(await readTicketTrigger(7, '48213', '901')).toMatchObject({ body: 'The box was open.' })
+    expect(await readTicketTrigger(7, '48213', '777')).toMatchObject({ body: 'I need them on Friday.' })
+  })
+
+  it('finds the message an item names among the newest comments of a ticket too long to read in order', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [{ id: 1, public: true, authorRole: 'end-user', body: 'The box was open.' }],
+      notice: 'Only the first 500 comments are included.',
+    })
+    getNewestComments.mockResolvedValue([
+      { id: 903, public: true, authorRole: 'end-user', body: 'Where is my refund?' },
+      { id: 902, public: true, authorRole: 'end-user', body: 'I wrote before.' },
+    ])
+
+    expect(await readTicketTrigger(7, '48213', '902')).toMatchObject({ body: 'I wrote before.' })
+    expect(getNewestComments).toHaveBeenCalledTimes(1)
+    expect(getNewestComments).toHaveBeenCalledWith(7, 48213)
+  })
+
   it('falls back to the first message when the customer wrote none', async () => {
     getTicket.mockResolvedValue({
       ...TICKET,
@@ -85,14 +114,17 @@ describe('readTicketTrigger', () => {
 describe('findTicketItems', () => {
   const SINCE = new Date('2026-12-21T09:00:00Z')
   const VIEW = { id: '360001', title: 'Support inbox' }
-  const CANDIDATES = [{ key: 'zendesk:48213:901', ref: '48213' }]
+  const CANDIDATES = [
+    { key: 'zendesk:48213:901', ref: '48213' },
+    { key: 'zendesk:48213:902', ref: '48213' },
+  ]
 
-  it('runs once per ticket by naming each item after its ticket', async () => {
+  it('runs once per ticket by naming each item after its ticket, on the newest message', async () => {
     findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
 
-    expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213' }], checkedUntil: null })
+    expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213', messageId: '902' }], checkedUntil: null })
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
@@ -107,7 +139,13 @@ describe('findTicketItems', () => {
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
 
-    expect(result).toEqual({ items: [{ key: 'zendesk:48213:901', ref: '48213' }], checkedUntil: uncheckedSince })
+    expect(result).toEqual({
+      items: [
+        { key: 'zendesk:48213:901', ref: '48213', messageId: '901' },
+        { key: 'zendesk:48213:902', ref: '48213', messageId: '902' },
+      ],
+      checkedUntil: uncheckedSince,
+    })
   })
 
   it('logs when the view had more tickets than it could check', async () => {

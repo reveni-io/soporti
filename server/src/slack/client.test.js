@@ -53,6 +53,20 @@ describe('postMessage', () => {
     expect(sentParams(1)).toEqual({ channel: 'C0123ABCD', message_ts: '1730000000.000100' })
   })
 
+  it('asks Slack for no link or media previews when told to', async () => {
+    mockFetch.mockResolvedValueOnce(postedResponse()).mockResolvedValueOnce(permalinkResponse())
+
+    await postMessage('#support', 'See https://example.com/a.png', { unfurl: false })
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(sentParams(0)).toEqual({
+      channel: '#support',
+      markdown_text: 'See https://example.com/a.png',
+      unfurl_links: 'false',
+      unfurl_media: 'false',
+    })
+  })
+
   it('adds the leading # to a bare channel name and lowercases it', async () => {
     mockFetch.mockResolvedValueOnce(postedResponse()).mockResolvedValueOnce(permalinkResponse())
 

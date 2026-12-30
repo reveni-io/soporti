@@ -66,17 +66,31 @@ describe('zendesk input', () => {
     expect(getTicket).not.toHaveBeenCalled()
   })
 
-  it('finds the newest message of the customer even when a note or a reply came after it, for a flow', async () => {
+  it('finds every new message of the customer, oldest first, even when a note or a reply came after it, for a flow', async () => {
     listViewTickets.mockResolvedValue({ tickets: [summary(101), summary(102), summary(103)], nextCursor: null })
     getNewestComments.mockImplementation(async (_, id) => {
-      if (id === 101) return [comment(5, { role: 'agent', isPublic: false }), comment(4, { role: 'agent' }), comment(3)]
+      if (id === 101) {
+        return [
+          comment(5, { role: 'agent', isPublic: false }),
+          comment(4),
+          comment(3),
+          comment(2, { at: '2026-12-15T07:30:00Z' }),
+        ]
+      }
       if (id === 102) return [comment(8, { at: '2026-12-15T07:59:00Z' })]
       return [comment(9, { role: 'agent' })]
     })
 
     const found = await findCustomerMessages(7, SETTINGS, { since: SINCE })
 
-    expect(found).toEqual({ candidates: [{ key: 'zendesk:101:3', ref: '101' }], notices: [], uncheckedSince: null })
+    expect(found).toEqual({
+      candidates: [
+        { key: 'zendesk:101:3', ref: '101' },
+        { key: 'zendesk:101:4', ref: '101' },
+      ],
+      notices: [],
+      uncheckedSince: null,
+    })
     expect(getNewestComments).toHaveBeenCalledTimes(3)
     expect(getNewestComments).toHaveBeenCalledWith(7, 101, 20)
     expect(getLatestComment).not.toHaveBeenCalled()

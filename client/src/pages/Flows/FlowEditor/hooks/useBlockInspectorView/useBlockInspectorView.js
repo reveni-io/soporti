@@ -1,8 +1,8 @@
 import { FLOW_SPENT_PORT } from '../../../../../constants.js'
-import { dataFor, describeData } from '../../../block-fields.js'
+import { dataFor, describeData, fieldsOf } from '../../../block-fields.js'
 import { countTimes, linesOutOf } from '../../../flow-graph.js'
 
-const NO_BLOCK = { data: [], about: {}, lines: null }
+const NO_BLOCK = { data: [], about: {}, lines: null, basic: [], advanced: [] }
 const SPENT_ENDING = 'the run stops and tells you'
 const ENDING = 'the flow ends here'
 const ANOTHER = 'another at the same time'
@@ -33,6 +33,13 @@ export function useBlockInspectorView(block, graph) {
   const data = dataFor(block, graph)
   const about = Object.fromEntries(data.map(reference => [reference, describeData(reference, graph.blocks)]))
   const { ports, back, spent } = linesOutOf(block, graph)
+  const fields = fieldsOf(block.type)
 
-  return { data, about, lines: { ports: ports.map(describePort), back, spent: describePort(spent) } }
+  return {
+    data,
+    about,
+    lines: { ports: ports.map(describePort), back, spent: describePort(spent) },
+    basic: fields.filter(field => !field.isAdvanced),
+    advanced: fields.filter(field => field.isAdvanced),
+  }
 }

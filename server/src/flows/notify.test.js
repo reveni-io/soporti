@@ -106,6 +106,21 @@ describe('notifyFlowEnded', () => {
     })
   })
 
+  it('shows a link in the name or the reason with its address, so nothing in it can pass for a link of Soporti', async () => {
+    const reason = '"File it" failed: "[Open the ticket](https://evil.example)" is not a Shortcut story.'
+
+    await notifyFlowEnded(
+      { ...FLOW, name: '<https://evil.example|Urgent>', userId: 7 },
+      { runId: 11, status: 'failed', reason }
+    )
+
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      '*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\nhttps://soporti.example.com/flows/3/runs'
+    )
+  })
+
   it('logs when Slack fails to tell about a failed run', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
     postDirectMessage.mockRejectedValueOnce(new Error('user_not_found'))

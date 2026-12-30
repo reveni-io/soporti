@@ -121,13 +121,12 @@ function RefInput({ field, value, data, onChange }) {
 function DayInput({ field, value, values, onChange }) {
   const options = values.repeats === SCHEDULE_WEEKLY ? WEEKDAY_OPTIONS : MONTH_DAY_OPTIONS
 
+  function handleDayChange(event) {
+    onChange(Number(event.target.value))
+  }
+
   return (
-    <select
-      className="input"
-      aria-label={field.label}
-      value={value ?? FLOW_FIRST_DAY}
-      onChange={event => onChange(Number(event.target.value))}
-    >
+    <select className="input" aria-label={field.label} value={value ?? FLOW_FIRST_DAY} onChange={handleDayChange}>
       {options.map(option => (
         <option key={option.value} value={option.value}>
           {option.name}

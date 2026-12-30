@@ -40,14 +40,11 @@ import {
 } from '../constants.js'
 import { findBlock } from './blocks.js'
 import { findDraftingAgent, findEditableField } from './graph.js'
+import { plainMarkdownText, plainSlackText } from './plain-text.js'
 import { checkWithGuard } from './guard-checks.js'
 import { fillReferences } from './references.js'
 
 const STORY_ID_RE = /^(?:sc-)?(\d+)$|\/story\/(\d+)(?:[/?#]|$)/i
-const SLACK_MENTION_RE = /<([!@#])([^>|]+)(?:\|([^>]*))?>/g
-const SLACK_LINK_RE = /<([a-z][a-z0-9+.-]*:[^>|]+)(?:\|([^>]*))?>/gi
-const MARKDOWN_LINK_RE = /\[([^\]]*)\]\(([^)\s]*)\)/g
-const MENTION_SIGNS = { '!': '', '@': '@', '#': '#' }
 const ZENDESK_WRITES_OFF =
   'Posting notes in Zendesk is off. Turn on “Let Soporti post internal notes on my tickets” in Settings → Connections.'
 const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
@@ -147,20 +144,21 @@ function checkCondition(block, run) {
   return { values: {}, port: passes ? FLOW_YES_PORT : FLOW_NO_PORT }
 }
 
-function showLink(url, label) {
-  return label ? `${label} (${url})` : url
+function fillShown(text, run) {
+  return fillReferences(text, { refs: run.refs, outputs: run.outputs, quote: ({ value }) => plainMarkdownText(value) })
 }
 
-function plainSlackText({ value }) {
-  return value
-    .replace(SLACK_MENTION_RE, (_, sign, target, label) => `${MENTION_SIGNS[sign]}${label || target}`)
-    .replace(SLACK_LINK_RE, (_, url, label) => showLink(url, label))
-    .replace(MARKDOWN_LINK_RE, (_, label, url) => showLink(url, label))
+function fillForSlack(text, run) {
+  return fillReferences(text, { refs: run.refs, outputs: run.outputs, quote: ({ value }) => plainSlackText(value) })
+}
+
+function fillAsIs(text, run) {
+  return run.fill(text)
 }
 
 async function postSlackMessage(block, run) {
-  const text = fillReferences(block.values.text, { refs: run.refs, outputs: run.outputs, quote: plainSlackText })
-  const posted = await postMessage(block.values.channel, text)
+  const text = fillForSlack(block.values.text, run)
+  const posted = await postMessage(block.values.channel, text, { unfurl: false })
 
   return { values: { link: posted.permalink ?? '' }, port: FLOW_OUT_PORT }
 }
@@ -170,7 +168,7 @@ async function postZendeskNote(block, run) {
 
   if (!connection?.writesEnabled) throw new Error(ZENDESK_WRITES_OFF)
 
-  const note = await postInternalNote(run.userId, run.trigger.id, run.fill(block.values.text))
+  const note = await postInternalNote(run.userId, run.trigger.id, fillShown(block.values.text, run))
 
   return { values: { link: note.url }, port: FLOW_OUT_PORT }
 }
@@ -228,13 +226,13 @@ function readStoryId(text) {
 
 async function commentOnStory(block, run, authorId) {
   const storyId = readStoryId(run.fill(block.values.story))
-  const comment = await addComment({ storyId, text: run.fill(block.values.text), authorId })
+  const comment = await addComment({ storyId, text: fillShown(block.values.text, run), authorId })
 
   return { values: { id: String(storyId), link: comment.app_url ?? '' }, port: FLOW_OUT_PORT }
 }
 
 async function fileStory(block, run, requestedById) {
-  const [name, ...description] = run.fill(block.values.text).trim().split('\n')
+  const [name, ...description] = fillShown(block.values.text, run).trim().split('\n')
   const story = await createStory({
     name,
     description: description.join('\n').trim(),
@@ -256,11 +254,11 @@ async function writeInShortcut(block, run) {
   return write(block, run, member?.id ?? null)
 }
 
-function unlessTesting(send) {
+function unlessTesting(send, fill) {
   return function sendOrShow(block, run) {
     if (!run.isTest) return send(block, run)
 
-    return { values: { text: run.fill(block.values.text) }, port: FLOW_OUT_PORT }
+    return { values: { text: fill(block.values.text, run) }, port: FLOW_OUT_PORT }
   }
 }
 
@@ -357,10 +355,10 @@ const EXECUTORS = {
   [FLOW_APPROVAL_BLOCK]: askForYes,
   [FLOW_QUESTION_BLOCK]: askQuestion,
   [FLOW_WAIT_BLOCK]: waitAWhile,
-  [FLOW_SLACK_MESSAGE_BLOCK]: unlessTesting(postSlackMessage),
-  [FLOW_ZENDESK_NOTE_BLOCK]: unlessTesting(postZendeskNote),
-  [FLOW_SHORTCUT_STORY_BLOCK]: unlessTesting(writeInShortcut),
-  [FLOW_GMAIL_REPLY_BLOCK]: unlessTesting(replyByEmail),
+  [FLOW_SLACK_MESSAGE_BLOCK]: unlessTesting(postSlackMessage, fillForSlack),
+  [FLOW_ZENDESK_NOTE_BLOCK]: unlessTesting(postZendeskNote, fillShown),
+  [FLOW_SHORTCUT_STORY_BLOCK]: unlessTesting(writeInShortcut, fillShown),
+  [FLOW_GMAIL_REPLY_BLOCK]: unlessTesting(replyByEmail, fillAsIs),
   [FLOW_GMAIL_LABEL_BLOCK]: labelEmail,
 }
 

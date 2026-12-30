@@ -2,7 +2,6 @@ import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { askHeadline, BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
-import { fieldsOf } from '../../block-fields.js'
 import { countTimes } from '../../flow-graph.js'
 import { useBlockInspectorView } from '../hooks/useBlockInspectorView/useBlockInspectorView.js'
 import './BlockInspector.css'
@@ -25,7 +24,7 @@ export default function BlockInspector({
   onConnectFrom,
   test,
 }) {
-  const { data, about, lines } = useBlockInspectorView(block, graph)
+  const { data, about, lines, basic, advanced } = useBlockInspectorView(block, graph)
 
   if (test?.ask) return <TestAsk test={test} token={token} onLogout={onLogout} />
 
@@ -40,8 +39,6 @@ export default function BlockInspector({
   }
 
   const definition = BLOCK_TYPES[block.type]
-  const fields = fieldsOf(block.type)
-  const advanced = fields.filter(field => field.isAdvanced)
 
   function handleTitleChange(event) {
     onChange({ ...block, title: event.target.value })
@@ -82,7 +79,7 @@ export default function BlockInspector({
         />
       </div>
       <p className="block-inspector__muted">{ABOUT[definition.kind]}</p>
-      {fields.filter(field => !field.isAdvanced).map(renderField)}
+      {basic.map(renderField)}
       {advanced.length > 0 && (
         <details>
           <summary className="block-field__label block-inspector__summary">Advanced options</summary>

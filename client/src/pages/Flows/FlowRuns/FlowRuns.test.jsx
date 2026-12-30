@@ -132,6 +132,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
     const list = await screen.findByRole('navigation', { name: 'Runs' })
+
     await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
     await userEvent.click(screen.getByRole('button', { name: /Triage/ }))
 
@@ -184,6 +185,7 @@ describe('FlowRuns', () => {
     expect(steps).toHaveTextContent('Not reached: “Is it urgent?”.')
 
     await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
+
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
 
     expect(within(detail).getByText('Got')).toBeInTheDocument()
@@ -248,6 +250,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
     const steps = await screen.findByRole('region', { name: 'Steps' })
+
     await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
 
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
@@ -270,6 +273,7 @@ describe('FlowRuns', () => {
     )
     const diagram = await screen.findByRole('region', { name: 'Flow' })
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+
     await userEvent.click(within(diagram).getByRole('button', { name: 'Open c' }))
 
     expect(within(detail).getByRole('heading', { name: 'New tickets' })).toBeInTheDocument()
@@ -375,6 +379,7 @@ describe('FlowRuns', () => {
     expect(within(screen.getByRole('region', { name: 'Flow' })).getByText('Fits a, b, c')).toBeInTheDocument()
 
     await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+
     const diagram = screen.getByRole('region', { name: 'Flow' })
 
     expect(within(diagram).getByText('Fits a, b')).toBeInTheDocument()

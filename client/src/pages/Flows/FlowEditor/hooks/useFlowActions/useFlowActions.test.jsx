@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useFlowActions } from './useFlowActions.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
-const FLOW = { id: 3, enabled: false }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -30,13 +29,14 @@ beforeEach(() => {
 
 describe('useFlowActions', () => {
   it('saves what is pending, then turns the flow on', async () => {
+    const flow = { id: 3, enabled: false }
     const order = []
     const flush = vi.fn(async () => order.push('flush'))
     global.fetch = vi.fn(async () => {
       order.push('patch')
-      return respond({ flow: { ...FLOW, enabled: true } })
+      return respond({ flow: { ...flow, enabled: true } })
     })
-    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok' }), { wrapper: RouterWrapper })
+    const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.toggle(flush))
 
@@ -50,13 +50,14 @@ describe('useFlowActions', () => {
   })
 
   it('says why the flow cannot be turned on, and logs out when the session is gone', async () => {
+    const flow = { id: 3, enabled: false }
     const onLogout = vi.fn()
     const flush = vi.fn().mockResolvedValue(null)
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error: 'Add a block that starts the flow.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
-    const { result } = renderHook(() => useFlowActions({ flow: FLOW, token: 'tok', onLogout }), {
+    const { result } = renderHook(() => useFlowActions({ flow, token: 'tok', onLogout }), {
       wrapper: RouterWrapper,
     })
 
@@ -72,15 +73,16 @@ describe('useFlowActions', () => {
   })
 
   it('says when a save turned the flow off', () => {
-    const { result } = renderHook(() => useFlowActions({ flow: { ...FLOW, enabled: true }, token: 'tok' }), {
+    const flow = { id: 3, enabled: true }
+    const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.takeSaved({ ...FLOW, enabled: true }))
+    act(() => result.current.takeSaved({ ...flow, enabled: true }))
 
     expect(result.current.notice).toBeNull()
 
-    act(() => result.current.takeSaved({ ...FLOW, enabled: false }))
+    act(() => result.current.takeSaved({ ...flow, enabled: false }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBe(
@@ -89,8 +91,9 @@ describe('useFlowActions', () => {
   })
 
   it('deletes the flow and goes back to the list', async () => {
+    const flow = { id: 3, enabled: false }
     global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
-    const { result } = renderHook(() => useActionsAndPath({ flow: FLOW, token: 'tok' }), { wrapper: RouterWrapper })
+    const { result } = renderHook(() => useActionsAndPath({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.remove())
 

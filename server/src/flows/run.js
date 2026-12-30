@@ -1,11 +1,4 @@
-import {
-  FLOW_ASK_WAITS,
-  FLOW_RUN_DONE,
-  FLOW_RUN_FAILED,
-  FLOW_RUN_RUNNING,
-  FLOW_WAIT_BLOCK,
-  FLOW_WAIT_TIMES,
-} from '../constants.js'
+import { FLOW_ASK_WAITS, FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_WAIT_BLOCK, FLOW_WAIT_TIMES } from '../constants.js'
 import {
   closeFlowAsks,
   createFlowAsks,
@@ -27,6 +20,8 @@ import { getFlowCheckpointer, threadOf } from './checkpointer.js'
 import { runFlowGraph } from './engine.js'
 import { createExecutor } from './executors.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
+
+const FLOW_RUN_DONE = 'done'
 
 const ERROR_MAX_LENGTH = 500
 const RUN_BROKE =

@@ -6,9 +6,7 @@ import {
   FLOW_BOT_FIELD,
   FLOW_CONDITION_BLOCK,
   FLOW_DAY_FIELD,
-  FLOW_EACH_MESSAGE_MODE,
   FLOW_FIRST_DAY,
-  FLOW_GMAIL_DRAFT,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -16,17 +14,12 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_GUARD_FIELD,
   FLOW_INTEGRATION_PREFIX,
-  FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
-  FLOW_OPERATOR_IS_NOT,
   FLOW_OUTPUTS_FIELD,
   FLOW_PICK_FIELD,
   FLOW_QUESTION_BLOCK,
   FLOW_REF_FIELD,
   FLOW_SCHEDULE_BLOCK,
-  FLOW_SHORTCUT_BUG,
-  FLOW_SHORTCUT_COMMENT,
-  FLOW_SHORTCUT_FEATURE,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SOURCES_FIELD,
@@ -34,12 +27,7 @@ import {
   FLOW_TEXT_FIELD,
   FLOW_THREAD_MODE,
   FLOW_TICKET_MODE,
-  FLOW_TIME_DAY,
   FLOW_TIME_FIELD,
-  FLOW_TIME_HOUR,
-  FLOW_TIME_NONE,
-  FLOW_TIME_TEN_MINUTES,
-  FLOW_TIME_WEEK,
   FLOW_VIEW_FIELD,
   FLOW_WAIT_BLOCK,
   FLOW_ZENDESK_NOTE_BLOCK,
@@ -50,38 +38,60 @@ import {
 } from '../../constants.js'
 import { REPEATS } from './block-catalog.js'
 
+const TIME_TEN_MINUTES = 'ten_minutes'
+const TIME_HOUR = 'hour'
+const TIME_DAY = 'day'
+const TIME_WEEK = 'week'
+const TIME_NONE = 'none'
+const OPERATOR_IS_NOT = 'is_not'
+const OPERATOR_CONTAINS = 'contains'
+const EACH_MESSAGE_MODE = 'message'
+const GMAIL_DRAFT = 'draft'
+const SHORTCUT_BUG = 'bug'
+const SHORTCUT_FEATURE = 'feature'
+const SHORTCUT_COMMENT = 'comment'
+const ID_DATA = 'id'
+const URL_DATA = 'url'
+const SUBJECT_DATA = 'subject'
+const BODY_DATA = 'body'
+const AT_DATA = 'at'
+const SINCE_DATA = 'since'
+const ANSWER_DATA = 'answer'
+const WARNINGS_DATA = 'warnings'
+const TEXT_DATA = 'text'
+const LINK_DATA = 'link'
 const WAIT_OPTIONS = [
-  { value: FLOW_TIME_DAY, name: '1 day' },
-  { value: FLOW_TIME_HOUR, name: '1 hour' },
-  { value: FLOW_TIME_NONE, name: 'No limit' },
+  { value: TIME_DAY, name: '1 day' },
+  { value: TIME_HOUR, name: '1 hour' },
+  { value: TIME_NONE, name: 'No limit' },
 ]
 export const WAIT_TIMES = [
-  { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },
-  { value: FLOW_TIME_HOUR, name: '1 hour' },
-  { value: FLOW_TIME_DAY, name: '1 day' },
-  { value: FLOW_TIME_WEEK, name: '1 week' },
+  { value: TIME_TEN_MINUTES, name: '10 minutes' },
+  { value: TIME_HOUR, name: '1 hour' },
+  { value: TIME_DAY, name: '1 day' },
+  { value: TIME_WEEK, name: '1 week' },
 ]
 const MODE_OPTIONS = [
   { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
-  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
+  { value: EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
 ]
 const GMAIL_MODE_OPTIONS = [
   { value: FLOW_THREAD_MODE, name: 'Once per conversation' },
-  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each new email' },
+  { value: EACH_MESSAGE_MODE, name: 'Each new email' },
 ]
 const GMAIL_ACTION_OPTIONS = [
-  { value: FLOW_GMAIL_DRAFT, name: 'Save a draft' },
+  { value: GMAIL_DRAFT, name: 'Save a draft' },
   { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
 const OPERATOR_OPTIONS = [
   { value: FLOW_OPERATOR_IS, name: 'is' },
-  { value: FLOW_OPERATOR_IS_NOT, name: 'is not' },
-  { value: FLOW_OPERATOR_CONTAINS, name: 'contains' },
+  { value: OPERATOR_IS_NOT, name: 'is not' },
+  { value: OPERATOR_CONTAINS, name: 'contains' },
 ]
 const SHORTCUT_OPTIONS = [
-  { value: FLOW_SHORTCUT_BUG, name: 'New bug' },
-  { value: FLOW_SHORTCUT_FEATURE, name: 'New feature' },
-  { value: FLOW_SHORTCUT_COMMENT, name: 'Comment on a story' },
+  { value: SHORTCUT_BUG, name: 'New bug' },
+  { value: SHORTCUT_FEATURE, name: 'New feature' },
+  { value: SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
 const LAST_WEEKDAY = WEEKDAY_LABELS.length - 1
@@ -91,42 +101,44 @@ const DAY_OUT_OF_RANGE = {
 }
 const REPEAT_OPTIONS = Object.entries(REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
-const TICKET_FIELDS = ['id', 'url', 'subject', 'customer', 'body']
-const EMAIL_FIELDS = ['id', 'url', 'subject', 'from', 'body']
-const AGENT_OUTPUT = 'answer'
+const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'customer', BODY_DATA]
+const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'from', BODY_DATA]
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
 const MAIN_FIELDS = {
-  [FLOW_ZENDESK_TICKETS_BLOCK]: 'body',
-  [FLOW_GMAIL_EMAILS_BLOCK]: 'body',
-  [FLOW_SCHEDULE_BLOCK]: 'since',
+  [FLOW_ZENDESK_TICKETS_BLOCK]: BODY_DATA,
+  [FLOW_GMAIL_EMAILS_BLOCK]: BODY_DATA,
+  [FLOW_SCHEDULE_BLOCK]: SINCE_DATA,
 }
 const REFERENCE_RE = /^@([a-z0-9_]+)\.([a-z0-9_]+)$/
 const DATA_ABOUT = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: {
-    id: 'the ticket number',
-    url: 'the link to the ticket',
-    subject: 'the ticket subject',
+    [ID_DATA]: 'the ticket number',
+    [URL_DATA]: 'the link to the ticket',
+    [SUBJECT_DATA]: 'the ticket subject',
     customer: 'the name of the customer',
-    body: 'the last message of the customer',
+    [BODY_DATA]: 'the message of the customer that started the run',
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {
-    id: 'the id of the conversation',
-    url: 'the link to the conversation',
-    subject: 'the subject of the conversation',
+    [ID_DATA]: 'the id of the conversation',
+    [URL_DATA]: 'the link to the conversation',
+    [SUBJECT_DATA]: 'the subject of the conversation',
     from: 'who sent the newest email',
-    body: 'the newest email',
+    [BODY_DATA]: 'the newest email',
   },
-  [FLOW_SCHEDULE_BLOCK]: { at: 'when this run was due', since: 'when the run before was due, empty the first time' },
-  [FLOW_BOT_BLOCK]: { answer: 'the answer of the bot' },
-  [FLOW_GUARD_BLOCK]: { warnings: 'what the guard warned about' },
-  [FLOW_APPROVAL_BLOCK]: { text: 'the text they said yes to, with their changes' },
-  [FLOW_QUESTION_BLOCK]: { answer: 'their answer' },
-  [FLOW_SLACK_MESSAGE_BLOCK]: { link: 'the link to the message' },
-  [FLOW_ZENDESK_NOTE_BLOCK]: { link: 'the link to the note' },
-  [FLOW_SHORTCUT_STORY_BLOCK]: { id: 'the story number', link: 'the link to the story' },
-  [FLOW_GMAIL_REPLY_BLOCK]: { link: 'the link to the email' },
-  [FLOW_GMAIL_LABEL_BLOCK]: { link: 'the link to the email' },
+  [FLOW_SCHEDULE_BLOCK]: {
+    [AT_DATA]: 'when this run was due',
+    [SINCE_DATA]: 'when the run before was due, empty the first time',
+  },
+  [FLOW_BOT_BLOCK]: { [ANSWER_DATA]: 'the answer of the bot' },
+  [FLOW_GUARD_BLOCK]: { [WARNINGS_DATA]: 'what the guard warned about' },
+  [FLOW_APPROVAL_BLOCK]: { [TEXT_DATA]: 'the text they said yes to, with their changes' },
+  [FLOW_QUESTION_BLOCK]: { [ANSWER_DATA]: 'their answer' },
+  [FLOW_SLACK_MESSAGE_BLOCK]: { [LINK_DATA]: 'the link to the message' },
+  [FLOW_ZENDESK_NOTE_BLOCK]: { [LINK_DATA]: 'the link to the note' },
+  [FLOW_SHORTCUT_STORY_BLOCK]: { [ID_DATA]: 'the story number', [LINK_DATA]: 'the link to the story' },
+  [FLOW_GMAIL_REPLY_BLOCK]: { [LINK_DATA]: 'the link to the email' },
+  [FLOW_GMAIL_LABEL_BLOCK]: { [LINK_DATA]: 'the link to the email' },
 }
 const BLOCK_FIELDS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: [
@@ -213,13 +225,13 @@ const BLOCK_FIELDS = {
   [FLOW_ZENDESK_NOTE_BLOCK]: [{ key: 'text', label: 'Note', kind: FLOW_AREA_FIELD }],
   [FLOW_SHORTCUT_STORY_BLOCK]: [
     { key: 'how', label: 'What to do', kind: FLOW_PICK_FIELD, options: SHORTCUT_OPTIONS },
-    { key: 'team', label: 'Team', kind: FLOW_TEAM_FIELD, shown: values => values.how !== FLOW_SHORTCUT_COMMENT },
+    { key: 'team', label: 'Team', kind: FLOW_TEAM_FIELD, shown: values => values.how !== SHORTCUT_COMMENT },
     {
       key: 'story',
       label: 'Story',
       kind: FLOW_TEXT_FIELD,
       help: 'Its number or link, or a field like @triage.story.',
-      shown: values => values.how === FLOW_SHORTCUT_COMMENT,
+      shown: values => values.how === SHORTCUT_COMMENT,
     },
     {
       key: 'text',
@@ -256,23 +268,23 @@ const BLOCK_FIELDS = {
 const GIVES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: () => TICKET_FIELDS,
   [FLOW_GMAIL_EMAILS_BLOCK]: () => EMAIL_FIELDS,
-  [FLOW_SCHEDULE_BLOCK]: () => ['at', 'since'],
+  [FLOW_SCHEDULE_BLOCK]: () => [AT_DATA, SINCE_DATA],
   [FLOW_AGENT_BLOCK]: values => values.outputs ?? [],
-  [FLOW_BOT_BLOCK]: () => ['answer'],
+  [FLOW_BOT_BLOCK]: () => [ANSWER_DATA],
   [FLOW_CONDITION_BLOCK]: () => [],
-  [FLOW_GUARD_BLOCK]: () => ['warnings'],
-  [FLOW_APPROVAL_BLOCK]: () => ['text'],
-  [FLOW_QUESTION_BLOCK]: () => ['answer'],
+  [FLOW_GUARD_BLOCK]: () => [WARNINGS_DATA],
+  [FLOW_APPROVAL_BLOCK]: () => [TEXT_DATA],
+  [FLOW_QUESTION_BLOCK]: () => [ANSWER_DATA],
   [FLOW_WAIT_BLOCK]: () => [],
-  [FLOW_SLACK_MESSAGE_BLOCK]: () => ['link'],
-  [FLOW_ZENDESK_NOTE_BLOCK]: () => ['link'],
-  [FLOW_SHORTCUT_STORY_BLOCK]: () => ['id', 'link'],
-  [FLOW_GMAIL_REPLY_BLOCK]: () => ['link'],
-  [FLOW_GMAIL_LABEL_BLOCK]: () => ['link'],
+  [FLOW_SLACK_MESSAGE_BLOCK]: () => [LINK_DATA],
+  [FLOW_ZENDESK_NOTE_BLOCK]: () => [LINK_DATA],
+  [FLOW_SHORTCUT_STORY_BLOCK]: () => [ID_DATA, LINK_DATA],
+  [FLOW_GMAIL_REPLY_BLOCK]: () => [LINK_DATA],
+  [FLOW_GMAIL_LABEL_BLOCK]: () => [LINK_DATA],
 }
 const INITIAL_VALUES = {
-  [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [AGENT_OUTPUT] }),
-  [FLOW_WAIT_BLOCK]: () => ({ time: FLOW_TIME_DAY }),
+  [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [ANSWER_DATA] }),
+  [FLOW_WAIT_BLOCK]: () => ({ time: TIME_DAY }),
   [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 
