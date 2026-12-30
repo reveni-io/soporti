@@ -51,6 +51,20 @@ describe('useVideos', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['storyboard', 'failed', 'cancelled', 'ready'])(
+    'does not poll for a video that waits for an answer or has stopped, like a %s one',
+    async status => {
+      global.fetch = vi.fn().mockResolvedValue(respond({ videos: [{ ...summary('a', status), previewVersion: null }] }))
+
+      const { result } = renderHook(() => useVideos('tok', vi.fn()))
+      await advance(0)
+      await advance(20000)
+
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(result.current.isGenerating).toBe(false)
+    }
+  )
+
   it('stops polling once no video is in progress', async () => {
     global.fetch = vi
       .fn()

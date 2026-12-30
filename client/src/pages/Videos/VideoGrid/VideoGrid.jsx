@@ -1,18 +1,39 @@
 import VideoCard from './VideoCard/VideoCard.jsx'
+import { buildLibrary } from '../video-library.js'
 import './VideoGrid.css'
 
-export default function VideoGrid({ videos, loading, error, token, onLogout }) {
+export default function VideoGrid({ videos, query, loading, error, token, onLogout }) {
   if (loading) return <p className="video-grid__status">Loading your videos…</p>
   if (error) return <p className="alert alert--error">{error}</p>
   if (videos.length === 0) {
     return <p className="video-grid__status">No videos yet. Press New video to write the first brief.</p>
   }
 
+  const groups = buildLibrary(videos, query)
+  if (groups.length === 0) return <p className="video-grid__status">{`No videos match “${query.trim()}”.`}</p>
+
   return (
-    <ul className="video-grid">
-      {videos.map(video => (
-        <VideoCard key={video.id} video={video} token={token} onLogout={onLogout} />
+    <div className="video-grid">
+      {groups.map(group => (
+        <VideoGroup key={group.id} group={group} token={token} onLogout={onLogout} />
       ))}
-    </ul>
+    </div>
+  )
+}
+
+function VideoGroup({ group, token, onLogout }) {
+  const titleId = `video-group-${group.id}`
+
+  return (
+    <section className="video-grid__group" aria-labelledby={titleId}>
+      <h2 id={titleId} className="video-grid__title">
+        {group.title}
+      </h2>
+      <ul className="video-grid__list">
+        {group.items.map(({ video, alsoFormats }) => (
+          <VideoCard key={video.id} video={video} alsoFormats={alsoFormats} token={token} onLogout={onLogout} />
+        ))}
+      </ul>
+    </section>
   )
 }

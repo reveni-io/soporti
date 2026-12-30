@@ -13,8 +13,29 @@
   transition: width 0.4s ease;
 }
 
+.progress-bar--indeterminate .progress-bar__fill {
+  width: 40%;
+  animation: progress-bar-sweep 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes progress-bar-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .progress-bar__fill {
     transition: none;
+  }
+
+  .progress-bar--indeterminate .progress-bar__fill {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
   }
 }

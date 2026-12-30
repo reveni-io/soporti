@@ -1,9 +1,3 @@
 .video-status-badge {
   white-space: nowrap;
 }
-
-.video-status-badge--failed {
-  color: var(--warning-text);
-  background-color: var(--warning-bg);
-  border-color: var(--warning-border);
-}

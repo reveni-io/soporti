@@ -15,6 +15,7 @@ export default function Videos() {
   const navigate = useNavigate()
   const { videos, loading, error } = useVideos(token, logout)
   const [isCreating, setIsCreating] = useState(false)
+  const [query, setQuery] = useState('')
 
   function handleCreated(video) {
     navigate(ROUTES.VIDEO.replace(':id', video.id))
@@ -28,13 +29,21 @@ export default function Videos() {
           <span className="page-back__label">&larr; Chat</span>
         </Link>
         <h1 className="videos__title">Videos</h1>
+        <input
+          className="input videos__search"
+          type="search"
+          aria-label="Search videos"
+          placeholder="Search by title or repo"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+        />
         <button type="button" className="btn btn--primary" onClick={() => setIsCreating(true)}>
           New video
         </button>
       </header>
 
       <main className="videos__body">
-        <VideoGrid videos={videos} loading={loading} error={error} token={token} onLogout={logout} />
+        <VideoGrid videos={videos} query={query} loading={loading} error={error} token={token} onLogout={logout} />
       </main>
 
       {isCreating && (

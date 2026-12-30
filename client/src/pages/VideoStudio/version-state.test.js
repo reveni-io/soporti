@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeEta, estimateQueueMinutes, isComposing, isRendering, videoFileName } from './version-state.js'
+import { estimateQueueMinutes, isComposing, isRendering, videoFileName } from './version-state.js'
 
 describe('version-state', () => {
   it.each([
@@ -24,12 +24,6 @@ describe('version-state', () => {
   it('estimates the wait from the place in the queue', () => {
     expect(estimateQueueMinutes(1)).toBe(15)
     expect(estimateQueueMinutes(3)).toBe(45)
-  })
-
-  it('describes the time left of a render', () => {
-    expect(describeEta(null)).toBeNull()
-    expect(describeEta(20)).toBe('Less than a minute left')
-    expect(describeEta(150)).toBe('About 3 min left')
   })
 
   it('names the downloaded file after the title and the version', () => {

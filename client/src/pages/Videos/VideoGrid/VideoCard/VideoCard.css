@@ -1,34 +1,24 @@
-.video-card {
-  overflow: hidden;
-  transition: box-shadow 0.15s ease;
-}
-
-.video-card:hover {
-  box-shadow: var(--shadow-card-hover);
-}
-
 .video-card__link {
   display: flex;
   flex-direction: column;
-  color: inherit;
+  gap: var(--sp2);
+  color: var(--text-primary);
   text-decoration: none;
-}
-
-.video-card__media {
-  position: relative;
-}
-
-.video-card__media .progress-bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 0;
+  border-radius: var(--radius-lg);
 }
 
 .video-card__thumbnail {
+  overflow: hidden;
+  margin-bottom: var(--sp1);
   aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--bg-subtle), var(--border-default));
+  box-shadow: 0 0 0 1px var(--border-default);
+  transition: box-shadow var(--motion-base) var(--ease-out-expo);
+}
+
+.video-card__link:hover .video-card__thumbnail {
+  box-shadow: 0 0 0 2px var(--accent-strong);
 }
 
 .video-card__image {
@@ -39,32 +29,43 @@
   background: var(--green-deep);
 }
 
-.video-card__body {
+.video-card__heading {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp1);
-  padding: var(--sp3) var(--sp4) var(--sp4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp1) var(--sp3);
 }
 
 .video-card__title {
+  flex: 1 1 10rem;
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--fs-base);
+  font-size: var(--fs-lg);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.video-card__footer {
+.video-card__meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--sp2);
-  margin-top: var(--sp2);
+  gap: var(--sp3);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+.video-card__meta .video-meta {
+  color: inherit;
+  font-size: inherit;
+  white-space: normal;
 }
 
 .video-card__date {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-card__thumbnail {
+    transition: none;
+  }
 }
