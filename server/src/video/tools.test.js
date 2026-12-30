@@ -39,6 +39,8 @@ const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).
 const VIEW = { repo: 'acme/web', path: 'views/checkout' }
 const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
 const BUTTON = { repo: 'acme/ui', path: 'button/index' }
+const VIEW_SHA = 'a'.repeat(64)
+const STYLES_SHA = 'b'.repeat(64)
 
 let ctx
 
@@ -527,6 +529,20 @@ describe('check_video', () => {
     await expect(runVideoCheck(ctx)).rejects.toThrow('Chromium crashed')
   })
 
+  it('counts the files opened for the version an edit starts from as opened for its pieces', async () => {
+    const manifest = { 'ui/button.js': { draws: 'Buttons', sources: [VIEW] } }
+    ctx.state.readSources = new Map([[`${VIEW.repo}:${VIEW.path}`, VIEW_SHA]])
+    files.readProjectFiles.mockResolvedValue({
+      ...exampleProjectFixture.files,
+      'ui/button.js': '',
+      'ui/pieces.json': JSON.stringify(manifest),
+    })
+
+    const result = await invokeJson('check_video', {})
+
+    expect(result.warnings).toEqual([])
+  })
+
   it('warns about UI pieces that are not declared or name files never opened, without failing', async () => {
     const manifest = { 'ui/button.js': { draws: 'Buttons', sources: [VIEW, STYLES] } }
     ctx.state.readSources = new Map([[`${VIEW.repo}:${VIEW.path}`, 'sha']])
@@ -545,7 +561,7 @@ describe('check_video', () => {
     expect(result.warnings).toEqual([
       'The soundtrack is quiet.',
       '"ui/table.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
-      '"ui/button.js" is drawn from files never opened in this version (acme/web views/checkout.styles): open them with get_file_contents, or remove them from its sources.',
+      '"ui/button.js" is drawn from files that were never opened for this project (acme/web views/checkout.styles): open them with get_file_contents, or remove them from its sources.',
     ])
   })
 
@@ -562,9 +578,6 @@ describe('check_video', () => {
 })
 
 describe('check_video source files', () => {
-  const VIEW_SHA = 'a'.repeat(64)
-  const STYLES_SHA = 'b'.repeat(64)
-
   function pending(...sources) {
     return new Map(sources.map(source => [`${source.repo}:${source.path}`, source]))
   }

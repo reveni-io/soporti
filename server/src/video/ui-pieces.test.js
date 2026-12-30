@@ -52,7 +52,7 @@ describe('parseUiPieces', () => {
     })
   })
 
-  it('reports files under ui/ the manifest does not declare, and a project with no manifest at all', () => {
+  it('reports files under ui/ the manifest does not declare, the tokens stylesheet included, and a project with no manifest', () => {
     const { pieces, problems } = parseUiPieces(projectWith({ 'ui/button.js': BUTTON_ENTRY }), REPOS)
     const withoutManifest = { 'ui/button.js': '', 'screens.js': '' }
 
@@ -136,7 +136,7 @@ describe('findUiPieceProblems', () => {
     expect(findUiPieceProblems({ files, repos: REPOS, readSources: readSet(BUTTON) })).toEqual([
       'ui/pieces.json declares "ui/table.js", which is not a project file under ui/.',
       '"ui/button.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
-      '"ui/tokens.css" is drawn from files never opened in this version (acme/shop src/theme/tokens): open them with get_file_contents, or remove them from its sources.',
+      '"ui/tokens.css" is drawn from files that were never opened for this project (acme/shop src/theme/tokens): open them with get_file_contents, or remove them from its sources.',
     ])
   })
 })

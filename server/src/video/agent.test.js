@@ -364,6 +364,7 @@ describe('composeVideo', () => {
 
       await composeVideo(withSources(), { signal: new AbortController().signal, reporter })
 
+      expect(buildVideoTools).toHaveBeenCalledTimes(1)
       const [ctx] = buildVideoTools.mock.calls[0]
       expect(ctx.state.readSources).toEqual(
         new Map([

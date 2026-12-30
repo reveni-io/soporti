@@ -46,6 +46,7 @@ function parseSources(file, sources, repos) {
 
   const parsed = sources.map(source => parseSource(file, source, repos))
   const failed = parsed.find(item => item.error)
+
   if (failed) return failed
 
   return { value: parsed.map(item => item.value) }
@@ -62,6 +63,7 @@ function parsePiece(file, entry, { files, repos }) {
   }
 
   const sources = parseSources(file, entry.sources, repos)
+
   if (sources.error) return sources
 
   return { value: { file, draws, sources: sources.value } }
@@ -70,15 +72,15 @@ function parsePiece(file, entry, { files, repos }) {
 function findUndeclaredFiles(files, manifest) {
   return Object.keys(files)
     .filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST && !Object.hasOwn(manifest, path))
-    .map(
-      path =>
-        `"${path}" is under ${UI_PIECES_FOLDER} but ${UI_PIECES_MANIFEST} does not declare it: declare what it draws and its sources, or move it out of ${UI_PIECES_FOLDER}.`
-    )
+    .map(path => {
+      return `"${path}" is under ${UI_PIECES_FOLDER} but ${UI_PIECES_MANIFEST} does not declare it: declare what it draws and its sources, or move it out of ${UI_PIECES_FOLDER}.`
+    })
 }
 
 export function parseUiPieces(files, repos) {
   const content = files[UI_PIECES_MANIFEST]
   const manifest = content === undefined ? { value: {} } : parseManifest(content)
+
   if (manifest.error) return { pieces: [], problems: [manifest.error] }
 
   const parsed = Object.entries(manifest.value).map(([file, entry]) => parsePiece(file, entry, { files, repos }))
@@ -98,7 +100,7 @@ function describeUnopenedSources(piece, readSources) {
 
   const names = unread.map(source => `${source.repo} ${source.path}`).join(', ')
 
-  return `"${piece.file}" is drawn from files never opened in this version (${names}): open them with get_file_contents, or remove them from its sources.`
+  return `"${piece.file}" is drawn from files that were never opened for this project (${names}): open them with get_file_contents, or remove them from its sources.`
 }
 
 export function findUiPieceProblems({ files, repos, readSources }) {
