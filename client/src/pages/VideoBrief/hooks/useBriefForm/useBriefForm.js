@@ -45,7 +45,7 @@ function toSource(answer) {
 }
 
 function answerOfSource(source) {
-  return { suggestion: null, source: source.pullRequest, sourceError: source.error }
+  return { suggestion: null, source: source.card, sourceError: source.error }
 }
 
 function tickSourceRepo(fields, card) {
@@ -191,7 +191,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   }
 
   function toggleRepo(fullName) {
-    const card = sourceRef.current.pullRequest
+    const card = sourceRef.current.card
 
     touch('repos')
     setFields(previous => tickSourceRepo({ ...previous, repos: toggle(previous.repos, fullName) }, card))

@@ -2,15 +2,21 @@ import { isStoryNotFound, readStory, storyToolName } from './task-tools.js'
 import { truncateText } from './truncate.js'
 import { VIDEO_SOURCE_STORY } from '../constants.js'
 
+const MAX_TITLE_LENGTH = 200
 const MAX_DESCRIPTION_LENGTH = 4000
 const MAX_TASKS = 30
+const MAX_TASK_LENGTH = 300
 const STORY_UNAVAILABLE_ERROR = 'Soporti cannot open that story. Check the link.'
+
+function trimTask(task) {
+  return { ...task, text: truncateText(task.text.trim(), MAX_TASK_LENGTH) }
+}
 
 function trimStory(story) {
   return {
-    title: story.title,
+    title: truncateText(story.title.trim(), MAX_TITLE_LENGTH),
     description: truncateText(story.description.trim(), MAX_DESCRIPTION_LENGTH),
-    tasks: story.tasks.slice(0, MAX_TASKS),
+    tasks: story.tasks.slice(0, MAX_TASKS).map(trimTask),
     moreTasks: Math.max(story.tasks.length - MAX_TASKS, 0),
   }
 }

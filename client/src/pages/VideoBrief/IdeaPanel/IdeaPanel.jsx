@@ -42,8 +42,15 @@ export default function IdeaPanel({
   const errorId = useId()
   const ideaRef = useRef(null)
   const [startKind, setStartKind] = useState(VIDEO_START_KINDS.SENTENCE)
+  const [cardKind, setCardKind] = useState(null)
+  const sourceKind = source?.kind ?? null
   const storyName = describeStoryTools(storyTools)
   const linkKinds = storyName ? `a pull request or a ${storyName}` : 'a pull request'
+
+  if (sourceKind !== cardKind) {
+    setCardKind(sourceKind)
+    if (sourceKind) setStartKind(sourceKind)
+  }
 
   function handleStartSelect(kind) {
     setStartKind(kind)
@@ -106,11 +113,7 @@ export default function IdeaPanel({
         </AttachmentField>
       </div>
 
-      <StartFrom
-        selected={source ? source.kind : startKind}
-        isStoryAvailable={Boolean(storyName)}
-        onSelect={handleStartSelect}
-      />
+      <StartFrom selected={startKind} isStoryAvailable={Boolean(storyName)} onSelect={handleStartSelect} />
     </section>
   )
 }

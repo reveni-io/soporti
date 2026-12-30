@@ -96,6 +96,29 @@ describe('IdeaPanel', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('presses the start the person picks even while a card is shown', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <IdeaPanel
+        idea="https://example.com/acme/shop/pull/482"
+        storyTools={[]}
+        source={{ kind: 'pull-request', repo: 'acme/shop', number: 482, title: 'Add recurring orders', branch: 'main' }}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'A sentence' }))
+
+    expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('offers a story only when a task tool is connected, and names the tool', async () => {
     const user = userEvent.setup()
     render(

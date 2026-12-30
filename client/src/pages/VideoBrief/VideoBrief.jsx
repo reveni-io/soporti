@@ -73,7 +73,7 @@ export default function VideoBrief() {
               loading={reposLoading}
               error={reposError}
               selected={fields.repos}
-              lockedRepo={form.source.pullRequest?.repo ?? null}
+              lockedRepo={form.source.card?.repo ?? null}
               path={fields.path}
               selectionError={errors.repos}
               candidates={form.candidates}

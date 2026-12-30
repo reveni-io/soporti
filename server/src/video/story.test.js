@@ -11,6 +11,8 @@ const LONG_DESCRIPTION_LENGTH = 5000
 const MAX_DESCRIPTION_LENGTH = 4000
 const TASK_COUNT = 35
 const MAX_TASKS = 30
+const MAX_TITLE_LENGTH = 200
+const MAX_TASK_LENGTH = 300
 
 function storyFromApi(overrides = {}) {
   return { name: 'Repeat an order', description: '  From the account page.  ', tasks: [], ...overrides }
@@ -68,6 +70,18 @@ describe('loadStory', () => {
     expect(story.description.endsWith('…')).toBe(true)
     expect(story.tasks).toHaveLength(MAX_TASKS)
     expect(story.moreTasks).toBe(TASK_COUNT - MAX_TASKS)
+  })
+
+  it('cuts a long title and a long task', async () => {
+    shortcut.getStory.mockResolvedValue(
+      storyFromApi({ name: 't'.repeat(500), tasks: [{ description: 'x'.repeat(1000), complete: false }] })
+    )
+
+    const story = await loadStory(SOURCE)
+
+    expect(story.title).toHaveLength(MAX_TITLE_LENGTH)
+    expect(story.tasks[0].text).toHaveLength(MAX_TASK_LENGTH)
+    expect(story.tasks[0].text.endsWith('…')).toBe(true)
   })
 
   it('logs the reason and returns nothing when the story cannot be read', async () => {

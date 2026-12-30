@@ -518,7 +518,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(`${LINK} as a clip`))
     await act(async () => result.current.setIdea(`${LINK} as a clip`))
 
-    expect(result.current.source.pullRequest).toEqual(pullRequestSourceFixture)
+    expect(result.current.source.card).toEqual(PULL_REQUEST)
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))

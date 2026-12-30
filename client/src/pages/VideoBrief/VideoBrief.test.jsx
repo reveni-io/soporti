@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
@@ -510,8 +510,10 @@ describe('VideoBrief', () => {
     )
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/videos/story-tools', expect.anything())
+      expect(global.fetch.mock.calls.filter(([url]) => url === '/api/videos/story-tools')).toHaveLength(1)
     })
+    expect(global.fetch).toHaveBeenCalledWith('/api/videos/story-tools', expect.anything())
+    await act(async () => {})
     expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
   })
 })
