@@ -20,6 +20,7 @@ function findUnnamed(names, reply) {
 
 function describeUnnamed(notice, output) {
   const unnamed = findUnnamed(output[notice.field], output.reply)
+
   if (unnamed.length === 0) return null
 
   return notice.describe(unnamed)

@@ -208,7 +208,7 @@ export function buildCompositionPrompt({ video, version, previousSummary, availa
   const sections = [
     renderCompositionBrief(video.brief),
     renderDocuments(video.brief.attachments),
-    renderImages(video.brief.attachments, availableImageIds, { withIds: true }),
+    renderImages(video.brief.attachments, availableImageIds, { shouldListIds: true }),
     renderApprovedStoryboard(video.storyboard),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),

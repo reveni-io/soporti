@@ -74,18 +74,18 @@ export function renderDocuments(attachments) {
   return `## Attached documents\n\n${rendered.join('\n\n')}`
 }
 
-function describeImage(image, { availableImageIds, withIds }) {
+function describeImage(image, { availableImageIds, shouldListIds }) {
   if (!availableImageIds.has(image.imageId)) return `- ${image.name} (no longer available)`
-  if (!withIds) return `- ${image.name} (attached below)`
+  if (!shouldListIds) return `- ${image.name} (attached below)`
 
   return `- ${image.name} (attached below, imageId \`${image.imageId}\`)`
 }
 
-export function renderImages(attachments, availableImageIds, { withIds = false } = {}) {
+export function renderImages(attachments, availableImageIds, { shouldListIds = false } = {}) {
   const images = attachments.filter(attachment => attachment.imageId)
   if (images.length === 0) return null
 
-  const lines = images.map(image => describeImage(image, { availableImageIds, withIds }))
+  const lines = images.map(image => describeImage(image, { availableImageIds, shouldListIds }))
   return `## Attached images\n\n${lines.join('\n')}`
 }
 

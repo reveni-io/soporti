@@ -78,10 +78,12 @@ function describeEmbeddedAsset(path, asset) {
 
 async function findEmbeddingProblem({ path, content, loadPrevious }) {
   const embedded = findEmbeddedAssets(content)
+
   if (embedded.length === 0) return null
 
   const existing = new Set(findEmbeddedAssets((await loadPrevious()) ?? ''))
   const added = embedded.find(asset => !existing.has(asset))
+
   if (!added) return null
 
   return describeEmbeddedAsset(path, added)

@@ -45,15 +45,22 @@ describe('findEmbeddedAssets', () => {
     ['SVG', SVG],
     ['XML-declared SVG', encode('<?xml version="1.0"?><svg>')],
   ])('finds the base64 of a %s file kept apart from its data URI', (_label, payload) => {
-    const text = `const LOGO = '${payload}'\nimg.src = 'data:image/' + 'png;base64,' + LOGO`
+    const text = `const LOGO = '${payload}'\nimg.src = R.DATA.prefix + LOGO`
 
     expect(findEmbeddedAssets(text)).toEqual([payload])
   })
 
-  it('finds a payload split into short strings by its first piece', () => {
-    const text = `const LOGO = ['${PNG.slice(0, 48)}', '${PNG.slice(48, 96)}', '${PNG.slice(96)}'].join('')`
+  it('finds a payload split into strings shorter than a run it would flag', () => {
+    const pieces = PNG.match(/.{1,20}/g)
+    const concatenated = `const LOGO = '${pieces.join("' +\n  '")}'`
+    const listed = `const LOGO = ["${pieces.join('", "')}"].join('')`
 
-    expect(findEmbeddedAssets(text)).toEqual([PNG.slice(0, 48)])
+    expect(findEmbeddedAssets(concatenated)).toEqual([PNG])
+    expect(findEmbeddedAssets(listed)).toEqual([PNG])
+  })
+
+  it('finds a data URI whose prefix is split into strings', () => {
+    expect(findEmbeddedAssets("img.src = 'data:image/' + 'png;base64,' + LOGO")).toEqual(['data:image/png;base64,'])
   })
 
   it.each([
@@ -78,6 +85,10 @@ describe('findEmbeddedAssets', () => {
     ],
     ['a signature followed by a short run', "const ID = 'iVBORw0KGgoAAAANSU'"],
     ['plain copy', 'Reports go out at once: the data: field shows PHN2Zy and /9j/ in the docs.'],
+    [
+      'joined strings that are not a file',
+      "font-family: 'Inter', 'Helvetica', sans-serif; const ID = 'iVBORw0KGgo' + id",
+    ],
   ])('allows %s', (_label, text) => {
     expect(findEmbeddedAssets(text)).toEqual([])
   })
@@ -87,6 +98,7 @@ describe('findEmbeddedAssets', () => {
       `data:image/png${';x'.repeat(20)}`.repeat(10_000),
       `data:image/png${';x'.repeat(200 * KB)}`,
       `iVBORw0KGgo${'A'.repeat(20)}-`.repeat(12_000),
+      `'${' +'.repeat(100)}`.repeat(2000),
       'A'.repeat(400 * KB),
     ]
     const started = performance.now()

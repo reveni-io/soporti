@@ -1,4 +1,5 @@
 const MIN_RUN_LENGTH = 40
+const STRING_JOIN_RE = /(['"`])\s*[+,]\s*\1/g
 const DATA_URI_RE = /data:([\w.+-]{1,100}\/[\w.+-]{1,100})(?:;[\w.+=-]{0,100}){0,10};base64,[A-Za-z0-9+/=]*/gi
 const ASSET_MIME_RE =
   /^(?:image\/|font\/|application\/(?:x-)?font-|application\/vnd\.ms-fontobject$|application\/octet-stream$)/i
@@ -14,5 +15,7 @@ function findFileRuns(text) {
 }
 
 export function findEmbeddedAssets(text) {
-  return [...findDataUris(text), ...findFileRuns(text)]
+  const joined = text.replace(STRING_JOIN_RE, '')
+
+  return [...findDataUris(joined), ...findFileRuns(joined)]
 }

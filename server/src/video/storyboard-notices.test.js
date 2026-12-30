@@ -20,9 +20,9 @@ describe('completeReply', () => {
   })
 
   it('keeps the reply as it is when it names every missing image, whatever the case', () => {
-    const reply = 'Aquí tienes el guion. No encuentro el logo de ACME PAY ni la foto del equipo.'
+    const reply = 'Here is the storyboard. I cannot find the ACME PAY logo or the team photo.'
 
-    expect(completeReply({ reply, missingImages: ['Acme Pay', 'foto del equipo'] })).toBe(reply)
+    expect(completeReply({ reply, missingImages: ['Acme Pay', 'team photo'] })).toBe(reply)
   })
 
   it('adds a line with the missing images the reply forgot to name', () => {

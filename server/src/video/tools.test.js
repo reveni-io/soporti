@@ -32,6 +32,8 @@ const KB = 1024
 const MB = 1024 * KB
 const IMAGE_ID = '5b0f7c3e-1d2a-4e3f-9a8b-7c6d5e4f3a2b'
 const PNG = Buffer.from('png-bytes')
+const PNG_BASE64 = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200, 1)]).toString('base64')
+const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).toString('base64')
 
 let ctx
 
@@ -247,15 +249,12 @@ describe('project file tools', () => {
 })
 
 describe('images and fonts written as base64', () => {
-  const pngBase64 = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200, 1)]).toString('base64')
-  const woff2Base64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).toString('base64')
-
   it('refuses to write a file that embeds an image, and says what to do instead', async () => {
     files.readProjectFile.mockResolvedValue(null)
 
     const result = await invokeJson('write_project_file', {
       path: 'data.js',
-      content: `R.DATA = { logo: 'data:image/png;base64,${pngBase64}' }`,
+      content: `R.DATA = { logo: 'data:image/png;base64,${PNG_BASE64}' }`,
     })
 
     expect(result.error).toContain(
@@ -275,7 +274,7 @@ describe('images and fonts written as base64', () => {
     const result = await invokeJson('edit_project_file', {
       path: 'style.css',
       oldString: "local('Brand')",
-      newString: `url(data:font/woff2;base64,${woff2Base64})`,
+      newString: `url(data:font/woff2;base64,${WOFF2_BASE64})`,
     })
 
     expect(result.error).toContain('"style.css" would embed an image or a font as base64 ("data:font/woff2;base64,')
@@ -288,7 +287,7 @@ describe('images and fonts written as base64', () => {
     const result = await invokeJson('edit_project_file', {
       path: 'scenes.js',
       oldString: "const LOGO = ''",
-      newString: `const LOGO = '${pngBase64}'`,
+      newString: `const LOGO = '${PNG_BASE64}'`,
     })
 
     expect(result.error).toContain('"scenes.js" would embed an image or a font as base64 ("iVBORw0KGgo')
@@ -296,7 +295,7 @@ describe('images and fonts written as base64', () => {
   })
 
   it('edits another part of a file that already embedded an image', async () => {
-    const legacyImage = `data:image/png;base64,${pngBase64.repeat(1000)}`
+    const legacyImage = `data:image/png;base64,${PNG_BASE64.repeat(1000)}`
     files.readProjectFile.mockResolvedValue(`const LOGO = '${legacyImage}'\nconst COLOR = 'green'`)
 
     const result = await invokeJson('edit_project_file', {
@@ -312,7 +311,7 @@ describe('images and fonts written as base64', () => {
   })
 
   it('rewrites a whole file that keeps the image it already had', async () => {
-    const legacy = `R.DATA = { logo: 'data:image/png;base64,${pngBase64}', color: 'green' }`
+    const legacy = `R.DATA = { logo: 'data:image/png;base64,${PNG_BASE64}', color: 'green' }`
     files.readProjectFile.mockResolvedValue(legacy)
 
     const result = await invokeJson('write_project_file', {
