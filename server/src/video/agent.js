@@ -140,6 +140,7 @@ function withMissingSources(summary, missing) {
 
 function describeTurnLimit(pendingSources) {
   const unread = describeUnreadSources(pendingSources)
+
   if (!unread) return TURN_LIMIT_ERROR
 
   return `${TURN_LIMIT_ERROR} ${unread}`

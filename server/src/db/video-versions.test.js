@@ -231,9 +231,10 @@ describe('materializeVersionFiles', () => {
     expect(writes('insert', 'video_files')[0].steps.values).toEqual([
       { path: 'data.js', content: 'R.DATA = {}', versionId: 41 },
     ])
-    const [update] = writes('update', 'video_versions')
-    expect(update.steps.set).toEqual({ readSources })
-    expect(update.steps.where).toEqual(eq(videoVersions.id, 41))
+    const updates = writes('update', 'video_versions')
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toEqual({ readSources })
+    expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
   })
 
   it('copies nothing when the base version has no files', async () => {

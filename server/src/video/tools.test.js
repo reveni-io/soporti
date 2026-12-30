@@ -108,6 +108,7 @@ describe('buildVideoTools', () => {
   it('adds the repo tools restricted to the repos of the brief', () => {
     const names = buildVideoTools(ctx).map(item => item.name)
 
+    expect(buildRepoTools).toHaveBeenCalledTimes(1)
     expect(buildRepoTools).toHaveBeenCalledWith(['acme/web'], { onFileRead: expect.any(Function) })
     expect(names).toEqual([
       'get_file_contents',

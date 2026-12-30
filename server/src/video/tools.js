@@ -339,6 +339,7 @@ async function inspectVersion(ctx) {
 
 function withUnreadSources(report, pendingSources) {
   const error = describeUnreadSources(pendingSources)
+
   if (!error) return report
 
   return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
