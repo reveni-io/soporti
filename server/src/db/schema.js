@@ -563,6 +563,7 @@ export const videoVersions = pgTable(
     cancelRequested: boolean('cancel_requested').notNull().default(false),
     attempts: integer('attempts').notNull().default(0),
     previewReady: boolean('preview_ready').notNull().default(false),
+    readSources: jsonb('read_sources').notNull().default([]),
     durationMs: integer('duration_ms'),
     sizeBytes: integer('size_bytes'),
     mp4: bytea('mp4'),

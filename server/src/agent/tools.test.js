@@ -460,6 +460,33 @@ describe('buildRepoTools repo guard', () => {
     })
   })
 
+  it('get_file_contents reports each successful read to onFileRead', async () => {
+    const { getFileContents } = await import('../repo-pool/index.js')
+    getFileContents.mockResolvedValueOnce({ path: 'views/cart', content: 'ok' })
+    const onFileRead = vi.fn()
+    const getFile = buildRepoTools(['acme/shop'], { onFileRead }).find(t => t.name === 'get_file_contents')
+
+    const result = await getFile.execute(getFile.parameters.parse({ repo: 'acme/shop', path: '/views/cart' }))
+
+    expect(JSON.parse(result)).toEqual({ path: 'views/cart', content: 'ok' })
+    expect(onFileRead).toHaveBeenCalledTimes(1)
+    expect(onFileRead).toHaveBeenCalledWith({ repo: 'acme/shop', path: 'views/cart' })
+  })
+
+  it('get_file_contents reports neither a failed read nor a repo outside the allowed list', async () => {
+    const { getFileContents } = await import('../repo-pool/index.js')
+    getFileContents.mockRejectedValueOnce(new Error('"views/gone" does not exist in this repository.'))
+    const onFileRead = vi.fn()
+    const getFile = buildRepoTools(['acme/shop'], { onFileRead }).find(t => t.name === 'get_file_contents')
+
+    await expect(getFile.execute(getFile.parameters.parse({ repo: 'acme/shop', path: 'views/gone' }))).rejects.toThrow(
+      'does not exist'
+    )
+    await getFile.execute(getFile.parameters.parse({ repo: 'acme/other', path: 'views/cart' }))
+
+    expect(onFileRead).not.toHaveBeenCalled()
+  })
+
   it('get_file_contents accepts centerLine 0 as "no center line"', () => {
     const getFile = buildRepoTools().find(t => t.name === 'get_file_contents')
 

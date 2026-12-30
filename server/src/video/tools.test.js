@@ -4,6 +4,7 @@ import { exampleProjectFixture } from './__fixtures__/example-project.js'
 vi.mock('../agent/tools.js', () => ({ buildRepoTools: vi.fn(() => [{ name: 'get_file_contents' }]) }))
 vi.mock('../repo-pool/index.js', () => ({ readBinaryFile: vi.fn() }))
 vi.mock('../db/attachment-images.js', () => ({ getAttachmentImages: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({ addReadSource: vi.fn() }))
 vi.mock('../db/video-files.js', () => {
   return {
     deleteProjectFile: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('./contact-sheet.js', () => ({ captureContactSheet: vi.fn() }))
 const { buildRepoTools } = await import('../agent/tools.js')
 const { readBinaryFile } = await import('../repo-pool/index.js')
 const { getAttachmentImages } = await import('../db/attachment-images.js')
+const { addReadSource } = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
 const { inspectProject } = await import('./inspect.js')
 const { captureContactSheet } = await import('./contact-sheet.js')
@@ -34,6 +36,9 @@ const IMAGE_ID = '5b0f7c3e-1d2a-4e3f-9a8b-7c6d5e4f3a2b'
 const PNG = Buffer.from('png-bytes')
 const PNG_BASE64 = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200, 1)]).toString('base64')
 const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).toString('base64')
+const VIEW = { repo: 'acme/web', path: 'views/checkout' }
+const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
+const BUTTON = { repo: 'acme/ui', path: 'button/index' }
 
 let ctx
 
@@ -55,7 +60,7 @@ function context() {
       },
     },
     reporter: { event: vi.fn() },
-    state: { lastCheck: { ok: true }, revision: 0 },
+    state: { lastCheck: { ok: true }, revision: 0, pendingSources: new Map() },
   }
 }
 
@@ -103,7 +108,8 @@ describe('buildVideoTools', () => {
   it('adds the repo tools restricted to the repos of the brief', () => {
     const names = buildVideoTools(ctx).map(item => item.name)
 
-    expect(buildRepoTools).toHaveBeenCalledWith(['acme/web'])
+    expect(buildRepoTools).toHaveBeenCalledTimes(1)
+    expect(buildRepoTools).toHaveBeenCalledWith(['acme/web'], { onFileRead: expect.any(Function) })
     expect(names).toEqual([
       'get_file_contents',
       'list_project_files',
@@ -519,6 +525,91 @@ describe('check_video', () => {
     inspectProject.mockRejectedValue(new Error('Chromium crashed'))
 
     await expect(runVideoCheck(ctx)).rejects.toThrow('Chromium crashed')
+  })
+})
+
+describe('check_video source files', () => {
+  function pending(...sources) {
+    return new Map(sources.map(source => [`${source.repo}:${source.path}`, source]))
+  }
+
+  function readFile(source) {
+    buildVideoTools(ctx)
+    return buildRepoTools.mock.calls.at(-1)[1].onFileRead(source)
+  }
+
+  beforeEach(() => {
+    addReadSource.mockResolvedValue()
+  })
+
+  it('fails the check while a source file is unopened, naming every one of them by repo before the other errors', async () => {
+    ctx.state.pendingSources = pending(VIEW, STYLES, BUTTON)
+    inspectProject.mockResolvedValue(report({ ok: false, errors: ['update(t) threw at 2 s.'] }))
+
+    const result = await invokeJson('check_video', {})
+
+    expect(result.ok).toBe(false)
+    expect(result.errors).toEqual([
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout, views/checkout.styles); acme/ui (button/index).",
+      'update(t) threw at 2 s.',
+    ])
+    expect(result.nextStep).toBe(
+      'Open every file the first error lists with get_file_contents, all in one turn, and make the screens match them.'
+    )
+    expect(ctx.state.lastCheck.ok).toBe(false)
+  })
+
+  it('records a successful read of a source file, with a leading slash, and lets the next check pass', async () => {
+    ctx.state.pendingSources = pending(VIEW)
+
+    await readFile({ repo: 'acme/web', path: '/views/checkout' })
+    const result = await runVideoCheck(ctx)
+
+    expect(addReadSource).toHaveBeenCalledTimes(1)
+    expect(addReadSource).toHaveBeenCalledWith(41, VIEW)
+    expect(ctx.state.revision).toBe(1)
+    expect(result).toMatchObject({ ok: true, errors: [] })
+    expect(result.nextStep).toBeUndefined()
+  })
+
+  it('checks again after a source file is read, naming only the files still unread', async () => {
+    ctx.state.pendingSources = pending(VIEW, STYLES)
+
+    await readFile(STYLES)
+    expect(ctx.state.lastCheck).toBeNull()
+    const result = await invokeJson('check_video', {})
+
+    expect(inspectProject).toHaveBeenCalledTimes(1)
+    expect(result.errors).toEqual([
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout).",
+    ])
+  })
+
+  it('ignores reads of files that are not pending sources', async () => {
+    ctx.state.pendingSources = pending(VIEW)
+
+    await readFile({ repo: 'acme/web', path: 'views/other' })
+    await readFile({ repo: 'acme/ui', path: 'views/checkout' })
+    const result = await invokeJson('check_video', {})
+
+    expect(addReadSource).not.toHaveBeenCalled()
+    expect(result.errors).toEqual([
+      "These files of the storyboard's screens were never opened: acme/web (views/checkout).",
+    ])
+  })
+
+  it('still counts a read whose record could not be saved', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    ctx.state.pendingSources = pending(VIEW)
+    addReadSource.mockRejectedValue(new Error('db down'))
+
+    await readFile(VIEW)
+    const result = await invokeJson('check_video', {})
+
+    expect(result).toMatchObject({ ok: true, errors: [] })
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError.mock.calls[0][0]).toBe('[videos] Failed to record a source file the video agent read:')
+    consoleError.mockRestore()
   })
 })
 

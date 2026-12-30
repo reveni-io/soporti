@@ -153,7 +153,7 @@ describe('verifySceneSources', () => {
 
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError.mock.calls[0]).toEqual([
-      '[videos] Failed to check the source files of a storyboard in a repository:',
+      '[videos] Failed to check the source files of a video in a repository:',
       'acme/shop',
       'Clone failed for acme/shop: ***',
     ])
