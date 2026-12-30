@@ -45,6 +45,7 @@ vi.mock('../video/brief.js', async importOriginal => {
   return { parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn(), briefImageIds, parseAttachments }
 })
 vi.mock('../video/brief-suggestion.js', () => ({ suggestBrief: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
@@ -70,6 +71,7 @@ const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
 const { findOwnedAttachmentImageIds } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle, parseIdea } = await import('../video/brief.js')
 const { suggestBrief } = await import('../video/brief-suggestion.js')
+const shortcut = await import('../shortcut/client.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
@@ -230,6 +232,36 @@ describe('videos routes', () => {
       expect(res.body).toEqual({ error: 'Failed to fill in the brief.' })
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('Failed to fill in a video brief:', expect.any(Error))
+    })
+  })
+
+  describe('GET /story-tools', () => {
+    it('names the task tools a video can start from', async () => {
+      shortcut.isConfigured.mockResolvedValue(true)
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ storyTools: ['Shortcut'] })
+    })
+
+    it('names none when no task tool is connected', async () => {
+      shortcut.isConfigured.mockResolvedValue(false)
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.body).toEqual({ storyTools: [] })
+    })
+
+    it('returns a generic 500 when the check fails', async () => {
+      shortcut.isConfigured.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to list the task tools.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to list the task tools for videos:', expect.any(Error))
     })
   })
 

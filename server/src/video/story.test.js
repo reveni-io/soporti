@@ -1,0 +1,96 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn() }))
+
+const shortcut = await import('../shortcut/client.js')
+const { describeUnreadStory, isStorySource, loadStory, resolveStory } = await import('./story.js')
+
+const SOURCE = { kind: 'story', tool: 'shortcut', id: 1290 }
+const BRIEF = { idea: 'https://app.shortcut.com/acme/story/1290', source: SOURCE }
+const LONG_DESCRIPTION_LENGTH = 5000
+const MAX_DESCRIPTION_LENGTH = 4000
+const TASK_COUNT = 35
+const MAX_TASKS = 30
+
+function storyFromApi(overrides = {}) {
+  return { name: 'Repeat an order', description: '  From the account page.  ', tasks: [], ...overrides }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('isStorySource', () => {
+  it('tells a story source apart from any other', () => {
+    expect(isStorySource(SOURCE)).toBe(true)
+    expect(isStorySource({ kind: 'pull-request' })).toBe(false)
+    expect(isStorySource(null)).toBe(false)
+  })
+})
+
+describe('resolveStory', () => {
+  it('keeps the reference and returns the title, the tool name and the story', async () => {
+    shortcut.getStory.mockResolvedValue(storyFromApi())
+
+    const result = await resolveStory({ tool: 'shortcut', id: 1290 })
+
+    expect(result).toEqual({
+      value: SOURCE,
+      title: 'Repeat an order',
+      toolName: 'Shortcut',
+      story: { title: 'Repeat an order', description: 'From the account page.', tasks: [], moreTasks: 0 },
+    })
+  })
+
+  it('says it cannot open a story that does not exist, without the reason', async () => {
+    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Shortcut API failed (404)'), { status: 404 }))
+
+    expect(await resolveStory({ tool: 'shortcut', id: 1290 })).toEqual({
+      error: 'Soporti cannot open that story. Check the link.',
+    })
+  })
+
+  it('lets any other failure reach the caller', async () => {
+    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Too many requests'), { status: 429 }))
+
+    await expect(resolveStory({ tool: 'shortcut', id: 1290 })).rejects.toThrow('Too many requests')
+  })
+})
+
+describe('loadStory', () => {
+  it('cuts a long description and a long task list', async () => {
+    const tasks = Array.from({ length: TASK_COUNT }, (_, index) => ({ description: `Task ${index}`, complete: false }))
+    shortcut.getStory.mockResolvedValue(storyFromApi({ description: 'a'.repeat(LONG_DESCRIPTION_LENGTH), tasks }))
+
+    const story = await loadStory(SOURCE)
+
+    expect(story.description).toHaveLength(MAX_DESCRIPTION_LENGTH)
+    expect(story.description.endsWith('…')).toBe(true)
+    expect(story.tasks).toHaveLength(MAX_TASKS)
+    expect(story.moreTasks).toBe(TASK_COUNT - MAX_TASKS)
+  })
+
+  it('logs the reason and returns nothing when the story cannot be read', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    shortcut.getStory.mockRejectedValue(new Error('Shortcut is not configured'))
+
+    expect(await loadStory(SOURCE)).toBeNull()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[videos] Failed to read the story of a video:',
+      'shortcut#1290',
+      'Shortcut is not configured'
+    )
+    consoleError.mockRestore()
+  })
+})
+
+describe('describeUnreadStory', () => {
+  it('says the story could not be read only when it was not', () => {
+    expect(describeUnreadStory(BRIEF, { story: null })).toBe(
+      'Soporti could not read the story the idea links to, so it planned from the idea and the code.'
+    )
+    expect(describeUnreadStory(BRIEF, { story: { title: 'Repeat an order' } })).toBeNull()
+    expect(describeUnreadStory({ idea: 'The cart', source: null }, null)).toBeNull()
+  })
+})

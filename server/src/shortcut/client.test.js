@@ -262,6 +262,7 @@ describe('getStory', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({}), text: async () => 'Not found' })
 
     await expect(getStory(9999)).rejects.toThrow('Shortcut API GET /stories/9999 failed (404): Not found')
+    await expect(getStory(9999)).rejects.toMatchObject({ status: 404 })
   })
 })
 

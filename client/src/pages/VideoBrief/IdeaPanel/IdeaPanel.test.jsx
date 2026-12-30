@@ -16,6 +16,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={UPLOADS}
@@ -36,7 +37,14 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea="https://example.com/acme/shop/pull/482"
-        source={pullRequestSourceFixture}
+        storyTools={[]}
+        source={{
+          kind: 'pull-request',
+          repo: 'acme/shop',
+          number: 482,
+          title: 'Add recurring orders',
+          branch: 'feat/recurring-orders',
+        }}
         error={null}
         isCreating={false}
         uploads={UPLOADS}
@@ -62,6 +70,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         source={null}
         error={null}
         isCreating={false}
@@ -87,10 +96,76 @@ describe('IdeaPanel', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('offers a story only when a task tool is connected, and names the tool', async () => {
+    const user = userEvent.setup()
+    render(
+      <IdeaPanel
+        idea=""
+        storyTools={['Shortcut']}
+        source={null}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'A story' }))
+
+    expect(screen.getByText(/paste the link of a pull request or a Shortcut story\./)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'What do you want to show?' })).toHaveAttribute(
+      'placeholder',
+      'Paste the link of a Shortcut story, and add what to focus on if you like.'
+    )
+  })
+
+  it('never mentions a story when no task tool is connected', () => {
+    render(
+      <IdeaPanel
+        idea=""
+        storyTools={[]}
+        source={null}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/\bstory\b/i)
+  })
+
+  it('shows the story of the idea and marks it as the start', () => {
+    render(
+      <IdeaPanel
+        idea="https://app.example.com/acme/story/1290"
+        storyTools={['Shortcut']}
+        source={{ kind: 'story', tool: 'shortcut', id: 1290, title: 'Repeat an order', toolName: 'Shortcut' }}
+        error={null}
+        submitting={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    const card = screen.getByRole('status')
+    expect(card).toHaveTextContent('Repeat an order')
+    expect(card).toHaveTextContent('Soporti uses the title, the description and the tasks of the Shortcut story.')
+    expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('ties the error to the idea box', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error="Say what you want to show."
         isCreating={false}
         uploads={UPLOADS}
@@ -107,7 +182,15 @@ describe('IdeaPanel', () => {
 
   it('locks the submit button while the video is created or a file uploads', () => {
     const { rerender } = render(
-      <IdeaPanel idea="Reports" error={null} isCreating={true} uploads={UPLOADS} token="tok" onIdeaChange={vi.fn()} />
+      <IdeaPanel
+        idea="Reports"
+        storyTools={[]}
+        error={null}
+        submitting={true}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+      />
     )
 
     expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
@@ -115,6 +198,7 @@ describe('IdeaPanel', () => {
     rerender(
       <IdeaPanel
         idea="Reports"
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={{ ...UPLOADS, isUploading: true }}
@@ -134,6 +218,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={UPLOADS}

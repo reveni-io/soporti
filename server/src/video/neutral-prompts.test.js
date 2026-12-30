@@ -26,8 +26,8 @@ const MESSAGES = [
   { role: 'assistant', content: 'Done.' },
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
-const PULL_REQUEST = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
-const PULL_REQUEST_BRIEF = { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST }
+const PULL_REQUEST = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+const STORY = { kind: 'story', tool: 'shortcut', id: 1290 }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },
@@ -107,6 +107,14 @@ function constantTexts() {
     ['storyboardInstructions', storyboardPrompt.storyboardInstructions({ voiceover: true })],
     ['buildCompositionTurnLimitMessage', compositionPrompt.buildCompositionTurnLimitMessage(80)],
     ['buildBriefSuggestionPrompt', briefSuggestionPrompt.buildBriefSuggestionPrompt(BRIEF.idea, [])],
+    [
+      'buildStoryboardPrompt from a story',
+      storyboardPrompt.buildStoryboardPrompt(
+        { brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: STORY }, messages: [] },
+        AVAILABLE_IMAGE_IDS,
+        { source: { story: null } }
+      ),
+    ],
     [
       'buildStoryboardPrompt from a pull request',
       storyboardPrompt.buildStoryboardPrompt(

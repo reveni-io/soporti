@@ -1,13 +1,14 @@
 import { listRepos } from '../github/client.js'
 import { findOwnedAttachmentImageIds, getAttachmentImages } from '../db/attachment-images.js'
 import { isValidAttachmentName } from '../documents/attachments.js'
-import { findPullRequestLink, resolvePullRequest } from './pull-request.js'
+import { findIdeaSource, resolveIdeaSource } from './idea-source.js'
 import {
   MAX_VIDEO_DURATION_SECONDS,
   MAX_VIDEO_REPOS,
   MIN_VIDEO_DURATION_SECONDS,
   UUID_RE,
   VIDEO_BRIEF_CHOICES,
+  VIDEO_SOURCE_PULL_REQUEST,
 } from '../constants.js'
 
 const MAX_IDEA_LENGTH = 4000
@@ -143,31 +144,25 @@ export async function parseAttachments(value, { userId, keptImageIds = new Set()
   return { value: attachments }
 }
 
-function withSourceRepo(repos, { value, title }) {
-  if (!value) return { value: null, repos, title: null }
+function addSourceRepo(repos, { repo }) {
+  if (!repo || repos.includes(repo)) return repos
 
-  const withRepo = repos.includes(value.repo) ? repos : [value.repo, ...repos]
+  return [repo, ...repos]
+}
+
+async function parseSource(found, { repos, availableRepos }) {
+  if (!found) return { value: null, repos, title: null }
+
+  const resolved = await resolveIdeaSource(found, availableRepos)
+
+  if (resolved.error) return resolved
+
+  const withRepo = addSourceRepo(repos, resolved.value)
 
   if (withRepo.length > MAX_VIDEO_REPOS)
     return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
 
-  return { value, repos: withRepo, title }
-}
-
-async function parseSource(link, { repos, readableRepos }) {
-  if (!link) return { value: null, repos, title: null }
-
-  const pullRequest = await resolvePullRequest(link, readableRepos)
-
-  if (pullRequest.error) return pullRequest
-
-  return withSourceRepo(repos, pullRequest)
-}
-
-function sourceOf(idea, link, { repos, readableRepos, savedBrief }) {
-  if (savedBrief?.idea === idea) return withSourceRepo(repos, { value: savedBrief.source ?? null, title: null })
-
-  return parseSource(link, { repos, readableRepos })
+  return { value: resolved.value, repos: withRepo, title: resolved.title }
 }
 
 function parseSyncFields(brief) {
@@ -211,18 +206,13 @@ export async function parseBrief(
   if (attachments.error) return attachments
 
   const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
-  const link = findPullRequestLink(idea)
-  const repoList = parseRepoList(brief.repos, { isRequired: !link })
-
-  if (repoList.error) return repoList
-
+  const found = await findIdeaSource(idea)
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = checkReposAvailable(repoList.value, { availableRepos, keptRepos })
+  const repos = parseRepos(brief.repos, { availableRepos, isRequired: found?.kind !== VIDEO_SOURCE_PULL_REQUEST })
 
   if (repos.error) return repos
 
-  const readableRepos = [...availableRepos, ...keptRepos]
-  const source = await sourceOf(idea, link, { repos: repos.value, readableRepos, savedBrief })
+  const source = await parseSource(found, { repos: repos.value, availableRepos })
 
   if (source.error) return source
 

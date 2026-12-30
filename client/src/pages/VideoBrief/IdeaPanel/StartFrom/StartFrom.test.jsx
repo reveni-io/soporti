@@ -7,18 +7,26 @@ const PULL_REQUEST_START = 'A pull request'
 
 describe('StartFrom', () => {
   it('offers a sentence and a pull request, with the selected one pressed', () => {
-    render(<StartFrom selected="sentence" onSelect={vi.fn()} />)
+    render(<StartFrom selected="sentence" isStoryAvailable={false} onSelect={vi.fn()} />)
 
     expect(screen.getByRole('group', { name: 'Start from' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: PULL_REQUEST_START })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
+  })
+
+  it('offers a story too when a task tool is connected', () => {
+    render(<StartFrom selected="story" isStoryAvailable={true} onSelect={vi.fn()} />)
+
+    expect(screen.getAllByRole('button')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('reports the start the person picks', async () => {
     const onSelect = vi.fn()
     const user = userEvent.setup()
 
-    render(<StartFrom selected="sentence" onSelect={onSelect} />)
+    render(<StartFrom selected="sentence" isStoryAvailable={false} onSelect={onSelect} />)
 
     await user.click(screen.getByRole('button', { name: PULL_REQUEST_START }))
 

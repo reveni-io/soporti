@@ -293,7 +293,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
 
-    expect(result.current.source).toEqual({ pullRequest: pullRequestSourceFixture, error: null })
+    expect(result.current.source).toEqual({ card: PULL_REQUEST, error: null })
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))
@@ -358,7 +358,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.setIdea('Recurring orders'))
 
-    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+    expect(result.current.source).toEqual({ card: null, error: null })
   })
 
   it('forgets the card of a pull request as soon as another link replaces it, even when its answer fails', async () => {
@@ -370,7 +370,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.setIdea(`${LINK} on the account page`))
 
-    expect(result.current.source.pullRequest).toEqual(pullRequestSourceFixture)
+    expect(result.current.source.card).toEqual(PULL_REQUEST)
 
     global.fetch = serve({ suggestionStatus: 500 })
 
@@ -379,7 +379,7 @@ describe('useBriefForm', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
-    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+    expect(result.current.source).toEqual({ card: null, error: null })
   })
 
   it('forgets the card when any link of the idea changes, not only the first one', async () => {
@@ -392,7 +392,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(idea))
     act(() => result.current.setIdea('https://example.com/docs and https://example.com/acme/shop/pull/48'))
 
-    expect(result.current.source).toEqual({ pullRequest: null, error: null })
+    expect(result.current.source).toEqual({ card: null, error: null })
   })
 
   it('ticks the repo of the pull request even when repos were picked by hand', async () => {

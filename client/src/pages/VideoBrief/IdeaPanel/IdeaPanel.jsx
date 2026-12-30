@@ -13,12 +13,37 @@ const IDEA_PLACEHOLDERS = {
 const IDEA_ROWS = 3
 const IDEA_MAX_LENGTH = 4000
 const SOURCE_ICON_SIZE = 20
+const TOOL_LIST_FORMAT = new Intl.ListFormat('en', { type: 'disjunction' })
 
-export default function IdeaPanel({ idea, source, error, isCreating, uploads, token, onIdeaChange, onIdeaPaste }) {
+function describeStoryTools(storyTools) {
+  if (storyTools.length === 0) return null
+
+  return `${TOOL_LIST_FORMAT.format(storyTools)} story`
+}
+
+function placeholderFor(kind, storyName) {
+  if (kind === VIDEO_START_KINDS.STORY) return `Paste the link of a ${storyName}, and add what to focus on if you like.`
+
+  return IDEA_PLACEHOLDERS[kind]
+}
+
+export default function IdeaPanel({
+  idea,
+  source,
+  storyTools,
+  error,
+  submitting,
+  uploads,
+  token,
+  onIdeaChange,
+  onIdeaPaste,
+}) {
   const headingId = useId()
   const errorId = useId()
   const ideaRef = useRef(null)
   const [startKind, setStartKind] = useState(VIDEO_START_KINDS.SENTENCE)
+  const storyName = describeStoryTools(storyTools)
+  const linkKinds = storyName ? `a pull request or a ${storyName}` : 'a pull request'
 
   function handleStartSelect(kind) {
     setStartKind(kind)
@@ -36,8 +61,8 @@ export default function IdeaPanel({ idea, source, error, isCreating, uploads, to
           What do you want to show?
         </h2>
         <p className="idea-panel__lead">
-          Say it in one sentence, or paste the link of a pull request. Soporti fills in the rest, and you can change any
-          of it.
+          Say it in one sentence, or paste the link of {linkKinds}. Soporti fills in the rest, and you can change any of
+          it.
         </p>
       </div>
 
@@ -47,7 +72,7 @@ export default function IdeaPanel({ idea, source, error, isCreating, uploads, to
           className="idea-panel__idea"
           rows={IDEA_ROWS}
           maxLength={IDEA_MAX_LENGTH}
-          placeholder={IDEA_PLACEHOLDERS[startKind]}
+          placeholder={placeholderFor(startKind, storyName)}
           value={idea}
           aria-labelledby={headingId}
           aria-invalid={Boolean(error)}
@@ -55,7 +80,7 @@ export default function IdeaPanel({ idea, source, error, isCreating, uploads, to
           onChange={event => onIdeaChange(event.target.value)}
           onPaste={handleIdeaPaste}
         />
-        {source && <PullRequestCard pullRequest={source} />}
+        {source && <SourceCard source={source} />}
         {error && (
           <p id={errorId} className="idea-panel__error">
             {error}
@@ -81,8 +106,32 @@ export default function IdeaPanel({ idea, source, error, isCreating, uploads, to
         </AttachmentField>
       </div>
 
-      <StartFrom selected={source ? source.kind : startKind} onSelect={handleStartSelect} />
+      <StartFrom
+        selected={source ? source.kind : startKind}
+        isStoryAvailable={Boolean(storyName)}
+        onSelect={handleStartSelect}
+      />
     </section>
+  )
+}
+
+function SourceCard({ source }) {
+  if (source.kind === VIDEO_START_KINDS.STORY) return <StoryCard story={source} />
+
+  return <PullRequestCard pullRequest={source} />
+}
+
+function StoryCard({ story }) {
+  return (
+    <div className="idea-panel__source" role="status">
+      <Icon name="story" size={SOURCE_ICON_SIZE} />
+      <div className="idea-panel__source-text">
+        <p className="idea-panel__source-title">{story.title}</p>
+        <p className="idea-panel__source-hint">
+          Soporti uses the title, the description and the tasks of the {story.toolName} story.
+        </p>
+      </div>
+    </div>
   )
 }
 

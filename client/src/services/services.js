@@ -1465,6 +1465,10 @@ export function createVideo(token, brief) {
   return request('/api/videos', { method: 'POST', token, body: { brief }, errorMessage: 'Failed to create the video' })
 }
 
+export function getVideoStoryTools(token) {
+  return request('/api/videos/story-tools', { token, errorMessage: 'Failed to load the task tools' })
+}
+
 export function suggestVideoBrief(token, idea, signal) {
   return request('/api/videos/brief-suggestion', {
     method: 'POST',

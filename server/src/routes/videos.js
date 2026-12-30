@@ -30,7 +30,7 @@ import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
 import { briefImageIds, briefTitle, parseAttachments, parseBrief, parseIdea } from '../video/brief.js'
 import { listBriefChanges, listStoryboardBriefChanges, redraftsStoryboard } from '../video/brief-changes.js'
 import { suggestBrief } from '../video/brief-suggestion.js'
-import { parseInstants, resolveInstants } from '../video/instants.js'
+import { listStoryToolNames } from '../video/task-tools.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
@@ -351,6 +351,15 @@ router.get('/', async (req, res) => {
   } catch (err) {
     console.error('Failed to list videos:', err)
     res.status(500).json({ error: 'Failed to load your videos.' })
+  }
+})
+
+router.get('/story-tools', async (req, res) => {
+  try {
+    res.json({ storyTools: await listStoryToolNames() })
+  } catch (err) {
+    console.error('Failed to list the task tools for videos:', err)
+    res.status(500).json({ error: 'Failed to list the task tools.' })
   }
 })
 

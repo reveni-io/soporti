@@ -52,7 +52,8 @@ async function request(method, path, body) {
 
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(`Shortcut API ${method} ${path} failed (${res.status}): ${text.slice(0, MAX_ERROR_CHARS)}`)
+    const message = `Shortcut API ${method} ${path} failed (${res.status}): ${text.slice(0, MAX_ERROR_CHARS)}`
+    throw Object.assign(new Error(message), { status: res.status })
   }
 
   return res.json()

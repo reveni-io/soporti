@@ -471,4 +471,47 @@ describe('VideoBrief', () => {
       repos: ['acme/shop'],
     })
   })
+
+  it('offers a story when a task tool is connected and shows the story a pasted link points to', async () => {
+    mockApi({
+      'GET /api/videos/story-tools': respond({ storyTools: ['Shortcut'] }),
+      'POST /api/videos/brief-suggestion': respond({
+        suggestion: { fields: { repos: ['acme/api'] }, candidates: [] },
+        source: { kind: 'story', tool: 'shortcut', id: 1290, title: 'Repeat an order', toolName: 'Shortcut' },
+        sourceError: null,
+      }),
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'A story' }))
+    await user.paste('https://app.example.com/acme/story/1290')
+
+    expect(await screen.findByText('Repeat an order')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeChecked()
+  })
+
+  it('never offers a story when no task tool is connected', async () => {
+    mockApi({ 'GET /api/videos/story-tools': respond({ storyTools: [] }) })
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('/api/videos/story-tools', expect.anything())
+    })
+    expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
+  })
 })
