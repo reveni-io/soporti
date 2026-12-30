@@ -1,7 +1,7 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
-import { groupPathsByRepo } from './sources.js'
+import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
@@ -217,6 +217,22 @@ The storyboard names these files too, but they are no longer in the repository, 
 ${renderSourceList(sources)}`
 }
 
+function describeUiPiece({ file, draws, changed }) {
+  if (changed.length === 0) return `- \`${file}\`: ${draws}`
+
+  return `- \`${file}\`: ${draws} Out of date, these files changed since it was drawn: ${describeSources(changed)}.`
+}
+
+function renderUiPieces(uiPieces) {
+  if (uiPieces.length === 0) return null
+
+  return `## UI pieces of earlier videos
+
+Earlier videos of this repository drew these pieces, and the project starts with them in \`ui/\`, declared in \`ui/pieces.json\` and with the assets they use. Read a piece before you use it, build the screens with it, and draw only what is missing. A piece out of date must be brought up to date before you use it: open its changed files with \`get_file_contents\` (copy a changed image or font again with \`copy_repo_asset\`) and keep its file and its entry in \`ui/pieces.json\`.
+
+${uiPieces.map(describeUiPiece).join('\n')}`
+}
+
 function renderPrevious({ basedOn, previousSummary }) {
   if (basedOn === null) return null
 
@@ -257,7 +273,7 @@ function renderRequest(request) {
   return `## Change request\n\n${request}`
 }
 
-function describeCompositionTask({ version, hasFiles }) {
+function describeCompositionTask({ version, hasFiles, uiPieces }) {
   if (version.resume && hasFiles) {
     return 'This version was interrupted before it was finished. The project already holds the files written so far: list and read them, then continue from them instead of starting over.'
   }
@@ -268,10 +284,22 @@ function describeCompositionTask({ version, hasFiles }) {
     return 'Compose the video from scratch with the approved storyboard, and take the change request into account.'
   }
 
+  if (uiPieces.length > 0) {
+    return 'Compose the video from scratch with the approved storyboard. The project only holds the UI pieces of earlier videos.'
+  }
+
   return 'Compose the video from scratch with the approved storyboard. The project is empty.'
 }
 
-export function buildCompositionPrompt({ video, version, previousSummary, availableImageIds, hasFiles, sources }) {
+export function buildCompositionPrompt({
+  video,
+  version,
+  previousSummary,
+  availableImageIds,
+  hasFiles,
+  sources,
+  uiPieces = [],
+}) {
   const sections = [
     renderCompositionBrief(video.brief, video.storyboard.durationSeconds),
     renderDocuments(video.brief.attachments),
@@ -280,9 +308,10 @@ export function buildCompositionPrompt({ video, version, previousSummary, availa
     renderSourceFiles(sources.pending),
     renderMissingSources(sources.missing),
     renderVoiceover(version.voiceover, video.brief),
+    renderUiPieces(uiPieces),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),
-    `## Your task\n\n${describeCompositionTask({ version, hasFiles })}`,
+    `## Your task\n\n${describeCompositionTask({ version, hasFiles, uiPieces })}`,
   ]
 
   return sections.filter(Boolean).join('\n\n')

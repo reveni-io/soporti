@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -23,7 +24,10 @@ function makeChain(op, target, onWrite) {
   }
 
   const chain = {
+    from: record('from'),
     where: record('where'),
+    orderBy: (...order) => record('orderBy')(order),
+    set: record('set'),
     values: record('values'),
     onConflictDoUpdate: record('onConflict'),
     returning: () => chain,
@@ -39,6 +43,8 @@ function makeChain(op, target, onWrite) {
 
 function makeHandle(onWrite) {
   return {
+    select: fields => makeChain('select', fields, onWrite),
+    update: table => makeChain('update', table, onWrite),
     insert: table => makeChain('insert', table, onWrite),
     delete: table => makeChain('delete', table, onWrite),
   }
@@ -57,8 +63,8 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { videoUiPieceAssets } = await import('./schema.js')
-const { saveUiPieces } = await import('./video-ui-pieces.js')
+const { videoUiPieceAssets, videoUiPieces } = await import('./schema.js')
+const { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, saveUiPieces } = await import('./video-ui-pieces.js')
 
 const FONT = {
   name: 'sans.woff2',
@@ -79,6 +85,14 @@ function piece(overrides = {}) {
     assets: [FONT],
     ...overrides,
   }
+}
+
+const dialect = new PgDialect()
+
+function toQuery(expression) {
+  const { sql, params } = dialect.sqlToQuery(expression)
+
+  return { sql, params }
 }
 
 function writes(op, target) {
@@ -151,5 +165,97 @@ describe('saveUiPieces', () => {
 
     expect(calls).toHaveLength(5)
     expect(committed).toEqual([])
+  })
+})
+
+describe('listUiPieces', () => {
+  it('lists the pieces of the repositories and folder, newest first, each with its own assets', async () => {
+    const sources = [{ repo: 'acme/shop', path: 'src/theme/tokens', sha: 'a'.repeat(64) }]
+    queue = [
+      [
+        { id: 5, file: 'ui/tokens.css', draws: 'Tokens', content: ':root {}', sources },
+        { id: 6, file: 'ui/button.js', draws: 'Buttons', content: '', sources },
+      ],
+      [{ ...FONT, pieceId: 5 }],
+    ]
+
+    const pieces = await listUiPieces({ repos: ['acme/shop'], folder: 'apps/web' })
+
+    expect(pieces).toEqual([
+      { id: 5, file: 'ui/tokens.css', draws: 'Tokens', content: ':root {}', sources, assets: [FONT] },
+      { id: 6, file: 'ui/button.js', draws: 'Buttons', content: '', sources, assets: [] },
+    ])
+    const [query, assetQuery] = calls
+    expect(query.steps.where).toEqual(
+      and(inArray(videoUiPieces.repo, ['acme/shop']), eq(videoUiPieces.folder, 'apps/web'))
+    )
+    expect(query.steps.orderBy).toEqual([desc(videoUiPieces.updatedAt), asc(videoUiPieces.id)])
+    expect(assetQuery.steps.where).toEqual(inArray(videoUiPieceAssets.pieceId, [5, 6]))
+  })
+
+  it('does not look for assets when no piece was kept', async () => {
+    queue = [[]]
+
+    expect(await listUiPieces({ repos: ['acme/shop'], folder: '' })).toEqual([])
+    expect(calls).toHaveLength(1)
+  })
+})
+
+describe('deleteUiPieces', () => {
+  it('deletes each piece only while it still has the sources it was read with', async () => {
+    const sources = [{ repo: 'acme/shop', path: 'src/table', sha: 'c'.repeat(64) }]
+
+    await deleteUiPieces([
+      { id: 5, sources },
+      { id: 6, sources },
+    ])
+
+    const deletes = writes('delete', 'video_ui_pieces').map(call => toQuery(call.steps.where))
+    expect(deletes).toEqual([
+      {
+        sql: '("video_ui_pieces"."id" = $1 and "video_ui_pieces"."sources" = $2::jsonb)',
+        params: [5, JSON.stringify(sources)],
+      },
+      {
+        sql: '("video_ui_pieces"."id" = $1 and "video_ui_pieces"."sources" = $2::jsonb)',
+        params: [6, JSON.stringify(sources)],
+      },
+    ])
+  })
+})
+
+describe('copyUiPiecesToVersion', () => {
+  it('writes the files, the assets and the files read into the version in one transaction', async () => {
+    const readSources = [{ repo: 'acme/shop', path: 'src/theme/tokens', sha: 'a'.repeat(64) }]
+
+    await copyUiPiecesToVersion({
+      versionId: 41,
+      videoId: 'video-1',
+      files: { 'ui/tokens.css': ':root {}', 'ui/pieces.json': '{}' },
+      assets: [FONT],
+      readSources,
+    })
+
+    expect(transactions).toBe(1)
+    expect(writes('insert', 'video_files').map(call => call.steps.values)).toEqual([
+      [
+        { versionId: 41, path: 'ui/tokens.css', content: ':root {}' },
+        { versionId: 41, path: 'ui/pieces.json', content: '{}' },
+      ],
+    ])
+    const [asset] = writes('insert', 'video_assets')
+    expect(asset.steps.values).toEqual({ videoId: 'video-1', ...FONT })
+    expect(asset.steps.onConflict.set).toEqual({
+      mimeType: FONT.mimeType,
+      data: FONT.data,
+      sha256: FONT.sha256,
+      source: FONT.source,
+    })
+    const [update] = writes('update', 'video_versions')
+    expect(toQuery(update.steps.set.readSources)).toEqual({
+      sql: '"video_versions"."read_sources" || $1::jsonb',
+      params: [JSON.stringify(readSources)],
+    })
+    expect(toQuery(update.steps.where).params).toEqual([41])
   })
 })

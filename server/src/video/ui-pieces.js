@@ -1,7 +1,7 @@
 import { normalizeSourcePath, sourceKey } from './sources.js'
+import { UI_PIECES_MANIFEST } from '../constants.js'
 
 const UI_PIECES_FOLDER = 'ui/'
-const UI_PIECES_MANIFEST = 'ui/pieces.json'
 const MAX_DRAWS_LENGTH = 200
 const MAX_PIECE_SOURCES = 12
 

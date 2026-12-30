@@ -4,12 +4,11 @@ import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText, toWords } from './private-text.js'
 import { sourceKey } from './sources.js'
 import { listUiFiles, parseUiPieces } from './ui-pieces.js'
-import { CSS_ASSET_URL_RE } from '../constants.js'
+import { CSS_ASSET_URL_RE, UI_TOKENS_FILE } from '../constants.js'
 
 const JS_ASSET_RE = /R\.asset\(\s*(['"`])([^'"`]+)\1\s*\)/g
 const ASSET_MENTION_RE = /R\.asset\(|assets\//
 const DATA_FILE = 'data.js'
-const UI_TOKENS_FILE = 'ui/tokens.css'
 const DATA_FOLDER = 'data/'
 const FILE_NAME_GLUE_RE = /[-_]/g
 const FOLDER_RE = /^.*\//

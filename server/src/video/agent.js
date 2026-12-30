@@ -11,6 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
+import { seedUiPieces } from './seed-ui-pieces.js'
 import { describeSources, describeUnreadSources, mapReadSources, resolvePendingSources, sourceKey } from './sources.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, MS_PER_SECOND, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
@@ -39,8 +40,18 @@ async function loadSources(job) {
   return { pending, missing, read }
 }
 
+async function seedUiPiecesQuietly(job) {
+  try {
+    return await seedUiPieces(job)
+  } catch (err) {
+    console.error('[videos] Failed to start a video with the UI pieces of earlier videos:', job.id, err)
+    return []
+  }
+}
+
 async function loadPromptContext(job) {
   const { video } = job
+  const uiPieces = await seedUiPiecesQuietly(job)
   const [images, files, previousSummary, sources] = await Promise.all([
     loadBriefImages(video.brief, video.userId),
     listProjectFiles(job.id),
@@ -48,10 +59,10 @@ async function loadPromptContext(job) {
     loadSources(job),
   ])
 
-  return { images, hasFiles: files.length > 0, previousSummary, sources }
+  return { images, hasFiles: uiPieces.length === 0 && files.length > 0, previousSummary, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, previousSummary, sources }) {
+function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -59,6 +70,7 @@ function buildInput(job, { images, hasFiles, previousSummary, sources }) {
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
     sources,
+    uiPieces,
   })
 
   return buildAgentInput(

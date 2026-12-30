@@ -1,0 +1,250 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('../repo-pool/index.js', () => ({ hashFiles: vi.fn() }))
+vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
+vi.mock('../db/video-ui-pieces.js', () => {
+  return { listUiPieces: vi.fn(), deleteUiPieces: vi.fn(), copyUiPiecesToVersion: vi.fn() }
+})
+
+const { hashFiles } = await import('../repo-pool/index.js')
+const { listProjectFiles } = await import('../db/video-files.js')
+const { listUiPieces, deleteUiPieces, copyUiPiecesToVersion } = await import('../db/video-ui-pieces.js')
+const { seedUiPieces } = await import('./seed-ui-pieces.js')
+
+const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+const BUTTON = { repo: 'acme/shop', path: 'src/components/button', sha: 'b'.repeat(64) }
+const TABLE = { repo: 'acme/shop', path: 'src/components/table', sha: 'c'.repeat(64) }
+const THEME = { repo: 'acme/shop', path: 'src/theme/tokens', sha: 'd'.repeat(64) }
+const LOGO = {
+  name: 'logo.svg',
+  mimeType: 'image/svg+xml',
+  data: Buffer.from('<svg/>'),
+  sha256: 'e'.repeat(64),
+  source: { repo: 'acme/shop', path: 'public/logo.svg' },
+}
+const KB = 1024
+
+let nextId = 1
+
+function piece(file, overrides = {}) {
+  nextId += 1
+  return {
+    id: nextId,
+    file,
+    draws: `Draws ${file}.`,
+    content: `/* ${file} */`,
+    sources: [BUTTON],
+    assets: [],
+    ...overrides,
+  }
+}
+
+function job(overrides = {}) {
+  return {
+    id: 41,
+    videoId: VIDEO_ID,
+    basedOn: null,
+    video: {
+      brief: { repos: ['acme/shop'], path: null },
+      storyboard: { scenes: [{ sources: [{ repo: 'acme/shop', path: './src/components/table' }] }, {}] },
+    },
+    ...overrides,
+  }
+}
+
+function repoAt(files) {
+  hashFiles.mockImplementation(async (_repo, paths) => {
+    return new Map(paths.filter(path => files[path]).map(path => [path, files[path]]))
+  })
+}
+
+function repoAsKept() {
+  repoAt({
+    [BUTTON.path]: BUTTON.sha,
+    [TABLE.path]: TABLE.sha,
+    [THEME.path]: THEME.sha,
+    [LOGO.source.path]: LOGO.sha256,
+  })
+}
+
+function copied() {
+  expect(copyUiPiecesToVersion).toHaveBeenCalledTimes(1)
+  return copyUiPiecesToVersion.mock.calls[0][0]
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  nextId = 1
+  listProjectFiles.mockResolvedValue([])
+  listUiPieces.mockResolvedValue([])
+  repoAsKept()
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('seedUiPieces', () => {
+  it('copies the pieces of the repository and folder, their assets and manifest, and counts their files as read', async () => {
+    listUiPieces.mockResolvedValue([
+      piece('ui/button.js', { assets: [LOGO] }),
+      piece('ui/tokens.css', { sources: [THEME] }),
+    ])
+
+    const pieces = await seedUiPieces(
+      job({ video: { ...job().video, brief: { repos: ['acme/shop'], path: 'apps/web' } } })
+    )
+
+    expect(listUiPieces).toHaveBeenCalledTimes(1)
+    expect(listUiPieces).toHaveBeenCalledWith({ repos: ['acme/shop'], folder: 'apps/web' })
+    expect(pieces).toEqual([
+      { file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] },
+      { file: 'ui/button.js', draws: 'Draws ui/button.js.', changed: [] },
+    ])
+    const copy = copied()
+    expect(copy.versionId).toBe(41)
+    expect(copy.videoId).toBe(VIDEO_ID)
+    expect(copy.files).toEqual({
+      'ui/tokens.css': '/* ui/tokens.css */',
+      'ui/button.js': '/* ui/button.js */',
+      'ui/pieces.json': expect.any(String),
+    })
+    expect(JSON.parse(copy.files['ui/pieces.json'])).toEqual({
+      'ui/tokens.css': { draws: 'Draws ui/tokens.css.', sources: [{ repo: 'acme/shop', path: THEME.path }] },
+      'ui/button.js': { draws: 'Draws ui/button.js.', sources: [{ repo: 'acme/shop', path: BUTTON.path }] },
+    })
+    expect(copy.assets).toEqual([LOGO])
+    expect(copy.readSources).toEqual([THEME, BUTTON])
+    expect(deleteUiPieces).toHaveBeenCalledWith([])
+    expect(console.log).toHaveBeenCalledWith(
+      '[videos] Version 41 starts with 2 UI pieces of earlier videos: 2 reused as they are, 0 to redraw.'
+    )
+  })
+
+  it('marks a piece out of date when one of its files or assets changed, and counts only the unchanged files as read', async () => {
+    repoAt({ [BUTTON.path]: '1'.repeat(64), [TABLE.path]: TABLE.sha, [LOGO.source.path]: '2'.repeat(64) })
+    listUiPieces.mockResolvedValue([piece('ui/table.js', { sources: [TABLE, BUTTON], assets: [LOGO] })])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces).toEqual([
+      {
+        file: 'ui/table.js',
+        draws: 'Draws ui/table.js.',
+        changed: [
+          { repo: 'acme/shop', path: BUTTON.path },
+          { repo: 'acme/shop', path: LOGO.source.path },
+        ],
+      },
+    ])
+    expect(copied().readSources).toEqual([TABLE])
+    expect(console.log).toHaveBeenCalledWith(
+      '[videos] Version 41 starts with 1 UI pieces of earlier videos: 0 reused as they are, 1 to redraw.'
+    )
+  })
+
+  it('removes from the kept pieces one drawn from a file that is no longer in the repository', async () => {
+    const gone = piece('ui/table.js', { sources: [TABLE] })
+    const goneAsset = piece('ui/header.js', { assets: [LOGO] })
+    repoAt({ [BUTTON.path]: BUTTON.sha })
+    listUiPieces.mockResolvedValue([gone, piece('ui/button.js'), goneAsset])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(deleteUiPieces).toHaveBeenCalledTimes(1)
+    expect(deleteUiPieces).toHaveBeenCalledWith([gone, goneAsset])
+    expect(pieces.map(item => item.file)).toEqual(['ui/button.js'])
+  })
+
+  it('neither uses nor removes the pieces of a repository it cannot read', async () => {
+    hashFiles.mockRejectedValue(new Error('clone failed'))
+    listUiPieces.mockResolvedValue([piece('ui/button.js')])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces).toEqual([])
+    expect(deleteUiPieces).toHaveBeenCalledWith([])
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledWith(
+      '[videos] Failed to compare the UI pieces of a repository with its files:',
+      'acme/shop',
+      'clone failed'
+    )
+  })
+
+  it('leaves out a piece drawn partly from a repository the brief does not include', async () => {
+    const other = { repo: 'acme/admin', path: 'src/button', sha: BUTTON.sha }
+    listUiPieces.mockResolvedValue([piece('ui/button.js', { sources: [BUTTON, other] }), piece('ui/table.js')])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces.map(item => item.file)).toEqual(['ui/table.js'])
+    expect(hashFiles).toHaveBeenCalledTimes(1)
+    expect(hashFiles).toHaveBeenCalledWith('acme/shop', [BUTTON.path])
+  })
+
+  it('starts with the tokens, then the pieces of the screens of the storyboard, then the newest, up to twelve', async () => {
+    const newest = Array.from({ length: 12 }, (_item, index) => piece(`ui/piece-${index}.js`))
+    listUiPieces.mockResolvedValue([...newest, piece('ui/table.js', { sources: [TABLE] }), piece('ui/tokens.css')])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces.map(item => item.file)).toEqual([
+      'ui/tokens.css',
+      'ui/table.js',
+      ...newest.slice(0, 10).map(item => item.file),
+    ])
+  })
+
+  it('leaves room for the video: half a megabyte of pieces and five of assets at most', async () => {
+    const big = piece('ui/big.js', { content: 'x'.repeat(400 * KB) })
+    const tooBig = piece('ui/too-big.js', { content: 'x'.repeat(200 * KB) })
+    const font = name => ({ ...LOGO, name, data: Buffer.alloc(2048 * KB), source: { repo: 'acme/shop', path: name } })
+    repoAt({ [BUTTON.path]: BUTTON.sha, 'a.woff2': LOGO.sha256, 'b.woff2': LOGO.sha256, 'c.woff2': LOGO.sha256 })
+    listUiPieces.mockResolvedValue([
+      big,
+      tooBig,
+      piece('ui/a.js', { assets: [font('a.woff2'), font('b.woff2')] }),
+      piece('ui/c.js', { assets: [font('c.woff2')] }),
+      piece('ui/small.js'),
+    ])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces.map(item => item.file)).toEqual(['ui/big.js', 'ui/a.js', 'ui/small.js'])
+  })
+
+  it('leaves out a piece whose asset has the name of a different asset of a piece already in', async () => {
+    const oldLogo = { ...LOGO, data: Buffer.from('<svg old/>'), sha256: '9'.repeat(64) }
+    repoAt({ [BUTTON.path]: BUTTON.sha, [LOGO.source.path]: LOGO.sha256 })
+    listUiPieces.mockResolvedValue([
+      piece('ui/header.js', { assets: [LOGO] }),
+      piece('ui/footer.js', { assets: [oldLogo] }),
+    ])
+
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces.map(item => item.file)).toEqual(['ui/header.js'])
+    expect(copied().assets).toEqual([LOGO])
+  })
+
+  it('copies nothing when no piece was kept for the repository', async () => {
+    const pieces = await seedUiPieces(job())
+
+    expect(pieces).toEqual([])
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+    expect(console.log).not.toHaveBeenCalled()
+  })
+
+  it('never loads the pieces into an edit, a project that already has files, or a brief without repositories', async () => {
+    listUiPieces.mockResolvedValue([piece('ui/button.js')])
+
+    expect(await seedUiPieces(job({ basedOn: 1 }))).toEqual([])
+    expect(await seedUiPieces(job({ video: { ...job().video, brief: { repos: [], path: null } } }))).toEqual([])
+    listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
+    expect(await seedUiPieces(job())).toEqual([])
+
+    expect(listProjectFiles).toHaveBeenCalledTimes(1)
+    expect(listProjectFiles).toHaveBeenCalledWith(41)
+    expect(listUiPieces).not.toHaveBeenCalled()
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+  })
+})

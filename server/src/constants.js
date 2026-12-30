@@ -296,6 +296,8 @@ export const CSS_ASSET_URL_RE = new RegExp(
   String.raw`url\(\s*(['"]?)assets\/([^'")\s]{0,${MAX_CSS_ASSET_NAME_LENGTH}})\1\s*\)`,
   'g'
 )
+export const UI_TOKENS_FILE = 'ui/tokens.css'
+export const UI_PIECES_MANIFEST = 'ui/pieces.json'
 export const MAX_EMAIL_LENGTH = 254
 
 export const REVIEW_TURN_LIMIT_ERROR = 'REVIEW_TURN_LIMIT'
