@@ -5,6 +5,7 @@ import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAss
 import {
   VIDEO_ACTIVE_STATUSES,
   VIDEO_KIND_COMPOSE,
+  VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_PROJECT_FILE,
   VIDEO_PHASE_PREPARING,
   VIDEO_RESULT_CANCELLED,
@@ -15,6 +16,7 @@ import {
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_OK,
   VIDEO_RESULT_PENDING,
+  VIDEO_RESULT_TOO_LONG,
   VIDEO_ROLE_ASSISTANT,
   VIDEO_ROLE_USER,
   VIDEO_STAGE_PRODUCTION,
@@ -139,10 +141,13 @@ export async function createChangeRequest(videoId, userId, request) {
     const [video] = await lockVideo(tx, videoId, userId)
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_CONFLICT }
+    if (joinRequests(video.pendingRequest, request).length > VIDEO_MESSAGE_MAX_LENGTH) {
+      return { status: VIDEO_RESULT_TOO_LONG }
+    }
 
     const versions = await listVersionStates(tx, videoId)
 
-    if (isComposing(versions[0])) return keepForNextVersion(tx, video, request)
+    if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request })
 
     const version = await queueNextVersion(tx, { video, versions, request })
     await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, content: request, version })
@@ -160,12 +165,12 @@ function joinRequests(pendingRequest, request) {
   return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
 }
 
-async function keepForNextVersion(tx, video, request) {
+async function keepForNextVersion(tx, { video, latest, request }) {
   await tx
     .update(videos)
     .set({ pendingRequest: joinRequests(video.pendingRequest, request) })
     .where(eq(videos.id, video.id))
-  await insertMessage(tx, { videoId: video.id, role: VIDEO_ROLE_USER, content: request, version: null })
+  await insertMessage(tx, { videoId: video.id, role: VIDEO_ROLE_USER, content: request, version: latest.version + 1 })
   await touchVideo(tx, video.id)
 
   return { status: VIDEO_RESULT_PENDING }

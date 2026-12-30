@@ -146,8 +146,15 @@ describe('createChangeRequest', () => {
       videoId: VIDEO_ID,
       role: 'user',
       content: 'Orange.',
-      version: null,
+      version: 4,
     })
+  })
+
+  it('refuses a change that would make the kept changes longer than one message may be', async () => {
+    queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: 'a'.repeat(3990) }]]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it shorter.')).toEqual({ status: 'too_long' })
+    expect(calls.filter(call => call.op !== 'select')).toEqual([])
   })
 
   it('adds a change to the ones already kept for the next version', async () => {

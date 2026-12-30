@@ -667,6 +667,7 @@ describe('videos routes', () => {
 
     it.each([
       ['conflict', 409, 'The storyboard is still being drafted. Wait for it to finish.'],
+      ['too_long', 422, 'The changes kept for the next version would pass 4000 characters. Shorten this one.'],
       ['not_found', 404, 'Video not found.'],
     ])('answers %s with %i', async (status, code, error) => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
