@@ -191,7 +191,7 @@ async function copyAssets(tx, { fromVideoId, toVideoId }) {
 
 function findNewestPreview(tx, videoId) {
   return tx
-    .select({ id: videoVersions.id })
+    .select({ id: videoVersions.id, readSources: videoVersions.readSources })
     .from(videoVersions)
     .where(and(eq(videoVersions.videoId, videoId), eq(videoVersions.previewReady, true)))
     .orderBy(desc(videoVersions.version))
@@ -215,7 +215,14 @@ export async function createVariant(sourceId, userId, request) {
 
     const [version] = await tx
       .insert(videoVersions)
-      .values({ videoId: id, version: 1, kind: VIDEO_KIND_COMPOSE, status: VIDEO_STATUS_QUEUED, request })
+      .values({
+        videoId: id,
+        version: 1,
+        kind: VIDEO_KIND_COMPOSE,
+        status: VIDEO_STATUS_QUEUED,
+        request,
+        readSources: preview.readSources,
+      })
       .returning({ id: videoVersions.id })
     await copyFiles(tx, { fromVersionId: preview.id, toVersionId: version.id })
     await insertMessage(tx, { videoId: id, role: VIDEO_ROLE_USER, content: request, version: 1 })
@@ -232,15 +239,33 @@ export async function materializeVersionFiles(job) {
     if (total > 0) return false
 
     const [base] = await tx
-      .select({ id: videoVersions.id })
+      .select({ id: videoVersions.id, readSources: videoVersions.readSources })
       .from(videoVersions)
       .where(and(eq(videoVersions.videoId, job.videoId), eq(videoVersions.version, job.basedOn)))
       .limit(1)
     if (!base) return false
 
     await copyFiles(tx, { fromVersionId: base.id, toVersionId: job.id })
+    await tx.update(videoVersions).set({ readSources: base.readSources }).where(eq(videoVersions.id, job.id))
     return true
   })
+}
+
+export async function listReadSources(versionId) {
+  const [row] = await getDb()
+    .select({ readSources: videoVersions.readSources })
+    .from(videoVersions)
+    .where(eq(videoVersions.id, versionId))
+    .limit(1)
+
+  return row?.readSources ?? []
+}
+
+export async function addReadSource(versionId, source) {
+  await getDb()
+    .update(videoVersions)
+    .set({ readSources: sql`${videoVersions.readSources} || ${JSON.stringify([source])}::jsonb` })
+    .where(eq(videoVersions.id, versionId))
 }
 
 export async function claimNextVersion() {

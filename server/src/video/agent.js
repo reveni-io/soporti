@@ -5,12 +5,13 @@ import { buildAgentInput } from '../agent/agent-input.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { listProjectFiles } from '../db/video-files.js'
-import { getVersionSummary } from '../db/video-versions.js'
+import { getVersionSummary, listReadSources } from '../db/video-versions.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
+import { describeSources, describeUnreadSources, resolvePendingSources, sourceKey } from './sources.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
@@ -20,6 +21,8 @@ const NOT_CONFIGURED_ERROR =
   'Video generation is not configured yet. Ask an admin to set it up in /admin (Video section).'
 const TURN_LIMIT_ERROR = 'The video agent ran out of turns before the video passed its checks.'
 const DEFAULT_SUMMARY = 'The video is composed.'
+const MISSING_SOURCES_NOTE =
+  "These files of the storyboard's screens are no longer in the repository, so the video was drawn without them:"
 
 function describeCheckFailure(check) {
   if (!check || check.ok) return null
@@ -29,25 +32,30 @@ function describeCheckFailure(check) {
   return `The video did not pass its last check: ${first}${more}`
 }
 
+async function loadSources(job) {
+  return resolvePendingSources(job.video, await listReadSources(job.id))
+}
+
 async function loadPromptContext(job) {
   const { video } = job
-  const [images, files, previousSummary] = await Promise.all([
+  const [images, files, previousSummary, sources] = await Promise.all([
     loadBriefImages(video.brief, video.userId),
     listProjectFiles(job.id),
     job.basedOn === null ? null : getVersionSummary(job.videoId, job.basedOn),
+    loadSources(job),
   ])
 
-  return { images, hasFiles: files.length > 0, previousSummary }
+  return { images, hasFiles: files.length > 0, previousSummary, sources }
 }
 
-async function buildInput(job) {
-  const { images, hasFiles, previousSummary } = await loadPromptContext(job)
+function buildInput(job, { images, hasFiles, previousSummary, sources }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
     previousSummary,
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
+    sources,
   })
 
   return buildAgentInput(
@@ -124,10 +132,24 @@ function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
   )
 }
 
+function withMissingSources(summary, missing) {
+  if (missing.length === 0) return summary
+
+  return `${summary}\n\n${MISSING_SOURCES_NOTE} ${describeSources(missing)}.`
+}
+
+function describeTurnLimit(pendingSources) {
+  const unread = describeUnreadSources(pendingSources)
+
+  if (!unread) return TURN_LIMIT_ERROR
+
+  return `${TURN_LIMIT_ERROR} ${unread}`
+}
+
 function toCompositionError(error, ctx) {
   const checkFailure = describeCheckFailure(ctx.state.lastCheck)
   if (checkFailure) return new VideoProjectError(checkFailure)
-  if (error instanceof MaxTurnsExceededError) return new VideoProjectError(TURN_LIMIT_ERROR)
+  if (error instanceof MaxTurnsExceededError) return new VideoProjectError(describeTurnLimit(ctx.state.pendingSources))
 
   return error
 }
@@ -135,15 +157,18 @@ function toCompositionError(error, ctx) {
 export async function composeVideo(job, { signal, reporter }) {
   if (!(await isVideoConfigured())) throw new VideoProjectError(NOT_CONFIGURED_ERROR)
 
-  const ctx = { job, reporter, signal, state: { lastCheck: null, revision: 0 } }
+  const context = await loadPromptContext(job)
+  const { pending, missing } = context.sources
+  const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
+  const ctx = { job, reporter, signal, state: { lastCheck: null, revision: 0, pendingSources } }
   const { agent, finalAnswerModelSettings, effort } = await buildComposer(ctx)
-  const input = await buildInput(job)
+  const input = buildInput(job, context)
 
   try {
     const { result } = await runComposer({ agent, finalAnswerModelSettings, effort, input, ctx })
     const summary = typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
 
-    return { summary: summary || DEFAULT_SUMMARY }
+    return { summary: withMissingSources(summary || DEFAULT_SUMMARY, missing) }
   } catch (error) {
     throw toCompositionError(error, ctx)
   }

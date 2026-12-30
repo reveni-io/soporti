@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { and, eq } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -51,6 +52,7 @@ const { videoVersions } = await import('./schema.js')
 const db = await import('./video-versions.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+const dialect = new PgDialect()
 const JOB = { id: 41, videoId: VIDEO_ID, version: 2 }
 
 function writes(op, target) {
@@ -159,11 +161,12 @@ describe('createVariant', () => {
     expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'conflict' })
   })
 
-  it('creates a sibling in production with the assets and the files of the newest preview', async () => {
+  it('creates a sibling in production with the assets, the files and the read sources of the newest preview', async () => {
     const asset = { name: 'logo.svg', mimeType: 'image/svg+xml', data: Buffer.from('<svg/>'), sha256: 'abc' }
+    const readSources = [{ repo: 'acme/shop', path: 'views/refunds' }]
     queue = [
       [{ id: VIDEO_ID, userId: 7, title: 'Refunds', brief: { idea: 'x' }, storyboard: { scenes: [] } }],
-      [{ id: 12 }],
+      [{ id: 12, readSources }],
       [],
       [asset],
       [],
@@ -192,6 +195,7 @@ describe('createVariant', () => {
       kind: 'compose',
       status: 'queued',
       request: 'For Lounge.',
+      readSources,
     })
     expect(writes('insert', 'video_files')[0].steps.values).toEqual([
       { path: 'scenes.js', content: 'R.video({})', versionId: 99 },
@@ -219,20 +223,50 @@ describe('materializeVersionFiles', () => {
     expect(await db.materializeVersionFiles({ id: 41, videoId: VIDEO_ID, basedOn: 1 })).toBe(false)
   })
 
-  it('copies the files of the version it is based on', async () => {
-    queue = [[{ total: 0 }], [{ id: 40 }], [{ path: 'data.js', content: 'R.DATA = {}' }], []]
+  it('copies the files and the read sources of the version it is based on', async () => {
+    const readSources = [{ repo: 'acme/shop', path: 'views/refunds' }]
+    queue = [[{ total: 0 }], [{ id: 40, readSources }], [{ path: 'data.js', content: 'R.DATA = {}' }], [], []]
 
     expect(await db.materializeVersionFiles({ id: 41, videoId: VIDEO_ID, basedOn: 1 })).toBe(true)
     expect(writes('insert', 'video_files')[0].steps.values).toEqual([
       { path: 'data.js', content: 'R.DATA = {}', versionId: 41 },
     ])
+    const updates = writes('update', 'video_versions')
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toEqual({ readSources })
+    expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
   })
 
   it('copies nothing when the base version has no files', async () => {
-    queue = [[{ total: 0 }], [{ id: 40 }], []]
+    queue = [[{ total: 0 }], [{ id: 40, readSources: [] }], [], []]
 
     expect(await db.materializeVersionFiles({ id: 41, videoId: VIDEO_ID, basedOn: 1 })).toBe(true)
     expect(writes('insert', 'video_files')).toHaveLength(0)
+  })
+})
+
+describe('read sources', () => {
+  it('lists the source files a version has read, or none when it is gone', async () => {
+    const readSources = [{ repo: 'acme/shop', path: 'views/refunds' }]
+    queue = [[{ readSources }], []]
+
+    expect(await db.listReadSources(41)).toEqual(readSources)
+    expect(await db.listReadSources(42)).toEqual([])
+    expect(calls[0].steps.where).toEqual(eq(videoVersions.id, 41))
+  })
+
+  it('appends a source file to the read sources of the version', async () => {
+    const source = { repo: 'acme/shop', path: 'views/refunds' }
+
+    await db.addReadSource(41, source)
+
+    const updates = writes('update', 'video_versions')
+    expect(updates).toHaveLength(1)
+    expect(dialect.sqlToQuery(updates[0].steps.set.readSources)).toMatchObject({
+      sql: '"video_versions"."read_sources" || $1::jsonb',
+      params: [JSON.stringify([source])],
+    })
+    expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
   })
 })
 

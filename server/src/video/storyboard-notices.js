@@ -7,6 +7,12 @@ const NOTICES = [
       return `Not in the repositories or the attachments, so the video will show the name as text: ${names.join(', ')}. To show the real images, create a new video with them attached.`
     },
   },
+  {
+    field: 'missingLibraries',
+    describe: names => {
+      return `Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: ${names.join(', ')}. To show them as they are, create a new video that also picks their repositories.`
+    },
+  },
 ]
 
 export const STORYBOARD_NOTICE_FIELDS = Object.fromEntries(NOTICES.map(notice => [notice.field, z.array(z.string())]))

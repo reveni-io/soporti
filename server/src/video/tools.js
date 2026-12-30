@@ -4,6 +4,7 @@ import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
 import { readBinaryFile } from '../repo-pool/index.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
+import { addReadSource } from '../db/video-versions.js'
 import {
   deleteProjectFile,
   listProjectFiles,
@@ -33,6 +34,7 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -40,6 +42,8 @@ const DEFAULT_SHEET_COLUMNS = 4
 const MAX_NOTE_LENGTH = 200
 const EMBEDDED_PREVIEW_LENGTH = 40
 const DATA_URI_RE = /^data:([^;,]+);base64,(.*)$/s
+const OPEN_SOURCES_STEP =
+  'Open every file the first error lists with get_file_contents, all in one turn, and make the screens match them.'
 
 const PATH_PARAM = z.string().describe('Project file path, e.g. "scenes.js" or "ui/table.js".')
 const ASSET_NAME_PARAM = z
@@ -333,9 +337,17 @@ async function inspectVersion(ctx) {
   }
 }
 
+function withUnreadSources(report, pendingSources) {
+  const error = describeUnreadSources(pendingSources)
+
+  if (!error) return report
+
+  return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
+}
+
 export async function runVideoCheck(ctx) {
   const { revision } = ctx.state
-  const report = await inspectVersion(ctx)
+  const report = withUnreadSources(await inspectVersion(ctx), ctx.state.pendingSources)
   if (ctx.state.revision === revision) ctx.state.lastCheck = report
 
   return report
@@ -345,6 +357,7 @@ function summarizeCheck(report) {
   return json({
     ok: report.ok,
     errors: report.errors,
+    nextStep: report.nextStep,
     warnings: report.warnings,
     meta: report.meta,
     cues: { total: report.cues.length, byType: countCueTypes(report.cues) },
@@ -402,9 +415,24 @@ function buildReviewTools(ctx) {
   ]
 }
 
+async function recordSourceRead(ctx, { repo, path }) {
+  const key = sourceKey({ repo, path: normalizeSourcePath(path) })
+  const source = ctx.state.pendingSources.get(key)
+
+  if (!source) return
+
+  ctx.state.pendingSources.delete(key)
+  invalidateCheck(ctx)
+  try {
+    await addReadSource(ctx.job.id, source)
+  } catch (err) {
+    console.error('[videos] Failed to record a source file the video agent read:', ctx.job.id, err)
+  }
+}
+
 export function buildVideoTools(ctx) {
   return [
-    ...buildRepoTools(ctx.job.video.brief.repos),
+    ...buildRepoTools(ctx.job.video.brief.repos, { onFileRead: source => recordSourceRead(ctx, source) }),
     ...buildFileTools(ctx),
     ...buildAssetTools(ctx),
     ...buildReviewTools(ctx),

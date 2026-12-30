@@ -61,13 +61,16 @@ const BRIEF = {
 }
 const STORYBOARD = { title: 'Reports', scenes: [{ start: 0, end: 30, title: 'All' }] }
 
-function prompt({ version = {}, brief = {}, previousSummary = null, hasFiles = false } = {}) {
+const NO_SOURCES = { pending: [], missing: [] }
+
+function prompt({ version = {}, brief = {}, previousSummary = null, hasFiles = false, sources = NO_SOURCES } = {}) {
   return buildCompositionPrompt({
     video: { brief: { ...BRIEF, ...brief }, storyboard: STORYBOARD },
     version: { basedOn: null, request: null, resume: false, ...version },
     previousSummary,
     availableImageIds: new Set(['img-1']),
     hasFiles,
+    sources,
   })
 }
 
@@ -95,6 +98,12 @@ describe('VIDEO_INSTRUCTIONS', () => {
       VIDEO_INSTRUCTIONS.indexOf('write `project.json`')
     )
     expect(VIDEO_INSTRUCTIONS).not.toContain('`project.json` first')
+  })
+
+  it('opens the listed source files first instead of searching for them again', () => {
+    expect(VIDEO_INSTRUCTIONS).toContain(
+      "When the prompt lists files to open first, they are the files the storyboard's screens are built from: open them all in your first turn instead of searching for them again"
+    )
   })
 
   it('holds the quality bars of the reference videos', () => {
@@ -152,6 +161,44 @@ describe('buildCompositionPrompt', () => {
 
     expect(text).toContain('- gone.png (no longer available)')
     expect(text).not.toContain('img-2')
+  })
+
+  it('lists the source files to open first, grouped by repo, after the storyboard', () => {
+    const text = prompt({
+      sources: {
+        pending: [
+          { repo: 'acme/web', path: 'pages/refunds' },
+          { repo: 'acme/ui', path: 'table/table' },
+          { repo: 'acme/web', path: 'pages/refunds.styles' },
+        ],
+        missing: [],
+      },
+    })
+
+    expect(text).toContain(
+      "## Files to open first\n\nThe storyboard's screens are built from these files. Open every one of them with `get_file_contents` in your first turn, all the calls at once"
+    )
+    expect(text).toContain(
+      '- acme/web\n  - `pages/refunds`\n  - `pages/refunds.styles`\n- acme/ui\n  - `table/table`\n\n## Your task'
+    )
+    expect(text.indexOf('## Approved storyboard')).toBeLessThan(text.indexOf('## Files to open first'))
+    expect(text).not.toContain('## Files that could not be found')
+  })
+
+  it('lists the source files that could not be found apart, so they are not opened', () => {
+    const text = prompt({ sources: { pending: [], missing: [{ repo: 'acme/web', path: 'pages/old' }] } })
+
+    expect(text).not.toContain('## Files to open first')
+    expect(text).toContain('## Files that could not be found')
+    expect(text).toContain('so do not try to open them')
+    expect(text).toContain('- acme/web\n  - `pages/old`')
+  })
+
+  it('lists no source files when the storyboard names none or all were read', () => {
+    const text = prompt()
+
+    expect(text).not.toContain('## Files to open first')
+    expect(text).not.toContain('## Files that could not be found')
   })
 
   it('drops to 30 fps for long videos and follows the format and the pace', () => {

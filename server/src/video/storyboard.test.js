@@ -73,6 +73,7 @@ function agentOutput(scenes, overrides = {}) {
   return {
     reply: '  Here is a first storyboard.  ',
     missingImages: [],
+    missingLibraries: [],
     storyboard: {
       title: 'Reports',
       summary: 'Share a report in one click.',
@@ -209,6 +210,55 @@ describe('startStoryboardDraft', () => {
     expect(filterExistingFiles).toHaveBeenCalledWith('acme/shop', ['screens/cart', 'screens/removed'])
     const { storyboard } = saveStoryboard.mock.calls[0][2]
     expect(storyboard.scenes.map(item => item.sources)).toEqual([[], [{ repo: 'acme/shop', path: 'screens/cart' }]])
+  })
+
+  describe('component libraries', () => {
+    const SCREEN = { repo: 'acme/shop', path: 'apps/web/screens/cart' }
+
+    function draftWith(repos, sources, overrides = {}) {
+      getVideo.mockResolvedValue(video({ brief: { ...video().brief, repos } }))
+      runStreamed.mockResolvedValue({ finalOutput: { ...agentOutput([scene(0, 30, 'Cart', sources)]), ...overrides } })
+      startStoryboardDraft(VIDEO_ID, 7)
+      return settle()
+    }
+
+    function savedSources() {
+      return saveStoryboard.mock.calls[0][2].storyboard.scenes[0].sources
+    }
+
+    it('keeps the files of a library in the same repo as the screen', async () => {
+      const button = { repo: 'acme/shop', path: 'packages/kit/button/button' }
+
+      await draftWith(['acme/shop'], [SCREEN, button])
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      expect(savedSources()).toEqual([SCREEN, button])
+      expect(saveStoryboard.mock.calls[0][2].reply).toBe('Here is a first storyboard.')
+    })
+
+    it('keeps the files of a library in another repo of the brief', async () => {
+      const table = { repo: 'acme/kit', path: 'src/table/table' }
+
+      await draftWith(['acme/shop', 'acme/kit'], [SCREEN, table])
+
+      expect(filterExistingFiles).toHaveBeenCalledTimes(2)
+      expect(filterExistingFiles).toHaveBeenCalledWith('acme/shop', ['apps/web/screens/cart'])
+      expect(filterExistingFiles).toHaveBeenCalledWith('acme/kit', ['src/table/table'])
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      expect(savedSources()).toEqual([SCREEN, table])
+    })
+
+    it('drops the files of a library outside the brief and tells the user which package it is', async () => {
+      await draftWith(['acme/shop'], [SCREEN, { repo: 'acme/kit', path: 'src/table/table' }], {
+        missingLibraries: ['@acme/kit'],
+      })
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      expect(savedSources()).toEqual([SCREEN])
+      expect(saveStoryboard.mock.calls[0][2].reply).toBe(
+        'Here is a first storyboard.\n\nComponent libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, create a new video that also picks their repositories.'
+      )
+    })
   })
 
   it('saves the storyboard when the repo cannot be read to check its source files', async () => {
