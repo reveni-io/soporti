@@ -36,8 +36,16 @@ const traceVoiceCall = vi.fn(async (span, call) => {
 })
 vi.mock('./tracing.js', () => ({ traceVoiceCall }))
 
-const { getVoiceReadiness, isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } =
-  await import('./client.js')
+const {
+  findVoice,
+  getVoiceReadiness,
+  isVoiceAvailable,
+  listVoices,
+  prepareSpeech,
+  previewVoice,
+  synthesizeSpeech,
+  transcribeSpeech,
+} = await import('./client.js')
 
 const fetchMock = vi.fn()
 
@@ -344,5 +352,107 @@ describe('isVoiceAvailable', () => {
     isReadAloudSupported.mockReturnValue(false)
 
     expect(await isVoiceAvailable()).toBe(false)
+  })
+})
+
+describe('voice catalogue', () => {
+  it('lists the voices of the provider it is asked about', async () => {
+    const page = await listVoices('openai', { query: 'cor', language: '', cursor: '' })
+
+    expect(page).toEqual({
+      voices: [{ id: 'coral', name: 'Coral', description: '', language: null }],
+      nextCursor: null,
+    })
+  })
+
+  it('looks a voice up with the provider it is asked about', async () => {
+    expect(await findVoice('openai', 'ash')).toEqual({ id: 'ash', name: 'Ash', description: '', language: null })
+  })
+})
+
+describe('previewVoice', () => {
+  function voiceResponse(voice) {
+    return { ok: true, status: 200, json: async () => voice }
+  }
+
+  it('plays the sample Cartesia has recorded for the voice', async () => {
+    const headers = new Headers({ 'content-type': 'audio/mpeg', 'content-length': '2' })
+    fetchMock
+      .mockResolvedValueOnce(
+        voiceResponse({
+          id: 'voice-iris',
+          name: 'Iris',
+          language: 'en',
+          preview_file_url: 'https://files.cartesia.ai/iris.mp3',
+        })
+      )
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers,
+        arrayBuffer: async () => Uint8Array.from([1, 2]).buffer,
+      })
+
+    const preview = await previewVoice('cartesia', 'voice-iris', { userId: 7 })
+
+    expect(preview).toEqual({ audio: Buffer.from([1, 2]), contentType: 'audio/mpeg' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(traced).toEqual([])
+  })
+
+  it('reads a short sentence in the voice when Cartesia has no sample, as a WAV the browser can play', async () => {
+    const pcm = Buffer.alloc(480, 2)
+    fetchMock
+      .mockResolvedValueOnce(
+        voiceResponse({ id: 'voice-mateo', name: 'Mateo', language: 'es', preview_file_url: null })
+      )
+      .mockResolvedValueOnce(
+        cartesiaStream(
+          { type: 'chunk', done: false, status_code: 206, step_time: 5, data: pcm.toString('base64') },
+          { type: 'done', done: true, status_code: 206 }
+        )
+      )
+
+    const preview = await previewVoice('cartesia', 'voice-mateo', { userId: 7 })
+
+    expect(preview.contentType).toBe('audio/wav')
+    expect(preview.audio.toString('ascii', 0, 4)).toBe('RIFF')
+    expect(preview.audio.subarray(44)).toEqual(pcm)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      transcript: 'Hola, así sueno cuando leo las respuestas en voz alta.',
+      voice: { id: 'voice-mateo' },
+      language: 'es',
+    })
+    expect(traced).toHaveLength(1)
+    expect(traced[0].span).toEqual({
+      name: 'Voice preview (Cartesia)',
+      model: 'sonic-3.6',
+      userId: 7,
+      input: 'Hola, así sueno cuando leo las respuestas en voz alta.',
+    })
+  })
+
+  it('reads a short English sentence in an OpenAI voice', async () => {
+    readAloud.mockImplementation(async ({ onAudio: forward }) => {
+      forward(Buffer.from([5, 6]))
+      return null
+    })
+
+    const preview = await previewVoice('openai', 'sage', { userId: 7 })
+
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud.mock.calls[0][0]).toMatchObject({
+      voice: 'sage',
+      text: 'Hi, this is how I sound when I read the answers aloud.',
+    })
+    expect(preview.contentType).toBe('audio/wav')
+    expect([...preview.audio.subarray(44)]).toEqual([5, 6])
+    expect(traced[0].span.name).toBe('Voice preview (OpenAI)')
+  })
+
+  it('returns null for a voice the provider does not have', async () => {
+    expect(await previewVoice('openai', 'nova', { userId: 7 })).toBeNull()
+    expect(readAloud).not.toHaveBeenCalled()
   })
 })

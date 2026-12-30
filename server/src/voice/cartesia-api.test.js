@@ -136,6 +136,20 @@ describe('cartesiaRequest', () => {
   })
 })
 
+describe('voice that no longer exists', () => {
+  it('asks an admin to choose another voice', async () => {
+    fetchMock.mockResolvedValue(errorResponse(400, { error_code: 'voice_not_found', title: 'Voice not found' }))
+
+    const failure = await cartesiaRequest('/tts/sse', { apiKey: API_KEY, action: 'speak', body: {} }).catch(e => e)
+
+    expect(failure.message).toBe('The Cartesia voice chosen in /admin → Voice no longer exists: choose another one.')
+    expect(failure.userMessage).toBe(
+      'Voice mode cannot speak right now: an admin has to choose another voice in /admin → Voice.'
+    )
+    expect(failure.upstreamStatus).toBe(400)
+  })
+})
+
 describe('cartesiaFailure', () => {
   it('classifies the error code of a failure reported mid-stream', () => {
     const failure = cartesiaFailure({ status: 200, errorCode: 'quota_exceeded', detail: '', apiKey: API_KEY })

@@ -106,6 +106,10 @@ export async function getCartesiaVoice() {
   return isStoredVoice(voice) ? voice : null
 }
 
+export async function setCartesiaVoice(voice) {
+  await setCachedValue(CARTESIA_VOICE_KEY, voice)
+}
+
 export function _resetVoiceSettingsCacheForTests() {
   cache.clear()
 }

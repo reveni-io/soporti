@@ -232,6 +232,51 @@ describe('cartesia speech provider', () => {
     expect(await cartesia.speechReadiness()).toEqual({ configured: false, supported: true })
   })
 
+  it('speaks with the voice it is given instead of the chosen one', async () => {
+    respondWith(DONE)
+
+    await cartesia.speak({ text: 'Hi', voice: { id: 'voice-mateo', language: 'es' }, onAudio: vi.fn() })
+
+    expect(sentBody()).toMatchObject({ voice: { id: 'voice-mateo' }, language: 'es' })
+  })
+
+  it('lists the voices from Cartesia with the stored key', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [], has_more: false }) })
+
+    const page = await cartesia.listVoices({ query: 'calm', language: 'en', cursor: '' })
+
+    expect(page).toEqual({ voices: [], nextCursor: null })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.cartesia.ai/voices?limit=20&q=calm&language=en')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${API_KEY}`)
+  })
+
+  it('looks a voice up on Cartesia', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 'voice-clara', name: 'Clara' }) })
+
+    expect(await cartesia.findVoice('voice-clara')).toMatchObject({ id: 'voice-clara', name: 'Clara' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('downloads the recorded sample of a voice', async () => {
+    const headers = new Headers({ 'content-type': 'audio/wav', 'content-length': '2' })
+    fetchMock.mockResolvedValue({ ok: true, status: 200, headers, arrayBuffer: async () => new ArrayBuffer(2) })
+
+    const preview = await cartesia.recordedPreview({ previewUrl: 'https://files.cartesia.ai/clara.wav' })
+
+    expect(preview).toEqual({ audio: Buffer.alloc(2), contentType: 'audio/wav' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the key before browsing voices without one', async () => {
+    getCartesiaApiKey.mockResolvedValue(null)
+
+    await expect(cartesia.listVoices({ query: '', language: '', cursor: '' })).rejects.toThrow('save it in /admin')
+    await expect(cartesia.findVoice('voice-clara')).rejects.toThrow('save it in /admin')
+    await expect(cartesia.recordedPreview({ previewUrl: null })).rejects.toThrow('save it in /admin')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('has nothing to prepare ahead of time', async () => {
     await expect(cartesia.prepare()).resolves.toBeUndefined()
     expect(fetchMock).not.toHaveBeenCalled()

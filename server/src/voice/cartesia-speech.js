@@ -3,6 +3,7 @@ import { cartesiaFailure, cartesiaRequest } from './cartesia-api.js'
 import { getCartesiaApiKey, getCartesiaVoice, isCartesiaConfigured } from './settings.js'
 import { SpeechProviderError } from './speech-error.js'
 import { detectLanguage } from './speech-language.js'
+import { downloadCartesiaPreview, findCartesiaVoice, listCartesiaVoices } from './cartesia-voices.js'
 
 export const id = 'cartesia'
 export const label = 'Cartesia'
@@ -100,10 +101,18 @@ export async function speechReadiness() {
   return { configured: keyConfigured && Boolean(voice), supported: true }
 }
 
-export async function speak({ text, language, signal, onAudio }) {
-  const [apiKey, voice] = await Promise.all([getCartesiaApiKey(), getCartesiaVoice()])
+async function requireApiKey() {
+  const apiKey = await getCartesiaApiKey()
 
   if (!apiKey) throw new SpeechProviderError(NO_KEY_MESSAGE)
+
+  return apiKey
+}
+
+export async function speak({ text, language, voice: chosen, signal, onAudio }) {
+  const [apiKey, stored] = await Promise.all([requireApiKey(), getCartesiaVoice()])
+  const voice = chosen ?? stored
+
   if (!voice) throw new SpeechProviderError(NO_VOICE_MESSAGE)
 
   try {
@@ -117,3 +126,15 @@ export async function speak({ text, language, signal, onAudio }) {
 }
 
 export async function prepare() {}
+
+export async function listVoices({ query, language, cursor }) {
+  return listCartesiaVoices({ apiKey: await requireApiKey(), query, language, cursor })
+}
+
+export async function findVoice(voiceId, { signal } = {}) {
+  return findCartesiaVoice({ apiKey: await requireApiKey(), voiceId, signal })
+}
+
+export async function recordedPreview(voice, { signal } = {}) {
+  return downloadCartesiaPreview({ apiKey: await requireApiKey(), previewUrl: voice.previewUrl, signal })
+}

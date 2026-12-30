@@ -53,6 +53,38 @@ describe('openai speech provider', () => {
     })
   })
 
+  it('reads aloud in the voice it is given instead of the chosen one', async () => {
+    readAloud.mockResolvedValue(null)
+
+    await openai.speak({ text: 'Hello', voice: { id: 'sage' }, onAudio: vi.fn() })
+
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud.mock.calls[0][0].voice).toBe('sage')
+  })
+
+  it('lists its fixed voices, all of them good for every language', async () => {
+    const page = await openai.listVoices({ query: '' })
+
+    expect(page.nextCursor).toBeNull()
+    expect(page.voices).toHaveLength(10)
+    expect(page.voices[0]).toEqual({ id: 'alloy', name: 'Alloy', description: '', language: null })
+  })
+
+  it('filters its voices by name', async () => {
+    const page = await openai.listVoices({ query: 'AR' })
+
+    expect(page.voices.map(voice => voice.id)).toEqual(['cedar', 'marin'])
+  })
+
+  it('finds only the voices it has', async () => {
+    expect(await openai.findVoice('coral')).toEqual({ id: 'coral', name: 'Coral', description: '', language: null })
+    expect(await openai.findVoice('nova')).toBeNull()
+  })
+
+  it('has no recorded samples', async () => {
+    expect(await openai.recordedPreview({ id: 'coral' })).toBeNull()
+  })
+
   it('asks for the OpenAI key in /admin before reading anything aloud without one', async () => {
     getOpenAIApiKey.mockResolvedValue(null)
 
