@@ -3,7 +3,10 @@ import { toVideoDetail, toVideoSummary } from './video-render.js'
 
 const CREATED_AT = new Date('2026-11-02T10:00:00Z')
 const UPDATED_AT = new Date('2026-11-02T10:05:00Z')
-const BRIEF = { idea: 'Refunds in one click', format: '9:16', durationSeconds: 60 }
+const QUEUED_AT = new Date('2026-11-02T10:01:00Z')
+const STARTED_AT = new Date('2026-11-02T10:02:00Z')
+const BRIEF = { idea: 'Refunds in one click', repos: ['acme/shop'], format: '9:16', durationSeconds: 60 }
+const PRODUCTION_VIDEO = { id: 'v1', title: 'Refunds', stage: 'production', brief: BRIEF, updatedAt: UPDATED_AT }
 
 describe('toVideoSummary', () => {
   it('maps a row to a VideoSummary with no version yet', () => {
@@ -12,6 +15,7 @@ describe('toVideoSummary', () => {
       title: 'Refunds',
       stage: 'drafting',
       brief: BRIEF,
+      parentVideoId: null,
       updatedAt: UPDATED_AT,
     })
 
@@ -21,12 +25,23 @@ describe('toVideoSummary', () => {
       status: 'drafting',
       phase: null,
       progress: null,
+      etaSeconds: null,
       format: '9:16',
       durationSeconds: 60,
+      repos: ['acme/shop'],
+      parentVideoId: null,
       latestVersion: null,
+      previewVersion: null,
       thumbnailVersion: null,
+      startedAt: null,
       updatedAt: UPDATED_AT,
     })
+  })
+
+  it('names the video a variant comes from', () => {
+    const summary = toVideoSummary({ ...PRODUCTION_VIDEO, parentVideoId: 'v0' })
+
+    expect(summary.parentVideoId).toBe('v0')
   })
 })
 
@@ -48,6 +63,56 @@ describe('toVideoSummary in production', () => {
       latestVersion: 3,
       thumbnailVersion: 2,
     })
+  })
+
+  it('takes the time left and the start of a running version', () => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 1, status: 'running', etaSeconds: 90, queuedAt: QUEUED_AT, startedAt: STARTED_AT },
+    ])
+
+    expect(summary).toMatchObject({ status: 'running', etaSeconds: 90, startedAt: STARTED_AT })
+  })
+
+  it('starts a queued version when it was queued, even after an earlier attempt ran', () => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 1, status: 'queued', etaSeconds: null, queuedAt: QUEUED_AT, startedAt: STARTED_AT },
+    ])
+
+    expect(summary).toMatchObject({ status: 'queued', etaSeconds: null, startedAt: QUEUED_AT })
+  })
+
+  it.each(['ready', 'failed', 'cancelled'])('has no start once the latest version is %s', status => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 1, status, etaSeconds: null, queuedAt: QUEUED_AT, startedAt: STARTED_AT },
+    ])
+
+    expect(summary.startedAt).toBeNull()
+  })
+
+  it('takes the format and the duration of the newest version whose preview is ready', () => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 3, status: 'running', previewReady: false, width: null, height: null, durationMs: null },
+      { version: 2, status: 'failed', previewReady: true, width: 1080, height: 1080, durationMs: 44_600 },
+      { version: 1, status: 'ready', previewReady: true, width: 1920, height: 1080, durationMs: 30_000 },
+    ])
+
+    expect(summary).toMatchObject({ format: '1:1', durationSeconds: 45, previewVersion: 2 })
+  })
+
+  it('keeps the brief format and duration while no preview is ready', () => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 1, status: 'running', previewReady: false, width: null, height: null, durationMs: null },
+    ])
+
+    expect(summary).toMatchObject({ format: '9:16', durationSeconds: 60, previewVersion: null })
+  })
+
+  it('keeps the brief format when the project of the preview has no known size and the brief duration before the mp4', () => {
+    const summary = toVideoSummary(PRODUCTION_VIDEO, [
+      { version: 1, status: 'running', previewReady: true, width: 800, height: null, durationMs: null },
+    ])
+
+    expect(summary).toMatchObject({ format: '9:16', durationSeconds: 60, previewVersion: 1 })
   })
 })
 

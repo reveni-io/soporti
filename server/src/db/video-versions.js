@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAssets } from './schema.js'
+import { PROJECT_FILE } from '../video/bundle.js'
 import {
   VIDEO_KIND_COMPOSE,
   VIDEO_KIND_RENDER,
@@ -507,6 +508,12 @@ export async function listVersions(videoId) {
     .orderBy(desc(videoVersions.version))
 }
 
+function projectNumber(key) {
+  const pattern = String.raw`"${key}"\s*:\s*(\d+)`
+
+  return sql`substring(${videoFiles.content} from ${pattern}::text)`.mapWith(Number)
+}
+
 export async function listVersionSummaries(videoIds) {
   if (videoIds.length === 0) return []
 
@@ -517,9 +524,24 @@ export async function listVersionSummaries(videoIds) {
       status: videoVersions.status,
       phase: videoVersions.phase,
       progress: videoVersions.progress,
+      etaSeconds: videoVersions.etaSeconds,
+      previewReady: videoVersions.previewReady,
       hasThumbnail: versionColumns.hasThumbnail,
+      durationMs: videoVersions.durationMs,
+      queuedAt: videoVersions.queuedAt,
+      startedAt: videoVersions.startedAt,
+      width: projectNumber('width'),
+      height: projectNumber('height'),
     })
     .from(videoVersions)
+    .leftJoin(
+      videoFiles,
+      and(
+        eq(videoFiles.versionId, videoVersions.id),
+        eq(videoFiles.path, PROJECT_FILE),
+        eq(videoVersions.previewReady, true)
+      )
+    )
     .where(inArray(videoVersions.videoId, videoIds))
     .orderBy(desc(videoVersions.version))
 }

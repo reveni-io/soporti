@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, notInArray } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
 import { videoMessages, videos } from './schema.js'
 import { VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER, VIDEO_STAGE_DRAFTING, VIDEO_STAGE_STORYBOARD } from '../constants.js'
@@ -11,6 +12,8 @@ const summaryColumns = {
   brief: videos.brief,
   updatedAt: videos.updatedAt,
 }
+
+const parentVideos = alias(videos, 'parent_videos')
 
 const detailColumns = {
   ...summaryColumns,
@@ -46,7 +49,12 @@ export async function createVideo(userId, { title, brief, parentVideoId = null }
 }
 
 export async function listVideoSummaries(userId) {
-  return getDb().select(summaryColumns).from(videos).where(eq(videos.userId, userId)).orderBy(desc(videos.createdAt))
+  return getDb()
+    .select({ ...summaryColumns, parentVideoId: parentVideos.id })
+    .from(videos)
+    .leftJoin(parentVideos, and(eq(parentVideos.id, videos.parentVideoId), eq(parentVideos.userId, userId)))
+    .where(eq(videos.userId, userId))
+    .orderBy(desc(videos.createdAt))
 }
 
 export async function getVideo(id, userId) {

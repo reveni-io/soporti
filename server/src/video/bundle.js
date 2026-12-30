@@ -1,7 +1,7 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
 
-const PROJECT_FILE = 'project.json'
+export const PROJECT_FILE = 'project.json'
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
 const CSS_ASSET_URL_RE = /url\(\s*(['"]?)assets\/([^'")\s]*)\1\s*\)/g
