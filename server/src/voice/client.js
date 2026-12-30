@@ -1,7 +1,7 @@
 import { getOpenAIApiKey } from '../llm/settings.js'
 import { SPEECH_SAMPLE_RATE } from '../constants.js'
 import { getSpeechProvider } from './registry.js'
-import { getVoice, isVoiceEnabled } from './settings.js'
+import { getSpeechProviderId, isVoiceEnabled } from './settings.js'
 import { traceVoiceCall } from './tracing.js'
 import { transcriptionUsage } from './usage.js'
 
@@ -69,9 +69,13 @@ export async function transcribeSpeech({ audio, mimeType, extension, userId }) {
   })
 }
 
-export async function synthesizeSpeech(text, { signal, onAudio, userId }) {
-  const provider = getSpeechProvider()
-  const voice = await getVoice()
+async function activeSpeechProvider() {
+  return getSpeechProvider(await getSpeechProviderId())
+}
+
+export async function synthesizeSpeech(text, { signal, onAudio, userId, language }) {
+  const provider = await activeSpeechProvider()
+  const span = { name: `${SPEECH_SPAN} (${provider.label})`, model: provider.model, userId, input: text }
   let bytes = 0
 
   function forward(chunk) {
@@ -79,19 +83,22 @@ export async function synthesizeSpeech(text, { signal, onAudio, userId }) {
     onAudio(chunk)
   }
 
-  return traceVoiceCall({ name: SPEECH_SPAN, model: provider.model, userId, input: text }, async () => {
-    const usage = await provider.speak({ text, voice, signal, onAudio: forward })
+  return traceVoiceCall(span, async () => {
+    const usage = await provider.speak({ text, language, signal, onAudio: forward })
 
     return { result: undefined, output: describeSpeech(bytes), usage }
   })
 }
 
 export async function prepareSpeech() {
-  await getSpeechProvider().prepare(await getVoice())
+  const provider = await activeSpeechProvider()
+
+  await provider.prepare()
 }
 
 export async function getVoiceReadiness() {
-  const [openAIApiKey, speech] = await Promise.all([getOpenAIApiKey(), getSpeechProvider().speechReadiness()])
+  const provider = await activeSpeechProvider()
+  const [openAIApiKey, speech] = await Promise.all([getOpenAIApiKey(), provider.speechReadiness()])
 
   return {
     listeningConfigured: Boolean(openAIApiKey),

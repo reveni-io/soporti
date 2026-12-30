@@ -223,6 +223,17 @@ describe('POST /api/voice/speech', () => {
     expect(synthesizeSpeech).not.toHaveBeenCalled()
   })
 
+  it('tells the person what is wrong when the voice provider refuses to speak', async () => {
+    const refusal = new Error('Cartesia has run out of credits: add more to the Cartesia account.')
+    refusal.userMessage = 'Voice mode cannot speak right now: the voice provider has run out of credits.'
+    synthesizeSpeech.mockRejectedValue(refusal)
+
+    const res = await request(app).post('/api/voice/speech').send({ text: 'Hi' })
+
+    expect(res.status).toBe(502)
+    expect(res.body).toEqual({ error: 'Voice mode cannot speak right now: the voice provider has run out of credits.' })
+  })
+
   it('returns a generic 500 when the speech cannot be synthesized', async () => {
     synthesizeSpeech.mockRejectedValue(new Error('OpenAI could not read the answer aloud: rate limit reached.'))
 

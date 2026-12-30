@@ -27,6 +27,12 @@ describe('redactSecrets', () => {
     }
   })
 
+  it('redacts Cartesia API keys', () => {
+    const out = redactSecrets('The voice key is sk_car_AbCd1234EfGh5678IjKl_mn-OP, keep it safe.')
+
+    expect(out).toBe('The voice key is [redacted], keep it safe.')
+  })
+
   it('redacts credentials embedded in connection strings, keeping the host readable', () => {
     const out = redactSecrets('Use postgres://app_user:s3cr3t-pw@db.internal:5432/soporti to connect.')
 
