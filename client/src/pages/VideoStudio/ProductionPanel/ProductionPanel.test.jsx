@@ -129,6 +129,7 @@ describe('ProductionPanel', () => {
     const onSelectVersion = vi.fn()
     const first = { ...readyVersionFixture, status: 'failed', error: 'Boot failed.', hasVideo: false }
     const second = { ...readyVersionFixture, version: 2 }
+
     render(
       <ProductionPanel
         video={productionVideo([second, first])}

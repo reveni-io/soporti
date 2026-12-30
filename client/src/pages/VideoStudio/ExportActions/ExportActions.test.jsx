@@ -46,7 +46,8 @@ describe('ExportActions', () => {
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent('Exporting version 2About 3 min left')
+    expect(screen.getByText('Exporting version 2')).toBeInTheDocument()
+    expect(screen.getByText('About 3 min left')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '62')
     expect(screen.queryByRole('button', { name: 'Export MP4' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -68,30 +69,36 @@ describe('ExportActions', () => {
       />
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent('Exporting version 10%')
+    expect(screen.getByText('Exporting version 1')).toBeInTheDocument()
+    expect(screen.getByText('0%')).toBeInTheDocument()
   })
 
-  it('downloads the MP4 fetched with the token and copies a link once it is exported', async () => {
+  it('copies a link and downloads the MP4, fetched with the token only when asked, once it is exported', async () => {
     const user = userEvent.setup()
     const actions = idleActions()
+    const saved = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
+      saved.push(this.download)
+    })
     const version = { ...readyVersionFixture, version: 2, hasVideo: true }
     render(
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
 
-    const download = await screen.findByRole('link', { name: 'Download MP4' })
-    expect(download).toHaveAttribute('href', 'blob:video')
-    expect(download).toHaveAttribute('download', 'email-templates-v2.mp4')
+    await user.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(actions.share).toHaveBeenCalledTimes(1)
+    expect(actions.share).toHaveBeenCalledWith(2)
+    expect(global.fetch).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
+
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO.id}/versions/2/video`)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    await user.click(screen.getByRole('button', { name: 'Copy link' }))
-
-    expect(actions.share).toHaveBeenCalledTimes(1)
-    expect(actions.share).toHaveBeenCalledWith(2)
+    expect(saved).toEqual(['email-templates-v2.mp4'])
   })
 
-  it('keeps the download off and says why when the MP4 cannot be fetched', async () => {
+  it('says why the MP4 could not be downloaded', async () => {
+    const user = userEvent.setup()
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
     const version = { ...readyVersionFixture, hasVideo: true }
     render(
@@ -105,7 +112,9 @@ describe('ExportActions', () => {
       />
     )
 
+    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
+
     expect(await screen.findByText('Disk gone.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
   })
 })

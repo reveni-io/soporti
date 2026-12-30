@@ -5,10 +5,6 @@
   gap: var(--sp2) var(--sp3);
 }
 
-.export-actions .btn {
-  text-decoration: none;
-}
-
 .export-actions__progress {
   display: flex;
   flex-direction: column;

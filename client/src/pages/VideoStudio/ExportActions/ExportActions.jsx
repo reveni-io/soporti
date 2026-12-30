@@ -1,8 +1,6 @@
-import { useCallback } from 'react'
 import Icon from '../../../common/Icon/Icon.jsx'
 import ProgressBar from '../../../common/ProgressBar/ProgressBar.jsx'
-import { getVideoFile } from '../../../services/services.js'
-import { useBlobUrl } from '../../../hooks/useBlobUrl/useBlobUrl.js'
+import { useVideoDownload } from '../hooks/useVideoDownload/useVideoDownload.js'
 import { describeEta } from '../../../common/VideoStatusBadge/describe-eta.js'
 import { isExporting, videoFileName } from '../version-state.js'
 import './ExportActions.css'
@@ -64,11 +62,11 @@ function ExportProgress({ version, busy, onCancel }) {
 }
 
 function ExportedActions({ video, version, token, onLogout, busy, actions }) {
-  const loadVideo = useCallback(
-    () => getVideoFile(token, video.id, version.version),
-    [token, video.id, version.version]
-  )
-  const { url, error } = useBlobUrl(loadVideo, onLogout)
+  const { download, downloading, error } = useVideoDownload({ token, videoId: video.id, onLogout })
+
+  function handleDownload() {
+    download(version.version, videoFileName(video.title, version.version))
+  }
 
   return (
     <div className="export-actions">
@@ -82,25 +80,10 @@ function ExportedActions({ video, version, token, onLogout, busy, actions }) {
         <Icon name="copy" size={ICON_SIZE} />
         Copy link
       </button>
-      <DownloadLink url={url} fileName={videoFileName(video.title, version.version)} />
-    </div>
-  )
-}
-
-function DownloadLink({ url, fileName }) {
-  if (!url) {
-    return (
-      <button type="button" className="btn btn--primary" disabled>
+      <button type="button" className="btn btn--primary" disabled={downloading} onClick={handleDownload}>
         <Icon name="download" size={ICON_SIZE} />
         Download MP4
       </button>
-    )
-  }
-
-  return (
-    <a className="btn btn--primary" href={url} download={fileName}>
-      <Icon name="download" size={ICON_SIZE} />
-      Download MP4
-    </a>
+    </div>
   )
 }

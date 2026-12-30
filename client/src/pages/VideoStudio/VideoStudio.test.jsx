@@ -335,32 +335,35 @@ describe('VideoStudio in production', () => {
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
   })
 
-  it('plays an exported version live and offers its MP4, fetched with the token, as a download', async () => {
+  it('plays an exported version live and downloads its MP4, fetched with the token, only when asked', async () => {
+    const user = userEvent.setup()
+    const saved = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
+      saved.push({ href: this.getAttribute('href'), download: this.download })
+    })
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
     })
-    const { unmount } = render(
+    render(
       <MemoryRouter>
         <VideoStudio id={VIDEO_ID} />
       </MemoryRouter>
     )
 
     expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
-    expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('download', 'email-templates-v1.mp4')
+    expect(screen.queryByRole('group', { name: 'Version' })).toBeNull()
+    expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
+
     expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(1)
     expect(callsTo('GET', `${VERSION_URL}/1/video`)[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(screen.queryByRole('group', { name: 'Version' })).toBeNull()
-
-    unmount()
-
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
+    expect(saved).toEqual([{ href: 'blob:file-1', download: 'email-templates-v1.mp4' }])
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-1')
   })
 
-  it('switches versions, revoking the previous MP4, and exports an old version again', async () => {
+  it('switches versions and exports an old version again', async () => {
     const user = userEvent.setup()
     const latest = { ...readyVersionFixture, version: 3 }
     const second = { ...readyVersionFixture, version: 2 }
@@ -369,8 +372,6 @@ describe('VideoStudio in production', () => {
 
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, second, first]) }),
-      [`GET ${VERSION_URL}/3/video`]: respondBlob('v3'),
-      [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
       [`GET ${VERSION_URL}/3/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/2/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
@@ -382,7 +383,8 @@ describe('VideoStudio in production', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-1')
+    expect(await screen.findByTitle('Live preview of version 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
     const picker = screen.getByRole('group', { name: 'Version' })
     expect(
       within(picker)
@@ -393,14 +395,11 @@ describe('VideoStudio in production', () => {
 
     await user.click(within(picker).getByRole('button', { name: 'Version 2' }))
     expect(await screen.findByTitle('Live preview of version 2')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', 'blob:file-2')
-    )
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-1')
+    expect(within(picker).getByRole('button', { name: 'Version 2' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(within(picker).getByRole('button', { name: 'Version 1' }))
     expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-2')
+    expect(screen.queryByRole('button', { name: 'Download MP4' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Export MP4' }))
 
     expect(callsTo('POST', `${VERSION_URL}/1/export`)).toHaveLength(1)
@@ -414,7 +413,6 @@ describe('VideoStudio in production', () => {
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
-      [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VERSION_URL}/1/share`]: respond({ url: '/api/share/videos/abc123' }),
     })
     render(
@@ -437,7 +435,6 @@ describe('VideoStudio in production', () => {
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
-      [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VIDEO_URL}/variants`]: respond({ video: { ...storyboardVideoFixture, id: variantId } }, 201),
     })
     render(
@@ -463,7 +460,6 @@ describe('VideoStudio in production', () => {
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
-      [`GET ${VERSION_URL}/1/video`]: respondBlob('mp4'),
       [`POST ${VIDEO_URL}/variants`]: respond({ error: 'Failed to create the variant.' }, 500),
     })
     render(
@@ -520,10 +516,8 @@ describe('VideoStudio in production', () => {
     const exporting = { ...first, export: { status: 'running', progress: 40, etaSeconds: null, error: null } }
     const routes = {
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, first]) }),
-      [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
       [`GET ${VERSION_URL}/2/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
-      [`GET ${VERSION_URL}/1/video`]: respondBlob('v1'),
       [`POST ${VERSION_URL}/1/export`]: respond({ video: productionVideo([latest, exporting]) }, 202),
     }
     mockApi(routes)
@@ -541,11 +535,9 @@ describe('VideoStudio in production', () => {
     routes[`GET ${VIDEO_URL}`] = respond({ video: productionVideo([latest, { ...first, hasVideo: true }]) })
     await vi.advanceTimersByTimeAsync(2000)
 
-    expect(await screen.findByRole('link', { name: 'Download MP4' })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^blob:/)
-    )
-    expect(callsTo('GET', `${VERSION_URL}/1/video`)).toHaveLength(1)
+    expect(await screen.findByRole('button', { name: 'Download MP4' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled()
+    expect(screen.queryByText('Exporting version 1')).toBeNull()
     vi.useRealTimers()
   })
 

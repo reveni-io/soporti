@@ -1,0 +1,56 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { useVideoDownload } from './useVideoDownload.js'
+
+const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+
+let saved
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  saved = []
+  URL.createObjectURL = vi.fn(() => 'blob:video')
+  URL.revokeObjectURL = vi.fn()
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
+    saved.push({ href: this.getAttribute('href'), download: this.download })
+  })
+})
+
+describe('useVideoDownload', () => {
+  it('fetches the MP4 with the token only when asked and saves it under the given name', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => new Blob(['mp4']) })
+    const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout: vi.fn() }))
+
+    expect(global.fetch).not.toHaveBeenCalled()
+    await act(() => result.current.download(2, 'refunds-v2.mp4'))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/video`)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(saved).toEqual([{ href: 'blob:video', download: 'refunds-v2.mp4' }])
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:video')
+    expect(result.current.downloading).toBe(false)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('says why the MP4 could not be fetched', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
+    const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout: vi.fn() }))
+
+    await act(() => result.current.download(1, 'refunds-v1.mp4'))
+
+    expect(result.current.error).toBe('Disk gone.')
+    expect(saved).toEqual([])
+  })
+
+  it('logs out on a 401 instead of showing an error', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Expired.' }) })
+    const onLogout = vi.fn()
+    const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout }))
+
+    await act(() => result.current.download(1, 'refunds-v1.mp4'))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(result.current.error).toBeNull()
+  })
+})
