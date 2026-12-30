@@ -1,10 +1,15 @@
+import { ACTIVE_VIDEO_STATUSES, VIDEO_STAGES } from '../../constants.js'
+
 const MS_PER_MINUTE = 60_000
 const MINUTES_PER_HOUR = 60
 const HOURS_PER_DAY = 24
 const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
 const DAY_AND_YEAR_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
-const RELATIVE_VERBS = { drafting: 'Started', queued: 'Started', running: 'Started', storyboard: 'Edited' }
+const RELATIVE_VERBS = {
+  ...Object.fromEntries(ACTIVE_VIDEO_STATUSES.map(status => [status, 'Started'])),
+  [VIDEO_STAGES.STORYBOARD]: 'Edited',
+}
 
 function describeElapsed(since, now) {
   const minutes = Math.floor((now - since) / MS_PER_MINUTE)

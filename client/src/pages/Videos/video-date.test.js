@@ -37,15 +37,22 @@ describe('describeVideoDate', () => {
     )
   })
 
-  it('gives the day of a finished video', () => {
-    expect(describeVideoDate({ status: 'ready', updatedAt: '2026-12-30T09:00:00Z' }, NOW)).toEqual({
+  it('gives the day of a finished video in the local time zone', () => {
+    const now = new Date(2026, 11, 30, 12)
+    const earlierToday = new Date(2026, 11, 30, 9).toISOString()
+    const lastWeek = new Date(2026, 11, 22, 12).toISOString()
+
+    expect(describeVideoDate({ status: 'ready', updatedAt: earlierToday }, now)).toEqual({
       text: 'Today',
-      dateTime: '2026-12-30T09:00:00Z',
+      dateTime: earlierToday,
     })
-    expect(describeVideoDate({ status: 'failed', updatedAt: '2026-12-22T12:00:00Z' }, NOW).text).toBe('22 December')
+    expect(describeVideoDate({ status: 'failed', updatedAt: lastWeek }, now).text).toBe('22 December')
   })
 
   it('adds the year to a day of another year', () => {
-    expect(describeVideoDate({ status: 'ready', updatedAt: '2025-12-22T12:00:00Z' }, NOW).text).toBe('22 December 2025')
+    const now = new Date(2026, 11, 30, 12)
+    const lastYear = new Date(2025, 11, 22, 12).toISOString()
+
+    expect(describeVideoDate({ status: 'ready', updatedAt: lastYear }, now).text).toBe('22 December 2025')
   })
 })
