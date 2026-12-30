@@ -305,13 +305,10 @@ describe('images and fonts written as base64', () => {
       newString: "'orange'",
     })
 
-    expect(result.error).toBeUndefined()
+    const saved = `const LOGO = '${legacyImage}'\nconst COLOR = 'orange'`
+    expect(result).toEqual({ path: 'data.js', bytes: saved.length })
     expect(files.saveProjectFile).toHaveBeenCalledTimes(1)
-    expect(files.saveProjectFile).toHaveBeenCalledWith(
-      41,
-      'data.js',
-      `const LOGO = '${legacyImage}'\nconst COLOR = 'orange'`
-    )
+    expect(files.saveProjectFile).toHaveBeenCalledWith(41, 'data.js', saved)
   })
 
   it('rewrites a whole file that keeps the image it already had', async () => {
@@ -323,9 +320,11 @@ describe('images and fonts written as base64', () => {
       content: legacy.replace('green', 'orange'),
     })
 
+    expect(files.readProjectFile).toHaveBeenCalledTimes(1)
     expect(files.readProjectFile).toHaveBeenCalledWith(41, 'data.js')
     expect(result).toEqual({ path: 'data.js', bytes: legacy.length + 1 })
     expect(files.saveProjectFile).toHaveBeenCalledTimes(1)
+    expect(files.saveProjectFile).toHaveBeenCalledWith(41, 'data.js', legacy.replace('green', 'orange'))
   })
 
   it('writes inline SVG for the interface and an SVG data URI without base64', async () => {
