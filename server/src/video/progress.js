@@ -17,7 +17,7 @@ function clip(text) {
   return value.length > MAX_TEXT_LENGTH ? `${value.slice(0, MAX_TEXT_LENGTH - 1)}…` : value
 }
 
-export function createProgressReporter(version, { onCancelRequested = () => {} } = {}) {
+export function createProgressReporter(version, { save = saveVersionProgress, onCancelRequested = () => {} } = {}) {
   const state = {
     pending: {},
     events: Array.isArray(version.events) ? version.events : [],
@@ -34,7 +34,7 @@ export function createProgressReporter(version, { onCancelRequested = () => {} }
     state.pending = {}
 
     try {
-      const saved = await saveVersionProgress(version.id, fields)
+      const saved = await save(version.id, fields)
       if (saved?.cancelRequested) onCancelRequested()
     } catch (err) {
       console.error('[videos] Failed to save the progress of a video version:', version.id, err)

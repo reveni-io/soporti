@@ -1506,11 +1506,11 @@ export function retryVideoVersion(token, id, version) {
   })
 }
 
-export function renderVideoVersion(token, id, version) {
-  return request(`/api/videos/${id}/versions/${version}/render`, {
+export function exportVideoVersion(token, id, version) {
+  return request(`/api/videos/${id}/versions/${version}/export`, {
     method: 'POST',
     token,
-    errorMessage: 'Failed to render the version',
+    errorMessage: 'Failed to export the MP4',
   })
 }
 

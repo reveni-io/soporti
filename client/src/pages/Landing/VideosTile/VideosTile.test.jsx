@@ -69,10 +69,10 @@ describe('VideosTile', () => {
       expect(phase('Ready')).toHaveClass('lp-videos-tile__phase--pending')
 
       await advance(1500)
-      expect(phase('Music')).toHaveClass('lp-videos-tile__phase--current')
+      expect(phase('Preview')).toHaveClass('lp-videos-tile__phase--current')
 
       await advance(1500)
-      expect(phase('Rendering')).toHaveClass('lp-videos-tile__phase--current')
+      expect(phase('Export')).toHaveClass('lp-videos-tile__phase--current')
       expect(screen.queryByText('MP4 · 1080p · 0:45')).not.toBeInTheDocument()
 
       await advance(2600)

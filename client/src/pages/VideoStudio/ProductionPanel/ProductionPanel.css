@@ -48,6 +48,12 @@
   font-size: var(--fs-md);
 }
 
+.production-panel__export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
 @media (max-width: 768px) {
   .production-panel__tab {
     min-width: var(--sp10);

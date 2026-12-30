@@ -10,7 +10,7 @@ const { findUserById } = await import('../db/users.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
 const { postDirectMessage } = await import('../slack/client.js')
 const { notifyUser } = await import('../push/notify.js')
-const { notifyVersionOutcome } = await import('./notify.js')
+const { notifyExportOutcome, notifyVersionOutcome } = await import('./notify.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const JOB = { videoId: VIDEO_ID, version: 2, video: { userId: 7, title: 'Share a report in one click' } }
@@ -120,5 +120,40 @@ describe('notifyVersionOutcome', () => {
 
     expect(sent).toEqual({ slack: false, pushed: 2 })
     expect(notifyUser).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('notifyExportOutcome', () => {
+  it('DMs and pushes a short notice when the MP4 is ready', async () => {
+    const sent = await notifyExportOutcome({ job: JOB, status: 'ready' })
+
+    expect(sent).toEqual({ slack: true, pushed: 1 })
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U0123ABCD', email: 'ana@acme.com' },
+      `The MP4 of version 2 of *Share a report in one click* is ready.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Your MP4 is ready',
+      body: '"Share a report in one click", version 2.',
+      url: `/videos/${VIDEO_ID}`,
+      tag: `video-${VIDEO_ID}`,
+    })
+  })
+
+  it('DMs and pushes the reason when the export fails', async () => {
+    await notifyExportOutcome({ job: JOB, status: 'failed', error: 'ffmpeg exited with code 1.' })
+
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U0123ABCD', email: 'ana@acme.com' },
+      `The MP4 of version 2 of *Share a report in one click* failed: ffmpeg exited with code 1.\nhttps://soporti.acme.com/videos/${VIDEO_ID}`
+    )
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'An MP4 export failed',
+      body: 'The MP4 of version 2 of "Share a report in one click" failed: ffmpeg exited with code 1.',
+      url: `/videos/${VIDEO_ID}`,
+      tag: `video-${VIDEO_ID}`,
+    })
   })
 })

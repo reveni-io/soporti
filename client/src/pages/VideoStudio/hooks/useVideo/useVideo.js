@@ -8,7 +8,9 @@ const POLL_INTERVAL_MS = 2000
 function isInProgress({ video }) {
   if (ACTIVE_VIDEO_STATUSES.includes(video.status)) return true
 
-  return video.versions.some(version => GENERATING_VIDEO_STATUSES.includes(version.status))
+  return video.versions.some(version => {
+    return [version.status, version.export?.status].some(status => GENERATING_VIDEO_STATUSES.includes(status))
+  })
 }
 
 export function useVideo(token, id, onLogout) {

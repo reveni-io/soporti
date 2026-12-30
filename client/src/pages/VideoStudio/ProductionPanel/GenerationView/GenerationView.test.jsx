@@ -62,8 +62,8 @@ describe('GenerationView', () => {
     expect(cancel.compareDocumentPosition(screen.getByRole('list', { name: 'Notes' })) & following).toBe(following)
   })
 
-  it('offers no cancel for an older version rendering again, which the server cannot cancel', async () => {
-    const version = { ...readyVersionFixture, status: 'running', phase: 'rendering', progress: 30, hasVideo: false }
+  it('offers no cancel for an older version, which only the latest can be', () => {
+    const version = { ...readyVersionFixture, status: 'running', phase: 'composing', previewReady: false }
     render(
       <GenerationView
         video={VIDEO}
@@ -76,34 +76,7 @@ describe('GenerationView', () => {
       />
     )
 
-    expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
-    expect(screen.getByText('Rendering the MP4 · 30%')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Generation steps' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
-  })
-
-  it('shows the render progress without an estimate yet', async () => {
-    const version = {
-      ...readyVersionFixture,
-      status: 'running',
-      phase: 'music',
-      progress: null,
-      etaSeconds: null,
-      hasVideo: false,
-    }
-
-    render(
-      <GenerationView
-        video={VIDEO}
-        version={version}
-        token="tok"
-        onLogout={vi.fn()}
-        busy={false}
-        actions={{ cancel: vi.fn() }}
-      />
-    )
-
-    expect(screen.getByText('Rendering the MP4 · 0%')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Render progress' })).toHaveAttribute('aria-valuenow', '0')
-    expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
   })
 })

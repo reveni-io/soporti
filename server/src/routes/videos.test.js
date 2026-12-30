@@ -26,10 +26,11 @@ vi.mock('../db/video-versions.js', () => {
     listFrames: vi.fn(),
     listVersionSummaries: vi.fn(),
     listVersions: vi.fn(),
-    requeueVersion: vi.fn(),
+    retryVersion: vi.fn(),
     startProduction: vi.fn(),
   }
 })
+vi.mock('../db/video-exports.js', () => ({ cancelExport: vi.fn(), requestExport: vi.fn() }))
 vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
@@ -42,6 +43,7 @@ vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
 const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
   await import('../db/videos.js')
 const versions = await import('../db/video-versions.js')
+const videoExports = await import('../db/video-exports.js')
 const files = await import('../db/video-files.js')
 const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
 const { parseBrief, briefTitle } = await import('../video/brief.js')
@@ -532,7 +534,7 @@ describe('videos routes', () => {
       expect(cancelStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID)
     })
 
-    it('cancels the versions that were queued or running', async () => {
+    it('stops the versions that were composing or exporting', async () => {
       versions.listActiveVersionIds.mockResolvedValue([41, 42])
       deleteVideo.mockResolvedValue(true)
 
@@ -638,26 +640,17 @@ describe('videos routes', () => {
   })
 
   describe('POST /:id/messages in production', () => {
-    it('creates the next version from the change request, cancels the render it replaces and wakes the runner', async () => {
+    it('creates the next version from the change request, stops nothing and wakes the runner', async () => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
-      versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 3, cancelledVersionId: 41 })
+      versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 3 })
 
       const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: ' Make the title orange. ' })
 
       expect(res.status).toBe(202)
       expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, 'Make the title orange.')
-      expect(cancelVideoVersion).toHaveBeenCalledWith(41)
+      expect(cancelVideoVersion).not.toHaveBeenCalled()
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).not.toHaveBeenCalled()
-    })
-
-    it('does not cancel anything when nothing was rendering', async () => {
-      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
-      versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 2, cancelledVersionId: null })
-
-      await request(app).post(`/${VIDEO_ID}/messages`).send({ text: 'Orange.' })
-
-      expect(cancelVideoVersion).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -794,23 +787,23 @@ describe('videos routes', () => {
     })
   })
 
-  describe('POST /:id/versions/:version/retry and /render', () => {
-    it.each(['retry', 'render'])('re-queues the version for %s and wakes the runner', async mode => {
-      versions.requeueVersion.mockResolvedValue('ok')
+  describe('POST /:id/versions/:version/retry', () => {
+    it('re-queues the version and wakes the runner', async () => {
+      versions.retryVersion.mockResolvedValue('ok')
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
 
-      const res = await request(app).post(`/${VIDEO_ID}/versions/2/${mode}`)
+      const res = await request(app).post(`/${VIDEO_ID}/versions/2/retry`)
 
       expect(res.status).toBe(202)
-      expect(versions.requeueVersion).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2, mode })
+      expect(versions.retryVersion).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
     })
 
     it('returns 409 for a version in the wrong state and 404 for a missing one', async () => {
-      versions.requeueVersion.mockResolvedValueOnce('conflict').mockResolvedValueOnce('not_found')
+      versions.retryVersion.mockResolvedValueOnce('conflict').mockResolvedValueOnce('not_found')
 
       const conflict = await request(app).post(`/${VIDEO_ID}/versions/2/retry`)
-      const missing = await request(app).post(`/${VIDEO_ID}/versions/9/render`)
+      const missing = await request(app).post(`/${VIDEO_ID}/versions/9/retry`)
 
       expect(conflict.status).toBe(409)
       expect(conflict.body).toEqual({ error: 'Only a failed or cancelled version can be retried.' })
@@ -819,16 +812,98 @@ describe('videos routes', () => {
     })
 
     it('returns 400 for an invalid version and 500 when the DB fails', async () => {
-      versions.requeueVersion.mockRejectedValue(new Error('boom'))
+      versions.retryVersion.mockRejectedValue(new Error('boom'))
 
       const invalid = await request(app).post(`/${VIDEO_ID}/versions/0/retry`)
       const retry = await request(app).post(`/${VIDEO_ID}/versions/2/retry`)
-      const render = await request(app).post(`/${VIDEO_ID}/versions/2/render`)
 
       expect(invalid.status).toBe(400)
       expect(invalid.body).toEqual({ error: 'Invalid version.' })
       expect(retry.status).toBe(500)
-      expect(render.status).toBe(500)
+    })
+  })
+
+  describe('POST /:id/versions/:version/export', () => {
+    it('queues the export of the MP4, wakes the runner and returns 202 with the detail', async () => {
+      videoExports.requestExport.mockResolvedValue('ok')
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+      versions.listVersions.mockResolvedValue([
+        {
+          id: 41,
+          version: 2,
+          status: 'ready',
+          events: [],
+          hasVideo: false,
+          exportStatus: 'queued',
+          exportProgress: null,
+          exportEtaSeconds: null,
+          exportError: null,
+        },
+      ])
+
+      const res = await request(app).post(`/${VIDEO_ID}/versions/2/export`)
+
+      expect(res.status).toBe(202)
+      expect(videoExports.requestExport).toHaveBeenCalledTimes(1)
+      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
+      expect(res.body.video.status).toBe('ready')
+      expect(res.body.video.versions[0].export).toEqual({
+        status: 'queued',
+        progress: null,
+        etaSeconds: null,
+        error: null,
+      })
+    })
+
+    it('returns 409 for a version that is not ready, 404 for a missing one and 500 when the DB fails', async () => {
+      videoExports.requestExport
+        .mockResolvedValueOnce('conflict')
+        .mockResolvedValueOnce('not_found')
+        .mockRejectedValueOnce(new Error('boom'))
+
+      const conflict = await request(app).post(`/${VIDEO_ID}/versions/2/export`)
+      const missing = await request(app).post(`/${VIDEO_ID}/versions/9/export`)
+      const failing = await request(app).post(`/${VIDEO_ID}/versions/2/export`)
+
+      expect(conflict.status).toBe(409)
+      expect(conflict.body).toEqual({ error: 'Only a version that is ready can be exported.' })
+      expect(missing.status).toBe(404)
+      expect(failing.status).toBe(500)
+      expect(failing.body).toEqual({ error: 'Failed to export the MP4.' })
+      expect(wakeVideoRunner).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /:id/versions/:version/export/cancel', () => {
+    it.each(['cancelled', 'cancelling'])('stops an export that is %s and returns 200 with the detail', async status => {
+      videoExports.cancelExport.mockResolvedValue({ status, versionId: 41 })
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+
+      const res = await request(app).post(`/${VIDEO_ID}/versions/2/export/cancel`)
+
+      expect(res.status).toBe(200)
+      expect(videoExports.cancelExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(cancelVideoVersion).toHaveBeenCalledTimes(1)
+      expect(cancelVideoVersion).toHaveBeenCalledWith(41)
+      expect(res.body.video.id).toBe(VIDEO_ID)
+    })
+
+    it('returns 409 without an export to stop, 404 for a missing version and 500 when the DB fails', async () => {
+      videoExports.cancelExport
+        .mockResolvedValueOnce({ status: 'idle' })
+        .mockResolvedValueOnce({ status: 'not_found' })
+        .mockRejectedValueOnce(new Error('boom'))
+
+      const idle = await request(app).post(`/${VIDEO_ID}/versions/2/export/cancel`)
+      const missing = await request(app).post(`/${VIDEO_ID}/versions/9/export/cancel`)
+      const failing = await request(app).post(`/${VIDEO_ID}/versions/2/export/cancel`)
+
+      expect(idle.status).toBe(409)
+      expect(idle.body).toEqual({ error: 'This version has no MP4 export queued or running.' })
+      expect(missing.status).toBe(404)
+      expect(failing.status).toBe(500)
+      expect(cancelVideoVersion).not.toHaveBeenCalled()
     })
   })
 
@@ -975,12 +1050,28 @@ describe('videos routes', () => {
       expect(createOrRefreshVideoShare).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
     })
 
-    it('returns 409 without an MP4, 404 for a missing version and 500 when the DB fails', async () => {
+    it('exports the MP4 first when it is missing and says so instead of a link', async () => {
+      versions.getOwnedVersion.mockResolvedValue({ id: 41, previewReady: true })
+      createOrRefreshVideoShare.mockResolvedValue(null)
+      videoExports.requestExport.mockResolvedValue('ok')
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+
+      const res = await request(app).post(`/${VIDEO_ID}/versions/2/share`)
+
+      expect(res.status).toBe(202)
+      expect(res.body).toMatchObject({ url: null, exporting: true, video: { id: VIDEO_ID } })
+      expect(videoExports.requestExport).toHaveBeenCalledTimes(1)
+      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns 409 for a version that cannot be exported, 404 for a missing one and 500 when the DB fails', async () => {
       versions.getOwnedVersion
         .mockResolvedValueOnce({ id: 41 })
         .mockResolvedValueOnce(null)
         .mockRejectedValueOnce(new Error('boom'))
       createOrRefreshVideoShare.mockResolvedValue(null)
+      videoExports.requestExport.mockResolvedValue('conflict')
 
       expect((await request(app).post(`/${VIDEO_ID}/versions/2/share`)).status).toBe(409)
       expect((await request(app).post(`/${VIDEO_ID}/versions/9/share`)).status).toBe(404)

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Message from '../../../common/Message/Message.jsx'
 import VideoComposer from './VideoComposer/VideoComposer.jsx'
 import { VIDEO_STAGES } from '../../../constants.js'
-import { isComposing, isRendering } from '../version-state.js'
+import { isComposing } from '../version-state.js'
 import './VideoConversation.css'
 
 const COMPOSER_PLACEHOLDERS = {
@@ -12,7 +12,6 @@ const COMPOSER_PLACEHOLDERS = {
 }
 
 const COMPOSING_HINT = 'You can request a change once Soporti has composed this version.'
-const RENDERING_HINT = 'Sending a change stops the current render and starts a new version.'
 const OPEN_COMPOSER = { disabled: false, hint: null }
 
 function composerState(video) {
@@ -21,7 +20,6 @@ function composerState(video) {
   if (video.stage === VIDEO_STAGES.DRAFTING) return { disabled: true, hint: null }
   if (video.stage !== VIDEO_STAGES.PRODUCTION || !latest) return OPEN_COMPOSER
   if (isComposing(latest)) return { disabled: true, hint: COMPOSING_HINT }
-  if (isRendering(latest)) return { disabled: false, hint: RENDERING_HINT }
 
   return OPEN_COMPOSER
 }

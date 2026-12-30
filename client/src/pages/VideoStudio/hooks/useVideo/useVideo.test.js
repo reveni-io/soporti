@@ -67,15 +67,16 @@ describe('useVideo', () => {
     expect(result.current.video.status).toBe('storyboard')
   })
 
-  it('keeps polling while an older version renders again under a ready latest one', async () => {
-    const rerendering = [
-      { version: 2, status: 'ready' },
-      { version: 1, status: 'running' },
+  it('keeps polling while the MP4 of a ready version exports, until it is done', async () => {
+    const exporting = [
+      { version: 2, status: 'ready', export: { status: null } },
+      { version: 1, status: 'ready', export: { status: 'running' } },
     ]
+    const exported = [exporting[0], { version: 1, status: 'ready', hasVideo: true, export: { status: null } }]
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(respond(detail('ready', rerendering)))
-      .mockResolvedValue(respond(detail('ready', [rerendering[0], { version: 1, status: 'ready' }])))
+      .mockResolvedValueOnce(respond(detail('ready', exporting)))
+      .mockResolvedValue(respond(detail('ready', exported)))
 
     const { result } = renderHook(() => useVideo('tok', VIDEO_ID, vi.fn()))
     await advance(0)
@@ -83,7 +84,7 @@ describe('useVideo', () => {
     await advance(10000)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(result.current.video.versions[1].status).toBe('ready')
+    expect(result.current.video.versions[1].hasVideo).toBe(true)
   })
 
   it('stops polling on unmount', async () => {

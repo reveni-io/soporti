@@ -222,11 +222,25 @@ describe('toVideoDetail in production', () => {
       hasThumbnail: false,
       durationMs: null,
       sizeBytes: null,
+      exportStatus: null,
+      exportProgress: null,
+      exportEtaSeconds: null,
+      exportError: null,
       createdAt: CREATED_AT,
       startedAt: null,
       finishedAt: null,
     }
-    const older = { ...version, id: 10, version: 1, status: 'ready', request: null, basedOn: null, hasVideo: true }
+    const older = {
+      ...version,
+      id: 10,
+      version: 1,
+      status: 'ready',
+      request: null,
+      basedOn: null,
+      exportStatus: 'running',
+      exportProgress: 40,
+      exportEtaSeconds: 95,
+    }
     const frames = [
       { id: 5, versionId: 10, times: [1, 2], createdAt: CREATED_AT },
       { id: 6, versionId: 10, times: [3], createdAt: UPDATED_AT },
@@ -258,10 +272,12 @@ describe('toVideoDetail in production', () => {
       hasThumbnail: false,
       durationMs: null,
       sizeBytes: null,
+      export: { status: null, progress: null, etaSeconds: null, error: null },
       createdAt: CREATED_AT,
       startedAt: null,
       finishedAt: null,
     })
+    expect(detail.versions[1].export).toEqual({ status: 'running', progress: 40, etaSeconds: 95, error: null })
     expect(detail.versions[1].frames).toEqual([
       { id: 5, times: [1, 2], createdAt: CREATED_AT },
       { id: 6, times: [3], createdAt: UPDATED_AT },

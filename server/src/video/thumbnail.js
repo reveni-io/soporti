@@ -4,14 +4,14 @@ import { runFfmpeg } from './ffmpeg.js'
 const THUMBNAIL_WIDTH = 640
 const JPEG_QUALITY = 3
 
-export function thumbnailArgs({ mp4Path, atSeconds }) {
+export function thumbnailArgs() {
   return [
     '-loglevel',
     'error',
-    '-ss',
-    String(Math.max(0, atSeconds)),
+    '-f',
+    'png_pipe',
     '-i',
-    mp4Path,
+    'pipe:0',
     '-frames:v',
     '1',
     '-vf',
@@ -26,11 +26,9 @@ export function thumbnailArgs({ mp4Path, atSeconds }) {
   ]
 }
 
-export async function extractThumbnail({ mp4Path, atSeconds = 0 }) {
-  const { stdout } = await runFfmpeg({
-    ffmpegPath: config.video.ffmpegPath,
-    args: thumbnailArgs({ mp4Path, atSeconds }),
-  })
-  if (stdout.length === 0) throw new Error(`The video has no frame at ${atSeconds} s.`)
+export async function encodeThumbnail(png) {
+  const { stdout } = await runFfmpeg({ ffmpegPath: config.video.ffmpegPath, args: thumbnailArgs(), input: png })
+  if (stdout.length === 0) throw new Error('ffmpeg wrote no thumbnail.')
+
   return stdout
 }

@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import ProgressBar from '../../../common/ProgressBar/ProgressBar.jsx'
 import GenerationView from './GenerationView/GenerationView.jsx'
 import ReadyView from './ReadyView/ReadyView.jsx'
 import LivePreview from './LivePreview/LivePreview.jsx'
-import { VERSION_STATUSES, estimateQueueMinutes } from '../version-state.js'
+import { describeEta } from '../../../common/VideoStatusBadge/describe-eta.js'
+import { VERSION_STATUSES, estimateQueueMinutes, isExporting } from '../version-state.js'
 import './ProductionPanel.css'
 
 const FAILURE_FALLBACKS = {
@@ -19,7 +21,7 @@ const VIEWS = {
 }
 
 function viewFor(version) {
-  if (version.status === VERSION_STATUSES.READY && !version.hasVideo) return StoredVersionView
+  if (version.status === VERSION_STATUSES.READY && !version.hasVideo) return PreviewView
 
   return VIEWS[version.status]
 }
@@ -78,7 +80,7 @@ function VersionTabs({ versions, selected, onSelect }) {
 function QueuedView({ video, isLatest, busy, actions }) {
   if (!isLatest) {
     return (
-      <p className="production-panel__lead">This version is queued: it renders once the videos ahead of it are done.</p>
+      <p className="production-panel__lead">This version is queued: it starts once the videos ahead of it are done.</p>
     )
   }
 
@@ -96,7 +98,7 @@ function QueuedView({ video, isLatest, busy, actions }) {
   )
 }
 
-function StoredVersionView({ video, version, token, onLogout, busy, actions }) {
+function PreviewView({ video, version, token, onLogout, busy, actions }) {
   return (
     <div className="production-panel__view">
       <LivePreview
@@ -106,18 +108,34 @@ function StoredVersionView({ video, version, token, onLogout, busy, actions }) {
         format={video.brief.format}
         onLogout={onLogout}
       />
-      <p className="production-panel__note">
-        Only the two latest renders keep their MP4. This version still plays live, and rendering it again needs no new
-        model call.
-      </p>
+      <p className="production-panel__note">This is the live preview. You only need the MP4 to download or share it.</p>
+      <ExportState version={version} busy={busy} onExport={() => actions.exportVersion(version.version)} />
+    </div>
+  )
+}
+
+function ExportState({ version, busy, onExport }) {
+  const { progress, etaSeconds, error } = version.export
+
+  if (isExporting(version)) {
+    const percent = progress ?? 0
+
+    return (
+      <div className="production-panel__export">
+        <ProgressBar value={percent} label="Export progress" />
+        <p className="production-panel__note">
+          {[`Exporting the MP4 · ${percent}%`, describeEta(etaSeconds)].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="production-panel__export">
+      {version.export.status === VERSION_STATUSES.FAILED && <p className="alert alert--error">{error}</p>}
       <div>
-        <button
-          type="button"
-          className="btn btn--primary"
-          disabled={busy}
-          onClick={() => actions.render(version.version)}
-        >
-          Render this version
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={onExport}>
+          Export MP4
         </button>
       </div>
     </div>

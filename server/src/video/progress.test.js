@@ -97,6 +97,20 @@ describe('createProgressReporter', () => {
     await expect(reporter.close()).resolves.toBeUndefined()
   })
 
+  it('writes through the save function it is given instead of the version progress', async () => {
+    const save = vi.fn().mockResolvedValue({ cancelRequested: true })
+    const onCancelRequested = vi.fn()
+    const reporter = createProgressReporter(VERSION, { save, onCancelRequested })
+
+    reporter.update({ progress: 40, etaSeconds: 90 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save).toHaveBeenCalledWith(31, { progress: 40, etaSeconds: 90, events: [] })
+    expect(saveVersionProgress).not.toHaveBeenCalled()
+    expect(onCancelRequested).toHaveBeenCalledTimes(1)
+  })
+
   it('logs a failed write and keeps going', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     saveVersionProgress.mockRejectedValueOnce(new Error('connection lost'))

@@ -113,6 +113,18 @@ async function captureWithBrowser(browser, { html, times, columns }) {
   return { png, errors: [...errors, ...pageErrors, ...warnings] }
 }
 
+export async function captureFrame({ html, t }) {
+  const browser = await launchBrowser()
+  try {
+    const session = await openProjectPage(browser, html)
+    if (session.bootError) throw new Error(session.bootError)
+
+    return await captureTile(session.page, t)
+  } finally {
+    await browser.close()
+  }
+}
+
 export async function captureContactSheet({ html, times, columns = DEFAULT_COLUMNS }) {
   validateTimes(times)
 

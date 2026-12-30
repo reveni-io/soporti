@@ -569,6 +569,13 @@ export const videoVersions = pgTable(
     sizeBytes: integer('size_bytes'),
     mp4: bytea('mp4'),
     thumbnail: bytea('thumbnail'),
+    exportStatus: text('export_status'),
+    exportProgress: integer('export_progress'),
+    exportEtaSeconds: integer('export_eta_seconds'),
+    exportError: text('export_error'),
+    exportCancelRequested: boolean('export_cancel_requested').notNull().default(false),
+    exportQueuedAt: timestamp('export_queued_at', { withTimezone: true }),
+    exportedAt: timestamp('exported_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     queuedAt: timestamp('queued_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
@@ -577,6 +584,7 @@ export const videoVersions = pgTable(
   table => [
     uniqueIndex('video_versions_video_version_idx').on(table.videoId, table.version),
     index('video_versions_status_queued_idx').on(table.status, table.queuedAt),
+    index('video_versions_export_queued_idx').on(table.exportStatus, table.exportQueuedAt),
   ]
 )
 

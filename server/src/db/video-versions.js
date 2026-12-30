@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAssets } from './schema.js'
 import {
+  VIDEO_ACTIVE_STATUSES,
   VIDEO_KIND_COMPOSE,
-  VIDEO_KIND_RENDER,
   VIDEO_PROJECT_FILE,
-  VIDEO_PHASE_MUSIC,
   VIDEO_PHASE_PREPARING,
   VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CANCELLED,
@@ -28,8 +27,6 @@ import {
 } from '../constants.js'
 import { withSceneIds } from '../video/scenes.js'
 
-const KEPT_VIDEOS_PER_VIDEO = 2
-const ACTIVE_STATUSES = [VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING]
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
 
@@ -54,6 +51,10 @@ const versionColumns = {
   hasThumbnail: sql`${videoVersions.thumbnail} is not null`.mapWith(Boolean),
   durationMs: videoVersions.durationMs,
   sizeBytes: videoVersions.sizeBytes,
+  exportStatus: videoVersions.exportStatus,
+  exportProgress: videoVersions.exportProgress,
+  exportEtaSeconds: videoVersions.exportEtaSeconds,
+  exportError: videoVersions.exportError,
   createdAt: videoVersions.createdAt,
   startedAt: videoVersions.startedAt,
   finishedAt: videoVersions.finishedAt,
@@ -75,7 +76,7 @@ function ownedVideoIds(db, id, userId) {
   return db.select({ id: videos.id }).from(videos).where(ownedVideo(id, userId))
 }
 
-function ownedVersion(db, { videoId, userId, version }) {
+export function ownedVersion(db, { videoId, userId, version }) {
   return and(inArray(videoVersions.videoId, ownedVideoIds(db, videoId, userId)), eq(videoVersions.version, version))
 }
 
@@ -85,10 +86,6 @@ function touchVideo(tx, videoId) {
 
 function insertMessage(tx, { videoId, role, content, version }) {
   return tx.insert(videoMessages).values({ videoId, role, content, version })
-}
-
-function startPhase(job) {
-  return job.kind === VIDEO_KIND_RENDER || job.previewReady ? VIDEO_PHASE_MUSIC : VIDEO_PHASE_PREPARING
 }
 
 function lockVideo(tx, videoId, userId) {
@@ -111,12 +108,6 @@ function listVersionStates(tx, videoId) {
     .from(videoVersions)
     .where(eq(videoVersions.videoId, videoId))
     .orderBy(desc(videoVersions.version))
-}
-
-function isComposing(version) {
-  if (version.status === VIDEO_STATUS_QUEUED) return true
-
-  return version.status === VIDEO_STATUS_RUNNING && !version.previewReady
 }
 
 export async function startProduction(videoId, userId, check) {
@@ -142,13 +133,6 @@ export async function startProduction(videoId, userId, check) {
   })
 }
 
-async function cancelRenderingVersion(tx, latest) {
-  if (latest?.status !== VIDEO_STATUS_RUNNING) return null
-
-  await tx.update(videoVersions).set({ cancelRequested: true }).where(eq(videoVersions.id, latest.id))
-  return latest.id
-}
-
 export async function createChangeRequest(videoId, userId, request) {
   return getDb().transaction(async tx => {
     const [video] = await lockVideo(tx, videoId, userId)
@@ -157,9 +141,8 @@ export async function createChangeRequest(videoId, userId, request) {
 
     const versions = await listVersionStates(tx, videoId)
     const [latest] = versions
-    if (latest && isComposing(latest)) return { status: VIDEO_RESULT_BUSY }
+    if (latest && VIDEO_ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_BUSY }
 
-    const cancelledVersionId = await cancelRenderingVersion(tx, latest)
     const version = (latest?.version ?? 0) + 1
     const basedOn = versions.find(item => item.previewReady)?.version ?? null
 
@@ -169,7 +152,7 @@ export async function createChangeRequest(videoId, userId, request) {
     await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, content: request, version })
     await touchVideo(tx, videoId)
 
-    return { status: VIDEO_RESULT_OK, version, cancelledVersionId }
+    return { status: VIDEO_RESULT_OK, version }
   })
 }
 
@@ -280,7 +263,7 @@ export async function addReadSource(versionId, source) {
 export async function claimNextVersion() {
   return getDb().transaction(async tx => {
     const [next] = await tx
-      .select({ id: videoVersions.id, kind: videoVersions.kind, previewReady: videoVersions.previewReady })
+      .select({ id: videoVersions.id })
       .from(videoVersions)
       .where(eq(videoVersions.status, VIDEO_STATUS_QUEUED))
       .orderBy(asc(videoVersions.queuedAt), asc(videoVersions.id))
@@ -293,7 +276,7 @@ export async function claimNextVersion() {
       .set({
         status: VIDEO_STATUS_RUNNING,
         ...CLEARED_PROGRESS,
-        phase: startPhase(next),
+        phase: VIDEO_PHASE_PREPARING,
         error: null,
         cancelRequested: false,
         attempts: sql`${videoVersions.attempts} + 1`,
@@ -318,64 +301,26 @@ export async function saveVersionProgress(id, fields) {
   return saved ?? null
 }
 
-export async function markPreviewReady(job, summary) {
+export async function markPreviewReady(job, { summary, durationMs, thumbnail, message }) {
   return getDb().transaction(async tx => {
     const [marked] = await tx
-      .update(videoVersions)
-      .set({ previewReady: true, summary })
-      .where(and(eq(videoVersions.id, job.id), eq(videoVersions.status, VIDEO_STATUS_RUNNING)))
-      .returning({ id: videoVersions.id })
-    if (!marked) return false
-
-    await insertMessage(tx, {
-      videoId: job.videoId,
-      role: VIDEO_ROLE_ASSISTANT,
-      content: summary,
-      version: job.version,
-    })
-    await touchVideo(tx, job.videoId)
-
-    return true
-  })
-}
-
-async function dropOlderVideos(tx, videoId) {
-  const rendered = await tx
-    .select({ id: videoVersions.id })
-    .from(videoVersions)
-    .where(and(eq(videoVersions.videoId, videoId), isNotNull(videoVersions.mp4)))
-    .orderBy(desc(videoVersions.finishedAt), desc(videoVersions.id))
-  const dropped = rendered.slice(KEPT_VIDEOS_PER_VIDEO).map(row => row.id)
-  if (dropped.length === 0) return
-
-  await tx.update(videoVersions).set({ mp4: null }).where(inArray(videoVersions.id, dropped))
-}
-
-export async function completeVersion(job, { mp4, thumbnail, durationMs, sizeBytes, message }) {
-  return getDb().transaction(async tx => {
-    const [completed] = await tx
       .update(videoVersions)
       .set({
         status: VIDEO_STATUS_READY,
         ...CLEARED_PROGRESS,
-        progress: 100,
-        mp4,
-        thumbnail,
+        previewReady: true,
+        summary,
         durationMs,
-        sizeBytes,
+        thumbnail,
         finishedAt: new Date(),
       })
       .where(and(eq(videoVersions.id, job.id), eq(videoVersions.status, VIDEO_STATUS_RUNNING)))
       .returning({ id: videoVersions.id })
-    if (!completed) return false
+    if (!marked) return false
 
-    await dropOlderVideos(tx, job.videoId)
-    await insertMessage(tx, {
-      videoId: job.videoId,
-      role: VIDEO_ROLE_ASSISTANT,
-      content: message,
-      version: job.version,
-    })
+    for (const content of [summary, message]) {
+      await insertMessage(tx, { videoId: job.videoId, role: VIDEO_ROLE_ASSISTANT, content, version: job.version })
+    }
     await touchVideo(tx, job.videoId)
 
     return true
@@ -407,7 +352,7 @@ export async function markVersionCancelled(id) {
   const [cancelled] = await getDb()
     .update(videoVersions)
     .set({ status: VIDEO_STATUS_CANCELLED, ...CLEARED_PROGRESS, finishedAt: new Date() })
-    .where(and(eq(videoVersions.id, id), inArray(videoVersions.status, ACTIVE_STATUSES)))
+    .where(and(eq(videoVersions.id, id), inArray(videoVersions.status, VIDEO_ACTIVE_STATUSES)))
     .returning({ id: videoVersions.id })
 
   return Boolean(cancelled)
@@ -448,7 +393,7 @@ export async function cancelLatestVersion(videoId, userId) {
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
 
     const [latest] = await listVersionStates(tx, videoId)
-    if (!latest || !ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_IDLE }
+    if (!latest || !VIDEO_ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_IDLE }
 
     return cancelVersionRow(tx, latest)
   })
@@ -462,31 +407,18 @@ export async function listActiveVersionIds(videoId, userId) {
     .where(
       and(
         inArray(videoVersions.videoId, ownedVideoIds(db, videoId, userId)),
-        inArray(videoVersions.status, ACTIVE_STATUSES)
+        or(
+          inArray(videoVersions.status, VIDEO_ACTIVE_STATUSES),
+          inArray(videoVersions.exportStatus, VIDEO_ACTIVE_STATUSES)
+        )
       )
     )
 
   return rows.map(row => row.id)
 }
 
-const REQUEUE_RULES = {
-  retry: {
-    where: inArray(videoVersions.status, RETRYABLE_STATUSES),
-    set: { resume: true },
-  },
-  render: {
-    where: and(
-      eq(videoVersions.previewReady, true),
-      isNull(videoVersions.mp4),
-      notInArray(videoVersions.status, ACTIVE_STATUSES)
-    ),
-    set: { kind: VIDEO_KIND_RENDER, resume: false },
-  },
-}
-
-export async function requeueVersion({ videoId, userId, version, mode }) {
+export async function retryVersion({ videoId, userId, version }) {
   const db = getDb()
-  const rule = REQUEUE_RULES[mode]
   const target = ownedVersion(db, { videoId, userId, version })
 
   const [requeued] = await db
@@ -494,13 +426,13 @@ export async function requeueVersion({ videoId, userId, version, mode }) {
     .set({
       status: VIDEO_STATUS_QUEUED,
       ...CLEARED_PROGRESS,
-      ...rule.set,
+      resume: true,
       error: null,
       cancelRequested: false,
       queuedAt: new Date(),
       finishedAt: null,
     })
-    .where(and(target, rule.where))
+    .where(and(target, inArray(videoVersions.status, RETRYABLE_STATUSES)))
     .returning({ id: videoVersions.id })
   if (requeued) return VIDEO_RESULT_OK
 

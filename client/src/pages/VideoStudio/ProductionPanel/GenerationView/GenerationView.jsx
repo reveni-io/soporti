@@ -1,8 +1,5 @@
-import ProgressBar from '../../../../common/ProgressBar/ProgressBar.jsx'
 import PhaseStepper from '../PhaseStepper/PhaseStepper.jsx'
 import ContactSheets from '../ContactSheets/ContactSheets.jsx'
-import LivePreview from '../LivePreview/LivePreview.jsx'
-import { describeEta } from '../../../../common/VideoStatusBadge/describe-eta.js'
 import './GenerationView.css'
 
 const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit' }
@@ -23,47 +20,9 @@ export default function GenerationView({ video, version, isLatest, token, onLogo
         )}
       </div>
 
-      {version.previewReady ? (
-        <RenderStage video={video} version={version} token={token} onLogout={onLogout} />
-      ) : (
-        <ReviewStage video={video} version={version} token={token} onLogout={onLogout} />
-      )}
-    </div>
-  )
-}
-
-function RenderStage({ video, version, token, onLogout }) {
-  const progress = version.progress ?? 0
-  const eta = describeEta(version.etaSeconds)
-
-  return (
-    <>
-      <LivePreview
-        token={token}
-        videoId={video.id}
-        version={version.version}
-        format={video.brief.format}
-        onLogout={onLogout}
-      />
-      <div className="generation-view__render">
-        <ProgressBar value={progress} label="Render progress" />
-        <p className="generation-view__eta">{[`Rendering the MP4 · ${progress}%`, eta].filter(Boolean).join(' · ')}</p>
-      </div>
-      <div className="generation-view__actions">
-        <button type="button" className="btn btn--primary" disabled title="Available once the MP4 is rendered">
-          Download MP4
-        </button>
-      </div>
-    </>
-  )
-}
-
-function ReviewStage({ video, version, token, onLogout }) {
-  return (
-    <>
       <ContactSheets videoId={video.id} frames={version.frames} token={token} onLogout={onLogout} />
       <EventLog events={version.events} />
-    </>
+    </div>
   )
 }
 

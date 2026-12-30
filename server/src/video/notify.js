@@ -8,6 +8,8 @@ import { MS_PER_SECOND, VIDEO_STATUS_READY } from '../constants.js'
 
 const READY_TITLE = 'Your video is ready'
 const FAILED_TITLE = 'A video version failed'
+const EXPORTED_TITLE = 'Your MP4 is ready'
+const EXPORT_FAILED_TITLE = 'An MP4 export failed'
 
 function formatDuration(durationMs) {
   return formatClock(durationMs / MS_PER_SECOND)
@@ -37,9 +39,24 @@ function buildPushMessage({ job, status, durationMs, error }) {
   return { title: FAILED_TITLE, body: `Version ${job.version} of "${title}" failed: ${error}` }
 }
 
-async function messageOwnerOnSlack(outcome) {
-  const { job } = outcome
+function buildExportMessage({ job, status, error }) {
+  const { title } = job.video
+  const link = videoUrl(job.videoId)
 
+  if (status === VIDEO_STATUS_READY) return `The MP4 of version ${job.version} of *${title}* is ready.\n${link}`
+
+  return `The MP4 of version ${job.version} of *${title}* failed: ${error}\n${link}`
+}
+
+function buildExportPush({ job, status, error }) {
+  const { title } = job.video
+
+  if (status === VIDEO_STATUS_READY) return { title: EXPORTED_TITLE, body: `"${title}", version ${job.version}.` }
+
+  return { title: EXPORT_FAILED_TITLE, body: `The MP4 of version ${job.version} of "${title}" failed: ${error}` }
+}
+
+async function messageOwnerOnSlack(job, text) {
   try {
     if (!(await isSlackConfigured())) {
       console.log(`[videos] Slack is not configured: no DM for version ${job.version} of video ${job.videoId}.`)
@@ -52,7 +69,7 @@ async function messageOwnerOnSlack(outcome) {
       return false
     }
 
-    await postDirectMessage({ slackId: user.slackId, email: user.email }, buildOutcomeMessage(outcome))
+    await postDirectMessage({ slackId: user.slackId, email: user.email }, text)
     return true
   } catch (err) {
     console.log(`[videos] Could not DM the owner of video ${job.videoId} on Slack: ${err.message}`)
@@ -60,14 +77,20 @@ async function messageOwnerOnSlack(outcome) {
   }
 }
 
-function pushToOwner(outcome) {
-  const { job } = outcome
-
-  return notifyUser(job.video.userId, { ...buildPushMessage(outcome), ...videoTarget(job.videoId) })
+function pushToOwner(job, message) {
+  return notifyUser(job.video.userId, { ...message, ...videoTarget(job.videoId) })
 }
 
-export async function notifyVersionOutcome(outcome) {
-  const [slack, pushed] = await Promise.all([messageOwnerOnSlack(outcome), pushToOwner(outcome)])
+async function notifyOwner(job, { text, push }) {
+  const [slack, pushed] = await Promise.all([messageOwnerOnSlack(job, text), pushToOwner(job, push)])
 
   return { slack, pushed }
+}
+
+export function notifyVersionOutcome(outcome) {
+  return notifyOwner(outcome.job, { text: buildOutcomeMessage(outcome), push: buildPushMessage(outcome) })
+}
+
+export function notifyExportOutcome(outcome) {
+  return notifyOwner(outcome.job, { text: buildExportMessage(outcome), push: buildExportPush(outcome) })
 }

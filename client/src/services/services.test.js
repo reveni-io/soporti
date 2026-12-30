@@ -25,6 +25,7 @@ import {
   deleteSubagent,
   deleteVideo,
   disconnectGoogle,
+  exportVideoVersion,
   decideOAuthAuthorization,
   generateVideo,
   getAdminStatus,
@@ -54,7 +55,6 @@ import {
   refreshSession,
   removeDatabaseConnection,
   renderMermaid,
-  renderVideoVersion,
   retryVideoVersion,
   saveDatabaseMaxRows,
   saveGithubToken,
@@ -958,13 +958,13 @@ describe('videos', () => {
     expect(options.headers.Authorization).toBe('Bearer tok')
   })
 
-  it('retries and renders a version by number', async () => {
+  it('retries a version and exports its MP4 by number', async () => {
     await retryVideoVersion('tok', VIDEO_ID, 2)
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/retry`)
     expect(lastCall()[1].method).toBe('POST')
 
-    await renderVideoVersion('tok', VIDEO_ID, 1)
-    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/1/render`)
+    await exportVideoVersion('tok', VIDEO_ID, 1)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/1/export`)
     expect(lastCall()[1].method).toBe('POST')
   })
 

@@ -3,19 +3,13 @@ import './PhaseStepper.css'
 const STEPS = [
   { phase: 'preparing', label: 'Preparing' },
   { phase: 'composing', label: 'Composing' },
-  { phase: 'music', label: 'Music' },
-  { phase: 'rendering', label: 'Rendering' },
   { phase: 'ready', label: 'Ready' },
 ]
 
-const STEP_OF_PHASE = { finalizing: 'rendering' }
-
 function currentStepIndex(phase) {
-  const stepPhase = STEP_OF_PHASE[phase] ?? phase
-
   return Math.max(
     0,
-    STEPS.findIndex(step => step.phase === stepPhase)
+    STEPS.findIndex(step => step.phase === phase)
   )
 }
 
