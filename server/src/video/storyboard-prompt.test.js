@@ -101,6 +101,13 @@ describe('buildStoryboardPrompt', () => {
   })
 })
 
+describe('STORYBOARD_INSTRUCTIONS', () => {
+  it('asks for the source files of every scene, with their limit', () => {
+    expect(STORYBOARD_INSTRUCTIONS).toContain("`sources` lists the files the scene's screen is built from")
+    expect(STORYBOARD_INSTRUCTIONS).toContain('List at most 8')
+  })
+})
+
 describe('buildStoryboardTurnLimitMessage', () => {
   it('names the turn limit', () => {
     expect(buildStoryboardTurnLimitMessage(80)).toContain('all 80 turns')

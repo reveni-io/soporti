@@ -8,6 +8,7 @@ import { runStreamed } from '../agent/run-streamed.js'
 import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
+import { verifySceneSources } from './sources.js'
 import { STORYBOARD_NOTICE_FIELDS, completeReply } from './storyboard-notices.js'
 import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
 import { AGENT_CHANNEL_VIDEO_STORYBOARD, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
@@ -26,6 +27,8 @@ const TURN_LIMIT_ERROR = 'The storyboard agent ran out of turns before proposing
 const GENERIC_ERROR = 'The storyboard could not be drafted. Try again.'
 const INTERRUPTED_ERROR = 'The storyboard was interrupted by a restart. Try again.'
 
+const SOURCE_SCHEMA = z.object({ repo: z.string(), path: z.string() })
+
 const SCENE_SCHEMA = z.object({
   start: z.number(),
   end: z.number(),
@@ -33,6 +36,7 @@ const SCENE_SCHEMA = z.object({
   visual: z.string(),
   onScreenText: z.string(),
   sound: z.string(),
+  sources: z.array(SOURCE_SCHEMA),
 })
 
 const STORYBOARD_OUTPUT_SCHEMA = z.object({
@@ -70,10 +74,12 @@ function retimeScenes(scenes, durationSeconds) {
   })
 }
 
-function normalizeStoryboard(storyboard, durationSeconds) {
+async function normalizeStoryboard(storyboard, { durationSeconds, repos }) {
   if (storyboard.scenes.length === 0) throw new StoryboardError(NO_SCENES_ERROR)
 
-  return { ...storyboard, durationSeconds, scenes: retimeScenes(storyboard.scenes, durationSeconds) }
+  const scenes = await verifySceneSources(retimeScenes(storyboard.scenes, durationSeconds), repos)
+
+  return { ...storyboard, durationSeconds, scenes }
 }
 
 async function buildStoryboardAgent(brief) {
@@ -151,7 +157,7 @@ async function draftStoryboard(videoId, userId, signal) {
   if (!video) return null
 
   const output = await runStoryboardAgent(video, { userId, signal })
-  const storyboard = normalizeStoryboard(output.storyboard, video.brief.durationSeconds)
+  const storyboard = await normalizeStoryboard(output.storyboard, video.brief)
 
   return { title: storyboard.title.trim() || video.title, storyboard, reply: completeReply(output) }
 }

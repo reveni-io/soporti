@@ -3,6 +3,7 @@ export {
   getDirectoryContents,
   getFileContents,
   readBinaryFile,
+  filterExistingFiles,
   searchCode,
   findFiles,
   findFilePaths,

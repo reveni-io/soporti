@@ -276,6 +276,7 @@ export const VIDEO_AUDIENCE_LABELS = {
   sales: 'the sales team and their prospects',
   developers: 'developers',
 }
+export const MAX_VIDEO_SCENE_SOURCES = 8
 
 export const ANALYTICS_STATUS_GENERATING = 'generating'
 export const ANALYTICS_STATUS_READY = 'ready'
