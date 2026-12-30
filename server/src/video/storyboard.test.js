@@ -231,6 +231,7 @@ describe('startStoryboardDraft', () => {
 
       await draftWith(['acme/shop'], [SCREEN, button])
 
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(savedSources()).toEqual([SCREEN, button])
       expect(saveStoryboard.mock.calls[0][2].reply).toBe('Here is a first storyboard.')
     })
@@ -243,6 +244,7 @@ describe('startStoryboardDraft', () => {
       expect(filterExistingFiles).toHaveBeenCalledTimes(2)
       expect(filterExistingFiles).toHaveBeenCalledWith('acme/shop', ['apps/web/screens/cart'])
       expect(filterExistingFiles).toHaveBeenCalledWith('acme/kit', ['src/table/table'])
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(savedSources()).toEqual([SCREEN, table])
     })
 
@@ -251,6 +253,7 @@ describe('startStoryboardDraft', () => {
         missingLibraries: ['@acme/kit'],
       })
 
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(savedSources()).toEqual([SCREEN])
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
         'Here is a first storyboard.\n\nComponent libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, create a new video that also picks their repositories.'
