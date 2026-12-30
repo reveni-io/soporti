@@ -5,6 +5,7 @@ import {
   describeRunning,
   describeStep,
   describeTime,
+  describeWrapUp,
   findAgentOfStep,
   markRun,
   formatValues,
@@ -12,12 +13,12 @@ import {
   runTitle,
 } from './run-summary.js'
 
-const AT = '2026-12-18T09:00:00.000Z'
-
 describe('runTitle', () => {
   it('names a run after its ticket, its schedule or its number', () => {
+    const at = '2026-12-18T09:00:00.000Z'
+
     expect(runTitle({ id: 1, trigger: { subject: 'My order arrived broken' } })).toBe('My order arrived broken')
-    expect(runTitle({ id: 2, trigger: { at: AT, since: '' } })).toBe(`Scheduled for ${formatWhen(AT)}`)
+    expect(runTitle({ id: 2, trigger: { at, since: '' } })).toBe(`Scheduled for ${formatWhen(at)}`)
     expect(runTitle({ id: 3, trigger: {} })).toBe('Run 3')
   })
 })
@@ -84,6 +85,13 @@ describe('describeStep', () => {
       title: 'A block that is no longer in the flow (z)',
       told: '2',
     })
+  })
+})
+
+describe('describeWrapUp', () => {
+  it('says when an agent ran out of turns and answered with what it had', () => {
+    expect(describeWrapUp({ took: 400, wrappedUp: true })).toBe('Ran out of turns, so it answered with what it had')
+    expect(describeWrapUp({ took: 400 })).toBe('')
   })
 })
 

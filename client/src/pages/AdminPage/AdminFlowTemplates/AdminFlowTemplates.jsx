@@ -30,40 +30,45 @@ export default function AdminFlowTemplates({ token, onLogout }) {
         Changing your flow later does not change the copy.
       </p>
       {remover.error && <p className="alert alert--error">{remover.error}</p>}
-      {shared.templates.length === 0 && <p className="admin__muted">Nothing shared yet.</p>}
-      {shared.templates.length > 0 && (
-        <div className="admin__table-wrap">
-          <table className="admin__table">
-            <thead>
-              <tr>
-                <th>Flow</th>
-                <th>What it does</th>
-                <th>Blocks</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {shared.templates.map(template => (
-                <tr key={template.id}>
-                  <td>{template.name}</td>
-                  <td>{template.about}</td>
-                  <td>{template.graph.blocks.length}</td>
-                  <td>
-                    <DeleteControl
-                      label="Delete"
-                      question={`Stop sharing “${template.name}”?`}
-                      busy={remover.saving}
-                      onDelete={() => handleDelete(template.id)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <SharedTemplates templates={shared.templates} isBusy={remover.saving} onDelete={handleDelete} />
       <ShareForm flows={flows} flowsError={flowsError} sharing={sharing} />
     </AdminSection>
+  )
+}
+
+function SharedTemplates({ templates, isBusy, onDelete }) {
+  if (templates.length === 0) return <p className="admin__muted">Nothing shared yet.</p>
+
+  return (
+    <div className="admin__table-wrap">
+      <table className="admin__table">
+        <thead>
+          <tr>
+            <th>Flow</th>
+            <th>What it does</th>
+            <th>Blocks</th>
+            <th aria-label="Actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {templates.map(template => (
+            <tr key={template.id}>
+              <td>{template.name}</td>
+              <td>{template.about}</td>
+              <td>{template.graph.blocks.length}</td>
+              <td>
+                <DeleteControl
+                  label="Delete"
+                  question={`Stop sharing “${template.name}”?`}
+                  busy={isBusy}
+                  onDelete={() => onDelete(template.id)}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

@@ -107,7 +107,7 @@ async function runAgentBlock(block, run) {
   const { sources, outputs } = block.values
   const question = buildPrompt(block, run)
 
-  const { result } = await runUnattended({
+  const { result, wrappedUp } = await runUnattended({
     sources,
     profile: DEFAULT_PROFILE,
     userId: run.userId,
@@ -117,7 +117,7 @@ async function runAgentBlock(block, run) {
     readOnlyOutputType: buildOutputType(outputs),
   })
 
-  return { values: result.finalOutput, port: FLOW_OUT_PORT, got: question }
+  return { values: result.finalOutput, port: FLOW_OUT_PORT, got: question, wrappedUp }
 }
 
 async function askABot(block, run) {

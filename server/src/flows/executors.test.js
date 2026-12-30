@@ -50,6 +50,15 @@ describe('createExecutor', () => {
     expect(await execute({ type: 'zendesk_tickets', values: {} }, {})).toEqual({ values: TRIGGER, port: 'out' })
   })
 
+  it('says when the agent ran out of turns and answered with what it had', async () => {
+    runUnattended.mockResolvedValue({ result: { finalOutput: { summary: 'Partly checked.' } }, wrappedUp: true })
+    const block = { type: 'agent', values: { prompt: 'Read @ticket.body', sources: [], outputs: ['summary'] } }
+
+    const result = await createExecutor(RUN)(block, OUTPUTS)
+
+    expect(result).toEqual({ values: { summary: 'Partly checked.' }, port: 'out', got: FILLED, wrappedUp: true })
+  })
+
   it('runs a read-only agent on the filled prompt and gives back the fields it asks for', async () => {
     loadCustomInstructions.mockResolvedValue('Be brief.')
     runUnattended.mockResolvedValue({ result: { finalOutput: { urgency: 'high', summary: 'Two items missing.' } } })

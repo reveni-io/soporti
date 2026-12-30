@@ -67,6 +67,7 @@ function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     const path = new URL(url, 'http://localhost').pathname
     const response = routes[`${options.method ?? 'GET'} ${path}`]
+
     return Promise.resolve(typeof response === 'function' ? response(options) : (response ?? respond({}, 404)))
   })
 }

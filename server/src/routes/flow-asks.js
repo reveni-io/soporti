@@ -82,7 +82,7 @@ async function findAsk(req) {
 function toAskView(ask, userId) {
   const { graph, ownerId, flowId, trigger, steps, ...view } = ask
   const isOwner = ownerId === userId
-  const wrote = isOwner && trigger?.body ? { who: trigger.customer ?? '', text: trigger.body } : null
+  const wrote = isOwner && trigger?.body ? { who: trigger.customer ?? trigger.from ?? '', text: trigger.body } : null
 
   return {
     ...view,

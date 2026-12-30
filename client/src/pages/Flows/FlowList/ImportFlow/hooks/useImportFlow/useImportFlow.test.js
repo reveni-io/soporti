@@ -1,0 +1,59 @@
+import { describe, it, expect, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { useImportFlow } from './useImportFlow.js'
+
+describe('useImportFlow', () => {
+  it('says what is wrong with the text and imports nothing', () => {
+    const onImport = vi.fn()
+    const { result } = renderHook(() => useImportFlow({ onImport }))
+
+    act(() => result.current.open())
+    act(() => result.current.setText('{ "name": '))
+    act(() => result.current.submit())
+
+    expect(result.current.error).toBe('That is not valid JSON.')
+    expect(result.current.isOpen).toBe(true)
+
+    act(() => result.current.setText('{ "name": "Legal replies", "graph": { "blocks": [] } }'))
+    act(() => result.current.submit())
+
+    expect(result.current.error).toBe('The JSON needs a graph with "blocks" and "lines".')
+    expect(onImport).not.toHaveBeenCalled()
+  })
+
+  it('imports a flow with its trimmed name and closes', () => {
+    const onImport = vi.fn()
+    const { result } = renderHook(() => useImportFlow({ onImport }))
+
+    act(() => result.current.open())
+    act(() => result.current.setText('{ "name": "  Legal replies ", "graph": { "blocks": [], "lines": [] } }'))
+    act(() => result.current.submit())
+
+    expect(onImport).toHaveBeenCalledTimes(1)
+    expect(onImport).toHaveBeenCalledWith({ name: 'Legal replies', graph: { blocks: [], lines: [] } })
+    expect(result.current.isOpen).toBe(false)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('names a bare graph with a name of its own', () => {
+    const onImport = vi.fn()
+    const { result } = renderHook(() => useImportFlow({ onImport }))
+
+    act(() => result.current.setText('{ "blocks": [], "lines": [] }'))
+    act(() => result.current.submit())
+
+    expect(onImport).toHaveBeenCalledTimes(1)
+    expect(onImport).toHaveBeenCalledWith({ name: 'Imported flow', graph: { blocks: [], lines: [] } })
+  })
+
+  it('closes without importing', () => {
+    const onImport = vi.fn()
+    const { result } = renderHook(() => useImportFlow({ onImport }))
+
+    act(() => result.current.open())
+    act(() => result.current.close())
+
+    expect(result.current.isOpen).toBe(false)
+    expect(onImport).not.toHaveBeenCalled()
+  })
+})

@@ -347,6 +347,21 @@ describe('runFlowGraph', () => {
     expect(result.asks).toEqual([])
   })
 
+  it('keeps on the step that an agent ran out of turns', async () => {
+    const graph = { blocks: BLOCKS, lines: LINES }
+    const execute = vi.fn(async block => {
+      if (block.id === 'b') return { values: { urgency: 'low' }, port: 'out', wrappedUp: true }
+      if (block.type === 'condition') return { values: {}, port: 'yes' }
+
+      return { values: {}, port: 'out' }
+    })
+
+    const result = await runFlowGraph(graph, { execute, checkpointer: new MemorySaver(), threadId: 'turns' })
+
+    expect(result.steps[1]).toEqual({ blockId: 'b', port: 'out', values: { urgency: 'low' }, took: 0, wrappedUp: true })
+    expect(result.steps[0].wrappedUp).toBeUndefined()
+  })
+
   it('goes on from where it was saved when it runs again without answers', async () => {
     const checkpointer = new MemorySaver()
     const graph = { blocks: BLOCKS, lines: LINES }

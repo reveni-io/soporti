@@ -15,6 +15,7 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_NAME_RE,
+  FLOW_WHOLE_REFERENCE_RE,
   FLOW_NO_PORT,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
@@ -46,7 +47,6 @@ import {
 import { isGuardId } from '../jev/documents.js'
 import { isValidTimezone } from '../schedules/next-run.js'
 
-const FIELD_REFERENCE_RE = /^@[a-z][a-z0-9_]{0,29}\.[a-z][a-z0-9_]{0,29}$/
 const NUMERIC_ID_RE = /^\d{1,20}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -221,7 +221,7 @@ function parseChoice(options) {
 
 function parseReference(value) {
   if (value === undefined || value === null || value === '') return { value: '' }
-  if (typeof value !== 'string' || !FIELD_REFERENCE_RE.test(value)) return { error: 'must look like @block.field' }
+  if (typeof value !== 'string' || !FLOW_WHOLE_REFERENCE_RE.test(value)) return { error: 'must look like @block.field' }
 
   return { value }
 }

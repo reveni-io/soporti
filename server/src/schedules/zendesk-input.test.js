@@ -92,7 +92,7 @@ describe('zendesk input', () => {
       uncheckedSince: null,
     })
     expect(getNewestComments).toHaveBeenCalledTimes(3)
-    expect(getNewestComments).toHaveBeenCalledWith(7, 101, 20)
+    expect(getNewestComments).toHaveBeenCalledWith(7, 101)
     expect(getLatestComment).not.toHaveBeenCalled()
   })
 

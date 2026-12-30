@@ -4,6 +4,7 @@ import {
   describeNotReached,
   describeStep,
   describeTime,
+  describeWrapUp,
   findAgentOfStep,
   formatValues,
   markRun,
@@ -68,6 +69,7 @@ export default function RunBody({
               title={shown.title}
               told={shown.told}
               time={describeTime(ran)}
+              note={describeWrapUp(ran)}
               isPicked={ran === step}
               onPick={() => onPickStep(index)}
             />
@@ -80,12 +82,13 @@ export default function RunBody({
   )
 }
 
-function StepButton({ title, told, time, isPicked, onPick }) {
+function StepButton({ title, told, time, note, isPicked, onPick }) {
   return (
     <button type="button" className="run-body__step" aria-pressed={isPicked} onClick={onPick}>
       <b>{title}</b>
       {told && <span className="run-body__one run-body__told">{told}</span>}
       {time && <span className="run-body__told">{time}</span>}
+      {note && <span className="run-body__told">{note}</span>}
     </button>
   )
 }

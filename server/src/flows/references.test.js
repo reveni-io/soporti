@@ -30,6 +30,10 @@ describe('usesReferences', () => {
 })
 
 describe('listReferences', () => {
+  it('needs a dot between the block and the field', () => {
+    expect(listReferences('@draftxreply and @draft.reply')).toEqual([{ ref: 'draft', field: 'reply' }])
+  })
+
   it('names each block and field a text takes, and not an email address', () => {
     expect(listReferences('Hi @email.from, @draft.reply @draft.tone. Write to help@example.com')).toEqual([
       { ref: 'email', field: 'from' },

@@ -37,6 +37,7 @@ describe('AdminFlowTemplates', () => {
     const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
     const flow = { id: 3, name: 'Ops digest', graph }
     let templates = [template]
+
     mockApi({
       'GET /api/flows/templates': () => respond({ templates }),
       'GET /api/flows': respond({ flows: [flow] }),
@@ -75,6 +76,7 @@ describe('AdminFlowTemplates', () => {
     const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
     const flow = { id: 3, name: 'Ops digest', graph }
     let templates = [template]
+
     mockApi({
       'GET /api/flows/templates': () => respond({ templates }),
       'GET /api/flows': respond({ flows: [flow] }),
@@ -131,6 +133,7 @@ describe('AdminFlowTemplates', () => {
       about: 'Answers legal emails.',
       graph: { blocks: [{ id: 'a', type: 'gmail_emails' }], lines: [] },
     }
+
     mockApi({
       'GET /api/flows/templates': respond({ templates: [template] }),
       'GET /api/flows': respond({ error: 'Failed to list your flows.' }, 500),

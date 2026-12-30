@@ -48,6 +48,7 @@ describe('useFlowTemplates', () => {
       ],
       lines: [],
     }
+
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,

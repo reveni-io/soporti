@@ -112,6 +112,38 @@ describe('RunBody', () => {
     expect(onPickStep).toHaveBeenCalledWith(1)
   })
 
+  it('says on the step of an agent that ran out of turns that it answered with what it had', () => {
+    const graph = { blocks: [{ id: 'b', type: 'agent', title: 'Triage' }], lines: [] }
+    const run = {
+      id: 8,
+      status: 'done',
+      error: null,
+      trigger: { subject: 'Charged twice' },
+      steps: [{ blockId: 'b', port: 'out', values: { summary: 'Charged twice.' }, took: 12_400, wrappedUp: true }],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
+    render(
+      <RunBody
+        runs={[run]}
+        run={run}
+        step={null}
+        graph={graph}
+        hasRunsError={false}
+        describeSources={vi.fn()}
+        onPickRun={vi.fn()}
+        onPickStep={vi.fn()}
+        onPickBlock={vi.fn()}
+      />
+    )
+
+    const steps = screen.getByRole('region', { name: 'Steps' })
+
+    expect(within(steps).getByRole('button', { name: /Triage/ })).toHaveTextContent(
+      'Took 12 sRan out of turns, so it answered with what it had'
+    )
+  })
+
   it('shows what the picked block got, the sources its agent read and what it gave', () => {
     const graph = {
       blocks: [{ id: 'b', type: 'agent', title: 'Triage', values: { sources: ['notion', 'shopify'] } }],

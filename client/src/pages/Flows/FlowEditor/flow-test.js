@@ -6,10 +6,10 @@ import {
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_WAIT_BLOCK,
+  FLOW_WAIT_TIMES,
   FLOW_ZENDESK_NOTE_BLOCK,
 } from '../../../constants.js'
 import { formatValues, markRun, runStatus } from '../run-summary.js'
-import { WAIT_TIMES } from '../block-fields.js'
 
 const SENDER_TYPES = new Set([
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -40,7 +40,7 @@ export function lastStepOf(test, blockId) {
 }
 
 function waitTimeName(value) {
-  return WAIT_TIMES.find(time => time.value === value)?.name.toLowerCase()
+  return FLOW_WAIT_TIMES.find(time => time.value === value)?.name.toLowerCase()
 }
 
 export function describeTestStep(step, block) {

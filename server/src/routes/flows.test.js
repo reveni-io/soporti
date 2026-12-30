@@ -44,28 +44,6 @@ const { listFlowTemplates } = await import('../flows/templates.js')
 const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
 const { default: flowsRouter } = await import('./flows.js')
 
-const EMPTY_GRAPH = { blocks: [], lines: [] }
-const READY_GRAPH = {
-  blocks: [
-    {
-      id: 'a',
-      type: 'zendesk_tickets',
-      title: 'New tickets',
-      ref: 'ticket',
-      x: 48,
-      y: 300,
-      values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
-    },
-  ],
-  lines: [],
-}
-const FLOW = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: EMPTY_GRAPH }
-const TRIGGER = { id: '48213', subject: 'My order arrived broken' }
-const EARLIER = { blockId: 'a', port: 'out', values: TRIGGER }
-const FAILED = { id: 11, status: 'failed', trigger: TRIGGER, steps: [EARLIER, { blockId: 'a', error: 'Down.' }] }
-const SAMPLE = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
-const ASK = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
-
 describe('flows routes', () => {
   let app
 
@@ -84,7 +62,12 @@ describe('flows routes', () => {
 
   describe('GET /templates', () => {
     it('returns the flows an admin shared with everyone, or 500 when they cannot be read', async () => {
-      const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: EMPTY_GRAPH }
+      const template = {
+        id: 'a1b2c3d4',
+        name: 'Legal replies',
+        about: 'Answers legal emails.',
+        graph: { blocks: [], lines: [] },
+      }
       listFlowTemplates.mockResolvedValueOnce([template]).mockRejectedValueOnce(new Error('down'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -100,16 +83,17 @@ describe('flows routes', () => {
 
   describe('GET /', () => {
     it('returns the flows of the user with the last run of each', async () => {
-      const other = { ...FLOW, id: 9 }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+      const other = { ...flow, id: 9 }
       const lastRun = { id: 11, status: 'done', error: null, blockId: 'c', startedAt: '2026-12-21T09:00:00.000Z' }
-      listFlows.mockResolvedValue([FLOW, other])
-      listLastFlowRuns.mockResolvedValue([{ ...lastRun, flowId: FLOW.id }])
+      listFlows.mockResolvedValue([flow, other])
+      listLastFlowRuns.mockResolvedValue([{ ...lastRun, flowId: flow.id }])
 
       const res = await request(app).get('/')
 
       expect(res.status).toBe(200)
       expect(res.body.flows).toEqual([
-        { ...FLOW, lastRun },
+        { ...flow, lastRun },
         { ...other, lastRun: null },
       ])
       expect(listFlows).toHaveBeenCalledTimes(1)
@@ -147,12 +131,14 @@ describe('flows routes', () => {
     })
 
     it('returns the flow', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue(flow)
 
       const res = await request(app).get('/3')
 
       expect(res.status).toBe(200)
-      expect(res.body.flow).toEqual(FLOW)
+      expect(res.body.flow).toEqual(flow)
     })
 
     it('returns 500 when the DB fails', async () => {
@@ -166,18 +152,21 @@ describe('flows routes', () => {
 
   describe('POST /', () => {
     it('creates the flow with its name trimmed', async () => {
-      createFlow.mockResolvedValue(FLOW)
+      const emptyGraph = { blocks: [], lines: [] }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: emptyGraph }
 
-      const res = await request(app).post('/').send({ name: '  Urgent tickets to Slack ', graph: EMPTY_GRAPH })
+      createFlow.mockResolvedValue(flow)
+
+      const res = await request(app).post('/').send({ name: '  Urgent tickets to Slack ', graph: emptyGraph })
 
       expect(res.status).toBe(201)
-      expect(res.body.flow).toEqual(FLOW)
+      expect(res.body.flow).toEqual(flow)
       expect(createFlow).toHaveBeenCalledTimes(1)
-      expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: EMPTY_GRAPH })
+      expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
     })
 
     it.each([
-      [{ name: ' ', graph: EMPTY_GRAPH }, 'The flow needs a name of up to 80 characters.'],
+      [{ name: ' ', graph: { blocks: [], lines: [] } }, 'The flow needs a name of up to 80 characters.'],
       [{ name: 'Flow', graph: { blocks: [] } }, 'The flow needs a list of blocks and a list of lines.'],
     ])('rejects an invalid flow (%#)', async (body, message) => {
       const res = await request(app).post('/').send(body)
@@ -190,7 +179,9 @@ describe('flows routes', () => {
     it('returns 500 when the DB fails', async () => {
       createFlow.mockRejectedValue(new Error('boom'))
 
-      const res = await request(app).post('/').send({ name: 'Flow', graph: EMPTY_GRAPH })
+      const res = await request(app)
+        .post('/')
+        .send({ name: 'Flow', graph: { blocks: [], lines: [] } })
 
       expect(res.status).toBe(500)
     })
@@ -198,90 +189,135 @@ describe('flows routes', () => {
 
   describe('PUT /:id', () => {
     it('saves a flow that can run and leaves it on or off', async () => {
-      const [start] = READY_GRAPH.blocks
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+      const [start] = readyGraph.blocks
       const stored = {
         ...start,
         x: 0,
         title: 'Tickets',
         values: { mode: 'ticket', view: { title: 'Support inbox', id: '360001' } },
       }
-      getFlow.mockResolvedValue({ ...FLOW, graph: { ...READY_GRAPH, blocks: [stored] } })
-      updateFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlow.mockResolvedValue({ ...flow, graph: { ...readyGraph, blocks: [stored] } })
+      updateFlow.mockResolvedValue({ ...flow, graph: readyGraph })
 
-      const res = await request(app).put('/3').send({ name: FLOW.name, graph: READY_GRAPH })
+      const res = await request(app).put('/3').send({ name: flow.name, graph: readyGraph })
 
       expect(res.status).toBe(200)
       expect(getFlow).toHaveBeenCalledTimes(1)
       expect(getFlow).toHaveBeenCalledWith(3, 1)
       expect(updateFlow).toHaveBeenCalledTimes(1)
       expect(updateFlow).toHaveBeenCalledWith(3, 1, {
-        name: FLOW.name,
-        graph: READY_GRAPH,
+        name: flow.name,
+        graph: readyGraph,
         isReady: true,
         restartsTrigger: false,
       })
     })
 
     it('saves a flow that cannot run yet so that it gets turned off', async () => {
-      getFlow.mockResolvedValue(FLOW)
-      updateFlow.mockResolvedValue(FLOW)
+      const emptyGraph = { blocks: [], lines: [] }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: emptyGraph }
 
-      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+      getFlow.mockResolvedValue(flow)
+      updateFlow.mockResolvedValue(flow)
+
+      const res = await request(app).put('/3').send({ name: flow.name, graph: emptyGraph })
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ flow: FLOW })
+      expect(res.body).toEqual({ flow: flow })
       expect(updateFlow).toHaveBeenCalledTimes(1)
       expect(updateFlow).toHaveBeenCalledWith(3, 1, {
-        name: FLOW.name,
-        graph: EMPTY_GRAPH,
+        name: flow.name,
+        graph: emptyGraph,
         isReady: false,
         restartsTrigger: false,
       })
     })
 
     it('restarts what the flow watches when its start block now watches something else', async () => {
-      const [start] = READY_GRAPH.blocks
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+      const [start] = readyGraph.blocks
       const otherView = { ...start, values: { ...start.values, view: { id: '360002', title: 'Refunds' } } }
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      updateFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
+      updateFlow.mockResolvedValue(flow)
 
       const res = await request(app)
         .put('/3')
-        .send({ name: FLOW.name, graph: { ...READY_GRAPH, blocks: [otherView] } })
+        .send({ name: flow.name, graph: { ...readyGraph, blocks: [otherView] } })
 
       expect(res.status).toBe(200)
       expect(updateFlow).toHaveBeenCalledTimes(1)
       expect(updateFlow).toHaveBeenCalledWith(3, 1, {
-        name: FLOW.name,
-        graph: { ...READY_GRAPH, blocks: [otherView] },
+        name: flow.name,
+        graph: { ...readyGraph, blocks: [otherView] },
         isReady: true,
         restartsTrigger: true,
       })
     })
 
     it('returns 404 when the flow does not exist or is not owned', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       getFlow.mockResolvedValue(null)
 
-      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+      const res = await request(app)
+        .put('/3')
+        .send({ name: flow.name, graph: { blocks: [], lines: [] } })
 
       expect(res.status).toBe(404)
       expect(updateFlow).not.toHaveBeenCalled()
     })
 
     it('returns 404 when the flow is deleted while it is saved', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue(flow)
       updateFlow.mockResolvedValue(null)
 
-      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+      const res = await request(app)
+        .put('/3')
+        .send({ name: flow.name, graph: { blocks: [], lines: [] } })
 
       expect(res.status).toBe(404)
     })
 
     it('returns 500 when the DB fails', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue(flow)
       updateFlow.mockRejectedValue(new Error('boom'))
 
-      const res = await request(app).put('/3').send({ name: FLOW.name, graph: EMPTY_GRAPH })
+      const res = await request(app)
+        .put('/3')
+        .send({ name: flow.name, graph: { blocks: [], lines: [] } })
 
       expect(res.status).toBe(500)
     })
@@ -304,7 +340,12 @@ describe('flows routes', () => {
     })
 
     it('refuses to turn on a flow that cannot run yet', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
 
       const res = await request(app).patch('/3').send({ enabled: true })
 
@@ -314,6 +355,21 @@ describe('flows routes', () => {
     })
 
     it('refuses to turn on a flow with an agent when Soporti has no LLM to run it', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const agent = {
         id: 'b',
         type: 'agent',
@@ -323,7 +379,7 @@ describe('flows routes', () => {
         y: 0,
         values: { prompt: 'Read it', sources: [], outputs: ['urgency'] },
       }
-      getFlow.mockResolvedValue({ ...FLOW, graph: { ...READY_GRAPH, blocks: [...READY_GRAPH.blocks, agent] } })
+      getFlow.mockResolvedValue({ ...flow, graph: { ...readyGraph, blocks: [...readyGraph.blocks, agent] } })
       isChannelConfigured.mockResolvedValue(false)
 
       const res = await request(app).patch('/3').send({ enabled: true })
@@ -338,8 +394,24 @@ describe('flows routes', () => {
     })
 
     it('turns on a flow that can run', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      setFlowEnabled.mockResolvedValue({ ...FLOW, graph: READY_GRAPH, enabled: true })
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
+      setFlowEnabled.mockResolvedValue({ ...flow, graph: readyGraph, enabled: true })
 
       const res = await request(app).patch('/3').send({ enabled: true })
 
@@ -350,8 +422,10 @@ describe('flows routes', () => {
     })
 
     it('turns off a flow that cannot run', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, enabled: true })
-      setFlowEnabled.mockResolvedValue(FLOW)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({ ...flow, enabled: true })
+      setFlowEnabled.mockResolvedValue(flow)
 
       const res = await request(app).patch('/3').send({ enabled: false })
 
@@ -371,13 +445,33 @@ describe('flows routes', () => {
 
   describe('GET /:id/runs', () => {
     it('returns the runs of the flow and its graph as it is now', async () => {
-      getFlow.mockResolvedValue(FLOW)
-      listFlowRuns.mockResolvedValue({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
+      listFlowRuns.mockResolvedValue({ graph: readyGraph, runs: [{ id: 11, status: 'done', graph: null }] })
 
       const res = await request(app).get('/3/runs')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ graph: READY_GRAPH, runs: [{ id: 11, status: 'done', graph: null }] })
+      expect(res.body).toEqual({ graph: readyGraph, runs: [{ id: 11, status: 'done', graph: null }] })
       expect(listFlowRuns).toHaveBeenCalledTimes(1)
       expect(listFlowRuns).toHaveBeenCalledWith(3, 1)
       expect(getFlow).toHaveBeenCalledTimes(1)
@@ -395,7 +489,12 @@ describe('flows routes', () => {
     })
 
     it('returns 500 when the DB fails', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
       listFlowRuns.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).get('/3/runs')
@@ -416,8 +515,25 @@ describe('flows routes', () => {
     })
 
     it('runs the flow on the ticket and answers before it ends', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      readManual.mockResolvedValue(TRIGGER)
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const trigger = { id: '48213', subject: 'My order arrived broken' }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
+      readManual.mockResolvedValue(trigger)
       startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve() })
 
       const res = await request(app).post('/3/runs').send({ ticket: 48213 })
@@ -425,16 +541,32 @@ describe('flows routes', () => {
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running' })
       expect(findTriggerSource).toHaveBeenCalledTimes(1)
-      expect(findTriggerSource).toHaveBeenCalledWith(READY_GRAPH)
+      expect(findTriggerSource).toHaveBeenCalledWith(readyGraph)
       expect(readManual).toHaveBeenCalledTimes(1)
-      expect(readManual).toHaveBeenCalledWith(1, '48213', READY_GRAPH.blocks[0])
+      expect(readManual).toHaveBeenCalledWith(1, '48213', readyGraph.blocks[0])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
-      expect(startFlowRun).toHaveBeenCalledWith({ ...FLOW, graph: READY_GRAPH }, { userId: 1, trigger: TRIGGER })
+      expect(startFlowRun).toHaveBeenCalledWith({ ...flow, graph: readyGraph }, { userId: 1, trigger })
     })
 
     it('runs a flow that does not start from a ticket without one', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       readManual.mockResolvedValue({ at: '2026-12-21T09:00:00.000Z', since: '' })
       startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
 
@@ -442,7 +574,7 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(202)
       expect(readManual).toHaveBeenCalledTimes(1)
-      expect(readManual).toHaveBeenCalledWith(1, '', READY_GRAPH.blocks[0])
+      expect(readManual).toHaveBeenCalledWith(1, '', readyGraph.blocks[0])
     })
 
     it('rejects a ticket reference that is too long', async () => {
@@ -455,7 +587,25 @@ describe('flows routes', () => {
     })
 
     it('asks which ticket to run a flow that starts from tickets on', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
 
       const res = await request(app).post('/3/runs').send({ ticket: ' ' })
 
@@ -473,7 +623,12 @@ describe('flows routes', () => {
     })
 
     it('refuses to run a flow that cannot run yet', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
@@ -483,8 +638,25 @@ describe('flows routes', () => {
     })
 
     it('says when the ticket cannot be read', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
       readManual.mockRejectedValue(new Error('Zendesk API failed (404)'))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
@@ -496,8 +668,24 @@ describe('flows routes', () => {
     })
 
     it('says no email matches the search of the flow, with the search', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       readManual.mockRejectedValue(new NoEmailMatchError('No email matches "label:legal".'))
 
       const res = await request(app).post('/3/runs').send({})
@@ -505,13 +693,31 @@ describe('flows routes', () => {
       expect(res.status).toBe(422)
       expect(res.body).toEqual({ error: 'No email matches "label:legal".' })
       expect(readManual).toHaveBeenCalledTimes(1)
-      expect(readManual).toHaveBeenCalledWith(1, '', READY_GRAPH.blocks[0])
+      expect(readManual).toHaveBeenCalledWith(1, '', readyGraph.blocks[0])
       expect(startFlowRun).not.toHaveBeenCalled()
     })
 
     it('returns 500 when the run cannot start', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      readManual.mockResolvedValue(TRIGGER)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
+      readManual.mockResolvedValue({ id: '48213', subject: 'My order arrived broken' })
       startFlowRun.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
@@ -522,8 +728,33 @@ describe('flows routes', () => {
 
   describe('POST /:id/runs/:runId/go-on', () => {
     it('starts a new run at the block that failed, with the same ticket and what came before', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      getFlowRun.mockResolvedValue(FAILED)
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const trigger = { id: '48213', subject: 'My order arrived broken' }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
+      getFlowRun.mockResolvedValue({
+        id: 11,
+        status: 'failed',
+        trigger,
+        steps: [
+          { blockId: 'a', port: 'out', values: trigger },
+          { blockId: 'a', error: 'Down.' },
+        ],
+      })
       startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
 
       const res = await request(app).post('/3/runs/11/go-on')
@@ -536,16 +767,54 @@ describe('flows routes', () => {
       expect(markFlowRunContinued).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
-        { ...FLOW, graph: READY_GRAPH },
-        { userId: 1, trigger: TRIGGER, start: { blockIds: ['a'], steps: [EARLIER], outputs: { ticket: TRIGGER } } }
+        { ...flow, graph: readyGraph },
+        {
+          userId: 1,
+          trigger,
+          start: {
+            blockIds: ['a'],
+            steps: [{ blockId: 'a', port: 'out', values: trigger }],
+            outputs: { ticket: trigger },
+          },
+        }
       )
     })
 
     it('refuses a bad id, a run that is not there and one that did not fail at a block', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      getFlowRun.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...FAILED, status: 'done' })
+      const failedRun = {
+        id: 11,
+        status: 'failed',
+        trigger: { id: '48213', subject: 'My order arrived broken' },
+        steps: [
+          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', error: 'Down.' },
+        ],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
 
-      expect((await request(app).post('/3/runs/x/go-on')).status).toBe(400)
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
+      getFlowRun.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...failedRun, status: 'done' })
+
+      const bad = await request(app).post('/3/runs/x/go-on')
+
+      expect(bad.status).toBe(400)
+      expect(bad.body).toEqual({ error: 'Invalid run ID.' })
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(404)
 
       const res = await request(app).post('/3/runs/11/go-on')
@@ -555,8 +824,34 @@ describe('flows routes', () => {
     })
 
     it('goes on only once from the same failed run', async () => {
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      getFlowRun.mockResolvedValue(FAILED)
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
+      getFlowRun.mockResolvedValue({
+        id: 11,
+        status: 'failed',
+        trigger: { id: '48213', subject: 'My order arrived broken' },
+        steps: [
+          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', error: 'Down.' },
+        ],
+      })
       markFlowRunContinued.mockResolvedValue(false)
 
       const res = await request(app).post('/3/runs/11/go-on')
@@ -567,9 +862,34 @@ describe('flows routes', () => {
     })
 
     it('lets the run go on again when the newer run could not start', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
-      getFlowRun.mockResolvedValue(FAILED)
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
+      getFlowRun.mockResolvedValue({
+        id: 11,
+        status: 'failed',
+        trigger: { id: '48213', subject: 'My order arrived broken' },
+        steps: [
+          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', error: 'Down.' },
+        ],
+      })
       startFlowRun.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).post('/3/runs/11/go-on')
@@ -582,7 +902,14 @@ describe('flows routes', () => {
 
     it('refuses a flow that cannot run, and returns 500 when it breaks', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getFlow.mockResolvedValueOnce(FLOW).mockRejectedValueOnce(new Error('boom'))
+      getFlow
+        .mockResolvedValueOnce({
+          id: 3,
+          name: 'Urgent tickets to Slack',
+          enabled: false,
+          graph: { blocks: [], lines: [] },
+        })
+        .mockRejectedValueOnce(new Error('boom'))
 
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(422)
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(500)
@@ -596,16 +923,37 @@ describe('flows routes', () => {
     const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
 
     beforeEach(() => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       findTriggerSource.mockReturnValue({ needsSample: true, readSample })
-      getFlow.mockResolvedValue({ ...FLOW, graph: READY_GRAPH })
+      getFlow.mockResolvedValue({
+        ...flow,
+        graph: {
+          blocks: [
+            {
+              id: 'a',
+              type: 'zendesk_tickets',
+              title: 'New tickets',
+              ref: 'ticket',
+              x: 48,
+              y: 300,
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            },
+          ],
+          lines: [],
+        },
+      })
       stopLiveFlowTests.mockResolvedValue([9])
       startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running', isTest: true }, finished: Promise.resolve() })
     })
 
     it('stops the last test waiting for an answer and tests the flow on the sample ticket', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+      const sample = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
+
       const res = await request(app)
         .post('/3/tests')
-        .send({ sample: { ...SAMPLE, subject: '  My order arrived broken ' } })
+        .send({ sample: { ...sample, subject: '  My order arrived broken ' } })
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 11, status: 'running', isTest: true })
@@ -615,8 +963,24 @@ describe('flows routes', () => {
       expect(forgetFlowRuns).toHaveBeenCalledWith([9])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
-        { ...FLOW, graph: READY_GRAPH },
-        { userId: 1, trigger: { id: '', url: '', ...SAMPLE }, isTest: true }
+        {
+          ...flow,
+          graph: {
+            blocks: [
+              {
+                id: 'a',
+                type: 'zendesk_tickets',
+                title: 'New tickets',
+                ref: 'ticket',
+                x: 48,
+                y: 300,
+                values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              },
+            ],
+            lines: [],
+          },
+        },
+        { userId: 1, trigger: { id: '', url: '', ...sample }, isTest: true }
       )
     })
 
@@ -635,16 +999,32 @@ describe('flows routes', () => {
     })
 
     it('tests a flow whose start is not filled in yet, since the sample stands in for it', async () => {
-      const start = { ...READY_GRAPH.blocks[0], values: { mode: 'ticket' } }
-      getFlow.mockResolvedValue({ ...FLOW, graph: { blocks: [start], lines: [] } })
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+      const sample = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
+      const start = { ...readyGraph.blocks[0], values: { mode: 'ticket' } }
+      getFlow.mockResolvedValue({ ...flow, graph: { blocks: [start], lines: [] } })
 
-      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+      const res = await request(app).post('/3/tests').send({ sample: sample })
 
       expect(res.status).toBe(202)
       expect(startFlowRun).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledWith(
-        { ...FLOW, graph: { blocks: [start], lines: [] } },
-        { userId: 1, trigger: { id: '', url: '', ...SAMPLE }, isTest: true }
+        { ...flow, graph: { blocks: [start], lines: [] } },
+        { userId: 1, trigger: { id: '', url: '', ...sample }, isTest: true }
       )
     })
 
@@ -663,9 +1043,16 @@ describe('flows routes', () => {
     })
 
     it('returns 422 when the flow cannot run yet', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
 
-      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+      const res = await request(app)
+        .post('/3/tests')
+        .send({ sample: { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' } })
 
       expect(res.status).toBe(422)
     })
@@ -673,7 +1060,9 @@ describe('flows routes', () => {
     it('returns 500 when the test cannot start', async () => {
       startFlowRun.mockRejectedValue(new Error('DB down'))
 
-      const res = await request(app).post('/3/tests').send({ sample: SAMPLE })
+      const res = await request(app)
+        .post('/3/tests')
+        .send({ sample: { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' } })
 
       expect(res.status).toBe(500)
     })
@@ -681,13 +1070,15 @@ describe('flows routes', () => {
 
   describe('GET /:id/tests/:runId', () => {
     it('returns the test with what it waits for', async () => {
+      const ask = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+
       getFlowRun.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
-      findOpenFlowAsk.mockResolvedValue(ASK)
+      findOpenFlowAsk.mockResolvedValue(ask)
 
       const res = await request(app).get('/3/tests/11')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ASK })
+      expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ask })
       expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: true })
       expect(findOpenFlowAsk).toHaveBeenCalledTimes(1)
@@ -710,6 +1101,7 @@ describe('flows routes', () => {
       const missing = await request(app).get('/3/tests/12')
 
       expect(bad.status).toBe(400)
+      expect(bad.body).toEqual({ error: 'Invalid test ID.' })
       expect(missing.status).toBe(404)
     })
 
@@ -724,7 +1116,12 @@ describe('flows routes', () => {
 
   describe('DELETE /:id/tests', () => {
     it('stops the tests still running or waiting for an answer and clears their saved state', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
       stopLiveFlowTests.mockResolvedValue([11])
 
       const res = await request(app).delete('/3/tests')
@@ -749,7 +1146,12 @@ describe('flows routes', () => {
     })
 
     it('returns 500 when the DB fails', async () => {
-      getFlow.mockResolvedValue(FLOW)
+      getFlow.mockResolvedValue({
+        id: 3,
+        name: 'Urgent tickets to Slack',
+        enabled: false,
+        graph: { blocks: [], lines: [] },
+      })
       stopLiveFlowTests.mockRejectedValue(new Error('boom'))
 
       const res = await request(app).delete('/3/tests')

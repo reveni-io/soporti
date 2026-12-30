@@ -133,6 +133,16 @@ describe('flow asks routes', () => {
       expect(res.body.ask).toMatchObject({ flowId: null, wrote: null, next: [], canDraftAgain: false })
     })
 
+    it('names the sender of the email that started an email flow', async () => {
+      const trigger = { id: 'm1', subject: 'Refund', from: 'Ana <ana@example.com>', body: 'Where is my refund?' }
+      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED, trigger })
+
+      const res = await request(app).get('/21')
+
+      expect(res.status).toBe(200)
+      expect(res.body.ask.wrote).toEqual({ who: 'Ana <ana@example.com>', text: 'Where is my refund?' })
+    })
+
     it('does not show what the customer wrote to someone answering for the owner', async () => {
       const trigger = { customer: 'Marta', body: 'Please delete my data.' }
       getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, ownerId: 4, trigger })

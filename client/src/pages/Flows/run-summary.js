@@ -33,6 +33,7 @@ const SECOND_MS = 1000
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
+const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
 const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
 const PORT_NAMES = {
   [FLOW_YES_PORT]: 'Went to Yes',
@@ -100,6 +101,10 @@ export function describeTime(step) {
   if (typeof step.took === 'number') return `Took ${formatSpan(step.took)}`
 
   return ''
+}
+
+export function describeWrapUp(step) {
+  return step.wrappedUp ? WRAPPED_UP : ''
 }
 
 export function describeRunning(flow) {

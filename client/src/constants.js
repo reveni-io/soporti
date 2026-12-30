@@ -142,6 +142,18 @@ export const SCHEDULE_FREQUENCY_OPTIONS = [
 
 export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value: SCHEDULE_ONCE, label: 'Once' }]
 
+export const FLOW_TIME_HOUR = 'hour'
+export const FLOW_TIME_DAY = 'day'
+const FLOW_TIME_TEN_MINUTES = 'ten_minutes'
+const FLOW_TIME_WEEK = 'week'
+
+export const FLOW_WAIT_TIMES = [
+  { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },
+  { value: FLOW_TIME_HOUR, name: '1 hour' },
+  { value: FLOW_TIME_DAY, name: '1 day' },
+  { value: FLOW_TIME_WEEK, name: '1 week' },
+]
+
 export const FLOW_REPEATS = {
   [SCHEDULE_HOURLY]: 'Every hour',
   [SCHEDULE_DAILY]: 'Every day',

@@ -1,4 +1,6 @@
-const REFERENCE_RE = /(?<![\w.])@([a-z][a-z0-9_]{0,29})\.([a-z][a-z0-9_]{0,29})/g
+import { FLOW_REFERENCE_PATTERN } from '../constants.js'
+
+const REFERENCE_RE = new RegExp(`(?<![\\w.])${FLOW_REFERENCE_PATTERN}`, 'g')
 
 export function usesReferences(text) {
   return text.search(REFERENCE_RE) !== -1

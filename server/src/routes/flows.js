@@ -26,6 +26,8 @@ const TICKET_MAX_LENGTH = 200
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
+const INVALID_RUN_ID = 'Invalid run ID.'
+const INVALID_TEST_ID = 'Invalid test ID.'
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
 
@@ -128,6 +130,12 @@ async function findFlowToStart(req, { lacks, missing, testing = false }) {
   if (lacks(source)) return { refusal: { status: 400, error: missing } }
 
   return { flow, source }
+}
+
+function parseRunId(raw, invalid) {
+  if (!ID_RE.test(raw)) return { error: invalid }
+
+  return { value: Number(raw) }
 }
 
 function parseIdParam(req, res, next, raw) {
@@ -271,14 +279,16 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
 })
 
 router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res) => {
-  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
+  const { error, value: runId } = parseRunId(req.params.runId, INVALID_RUN_ID)
+
+  if (error) return res.status(400).json({ error })
 
   try {
     const { flow, refusal } = await findFlow(req, { mustRun: true })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
-    const failed = await getFlowRun(Number(req.params.runId), {
+    const failed = await getFlowRun(runId, {
       flowId: req.flowId,
       userId: req.user.id,
       isTest: false,
@@ -330,10 +340,12 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
 })
 
 router.get('/:id/tests/:runId', async (req, res) => {
-  if (!ID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid test ID.' })
+  const { error, value: runId } = parseRunId(req.params.runId, INVALID_TEST_ID)
+
+  if (error) return res.status(400).json({ error })
 
   try {
-    const run = await getFlowRun(Number(req.params.runId), { flowId: req.flowId, userId: req.user.id, isTest: true })
+    const run = await getFlowRun(runId, { flowId: req.flowId, userId: req.user.id, isTest: true })
 
     if (!run) return res.status(404).json({ error: 'Test not found.' })
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
@@ -100,13 +100,19 @@ describe('markFlowAskTold', () => {
 })
 
 describe('listOpenFlowAsks', () => {
-  it('returns the open asks of the user with the name of their flow', async () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('returns the open asks of the user that can still be answered, with the name of their flow', async () => {
+    const now = new Date('2026-12-21T09:00:00Z')
+    vi.useFakeTimers({ now, toFake: ['Date'] })
     queue = [[{ ...ASK, flowName: 'Urgent tickets' }]]
 
     expect(await listOpenFlowAsks(9)).toEqual([{ ...ASK, flowName: 'Urgent tickets' }])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and "flow_runs"."status" = $3 and "flow_runs"."is_test" = $4)',
-      params: [9, 'wait', 'waiting', false],
+      sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and ("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3) and "flow_runs"."status" = $4 and "flow_runs"."is_test" = $5)',
+      params: [9, 'wait', now.toISOString(), 'waiting', false],
     })
     expect(calls.map(call => call.op)).toEqual(['select'])
   })

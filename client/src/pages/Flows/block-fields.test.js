@@ -155,4 +155,18 @@ describe('toggleSource', () => {
   it('keeps at least one source on', () => {
     expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources })).toBeNull()
   })
+
+  it('keeps a saved source that is not a choice, and never takes it as every source', () => {
+    const choices = ['integration:notion', 'integration:sentry']
+    const saved = ['integration:notion', 'integration:gone', 'integration:sentry']
+
+    expect(toggleSource(saved, { source: 'integration:notion', allSources: choices })).toEqual([
+      'integration:gone',
+      'integration:sentry',
+    ])
+    expect(toggleSource(['owner/repo'], { source: 'integration:notion', allSources: choices })).toEqual([
+      'owner/repo',
+      'integration:notion',
+    ])
+  })
 })

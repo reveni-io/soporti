@@ -180,6 +180,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13]])
     expect(startFlowRun).not.toHaveBeenCalled()
     expect(findItems).toHaveBeenCalledTimes(1)
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
 
     settleRuns()

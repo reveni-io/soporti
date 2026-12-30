@@ -28,9 +28,12 @@ import {
   FLOW_TEXT_FIELD,
   FLOW_THREAD_MODE,
   FLOW_TICKET_MODE,
+  FLOW_TIME_DAY,
   FLOW_TIME_FIELD,
+  FLOW_TIME_HOUR,
   FLOW_VIEW_FIELD,
   FLOW_WAIT_BLOCK,
+  FLOW_WAIT_TIMES,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_MONTHLY,
@@ -38,10 +41,6 @@ import {
   WEEKDAY_LABELS,
 } from '../../constants.js'
 
-const TIME_TEN_MINUTES = 'ten_minutes'
-const TIME_HOUR = 'hour'
-const TIME_DAY = 'day'
-const TIME_WEEK = 'week'
 const TIME_NONE = 'none'
 const OPERATOR_IS_NOT = 'is_not'
 const OPERATOR_CONTAINS = 'contains'
@@ -61,15 +60,9 @@ const WARNINGS_DATA = 'warnings'
 const TEXT_DATA = 'text'
 const LINK_DATA = 'link'
 const WAIT_OPTIONS = [
-  { value: TIME_DAY, name: '1 day' },
-  { value: TIME_HOUR, name: '1 hour' },
+  { value: FLOW_TIME_DAY, name: '1 day' },
+  { value: FLOW_TIME_HOUR, name: '1 hour' },
   { value: TIME_NONE, name: 'No limit' },
-]
-export const WAIT_TIMES = [
-  { value: TIME_TEN_MINUTES, name: '10 minutes' },
-  { value: TIME_HOUR, name: '1 hour' },
-  { value: TIME_DAY, name: '1 day' },
-  { value: TIME_WEEK, name: '1 week' },
 ]
 const MODE_OPTIONS = [
   { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
@@ -214,7 +207,7 @@ const BLOCK_FIELDS = {
       key: 'time',
       label: 'Wait for',
       kind: FLOW_PICK_FIELD,
-      options: WAIT_TIMES,
+      options: FLOW_WAIT_TIMES,
       help: 'The run waits here, then goes on. Soporti checks every 5 minutes, so it can go on a few minutes later.',
     },
   ],
@@ -284,7 +277,7 @@ const GIVES = {
 }
 const INITIAL_VALUES = {
   [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [ANSWER_DATA] }),
-  [FLOW_WAIT_BLOCK]: () => ({ time: TIME_DAY }),
+  [FLOW_WAIT_BLOCK]: () => ({ time: FLOW_TIME_DAY }),
   [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
 }
 
@@ -327,10 +320,11 @@ export function nextOutputName(names) {
 
 export function toggleSource(on, { source, allSources }) {
   const next = on.includes(source) ? on.filter(other => other !== source) : [...on, source]
+  const isEverySource = next.length === allSources.length && next.every(other => allSources.includes(other))
 
   if (next.length === 0) return null
 
-  return next.length === allSources.length ? [] : next
+  return isEverySource ? [] : next
 }
 
 export function dataBefore(blockId, graph) {

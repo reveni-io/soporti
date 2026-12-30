@@ -108,8 +108,10 @@ function followResult(block, result, { lines, tries }) {
   }
 }
 
-function timed(update, { startedAt, waited }) {
-  return { ...update, steps: update.steps.map(step => ({ ...step, took: Date.now() - startedAt, waited })) }
+function timed(update, { startedAt, result = {} }) {
+  const facts = { took: Date.now() - startedAt, waited: result.waited, wrappedUp: result.wrappedUp }
+
+  return { ...update, steps: update.steps.map(step => ({ ...step, ...facts })) }
 }
 
 function isPending({ queuedAt, ranAt }, blockId) {
@@ -132,7 +134,7 @@ async function runOnce(block, { state, lines, execute }) {
   try {
     const result = await execute(block, state.outputs)
 
-    return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, waited: result.waited })
+    return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, result })
   } catch (err) {
     if (isGraphInterrupt(err)) throw err
 

@@ -13,7 +13,6 @@ import { buildItemKey, messageIdOf } from './input-keys.js'
 const MAX_VIEW_PAGES = 10
 const VIEW_PAGE_SIZE = 100
 const CHECK_CONCURRENCY = 5
-const NEWEST_COMMENTS_CHECKED = 20
 const READ_CONCURRENCY = 3
 const CUSTOMER_ROLE = 'end-user'
 const OTHER_TICKETS_COUNT = 5
@@ -62,7 +61,7 @@ async function findLatestIfCustomer(userId, ticketId) {
 }
 
 async function findCustomerComments(userId, ticketId) {
-  const comments = await getNewestComments(userId, ticketId, NEWEST_COMMENTS_CHECKED)
+  const comments = await getNewestComments(userId, ticketId)
 
   return comments.filter(isCustomerComment).reverse()
 }

@@ -1,36 +1,12 @@
 import { Link } from 'react-router-dom'
-import {
-  FLOW_AGAIN_PORT,
-  FLOW_ASK_QUESTION,
-  FLOW_NO_PORT,
-  FLOW_PASS_PORT,
-  FLOW_WARN_PORT,
-  FLOW_YES_PORT,
-} from '../../../constants.js'
+import { FLOW_ASK_QUESTION, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import AnswerForm from '../AnswerForm/AnswerForm.jsx'
 import { askHeadline, flowRunPath, formatWhen } from '../block-catalog.js'
+import { describeAnswer, describeGuardTries, describeNext } from './ask-text.js'
 import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
 import SendBack from './SendBack/SendBack.jsx'
 import './FlowAsk.css'
-
-const ANSWERED = {
-  [FLOW_YES_PORT]: 'You said yes. The flow goes on through Yes.',
-  [FLOW_NO_PORT]: 'You said no. The flow goes on through No.',
-  text: 'The flow goes on with your answer.',
-  late: 'Nobody answered in time.',
-  closed: 'The run ended before anyone answered.',
-  [FLOW_AGAIN_PORT]: 'Back with the agent. It writes another draft with your note, and you get a new notice.',
-  stop: 'You stopped the run here. Nothing was written, and the run stays in Runs.',
-}
-
-function describeAnswer(answer) {
-  if (answer.late) return ANSWERED.late
-  if (answer.closed) return ANSWERED.closed
-  if (answer.stop) return ANSWERED.stop
-
-  return ANSWERED[answer.port] ?? ANSWERED.text
-}
 
 export default function FlowAsk({ askId, token, onLogout }) {
   const { ask, loading, error, setAsk } = useFlowAsk(token, askId, onLogout)
@@ -55,19 +31,6 @@ export default function FlowAsk({ askId, token, onLogout }) {
       </div>
     </main>
   )
-}
-
-function describeNext(next) {
-  if (next.length === 0) return 'Nothing comes after, so the flow ends here.'
-
-  return `It goes on to ${next.map(title => `“${title}”`).join(' and ')} with what you write.`
-}
-
-function describeGuardTries(guard) {
-  if (!guard.passed) return `It warns: ${guard.warnings}`
-  if (guard.tries === 1) return 'On the first try.'
-
-  return `On try ${guard.tries}. Before, it warned: ${guard.warnings}`
 }
 
 function GuardPanel({ guard }) {

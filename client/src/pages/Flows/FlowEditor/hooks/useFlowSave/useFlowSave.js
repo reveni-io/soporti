@@ -31,6 +31,7 @@ function fitsKeepalive(body) {
 
 function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, callbacksRef }) {
   const sent = pendingRef.current
+
   if (sent === savedRef.current) return
 
   updateFlow(token, flowId, JSON.parse(sent), { keepalive: fitsKeepalive(sent) })

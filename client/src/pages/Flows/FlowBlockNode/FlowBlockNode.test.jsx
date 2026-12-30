@@ -53,6 +53,7 @@ describe('FlowBlockNode', () => {
       { id: 'warn', label: 'Warns' },
     ]
     updateNodeInternals.mockClear()
+
     const { rerender } = render(<FlowBlockNode id="g" data={{ block, ports }} selected={false} />)
 
     expect(updateNodeInternals).not.toHaveBeenCalled()
@@ -73,6 +74,7 @@ describe('FlowBlockNode', () => {
   it('measures its dots again when they change name but not number, as when the same id is another block', () => {
     const block = { id: 'g', type: 'condition', title: 'Is it urgent?', ref: 'urgent' }
     updateNodeInternals.mockClear()
+
     const { rerender } = render(
       <FlowBlockNode
         id="g"

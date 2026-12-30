@@ -54,6 +54,10 @@ export async function markFlowAskTold(id) {
   await getDb().update(flowAsks).set({ notifiedAt: new Date() }).where(eq(flowAsks.id, id))
 }
 
+function isAnswerable(now) {
+  return or(isNull(flowAsks.expiresAt), gt(flowAsks.expiresAt, now))
+}
+
 export async function listOpenFlowAsks(userId) {
   return selectAsks()
     .where(
@@ -61,6 +65,7 @@ export async function listOpenFlowAsks(userId) {
         eq(flowAsks.userId, userId),
         ne(flowAsks.kind, FLOW_WAIT_BLOCK),
         isNull(flowAsks.answeredAt),
+        isAnswerable(new Date()),
         eq(flowRuns.status, FLOW_RUN_WAITING),
         eq(flowRuns.isTest, false)
       )
@@ -118,11 +123,10 @@ export async function closeFlowAsks(runId) {
 
 export async function answerFlowAsk(id, userId, answer) {
   const now = new Date()
-  const isOpen = or(isNull(flowAsks.expiresAt), gt(flowAsks.expiresAt, now))
   const [row] = await getDb()
     .update(flowAsks)
     .set({ answer, answeredAt: now })
-    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), isOpen))
+    .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), isAnswerable(now)))
     .returning(askColumns)
 
   return row ?? null
