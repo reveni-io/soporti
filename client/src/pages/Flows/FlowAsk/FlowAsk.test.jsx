@@ -218,6 +218,7 @@ describe('FlowAsk', () => {
     unmount()
 
     mockApi({ ...APPROVAL, guard: { ...passed, tries: 1, warnings: '' } }, () => respond({}))
+
     const { unmount: unmountFirst } = render(
       <MemoryRouter>
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
@@ -229,6 +230,7 @@ describe('FlowAsk', () => {
     unmountFirst()
 
     mockApi({ ...APPROVAL, guard: { ...passed, passed: false } }, () => respond({}))
+
     render(
       <MemoryRouter>
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />

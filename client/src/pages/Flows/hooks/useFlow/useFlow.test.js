@@ -23,7 +23,13 @@ describe('useFlow', () => {
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch.mock.calls[0][0]).toMatch(FIRST_FLOW_URL_RE)
-    expect(global.fetch.mock.calls[1][0]).toMatch(SECOND_FLOW_URL_RE)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(FIRST_FLOW_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(SECOND_FLOW_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 })

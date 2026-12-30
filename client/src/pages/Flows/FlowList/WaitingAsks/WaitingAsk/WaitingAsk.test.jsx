@@ -30,6 +30,7 @@ describe('WaitingAsk', () => {
         </ul>
       </MemoryRouter>
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
@@ -49,10 +50,13 @@ describe('WaitingAsk', () => {
         </ul>
       </MemoryRouter>
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
     expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled()
   })

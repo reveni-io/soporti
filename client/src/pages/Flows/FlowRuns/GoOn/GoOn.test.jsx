@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoOn from './GoOn.jsx'
 
+const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
+const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
 const GRAPH = { blocks: [{ id: 's', type: 'slack_message', title: 'Slack message' }], lines: [] }
 const FAILED = { id: 9, status: 'failed', steps: [{ blockId: 's', error: 'Slack said not_in_channel.' }] }
 
@@ -26,8 +28,9 @@ describe('GoOn', () => {
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs\/9\/go-on$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(GO_ON_URL_RE)
     expect(global.fetch.mock.calls[0][1].method).toBe('POST')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
   it('says why it could not go on, and logs out on 401', async () => {
@@ -85,7 +88,8 @@ describe('GoOn', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch.mock.calls[1][0]).toMatch(/\/api\/flows\/3\/runs\/10\/go-on$/)
+    expect(global.fetch.mock.calls[1][0]).toMatch(NEXT_GO_ON_URL_RE)
+    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer tok')
     expect(onStarted).toHaveBeenCalledTimes(2)
     expect(onStarted).toHaveBeenLastCalledWith({ id: 10, status: 'running' })
   })

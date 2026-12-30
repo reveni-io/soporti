@@ -61,6 +61,9 @@ describe('FlowBlockNode', () => {
 
     rerender(<FlowBlockNode id="g" data={{ block, ports: [...ports, { id: 'spent', label: 'After 2' }] }} selected />)
 
+    expect(screen.getByTestId('source-pass')).toHaveAttribute('data-top', '25%')
+    expect(screen.getByTestId('source-spent')).toHaveTextContent('After 2')
+    expect(screen.getByTestId('source-spent')).toHaveAttribute('data-top', '75%')
     expect(updateNodeInternals).toHaveBeenCalledTimes(1)
     expect(updateNodeInternals).toHaveBeenCalledWith('g')
   })
@@ -96,6 +99,9 @@ describe('FlowBlockNode', () => {
       />
     )
 
+    expect(screen.queryByTestId('source-yes')).toBeNull()
+    expect(screen.getByTestId('source-warn')).toHaveTextContent('Warns')
+    expect(screen.getByTestId('source-warn')).toHaveAttribute('data-top', `${200 / 3}%`)
     expect(updateNodeInternals).toHaveBeenCalledTimes(1)
     expect(updateNodeInternals).toHaveBeenCalledWith('g')
   })

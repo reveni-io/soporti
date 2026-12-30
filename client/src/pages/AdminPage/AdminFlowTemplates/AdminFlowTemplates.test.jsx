@@ -59,9 +59,10 @@ describe('AdminFlowTemplates', () => {
     expect(await screen.findByRole('cell', { name: 'Sums up the day.' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What it does' })).toHaveValue('')
 
-    const [[, posted]] = callsTo('POST', '/api/admin/flow-templates')
+    const posts = callsTo('POST', '/api/admin/flow-templates')
 
-    expect(JSON.parse(posted.body)).toEqual({ flowId: 3, about: 'Sums up the day.' })
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(posts[0][1].body)).toEqual({ flowId: 3, about: 'Sums up the day.' })
   })
 
   it('stops sharing a flow once you confirm, and says why sharing failed', async () => {

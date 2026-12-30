@@ -39,7 +39,18 @@ function isNotStopped(id) {
 }
 
 export async function finishFlowRun(id, end) {
-  await getDb().update(flowRuns).set(endValues(end)).where(isNotStopped(id))
+  const rows = await getDb().update(flowRuns).set(endValues(end)).where(isNotStopped(id)).returning({ id: flowRuns.id })
+
+  return rows.length > 0
+}
+
+export async function isFlowRunLive(id) {
+  const rows = await getDb()
+    .select({ id: flowRuns.id })
+    .from(flowRuns)
+    .where(and(eq(flowRuns.id, id), inArray(flowRuns.status, LIVE_STATUSES)))
+
+  return rows.length > 0
 }
 
 function toLastRun({ steps, ...run }) {

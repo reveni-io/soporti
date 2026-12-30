@@ -10,6 +10,7 @@ describe('TestBar', () => {
     const onStart = vi.fn()
 
     render(<TestBar startType="zendesk_tickets" test={null} isBusy={false} error={null} onStart={onStart} />)
+
     const customer = screen.getByRole('textbox', { name: 'Customer' })
     await userEvent.clear(customer)
     await userEvent.type(customer, 'Marta')
@@ -35,6 +36,7 @@ describe('TestBar', () => {
     const onStart = vi.fn()
 
     render(<TestBar startType="schedule" test={null} isBusy={false} error="Failed." onStart={onStart} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
 
     expect(screen.queryByRole('textbox')).toBeNull()

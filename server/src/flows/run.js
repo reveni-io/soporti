@@ -18,6 +18,7 @@ import {
   claimAnsweredFlowRun,
   createFlowRun,
   finishFlowRun,
+  isFlowRunLive,
   listInterruptedFlowRuns,
   waitFlowRun,
 } from '../db/flow-runs.js'
@@ -30,6 +31,8 @@ import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 const ERROR_MAX_LENGTH = 500
 const RUN_BROKE =
   'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
+
+const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 
 const activeRuns = new Set()
 
@@ -90,11 +93,13 @@ async function forgetRunState(runId) {
 }
 
 async function endRun(flow, run, { status, steps, error }) {
-  await finishFlowRun(run.id, { status, steps, error })
+  const isEnded = await finishFlowRun(run.id, { status, steps, error })
   await closeFlowAsks(run.id)
   await forgetRunState(run.id)
 
-  if (status !== FLOW_RUN_DONE && !run.isTest) await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
+  if (isEnded && status !== FLOW_RUN_DONE && !run.isTest) {
+    await notifyFlowEnded(flow, { runId: run.id, status, reason: error })
+  }
 }
 
 async function forgetEndedRun(runId) {
@@ -106,8 +111,17 @@ export async function forgetFlowRuns(runIds) {
   await Promise.all(runIds.map(forgetEndedRun))
 }
 
+function whileLive(execute, runId) {
+  return async function executeWhileLive(block, outputs) {
+    if (!(await isFlowRunLive(runId))) return { values: {}, stop: RUN_GONE }
+
+    return execute(block, outputs)
+  }
+}
+
 async function runGraph(flow, run, { answers, start }) {
-  const execute = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
+  const executor = createExecutor({ userId: flow.userId, trigger: run.trigger, graph: flow.graph, isTest: run.isTest })
+  const execute = whileLive(executor, run.id)
   const checkpointer = await getFlowCheckpointer()
   const threadId = threadOf(run.id)
   const { steps, ending, asks } = await runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })

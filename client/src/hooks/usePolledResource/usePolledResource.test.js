@@ -4,6 +4,7 @@ import { listVideos } from '../../services/services.js'
 import { usePolledResource } from './usePolledResource.js'
 
 const INTERVAL_MS = 1000
+const VIDEOS_URL_RE = /\/api\/videos$/
 const RUNNING = { videos: [{ id: 'a', status: 'running' }] }
 const READY = { videos: [{ id: 'a', status: 'ready' }] }
 
@@ -185,6 +186,10 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(VIDEOS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(result.current.data).toEqual(both)
   })
 

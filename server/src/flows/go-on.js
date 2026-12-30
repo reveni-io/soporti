@@ -2,12 +2,15 @@ import { FLOW_AGAIN_PORT, FLOW_APPROVAL_BLOCK, FLOW_NOTES_KEY, FLOW_RUN_FAILED }
 import { findDraftingAgent, wholeReferenceOf } from './graph.js'
 
 function withNote(outputs, { step, block, graph }) {
+  const notes = outputs[FLOW_NOTES_KEY] ?? {}
   const note = step.port === FLOW_AGAIN_PORT ? step.values?.note : null
-  const agent = note ? findDraftingAgent(graph, block.id) : null
+  const agent = block.type === FLOW_APPROVAL_BLOCK ? findDraftingAgent(graph, block.id) : null
 
-  if (!agent) return outputs
+  if (!agent || (!note && !notes[agent.ref])) return outputs
 
-  return { ...outputs, [FLOW_NOTES_KEY]: { ...outputs[FLOW_NOTES_KEY], [agent.ref]: note } }
+  const { [agent.ref]: _answered, ...otherNotes } = notes
+
+  return { ...outputs, [FLOW_NOTES_KEY]: note ? { ...otherNotes, [agent.ref]: note } : otherNotes }
 }
 
 function applyStep(outputs, { step, graph }) {

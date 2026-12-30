@@ -6,11 +6,6 @@ import { fieldsOf } from '../../../block-fields.js'
 
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const FIELD = fieldsOf('agent').find(field => field.key === 'sources')
-const INTEGRATIONS = [
-  { id: 'shopify', name: 'Shopify', selectable: true },
-  { id: 'notion', name: 'Notion', selectable: true },
-  { id: 'web', name: 'Web', selectable: false },
-]
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -23,7 +18,12 @@ beforeEach(() => {
 describe('SourcesInput', () => {
   it('lets the agent read every source a person can pick until some are turned off', async () => {
     const onChange = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(respond({ integrations: INTEGRATIONS }))
+    const integrations = [
+      { id: 'shopify', name: 'Shopify', selectable: true },
+      { id: 'notion', name: 'Notion', selectable: true },
+      { id: 'web', name: 'Web', selectable: false },
+    ]
+    global.fetch = vi.fn().mockResolvedValue(respond({ integrations }))
 
     const { rerender } = render(<SourcesInput field={FIELD} token="tok" onChange={onChange} />)
 
@@ -41,7 +41,10 @@ describe('SourcesInput', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(INTEGRATIONS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(INTEGRATIONS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, ['integration:shopify'])
     expect(onChange).toHaveBeenNthCalledWith(2, [])

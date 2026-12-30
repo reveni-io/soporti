@@ -305,6 +305,25 @@ describe('runFlowGraph', () => {
     expect(result.ending).toMatchObject({ status: 'stopped', blockId: 'd' })
   })
 
+  it('takes the way out after the tries only once every line back from that way out has run out', async () => {
+    const lines = [...LINES, { from: 'd', port: 'no', to: 'c', max: 1 }, SPENT_LINE]
+
+    let checks = 0
+    const execute = vi.fn(async block => {
+      if (block.type !== 'condition') return { values: {}, port: 'out' }
+
+      checks += 1
+
+      return { values: {}, port: checks > 2 ? 'yes' : 'no' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(ranBlocks(result)).not.toContain('f')
+    expect(ranBlocks(result)).toContain('e')
+    expect(result.ending).toBeNull()
+  })
+
   it('waits for the answers to the blocks that ask and goes on with them, keeping what ran and how long it waited', async () => {
     const checkpointer = new MemorySaver()
     const graph = { blocks: BLOCKS, lines: LINES }

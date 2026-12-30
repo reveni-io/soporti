@@ -45,6 +45,12 @@ describe('formatValues', () => {
     expect(formatValues({ at, since: '' })).toBe(`at: ${formatWhen(at)}\nsince: `)
     expect(formatValues({ at })).not.toContain('T10:19')
   })
+
+  it('leaves a text that only starts with a time as it was written', () => {
+    const body = '2026-12-30T10:19:38Z ERROR payment failed'
+
+    expect(formatValues({ body })).toBe(`body: ${body}`)
+  })
 })
 
 describe('describeStep', () => {

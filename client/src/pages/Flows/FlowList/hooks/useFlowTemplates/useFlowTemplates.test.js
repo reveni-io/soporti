@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { useFlowTemplates } from './useFlowTemplates.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
+const TEMPLATES_URL_RE = /\/api\/flows\/templates$/
 const GRAPH = { blocks: [{ id: 'a', type: 'gmail_emails' }], lines: [] }
 
 describe('useFlowTemplates', () => {
@@ -22,7 +23,10 @@ describe('useFlowTemplates', () => {
     expect(result.current.templates).toHaveLength(FLOW_TEMPLATES.length + 1)
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/templates$/)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEMPLATES_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
 
     const [shared, ...builtIn] = result.current.templates
 

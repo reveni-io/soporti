@@ -15,12 +15,16 @@ export default function WaitingAsk({ ask, token, onLogout }) {
   const { answer, isSending, error } = useAnswerAsk({
     token,
     onLogout,
-    onAnswered: answered => setSaid(SAID[answered.answer.port]),
+    onAnswered: handleAnswered,
   })
   const isApproval = ask.kind === FLOW_ASK_APPROVAL
 
   function handleAnswer(port) {
     answer(ask.id, { port, text: ask.text, isEditable: ask.isEditable })
+  }
+
+  function handleAnswered(answered) {
+    setSaid(SAID[answered.answer.port])
   }
 
   return (

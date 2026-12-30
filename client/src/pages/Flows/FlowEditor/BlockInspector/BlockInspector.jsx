@@ -43,6 +43,14 @@ export default function BlockInspector({
   const fields = fieldsOf(block.type)
   const advanced = fields.filter(field => field.isAdvanced)
 
+  function handleTitleChange(event) {
+    onChange({ ...block, title: event.target.value })
+  }
+
+  function handleValuesChange(values) {
+    onChange({ ...block, values })
+  }
+
   function renderField(field) {
     return (
       <BlockField
@@ -53,7 +61,7 @@ export default function BlockInspector({
         about={about}
         token={token}
         onLogout={onLogout}
-        onChange={values => onChange({ ...block, values })}
+        onChange={handleValuesChange}
       />
     )
   }
@@ -69,7 +77,7 @@ export default function BlockInspector({
           aria-label="Block name"
           maxLength={TITLE_MAX_LENGTH}
           value={block.title}
-          onChange={event => onChange({ ...block, title: event.target.value })}
+          onChange={handleTitleChange}
         />
       </div>
       <p className="block-inspector__muted">{ABOUT[definition.kind]}</p>

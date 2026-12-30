@@ -44,6 +44,7 @@ vi.mock('./index.js', () => ({
 const {
   createFlowRun,
   finishFlowRun,
+  isFlowRunLive,
   listFlowRuns,
   listLastFlowRuns,
   waitFlowRun,
@@ -101,7 +102,10 @@ describe('createFlowRun', () => {
 
 describe('finishFlowRun', () => {
   it('stores how the run ended and when, unless someone stopped it meanwhile', async () => {
-    await finishFlowRun(11, { status: 'done', steps: [], error: null })
+    queue = [[{ id: 11 }], []]
+
+    expect(await finishFlowRun(11, { status: 'done', steps: [], error: null })).toBe(true)
+    expect(await finishFlowRun(11, { status: 'done', steps: [], error: null })).toBe(false)
 
     expect(calls[0].steps.set).toEqual({ status: 'done', steps: [], error: null, finishedAt: expect.any(Date) })
     expect(render(calls[0].steps.where)).toMatchObject({
@@ -190,6 +194,19 @@ describe('listLastFlowRuns', () => {
       { id: 11, flowId: 3, status: 'waiting', error: null, blockId: 'c', startedAt, askId: 8, askKind: 'approval' },
       { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
     ])
+  })
+})
+
+describe('isFlowRunLive', () => {
+  it('says whether the run is still running or waiting', async () => {
+    queue = [[{ id: 11 }], []]
+
+    expect(await isFlowRunLive(11)).toBe(true)
+    expect(await isFlowRunLive(11)).toBe(false)
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" in ($2, $3))',
+      params: [11, 'running', 'waiting'],
+    })
   })
 })
 

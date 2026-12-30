@@ -183,6 +183,7 @@ describe('FlowList', () => {
         </Routes>
       </MemoryRouter>
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
@@ -212,6 +213,7 @@ describe('FlowList', () => {
         </Routes>
       </MemoryRouter>
     )
+
     await userEvent.dblClick(screen.getByRole('button', { name: 'New flow' }))
 
     expect(screen.getByRole('button', { name: 'New flow' })).toBeDisabled()
@@ -241,6 +243,7 @@ describe('FlowList', () => {
         </Routes>
       </MemoryRouter>
     )
+
     const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
 
     expect(templates.getAllByRole('button')).toHaveLength(FLOW_TEMPLATES.length)

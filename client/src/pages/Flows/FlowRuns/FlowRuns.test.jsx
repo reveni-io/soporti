@@ -4,19 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowRuns from './FlowRuns.jsx'
 
-const diagram = vi.hoisted(() => ({ mounts: 0 }))
-
 vi.mock('@xyflow/react', async () => {
-  const { useEffect } = await import('react')
+  const { useState } = await import('react')
 
   return {
-    ReactFlow: ({ nodes, nodeTypes, onNodeClick }) => {
-      useEffect(() => {
-        diagram.mounts += 1
-      }, [])
+    ReactFlow: ({ nodes, nodeTypes, onNodeClick, fitView }) => {
+      const [fitted] = useState(() => (fitView ? nodes.map(node => node.id).join(', ') : 'nothing'))
 
       return (
         <div>
+          <p>Fits {fitted}</p>
           {nodes.map(node => {
             const NodeComponent = nodeTypes[node.type]
 
@@ -339,11 +336,14 @@ describe('FlowRuns', () => {
   })
 
   it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {
+    const before = { blocks: FLOW.graph.blocks.slice(0, 2), lines: [] }
     mockApi({
       'GET /api/flows/3': respond({ flow: FLOW }),
-      'GET /api/flows/3/runs': respond({ graph: FLOW.graph, runs: [BROKEN, DONE] }),
+      'GET /api/flows/3/runs': respond({
+        graph: FLOW.graph,
+        runs: [BROKEN, { ...DONE, graph: before, steps: DONE.steps.slice(0, 2) }],
+      }),
     })
-    diagram.mounts = 0
 
     render(
       <MemoryRouter>
@@ -352,11 +352,14 @@ describe('FlowRuns', () => {
     )
     const list = await screen.findByRole('navigation', { name: 'Runs' })
 
-    expect(diagram.mounts).toBe(1)
+    expect(within(screen.getByRole('region', { name: 'Flow' })).getByText('Fits a, b, c')).toBeInTheDocument()
 
     await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+    const diagram = screen.getByRole('region', { name: 'Flow' })
 
-    expect(diagram.mounts).toBe(2)
+    expect(within(diagram).getByText('Fits a, b')).toBeInTheDocument()
+    expect(within(diagram).getByText('Triage')).toBeInTheDocument()
+    expect(within(diagram).queryByText('Is it urgent?')).toBeNull()
   })
 
   it('opens the run the address names', async () => {

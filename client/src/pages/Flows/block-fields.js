@@ -1,8 +1,14 @@
 import {
+  FLOW_EACH_MESSAGE_MODE,
   FLOW_FIRST_DAY,
+  FLOW_GMAIL_DRAFT,
   FLOW_GMAIL_SEND,
   FLOW_INTEGRATION_PREFIX,
+  FLOW_SHORTCUT_BUG,
   FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_FEATURE,
+  FLOW_THREAD_MODE,
+  FLOW_TICKET_MODE,
   FLOW_TIME_DAY,
   FLOW_TIME_HOUR,
   FLOW_TIME_NONE,
@@ -26,15 +32,15 @@ export const WAIT_TIMES = [
   { value: FLOW_TIME_WEEK, name: '1 week' },
 ]
 const MODE_OPTIONS = [
-  { value: 'ticket', name: 'Once per ticket' },
-  { value: 'message', name: 'Each time the customer writes' },
+  { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
+  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
 ]
 const GMAIL_MODE_OPTIONS = [
-  { value: 'thread', name: 'Once per conversation' },
-  { value: 'message', name: 'Each new email' },
+  { value: FLOW_THREAD_MODE, name: 'Once per conversation' },
+  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each new email' },
 ]
 const GMAIL_ACTION_OPTIONS = [
-  { value: 'draft', name: 'Save a draft' },
+  { value: FLOW_GMAIL_DRAFT, name: 'Save a draft' },
   { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
 const OPERATOR_OPTIONS = [
@@ -43,8 +49,8 @@ const OPERATOR_OPTIONS = [
   { value: 'contains', name: 'contains' },
 ]
 const SHORTCUT_OPTIONS = [
-  { value: 'bug', name: 'New bug' },
-  { value: 'feature', name: 'New feature' },
+  { value: FLOW_SHORTCUT_BUG, name: 'New bug' },
+  { value: FLOW_SHORTCUT_FEATURE, name: 'New feature' },
   { value: FLOW_SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])

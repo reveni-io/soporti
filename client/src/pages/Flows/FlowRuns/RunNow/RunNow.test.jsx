@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import RunNow from './RunNow.jsx'
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+const SCHEDULED_RUNS_URL_RE = /\/api\/flows\/4\/runs$/
 const ZENDESK_FLOW = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
 const SCHEDULED_FLOW = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
 
@@ -58,6 +59,7 @@ describe('RunNow', () => {
     expect(onStarted).not.toHaveBeenCalled()
     expect(screen.queryByText('Unauthorized')).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/4\/runs$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(SCHEDULED_RUNS_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 })

@@ -22,19 +22,18 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
     setIsOpen(open => !open)
   }
 
+  if (isEmpty) {
+    return (
+      <div className="flow-switcher flow-switcher--empty" aria-hidden>
+        <SwitchButton isOpen={false} isDisabled onToggle={handleToggle} />
+      </div>
+    )
+  }
+
   return (
-    <div className={isEmpty ? 'flow-switcher flow-switcher--empty' : 'flow-switcher'} aria-hidden={isEmpty}>
-      <button
-        type="button"
-        className="btn btn--secondary btn--sm"
-        aria-label="Other flows"
-        aria-expanded={isOpen}
-        disabled={isEmpty}
-        onClick={handleToggle}
-      >
-        <Icon name="chevron-down" size={SWITCH_ICON_SIZE} />
-      </button>
-      {isOpen && !isEmpty && (
+    <div className="flow-switcher">
+      <SwitchButton isOpen={isOpen} isDisabled={false} onToggle={handleToggle} />
+      {isOpen && (
         <ul className="card card--floating flow-switcher__menu">
           {others.map(flow => (
             <li key={flow.id}>
@@ -51,5 +50,20 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
         </ul>
       )}
     </div>
+  )
+}
+
+function SwitchButton({ isOpen, isDisabled, onToggle }) {
+  return (
+    <button
+      type="button"
+      className="btn btn--secondary btn--sm"
+      aria-label="Other flows"
+      aria-expanded={isOpen}
+      disabled={isDisabled}
+      onClick={onToggle}
+    >
+      <Icon name="chevron-down" size={SWITCH_ICON_SIZE} />
+    </button>
   )
 }

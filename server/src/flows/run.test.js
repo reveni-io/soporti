@@ -4,6 +4,7 @@ vi.mock('../db/flow-runs.js', () => ({
   claimAnsweredFlowRun: vi.fn(),
   createFlowRun: vi.fn(),
   finishFlowRun: vi.fn(),
+  isFlowRunLive: vi.fn(),
   listInterruptedFlowRuns: vi.fn(),
   waitFlowRun: vi.fn(),
 }))
@@ -21,7 +22,7 @@ vi.mock('./engine.js', () => ({ runFlowGraph: vi.fn() }))
 vi.mock('./executors.js', () => ({ createExecutor: vi.fn() }))
 vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn() }))
 
-const { claimAnsweredFlowRun, createFlowRun, finishFlowRun, listInterruptedFlowRuns, waitFlowRun } =
+const { claimAnsweredFlowRun, createFlowRun, finishFlowRun, isFlowRunLive, listInterruptedFlowRuns, waitFlowRun } =
   await import('../db/flow-runs.js')
 const { closeFlowAsks, createFlowAsks, listUntoldFlowAsks, markFlowAnswersUsed, markFlowAskTold, readFlowAnswers } =
   await import('../db/flow-asks.js')
@@ -53,6 +54,8 @@ describe('flow runs', () => {
     claimAnsweredFlowRun.mockResolvedValue(null)
     listUntoldFlowAsks.mockResolvedValue([])
     waitFlowRun.mockResolvedValue(true)
+    finishFlowRun.mockResolvedValue(true)
+    isFlowRunLive.mockResolvedValue(true)
   })
 
   it('returns the running run, records how it ended and clears its saved state', async () => {
@@ -73,7 +76,7 @@ describe('flow runs', () => {
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: false })
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, {
-      execute: 'execute',
+      execute: expect.any(Function),
       checkpointer,
       threadId: 'flow-run-11',
       answers: undefined,
@@ -99,6 +102,39 @@ describe('flow runs', () => {
       { ...FLOW, userId: 7 },
       { runId: 11, status: 'stopped', reason: 'No tries.' }
     )
+  })
+
+  it('runs no more blocks once the run is stopped or its flow deleted, and tells nobody about a run that is gone', async () => {
+    const executor = vi.fn().mockResolvedValue({ values: {}, port: 'out' })
+    createExecutor.mockReturnValue(executor)
+    runFlowGraph.mockImplementation(async (_graph, { execute }) => {
+      const ran = await execute(APPROVAL, { ticket: TRIGGER })
+      isFlowRunLive.mockResolvedValue(false)
+      const stopped = await execute(WAIT, { ticket: TRIGGER })
+
+      return { steps: [ran, stopped], ending: { status: 'stopped', reason: stopped.stop }, asks: [] }
+    })
+    finishFlowRun.mockResolvedValue(false)
+
+    const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
+    await finished
+
+    const reason = 'The run was stopped, or its flow deleted, before this block.'
+    expect(executor).toHaveBeenCalledTimes(1)
+    expect(executor).toHaveBeenCalledWith(APPROVAL, { ticket: TRIGGER })
+    expect(isFlowRunLive).toHaveBeenCalledTimes(2)
+    expect(isFlowRunLive).toHaveBeenCalledWith(11)
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, {
+      status: 'stopped',
+      steps: [
+        { values: {}, port: 'out' },
+        { values: {}, stop: reason },
+      ],
+      error: reason,
+    })
+    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(notifyFlowEnded).not.toHaveBeenCalled()
   })
 
   it('records a failure in plain words when the flow cannot run, and logs the error and when its state cannot be cleared', async () => {

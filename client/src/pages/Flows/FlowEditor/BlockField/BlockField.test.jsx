@@ -172,7 +172,10 @@ describe('BlockField', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(TEAMS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEAMS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()

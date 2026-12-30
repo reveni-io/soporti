@@ -4,6 +4,7 @@ import { useFlowRuns } from './useFlowRuns.js'
 
 const POLL_MS = 3000
 const THREE_POLLS_MS = 3 * POLL_MS
+const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 
 function respond(body) {
   return { ok: true, status: 200, json: async () => body }
@@ -28,7 +29,10 @@ describe('useFlowRuns', () => {
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
 
     expect(result.current.runs).toEqual([{ id: 1, status: 'done' }])
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3\/runs$/)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(RUNS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
 
     await act(() => vi.advanceTimersByTimeAsync(THREE_POLLS_MS))
 
@@ -50,6 +54,9 @@ describe('useFlowRuns', () => {
 
     expect(result.current.runs).toEqual([{ id: 1, status: 'done' }])
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch.mock.calls[1][0]).toMatch(/\/api\/flows\/3\/runs$/)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(RUNS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 })

@@ -52,6 +52,7 @@ vi.mock('@xyflow/react', async importOriginal => ({
   },
 }))
 
+const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
@@ -93,7 +94,8 @@ describe('FlowWorkbench', () => {
     expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', '/flows')
     expect(screen.getByRole('status')).toHaveTextContent('Saving…')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
-    expect(JSON.parse(callsTo('PUT').at(-1)[1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: FLOW.graph })
+    expect(callsTo('PUT')).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: FLOW.graph })
   })
 
   it('turns the flow on, and says why it cannot be turned on', async () => {
@@ -273,8 +275,10 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tell the team' }))
     await userEvent.click(screen.getByRole('button', { name: 'Delete block' }))
 
-    await waitFor(() => expect(callsTo('PUT').length).toBeGreaterThan(0))
-    expect(JSON.parse(callsTo('PUT').at(-1)[1].body).graph).toEqual({
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
+    expect(callsTo('PUT')).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph).toEqual({
       blocks: [blocks[0], { ...blocks[1], values: { field: '@draft.reply' } }],
       lines: [lines[0]],
     })
@@ -296,7 +300,8 @@ describe('FlowWorkbench', () => {
 
     expect(await screen.findByText('The list')).toBeInTheDocument()
     expect(callsTo('DELETE')).toHaveLength(1)
-    expect(callsTo('DELETE')[0][0]).toMatch(/\/api\/flows\/3$/)
+    expect(callsTo('DELETE')[0][0]).toMatch(FLOW_URL_RE)
+    expect(callsTo('DELETE')[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
   it('says why the flow could not be deleted', async () => {

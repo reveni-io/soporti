@@ -29,7 +29,10 @@ describe('PickedInput', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'View' }), 'Escalations')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(VIEWS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '360001', title: 'Escalations' })
   })
@@ -42,7 +45,10 @@ describe('PickedInput', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(GUARDS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(GUARDS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: 'legal', title: 'Legal' })
   })
@@ -55,7 +61,10 @@ describe('PickedInput', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(BOTS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(BOTS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '4', title: 'Ops' })
   })

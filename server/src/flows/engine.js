@@ -46,11 +46,12 @@ function chooseNext(lines, { blockId, port, tries }) {
   const back = taken.filter(line => line.max)
   const open = back.filter(line => triesOf(tries, line) < line.max)
   const isSpent = open.length < back.length
-  const spentTargets = isSpent ? lines.filter(line => line.from === blockId && line.port === FLOW_SPENT_PORT) : []
+  const isUsedUp = isSpent && open.length === 0
+  const spentTargets = isUsedUp ? lines.filter(line => line.from === blockId && line.port === FLOW_SPENT_PORT) : []
   const nextTries = Object.fromEntries(open.map(line => [lineKey(line), triesOf(tries, line) + 1]))
   const forward = taken.filter(line => !line.max)
 
-  if (isSpent && open.length === 0 && spentTargets.length === 0 && forward.length === 0) {
+  if (isUsedUp && spentTargets.length === 0 && forward.length === 0) {
     return { targets: [], tries: nextTries, isStopped: true }
   }
 

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useFlowSave } from './useFlowSave.js'
 
 const SAVE_DELAY_MS = 700
+const FLOW_URL_RE = /\/api\/flows\/3$/
 const GRAPH = { blocks: [], lines: [] }
 const FIRST = { initialProps: { draft: { name: 'Triage', graph: GRAPH } } }
 
@@ -175,6 +176,7 @@ describe('useFlowSave', () => {
     await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows\/3$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 })

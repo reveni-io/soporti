@@ -59,7 +59,10 @@ describe('FlowSwitcher', () => {
     await settle()
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
     expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
   })

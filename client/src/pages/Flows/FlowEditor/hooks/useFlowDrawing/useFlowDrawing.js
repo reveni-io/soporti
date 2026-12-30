@@ -50,6 +50,10 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function setTries(blockId, max) {
+    const changes = edges.some(edge => edge.source === blockId && edge.data.line.max && edge.data.line.max !== max)
+
+    if (!changes) return
+
     history.remember()
     setEdges(current => withTries(current, blockId, max))
   }

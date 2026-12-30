@@ -58,6 +58,30 @@ describe('useFlowDrawing', () => {
     expect(result.current.canUndo).toBe(false)
   })
 
+  it('leaves nothing to undo when the tries picked are the ones the line back already has', () => {
+    const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'no', to: 'b', max: 2 },
+    ]
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [START, SLACK, check], lines }))
+
+    act(() => result.current.setTries('c', 2))
+
+    expect(result.current.canUndo).toBe(false)
+
+    act(() => result.current.setTries('c', 3))
+
+    expect(result.current.graph.lines[2]).toEqual({ ...lines[2], max: 3 })
+    expect(result.current.canUndo).toBe(true)
+
+    act(() => result.current.undo())
+
+    expect(result.current.graph.lines).toEqual(lines)
+    expect(result.current.canUndo).toBe(false)
+  })
+
   it('drops a line back when the line it closed a loop with is deleted', () => {
     const check = { id: 'c', type: 'condition', title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
     const lines = [

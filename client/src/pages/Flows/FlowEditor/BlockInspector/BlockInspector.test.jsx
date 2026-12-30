@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockInspector from './BlockInspector.jsx'
 
+const INTEGRATIONS_URL_RE = /\/api\/integrations$/
+const ANSWER_URL_RE = /\/api\/flow-asks\/21\/answer$/
 const TRIAGE = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
 const HOLDS = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
 const NOTE = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
@@ -40,7 +42,7 @@ describe('BlockInspector', () => {
     const check = { id: 'f', type: 'agent', title: 'Check it', ref: 'check', values: { prompt: '@draft.reply Right?' } }
     const graph = { blocks: [TRIAGE, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
 
-    render(<BlockInspector block={check} graph={graph} onChange={vi.fn()} />)
+    render(<BlockInspector block={check} graph={graph} token="tok" onChange={vi.fn()} />)
     const advanced = screen.getByText('Advanced options').closest('details')
     await userEvent.click(screen.getByText('Advanced options'))
 
@@ -52,7 +54,10 @@ describe('BlockInspector', () => {
       '@draft.reply is what “Write the reply” gives back as reply.'
     )
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/integrations$/)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(INTEGRATIONS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 
   it('says where each way out goes and removes a line', async () => {
@@ -122,14 +127,15 @@ describe('BlockInspector', () => {
     const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
-    render(<BlockInspector block={NOTE} graph={GRAPH} test={{ ask, note: null, onAnswered, onStop }} />)
+    render(<BlockInspector block={NOTE} graph={GRAPH} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
     await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flow-asks\/21\/answer$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)

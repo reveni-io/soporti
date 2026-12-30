@@ -1,8 +1,11 @@
 import {
   FLOW_GMAIL_SEND,
   FLOW_NO_PORT,
+  FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_SPENT_PORT,
+  FLOW_THREAD_MODE,
+  FLOW_TICKET_MODE,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
   SCHEDULE_WEEKDAYS,
@@ -32,7 +35,7 @@ function newTickets() {
     title: 'New tickets',
     ref: 'ticket',
     column: 0,
-    values: { mode: 'ticket' },
+    values: { mode: FLOW_TICKET_MODE },
   })
 }
 
@@ -42,11 +45,11 @@ function line(from, port, to, max = null) {
 
 function forkAndJoin() {
   return [
-    line('b1', 'out', 'b2'),
-    line('b1', 'out', 'b3'),
-    line('b2', 'out', 'b4'),
-    line('b3', 'out', 'b4'),
-    line('b4', 'out', 'b5'),
+    line('b1', FLOW_OUT_PORT, 'b2'),
+    line('b1', FLOW_OUT_PORT, 'b3'),
+    line('b2', FLOW_OUT_PORT, 'b4'),
+    line('b3', FLOW_OUT_PORT, 'b4'),
+    line('b4', FLOW_OUT_PORT, 'b5'),
   ]
 }
 
@@ -90,8 +93,8 @@ function triageAndTell() {
       }),
     ],
     lines: [
-      line('b1', 'out', 'b2'),
-      line('b2', 'out', 'b3'),
+      line('b1', FLOW_OUT_PORT, 'b2'),
+      line('b2', FLOW_OUT_PORT, 'b3'),
       line('b3', FLOW_YES_PORT, 'b4'),
       line('b3', FLOW_NO_PORT, 'b5'),
     ],
@@ -149,9 +152,9 @@ function writeThenAttack() {
       }),
     ],
     lines: [
-      line('b1', 'out', 'b2'),
-      line('b2', 'out', 'b3'),
-      line('b3', 'out', 'b4'),
+      line('b1', FLOW_OUT_PORT, 'b2'),
+      line('b2', FLOW_OUT_PORT, 'b3'),
+      line('b3', FLOW_OUT_PORT, 'b4'),
       line('b4', FLOW_YES_PORT, 'b5'),
       line('b4', FLOW_NO_PORT, 'b2', 2),
       line('b4', FLOW_SPENT_PORT, 'b6'),
@@ -302,11 +305,11 @@ function lookItUp() {
       }),
     ],
     lines: [
-      line('b1', 'out', 'b2'),
-      line('b2', 'out', 'b3'),
+      line('b1', FLOW_OUT_PORT, 'b2'),
+      line('b2', FLOW_OUT_PORT, 'b3'),
       line('b3', FLOW_YES_PORT, 'b4'),
       line('b3', FLOW_NO_PORT, 'b5'),
-      line('b5', 'out', 'b6'),
+      line('b5', FLOW_OUT_PORT, 'b6'),
     ],
   }
 }
@@ -319,7 +322,7 @@ function legalReply() {
         title: 'New legal emails',
         ref: 'email',
         column: 0,
-        values: { query: 'label:legal', mode: 'thread' },
+        values: { query: 'label:legal', mode: FLOW_THREAD_MODE },
       }),
       place('agent', {
         id: 'b2',
@@ -351,8 +354,8 @@ function legalReply() {
       }),
     ],
     lines: [
-      line('b1', 'out', 'b2'),
-      line('b2', 'out', 'b3'),
+      line('b1', FLOW_OUT_PORT, 'b2'),
+      line('b2', FLOW_OUT_PORT, 'b3'),
       line('b3', FLOW_PASS_PORT, 'b4'),
       line('b3', FLOW_WARN_PORT, 'b2', 2),
       line('b4', FLOW_YES_PORT, 'b5'),

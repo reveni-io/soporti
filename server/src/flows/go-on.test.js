@@ -66,6 +66,48 @@ describe('findGoOnStart', () => {
     })
   })
 
+  it('keeps the note for every try of the agent until the person answers its new draft', () => {
+    const guard = { id: 'g', type: 'guard', ref: 'check', values: { text: '@draft.reply' } }
+    const graph = {
+      blocks: [...GRAPH.blocks, guard],
+      lines: [
+        GRAPH.lines[0],
+        { from: 'b', port: 'out', to: 'g', max: null },
+        { from: 'g', port: 'pass', to: 'q', max: null },
+        { from: 'g', port: 'warn', to: 'b', max: 2 },
+        GRAPH.lines[2],
+      ],
+    }
+    const steps = [
+      STEPS[0],
+      STEPS[1],
+      { blockId: 'q', port: 'again', values: { text: 'Hi', note: 'Say sorry first.' } },
+      { blockId: 'b', port: 'out', values: { reply: 'Sorry, hi', tone: 'warm' } },
+      { blockId: 'g', port: 'warn', values: { warnings: 'Too short.' } },
+      { blockId: 'b', error: 'Model is down' },
+    ]
+
+    expect(findGoOnStart(graph, { status: 'failed', steps }).outputs._notes).toEqual({ draft: 'Say sorry first.' })
+  })
+
+  it('drops the note once the person answered the draft written with it', () => {
+    const steps = [
+      STEPS[0],
+      STEPS[1],
+      { blockId: 'q', port: 'again', values: { text: 'Hi', note: 'Say sorry first.' } },
+      { blockId: 'b', port: 'out', values: { reply: 'Sorry, hi', tone: 'warm' } },
+      { blockId: 'q', port: 'yes', values: { text: 'Sorry, hi' } },
+      STEPS[3],
+    ]
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps }).outputs).toEqual({
+      ticket: { id: '7' },
+      draft: { reply: 'Sorry, hi', tone: 'warm' },
+      yes: { text: 'Sorry, hi' },
+      _notes: {},
+    })
+  })
+
   it('skips steps of blocks that are gone and approvals whose field was never given', () => {
     const steps = [{ blockId: 'gone', values: {} }, { blockId: 'q', port: 'no', values: { text: 'No' } }, STEPS[3]]
 

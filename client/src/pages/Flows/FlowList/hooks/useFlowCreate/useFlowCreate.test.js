@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useFlowCreate } from './useFlowCreate.js'
 
+const FLOWS_URL_RE = /\/api\/flows$/
 const ROUTER = { wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: ['/flows'] }, children) }
 const DRAFT = { name: 'New flow', graph: { blocks: [], lines: [] } }
 
@@ -23,7 +24,8 @@ describe('useFlowCreate', () => {
     await act(() => result.current.creator.create(DRAFT))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toMatch(/\/api\/flows$/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(DRAFT)
     expect(result.current.path).toBe('/flows/9')
     expect(result.current.creator.error).toBeNull()

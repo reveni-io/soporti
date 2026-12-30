@@ -16,6 +16,7 @@ export function useOutputName({ name, isTaken, onRename }) {
     const next = value.toLowerCase().replace(OUTPUT_NAME_RE, '_')
 
     setText(next)
+
     if (!VALID_OUTPUT_NAME_RE.test(next) || isTaken(next)) return
 
     setSaved(next)
