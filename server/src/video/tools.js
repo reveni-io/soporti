@@ -78,6 +78,7 @@ function describeEmbeddedAsset(path, asset) {
 
 function countAssets(assets) {
   const counts = new Map()
+
   for (const asset of assets) counts.set(asset, (counts.get(asset) ?? 0) + 1)
 
   return counts

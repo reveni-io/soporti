@@ -296,6 +296,7 @@ describe('images and fonts written as base64', () => {
 
   it('edits another part of a file that already embedded an image', async () => {
     const legacyImage = `data:image/png;base64,${PNG_BASE64.repeat(1000)}`
+
     files.readProjectFile.mockResolvedValue(`const LOGO = '${legacyImage}'\nconst COLOR = 'green'`)
 
     const result = await invokeJson('edit_project_file', {
@@ -305,6 +306,7 @@ describe('images and fonts written as base64', () => {
     })
 
     const saved = `const LOGO = '${legacyImage}'\nconst COLOR = 'orange'`
+
     expect(result).toEqual({ path: 'data.js', bytes: saved.length })
     expect(files.saveProjectFile).toHaveBeenCalledTimes(1)
     expect(files.saveProjectFile).toHaveBeenCalledWith(41, 'data.js', saved)
@@ -312,6 +314,7 @@ describe('images and fonts written as base64', () => {
 
   it('refuses an edit that adds a second copy of an image the file already embedded', async () => {
     const legacyImage = `data:image/png;base64,${PNG_BASE64}`
+
     files.readProjectFile.mockResolvedValue(`const LOGO = '${legacyImage}'\nconst COPY = null`)
 
     const result = await invokeJson('edit_project_file', {
