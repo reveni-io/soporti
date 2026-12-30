@@ -264,6 +264,7 @@ describe('images and fonts written as base64', () => {
     expect(result.error).toContain('copy the file from a repository with copy_repo_asset')
     expect(result.error).toContain('add an image attached to the brief with use_attachment_image')
     expect(result.error).toContain('write its name as text instead: never draw a logo')
+    expect(result.error).toContain('When a font is in neither, use the closest system font stack.')
     expect(files.saveProjectFile).not.toHaveBeenCalled()
     expect(ctx.state.lastCheck).toEqual({ ok: true })
   })
