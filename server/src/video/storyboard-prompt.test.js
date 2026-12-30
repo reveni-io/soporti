@@ -55,7 +55,7 @@ describe('buildStoryboardPrompt', () => {
   })
 
   it('includes the current storyboard and the conversation, and asks to revise on a new message', () => {
-    const storyboard = { title: 'Informes', scenes: [] }
+    const storyboard = { title: 'Reports', scenes: [] }
     const messages = [
       { role: 'assistant', content: 'Aquí está.' },
       { role: 'user', content: 'Más corto el inicio' },
@@ -63,7 +63,7 @@ describe('buildStoryboardPrompt', () => {
 
     const prompt = buildStoryboardPrompt(video({ storyboard, messages }), new Set())
 
-    expect(prompt).toContain('"title": "Informes"')
+    expect(prompt).toContain('"title": "Reports"')
     expect(prompt).toContain('**You:** Aquí está.\n\n**User:** Más corto el inicio')
     expect(prompt).toContain("Revise the current storyboard to answer the user's last message.")
   })
@@ -79,7 +79,7 @@ describe('buildStoryboardPrompt', () => {
 
   it('asks to draft again when the last message is the assistant reply', () => {
     const prompt = buildStoryboardPrompt(
-      video({ storyboard: { title: 'Informes' }, messages: [{ role: 'assistant', content: 'Listo.' }] }),
+      video({ storyboard: { title: 'Reports' }, messages: [{ role: 'assistant', content: 'Listo.' }] }),
       new Set()
     )
 

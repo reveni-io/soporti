@@ -1,12 +1,7 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
-import {
-  AUDIENCE_LABELS,
-  FORMAT_DESCRIPTIONS,
-  LANGUAGE_NAMES,
-  renderDocuments,
-  renderImages,
-} from './storyboard-prompt.js'
+import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
+import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
 
@@ -170,7 +165,7 @@ function renderCompositionBrief(brief) {
 - Idea: ${brief.idea}
 - Repositories: ${brief.repos.join(', ')}
 - Folder: ${brief.path ?? 'none, the whole repositories'}
-- Audience: ${AUDIENCE_LABELS[brief.audience]}
+- Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
 - Language of every text in the video: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${describeFormat(brief.format, brief.durationSeconds)}
 - Duration: ${brief.durationSeconds} seconds: \`R.video({ duration: ${brief.durationSeconds} })\`.

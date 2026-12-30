@@ -1,4 +1,4 @@
-import { VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER } from '../constants.js'
+import { VIDEO_AUDIENCE_LABELS, VIDEO_ROLE_ASSISTANT, VIDEO_ROLE_USER } from '../constants.js'
 
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
@@ -39,13 +39,6 @@ const PACE_GUIDES = {
 
 export const LANGUAGE_NAMES = { en: 'English', es: 'Spanish' }
 
-export const AUDIENCE_LABELS = {
-  customers: 'people who use the product',
-  internal: 'the company itself',
-  sales: 'the sales team and their prospects',
-  developers: 'developers',
-}
-
 export const FORMAT_DESCRIPTIONS = {
   '16:9': '16:9 (1920×1080, landscape)',
   '1:1': '1:1 (1080×1080, square)',
@@ -60,7 +53,7 @@ function renderBrief(brief) {
 - Idea: ${brief.idea}
 - Repositories: ${brief.repos.join(', ')}
 - Folder: ${brief.path ?? 'none, the whole repositories'}
-- Audience: ${AUDIENCE_LABELS[brief.audience]}
+- Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
 - Language: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${FORMAT_DESCRIPTIONS[brief.format]}
 - Duration: ${brief.durationSeconds} seconds

@@ -59,7 +59,7 @@ const BRIEF = {
     { name: 'shot.png', imageId: 'img-1' },
   ],
 }
-const STORYBOARD = { title: 'Informes', scenes: [{ start: 0, end: 30, title: 'All' }] }
+const STORYBOARD = { title: 'Reports', scenes: [{ start: 0, end: 30, title: 'All' }] }
 
 function prompt({ version = {}, brief = {}, previousSummary = null, hasFiles = false } = {}) {
   return buildCompositionPrompt({
@@ -128,7 +128,7 @@ describe('buildCompositionPrompt', () => {
     expect(text).toContain('0.5 s plus 0.4 s per word (a 6-word caption needs 2.9 s)')
     expect(text).toContain('### spec.pdf\n\nReports are shared at once.')
     expect(text).toContain('- shot.png (attached below)')
-    expect(text).toContain('"title": "Informes"')
+    expect(text).toContain('"title": "Reports"')
     expect(text).toContain('Compose the video from scratch with the approved storyboard. The project is empty.')
     expect(text).not.toContain('## Change request')
   })

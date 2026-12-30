@@ -223,6 +223,12 @@ export const VIDEO_RESULT_CONFLICT = 'conflict'
 export const VIDEO_RESULT_IDLE = 'idle'
 export const VIDEO_RESULT_CANCELLED = 'cancelled'
 export const VIDEO_RESULT_CANCELLING = 'cancelling'
+export const VIDEO_AUDIENCE_LABELS = {
+  customers: 'people who use the product',
+  internal: 'the company itself',
+  sales: 'the sales team and their prospects',
+  developers: 'developers',
+}
 
 export const ANALYTICS_STATUS_GENERATING = 'generating'
 export const ANALYTICS_STATUS_READY = 'ready'

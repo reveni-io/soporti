@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import * as compositionPrompt from './prompt.js'
 import * as storyboardPrompt from './storyboard-prompt.js'
 import { buildVideoTools } from './tools.js'
+import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 const SECTOR_TERM_RE =
   /\b(merchants?|shoppers?|retail(ers?)?|e-?commerce|refund(s|ed|ing)?|the returns|storefronts?|parcels?|reveni|shopify|sendcloud)\b/gi
@@ -25,6 +26,8 @@ const MESSAGES = [
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
 const PACES = ['relaxed', 'normal', 'fast']
+const STORYBOARD_PROMPTS_PER_BRIEF = 4
+const COMPOSITION_PROMPTS_PER_BRIEF = 6
 const COMPOSITION_VERSIONS = [
   { basedOn: null, request: null, resume: false },
   { basedOn: 1, request: 'Make the intro faster.', resume: false },
@@ -45,7 +48,7 @@ function exportedTexts(module, prefix) {
 }
 
 function briefs() {
-  return Object.keys(storyboardPrompt.AUDIENCE_LABELS).flatMap(audience => {
+  return Object.keys(VIDEO_AUDIENCE_LABELS).flatMap(audience => {
     return Object.keys(storyboardPrompt.FORMAT_DESCRIPTIONS).flatMap(format => {
       return PACES.map(pace => ({ ...BRIEF, audience, format, pace }))
     })
@@ -118,7 +121,9 @@ describe('video prompts and tools', () => {
   })
 
   it('name no company or sector in any prompt built from a brief', () => {
-    expect(builtPromptTexts()).toHaveLength(360)
+    expect(builtPromptTexts()).toHaveLength(
+      briefs().length * (STORYBOARD_PROMPTS_PER_BRIEF + COMPOSITION_PROMPTS_PER_BRIEF)
+    )
     expect(findOffenders(builtPromptTexts())).toEqual([])
   })
 
