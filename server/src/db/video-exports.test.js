@@ -43,6 +43,7 @@ function makeChain(op, target) {
       return promise.then(resolve, reject)
     },
   }
+
   return chain
 }
 
@@ -75,10 +76,16 @@ beforeEach(() => {
 })
 
 describe('requestExport', () => {
-  it('queues the export of a ready version without an MP4, or after a failed or cancelled one', async () => {
-    queue = [[{ id: 41 }]]
+  it.each([
+    ['no export yet', null],
+    ['a failed export', 'failed'],
+    ['a cancelled export', 'cancelled'],
+  ])('queues the export of a ready version without an MP4 after %s', async (_label, exportStatus) => {
+    queue = [[{ id: 41, status: 'ready', hasVideo: false, exportStatus }], []]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
+    expect(calls[0].steps.for).toBe('update')
+    expect(updates()).toHaveLength(1)
 
     const [update] = updates()
 
@@ -91,20 +98,27 @@ describe('requestExport', () => {
     })
     expect(update.steps.set.exportQueuedAt).toBeInstanceOf(Date)
     expect(update.steps.set).not.toHaveProperty('status')
+    expect(boundValues(update)).toEqual([41])
   })
 
-  it('creates no second job for a version already exporting or exported', async () => {
-    queue = [[], [{ id: 41, status: 'ready' }]]
+  it.each([
+    ['queued', { hasVideo: false, exportStatus: 'queued' }],
+    ['exporting', { hasVideo: false, exportStatus: 'running' }],
+    ['exported', { hasVideo: true, exportStatus: null }],
+    ['exported, after a failed export', { hasVideo: true, exportStatus: 'failed' }],
+  ])('creates no second job for a version already %s', async (_label, state) => {
+    queue = [[{ id: 41, status: 'ready', ...state }]]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
-    expect(updates()).toHaveLength(1)
+    expect(updates()).toHaveLength(0)
   })
 
   it('refuses a version that is not ready and reports a missing one', async () => {
-    queue = [[], [{ id: 41, status: 'running' }], [], []]
+    queue = [[{ id: 41, status: 'running', hasVideo: false, exportStatus: null }], []]
 
     expect(await db.requestExport(TARGET)).toBe('conflict')
     expect(await db.requestExport({ ...TARGET, version: 9 })).toBe('not_found')
+    expect(updates()).toHaveLength(0)
   })
 })
 
@@ -113,6 +127,7 @@ describe('cancelExport', () => {
     queue = [[{ id: 41 }]]
 
     expect(await db.cancelExport(TARGET)).toEqual({ status: 'cancelled', versionId: 41 })
+    expect(updates()).toHaveLength(1)
     expect(updates()[0].steps.set).toEqual({ exportStatus: 'cancelled', exportProgress: null, exportEtaSeconds: null })
   })
 
@@ -120,6 +135,7 @@ describe('cancelExport', () => {
     queue = [[], [{ id: 41 }]]
 
     expect(await db.cancelExport(TARGET)).toEqual({ status: 'cancelling', versionId: 41 })
+    expect(updates()).toHaveLength(2)
     expect(updates()[1].steps.set).toEqual({ exportCancelRequested: true })
   })
 
@@ -145,6 +161,7 @@ describe('claimNextExport', () => {
 
     expect(await db.claimNextExport()).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
     expect(calls[0].steps.for).toBe('update')
+    expect(updates()).toHaveLength(1)
     expect(updates()[0].steps.set).toMatchObject({
       exportStatus: 'running',
       exportProgress: 0,
@@ -177,6 +194,7 @@ describe('completeExport', () => {
     queue = [[{ id: 41 }], [{ id: 41 }, { id: 30 }, { id: 20 }, { id: 10 }], []]
 
     expect(await db.completeExport(JOB, { mp4, sizeBytes: 3, durationMs: 7000 })).toBe(true)
+    expect(updates()).toHaveLength(2)
 
     const [stored, dropped] = updates()
 
@@ -226,7 +244,9 @@ describe('markExportCancelled', () => {
 
     expect(await db.markExportCancelled(41)).toBe(true)
     expect(await db.markExportCancelled(41)).toBe(false)
+    expect(updates()).toHaveLength(2)
     expect(updates()[0].steps.set).toMatchObject({ exportStatus: 'cancelled' })
+    expect(updates()[1].steps.set).toEqual(updates()[0].steps.set)
   })
 })
 
@@ -235,6 +255,7 @@ describe('requeueInterruptedExports', () => {
     queue = [[], [{ id: 1 }, { id: 2 }]]
 
     expect(await db.requeueInterruptedExports()).toBe(2)
+    expect(updates()).toHaveLength(2)
 
     const [cancelled, requeued] = updates()
 

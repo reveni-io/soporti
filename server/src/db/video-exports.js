@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoVersions, videos } from './schema.js'
 import { ownedVersion } from './video-versions.js'
@@ -23,13 +23,17 @@ const CLEARED_PROGRESS = { exportProgress: null, exportEtaSeconds: null }
 
 const jobColumns = { id: videoVersions.id, videoId: videoVersions.videoId, version: videoVersions.version }
 const jobVideoColumns = { id: videos.id, userId: videos.userId, title: videos.title }
+const exportStateColumns = {
+  id: videoVersions.id,
+  status: videoVersions.status,
+  hasVideo: sql`${videoVersions.mp4} is not null`.mapWith(Boolean),
+  exportStatus: videoVersions.exportStatus,
+}
 
-function canStartExport() {
-  return and(
-    eq(videoVersions.status, VIDEO_STATUS_READY),
-    isNull(videoVersions.mp4),
-    or(isNull(videoVersions.exportStatus), inArray(videoVersions.exportStatus, RESTARTABLE_STATUSES))
-  )
+function canStartExport(version) {
+  if (version.hasVideo) return false
+
+  return version.exportStatus === null || RESTARTABLE_STATUSES.includes(version.exportStatus)
 }
 
 function runningExport(id) {
@@ -47,28 +51,30 @@ async function findOwnedVersion(db, owned) {
 }
 
 export async function requestExport(target) {
-  const db = getDb()
-  const owned = ownedVersion(db, target)
+  return getDb().transaction(async tx => {
+    const [version] = await tx
+      .select(exportStateColumns)
+      .from(videoVersions)
+      .where(ownedVersion(tx, target))
+      .for('update')
 
-  const [queued] = await db
-    .update(videoVersions)
-    .set({
-      exportStatus: VIDEO_STATUS_QUEUED,
-      ...CLEARED_PROGRESS,
-      exportError: null,
-      exportCancelRequested: false,
-      exportQueuedAt: new Date(),
-    })
-    .where(and(owned, canStartExport()))
-    .returning({ id: videoVersions.id })
+    if (!version) return VIDEO_RESULT_NOT_FOUND
+    if (version.status !== VIDEO_STATUS_READY) return VIDEO_RESULT_CONFLICT
+    if (!canStartExport(version)) return VIDEO_RESULT_OK
 
-  if (queued) return VIDEO_RESULT_OK
+    await tx
+      .update(videoVersions)
+      .set({
+        exportStatus: VIDEO_STATUS_QUEUED,
+        ...CLEARED_PROGRESS,
+        exportError: null,
+        exportCancelRequested: false,
+        exportQueuedAt: new Date(),
+      })
+      .where(eq(videoVersions.id, version.id))
 
-  const existing = await findOwnedVersion(db, owned)
-
-  if (!existing) return VIDEO_RESULT_NOT_FOUND
-
-  return existing.status === VIDEO_STATUS_READY ? VIDEO_RESULT_OK : VIDEO_RESULT_CONFLICT
+    return VIDEO_RESULT_OK
+  })
 }
 
 export async function cancelExport(target) {
