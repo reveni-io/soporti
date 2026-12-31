@@ -16,8 +16,12 @@ const { describeUnreadBranch, filterExistingFilesIn, readBinaryFileIn, withBrief
   await import('./workspace.js')
 const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
-const BRIEF = { repos: ['acme/shop', 'acme/ui'], source: { kind: 'pull-request', repo: 'acme/shop', number: 482 } }
-const WORKTREE = '/tmp/soporti-repos/acme--shop--pr-482-abc123'
+const PULL_REQUEST_NUMBER = 482
+const BRIEF = {
+  repos: ['acme/shop', 'acme/ui'],
+  source: { kind: 'pull-request', repo: 'acme/shop', number: PULL_REQUEST_NUMBER },
+}
+const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -47,7 +51,7 @@ describe('withBriefWorkspace', () => {
 
     expect(paths).toEqual([WORKTREE, null])
     expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
-    expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', 482)
+    expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', PULL_REQUEST_NUMBER)
     expect(release).toHaveBeenCalledTimes(1)
   })
 
@@ -74,11 +78,11 @@ describe('withBriefWorkspace', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to check out the branch of a pull request:',
-      'acme/shop#482',
+      `acme/shop#${PULL_REQUEST_NUMBER}`,
       'Worktree failed'
     )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
-      'Soporti could not read the branch of pull request #482, so it read acme/shop as it is on its default branch.'
+      `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read acme/shop as it is on its default branch.`
     )
   })
 })
