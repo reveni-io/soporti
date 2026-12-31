@@ -136,15 +136,15 @@ async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal 
   }
 }
 
-async function resolveSource(link, repos) {
+async function resolveSource(link, repos, { signal, cancelSignal }) {
   if (!link) return null
 
   const names = repos.map(repo => repo.fullName)
 
   try {
-    return await resolvePullRequest(link, names)
+    return await resolvePullRequest(link, names, { signal })
   } catch (err) {
-    console.error('[videos] Failed to open the link of an idea:', err.message)
+    if (!cancelSignal.aborted) console.error('[videos] Failed to open the link of an idea:', err.message)
 
     return { error: SOURCE_LOOKUP_ERROR }
   }
@@ -192,7 +192,7 @@ export async function suggestBrief(idea, { userId, signal }) {
 
   const [suggestion, source] = await Promise.all([
     deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
-    resolveSource(link, repos),
+    resolveSource(link, repos, { signal: limited, cancelSignal: signal }),
   ])
 
   return toAnswer(suggestion, source)

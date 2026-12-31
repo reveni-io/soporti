@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IdeaPanel from './IdeaPanel.jsx'
+import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 
+const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -33,15 +35,9 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea="https://example.com/acme/shop/pull/482"
-        source={{
-          kind: 'pull-request',
-          repo: 'acme/shop',
-          number: 482,
-          title: 'Add recurring orders',
-          branch: 'feat/recurring-orders',
-        }}
+        source={pullRequestSourceFixture}
         error={null}
-        submitting={false}
+        isCreating={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -67,7 +63,7 @@ describe('IdeaPanel', () => {
         idea=""
         source={null}
         error={null}
-        submitting={false}
+        isCreating={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -77,7 +73,7 @@ describe('IdeaPanel', () => {
 
     const box = screen.getByRole('textbox', { name: 'What do you want to show?' })
 
-    expect(box.placeholder).toMatch(/^e\.g\. How a customer/)
+    expect(box.placeholder).toMatch(SENTENCE_PLACEHOLDER_RE)
 
     await user.click(screen.getByRole('button', { name: 'A pull request' }))
 

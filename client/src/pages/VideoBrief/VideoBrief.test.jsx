@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
+import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
 
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
@@ -436,13 +437,7 @@ describe('VideoBrief', () => {
     mockApi({
       'POST /api/videos/brief-suggestion': respond({
         suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
-        source: {
-          kind: 'pull-request',
-          repo: 'acme/shop',
-          number: 482,
-          title: 'Add recurring orders',
-          branch: 'feat/recurring-orders',
-        },
+        source: pullRequestSourceFixture,
         sourceError: null,
       }),
     })

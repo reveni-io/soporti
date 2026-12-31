@@ -51,6 +51,16 @@ const NOTHING_SAID = {
   durationSeconds: 0,
 }
 
+function stallUntilAborted(signal, controller) {
+  const stalled = new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+
+  controller.abort()
+
+  return stalled
+}
+
 function answer(output) {
   runStreamed.mockResolvedValue({ finalOutput: { ...NOTHING_SAID, ...output } })
 }
@@ -233,7 +243,7 @@ describe('suggestBrief', () => {
       const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
 
       expect(getPullRequest).toHaveBeenCalledTimes(1)
-      expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+      expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal: expect.any(AbortSignal) })
       expect(answered).toEqual({
         suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
         source: {
@@ -255,6 +265,36 @@ describe('suggestBrief', () => {
       expect(runStreamed).not.toHaveBeenCalled()
       expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
+    })
+
+    it('stops a lookup that outlasts the time limit and asks to try again', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const timeLimit = new AbortController()
+
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeLimit.signal)
+      getPullRequest.mockImplementation((repo, number, { signal }) => stallUntilAborted(signal, timeLimit))
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(getPullRequest).toHaveBeenCalledTimes(1)
+      expect(getPullRequest.mock.calls[0][2].signal.aborted).toBe(true)
+      expect(answered.source).toBeNull()
+      expect(answered.sourceError).toBe('Soporti could not open that link right now. Try again in a moment.')
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
+    })
+
+    it('stops the lookup without logging it when the person leaves the page', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const request = new AbortController()
+
+      getPullRequest.mockImplementation((repo, number, { signal }) => stallUntilAborted(signal, request))
+
+      await suggestBrief(LINK, { userId: 7, signal: request.signal })
+
+      expect(getPullRequest).toHaveBeenCalledTimes(1)
+      expect(getPullRequest.mock.calls[0][2].signal.aborted).toBe(true)
+      expect(consoleError).not.toHaveBeenCalled()
     })
 
     it('keeps the deduction and asks to try again when GitHub refuses for another reason', async () => {

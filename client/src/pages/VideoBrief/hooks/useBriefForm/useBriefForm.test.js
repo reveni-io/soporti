@@ -1,16 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBriefForm } from './useBriefForm.js'
+import { pullRequestSourceFixture } from '../../__fixtures__/pull-request.js'
 
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601' }
 const TYPING_PAUSE_MS = 800
-const PULL_REQUEST = {
-  kind: 'pull-request',
-  repo: 'acme/shop',
-  number: 482,
-  title: 'Add recurring orders',
-  branch: 'feat/recurring-orders',
-}
 const UNAVAILABLE = 'Soporti cannot open that pull request.'
 const HAND_PICKED_REPOS = ['acme/api', 'acme/ui', 'acme/docs', 'acme/admin', 'acme/mobile']
 const LINK = 'https://example.com/acme/shop/pull/482'
@@ -291,7 +285,7 @@ describe('useBriefForm', () => {
   })
 
   it('shows the pull request the idea links to, ticks its repo when nothing was deduced, and creates the video', async () => {
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
@@ -299,7 +293,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
 
-    expect(result.current.source).toEqual({ pullRequest: PULL_REQUEST, error: null })
+    expect(result.current.source).toEqual({ pullRequest: pullRequestSourceFixture, error: null })
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))
@@ -313,7 +307,7 @@ describe('useBriefForm', () => {
   it('puts back the defaults when a later answer deduces nothing, and keeps the repo of the pull request', async () => {
     global.fetch = serve({
       suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
-      source: PULL_REQUEST,
+      source: pullRequestSourceFixture,
     })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
@@ -323,7 +317,7 @@ describe('useBriefForm', () => {
 
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16' })
 
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     act(() => result.current.pasteIdea(`${LINK} as a clip`))
     await act(async () => result.current.setIdea(`${LINK} as a clip`))
@@ -334,7 +328,7 @@ describe('useBriefForm', () => {
   })
 
   it('keeps the repo of the pull request ticked when it is toggled, and with the next answer for its link', async () => {
-    global.fetch = serve({ suggestion: { fields: {}, candidates: [] }, source: PULL_REQUEST })
+    global.fetch = serve({ suggestion: { fields: {}, candidates: [] }, source: pullRequestSourceFixture })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
@@ -356,7 +350,7 @@ describe('useBriefForm', () => {
   })
 
   it('forgets the pull request as soon as the idea holds no link', async () => {
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
@@ -368,7 +362,7 @@ describe('useBriefForm', () => {
   })
 
   it('forgets the card of a pull request as soon as another link replaces it, even when its answer fails', async () => {
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
@@ -376,7 +370,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.setIdea(`${LINK} on the account page`))
 
-    expect(result.current.source.pullRequest).toEqual(PULL_REQUEST)
+    expect(result.current.source.pullRequest).toEqual(pullRequestSourceFixture)
 
     global.fetch = serve({ suggestionStatus: 500 })
 
@@ -389,7 +383,7 @@ describe('useBriefForm', () => {
   })
 
   it('forgets the card when any link of the idea changes, not only the first one', async () => {
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
     const idea = `https://example.com/docs and ${LINK}`
@@ -402,7 +396,10 @@ describe('useBriefForm', () => {
   })
 
   it('ticks the repo of the pull request even when repos were picked by hand', async () => {
-    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
+    global.fetch = serve({
+      suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
+      source: pullRequestSourceFixture,
+    })
 
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
@@ -414,7 +411,10 @@ describe('useBriefForm', () => {
   })
 
   it('leaves five repos picked by hand as they are and asks to make room for the pull request', async () => {
-    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
+    global.fetch = serve({
+      suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
+      source: pullRequestSourceFixture,
+    })
 
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
@@ -431,7 +431,7 @@ describe('useBriefForm', () => {
   })
 
   it('ticks the repo of the pull request as soon as the person makes room among five repos picked by hand', async () => {
-    global.fetch = serve({ source: PULL_REQUEST })
+    global.fetch = serve({ source: pullRequestSourceFixture })
 
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
@@ -470,7 +470,7 @@ describe('useBriefForm', () => {
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        respond({ suggestion: { fields: { format: '9:16' }, candidates: [] }, source: PULL_REQUEST })
+        respond({ suggestion: { fields: { format: '9:16' }, candidates: [] }, source: pullRequestSourceFixture })
       )
       .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
       .mockResolvedValueOnce(respond({ video: VIDEO }, 201))
@@ -482,7 +482,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(`${LINK} as a clip`))
     await act(async () => result.current.setIdea(`${LINK} as a clip`))
 
-    expect(result.current.source.pullRequest).toEqual(PULL_REQUEST)
+    expect(result.current.source.pullRequest).toEqual(pullRequestSourceFixture)
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))

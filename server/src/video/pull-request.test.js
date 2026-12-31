@@ -58,7 +58,18 @@ describe('resolvePullRequest', () => {
 
     expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders', branch: 'feat/recurring-orders' })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal: undefined })
+  })
+
+  it('hands the signal to GitHub, so the caller can stop the lookup', async () => {
+    const { signal } = new AbortController()
+
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    await resolvePullRequest({ repo: 'acme/shop', number: 482 }, ['acme/shop'], { signal })
+
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal })
   })
 
   it('lets a refusal that is not about the link, such as a rate limit, reach the caller', async () => {
