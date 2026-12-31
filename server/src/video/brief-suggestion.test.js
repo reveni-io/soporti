@@ -284,6 +284,44 @@ describe('suggestBrief', () => {
       expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
     })
 
+    it('asks to try again, so nothing is created, when the repo listing outlasts the time limit', async () => {
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+      listRepos.mockImplementation(({ signal }) => Promise.reject(signal.reason))
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(answered).toEqual({
+        suggestion: null,
+        source: null,
+        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+      })
+      expect(listRepos).toHaveBeenCalledTimes(1)
+      expect(listRepos.mock.calls[0][0].signal.aborted).toBe(true)
+      expect(getPullRequest).not.toHaveBeenCalled()
+      expect(runStreamed).not.toHaveBeenCalled()
+    })
+
+    it('logs a failed repo listing and asks to try again, so nothing is created', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      listRepos.mockRejectedValue(new Error('Bad credentials'))
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(answered).toEqual({
+        suggestion: null,
+        source: null,
+        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+      })
+      expect(getPullRequest).not.toHaveBeenCalled()
+      expect(runStreamed).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        '[videos] Failed to list the repos to open the link of an idea:',
+        'Bad credentials'
+      )
+    })
+
     it('stops the lookup without logging it when the person leaves the page', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       const request = new AbortController()

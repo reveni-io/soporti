@@ -169,14 +169,21 @@ function toAnswer(suggestion, source) {
   }
 }
 
-async function listReposWithin(signal) {
+async function listReposWithin(signal, { link }) {
   try {
     return await listRepos({ signal })
   } catch (err) {
     if (signal.aborted) return null
+    if (!link) throw err
 
-    throw err
+    console.error('[videos] Failed to list the repos to open the link of an idea:', err.message)
+
+    return null
   }
+}
+
+function unlistedAnswer(link) {
+  return link ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
 }
 
 export async function suggestBrief(idea, { userId, signal }) {
@@ -186,9 +193,9 @@ export async function suggestBrief(idea, { userId, signal }) {
   if (!isConfigured && !link) return NO_ANSWER
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
-  const repos = await listReposWithin(limited)
+  const repos = await listReposWithin(limited, { link })
 
-  if (!repos) return NO_ANSWER
+  if (!repos) return unlistedAnswer(link)
 
   const [suggestion, source] = await Promise.all([
     deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
