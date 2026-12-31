@@ -11,7 +11,7 @@ function release(playback) {
 export function useVoicePreview({ load, onLogout }) {
   const [playingId, setPlayingId] = useState(null)
   const [loadingId, setLoadingId] = useState(null)
-  const [error, setError] = useState(null)
+  const [failure, setFailure] = useState(null)
   const playback = useRef(null)
   const requested = useRef(null)
 
@@ -42,25 +42,25 @@ export function useVoicePreview({ load, onLogout }) {
       if (playback.current?.audio !== audio) return
 
       stop()
-      setError(err.message)
+      setFailure({ id, message: err.message })
     })
   }
 
-  function fail(err) {
+  function fail(id, err) {
     setLoadingId(null)
 
     if (isUnauthorized(err)) {
       onLogout?.()
       return
     }
-    setError(err.message)
+    setFailure({ id, message: err.message })
   }
 
   async function toggle(id) {
     const isCurrent = playingId === id || loadingId === id
 
     stop()
-    setError(null)
+    setFailure(null)
 
     if (isCurrent) return
 
@@ -73,9 +73,9 @@ export function useVoicePreview({ load, onLogout }) {
 
       if (requested.current === request) play(id, blob)
     } catch (err) {
-      if (requested.current === request) fail(err)
+      if (requested.current === request) fail(id, err)
     }
   }
 
-  return { playingId, loadingId, error, toggle }
+  return { playingId, loadingId, error: failure?.message ?? null, errorId: failure?.id ?? null, toggle }
 }

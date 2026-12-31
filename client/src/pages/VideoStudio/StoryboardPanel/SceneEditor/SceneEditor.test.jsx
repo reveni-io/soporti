@@ -25,7 +25,8 @@ const NARRATED = [
   { ...SCENES[1], narration: '', narrationSeconds: 0 },
   { ...SCENES[2], narration: 'Your team sees it at once, wherever they are working today.', narrationSeconds: 4.2 },
 ]
-const IDLE_VOICE = { playingId: null, loadingId: null, error: null, toggle: vi.fn() }
+const IDLE_VOICE = { playingId: null, loadingId: null, error: null, errorId: null, toggle: vi.fn() }
+const READ_ERROR = 'The voice provider could not read the voiceover. Try again in a moment.'
 
 function Editable({ initialScenes, initialId, mainRepo, isEditable, voice = null }) {
   const [scenes, setScenes] = useState(initialScenes)
@@ -226,6 +227,18 @@ describe('SceneEditor', () => {
     expect(screen.getByText('It takes about 2.3 s to say, and the scene lasts 4 s.')).toBeInTheDocument()
   })
 
+  it('works out the length again while a changed voiceover is saved instead of showing the old one', async () => {
+    const user = userEvent.setup()
+
+    render(<Editable initialScenes={NARRATED} initialId="c" mainRepo="acme/shop" isEditable voice={IDLE_VOICE} />)
+
+    await user.clear(screen.getByRole('textbox', { name: 'Voiceover' }))
+    await user.type(screen.getByRole('textbox', { name: 'Voiceover' }), 'Live at once.')
+
+    expect(screen.getByText('Working out how long it takes to say...')).not.toHaveClass('scene-editor__fit--long')
+    expect(screen.queryByText(/It takes about 4.2 s/)).toBeNull()
+  })
+
   it('warns when a voiceover takes longer to say than its scene lasts', () => {
     render(
       <SceneEditor
@@ -288,22 +301,35 @@ describe('SceneEditor', () => {
     expect(toggle.mock.calls).toEqual([['a'], ['a']])
   })
 
-  it('shows why the voiceover could not be read aloud', () => {
-    render(
+  it('shows why the voiceover could not be read aloud only under the scene it was asked for', () => {
+    const voice = { ...IDLE_VOICE, error: READ_ERROR, errorId: 'a' }
+    const { rerender } = render(
       <SceneEditor
         scenes={NARRATED}
         scene={NARRATED[0]}
         mainRepo="acme/shop"
         isEditable
-        voice={{ ...IDLE_VOICE, error: 'The voice provider could not read the voiceover. Try again in a moment.' }}
+        voice={voice}
         onEdit={vi.fn()}
         onSelect={vi.fn()}
       />
     )
 
-    expect(
-      screen.getByText('The voice provider could not read the voiceover. Try again in a moment.')
-    ).toBeInTheDocument()
+    expect(screen.getByText(READ_ERROR)).toBeInTheDocument()
+
+    rerender(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[2]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={voice}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByText(READ_ERROR)).toBeNull()
   })
 
   it('shows the voiceover as text and still reads it aloud once the video is in production', async () => {

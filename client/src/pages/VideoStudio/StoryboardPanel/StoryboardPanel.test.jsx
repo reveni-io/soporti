@@ -106,7 +106,7 @@ describe('StoryboardPanel', () => {
   })
 
   it('shows the voiceover of the selected scene only for a video that has one', () => {
-    const voice = { playingId: null, loadingId: null, error: null, toggle: vi.fn() }
+    const voice = { playingId: null, loadingId: null, error: null, errorId: null, toggle: vi.fn() }
     const narrated = { ...storyboardVideoFixture, brief: { ...storyboardVideoFixture.brief, voiceover: true } }
     const scenes = SCENES.map(scene => ({ ...scene, narration: 'Pick one and send it.', narrationSeconds: 1.9 }))
 

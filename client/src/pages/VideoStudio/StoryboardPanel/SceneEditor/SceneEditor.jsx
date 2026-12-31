@@ -16,6 +16,7 @@ import './SceneEditor.css'
 const ICON_SIZE = 18
 const LISTEN_ICON_SIZE = 16
 const TEXT_ROWS = 3
+const MEASURING_NARRATION = 'Working out how long it takes to say...'
 
 function describeSource(source, mainRepo) {
   return source.repo === mainRepo ? source.path : `${source.repo}/${source.path}`
@@ -23,6 +24,7 @@ function describeSource(source, mainRepo) {
 
 function describeFit(scene) {
   if (!scene.narration.trim()) return 'No voice in this scene.'
+  if (scene.narrationSeconds === null) return MEASURING_NARRATION
   if (isLongNarration(scene)) {
     return `It takes about ${scene.narrationSeconds} s to say. Shorten it or give the scene more time.`
   }
@@ -165,6 +167,7 @@ function SceneVoiceover({ scene, isEditable, voice, onEdit }) {
   const labelId = useId()
   const isActive = voice.playingId === scene.id || voice.loadingId === scene.id
   const isEmpty = !scene.narration.trim()
+  const error = voice.errorId === scene.id ? voice.error : null
 
   function handleChange(event) {
     const narration = event.target.value
@@ -203,7 +206,7 @@ function SceneVoiceover({ scene, isEditable, voice, onEdit }) {
       <p className={`scene-editor__fit${isLongNarration(scene) ? ' scene-editor__fit--long' : ''}`} role="status">
         {describeFit(scene)}
       </p>
-      {voice.error && <p className="alert alert--error">{voice.error}</p>}
+      {error && <p className="alert alert--error">{error}</p>}
     </div>
   )
 }

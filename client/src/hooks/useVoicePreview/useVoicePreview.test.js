@@ -123,6 +123,7 @@ describe('useVoicePreview', () => {
     await act(() => result.current.toggle('ash'))
 
     await waitFor(() => expect(result.current.error).toBe('Playback was blocked.'))
+    expect(result.current.errorId).toBe('ash')
     expect(result.current.playingId).toBeNull()
   })
 

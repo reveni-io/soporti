@@ -47,6 +47,7 @@ describe('storyboard-edits', () => {
     const scenes = setSceneNarration([scene('a', 4), scene('b', 4)], 'a', 'Share it in one click ')
 
     expect(scenes.map(item => item.narration)).toEqual(['Share it in one click ', undefined])
+    expect(scenes[0].narrationSeconds).toBeNull()
     expect(scenes[1]).toEqual(scene('b', 4))
   })
 

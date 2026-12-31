@@ -72,7 +72,9 @@ describe('useSceneVoice', () => {
     await act(() => result.current.toggle(SCENE_ID))
 
     expect(result.current.error).toBe(reason)
+    expect(result.current.errorId).toBe(SCENE_ID)
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/scenes/${SCENE_ID}/voice`)
   })
 
   it('logs out when the session expired', async () => {

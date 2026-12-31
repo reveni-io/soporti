@@ -30,7 +30,7 @@ export function setSceneText(scenes, id, onScreenText) {
 }
 
 export function setSceneNarration(scenes, id, narration) {
-  return scenes.map(scene => (scene.id === id ? { ...scene, narration } : scene))
+  return scenes.map(scene => (scene.id === id ? { ...scene, narration, narrationSeconds: null } : scene))
 }
 
 export function moveScene(scenes, id, offset) {
