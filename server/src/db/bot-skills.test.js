@@ -189,8 +189,9 @@ describe('updateBotSkill', () => {
   it('returns the updated skill with its instructions, for the screen that edits it', async () => {
     queue = [[{ id: 2 }], [{ id: 2, ...SKILL }]]
 
-    await updateBotSkill(SKILL.name, SCOPE, SKILL)
+    const updated = await updateBotSkill(SKILL.name, SCOPE, SKILL)
 
+    expect(updated).toEqual({ skill: { id: 2, ...SKILL } })
     expect(returned).toEqual([{ op: 'update', columns: ['id', 'name', 'whenToUse', 'updatedAt', 'instructions'] }])
   })
 

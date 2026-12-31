@@ -528,6 +528,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(404)
       expect(res.body).toEqual({ error: 'Bot not found.' })
+      expect(getBot).toHaveBeenCalledTimes(1)
       expect(getBot).toHaveBeenCalledWith(4, 7)
       expect(listBotSkills).not.toHaveBeenCalled()
     })
@@ -548,6 +549,7 @@ describe('bots routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ skill: SKILL })
+      expect(getBotSkill).toHaveBeenCalledTimes(1)
       expect(getBotSkill).toHaveBeenCalledWith('disputes-summary', { botId: 4, userId: 7 })
     })
 
