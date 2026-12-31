@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isUnauthorized, saveStoryboard } from '../../../../services/services.js'
-import { toEditableScenes, toStoryboardEdit } from '../../storyboard-edits.js'
+import { toEditableScenes, toStoryboardEdit, totalSeconds } from '../../storyboard-edits.js'
 import { STORYBOARD_SAVE_STATUS, VIDEO_STAGES } from '../../../../constants.js'
 
 const SAVE_DELAY_MS = 800
@@ -20,6 +20,7 @@ export function useStoryboardEditor({ token, video, onVideo, onLogout }) {
   const isEditable = video?.stage === VIDEO_STAGES.STORYBOARD && Boolean(video.storyboard)
   const saved = video?.storyboard ? toEditableScenes(video.storyboard) : []
   const scenes = isEditable && draft ? draft : saved
+  const durationSeconds = video?.storyboard ? totalSeconds(scenes) : video?.brief.durationSeconds
 
   editable.current = isEditable
 
@@ -120,5 +121,5 @@ export function useStoryboardEditor({ token, video, onVideo, onLogout }) {
     }
   }, [])
 
-  return { scenes, isEditable, isBusy, status, error, edit, flush: save, saveThen }
+  return { scenes, durationSeconds, isEditable, isBusy, status, error, edit, flush: save, saveThen }
 }

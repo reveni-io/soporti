@@ -115,6 +115,7 @@ describe('StoryboardPanel', () => {
         onGenerate={vi.fn()}
       />
     )
+
     expect(screen.getAllByRole('status').map(status => status.textContent)).toContain('Saving…')
 
     rerender(
@@ -125,6 +126,7 @@ describe('StoryboardPanel', () => {
         onGenerate={vi.fn()}
       />
     )
+
     expect(screen.getAllByRole('status').map(status => status.textContent)).toContain('All changes saved')
   })
 

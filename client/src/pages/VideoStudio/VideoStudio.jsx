@@ -67,7 +67,14 @@ export default function VideoStudio({ id }) {
 
   return (
     <div className="video-studio">
-      <StudioHeader video={video} step={step} busy={busy} onStep={selectStep} onDelete={handleDelete}>
+      <StudioHeader
+        video={video}
+        durationSeconds={editor.durationSeconds}
+        step={step}
+        busy={busy}
+        onStep={selectStep}
+        onDelete={handleDelete}
+      >
         {isProduction && (
           <VersionActions
             video={video}

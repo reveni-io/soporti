@@ -65,15 +65,17 @@ describe('StudioHeader', () => {
     expect(onDelete).not.toHaveBeenCalled()
   })
 
-  it('shows the length of the storyboard once it differs from the brief', () => {
-    const video = {
-      ...storyboardVideoFixture,
-      storyboard: { ...storyboardVideoFixture.storyboard, durationSeconds: 24 },
-    }
-
+  it('shows the length of the scenes on screen once it differs from the brief', () => {
     render(
       <MemoryRouter>
-        <StudioHeader video={video} step="storyboard" busy={false} onStep={vi.fn()} onDelete={vi.fn()} />
+        <StudioHeader
+          video={storyboardVideoFixture}
+          durationSeconds={24}
+          step="storyboard"
+          busy={false}
+          onStep={vi.fn()}
+          onDelete={vi.fn()}
+        />
       </MemoryRouter>
     )
 
@@ -102,6 +104,7 @@ describe('StudioHeader', () => {
     const user = userEvent.setup()
     const onStep = vi.fn()
     const video = { ...storyboardVideoFixture, stage: 'production', status: 'ready' }
+
     render(
       <MemoryRouter>
         <StudioHeader video={video} step="video" busy={false} onStep={onStep} onDelete={vi.fn()} />

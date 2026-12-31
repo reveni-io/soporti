@@ -10,8 +10,15 @@ import './StudioHeader.css'
 const BACK_ICON_SIZE = 20
 const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
 
-export default function StudioHeader({ video, step, busy, onStep, onDelete, children }) {
-  const durationSeconds = video.storyboard?.durationSeconds ?? video.brief.durationSeconds
+export default function StudioHeader({
+  video,
+  durationSeconds = video.brief.durationSeconds,
+  step,
+  busy,
+  onStep,
+  onDelete,
+  children,
+}) {
   const reachable = video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : []
 
   return (

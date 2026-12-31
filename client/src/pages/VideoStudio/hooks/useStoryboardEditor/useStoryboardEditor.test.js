@@ -66,6 +66,25 @@ describe('useStoryboardEditor', () => {
     expect(result.current.status).toBe(STORYBOARD_SAVE_STATUS.SAVED)
   })
 
+  it('gives the length of the scenes on screen, before they are saved', () => {
+    global.fetch = vi.fn()
+
+    const { result } = renderHook(() => {
+      return useStoryboardEditor({ token: 'tok', video: storyboardVideoFixture, onVideo: vi.fn(), onLogout: vi.fn() })
+    })
+
+    expect(result.current.durationSeconds).toBe(30)
+
+    act(() => {
+      result.current.edit(scenes =>
+        scenes.map(scene => (scene.id === 'hook' ? { ...scene, durationSeconds: 4 } : scene))
+      )
+    })
+
+    expect(result.current.durationSeconds).toBe(28)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
   it('keeps what is being typed when the video is read again from the server', () => {
     const onVideo = vi.fn()
 
