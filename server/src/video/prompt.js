@@ -2,6 +2,7 @@ import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
 import { groupPathsByRepo } from './sources.js'
+import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
@@ -229,7 +230,12 @@ function describeVoiceLine(line) {
   return `- Scene \`${line.sceneId}\`, ${seconds} s: ${JSON.stringify(line.text)}`
 }
 
-function renderVoiceover(script) {
+const NO_VOICE_SECTION = `## Voiceover
+
+No voice can read the script of this version. If the project has \`R.voice\` calls, remove them and time the scenes without them.`
+
+function renderVoiceover(script, brief) {
+  if (isNarrated(brief) && script == null) return NO_VOICE_SECTION
   if (!script?.length) return null
 
   return `## Voiceover
@@ -272,7 +278,7 @@ export function buildCompositionPrompt({ video, version, previousSummary, availa
     renderApprovedStoryboard(video.storyboard),
     renderSourceFiles(sources.pending),
     renderMissingSources(sources.missing),
-    renderVoiceover(version.voiceover),
+    renderVoiceover(version.voiceover, video.brief),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles })}`,

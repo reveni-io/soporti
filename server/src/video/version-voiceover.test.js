@@ -133,6 +133,10 @@ describe('prepareVersionVoiceover', () => {
     const prepared = await prepare()
 
     expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(recordSpeech.mock.calls).toEqual([
+      [HOOK_TEXT, expect.objectContaining({ voice: CLARA, language: 'es' })],
+      [END_TEXT, expect.objectContaining({ voice: CLARA, language: 'es' })],
+    ])
     expect(prepared.script.map(line => line.durationMs)).toEqual([1800, 2 * MS_PER_SECOND])
   })
 
@@ -210,6 +214,10 @@ describe('prepareVersionVoiceover', () => {
       new VideoProjectError(`The voiceover of the scene "Hook" could not be recorded: ${quota}`)
     )
     expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(recordSpeech.mock.calls).toEqual([
+      [HOOK_TEXT, expect.objectContaining({ voice: CLARA, language: 'es' })],
+      [HOOK_TEXT, expect.objectContaining({ voice: CLARA, language: 'es' })],
+    ])
     expect(saveVoiceClip).not.toHaveBeenCalled()
     expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
@@ -229,6 +237,7 @@ describe('prepareVersionVoiceover', () => {
 
     await expect(prepare()).rejects.toBe(failure)
     expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith(HOOK_TEXT, expect.objectContaining({ voice: CLARA, language: 'es' }))
     expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
 
@@ -261,6 +270,27 @@ describe('prepareVersionVoiceover', () => {
 
     await expect(prepareVersionVoiceover(job(), { signal: controller.signal })).rejects.toBe(aborted)
     expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith(HOOK_TEXT, {
+      voice: CLARA,
+      language: 'es',
+      userId: 7,
+      signal: controller.signal,
+    })
+  })
+
+  it('records a line itself, with its retry, when the Listen recording it joined fails', async () => {
+    let fail
+    const listening = recordClipOnce(VIDEO_ID, HOOK_KEY, () => new Promise((_resolve, reject) => (fail = reject)))
+    const preparing = prepare()
+
+    await vi.waitFor(() => expect(findVoiceClipDurations).toHaveBeenCalledTimes(1))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    fail(new SpeechProviderError('boom'))
+
+    await expect(listening).rejects.toThrow('boom')
+    expect((await preparing).script.map(line => line.sceneId)).toEqual(['aaaa1111', 'cccc3333'])
+    expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(recordSpeech.mock.calls.map(([text]) => text)).toEqual([HOOK_TEXT, END_TEXT])
   })
 
   it('gives a scene the time its voice took and says the new length in the version message', async () => {

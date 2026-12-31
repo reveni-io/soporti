@@ -11,7 +11,6 @@ import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const RECORDINGS = new Map()
-const ABORT_ERROR = 'AbortError'
 const UNAVAILABLE_ERROR =
   'No voice is set up to read the voiceover. Ask an admin to set up a voice provider in /admin → Voice.'
 
@@ -104,18 +103,14 @@ async function recordClip(video, { clip, voice, userId }) {
   return pcm
 }
 
-function recordAgainIfAborted(videoId, key, record) {
-  return error => {
-    if (error?.name !== ABORT_ERROR) throw error
-
-    return recordClipOnce(videoId, key, record)
-  }
+function recordAgain(videoId, key, record) {
+  return () => recordClipOnce(videoId, key, record)
 }
 
 export function recordClipOnce(videoId, key, record) {
   const id = `${videoId}:${key}`
 
-  if (RECORDINGS.has(id)) return RECORDINGS.get(id).catch(recordAgainIfAborted(videoId, key, record))
+  if (RECORDINGS.has(id)) return RECORDINGS.get(id).catch(recordAgain(videoId, key, record))
 
   const recording = record().finally(() => RECORDINGS.delete(id))
 

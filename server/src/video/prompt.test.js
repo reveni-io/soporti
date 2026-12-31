@@ -187,7 +187,17 @@ describe('buildCompositionPrompt', () => {
   it('says nothing about a voiceover when the version has no script', () => {
     expect(prompt()).not.toContain('## Voiceover')
     expect(prompt({ version: { voiceover: [] } })).not.toContain('## Voiceover')
-    expect(prompt()).not.toContain('R.voice(')
+    expect(prompt({ brief: { voiceover: true }, version: { voiceover: [] } })).not.toContain('## Voiceover')
+    expect(prompt()).not.toContain('R.voice')
+  })
+
+  it('asks to remove the voice calls a copied project has when no voice can read a voiced brief', () => {
+    const text = prompt({ brief: { voiceover: true }, version: { voiceover: null, basedOn: 2 } })
+
+    expect(text).toContain(
+      '## Voiceover\n\nNo voice can read the script of this version. If the project has `R.voice` calls, remove them and time the scenes without them.'
+    )
+    expect(text).not.toContain('`R.voice(sceneId, t)`')
   })
 
   it('lists every recorded line with its scene and real length and how to place it', () => {
