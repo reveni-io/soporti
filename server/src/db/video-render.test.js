@@ -235,6 +235,7 @@ describe('toVideoDetail in production', () => {
       hasPlacedVoiceover: false,
       durationMs: null,
       sizeBytes: null,
+      storyboard: null,
       exportStatus: null,
       exportProgress: null,
       exportEtaSeconds: null,
@@ -255,6 +256,7 @@ describe('toVideoDetail in production', () => {
       exportProgress: 40,
       exportEtaSeconds: 95,
       exportSubtitles: true,
+      storyboard: { scenes: [{ id: 'hook', start: 0, end: 4, title: 'Hook', visual: 'A logo', sources: [] }] },
     }
     const frames = [
       { id: 5, versionId: 10, times: [1, 2], createdAt: CREATED_AT },
@@ -289,6 +291,7 @@ describe('toVideoDetail in production', () => {
       hasSubtitles: false,
       durationMs: null,
       sizeBytes: null,
+      scenes: [],
       export: { status: null, progress: null, etaSeconds: null, error: null, subtitles: false },
       createdAt: CREATED_AT,
       startedAt: null,
@@ -301,9 +304,30 @@ describe('toVideoDetail in production', () => {
       error: null,
       subtitles: true,
     })
+    expect(detail.versions[1].scenes).toEqual([{ id: 'hook', title: 'Hook', start: 0, end: 4 }])
     expect(detail.versions[1].frames).toEqual([
       { id: 5, times: [1, 2], createdAt: CREATED_AT },
       { id: 6, times: [3], createdAt: UPDATED_AT },
+    ])
+  })
+
+  it('gives a scene of a version stored without an id the id the storyboard shows for it', () => {
+    const storyboard = {
+      scenes: [
+        { start: 0, end: 4, title: 'Hook' },
+        { id: 'send', start: 4, end: 9, title: 'Send' },
+      ],
+    }
+    const versions = [{ id: 11, version: 1, status: 'ready', events: [], previewReady: true, storyboard }]
+
+    const detail = toVideoDetail(
+      { id: 'v1', title: 'Refunds', stage: 'production', brief: BRIEF, messages: [] },
+      { versions, frames: [], queuePosition: null }
+    )
+
+    expect(detail.versions[0].scenes).toEqual([
+      { id: 'scene-1', title: 'Hook', start: 0, end: 4 },
+      { id: 'send', title: 'Send', start: 4, end: 9 },
     ])
   })
 

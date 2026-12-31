@@ -82,11 +82,12 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(/with its subtitles as an \.srt file when the video has a voiceover/i)
   })
 
-  it('says files can be attached to any message of a video conversation', () => {
+  it('says an instant of a video can be commented on and files attached to any message of its conversation', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
 
+    expect(card).toHaveTextContent(/pause it on any second to comment on that instant/i)
     expect(card).toHaveTextContent(/attach a logo, a screenshot or a document to any message in its conversation/i)
   })
 

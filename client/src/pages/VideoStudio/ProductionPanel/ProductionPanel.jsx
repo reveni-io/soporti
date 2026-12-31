@@ -24,7 +24,7 @@ const VIEWS = {
   [VERSION_STATUSES.CANCELLED]: FailedView,
 }
 
-export default function ProductionPanel({ video, version, onSelectVersion, token, onLogout, busy, actions }) {
+export default function ProductionPanel({ video, version, onSelectVersion, token, onLogout, busy, actions, comments }) {
   const { versions } = video
 
   if (!version) return <p className="production-panel__note">Preparing the first version…</p>
@@ -51,6 +51,7 @@ export default function ProductionPanel({ video, version, onSelectVersion, token
         onLogout={onLogout}
         busy={busy}
         actions={actions}
+        comments={comments}
       />
     </div>
   )
@@ -101,7 +102,7 @@ function QueuedView({ video, isLatest }) {
   )
 }
 
-function VideoView({ video, version, token, onLogout }) {
+function VideoView({ video, version, token, onLogout, comments }) {
   const { status, error } = version.export
 
   return (
@@ -111,6 +112,10 @@ function VideoView({ video, version, token, onLogout }) {
         videoId={video.id}
         version={version.version}
         format={video.brief.format}
+        durationMs={version.durationMs}
+        scenes={version.scenes}
+        messages={video.messages}
+        comments={comments}
         onLogout={onLogout}
       />
       {version.hasSubtitles && <SubtitlesDownload video={video} version={version} token={token} onLogout={onLogout} />}

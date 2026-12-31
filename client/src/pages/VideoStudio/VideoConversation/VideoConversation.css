@@ -12,6 +12,11 @@
   overflow-y: auto;
 }
 
+.video-conversation__messages > .instant-chips {
+  justify-content: flex-end;
+  margin-bottom: var(--sp2);
+}
+
 .video-conversation__alert {
   display: flex;
   flex-wrap: wrap;

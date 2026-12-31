@@ -1,16 +1,27 @@
 import { useState } from 'react'
 import AttachmentField from '../../../../common/AttachmentField/AttachmentField.jsx'
+import InstantChips from '../InstantChips/InstantChips.jsx'
 import { useAttachments } from '../../../../hooks/useAttachments/useAttachments.js'
 import './VideoComposer.css'
 
 const TEXTAREA_ROWS = 3
 const MESSAGE_MAX_LENGTH = 4000
 
-export default function VideoComposer({ placeholder, submitLabel = 'Send', disabled, busy, token, onLogout, onSend }) {
+export default function VideoComposer({
+  placeholder,
+  submitLabel = 'Send',
+  disabled,
+  busy,
+  token,
+  instants = [],
+  onRemoveInstant,
+  onLogout,
+  onSend,
+}) {
   const [draft, setDraft] = useState('')
   const uploads = useAttachments(token, onLogout)
   const text = draft.trim()
-  const isEmpty = !text && uploads.attachments.length === 0
+  const isEmpty = !text && uploads.attachments.length === 0 && instants.length === 0
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -22,6 +33,9 @@ export default function VideoComposer({ placeholder, submitLabel = 'Send', disab
 
   return (
     <form className="video-composer" onSubmit={handleSubmit}>
+      {instants.length > 0 && (
+        <InstantChips instants={instants} label="Instants in this message" onRemove={onRemoveInstant} />
+      )}
       <textarea
         className="textarea video-composer__input"
         aria-label="Message"

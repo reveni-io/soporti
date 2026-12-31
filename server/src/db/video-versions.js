@@ -610,7 +610,7 @@ export async function retryVersion({ videoId, userId, version }) {
 
 export async function listVersions(videoId) {
   return getDb()
-    .select(versionColumns)
+    .select({ ...versionColumns, storyboard: videoVersions.storyboard })
     .from(videoVersions)
     .where(eq(videoVersions.videoId, videoId))
     .orderBy(desc(videoVersions.version))

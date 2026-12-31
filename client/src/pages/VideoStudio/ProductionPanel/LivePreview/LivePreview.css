@@ -13,3 +13,14 @@
   font-size: var(--fs-sm);
   text-align: center;
 }
+
+.live-preview__bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .live-preview__comment {
+    min-height: var(--touch-target);
+  }
+}

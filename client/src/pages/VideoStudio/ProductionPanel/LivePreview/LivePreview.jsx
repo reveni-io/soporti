@@ -1,11 +1,38 @@
 import { useVideoPreview } from '../../hooks/useVideoPreview/useVideoPreview.js'
+import { usePreviewPlayer } from '../../hooks/usePreviewPlayer/usePreviewPlayer.js'
+import { useVideoTimeline } from '../../hooks/useVideoTimeline/useVideoTimeline.js'
+import { useInstantCapture } from '../../hooks/useInstantCapture/useInstantCapture.js'
 import ScreenFrame from '../ScreenFrame/ScreenFrame.jsx'
+import VideoTimeline from './VideoTimeline/VideoTimeline.jsx'
+import Icon from '../../../../common/Icon/Icon.jsx'
+import { formatTimecode } from '../../format-timecode.js'
+import { MS_PER_SECOND } from '../../../../constants.js'
 import './LivePreview.css'
 
 const SANDBOX = 'allow-scripts'
 
-export default function LivePreview({ token, videoId, version, format, onLogout }) {
+export default function LivePreview({
+  token,
+  videoId,
+  version,
+  format,
+  durationMs,
+  scenes,
+  messages,
+  comments,
+  onLogout,
+}) {
   const { html, error } = useVideoPreview({ token, videoId, version, onLogout })
+  const player = usePreviewPlayer()
+  const timeline = useVideoTimeline({
+    messages,
+    drafts: comments.instants,
+    version,
+    scenes,
+    time: player.time,
+    duration: durationMs / MS_PER_SECOND,
+  })
+  const instant = useInstantCapture({ player, scenes, version, onCapture: comments.add })
 
   if (error) return <p className="alert alert--error">{error}</p>
   if (!html) {
@@ -19,8 +46,23 @@ export default function LivePreview({ token, videoId, version, format, onLogout 
   return (
     <div className="live-preview">
       <ScreenFrame format={format}>
-        <iframe title={`Live preview of version ${version}`} srcDoc={html} sandbox={SANDBOX} />
+        <iframe ref={player.frameRef} title={`Live preview of version ${version}`} srcDoc={html} sandbox={SANDBOX} />
       </ScreenFrame>
+
+      <div className="live-preview__bar">
+        <button
+          type="button"
+          className="btn btn--secondary live-preview__comment"
+          disabled={comments.isFull}
+          onClick={instant.capture}
+        >
+          <Icon name="plus" />
+          Comment at {formatTimecode(instant.second)}
+        </button>
+      </div>
+
+      <VideoTimeline scenes={scenes} timeline={timeline} onSeek={player.seek} />
+
       <p className="live-preview__hint">
         This is the live preview: click inside it to play with sound. You only need the MP4 to download or share it.
       </p>

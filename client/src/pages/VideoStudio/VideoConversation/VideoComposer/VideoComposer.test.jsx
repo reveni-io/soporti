@@ -71,6 +71,36 @@ describe('VideoComposer', () => {
     expect(screen.getByLabelText('Attach files')).toBeDisabled()
   })
 
+  it('shows the instants of the message above it, removes one and sends with only instants', async () => {
+    const instants = [{ version: 1, second: 22, scene: { id: 'send', title: 'Send' } }]
+    const onRemoveInstant = vi.fn()
+    const onSend = vi.fn().mockResolvedValue(true)
+    const user = userEvent.setup()
+
+    render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        token="tok"
+        instants={instants}
+        onRemoveInstant={onRemoveInstant}
+        onLogout={vi.fn()}
+        onSend={onSend}
+      />
+    )
+
+    expect(screen.getByRole('list', { name: 'Instants in this message' })).toHaveTextContent('0:22Send')
+
+    await user.click(screen.getByRole('button', { name: 'Remove the instant at 0:22 of version 1' }))
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(onRemoveInstant).toHaveBeenCalledTimes(1)
+    expect(onRemoveInstant).toHaveBeenCalledWith(instants[0])
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith({ text: '', attachments: [] })
+  })
+
   it('keeps the draft when sending fails', async () => {
     const onSend = vi.fn().mockResolvedValue(false)
     const user = userEvent.setup()

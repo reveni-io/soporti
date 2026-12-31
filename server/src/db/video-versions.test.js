@@ -895,6 +895,15 @@ describe('reads', () => {
     expect(calls).toHaveLength(3)
   })
 
+  it('reads each version with the storyboard it was made from, for its scenes', async () => {
+    queue = [[{ id: 41, storyboard: { scenes: [] } }]]
+
+    expect(await db.listVersions(VIDEO_ID)).toEqual([{ id: 41, storyboard: { scenes: [] } }])
+    expect(calls).toHaveLength(1)
+    expect(calls[0].fields.storyboard).toBe(videoVersions.storyboard)
+    expect(dialect.sqlToQuery(calls[0].steps.where).params).toEqual([VIDEO_ID])
+  })
+
   it('reads the size of the project only for versions whose preview is ready, without the file itself', async () => {
     queue = [[]]
 

@@ -11,6 +11,10 @@
   resize: none;
 }
 
+.video-composer .instant-chips {
+  flex: 1 1 100%;
+}
+
 .video-composer .attachment-field {
   flex: 1 1 100%;
 }
