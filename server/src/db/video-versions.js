@@ -461,7 +461,7 @@ export async function saveVersionProgress(id, fields) {
   return saved ?? null
 }
 
-export async function markPreviewReady(job, { summary, durationMs, thumbnail, message }) {
+export async function markPreviewReady(job, { summary, durationMs, thumbnail, message, storyboard }) {
   return getDb().transaction(async tx => {
     const [marked] = await tx
       .update(videoVersions)
@@ -471,7 +471,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
         previewReady: true,
         summary,
         brief: job.video.brief,
-        storyboard: job.video.storyboard,
+        storyboard,
         durationMs,
         thumbnail,
         finishedAt: new Date(),

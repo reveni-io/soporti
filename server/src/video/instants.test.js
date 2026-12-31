@@ -81,6 +81,7 @@ describe('resolveInstants', () => {
       id: 'video-1',
       storyboard: { scenes: [{ id: 'redrafted', start: 0, end: 30, title: 'Redrafted' }] },
     }
+
     listInstantVersions.mockResolvedValue([{ id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard }])
 
     const result = await resolveInstants(video, [
@@ -107,6 +108,7 @@ describe('resolveInstants', () => {
         { start: 4, end: 10, title: 'Export' },
       ],
     }
+
     listInstantVersions.mockResolvedValue([{ id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard }])
 
     expect(await resolveInstants({ id: 'video-1' }, [{ version: 1, second: 5 }])).toEqual({

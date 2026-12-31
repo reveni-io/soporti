@@ -9,10 +9,6 @@ const { captureFrame } = await import('./contact-sheet.js')
 const { bundleVersionHtml } = await import('./version-html.js')
 const { drawInstantFrames } = await import('./instant-frames.js')
 
-const JOB = { id: 52, videoId: 'video-1' }
-const HOOK = { version: 1, second: 1.5, scene: { id: 'hook', title: 'Hook' } }
-const EXPORT = { version: 1, second: 6, scene: null }
-
 beforeEach(() => {
   vi.clearAllMocks()
   listInstantVersions.mockResolvedValue([
@@ -26,18 +22,22 @@ beforeEach(() => {
 
 describe('drawInstantFrames', () => {
   it('draws nothing for a change without instants', async () => {
-    expect(await drawInstantFrames(JOB, [], { signal: new AbortController().signal })).toEqual([])
+    const job = { id: 52, videoId: 'video-1' }
+
+    expect(await drawInstantFrames(job, [], { signal: new AbortController().signal })).toEqual([])
     expect(listInstantVersions).not.toHaveBeenCalled()
   })
 
   it('draws each instant from the project of the version it was taken on, bundling each version once', async () => {
     const { signal } = new AbortController()
+    const hook = { version: 1, second: 1.5, scene: { id: 'hook', title: 'Hook' } }
+    const end = { version: 1, second: 6, scene: null }
 
-    const frames = await drawInstantFrames(JOB, [HOOK, EXPORT], { signal })
+    const frames = await drawInstantFrames({ id: 52, videoId: 'video-1' }, [hook, end], { signal })
 
     expect(frames).toEqual([
-      { ...HOOK, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
-      { ...EXPORT, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
+      { ...hook, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
+      { ...end, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
     ])
     expect(listInstantVersions).toHaveBeenCalledTimes(1)
     expect(listInstantVersions).toHaveBeenCalledWith('video-1')
@@ -49,9 +49,16 @@ describe('drawInstantFrames', () => {
   })
 
   it('goes on without the image of a frame that cannot be drawn', async () => {
+    const instants = [
+      { version: 1, second: 1.5, scene: { id: 'hook', title: 'Hook' } },
+      { version: 1, second: 6, scene: null },
+    ]
+
     captureFrame.mockRejectedValueOnce(new Error('Chromium crashed'))
 
-    const frames = await drawInstantFrames(JOB, [HOOK, EXPORT], { signal: new AbortController().signal })
+    const frames = await drawInstantFrames({ id: 52, videoId: 'video-1' }, instants, {
+      signal: new AbortController().signal,
+    })
 
     expect(frames.map(frame => frame.image)).toEqual([null, expect.stringMatching(/^data:image\/png;base64,/)])
     expect(console.error).toHaveBeenCalledTimes(1)
@@ -64,12 +71,19 @@ describe('drawInstantFrames', () => {
 
   it('stops when the version is cancelled while a frame is drawn', async () => {
     const controller = new AbortController()
+    const instants = [
+      { version: 1, second: 1.5, scene: { id: 'hook', title: 'Hook' } },
+      { version: 1, second: 6, scene: null },
+    ]
+
     captureFrame.mockImplementationOnce(async () => {
       controller.abort()
       throw new Error('Target closed')
     })
 
-    await expect(drawInstantFrames(JOB, [HOOK, EXPORT], { signal: controller.signal })).rejects.toThrow('Target closed')
+    await expect(
+      drawInstantFrames({ id: 52, videoId: 'video-1' }, instants, { signal: controller.signal })
+    ).rejects.toThrow('Target closed')
     expect(captureFrame).toHaveBeenCalledTimes(1)
     expect(captureFrame).toHaveBeenCalledWith({ html: '<html>v1</html>', t: 1.5, signal: controller.signal })
     expect(console.error).not.toHaveBeenCalled()

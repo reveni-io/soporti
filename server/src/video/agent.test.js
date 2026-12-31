@@ -196,6 +196,7 @@ describe('composeVideo', () => {
     expect(listMessageInstants).toHaveBeenCalledWith(VIDEO_ID, 2)
     expect(drawInstantFrames).toHaveBeenCalledTimes(1)
     expect(drawInstantFrames).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), instants, { signal })
+
     const [, input] = runStreamed.mock.calls[0]
     expect(input[0].content[0].text).toContain(
       '- Instant 1: 4.5 s of version 1, in the scene "Hook" (`hook`). Its frame is the image labelled "Instant 1".\n- Instant 2: 9 s of version 1. Its frame could not be drawn.'

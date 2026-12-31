@@ -132,7 +132,7 @@ async function composePhases(job, { signal, reporter }) {
 
   const thumbnail = await drawThumbnail(job, { durationMs, signal })
 
-  return { summary, durationMs, thumbnail, notes }
+  return { summary, durationMs, thumbnail, notes, storyboard }
 }
 
 async function exportPhases(job, { signal, reporter }) {

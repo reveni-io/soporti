@@ -266,6 +266,7 @@ describe('createChangeRequest', () => {
       status: 'too_many_instants',
     })
     expect(calls.filter(call => call.op !== 'select')).toEqual([])
+
     const { sql, params } = dialect.sqlToQuery(calls[2].steps.where)
     expect(sql).toBe('("video_messages"."video_id" = $1 and "video_messages"."version" = $2)')
     expect(params).toEqual([VIDEO_ID, 4])
@@ -671,8 +672,9 @@ describe('progress and outcomes', () => {
     expect(writes('update', 'video_versions')[0].steps.set).toEqual({ progress: 10 })
   })
 
-  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary, brief, storyboard and message', async () => {
+  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary, brief, the storyboard it was composed on and message', async () => {
     const thumbnail = Buffer.from('jpg')
+    const composedOn = { ...STORYBOARD, durationSeconds: 9 }
 
     queue = [[{ id: 41 }], [], [], []]
 
@@ -681,6 +683,7 @@ describe('progress and outcomes', () => {
       durationMs: 7000,
       thumbnail,
       message: 'Version 2 is ready (0:07).',
+      storyboard: composedOn,
     })
 
     expect(marked).toBe(true)
@@ -693,7 +696,7 @@ describe('progress and outcomes', () => {
       previewReady: true,
       summary: 'A tour.',
       brief: BRIEF,
-      storyboard: STORYBOARD,
+      storyboard: composedOn,
       durationMs: 7000,
       thumbnail,
       phase: null,
@@ -722,9 +725,15 @@ describe('progress and outcomes', () => {
       [],
     ]
 
-    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
-      true
-    )
+    expect(
+      await db.markPreviewReady(JOB, {
+        summary: 'A tour.',
+        durationMs: 1,
+        thumbnail: null,
+        message: 'x',
+        storyboard: STORYBOARD,
+      })
+    ).toBe(true)
     expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       version: 3,
@@ -746,9 +755,15 @@ describe('progress and outcomes', () => {
       [],
     ]
 
-    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
-      true
-    )
+    expect(
+      await db.markPreviewReady(JOB, {
+        summary: 'A tour.',
+        durationMs: 1,
+        thumbnail: null,
+        message: 'x',
+        storyboard: STORYBOARD,
+      })
+    ).toBe(true)
     expect(writes('insert', 'video_versions')).toHaveLength(0)
     expect(writes('update', 'videos').map(call => call.steps.set)).not.toContainEqual({ pendingRequest: null })
   })
@@ -756,9 +771,15 @@ describe('progress and outcomes', () => {
   it('stores nothing more for a version that was cancelled or deleted meanwhile', async () => {
     queue = [[]]
 
-    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
-      false
-    )
+    expect(
+      await db.markPreviewReady(JOB, {
+        summary: 'A tour.',
+        durationMs: 1,
+        thumbnail: null,
+        message: 'x',
+        storyboard: STORYBOARD,
+      })
+    ).toBe(false)
     expect(writes('insert', 'video_messages')).toHaveLength(0)
   })
 

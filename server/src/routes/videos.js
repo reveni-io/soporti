@@ -174,6 +174,7 @@ async function parseMessage(body, userId) {
 
   const extras = { attachments: attachments.value, instants: instants.value }
   const hasExtras = extras.attachments.length > 0 || extras.instants.length > 0
+
   if (hasExtras && isBlankText(body?.text)) return { value: { content: '', ...extras } }
 
   const text = parseText(body?.text, 'message')
