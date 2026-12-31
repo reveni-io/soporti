@@ -903,6 +903,23 @@ describe('ConversationStore', () => {
     expect(msgs).toEqual([{ role: 'user', content: 'hi', skills: [{ id: 5, name: 'bug-triage' }] }])
   })
 
+  it('getInvokedSkillIds keeps the skills of the user and never one of a bot, which is launched by name', async () => {
+    db._tables.get(conversations).push({ id: 'c1', source: 'bot', userId: 5 })
+    db._tables.get(conversationMessages).push({
+      id: 1,
+      conversationId: 'c1',
+      role: 'user',
+      parts: [
+        { type: 'skill', name: 'refund-reply' },
+        { type: 'skill', skillId: 5, name: 'bug-triage' },
+        { type: 'text', content: 'order 123' },
+      ],
+      createdAt: new Date(1),
+    })
+
+    expect(await store.getInvokedSkillIds('c1')).toEqual([5])
+  })
+
   it('deleteWeb removes an owned conversation and reports it', async () => {
     db._tables.get(conversations).push({ id: 'c1', source: 'web', userId: 5 })
     expect(await store.deleteWeb('c1', 5)).toBe(true)

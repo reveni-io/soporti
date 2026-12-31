@@ -12,17 +12,21 @@ function withMentions(text, mentions) {
   return `${text}\n\n${buildMentionsNote(mentions)}`
 }
 
-function withSkills(text, skills, message) {
-  const skillsPrompt = buildSkillRequestPrompt(skills, message)
+function withSkills(text, { skills, botSkills }, message) {
+  const skillsPrompt = buildSkillRequestPrompt(skills, message, { botSkills })
   if (!skillsPrompt) return text
 
   return `${text}${PROMPT_SECTION_SEPARATOR}${skillsPrompt}`
 }
 
-export function buildUserTurn(message, { commands = [], attachments = [], mentions = [], skills = [] } = {}) {
+export function buildUserTurn(
+  message,
+  { commands = [], attachments = [], mentions = [], skills = [], botSkills = [] } = {}
+) {
   const attachmentsPrompt = buildAttachmentsPrompt(attachments)
   const prefix = commands.map(name => `/${name}`).join(' ')
-  const question = withSkills(withMentions(prefix ? `${prefix} ${message}` : message, mentions), skills, message)
+  const command = withMentions(prefix ? `${prefix} ${message}` : message, mentions)
+  const question = withSkills(command, { skills, botSkills }, message)
 
   if (!attachmentsPrompt) return question
 
