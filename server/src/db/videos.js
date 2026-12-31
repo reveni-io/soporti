@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
-import { videoMessages, videos } from './schema.js'
+import { videoMessages, videoVersions, videos } from './schema.js'
 import { withSceneIds } from '../video/scenes.js'
 import {
+  VIDEO_ACTIVE_STATUSES,
+  VIDEO_RESULT_COMPOSING,
   VIDEO_RESULT_CONFLICT,
+  VIDEO_RESULT_IDLE,
   VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_OK,
@@ -29,6 +32,7 @@ const detailColumns = {
   ...summaryColumns,
   storyboard: videos.storyboard,
   storyboardNotices: videos.storyboardNotices,
+  storyboardBrief: videos.storyboardBrief,
   storyboardError: videos.storyboardError,
   pendingRequest: videos.pendingRequest,
   parentVideoId: videos.parentVideoId,
@@ -101,7 +105,7 @@ export async function claimStoryboardDraft(id, userId, { request = null } = {}) 
   })
 }
 
-export async function saveStoryboard(id, userId, { title, storyboard, notices, reply }) {
+export async function saveStoryboard(id, userId, { title, storyboard, notices, reply, brief }) {
   return getDb().transaction(async tx => {
     const [saved] = await tx
       .update(videos)
@@ -109,6 +113,7 @@ export async function saveStoryboard(id, userId, { title, storyboard, notices, r
         title,
         storyboard,
         storyboardNotices: notices,
+        storyboardBrief: brief,
         stage: VIDEO_STAGE_STORYBOARD,
         storyboardError: null,
         updatedAt: new Date(),
@@ -144,6 +149,52 @@ export async function editStoryboard(id, userId, applyEdit) {
     await tx.update(videos).set({ storyboard: edited.value, updatedAt: new Date() }).where(ownedVideo(id, userId))
 
     return { status: VIDEO_RESULT_OK }
+  })
+}
+
+async function hasActiveVersion(tx, videoId) {
+  const [active] = await tx
+    .select({ id: videoVersions.id })
+    .from(videoVersions)
+    .where(and(eq(videoVersions.videoId, videoId), inArray(videoVersions.status, VIDEO_ACTIVE_STATUSES)))
+    .limit(1)
+
+  return Boolean(active)
+}
+
+function editedBriefFields(video, { brief, redraft }) {
+  const fields = { brief, storyboardBrief: video.storyboardBrief ?? video.brief, updatedAt: new Date() }
+
+  if (!redraft) return fields
+
+  return { ...fields, stage: VIDEO_STAGE_DRAFTING, storyboardError: null }
+}
+
+export async function editBrief(id, userId, planEdit) {
+  return getDb().transaction(async tx => {
+    const [video] = await tx
+      .select({
+        stage: videos.stage,
+        brief: videos.brief,
+        storyboard: videos.storyboard,
+        storyboardBrief: videos.storyboardBrief,
+      })
+      .from(videos)
+      .where(ownedVideo(id, userId))
+      .for('update')
+      .limit(1)
+
+    if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
+    if (video.stage === VIDEO_STAGE_DRAFTING) return { status: VIDEO_RESULT_CONFLICT }
+
+    const plan = planEdit({ ...video, storyboard: withSceneIds(video.storyboard) })
+
+    if (!plan) return { status: VIDEO_RESULT_IDLE }
+    if (await hasActiveVersion(tx, id)) return { status: VIDEO_RESULT_COMPOSING }
+
+    await tx.update(videos).set(editedBriefFields(video, plan)).where(ownedVideo(id, userId))
+
+    return { status: VIDEO_RESULT_OK, redraft: plan.redraft }
   })
 }
 

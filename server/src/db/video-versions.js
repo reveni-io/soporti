@@ -32,6 +32,7 @@ import { withSceneIds } from '../video/scenes.js'
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const REQUEST_SEPARATOR = '\n\n'
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
+const VIDEO_IN_PRODUCTION = sql`exists (select 1 from ${videos} where ${videos.id} = ${videoVersions.videoId} and ${videos.stage} = ${VIDEO_STAGE_PRODUCTION} for share)`
 
 const versionColumns = {
   id: videoVersions.id,
@@ -119,7 +120,14 @@ function listVersionStates(tx, videoId) {
 export async function startProduction(videoId, userId, check) {
   return getDb().transaction(async tx => {
     const [video] = await tx
-      .select({ id: videos.id, stage: videos.stage, brief: videos.brief, storyboard: videos.storyboard })
+      .select({
+        id: videos.id,
+        stage: videos.stage,
+        brief: videos.brief,
+        storyboard: videos.storyboard,
+        storyboardBrief: videos.storyboardBrief,
+        pendingRequest: videos.pendingRequest,
+      })
       .from(videos)
       .where(ownedVideo(videoId, userId))
       .for('update')
@@ -130,10 +138,20 @@ export async function startProduction(videoId, userId, check) {
     const error = await check({ ...video, storyboard: withSceneIds(video.storyboard) })
     if (error) return { status: VIDEO_RESULT_INVALID, error }
 
-    await tx.update(videos).set({ stage: VIDEO_STAGE_PRODUCTION, updatedAt: new Date() }).where(eq(videos.id, videoId))
+    const [latest] = await listVersionStates(tx, videoId)
+    const version = (latest?.version ?? 0) + 1
+
     await tx
-      .insert(videoVersions)
-      .values({ videoId, version: 1, kind: VIDEO_KIND_COMPOSE, status: VIDEO_STATUS_QUEUED })
+      .update(videos)
+      .set({ stage: VIDEO_STAGE_PRODUCTION, pendingRequest: null, updatedAt: new Date() })
+      .where(eq(videos.id, videoId))
+    await tx.insert(videoVersions).values({
+      videoId,
+      version,
+      kind: VIDEO_KIND_COMPOSE,
+      status: VIDEO_STATUS_QUEUED,
+      request: video.pendingRequest,
+    })
 
     return { status: VIDEO_RESULT_OK }
   })
@@ -251,8 +269,13 @@ function findNewestPreview(tx, videoId) {
 
 export async function createVariant(sourceId, userId, request) {
   return getDb().transaction(async tx => {
-    const [source] = await tx.select(jobVideoColumns).from(videos).where(ownedVideo(sourceId, userId)).limit(1)
+    const [source] = await tx
+      .select({ ...jobVideoColumns, stage: videos.stage })
+      .from(videos)
+      .where(ownedVideo(sourceId, userId))
+      .limit(1)
     if (!source) return { status: VIDEO_RESULT_NOT_FOUND }
+    if (source.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_INVALID }
 
     const [preview] = await findNewestPreview(tx, sourceId)
     if (!preview) return { status: VIDEO_RESULT_CONFLICT }
@@ -404,6 +427,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
         ...CLEARED_PROGRESS,
         previewReady: true,
         summary,
+        brief: job.video.brief,
         durationMs,
         thumbnail,
         finishedAt: new Date(),
@@ -530,7 +554,7 @@ export async function retryVersion({ videoId, userId, version }) {
       queuedAt: new Date(),
       finishedAt: null,
     })
-    .where(and(target, inArray(videoVersions.status, RETRYABLE_STATUSES)))
+    .where(and(target, inArray(videoVersions.status, RETRYABLE_STATUSES), VIDEO_IN_PRODUCTION))
     .returning({ id: videoVersions.id })
 
   if (requeued) return VIDEO_RESULT_OK
@@ -632,14 +656,14 @@ export async function listVideoRequests(videoId) {
   return rows.map(row => row.request)
 }
 
-export async function getVersionSummary(videoId, version) {
+export async function getBaseVersion(videoId, version) {
   const [row] = await getDb()
-    .select({ summary: videoVersions.summary })
+    .select({ summary: videoVersions.summary, brief: videoVersions.brief })
     .from(videoVersions)
     .where(and(eq(videoVersions.videoId, videoId), eq(videoVersions.version, version)))
     .limit(1)
 
-  return row?.summary ?? null
+  return row ?? null
 }
 
 export async function getOwnedVersion({ videoId, userId, version }) {

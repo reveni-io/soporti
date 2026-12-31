@@ -112,8 +112,8 @@ function parseAttachment(item) {
   return { value: { name, text: text.slice(0, MAX_DOCUMENT_CHARS) } }
 }
 
-async function findMissingImage(attachments, userId) {
-  const images = attachments.filter(attachment => attachment.imageId)
+async function findMissingImage(attachments, { userId, keptImageIds }) {
+  const images = attachments.filter(attachment => attachment.imageId && !keptImageIds.has(attachment.imageId))
   const owned = await findOwnedAttachmentImageIds(
     images.map(image => image.imageId),
     userId
@@ -122,7 +122,7 @@ async function findMissingImage(attachments, userId) {
   return images.find(image => !owned.has(image.imageId)) ?? null
 }
 
-async function parseAttachments(value, userId) {
+async function parseAttachments(value, { userId, keptImageIds }) {
   if (value === undefined || value === null) return { value: [] }
   if (!Array.isArray(value)) return { error: 'Attachments must be a list.' }
   if (value.length > MAX_ATTACHMENTS) return { error: `Attach at most ${MAX_ATTACHMENTS} files.` }
@@ -132,7 +132,7 @@ async function parseAttachments(value, userId) {
   if (invalid) return invalid
 
   const attachments = parsed.map(attachment => attachment.value)
-  const missing = await findMissingImage(attachments, userId)
+  const missing = await findMissingImage(attachments, { userId, keptImageIds })
   if (missing) return { error: `The image "${missing.name}" is no longer available. Attach it again.` }
 
   return { value: attachments }
@@ -165,13 +165,13 @@ function parseSyncFields(brief) {
   }
 }
 
-export async function parseBrief(brief, userId) {
+export async function parseBrief(brief, userId, { keptImageIds = new Set() } = {}) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief)) return { error: 'A "brief" object is required.' }
 
   const fields = parseSyncFields(brief)
   if (fields.error) return fields
 
-  const attachments = await parseAttachments(brief.attachments, userId)
+  const attachments = await parseAttachments(brief.attachments, { userId, keptImageIds })
   if (attachments.error) return attachments
 
   const repos = await parseRepos(brief.repos)
@@ -202,8 +202,12 @@ export function briefTitle(brief) {
   return `${firstLine.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`
 }
 
+export function briefImageIds(brief) {
+  return brief.attachments.filter(attachment => attachment.imageId).map(attachment => attachment.imageId)
+}
+
 export async function loadBriefImages(brief, userId) {
-  const ids = brief.attachments.filter(attachment => attachment.imageId).map(attachment => attachment.imageId)
+  const ids = briefImageIds(brief)
   const stored = await getAttachmentImages(ids, userId)
 
   return ids.filter(id => stored.has(id)).map(id => ({ id, image: stored.get(id) }))

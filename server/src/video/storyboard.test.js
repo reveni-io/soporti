@@ -156,6 +156,7 @@ describe('startStoryboardDraft', () => {
       },
       notices: { missingImages: [], missingLibraries: [] },
       reply: 'Here is a first storyboard.',
+      brief: video().brief,
     })
     expect(failStoryboard).not.toHaveBeenCalled()
   })
@@ -268,6 +269,50 @@ describe('startStoryboardDraft', () => {
     const { storyboard } = saveStoryboard.mock.calls[0][2]
     expect(storyboard.durationSeconds).toBe(24)
     expect(storyboard.scenes.at(-1).end).toBe(24)
+  })
+
+  it('stretches a revision to the new length of the brief once the brief asks for another one', async () => {
+    const drafted = video().brief
+    const current = { durationSeconds: 24, scenes: [keptScene('aaaa1111', 0, 24, 'Only')] }
+    getVideo.mockResolvedValue(
+      video({ brief: { ...drafted, durationSeconds: 60 }, storyboard: current, storyboardBrief: drafted })
+    )
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([keptScene('aaaa1111', 0, 10, 'Hook'), scene(10, 24, 'End')], { durationSeconds: 24 }),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+    expect(runStreamed.mock.calls[0][1]).toContain('- Duration: 30 → 60 seconds')
+    expect(runStreamed.mock.calls[0][1]).toContain('Revise the current storyboard for the changes to the brief.')
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard, brief } = saveStoryboard.mock.calls[0][2]
+    expect(storyboard.durationSeconds).toBe(60)
+    expect(storyboard.scenes.map(item => [item.id, item.start, item.end])).toEqual([
+      ['aaaa1111', 0, 25],
+      [expect.stringMatching(SCENE_ID_RE), 25, 60],
+    ])
+    expect(brief.durationSeconds).toBe(60)
+  })
+
+  it('drops the files of a repository taken out of the brief from the sources of its scenes', async () => {
+    const drafted = { ...video().brief, repos: ['acme/shop', 'acme/legacy'] }
+    const orders = { ...keptScene('bbbb2222', 0, 30, 'Orders'), sources: [{ repo: 'acme/legacy', path: 'Orders.jsx' }] }
+    getVideo.mockResolvedValue(
+      video({ storyboard: { durationSeconds: 30, scenes: [orders] }, storyboardBrief: drafted })
+    )
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([orders]) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+    expect(runStreamed.mock.calls[0][1]).toContain('- Repositories: removed acme/legacy')
+    expect(runStreamed.mock.calls[0][1]).toContain('- 1. Orders')
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    expect(saveStoryboard.mock.calls[0][2].storyboard.scenes[0].sources).toEqual([])
   })
 
   it('keeps the length of a revision within 5 and 90 seconds', async () => {

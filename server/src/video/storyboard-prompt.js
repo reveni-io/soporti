@@ -8,6 +8,7 @@ import {
   VIDEO_ROLE_USER,
 } from '../constants.js'
 import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
+import { diffAttachments, diffRepos, listStoryboardBriefChanges } from './brief-changes.js'
 
 const SHORT_VIDEO_SECONDS = 10
 
@@ -91,6 +92,41 @@ export const FORMAT_DESCRIPTIONS = {
 
 const SPEAKER_LABELS = { [VIDEO_ROLE_USER]: 'User', [VIDEO_ROLE_ASSISTANT]: 'You' }
 
+const BRIEF_CHANGE_LINES = {
+  idea: before => `Idea: it was "${before.idea}"`,
+  durationSeconds: (before, after) => `Duration: ${before.durationSeconds} → ${after.durationSeconds} seconds`,
+  audience: (before, after) => {
+    return `Audience: ${VIDEO_AUDIENCE_LABELS[before.audience]} → ${VIDEO_AUDIENCE_LABELS[after.audience]}`
+  },
+  language: (before, after) => `Language: ${LANGUAGE_NAMES[before.language]} → ${LANGUAGE_NAMES[after.language]}`,
+  format: (before, after) => `Format: ${before.format} → ${after.format}`,
+  repos: (before, after) => `Repositories: ${describeAddedAndRemoved(diffRepos(before, after))}`,
+  path: (before, after) => `Folder: ${before.path ?? 'none'} → ${after.path ?? 'none'}`,
+  attachments: (before, after) => `Attachments: ${describeAddedAndRemoved(namedAttachments(before, after))}`,
+  pace: (before, after) => `Pace: ${before.pace} → ${after.pace}`,
+  voiceover: (before, after) => `Voiceover: ${describeVoiceover(before)} → ${describeVoiceover(after)}`,
+}
+
+function describeAddedAndRemoved({ added, removed }) {
+  const parts = [added.length > 0 && `added ${added.join(', ')}`, removed.length > 0 && `removed ${removed.join(', ')}`]
+
+  return parts.filter(Boolean).join('; ')
+}
+
+function namedAttachments(before, after) {
+  const { added, removed } = diffAttachments(before, after)
+
+  return { added: added.map(item => item.name), removed: removed.map(item => item.name) }
+}
+
+function describeVoiceover(brief) {
+  return isNarrated(brief) ? 'on' : 'off'
+}
+
+export function renderBriefChangeLines(before, after, changes) {
+  return changes.map(field => `- ${BRIEF_CHANGE_LINES[field](before, after)}`).join('\n')
+}
+
 export function storyboardInstructions(brief) {
   if (!isNarrated(brief)) return STORYBOARD_INSTRUCTIONS
 
@@ -145,16 +181,49 @@ export function renderImages(attachments, availableImageIds, { shouldListIds = f
   return `## Attached images\n\n${lines.join('\n')}`
 }
 
-function renderStoryboard(storyboard) {
+function describeStoryboardLength(storyboard, { brief, changes }) {
+  if (changes.includes('durationSeconds')) {
+    return `It lasts ${storyboard.durationSeconds} seconds, but the brief now asks for ${brief.durationSeconds}: the new storyboard lasts ${brief.durationSeconds} seconds.`
+  }
+
+  return `It lasts ${storyboard.durationSeconds} seconds: keep that length unless the user asks for another one, even when the brief asked for a different duration.`
+}
+
+function renderStoryboard(storyboard, context) {
   if (!storyboard) return '## Current storyboard\n\nNone yet.'
 
   return `## Current storyboard
 
-It lasts ${storyboard.durationSeconds} seconds: keep that length unless the user asks for another one, even when the brief asked for a different duration.
+${describeStoryboardLength(storyboard, context)}
 
 \`\`\`json
 ${JSON.stringify(storyboard, null, 2)}
 \`\`\``
+}
+
+function renderOrphanScenes(video) {
+  const { removed } = diffRepos(video.storyboardBrief, video.brief)
+  const orphans = video.storyboard.scenes.flatMap((scene, index) => {
+    return (scene.sources ?? []).some(source => removed.includes(source.repo)) ? [`- ${index + 1}. ${scene.title}`] : []
+  })
+
+  if (orphans.length === 0) return null
+
+  return `These scenes have sources from a repository that is no longer in the brief. Revise them with what the repositories of the brief show, and leave out the sources of the removed repository:\n\n${orphans.join('\n')}`
+}
+
+function renderBriefChanges(video, changes) {
+  if (changes.length === 0) return null
+
+  const intro = `## Changes to the brief
+
+The user changed the brief after the current storyboard was written. The brief above is the new one; this is what changed:
+
+${renderBriefChangeLines(video.storyboardBrief, video.brief, changes)}
+
+Revise the current storyboard for these changes and keep everything they do not touch as it is, with the \`id\` of every scene you keep.`
+
+  return [intro, changes.includes('repos') && renderOrphanScenes(video)].filter(Boolean).join('\n\n')
 }
 
 function renderConversation(messages) {
@@ -164,13 +233,14 @@ function renderConversation(messages) {
   return `## Conversation\n\n${lines.join('\n\n')}`
 }
 
-function describeTask({ storyboard, messages }) {
+function describeTask({ storyboard, messages }, changes) {
   const last = messages.at(-1)
   if (last?.role === VIDEO_ROLE_USER) {
     return storyboard
       ? "Revise the current storyboard to answer the user's last message."
       : "Draft the storyboard for this brief, taking the user's messages into account."
   }
+  if (changes.length > 0) return 'Revise the current storyboard for the changes to the brief.'
 
   return storyboard
     ? 'Draft the storyboard again from the brief and the conversation.'
@@ -178,13 +248,15 @@ function describeTask({ storyboard, messages }) {
 }
 
 export function buildStoryboardPrompt(video, availableImageIds) {
+  const changes = listStoryboardBriefChanges(video)
   const sections = [
     renderBrief(video.brief),
     renderDocuments(video.brief.attachments),
     renderImages(video.brief.attachments, availableImageIds),
-    renderStoryboard(video.storyboard),
+    renderStoryboard(video.storyboard, { brief: video.brief, changes }),
+    renderBriefChanges(video, changes),
     renderConversation(video.messages),
-    `## Your task\n\n${describeTask(video)}`,
+    `## Your task\n\n${describeTask(video, changes)}`,
   ]
 
   return sections.filter(Boolean).join('\n\n')

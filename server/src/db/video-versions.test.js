@@ -63,7 +63,8 @@ const db = await import('./video-versions.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const dialect = new PgDialect()
-const JOB = { id: 41, videoId: VIDEO_ID, version: 2 }
+const BRIEF = { idea: 'Refunds in one click', pace: 'fast' }
+const JOB = { id: 41, videoId: VIDEO_ID, version: 2, video: { brief: BRIEF } }
 
 function writes(op, target) {
   return calls.filter(call => call.op === op && call.target === target)
@@ -76,7 +77,7 @@ beforeEach(() => {
 
 describe('startProduction', () => {
   const storyboard = { title: 'Refunds', scenes: [{ title: 'Hook' }] }
-  const approved = { id: VIDEO_ID, stage: 'storyboard', brief: { voiceover: true }, storyboard }
+  const approved = { id: VIDEO_ID, stage: 'storyboard', brief: { voiceover: true }, storyboard, pendingRequest: null }
 
   it('moves an approved storyboard that passes the check into production and queues version 1', async () => {
     queue = [[approved], [], []]
@@ -89,12 +90,55 @@ describe('startProduction', () => {
       storyboard: { ...storyboard, scenes: [{ title: 'Hook', id: 'scene-1' }] },
     })
     expect(calls[0].steps.for).toBe('update')
-    expect(writes('update', 'videos')[0].steps.set.stage).toBe('production')
+    expect(Object.keys(calls[0].fields)).toEqual([
+      'id',
+      'stage',
+      'brief',
+      'storyboard',
+      'storyboardBrief',
+      'pendingRequest',
+    ])
+    expect(writes('update', 'videos')[0].steps.set).toMatchObject({ stage: 'production', pendingRequest: null })
     expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       version: 1,
       kind: 'compose',
       status: 'queued',
+      request: null,
+    })
+  })
+
+  it('queues the version after the last one for a video whose storyboard was drafted again in production', async () => {
+    queue = [[approved], [{ id: 12, version: 3, status: 'ready', previewReady: true }], [], []]
+
+    expect(await db.startProduction(VIDEO_ID, 7, vi.fn().mockResolvedValue(null))).toEqual({ status: 'ok' })
+    expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      version: 4,
+      kind: 'compose',
+      status: 'queued',
+      request: null,
+    })
+  })
+
+  it('gives the version the changes kept for it before the storyboard was drafted again, and clears them', async () => {
+    const kept = { ...approved, pendingRequest: 'Make the title orange.' }
+    queue = [[kept], [{ id: 12, version: 3, status: 'failed', previewReady: false }], [], []]
+
+    expect(await db.startProduction(VIDEO_ID, 7, vi.fn().mockResolvedValue(null))).toEqual({ status: 'ok' })
+
+    const updates = writes('update', 'videos')
+    const inserts = writes('insert', 'video_versions')
+
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toMatchObject({ stage: 'production', pendingRequest: null })
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      version: 4,
+      kind: 'compose',
+      status: 'queued',
+      request: 'Make the title orange.',
     })
   })
 
@@ -242,8 +286,15 @@ describe('createVariant', () => {
     expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'not_found' })
   })
 
+  it('refuses a source that went back to its storyboard after a change to the brief', async () => {
+    queue = [[{ id: VIDEO_ID, title: 'Refunds', brief: {}, storyboard: {}, stage: 'storyboard' }]]
+
+    expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'invalid' })
+    expect(calls).toHaveLength(1)
+  })
+
   it('needs a version with a ready preview to start from', async () => {
-    queue = [[{ id: VIDEO_ID, title: 'Refunds', brief: {}, storyboard: {} }], []]
+    queue = [[{ id: VIDEO_ID, title: 'Refunds', brief: {}, storyboard: {}, stage: 'production' }], []]
 
     expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'conflict' })
   })
@@ -258,7 +309,16 @@ describe('createVariant', () => {
     }
     const readSources = [{ repo: 'acme/shop', path: 'views/refunds' }]
     queue = [
-      [{ id: VIDEO_ID, userId: 7, title: 'Refunds', brief: { idea: 'x' }, storyboard: { scenes: [] } }],
+      [
+        {
+          id: VIDEO_ID,
+          userId: 7,
+          title: 'Refunds',
+          brief: { idea: 'x' },
+          storyboard: { scenes: [] },
+          stage: 'production',
+        },
+      ],
       [{ id: 12, readSources }],
       [],
       [asset],
@@ -447,7 +507,7 @@ describe('progress and outcomes', () => {
     expect(writes('update', 'video_versions')[0].steps.set).toEqual({ progress: 10 })
   })
 
-  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary and message', async () => {
+  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary, brief and message', async () => {
     const thumbnail = Buffer.from('jpg')
 
     queue = [[{ id: 41 }], [], [], []]
@@ -468,6 +528,7 @@ describe('progress and outcomes', () => {
       status: 'ready',
       previewReady: true,
       summary: 'A tour.',
+      brief: BRIEF,
       durationMs: 7000,
       thumbnail,
       phase: null,
@@ -602,16 +663,16 @@ describe('cancelLatestVersion', () => {
 })
 
 describe('retryVersion', () => {
-  it('re-queues a failed version to resume from its files', async () => {
+  it('re-queues a failed version of a video still in production to resume from its files', async () => {
     queue = [[{ id: 41 }]]
 
     expect(await db.retryVersion({ videoId: VIDEO_ID, userId: 7, version: 2 })).toBe('ok')
-    expect(writes('update', 'video_versions')[0].steps.set).toMatchObject({
-      status: 'queued',
-      resume: true,
-      error: null,
-      cancelRequested: false,
-    })
+    const [update] = writes('update', 'video_versions')
+    expect(update.steps.set).toMatchObject({ status: 'queued', resume: true, error: null, cancelRequested: false })
+    expect(dialect.sqlToQuery(update.steps.where).sql).toContain(
+      'exists (select 1 from "videos" where "videos"."id" = "video_versions"."video_id" and "videos"."stage" = $'
+    )
+    expect(dialect.sqlToQuery(update.steps.where).sql).toContain('for share)')
   })
 
   it('tells a version in the wrong state from a missing one', async () => {
@@ -680,11 +741,11 @@ describe('reads', () => {
     expect(await db.getQueuePosition(41)).toBe(1)
   })
 
-  it('reads the summary of a version', async () => {
-    queue = [[{ summary: 'A tour.' }], []]
+  it('reads the summary of a version and the brief it was composed with', async () => {
+    queue = [[{ summary: 'A tour.', brief: BRIEF }], []]
 
-    expect(await db.getVersionSummary(VIDEO_ID, 1)).toBe('A tour.')
-    expect(await db.getVersionSummary(VIDEO_ID, 9)).toBeNull()
+    expect(await db.getBaseVersion(VIDEO_ID, 1)).toEqual({ summary: 'A tour.', brief: BRIEF })
+    expect(await db.getBaseVersion(VIDEO_ID, 9)).toBeNull()
   })
 
   it('reads an owned version', async () => {

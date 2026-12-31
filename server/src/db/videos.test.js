@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
@@ -64,7 +64,7 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { videos } = await import('./schema.js')
+const { videos, videoVersions } = await import('./schema.js')
 const {
   createVideo,
   listVideoSummaries,
@@ -72,6 +72,7 @@ const {
   claimStoryboardDraft,
   saveStoryboard,
   editStoryboard,
+  editBrief,
   failStoryboard,
   failInterruptedStoryboards,
   deleteVideo,
@@ -80,6 +81,8 @@ const {
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 30 }
 const STORYBOARD = { title: 'Refunds', scenes: [] }
+const EDITED = { ...BRIEF, durationSeconds: 60 }
+const LOCKED = { stage: 'storyboard', brief: BRIEF, storyboard: STORYBOARD, storyboardBrief: null }
 const DIALECT = new PgDialect()
 
 function ownedInStage(stage) {
@@ -198,7 +201,7 @@ describe('claimStoryboardDraft', () => {
 })
 
 describe('saveStoryboard', () => {
-  it('saves the storyboard, leaves drafting and adds the assistant reply', async () => {
+  it('saves the storyboard with the brief it was drafted with, leaves drafting and adds the assistant reply', async () => {
     queue = [[{ id: VIDEO_ID }], []]
 
     const notices = { missingImages: ['Acme Pay'], missingLibraries: [] }
@@ -208,6 +211,7 @@ describe('saveStoryboard', () => {
       storyboard: STORYBOARD,
       notices,
       reply: 'Here it is.',
+      brief: BRIEF,
     })
 
     expect(saved).toBe(true)
@@ -216,6 +220,7 @@ describe('saveStoryboard', () => {
       title: 'Refunds',
       storyboard: STORYBOARD,
       storyboardNotices: notices,
+      storyboardBrief: BRIEF,
       stage: 'storyboard',
       storyboardError: null,
     })
@@ -280,6 +285,75 @@ describe('editStoryboard', () => {
     })
 
     expect(result).toEqual({ status: 'invalid', error: 'A scene of the edit is no longer in the storyboard.' })
+    expect(calls).toHaveLength(1)
+  })
+})
+
+describe('editBrief', () => {
+  function plan(redraft) {
+    return vi.fn(() => ({ brief: EDITED, redraft }))
+  }
+
+  it('locks the owned video, saves the brief and keeps the one the storyboard was drafted with', async () => {
+    const planEdit = plan(false)
+    queue = [[LOCKED], [], []]
+
+    expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'ok', redraft: false })
+
+    expect(calls[0].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
+    expect(calls[0].steps.for).toBe('update')
+    expect(calls[1].target).toBe('video_versions')
+    expect(calls[1].steps.where).toEqual(
+      and(eq(videoVersions.videoId, VIDEO_ID), inArray(videoVersions.status, ['queued', 'running']))
+    )
+    expect(planEdit).toHaveBeenCalledTimes(1)
+    expect(planEdit).toHaveBeenCalledWith({ ...LOCKED, storyboard: { ...STORYBOARD, scenes: [] } })
+    expect(calls[2].steps.set).toEqual({ brief: EDITED, storyboardBrief: BRIEF, updatedAt: expect.any(Date) })
+  })
+
+  it('sends the video back to drafting when the change redoes the storyboard, even from production', async () => {
+    const drafted = { ...BRIEF, pace: 'fast' }
+    queue = [[{ ...LOCKED, stage: 'production', storyboardBrief: drafted }], [], []]
+
+    expect(await editBrief(VIDEO_ID, 7, plan(true))).toEqual({ status: 'ok', redraft: true })
+    expect(calls[2].steps.set).toEqual({
+      brief: EDITED,
+      storyboardBrief: drafted,
+      stage: 'drafting',
+      storyboardError: null,
+      updatedAt: expect.any(Date),
+    })
+  })
+
+  it('saves nothing when nothing changed, even while a version is being made', async () => {
+    queue = [[{ ...LOCKED, stage: 'production' }]]
+
+    expect(await editBrief(VIDEO_ID, 7, () => null)).toEqual({ status: 'idle' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('refuses while the storyboard is drafted', async () => {
+    const planEdit = plan(true)
+    queue = [[{ ...LOCKED, stage: 'drafting' }]]
+
+    expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'conflict' })
+    expect(planEdit).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('refuses a change while a version is queued or being made', async () => {
+    const planEdit = plan(true)
+    queue = [[{ ...LOCKED, stage: 'production' }], [{ id: 41 }]]
+
+    expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'composing' })
+    expect(planEdit).toHaveBeenCalledTimes(1)
+    expect(calls.filter(call => call.op === 'update')).toHaveLength(0)
+  })
+
+  it('returns not found for a video that is missing or not owned', async () => {
+    queue = [[]]
+
+    expect(await editBrief(VIDEO_ID, 7, plan(true))).toEqual({ status: 'not_found' })
     expect(calls).toHaveLength(1)
   })
 })

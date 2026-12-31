@@ -10,6 +10,12 @@ import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const GONE_ID = '22222222-2222-4222-8222-222222222222'
+const SCENES = [
+  { id: 'a1', start: 0, end: 4, title: 'Hook' },
+  { id: 'b2', start: 4, end: 20, title: 'Orders', sources: [{ repo: 'acme/legacy', path: 'src/Orders.jsx' }] },
+  { id: 'c3', start: 20, end: 30, title: 'Outro', sources: [{ repo: 'acme/shop', path: 'src/Logo.jsx' }] },
+]
+const STORYBOARD = { title: 'Reports', durationSeconds: 30, scenes: SCENES }
 
 function video(overrides = {}) {
   return {
@@ -173,6 +179,86 @@ describe('buildStoryboardPrompt', () => {
     )
 
     expect(prompt).toContain("Draft the storyboard for this brief, taking the user's messages into account.")
+  })
+
+  describe('changes to the brief', () => {
+    function edited(before, messages = [{ role: 'assistant', content: 'Here it is.' }]) {
+      const base = video().brief
+
+      return video({ storyboard: STORYBOARD, storyboardBrief: { ...base, ...before }, messages })
+    }
+
+    it('lists what changed since the storyboard was written and asks to revise it for that', () => {
+      const prompt = buildStoryboardPrompt(
+        edited({
+          idea: 'Export a report',
+          audience: 'sales',
+          language: 'en',
+          format: '16:9',
+          path: 'apps/web',
+          attachments: [{ name: 'spec.pdf', text: 'Old spec.' }],
+          pace: 'fast',
+          voiceover: true,
+        }),
+        new Set()
+      )
+
+      expect(prompt).toContain(
+        '## Changes to the brief\n\nThe user changed the brief after the current storyboard was written. The brief above is the new one; this is what changed:\n\n- Idea: it was "Export a report"\n- Audience: the sales team and their prospects → people who use the product\n- Language: English → Spanish\n- Format: 16:9 → 9:16\n- Folder: apps/web → none\n- Attachments: removed spec.pdf\n- Pace: fast → relaxed\n- Voiceover: on → off\n\nRevise the current storyboard for these changes and keep everything they do not touch as it is, with the `id` of every scene you keep.'
+      )
+      expect(prompt).toContain('## Your task\n\nRevise the current storyboard for the changes to the brief.')
+    })
+
+    it('names the scenes drawn from a repository taken out of the brief', () => {
+      const prompt = buildStoryboardPrompt(edited({ repos: ['acme/shop', 'acme/legacy'] }), new Set())
+
+      expect(prompt).toContain('- Repositories: added acme/api; removed acme/legacy')
+      expect(prompt).toContain(
+        'These scenes have sources from a repository that is no longer in the brief. Revise them with what the repositories of the brief show, and leave out the sources of the removed repository:\n\n- 2. Orders'
+      )
+      expect(prompt).not.toContain('- 3. Outro')
+    })
+
+    it('says no scene lost its files when the removed repository drew none of them', () => {
+      const prompt = buildStoryboardPrompt(edited({ repos: ['acme/shop', 'acme/api', 'acme/docs'] }), new Set())
+
+      expect(prompt).toContain('- Repositories: removed acme/docs')
+      expect(prompt).not.toContain('These scenes have sources from a repository')
+    })
+
+    it('asks for the new length of the brief instead of the length of the storyboard', () => {
+      const base = video().brief
+      const lengthened = video({
+        brief: { ...base, durationSeconds: 60 },
+        storyboard: STORYBOARD,
+        storyboardBrief: base,
+        messages: [{ role: 'assistant', content: 'Here it is.' }],
+      })
+
+      const prompt = buildStoryboardPrompt(lengthened, new Set())
+
+      expect(prompt).toContain('- Duration: 30 → 60 seconds')
+      expect(prompt).toContain(
+        '## Current storyboard\n\nIt lasts 30 seconds, but the brief now asks for 60: the new storyboard lasts 60 seconds.'
+      )
+    })
+
+    it('answers the last message of the user and lists the changes made before it', () => {
+      const prompt = buildStoryboardPrompt(
+        edited({ pace: 'fast' }, [{ role: 'user', content: 'Shorter texts.' }]),
+        new Set()
+      )
+
+      expect(prompt).toContain('- Pace: fast → relaxed')
+      expect(prompt).toContain("## Your task\n\nRevise the current storyboard to answer the user's last message.")
+    })
+
+    it('lists no changes when the brief is the one the storyboard was written with', () => {
+      const prompt = buildStoryboardPrompt(edited({}), new Set())
+
+      expect(prompt).not.toContain('## Changes to the brief')
+      expect(prompt).toContain('Draft the storyboard again from the brief and the conversation.')
+    })
   })
 
   it('asks to draft again when the last message is the assistant reply', () => {
