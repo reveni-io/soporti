@@ -1,23 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { estimateQueueMinutes, isComposing, isRendering, videoFileName } from './version-state.js'
+import { estimateQueueMinutes, isComposing, isExporting, videoFileName } from './version-state.js'
 
 describe('version-state', () => {
   it.each([
-    [{ status: 'queued', phase: null, previewReady: false }, true, false],
-    [{ status: 'queued', phase: null, previewReady: true }, true, false],
-    [{ status: 'running', phase: 'preparing', previewReady: false }, true, false],
-    [{ status: 'running', phase: 'composing', previewReady: false }, true, false],
-    [{ status: 'running', phase: 'composing', previewReady: true }, false, true],
-    [{ status: 'running', phase: 'music', previewReady: true }, false, true],
-    [{ status: 'running', phase: 'rendering', previewReady: true }, false, true],
-    [{ status: 'running', phase: 'finalizing', previewReady: true }, false, true],
-    [{ status: 'ready', phase: null, previewReady: true }, false, false],
-    [{ status: 'failed', phase: null, previewReady: false }, false, false],
+    [{ status: 'queued', export: { status: null } }, true, false],
+    [{ status: 'running', export: { status: null } }, true, false],
+    [{ status: 'ready', export: { status: null } }, false, false],
+    [{ status: 'ready', export: { status: 'queued' } }, false, true],
+    [{ status: 'ready', export: { status: 'running' } }, false, true],
+    [{ status: 'ready', export: { status: 'failed' } }, false, false],
+    [{ status: 'failed', export: { status: null } }, false, false],
   ])(
-    'classifies %o as composing %s and rendering %s, like the change-request rule of the server',
-    (version, composing, rendering) => {
+    'classifies %o as composing %s and exporting %s, like the rules of the server',
+    (version, composing, exporting) => {
       expect(isComposing(version)).toBe(composing)
-      expect(isRendering(version)).toBe(rendering)
+      expect(isExporting(version)).toBe(exporting)
     }
   )
 

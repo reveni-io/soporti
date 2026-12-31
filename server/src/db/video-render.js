@@ -34,6 +34,12 @@ function toVersionView(version, frames) {
     hasThumbnail: version.hasThumbnail,
     durationMs: version.durationMs,
     sizeBytes: version.sizeBytes,
+    export: {
+      status: version.exportStatus,
+      progress: version.exportProgress,
+      etaSeconds: version.exportEtaSeconds,
+      error: version.exportError,
+    },
     createdAt: version.createdAt,
     startedAt: version.startedAt,
     finishedAt: version.finishedAt,

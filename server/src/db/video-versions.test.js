@@ -134,7 +134,7 @@ describe('createChangeRequest', () => {
   })
 
   it.each([
-    ['queued', { status: 'queued', previewReady: true }],
+    ['queued', { status: 'queued', previewReady: false }],
     ['composing', { status: 'running', previewReady: false }],
   ])('refuses while the latest version is %s', async (_label, latest) => {
     queue = [[{ id: VIDEO_ID, stage: 'production' }], [{ id: 5, version: 3, ...latest }]]
@@ -143,26 +143,38 @@ describe('createChangeRequest', () => {
     expect(writes('insert', 'video_versions')).toHaveLength(0)
   })
 
-  it('cancels a rendering latest version and queues the next one on the newest preview', async () => {
+  it('queues a change while the latest version exports its MP4, and leaves that export alone', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production' }],
+      [{ id: 5, version: 3, status: 'ready', previewReady: true, exportStatus: 'running' }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')).toEqual({ status: 'ok', version: 4 })
+    expect(writes('update', 'video_versions')).toHaveLength(0)
+    expect(writes('insert', 'video_versions')).toHaveLength(1)
+    expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({ version: 4, basedOn: 3 })
+  })
+
+  it('queues the next version on the newest preview, skipping a failed latest one', async () => {
     queue = [
       [{ id: VIDEO_ID, stage: 'production' }],
       [
-        { id: 5, version: 3, status: 'running', previewReady: true },
+        { id: 5, version: 3, status: 'failed', previewReady: false },
         { id: 4, version: 2, status: 'ready', previewReady: true },
       ],
     ]
 
     const result = await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')
 
-    expect(result).toEqual({ status: 'ok', version: 4, cancelledVersionId: 5 })
-    expect(writes('update', 'video_versions')[0].steps.set).toEqual({ cancelRequested: true })
+    expect(result).toEqual({ status: 'ok', version: 4 })
+    expect(writes('update', 'video_versions')).toHaveLength(0)
     expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       version: 4,
       kind: 'compose',
       status: 'queued',
       request: 'Make it orange.',
-      basedOn: 3,
+      basedOn: 2,
     })
     expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
@@ -177,7 +189,7 @@ describe('createChangeRequest', () => {
 
     const result = await db.createChangeRequest(VIDEO_ID, 7, 'Try again in blue.')
 
-    expect(result).toEqual({ status: 'ok', version: 2, cancelledVersionId: null })
+    expect(result).toEqual({ status: 'ok', version: 2 })
     expect(writes('insert', 'video_versions')[0].steps.values.basedOn).toBeNull()
   })
 })
@@ -313,12 +325,14 @@ describe('claimNextVersion', () => {
 
   it('locks the oldest queued version, marks it running and returns it with its video', async () => {
     const video = { id: VIDEO_ID, userId: 7, title: 'Refunds', brief: {}, storyboard: {} }
-    queue = [[{ id: 41, kind: 'compose', previewReady: false }], [{ id: 41, videoId: VIDEO_ID, version: 2 }], [video]]
+
+    queue = [[{ id: 41 }], [{ id: 41, videoId: VIDEO_ID, version: 2 }], [video]]
 
     const job = await db.claimNextVersion()
 
     expect(job).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
     expect(calls[0].steps.for).toBe('update')
+    expect(writes('update', 'video_versions')).toHaveLength(1)
     expect(writes('update', 'video_versions')[0].steps.set).toMatchObject({
       status: 'running',
       phase: 'preparing',
@@ -327,17 +341,6 @@ describe('claimNextVersion', () => {
       finishedAt: null,
     })
   })
-
-  it.each([[{ kind: 'render', previewReady: true }], [{ kind: 'compose', previewReady: true }]])(
-    'starts at the music for %o',
-    async next => {
-      queue = [[{ id: 41, ...next }], [{ id: 41, videoId: VIDEO_ID }], [{ id: VIDEO_ID }]]
-
-      await db.claimNextVersion()
-
-      expect(writes('update', 'video_versions')[0].steps.set.phase).toBe('music')
-    }
-  )
 })
 
 describe('progress and outcomes', () => {
@@ -349,63 +352,46 @@ describe('progress and outcomes', () => {
     expect(writes('update', 'video_versions')[0].steps.set).toEqual({ progress: 10 })
   })
 
-  it('marks the preview ready and adds the summary as a message', async () => {
-    queue = [[{ id: 41 }], [], []]
+  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary and message', async () => {
+    const thumbnail = Buffer.from('jpg')
 
-    expect(await db.markPreviewReady(JOB, 'A tour.')).toBe(true)
-    expect(writes('update', 'video_versions')[0].steps.set).toEqual({ previewReady: true, summary: 'A tour.' })
-    expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
-      videoId: VIDEO_ID,
-      role: 'assistant',
-      content: 'A tour.',
-      version: 2,
-    })
-  })
+    queue = [[{ id: 41 }], [], [], []]
 
-  it('skips the summary of a version that stopped running', async () => {
-    queue = [[]]
-
-    expect(await db.markPreviewReady(JOB, 'A tour.')).toBe(false)
-    expect(writes('insert', 'video_messages')).toHaveLength(0)
-  })
-
-  it('stores the video, keeps the MP4s of the two most recent renders only and adds the message', async () => {
-    const mp4 = Buffer.from('mp4')
-    queue = [[{ id: 41 }], [{ id: 41 }, { id: 30 }, { id: 20 }, { id: 10 }], [], [], []]
-
-    const completed = await db.completeVersion(JOB, {
-      mp4,
-      thumbnail: Buffer.from('jpg'),
+    const marked = await db.markPreviewReady(JOB, {
+      summary: 'A tour.',
       durationMs: 7000,
-      sizeBytes: 3,
+      thumbnail,
       message: 'Version 2 is ready (0:07).',
     })
 
-    expect(completed).toBe(true)
-    const [stored, dropped] = writes('update', 'video_versions')
-    expect(stored.steps.set).toMatchObject({ status: 'ready', progress: 100, mp4, durationMs: 7000, sizeBytes: 3 })
-    expect(dropped.steps.set).toEqual({ mp4: null })
-    expect(writes('insert', 'video_messages')[0].steps.values.content).toBe('Version 2 is ready (0:07).')
-  })
+    expect(marked).toBe(true)
 
-  it('drops nothing while two or fewer versions have an MP4', async () => {
-    queue = [[{ id: 41 }], [{ id: 41 }, { id: 30 }], [], []]
+    const updates = writes('update', 'video_versions')
 
-    await db.completeVersion(JOB, {
-      mp4: Buffer.from('x'),
-      thumbnail: null,
-      durationMs: 1,
-      sizeBytes: 1,
-      message: 'ok',
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toMatchObject({
+      status: 'ready',
+      previewReady: true,
+      summary: 'A tour.',
+      durationMs: 7000,
+      thumbnail,
+      phase: null,
+      progress: null,
     })
-
-    expect(writes('update', 'video_versions')).toHaveLength(1)
+    expect(updates[0].steps.set).not.toHaveProperty('mp4')
+    expect(updates[0].steps.set.finishedAt).toBeInstanceOf(Date)
+    expect(writes('insert', 'video_messages').map(call => call.steps.values)).toEqual([
+      { videoId: VIDEO_ID, role: 'assistant', content: 'A tour.', version: 2 },
+      { videoId: VIDEO_ID, role: 'assistant', content: 'Version 2 is ready (0:07).', version: 2 },
+    ])
   })
 
   it('stores nothing more for a version that was cancelled or deleted meanwhile', async () => {
     queue = [[]]
 
-    expect(await db.completeVersion(JOB, { message: 'x' })).toBe(false)
+    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
+      false
+    )
     expect(writes('insert', 'video_messages')).toHaveLength(0)
   })
 
@@ -474,11 +460,11 @@ describe('cancelLatestVersion', () => {
   })
 })
 
-describe('requeueVersion', () => {
+describe('retryVersion', () => {
   it('re-queues a failed version to resume from its files', async () => {
     queue = [[{ id: 41 }]]
 
-    expect(await db.requeueVersion({ videoId: VIDEO_ID, userId: 7, version: 2, mode: 'retry' })).toBe('ok')
+    expect(await db.retryVersion({ videoId: VIDEO_ID, userId: 7, version: 2 })).toBe('ok')
     expect(writes('update', 'video_versions')[0].steps.set).toMatchObject({
       status: 'queued',
       resume: true,
@@ -487,23 +473,16 @@ describe('requeueVersion', () => {
     })
   })
 
-  it('re-queues a version as a render only', async () => {
-    queue = [[{ id: 41 }]]
-
-    expect(await db.requeueVersion({ videoId: VIDEO_ID, userId: 7, version: 1, mode: 'render' })).toBe('ok')
-    expect(writes('update', 'video_versions')[0].steps.set).toMatchObject({ kind: 'render', resume: false })
-  })
-
   it('tells a version in the wrong state from a missing one', async () => {
     queue = [[], [{ id: 41 }], [], []]
 
-    expect(await db.requeueVersion({ videoId: VIDEO_ID, userId: 7, version: 2, mode: 'retry' })).toBe('conflict')
-    expect(await db.requeueVersion({ videoId: VIDEO_ID, userId: 7, version: 9, mode: 'retry' })).toBe('not_found')
+    expect(await db.retryVersion({ videoId: VIDEO_ID, userId: 7, version: 2 })).toBe('conflict')
+    expect(await db.retryVersion({ videoId: VIDEO_ID, userId: 7, version: 9 })).toBe('not_found')
   })
 })
 
 describe('reads', () => {
-  it('lists the active version ids of an owned video', async () => {
+  it('lists the ids of the versions of an owned video that are composing or exporting', async () => {
     queue = [[{ id: 4 }, { id: 5 }]]
 
     expect(await db.listActiveVersionIds(VIDEO_ID, 7)).toEqual([4, 5])

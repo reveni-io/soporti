@@ -18,9 +18,10 @@ import {
   listFrames,
   listVersionSummaries,
   listVersions,
-  requeueVersion,
+  retryVersion,
   startProduction,
 } from '../db/video-versions.js'
+import { cancelExport, requestExport } from '../db/video-exports.js'
 import { getFrameImage, loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
@@ -63,10 +64,9 @@ const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that i
 const IDLE_ERROR = 'No version is queued or running.'
 const VOICEOVER_UNAVAILABLE_ERROR =
   'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
-const REQUEUE_CONFLICTS = {
-  retry: 'Only a failed or cancelled version can be retried.',
-  render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
-}
+const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version can be retried.'
+const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
+const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
 
 const EDIT_CONFLICTS = {
   [VIDEO_STAGE_DRAFTING]: DRAFTING_CONFLICT_ERROR,
@@ -154,18 +154,23 @@ async function requestChange(req, res, request) {
   if (result.status === VIDEO_RESULT_BUSY) return res.status(409).json({ error: BUSY_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
 
-  if (result.cancelledVersionId) cancelVideoVersion(result.cancelledVersionId)
   wakeVideoRunner()
   await sendDetail(res, 202, id, req.user.id)
 }
 
-async function requeue(req, res, mode) {
-  const status = await requeueVersion({ ...versionTarget(req), mode })
+async function queueExport(req, res, body = {}) {
+  const status = await requestExport(versionTarget(req))
+
   if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
-  if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: REQUEUE_CONFLICTS[mode] })
+  if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EXPORT_CONFLICT_ERROR })
 
   wakeVideoRunner()
-  await sendDetail(res, 202, req.params.id, req.user.id)
+
+  const video = await loadDetail(req.params.id, req.user.id)
+
+  if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
+  res.status(202).json({ ...body, video })
 }
 
 function downloadName(title, version) {
@@ -325,19 +330,40 @@ router.post('/:id/cancel', async (req, res) => {
 
 router.post('/:id/versions/:version/retry', async (req, res) => {
   try {
-    await requeue(req, res, 'retry')
+    const status = await retryVersion(versionTarget(req))
+
+    if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
+    if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: RETRY_CONFLICT_ERROR })
+
+    wakeVideoRunner()
+    await sendDetail(res, 202, req.params.id, req.user.id)
   } catch (err) {
     console.error('Failed to retry a video version:', err)
     res.status(500).json({ error: 'Failed to retry the version.' })
   }
 })
 
-router.post('/:id/versions/:version/render', async (req, res) => {
+router.post('/:id/versions/:version/export', async (req, res) => {
   try {
-    await requeue(req, res, 'render')
+    await queueExport(req, res)
   } catch (err) {
-    console.error('Failed to render a video version again:', err)
-    res.status(500).json({ error: 'Failed to render the version again.' })
+    console.error('Failed to export a video version:', err)
+    res.status(500).json({ error: 'Failed to export the MP4.' })
+  }
+})
+
+router.post('/:id/versions/:version/export/cancel', async (req, res) => {
+  try {
+    const result = await cancelExport(versionTarget(req))
+
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_IDLE) return res.status(409).json({ error: EXPORT_IDLE_ERROR })
+
+    cancelVideoVersion(result.versionId)
+    await sendDetail(res, 200, req.params.id, req.user.id)
+  } catch (err) {
+    console.error('Failed to cancel a video export:', err)
+    res.status(500).json({ error: 'Failed to cancel the export.' })
   }
 })
 
@@ -396,7 +422,8 @@ router.post('/:id/versions/:version/share', async (req, res) => {
     if (!(await getOwnedVersion(target))) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
 
     const shareId = await createOrRefreshVideoShare(target)
-    if (!shareId) return res.status(409).json({ error: 'This version has no MP4 to share. Render it first.' })
+
+    if (!shareId) return await queueExport(req, res, { url: null, exporting: true })
 
     res.json({ url: `/api/share/videos/${shareId}` })
   } catch (err) {

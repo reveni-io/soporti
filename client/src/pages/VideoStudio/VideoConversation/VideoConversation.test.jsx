@@ -68,37 +68,23 @@ describe('VideoConversation', () => {
     expect(screen.getByText('You can request a change once Soporti has composed this version.')).toBeInTheDocument()
   })
 
-  it('warns that a change request stops the current render', async () => {
+  it('takes a change request while the MP4 of the latest version is exporting', async () => {
     const user = userEvent.setup()
     const onSend = vi.fn().mockResolvedValue(true)
     const video = {
       ...storyboardVideoFixture,
-      status: 'running',
+      status: 'ready',
       stage: 'production',
-      versions: [{ version: 1, status: 'running', phase: 'rendering', previewReady: true }],
+      versions: [{ version: 1, status: 'ready', phase: null, export: { status: 'running' } }],
     }
     render(<VideoConversation video={video} token="tok" busy={false} onSend={onSend} onRetry={vi.fn()} />)
 
-    expect(screen.getByText('Sending a change stops the current render and starts a new version.')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Slower outro')
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(onSend).toHaveBeenCalledWith('Slower outro')
-  })
-
-  it('takes a change request as soon as the preview is ready, even before the phase moves on', () => {
-    const video = {
-      ...storyboardVideoFixture,
-      status: 'running',
-      stage: 'production',
-      versions: [{ version: 1, status: 'running', phase: 'composing', previewReady: true }],
-    }
-
-    render(<VideoConversation video={video} token="tok" busy={false} onSend={vi.fn()} onRetry={vi.fn()} />)
-
-    expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
-    expect(screen.getByText('Sending a change stops the current render and starts a new version.')).toBeInTheDocument()
+    expect(screen.queryByText(/once Soporti has composed/)).toBeNull()
   })
 
   it('takes change requests without a hint once the version is ready', () => {
@@ -112,7 +98,6 @@ describe('VideoConversation', () => {
     render(<VideoConversation video={video} token="tok" busy={false} onSend={vi.fn()} onRetry={vi.fn()} />)
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
-    expect(screen.queryByText(/stops the current render/)).toBeNull()
     expect(screen.queryByText(/once Soporti has composed/)).toBeNull()
   })
 })

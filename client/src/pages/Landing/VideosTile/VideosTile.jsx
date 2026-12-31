@@ -4,7 +4,7 @@ import { usePlayOnView } from '../hooks/usePlayOnView/usePlayOnView.js'
 import { staggerStyle } from '../stagger.js'
 import './VideosTile.css'
 
-const PHASES = ['Storyboard', 'Composing', 'Music', 'Rendering', 'Ready']
+const PHASES = ['Storyboard', 'Composing', 'Preview', 'Export', 'Ready']
 const READY_PHASE = PHASES.length - 1
 const VIEW_THRESHOLD = 0.4
 

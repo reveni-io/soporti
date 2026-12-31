@@ -84,7 +84,7 @@ describe('useVideoActions', () => {
   it.each([
     ['cancel', [], '/cancel'],
     ['retry', [2], '/versions/2/retry'],
-    ['render', [1], '/versions/1/render'],
+    ['exportVersion', [1], '/versions/1/export'],
   ])('%s posts to the video and hands the updated video over', async (action, args, path) => {
     const queued = { id: VIDEO_ID, status: 'queued', stage: 'production' }
     global.fetch = vi.fn().mockResolvedValue(respond({ video: queued }, 202))
@@ -113,6 +113,22 @@ describe('useVideoActions', () => {
 
     act(() => result.current.closeShare())
 
+    expect(result.current.shareUrl).toBeNull()
+  })
+
+  it('hands the video over instead of a link while the MP4 to share is exporting', async () => {
+    const exporting = { id: VIDEO_ID, status: 'ready', stage: 'production' }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ url: null, exporting: true, video: exporting }, 202))
+
+    const onVideo = vi.fn()
+
+    const { result } = renderHook(() => useVideoActions({ token: 'tok', id: VIDEO_ID, onLogout: vi.fn(), onVideo }))
+
+    await act(() => result.current.share(2))
+
+    expect(onVideo).toHaveBeenCalledTimes(1)
+    expect(onVideo).toHaveBeenCalledWith(exporting)
     expect(result.current.shareUrl).toBeNull()
   })
 

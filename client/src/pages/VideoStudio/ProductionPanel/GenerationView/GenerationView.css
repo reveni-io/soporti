@@ -20,17 +20,6 @@
   flex: 1 1 16rem;
 }
 
-.generation-view__render {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp2);
-}
-
-.generation-view__eta {
-  color: var(--text-secondary);
-  font-size: var(--fs-md);
-}
-
 .generation-view__events {
   display: flex;
   flex-direction: column;
@@ -50,10 +39,4 @@
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-}
-
-.generation-view__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp2);
 }

@@ -4,9 +4,9 @@ import {
   cancelVideo,
   createVideoVariant,
   deleteVideo,
+  exportVideoVersion,
   generateVideo,
   redraftStoryboard,
-  renderVideoVersion,
   retryVideoVersion,
   sendVideoMessage,
   shareVideoVersion,
@@ -26,8 +26,10 @@ export function useVideoActions({ token, id, onLogout, onVideo, onVariant }) {
 
   function share(version) {
     return save(async () => {
-      const { url } = await shareVideoVersion(token, id, version)
-      setShareUrl(absoluteApiUrl(url))
+      const { url, video } = await shareVideoVersion(token, id, version)
+
+      if (video) onVideo(video)
+      if (url) setShareUrl(absoluteApiUrl(url))
     })
   }
 
@@ -47,7 +49,7 @@ export function useVideoActions({ token, id, onLogout, onVideo, onVariant }) {
     generate: () => run(() => generateVideo(token, id)),
     cancel: () => run(() => cancelVideo(token, id)),
     retry: version => run(() => retryVideoVersion(token, id, version)),
-    render: version => run(() => renderVideoVersion(token, id, version)),
+    exportVersion: version => run(() => exportVideoVersion(token, id, version)),
     share,
     closeShare: () => setShareUrl(null),
     createVariant,

@@ -337,8 +337,11 @@ not be assumed.
 
 ## Video rendering
 
-The server renders videos itself, inside its own container: there is no
-separate worker service. `server/Dockerfile` is therefore built on Debian slim
+The server composes and renders videos itself, inside its own container: there
+is no separate worker service. A version is ready as soon as it is composed,
+and the studio plays its live preview right away. The MP4 is rendered only
+when someone exports it (**Export MP4**, or a share link for a version without
+one), as a job of its own that never changes the version. `server/Dockerfile` is therefore built on Debian slim
 (`node:22-bookworm-slim`; Playwright does not support Alpine's musl) and
 carries ffmpeg and Playwright's Chromium headless shell, installed with its
 system libraries at the revision `playwright-core` expects, in `/ms-playwright`.
@@ -370,11 +373,11 @@ secrets:
   seccomp profile does not allow, so a browser escape would still run as the
   same user as the API inside its container.
 
-**Memory.** A render forks `VIDEO_RENDER_WORKERS` child processes. Each one runs
+**Memory.** An MP4 export forks `VIDEO_RENDER_WORKERS` child processes. Each one runs
 its own Chromium (~300–500 MB) and an ffmpeg encoder, and the server opens one
 more Chromium to synthesize the soundtrack and plan the frames. Give the server
 **at least 2 GB of RAM**, and budget about 500 MB per worker on top of what the
-API needs. Frames are blended inside the workers, so a render never blocks the
+API needs. Frames are blended inside the workers, so an export never blocks the
 API's event loop.
 
 | Variable | Default | Description |
@@ -384,7 +387,7 @@ API's event loop.
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary that encodes the videos |
 | `VIDEO_MAX_TURNS` | `300` | Safety net of agent turns per video version. At the limit the agent wraps up, and the version only succeeds if the last check of its files passed |
 
-**Render time.** Seeking a frame takes ~3 ms, but each captured subframe (seek +
+**Export time.** Seeking a frame takes ~3 ms, but each captured subframe (seek +
 PNG screenshot at 1080p) costs ~100–150 ms of CPU, and motion blur averages ~3
 subframes per frame at 60 fps (measured on the kit example). One worker
 therefore renders roughly 2–3 frames per second: a 60 s video at 60 fps (3,600
@@ -392,11 +395,11 @@ frames) takes about 20–35 min on one vCPU and about 10 min with 4 workers. At
 30 fps it takes half as long.
 
 **Cost.** The one-click manifests ask for 2 GB instances so a fresh deploy can
-render: `apps-s-1vcpu-2gb` on DigitalOcean App Platform ($25/month, up from $5
+export MP4s: `apps-s-1vcpu-2gb` on DigitalOcean App Platform ($25/month, up from $5
 for the 512 MB `basic-xxs`) and `standard` on Render ($25/month, up from $7 for
 the 512 MB `starter`). On one vCPU the default is a single worker, so long
-videos take a while; each extra vCPU allows one more worker (and ~500 MB more
-RAM). Prices are those listed when this was written — check each provider's
+exports take a while, though the video can be watched as soon as it is
+composed; each extra vCPU allows one more worker (and ~500 MB more RAM). Prices are those listed when this was written — check each provider's
 pricing page.
 
 ## Set up passkeys

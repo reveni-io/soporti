@@ -309,17 +309,15 @@ describe('VideoStudio in production', () => {
     expect(callsTo('GET', `${VERSION_URL}/1/preview`)).toHaveLength(0)
   })
 
-  it('plays the live preview while the MP4 renders', async () => {
-    const rendering = {
+  it('plays the live preview of a ready version while its MP4 exports, and still takes a change', async () => {
+    const exporting = {
       ...readyVersionFixture,
-      status: 'running',
-      phase: 'rendering',
-      progress: 60,
-      etaSeconds: 120,
       hasVideo: false,
+      export: { status: 'running', progress: 60, etaSeconds: 120, error: null },
     }
+
     mockApi({
-      [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([rendering]) }),
+      [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([exporting]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
     })
     render(
@@ -331,10 +329,9 @@ describe('VideoStudio in production', () => {
     const frame = await screen.findByTitle('Live preview of version 1')
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
     expect(frame).toHaveAttribute('srcdoc', BUNDLE)
-    expect(screen.getByRole('progressbar', { name: 'Render progress' })).toHaveAttribute('aria-valuenow', '60')
-    expect(screen.getByText('Rendering the MP4 · 60% · About 2 min left')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeDisabled()
-    expect(screen.getByText('Sending a change stops the current render and starts a new version.')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '60')
+    expect(screen.getByText('Exporting the MP4 · 60% · About 2 min left')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
   })
 
   it('plays the MP4 fetched with the token and offers it as a download', async () => {
@@ -360,18 +357,19 @@ describe('VideoStudio in production', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-1')
   })
 
-  it('switches versions, revoking the previous MP4, and renders an old version again', async () => {
+  it('switches versions, revoking the previous MP4, and exports an old version again', async () => {
     const user = userEvent.setup()
     const latest = { ...readyVersionFixture, version: 3 }
     const second = { ...readyVersionFixture, version: 2 }
     const first = { ...readyVersionFixture, hasVideo: false }
-    const rerendering = { ...first, kind: 'render', status: 'queued' }
+    const exporting = { ...first, export: { ...first.export, status: 'queued' } }
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, second, first]) }),
       [`GET ${VERSION_URL}/3/video`]: respondBlob('v3'),
       [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
-      [`POST ${VERSION_URL}/1/render`]: respond({ video: productionVideo([latest, second, rerendering]) }, 202),
+      [`POST ${VERSION_URL}/1/export`]: respond({ video: productionVideo([latest, second, exporting]) }, 202),
     })
     render(
       <MemoryRouter>
@@ -390,13 +388,11 @@ describe('VideoStudio in production', () => {
     await user.click(screen.getByRole('tab', { name: 'v1' }))
     expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file-2')
-    await user.click(screen.getByRole('button', { name: 'Render this version' }))
+    await user.click(screen.getByRole('button', { name: 'Export MP4' }))
 
-    expect(callsTo('POST', `${VERSION_URL}/1/render`)).toHaveLength(1)
-    expect(
-      await screen.findByText('This version is queued: it renders once the videos ahead of it are done.')
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(callsTo('POST', `${VERSION_URL}/1/export`)).toHaveLength(1)
+    expect(await screen.findByText('Exporting the MP4 · 0%')).toBeInTheDocument()
+    expect(screen.getByTitle('Live preview of version 1')).toBeInTheDocument()
   })
 
   it('copies a public link to the version', async () => {
@@ -499,18 +495,18 @@ describe('VideoStudio in production', () => {
     expect(callsTo('POST', `${VERSION_URL}/1/retry`)).toHaveLength(1)
   })
 
-  it('keeps polling an older version rendering again under a ready latest one until its MP4 is ready', async () => {
+  it('keeps polling while an older version exports under a ready latest one until its MP4 is ready', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const latest = { ...readyVersionFixture, version: 2 }
     const first = { ...readyVersionFixture, hasVideo: false }
-    const rendering = { ...first, kind: 'render', status: 'running', phase: 'rendering', progress: 40 }
+    const exporting = { ...first, export: { status: 'running', progress: 40, etaSeconds: null, error: null } }
     const routes = {
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, first]) }),
       [`GET ${VERSION_URL}/2/video`]: respondBlob('v2'),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
       [`GET ${VERSION_URL}/1/video`]: respondBlob('v1'),
-      [`POST ${VERSION_URL}/1/render`]: respond({ video: productionVideo([latest, rendering]) }, 202),
+      [`POST ${VERSION_URL}/1/export`]: respond({ video: productionVideo([latest, exporting]) }, 202),
     }
     mockApi(routes)
     render(
@@ -520,12 +516,10 @@ describe('VideoStudio in production', () => {
     )
 
     await user.click(await screen.findByRole('tab', { name: 'v1' }))
-    await user.click(await screen.findByRole('button', { name: 'Render this version' }))
-    expect(await screen.findByText('Rendering the MP4 · 40%')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Export MP4' }))
+    expect(await screen.findByText('Exporting the MP4 · 40%')).toBeInTheDocument()
 
-    routes[`GET ${VIDEO_URL}`] = respond({
-      video: productionVideo([latest, { ...first, kind: 'render', hasVideo: true }]),
-    })
+    routes[`GET ${VIDEO_URL}`] = respond({ video: productionVideo([latest, { ...first, hasVideo: true }]) })
     await vi.advanceTimersByTimeAsync(2000)
 
     expect(await screen.findByLabelText('Version 1')).toHaveAttribute('src', expect.stringMatching(/^blob:/))
@@ -533,7 +527,7 @@ describe('VideoStudio in production', () => {
     vi.useRealTimers()
   })
 
-  it('polls the video and shows the preview once it is ready', async () => {
+  it('polls the video and shows the preview as soon as the version is composed, without an MP4', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const composing = {
       ...readyVersionFixture,
@@ -542,7 +536,7 @@ describe('VideoStudio in production', () => {
       previewReady: false,
       hasVideo: false,
     }
-    const rendering = { ...composing, phase: 'rendering', progress: 5, previewReady: true }
+    const composed = { ...composing, status: 'ready', phase: null, previewReady: true }
     const routes = {
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([composing]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
@@ -555,10 +549,12 @@ describe('VideoStudio in production', () => {
     )
     expect(await screen.findByText('The frames Soporti reviews appear here as it composes.')).toBeInTheDocument()
 
-    routes[`GET ${VIDEO_URL}`] = respond({ video: productionVideo([rendering]) })
+    routes[`GET ${VIDEO_URL}`] = respond({ video: productionVideo([composed]) })
     await vi.advanceTimersByTimeAsync(2000)
 
     expect(await screen.findByTitle('Live preview of version 1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export MP4' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
     expect(callsTo('GET', VIDEO_URL)).toHaveLength(2)
     vi.useRealTimers()
   })

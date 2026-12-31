@@ -39,7 +39,7 @@ describe('BentoSection', () => {
   it('says how long and in which shape a video can be', () => {
     render(<BentoSection />)
 
-    expect(screen.getByText(/renders an MP4 of 5 to 90 seconds, wide, square or tall/i)).toBeInTheDocument()
+    expect(screen.getByText(/makes a video of 5 to 90 seconds, wide, square or tall/i)).toBeInTheDocument()
   })
 
   it('says a bot can hand work to another one', () => {

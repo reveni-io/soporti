@@ -11,14 +11,14 @@ const SLUG_SEPARATOR_RE = /[^a-z0-9]+/g
 const SLUG_EDGES_RE = /^-+|-+$/g
 const DEFAULT_FILE_NAME = 'video'
 
-export function isComposing(version) {
-  if (version.status === VERSION_STATUSES.QUEUED) return true
+const ACTIVE_STATUSES = [VERSION_STATUSES.QUEUED, VERSION_STATUSES.RUNNING]
 
-  return version.status === VERSION_STATUSES.RUNNING && !version.previewReady
+export function isComposing(version) {
+  return ACTIVE_STATUSES.includes(version.status)
 }
 
-export function isRendering(version) {
-  return version.status === VERSION_STATUSES.RUNNING && version.previewReady
+export function isExporting(version) {
+  return ACTIVE_STATUSES.includes(version.export?.status)
 }
 
 export function estimateQueueMinutes(queuePosition) {

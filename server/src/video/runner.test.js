@@ -4,21 +4,32 @@ vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), rm: vi.fn() }))
 vi.mock('../db/video-versions.js', () => {
   return {
     claimNextVersion: vi.fn(),
-    completeVersion: vi.fn(),
     failVersion: vi.fn(),
     markPreviewReady: vi.fn(),
     markVersionCancelled: vi.fn(),
     materializeVersionFiles: vi.fn(),
     requeueInterruptedVersions: vi.fn(),
+    saveVersionProgress: vi.fn(),
+  }
+})
+vi.mock('../db/video-exports.js', () => {
+  return {
+    claimNextExport: vi.fn(),
+    completeExport: vi.fn(),
+    failExport: vi.fn(),
+    markExportCancelled: vi.fn(),
+    requeueInterruptedExports: vi.fn(),
+    saveExportProgress: vi.fn(),
   }
 })
 vi.mock('../db/video-files.js', () => ({ loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }))
 vi.mock('./bundle.js', () => ({ bundleProject: vi.fn() }))
 vi.mock('./kit.js', () => ({ loadKit: vi.fn(() => ({ scripts: [], runtime: '' })) }))
 vi.mock('./render.js', () => ({ renderVideo: vi.fn() }))
-vi.mock('./thumbnail.js', () => ({ extractThumbnail: vi.fn() }))
+vi.mock('./contact-sheet.js', () => ({ captureFrame: vi.fn() }))
+vi.mock('./thumbnail.js', () => ({ encodeThumbnail: vi.fn() }))
 vi.mock('./agent.js', () => ({ composeVideo: vi.fn() }))
-vi.mock('./notify.js', () => ({ notifyVersionOutcome: vi.fn() }))
+vi.mock('./notify.js', () => ({ notifyExportOutcome: vi.fn(), notifyVersionOutcome: vi.fn() }))
 vi.mock('./progress.js', async importOriginal => {
   const actual = await importOriginal()
   return { ...actual, createProgressReporter: vi.fn() }
@@ -26,17 +37,20 @@ vi.mock('./progress.js', async importOriginal => {
 
 const { readFile, rm } = await import('node:fs/promises')
 const versions = await import('../db/video-versions.js')
+const exportsDb = await import('../db/video-exports.js')
 const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js')
 const { bundleProject } = await import('./bundle.js')
 const { renderVideo } = await import('./render.js')
-const { extractThumbnail } = await import('./thumbnail.js')
+const { captureFrame } = await import('./contact-sheet.js')
+const { encodeThumbnail } = await import('./thumbnail.js')
 const { composeVideo } = await import('./agent.js')
-const { notifyVersionOutcome } = await import('./notify.js')
+const { notifyExportOutcome, notifyVersionOutcome } = await import('./notify.js')
 const { createProgressReporter } = await import('./progress.js')
 const { VideoProjectError } = await import('./project-error.js')
 const { startVideoRunner, stopVideoRunner, wakeVideoRunner, cancelVideoVersion } = await import('./runner.js')
 
 const MP4 = Buffer.from('mp4-bytes')
+const PNG = Buffer.from('png-bytes')
 const JPEG = Buffer.from('jpeg-bytes')
 const FILES = { 'project.json': '{}' }
 const ASSETS = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
@@ -48,8 +62,6 @@ function job(overrides = {}) {
     id: 41,
     videoId: 'video-1',
     version: 2,
-    kind: 'compose',
-    previewReady: false,
     basedOn: 1,
     events: [],
     video: { id: 'video-1', userId: 7, title: 'Reports', brief: {}, storyboard: {} },
@@ -57,26 +69,45 @@ function job(overrides = {}) {
   }
 }
 
+function exportJob(overrides = {}) {
+  return { id: 51, videoId: 'video-2', version: 3, video: { id: 'video-2', userId: 7, title: 'Refunds' }, ...overrides }
+}
+
 function renderResult() {
   return { mp4Path: '/tmp/work/video.mp4', durationMs: 62_000, sizeBytes: MP4.length }
 }
 
-function queue(...jobs) {
+function queueVersions(...jobs) {
   versions.claimNextVersion.mockReset()
   for (const item of jobs) versions.claimNextVersion.mockResolvedValueOnce(item)
   versions.claimNextVersion.mockResolvedValue(null)
 }
 
-async function settle() {
-  await vi.waitFor(() => expect(versions.claimNextVersion.mock.calls.length).toBeGreaterThan(0))
-  await new Promise(resolve => setTimeout(resolve, 0))
-  await vi.waitFor(() => {
-    const outcomes =
-      versions.completeVersion.mock.calls.length +
-      versions.failVersion.mock.calls.length +
-      versions.markVersionCancelled.mock.calls.length
-    expect(outcomes).toBeGreaterThan(0)
-  })
+function queueExports(...jobs) {
+  exportsDb.claimNextExport.mockReset()
+  for (const item of jobs) exportsDb.claimNextExport.mockResolvedValueOnce(item)
+  exportsDb.claimNextExport.mockResolvedValue(null)
+}
+
+function countOutcomes() {
+  return [
+    versions.markPreviewReady,
+    versions.failVersion,
+    versions.markVersionCancelled,
+    exportsDb.completeExport,
+    exportsDb.failExport,
+    exportsDb.markExportCancelled,
+  ].reduce((total, mock) => total + mock.mock.calls.length, 0)
+}
+
+async function settle(outcomes = 1) {
+  await vi.waitFor(() => expect(countOutcomes()).toBeGreaterThanOrEqual(outcomes))
+}
+
+function hangUntilAborted() {
+  return ({ signal }) => {
+    return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
+  }
 }
 
 beforeEach(() => {
@@ -84,18 +115,24 @@ beforeEach(() => {
   reporter = { update: vi.fn(), step: vi.fn(), event: vi.fn(), close: vi.fn().mockResolvedValue(undefined) }
   createProgressReporter.mockReturnValue(reporter)
   versions.requeueInterruptedVersions.mockResolvedValue(0)
-  versions.completeVersion.mockResolvedValue(true)
   versions.failVersion.mockResolvedValue(true)
   versions.markPreviewReady.mockResolvedValue(true)
   versions.markVersionCancelled.mockResolvedValue(true)
+  exportsDb.requeueInterruptedExports.mockResolvedValue(0)
+  exportsDb.completeExport.mockResolvedValue(true)
+  exportsDb.failExport.mockResolvedValue(true)
+  exportsDb.markExportCancelled.mockResolvedValue(true)
+  queueVersions()
+  queueExports()
   readProjectFiles.mockResolvedValue(FILES)
   loadVideoAssets.mockResolvedValue(ASSETS)
   bundleProject.mockReturnValue({ html: '<html>bundle</html>', project: {} })
   renderVideo.mockResolvedValue(renderResult())
-  extractThumbnail.mockResolvedValue(JPEG)
+  captureFrame.mockResolvedValue(PNG)
+  encodeThumbnail.mockResolvedValue(JPEG)
   readFile.mockResolvedValue(MP4)
   rm.mockResolvedValue(undefined)
-  composeVideo.mockResolvedValue({ summary: 'A tour of one-click sharing.' })
+  composeVideo.mockResolvedValue({ summary: 'A tour of one-click sharing.', durationMs: 62_000 })
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -105,51 +142,39 @@ afterEach(() => {
 })
 
 describe('video runner', () => {
-  it('re-queues the versions a restart interrupted when it starts', async () => {
+  it('re-queues the versions and the exports a restart interrupted when it starts', async () => {
     versions.requeueInterruptedVersions.mockResolvedValue(2)
-    queue()
+    exportsDb.requeueInterruptedExports.mockResolvedValue(1)
 
     await startVideoRunner()
 
     expect(versions.requeueInterruptedVersions).toHaveBeenCalledTimes(1)
+    expect(exportsDb.requeueInterruptedExports).toHaveBeenCalledTimes(1)
+    expect(console.log).toHaveBeenCalledTimes(2)
     expect(console.log).toHaveBeenCalledWith('[videos] Re-queued 2 video version(s) interrupted by the restart.')
+    expect(console.log).toHaveBeenCalledWith('[videos] Re-queued 1 MP4 export(s) interrupted by the restart.')
     expect(rm).toHaveBeenCalledWith(expect.stringMatching(/soporti-videos$/), { recursive: true, force: true })
   })
 
-  it('prepares, composes, renders and stores a compose version, then tells the owner', async () => {
-    queue(job())
+  it('makes a version ready as soon as it is composed, without rendering an MP4, and tells the owner', async () => {
+    queueVersions(job())
 
     await startVideoRunner()
     await settle()
 
+    expect(versions.materializeVersionFiles).toHaveBeenCalledTimes(1)
     expect(versions.materializeVersionFiles).toHaveBeenCalledWith(expect.objectContaining({ id: 41, basedOn: 1 }))
     expect(composeVideo).toHaveBeenCalledTimes(1)
     expect(composeVideo.mock.calls[0][0].id).toBe(41)
-    expect(versions.markPreviewReady).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 41 }),
-      'A tour of one-click sharing.'
-    )
-    expect(bundleProject).toHaveBeenCalledWith({
-      files: FILES,
-      assets: ASSETS,
-      kit: { scripts: [], runtime: '' },
-      mode: 'render',
-    })
-    expect(renderVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        html: '<html>bundle</html>',
-        workDir: expect.stringMatching(/soporti-videos\/41-\d+$/),
-      })
-    )
-    expect(extractThumbnail).toHaveBeenCalledWith({ mp4Path: '/tmp/work/video.mp4', atSeconds: 21.7 })
-    expect(versions.completeVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
-      mp4: MP4,
-      thumbnail: JPEG,
+    expect(renderVideo).not.toHaveBeenCalled()
+    expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
+    expect(versions.markPreviewReady).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
+      summary: 'A tour of one-click sharing.',
       durationMs: 62_000,
-      sizeBytes: MP4.length,
+      thumbnail: JPEG,
       message: 'Version 2 is ready (1:02).',
     })
-    expect(rm).toHaveBeenCalledWith(expect.stringMatching(/soporti-videos\/41-\d+$/), { recursive: true, force: true })
+    expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
     expect(notifyVersionOutcome).toHaveBeenCalledWith({
       job: expect.objectContaining({ id: 41 }),
       status: 'ready',
@@ -157,74 +182,215 @@ describe('video runner', () => {
     })
   })
 
-  it('reports the phases in order and maps render progress to percent, step and eta', async () => {
-    renderVideo.mockImplementation(async ({ onProgress }) => {
-      onProgress({ phase: 'music', done: 1, total: 2, etaSeconds: null })
-      onProgress({ phase: 'rendering', done: 30, total: 120, etaSeconds: 45 })
-      onProgress({ phase: 'finalizing', done: 0, total: 0, etaSeconds: null })
-      return renderResult()
+  it('draws the thumbnail from one frame of the preview at the same instant as before', async () => {
+    queueVersions(job())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(bundleProject).toHaveBeenCalledTimes(1)
+    expect(bundleProject).toHaveBeenCalledWith({
+      files: FILES,
+      assets: ASSETS,
+      kit: { scripts: [], runtime: '' },
+      mode: 'render',
     })
-    queue(job())
+    expect(captureFrame).toHaveBeenCalledTimes(1)
+    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7, signal: expect.any(AbortSignal) })
+    expect(encodeThumbnail).toHaveBeenCalledTimes(1)
+    expect(encodeThumbnail).toHaveBeenCalledWith(PNG)
+  })
+
+  it.each([
+    ['the frame cannot be drawn', () => captureFrame.mockRejectedValue(new Error('The page failed to boot.'))],
+    ['the files cannot be read', () => readProjectFiles.mockRejectedValue(new Error('Connection reset.'))],
+  ])('still makes the version ready, without a thumbnail, when %s', async (_case, breakThumbnail) => {
+    breakThumbnail()
+    queueVersions(job())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
+    expect(versions.markPreviewReady).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 41 }),
+      expect.objectContaining({ thumbnail: null })
+    )
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith(
+      '[videos] Failed to draw the thumbnail of a video version:',
+      41,
+      expect.any(Error)
+    )
+  })
+
+  it('reports the composition phases in order', async () => {
+    queueVersions(job())
 
     await startVideoRunner()
     await settle()
 
     const phases = reporter.update.mock.calls.map(([fields]) => fields.phase).filter(Boolean)
-    expect(phases).toEqual(['preparing', 'composing', 'music', 'music', 'rendering', 'finalizing'])
-    expect(reporter.update).toHaveBeenCalledWith({
-      phase: 'rendering',
-      progress: 25,
-      etaSeconds: 45,
-      step: 'Rendering frame 30 of 120',
-    })
-    expect(reporter.update).toHaveBeenCalledWith({
-      phase: 'finalizing',
-      progress: null,
-      etaSeconds: null,
-      step: 'Mixing the sound and encoding the MP4',
+
+    expect(phases).toEqual(['preparing', 'composing'])
+    expect(createProgressReporter).toHaveBeenCalledTimes(1)
+    expect(createProgressReporter).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
+      save: versions.saveVersionProgress,
+      onCancelRequested: expect.any(Function),
     })
   })
 
-  it('jumps straight to the music for a render version and for a version whose preview is ready', async () => {
-    queue(job({ kind: 'render', previewReady: true }), job({ id: 42, kind: 'compose', previewReady: true }))
-
-    await startVideoRunner()
-    await vi.waitFor(() => expect(versions.completeVersion).toHaveBeenCalledTimes(2))
-
-    expect(versions.materializeVersionFiles).not.toHaveBeenCalled()
-    expect(composeVideo).not.toHaveBeenCalled()
-    expect(renderVideo).toHaveBeenCalledTimes(2)
-  })
-
-  it('runs one version at a time, oldest first, and claims the next when one ends', async () => {
-    let finishFirst
-    renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve)))
-    queue(job({ id: 1, previewReady: true }), job({ id: 2, previewReady: true }))
-
-    await startVideoRunner()
-    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
-    wakeVideoRunner()
-    await new Promise(resolve => setTimeout(resolve, 10))
-
-    expect(versions.claimNextVersion).toHaveBeenCalledTimes(1)
-
-    finishFirst(renderResult())
-    await vi.waitFor(() => expect(versions.completeVersion).toHaveBeenCalledTimes(2))
-    expect(versions.completeVersion.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
-  })
-
-  it('fails the version with the sentence of a project error and tells the owner', async () => {
-    composeVideo.mockRejectedValue(new VideoProjectError('The video did not pass its last check: boom.'))
-    queue(job())
+  it('exports the MP4 of a queued export and stores it, with a short notice to the owner', async () => {
+    queueExports(exportJob())
 
     await startVideoRunner()
     await settle()
 
-    expect(renderVideo).not.toHaveBeenCalled()
+    expect(composeVideo).not.toHaveBeenCalled()
+    expect(renderVideo).toHaveBeenCalledTimes(1)
+    expect(renderVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        html: '<html>bundle</html>',
+        workDir: expect.stringMatching(/soporti-videos\/51-\d+$/),
+      })
+    )
+    expect(exportsDb.completeExport).toHaveBeenCalledTimes(1)
+    expect(exportsDb.completeExport).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
+      mp4: MP4,
+      durationMs: 62_000,
+      sizeBytes: MP4.length,
+    })
+    expect(rm).toHaveBeenCalledTimes(2)
+    expect(rm).toHaveBeenNthCalledWith(2, expect.stringMatching(/soporti-videos\/51-\d+$/), {
+      recursive: true,
+      force: true,
+    })
+    expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
+    expect(notifyExportOutcome).toHaveBeenCalledWith({ job: expect.objectContaining({ id: 51 }), status: 'ready' })
+    expect(notifyVersionOutcome).not.toHaveBeenCalled()
+  })
+
+  it('reports the export as one percentage across its phases, with the time left', async () => {
+    renderVideo.mockImplementation(async ({ onProgress }) => {
+      onProgress({ phase: 'music', done: 1, total: 2, etaSeconds: null })
+      onProgress({ phase: 'rendering', done: 30, total: 120, etaSeconds: 45 })
+      onProgress({ phase: 'finalizing', done: 2, total: 2, etaSeconds: 0 })
+      onProgress({ phase: 'finalizing', done: 0, total: 0, etaSeconds: null })
+      return renderResult()
+    })
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(reporter.update.mock.calls.map(([fields]) => fields)).toEqual([
+      { progress: 3, etaSeconds: null },
+      { progress: 28, etaSeconds: 45 },
+      { progress: 100, etaSeconds: 0 },
+      { progress: 95, etaSeconds: null },
+    ])
+    expect(createProgressReporter).toHaveBeenCalledTimes(1)
+    expect(createProgressReporter).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
+      save: exportsDb.saveExportProgress,
+      onCancelRequested: expect.any(Function),
+    })
+  })
+
+  it('fails the export, leaves the version alone and tells the owner', async () => {
+    renderVideo.mockRejectedValue(new Error('ffmpeg exited with code 1'))
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(exportsDb.failExport).toHaveBeenCalledTimes(1)
+    expect(exportsDb.failExport).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
+      error: 'Something went wrong while exporting the MP4. Try again.',
+    })
+    expect(versions.failVersion).not.toHaveBeenCalled()
+    expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
+    expect(notifyExportOutcome).toHaveBeenCalledWith({
+      job: expect.objectContaining({ id: 51 }),
+      status: 'failed',
+      error: 'Something went wrong while exporting the MP4. Try again.',
+    })
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith('[videos] Failed to process a video version:', 51, expect.any(Error))
+  })
+
+  it('cancels a running export: aborts the render and marks only the export cancelled', async () => {
+    renderVideo.mockImplementation(hangUntilAborted())
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
+    cancelVideoVersion(51)
+    await settle()
+
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledTimes(1)
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledWith(51)
+    expect(versions.markVersionCancelled).not.toHaveBeenCalled()
+    expect(notifyExportOutcome).not.toHaveBeenCalled()
+  })
+
+  it('aborts the export when the database reports a cancel request', async () => {
+    renderVideo.mockImplementation(hangUntilAborted())
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
+    createProgressReporter.mock.calls[0][1].onCancelRequested()
+    await settle()
+
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledTimes(1)
+    expect(exportsDb.markExportCancelled).toHaveBeenCalledWith(51)
+  })
+
+  it('does not tell the owner about an export whose version was deleted while it ran', async () => {
+    exportsDb.completeExport.mockResolvedValue(false)
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(notifyExportOutcome).not.toHaveBeenCalled()
+  })
+
+  it('runs one job at a time, compositions before exports, and claims the next when one ends', async () => {
+    let finishExport
+
+    renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
+    queueExports(exportJob({ id: 1 }), exportJob({ id: 2 }))
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
+    queueVersions(job({ id: 3 }))
+    wakeVideoRunner()
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    expect(composeVideo).not.toHaveBeenCalled()
+
+    finishExport(renderResult())
+    await settle(3)
+
+    expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3])
+    expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
+    expect(composeVideo.mock.invocationCallOrder[0]).toBeLessThan(renderVideo.mock.invocationCallOrder[1])
+  })
+
+  it('fails the version with the sentence of a project error and tells the owner', async () => {
+    composeVideo.mockRejectedValue(new VideoProjectError('The video did not pass its last check: boom.'))
+    queueVersions(job())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(versions.failVersion).toHaveBeenCalledTimes(1)
     expect(versions.failVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
       error: 'The video did not pass its last check: boom.',
       message: 'Version 2 failed: The video did not pass its last check: boom.',
     })
+    expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
     expect(notifyVersionOutcome).toHaveBeenCalledWith({
       job: expect.objectContaining({ id: 41 }),
       status: 'failed',
@@ -233,22 +399,24 @@ describe('video runner', () => {
   })
 
   it('hides an unexpected error behind a generic sentence and logs it', async () => {
-    renderVideo.mockRejectedValue(new Error('ffmpeg exited with code 1'))
-    queue(job({ previewReady: true }))
+    composeVideo.mockRejectedValue(new Error('model overloaded'))
+    queueVersions(job())
 
     await startVideoRunner()
     await settle()
 
+    expect(versions.failVersion).toHaveBeenCalledTimes(1)
     expect(versions.failVersion).toHaveBeenCalledWith(expect.anything(), {
       error: 'Something went wrong while making this version. Try again.',
       message: 'Version 2 failed: Something went wrong while making this version. Try again.',
     })
-    expect(console.error).toHaveBeenCalledWith('[videos] Failed to make a video version:', 41, expect.any(Error))
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith('[videos] Failed to process a video version:', 41, expect.any(Error))
   })
 
   it('does not tell the owner when the version was deleted while it ran', async () => {
-    versions.completeVersion.mockResolvedValue(false)
-    queue(job({ previewReady: true }))
+    versions.markPreviewReady.mockResolvedValue(false)
+    queueVersions(job())
 
     await startVideoRunner()
     await settle()
@@ -257,37 +425,37 @@ describe('video runner', () => {
   })
 
   it('cancels the running version: aborts the agent and marks it cancelled, with no message or DM', async () => {
-    composeVideo.mockImplementation((_job, { signal }) => {
-      return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
-    })
-    queue(job())
+    composeVideo.mockImplementation((_job, options) => hangUntilAborted()(options))
+    queueVersions(job())
 
     await startVideoRunner()
     await vi.waitFor(() => expect(composeVideo).toHaveBeenCalledTimes(1))
     cancelVideoVersion(41)
     await settle()
 
+    expect(versions.markVersionCancelled).toHaveBeenCalledTimes(1)
     expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
     expect(versions.failVersion).not.toHaveBeenCalled()
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
   })
 
-  it('aborts the render when the database reports a cancel request', async () => {
-    renderVideo.mockImplementation(({ signal }) => {
-      return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('cancelled'))))
-    })
-    queue(job({ previewReady: true }))
+  it('cancels a version while its thumbnail is drawn, without waiting for the capture', async () => {
+    captureFrame.mockImplementation(options => hangUntilAborted()(options))
+    queueVersions(job())
 
     await startVideoRunner()
-    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
-    createProgressReporter.mock.calls[0][1].onCancelRequested()
+    await vi.waitFor(() => expect(captureFrame).toHaveBeenCalledTimes(1))
+    cancelVideoVersion(41)
     await settle()
 
+    expect(versions.markVersionCancelled).toHaveBeenCalledTimes(1)
     expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
+    expect(versions.markPreviewReady).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('stops claiming once stopped and ignores cancels of versions it does not run', async () => {
-    queue(job())
+    queueVersions(job())
     await startVideoRunner()
     await settle()
     stopVideoRunner()
@@ -305,19 +473,21 @@ describe('video runner', () => {
 
     await startVideoRunner()
     await vi.waitFor(() => {
-      expect(console.error).toHaveBeenCalledWith('[videos] Failed to claim a queued video version:', expect.any(Error))
+      expect(console.error).toHaveBeenCalledTimes(1)
+      expect(console.error).toHaveBeenCalledWith('[videos] Failed to claim a queued video job:', expect.any(Error))
     })
   })
 
   it('logs when recording the outcome itself fails', async () => {
     versions.failVersion.mockRejectedValue(new Error('db down'))
     composeVideo.mockRejectedValue(new VideoProjectError('Nope.'))
-    queue(job())
+    queueVersions(job())
 
     await startVideoRunner()
     await vi.waitFor(() => {
+      expect(console.error).toHaveBeenCalledTimes(1)
       expect(console.error).toHaveBeenCalledWith(
-        '[videos] Failed to record the outcome of a video version:',
+        '[videos] Failed to record the outcome of a video job:',
         41,
         expect.any(Error)
       )

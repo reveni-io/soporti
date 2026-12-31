@@ -64,7 +64,7 @@ const ROW = { repo: 'acme/web', path: 'screens/row' }
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
-const PASSING = { ok: true, errors: [] }
+const PASSING = { ok: true, errors: [], meta: { width: 1920, height: 1080, fps: 60, duration: 31.25 } }
 const FAILING = { ok: false, errors: ['Caption "Hi" is readable for 0.4 s but needs 0.9 s.', 'Second.', 'Third.'] }
 
 let reporter
@@ -140,7 +140,7 @@ describe('composeVideo', () => {
 
     const result = await composeVideo(job(), { signal, reporter })
 
-    expect(result).toEqual({ summary: 'A short tour of one-click sharing.' })
+    expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250 })
     expect(resolveModelForAgent).toHaveBeenCalledWith(SELECTION)
     expect(Agent).toHaveBeenCalledWith({
       name: 'Video composer',
@@ -230,7 +230,7 @@ describe('composeVideo', () => {
 
     const result = await composeVideo(job(), { signal: new AbortController().signal, reporter })
 
-    expect(result).toEqual({ summary: 'The video is composed.' })
+    expect(result).toEqual({ summary: 'The video is composed.', durationMs: 31_250 })
   })
 
   it('wraps up at the turn limit with one last turn that cannot call tools', async () => {

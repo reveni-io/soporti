@@ -10,20 +10,12 @@ describe('PhaseStepper', () => {
   it('lists every step of the generation', () => {
     render(<PhaseStepper phase="composing" />)
 
-    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'Preparing',
-      'Composing',
-      'Music',
-      'Rendering',
-      'Ready',
-    ])
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Preparing', 'Composing', 'Ready'])
   })
 
   it.each([
     ['preparing', 'Preparing'],
-    ['music', 'Music'],
-    ['rendering', 'Rendering'],
-    ['finalizing', 'Rendering'],
+    ['composing', 'Composing'],
     [null, 'Preparing'],
   ])('marks the current step for the %s phase', (phase, label) => {
     render(<PhaseStepper phase={phase} />)
@@ -32,10 +24,10 @@ describe('PhaseStepper', () => {
   })
 
   it('marks the steps already done', () => {
-    render(<PhaseStepper phase="music" />)
+    render(<PhaseStepper phase="composing" />)
 
     expect(screen.getByText('Preparing')).toHaveClass('phase-stepper__step--done')
-    expect(screen.getByText('Composing')).toHaveClass('phase-stepper__step--done')
+    expect(screen.getByText('Composing')).toHaveClass('phase-stepper__step--current')
     expect(screen.getByText('Ready')).toHaveClass('phase-stepper__step--pending')
   })
 })

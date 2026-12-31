@@ -12,7 +12,7 @@ import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUC
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
 import { describeSources, describeUnreadSources, resolvePendingSources, sourceKey } from './sources.js'
-import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, MS_PER_SECOND, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
 const WRAP_UP_TURNS = 1
@@ -172,7 +172,10 @@ export async function composeVideo(job, { signal, reporter }) {
     const { result } = await runComposer({ agent, finalAnswerModelSettings, effort, input, ctx })
     const summary = typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
 
-    return { summary: withMissingSources(summary || DEFAULT_SUMMARY, missing) }
+    return {
+      summary: withMissingSources(summary || DEFAULT_SUMMARY, missing),
+      durationMs: Math.round(ctx.state.lastCheck.meta.duration * MS_PER_SECOND),
+    }
   } catch (error) {
     throw toCompositionError(error, ctx)
   }
