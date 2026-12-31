@@ -56,6 +56,21 @@ describe('VideoComposer', () => {
     expect(screen.queryByRole('list', { name: 'Attachments' })).not.toBeInTheDocument()
   })
 
+  it('locks the file picker while a message is being sent', () => {
+    render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={true}
+        token="tok"
+        onLogout={vi.fn()}
+        onSend={vi.fn()}
+      />
+    )
+
+    expect(screen.getByLabelText('Attach files')).toBeDisabled()
+  })
+
   it('keeps the draft when sending fails', async () => {
     const onSend = vi.fn().mockResolvedValue(false)
     const user = userEvent.setup()

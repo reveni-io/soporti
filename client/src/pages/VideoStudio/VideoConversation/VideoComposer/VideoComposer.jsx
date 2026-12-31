@@ -35,7 +35,7 @@ export default function VideoComposer({ placeholder, submitLabel = 'Send', disab
       <AttachmentField
         attachments={uploads.attachments}
         isUploading={uploads.isUploading}
-        disabled={disabled}
+        disabled={disabled || busy}
         error={uploads.error}
         token={token}
         onAddFiles={uploads.addFiles}

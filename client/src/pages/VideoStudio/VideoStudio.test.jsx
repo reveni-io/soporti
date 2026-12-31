@@ -323,7 +323,10 @@ describe('VideoStudio', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     await waitFor(() => expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1))
-    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Add a closing scene' })
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
+      text: 'Add a closing scene',
+      attachments: [],
+    })
     expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes).toEqual([
       { id: 'send', onScreenText: 'Live in minutes', durationSeconds: 24 },
     ])
