@@ -12,6 +12,7 @@ const MAX_TITLE_LENGTH = 80
 const ELLIPSIS = '…'
 const SLASH = '/'
 const INVALID_PATH_ERROR = 'The folder must be a path inside the repo, like "apps/dashboard/src".'
+const INVALID_VOICEOVER_ERROR = '"voiceover" must be true or false.'
 const PATH_RE = /^[\w.-]+(\/[\w.-]+)*$/
 const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
@@ -72,7 +73,7 @@ function parsePath(value) {
 
 function parseVoiceover(value) {
   if (value === undefined) return { value: false }
-  if (typeof value !== 'boolean') return { error: '"voiceover" must be true or false.' }
+  if (typeof value !== 'boolean') return { error: INVALID_VOICEOVER_ERROR }
 
   return { value }
 }

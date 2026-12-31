@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import { exampleProjectFixture } from '../video/__fixtures__/example-project.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 vi.mock('../db/videos.js', () => {
   return {
@@ -443,7 +444,10 @@ describe('videos routes', () => {
     it('returns 400 for a voiceover that is not text or too long', async () => {
       const cases = [
         [42, 'The voiceover of every scene must be text.'],
-        ['x'.repeat(1001), 'The voiceover of a scene is too long (max 1000 characters).'],
+        [
+          'x'.repeat(MAX_NARRATION_LENGTH + 1),
+          `The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).`,
+        ],
       ]
 
       for (const [narration, error] of cases) {

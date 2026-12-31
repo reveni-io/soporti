@@ -28,6 +28,7 @@ import { briefTitle, parseBrief } from '../video/brief.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
+import { describeUnfitNarrations } from '../video/storyboard-notices.js'
 import { isSpeechReady } from '../voice/client.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
@@ -62,8 +63,6 @@ const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that i
 const IDLE_ERROR = 'No version is queued or running.'
 const VOICEOVER_UNAVAILABLE_ERROR =
   'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
-const LONG_NARRATION_ERROR = 'The voiceover of these scenes takes longer to say than the scene lasts'
-const LONG_NARRATION_HINT = 'Shorten their voiceover or give them more time, then generate the video.'
 const REQUEUE_CONFLICTS = {
   retry: 'Only a failed or cancelled version can be retried.',
   render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
@@ -144,7 +143,7 @@ function longNarrationError(video) {
   const long = findLongNarrations(video.storyboard.scenes)
   if (long.length === 0) return null
 
-  return `${LONG_NARRATION_ERROR}: ${long.join(', ')}. ${LONG_NARRATION_HINT}`
+  return describeUnfitNarrations(long)
 }
 
 async function requestChange(req, res, request) {

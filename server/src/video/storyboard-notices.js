@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+const LONG_NARRATION = 'The voiceover of these scenes takes longer to say than the scene lasts'
+const LONG_NARRATION_HINT = 'Shorten their voiceover or give them more time, then generate the video.'
+
 const NOTICES = [
   {
     field: 'missingImages',
@@ -46,5 +49,9 @@ export function completeReply(output) {
 }
 
 export function describeLongNarrations(names) {
-  return `The voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: ${names.join(', ')}. Shorten their voiceover, or give them more time, before you generate the video.`
+  return `${LONG_NARRATION}, even after giving them the time the other scenes had to spare: ${names.join(', ')}. ${LONG_NARRATION_HINT}`
+}
+
+export function describeUnfitNarrations(names) {
+  return `${LONG_NARRATION}: ${names.join(', ')}. ${LONG_NARRATION_HINT}`
 }

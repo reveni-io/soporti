@@ -422,7 +422,7 @@ describe('startStoryboardDraft', () => {
       ])
       expect(storyboard.scenes.map(item => item.narration)).toEqual([words(26), words(26)])
       expect(reply).toBe(
-        'Here is a first storyboard.\n\nThe voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: 1. Hook, 2. End. Shorten their voiceover, or give them more time, before you generate the video.'
+        'Here is a first storyboard.\n\nThe voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: 1. Hook, 2. End. Shorten their voiceover or give them more time, then generate the video.'
       )
     })
   })

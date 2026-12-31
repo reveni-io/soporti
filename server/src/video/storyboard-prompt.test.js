@@ -5,6 +5,8 @@ import {
   buildStoryboardTurnLimitMessage,
   storyboardInstructions,
 } from './storyboard-prompt.js'
+import { NARRATION_WORDS_PER_SECOND } from './narration.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const GONE_ID = '22222222-2222-4222-8222-222222222222'
@@ -55,8 +57,8 @@ describe('storyboardInstructions', () => {
     expect(instructions).toContain("Write it in the brief's language, to be heard rather than read")
     expect(instructions).toContain('with no markdown, emojis, lists, links or symbols the voice would spell out')
     expect(instructions).toContain("never read the scene's `onScreenText` word for word")
-    expect(instructions).toContain('the voice says about 2.6 words per second')
-    expect(instructions).toContain('keep it under 1000 characters')
+    expect(instructions).toContain(`the voice says about ${NARRATION_WORDS_PER_SECOND} words per second`)
+    expect(instructions).toContain(`keep it under ${MAX_NARRATION_LENGTH} characters`)
     expect(instructions).toContain('Leave it empty for a scene with no voice')
     expect(instructions).toContain(
       'keep the `narration` of every scene they did not ask to change exactly as it is, word for word'

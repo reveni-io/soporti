@@ -7,6 +7,7 @@ import {
   isNarrated,
   withNarrationSeconds,
 } from './narration.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 function words(count) {
   return Array.from({ length: count }, (_item, index) => `word${index}`).join(' ')
@@ -46,10 +47,10 @@ describe('capNarrations', () => {
   it('trims the script and cuts it at the length a hand edit accepts, never inside a character', () => {
     const scenes = capNarrations([
       scene('Hook', 0, 5, '  Hello there.  '),
-      scene('Long', 5, 10, `${'x'.repeat(999)}😀`),
+      scene('Long', 5, 10, `${'x'.repeat(MAX_NARRATION_LENGTH - 1)}😀`),
     ])
 
-    expect(scenes.map(item => item.narration)).toEqual(['Hello there.', 'x'.repeat(999)])
+    expect(scenes.map(item => item.narration)).toEqual(['Hello there.', 'x'.repeat(MAX_NARRATION_LENGTH - 1)])
   })
 })
 
