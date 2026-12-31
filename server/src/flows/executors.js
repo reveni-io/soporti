@@ -48,6 +48,8 @@ const STORY_ID_RE = /^(?:sc-)?(\d+)$|\/story\/(\d+)(?:[/?#]|$)/i
 const ZENDESK_WRITES_OFF =
   'Posting notes in Zendesk is off. Turn on “Let Soporti post internal notes on my tickets” in Settings → Connections.'
 const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
+const EMPTY_LABEL = 'The label came out empty, so the email was left as it was.'
+const SHORTCUT_WRITES_OFF = 'Writing in Shortcut is off. An admin can turn it on in /admin.'
 
 const COMPARISONS = {
   [FLOW_OPERATOR_IS]: (actual, expected) => actual === expected,
@@ -194,7 +196,7 @@ function describeLabelChange({ label, remove }) {
 async function labelEmail(block, run) {
   const change = readLabelChange(block, run)
 
-  if (!change.label) throw new Error('The label came out empty, so the email was left as it was.')
+  if (!change.label) throw new Error(EMPTY_LABEL)
   if (run.isTest) return { values: { text: describeLabelChange(change) }, port: FLOW_OUT_PORT }
 
   const { threads } = await labelThreads(run.userId, {
@@ -247,8 +249,7 @@ async function fileStory(block, run, requestedById) {
 }
 
 async function writeInShortcut(block, run) {
-  if (!(await areShortcutWritesEnabled()))
-    throw new Error('Writing in Shortcut is off. An admin can turn it on in /admin.')
+  if (!(await areShortcutWritesEnabled())) throw new Error(SHORTCUT_WRITES_OFF)
 
   const { member } = await getMyMember(run.userId)
   const write = block.values.how === FLOW_SHORTCUT_COMMENT ? commentOnStory : fileStory

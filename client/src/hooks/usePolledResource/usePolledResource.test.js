@@ -255,6 +255,7 @@ describe('usePolledResource', () => {
     await advance(0)
     await advance(INTERVAL_MS)
     act(() => result.current.replaceData(replaced))
+
     await act(async () => {
       answerPoll(respond(RUNNING))
     })

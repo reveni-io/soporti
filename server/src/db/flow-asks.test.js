@@ -62,6 +62,7 @@ const {
 } = await import('./flow-asks.js')
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
 
 beforeEach(() => {
   queue = []
@@ -190,7 +191,7 @@ describe('findAnswerRefusal', () => {
   it('says the time ran out only once the deadline has passed', () => {
     expect(findAnswerRefusal({ expiresAt: null })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: new Date(Date.now() + 60_000) })).toBeNull()
-    expect(findAnswerRefusal({ expiresAt: past })).toBe('Its time ran out, so your answer no longer counts.')
+    expect(findAnswerRefusal({ expiresAt: past })).toBe(TIME_RAN_OUT)
   })
 
   it('leaves a question answered before its deadline to the caller, and says when the deadline answered it', () => {
@@ -198,9 +199,7 @@ describe('findAnswerRefusal', () => {
     const answeredAfter = new Date(past.getTime() + 1000)
 
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredBefore })).toBeNull()
-    expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredAfter })).toBe(
-      'Its time ran out, so your answer no longer counts.'
-    )
+    expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredAfter })).toBe(TIME_RAN_OUT)
   })
 
   it('says the run ended before anyone answered', () => {

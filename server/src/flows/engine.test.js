@@ -5,6 +5,9 @@ import { runFlowGraph } from './engine.js'
 import { findGoOnStart } from './go-on.js'
 
 const LOOP_CHECKS = 5
+const SPENT_LOOP_REASON = '"Does it hold?" used all its tries and nothing comes after.'
+const SHOPIFY_DOWN = 'Shopify is down'
+const STEP_MS = 1500
 
 const BLOCKS = [
   { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
@@ -155,7 +158,7 @@ describe('runFlowGraph', () => {
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
-      reason: '"Does it hold?" used all its tries and nothing comes after.',
+      reason: SPENT_LOOP_REASON,
     })
   })
 
@@ -166,7 +169,7 @@ describe('runFlowGraph', () => {
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
-      reason: '"Does it hold?" used all its tries and nothing comes after.',
+      reason: SPENT_LOOP_REASON,
     })
   })
 
@@ -181,19 +184,19 @@ describe('runFlowGraph', () => {
 
   it('stops at a block that fails and keeps what ran before', async () => {
     const execute = vi.fn(async block => {
-      if (block.id === 'c') throw new Error('Shopify is down')
+      if (block.id === 'c') throw new Error(SHOPIFY_DOWN)
 
       return { values: {}, port: 'out' }
     })
 
     const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
-    expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: 'Shopify is down', took: 0 })
+    expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: SHOPIFY_DOWN, took: 0 })
     expect(ranBlocks(result)).toBe('abc')
     expect(result.ending).toEqual({
       status: 'failed',
       blockId: 'c',
-      reason: '"Try to break it" failed: Shopify is down',
+      reason: `"Try to break it" failed: ${SHOPIFY_DOWN}`,
     })
   })
 
@@ -229,7 +232,7 @@ describe('runFlowGraph', () => {
       { from: 'c', port: 'out', to: 'e', max: null },
     ]
     const execute = vi.fn(async block => {
-      if (block.id === 'b') throw new Error('Shopify is down')
+      if (block.id === 'b') throw new Error(SHOPIFY_DOWN)
 
       return { values: {}, port: 'out' }
     })
@@ -242,7 +245,7 @@ describe('runFlowGraph', () => {
     expect(result.ending).toEqual({
       status: 'failed',
       blockId: 'b',
-      reason: '"Write the reply" failed: Shopify is down',
+      reason: `"Write the reply" failed: ${SHOPIFY_DOWN}`,
     })
     expect(result.steps.find(step => step.error).pending).toEqual(['e'])
   })
@@ -428,7 +431,7 @@ describe('runFlowGraph', () => {
   it('starts at the block it is told, with what earlier blocks gave, and says how long each block took', async () => {
     const earlier = [{ blockId: 'a', port: 'out', values: { id: '7' } }]
     const execute = vi.fn(async (block, outputs) => {
-      if (block.id === 'e') vi.setSystemTime(Date.now() + 1500)
+      if (block.id === 'e') vi.setSystemTime(Date.now() + STEP_MS)
       if (block.type === 'condition') return { values: {}, port: 'yes' }
 
       return { values: { seen: outputs.ticket.id }, port: 'out', got: `Read ${outputs.ticket.id}` }
@@ -444,6 +447,6 @@ describe('runFlowGraph', () => {
     expect(execute).toHaveBeenCalledTimes(3)
     expect(execute).toHaveBeenNthCalledWith(1, BLOCKS[2], { ticket: { id: '7' } })
     expect(result.steps[1]).toEqual({ blockId: 'c', port: 'out', values: { seen: '7' }, got: 'Read 7', took: 0 })
-    expect(result.steps.at(-1).took).toBe(1500)
+    expect(result.steps.at(-1).took).toBe(STEP_MS)
   })
 })

@@ -12,6 +12,7 @@ import { findTriggerSource } from './triggers.js'
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
+const MAX_LISTED_ITEMS = 5
 const HELD_MINUTES = (MAX_HELD_CHECKS * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 const MAX_RUNNING_PER_FLOW = 3
@@ -20,6 +21,7 @@ const RUN_SLOT_MS = 30 * 60_000
 const pollingFlows = new Set()
 const itemFailures = new Map()
 const heldChecks = new Map()
+const gaveUpByFlow = new Map()
 const runningByFlow = new Map()
 let intervalHandle = null
 
@@ -27,7 +29,33 @@ function failureKey(flow, item) {
   return `${flow.id}:${item.key}`
 }
 
-async function countFailure(flow, item) {
+function noteGaveUp(flow, item, err) {
+  const notes = gaveUpByFlow.get(flow.id) ?? []
+
+  gaveUpByFlow.set(flow.id, [...notes, { ref: item.ref ?? item.key, error: err.message }])
+}
+
+function gaveUpReason(notes) {
+  const listed = notes
+    .slice(0, MAX_LISTED_ITEMS)
+    .map(note => note.ref)
+    .join(', ')
+  const more = notes.length > MAX_LISTED_ITEMS ? ` and ${notes.length - MAX_LISTED_ITEMS} more` : ''
+  const them = notes.length === 1 ? 'it' : 'them'
+
+  return `It gave up on ${listed}${more} after ${MAX_ITEM_TRIES} failed tries, so no run started for ${them}. The last error was: ${notes.at(-1).error}`
+}
+
+async function tellGaveUp(flow) {
+  const notes = gaveUpByFlow.get(flow.id)
+
+  if (!notes) return
+
+  gaveUpByFlow.delete(flow.id)
+  await notifyFlowMissed(flow, gaveUpReason(notes))
+}
+
+async function countFailure(flow, item, err) {
   const key = failureKey(flow, item)
   const failures = (itemFailures.get(key) ?? 0) + 1
 
@@ -40,6 +68,7 @@ async function countFailure(flow, item) {
 
   itemFailures.delete(key)
   console.error(`[flows] Flow ${flow.id} skips ${item.key} after ${failures} failed tries.`)
+  noteGaveUp(flow, item, err)
 
   return true
 }
@@ -87,7 +116,7 @@ async function startItem(flow, source, item) {
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
 
-    return countFailure(flow, item)
+    return countFailure(flow, item, err)
   }
 }
 
@@ -147,6 +176,7 @@ async function pollFlow(flow) {
 
   const results = []
   for (const item of found.items) results.push(await runItem(flow, source, item))
+  await tellGaveUp(flow)
 
   const next = await nextCheckAt(flow, { since, checkedAt, found, results })
 
@@ -248,6 +278,7 @@ export async function startFlowPoller() {
 export function _resetFlowPollerForTests() {
   itemFailures.clear()
   heldChecks.clear()
+  gaveUpByFlow.clear()
   runningByFlow.clear()
 }
 

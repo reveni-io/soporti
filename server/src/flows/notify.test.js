@@ -79,6 +79,7 @@ describe('notifyFlowAsk', () => {
 
     await notifyFlowAsk(FLOW, ASK)
 
+    expect(consoleLog).toHaveBeenCalledTimes(1)
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 9 on Slack about ask 21: user_not_found')
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
@@ -160,6 +161,7 @@ describe('notifyFlowEnded', () => {
 
     await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason: 'Slack said no.' })
 
+    expect(consoleLog).toHaveBeenCalledTimes(1)
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 7 on Slack about run 11: user_not_found')
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {

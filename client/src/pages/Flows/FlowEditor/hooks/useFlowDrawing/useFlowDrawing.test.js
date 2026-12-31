@@ -181,6 +181,80 @@ describe('useFlowDrawing', () => {
     expect(result.current.canUndo).toBe(true)
   })
 
+  it('closes the palette opened from a block when that block is deleted', () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
+
+    act(() => result.current.setPalette({ from: 'b', port: 'out' }))
+    act(() => result.current.removeBlock('b'))
+
+    expect(result.current.palette).toBeNull()
+
+    act(() => result.current.add('agent'))
+
+    expect(result.current.graph.blocks.map(block => block.type)).toEqual(['zendesk_tickets', 'agent'])
+    expect(result.current.graph.lines).toEqual([])
+  })
+
+  it('closes the palette opened from a block when that block is deleted on the canvas', () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
+
+    act(() => result.current.setPalette({ from: 'b', port: 'out' }))
+    act(() => result.current.changeNodes([{ type: 'remove', id: 'b' }]))
+
+    expect(result.current.palette).toBeNull()
+
+    act(() => result.current.add('agent'))
+
+    expect(result.current.graph.blocks.map(block => block.type)).toEqual(['zendesk_tickets', 'agent'])
+    expect(result.current.graph.lines).toEqual([])
+  })
+
+  it('keeps the palette closed when the deleted block comes back with Undo', () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
+
+    act(() => result.current.setPalette({ from: 'b', port: 'out' }))
+    act(() => result.current.removeBlock('b'))
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks.map(block => block.id)).toEqual(['a', 'b'])
+    expect(result.current.palette).toBeNull()
+  })
+
+  it('keeps the palette closed when a block deleted on the canvas comes back with Undo', () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
+
+    act(() => result.current.setPalette({ from: 'b', port: 'out' }))
+    act(() => result.current.changeNodes([{ type: 'remove', id: 'b' }]))
+    act(() => result.current.undo())
+
+    expect(result.current.graph.blocks.map(block => block.id)).toEqual(['a', 'b'])
+    expect(result.current.palette).toBeNull()
+  })
+
+  it('keeps the palette opened to add a block open when a block is deleted', () => {
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+    const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
+
+    act(() => result.current.setPalette({}))
+    act(() => result.current.changeNodes([{ type: 'remove', id: 'b' }]))
+
+    expect(result.current.palette).toEqual({})
+  })
+
   it('undoes typing in a block on its own after another block was picked in between', () => {
     const agent = { id: 'a', type: 'agent', title: 'Triage', ref: 'triage', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }

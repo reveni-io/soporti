@@ -88,7 +88,9 @@ describe('useGraphHistory', () => {
 
     act(() => result.current.undo())
 
+    expect(setNodes).toHaveBeenCalledTimes(1)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
+    expect(setEdges).toHaveBeenCalledTimes(1)
     expect(setEdges).toHaveBeenLastCalledWith([])
     expect(result.current.canUndo).toBe(true)
 

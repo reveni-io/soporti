@@ -251,8 +251,9 @@ describe('runFlowPollOnce', () => {
     vi.useRealTimers()
   })
 
-  it('skips a ticket that keeps failing after three tries, so the check time moves on', async () => {
+  it('skips a ticket that keeps failing after three tries and tells the owner, so the check time moves on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     readItem.mockImplementation(async (_userId, item) => {
       if (item.ref === '48213') throw new Error('Ticket deleted')
       return { id: item.ref }
@@ -272,6 +273,28 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt.mock.calls[2][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
     expect(consoleError).toHaveBeenCalledTimes(4)
     expect(consoleError).toHaveBeenCalledWith('[flows] Flow 3 skips ticket:48213 after 3 failed tries.')
+    expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
+    expect(notifyFlowMissed).toHaveBeenCalledWith(
+      FLOW,
+      'It gave up on 48213 after 3 failed tries, so no run started for it. The last error was: Ticket deleted'
+    )
+    consoleError.mockRestore()
+  })
+
+  it('tells the owner once per check about every item it gave up on, not once per item', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    readItem.mockRejectedValue(new Error('Zendesk answered 429.'))
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
+    expect(notifyFlowMissed).toHaveBeenCalledWith(
+      FLOW,
+      'It gave up on 48213, 48217 after 3 failed tries, so no run started for them. The last error was: Zendesk answered 429.'
+    )
     consoleError.mockRestore()
   })
 

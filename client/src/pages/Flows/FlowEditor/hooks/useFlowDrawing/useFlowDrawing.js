@@ -4,13 +4,27 @@ import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, with
 import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
 
+const CHANGE_KEY_PREFIX = 'change:'
+const MOVE_KEY_PREFIX = 'move:'
+
+function livePalette(palette, nodes) {
+  if (!palette?.from) return palette
+
+  return nodes.some(node => node.id === palette.from) ? palette : null
+}
+
 export function useFlowDrawing(initialGraph) {
-  const [palette, setPalette] = useState(null)
+  const [openedPalette, setPalette] = useState(null)
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.blocks.map(toNode))
   const [edges, setEdges] = useEdgesState(initialGraph.lines.map(toEdge))
+  const palette = livePalette(openedPalette, nodes)
   const graph = toGraph(nodes, edges)
   const selected = nodes.find(node => node.selected)?.data.block ?? null
   const history = useGraphHistory({ nodes, edges, setNodes, setEdges })
+
+  function closePaletteOf(ids) {
+    setPalette(current => (ids.includes(current?.from) ? null : current))
+  }
 
   function addLine(connection) {
     setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
@@ -34,7 +48,7 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function changeBlock(block) {
-    history.remember(`change:${block.id}`)
+    history.remember(`${CHANGE_KEY_PREFIX}${block.id}`)
     setNodes(current => current.map(node => (node.id === block.id ? { ...node, data: { ...node.data, block } } : node)))
   }
 
@@ -42,6 +56,7 @@ export function useFlowDrawing(initialGraph) {
     history.remember()
     setNodes(current => current.filter(node => node.id !== id))
     setEdges(current => dropLooseLines(current.filter(edge => edge.source !== id && edge.target !== id)))
+    closePaletteOf([id])
   }
 
   function removeLine(line) {
@@ -66,12 +81,14 @@ export function useFlowDrawing(initialGraph) {
   function changeNodes(changes) {
     const moved = changes.find(change => change.type === 'position')
     const isDropped = changes.some(change => change.type === 'position' && change.dragging === false)
+    const removed = changes.filter(change => change.type === 'remove').map(change => change.id)
 
     if (changes.some(change => change.type === 'select')) history.endGesture()
-    if (moved) history.remember(`move:${moved.id}`)
-    if (changes.some(change => change.type === 'remove')) history.remember()
+    if (moved) history.remember(`${MOVE_KEY_PREFIX}${moved.id}`)
+    if (removed.length > 0) history.remember()
 
     onNodesChange(changes)
+    closePaletteOf(removed)
 
     if (isDropped) history.endGesture()
   }
