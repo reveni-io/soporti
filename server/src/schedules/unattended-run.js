@@ -6,6 +6,7 @@ import { buildSourcesFooter, isYoloMode, WRITE_TOOL_NAMES } from '../agent/sourc
 import config from '../config.js'
 import { getCustomInstructions } from '../db/users.js'
 import { toolCallsFromResult } from '../agent/run-items.js'
+import { toBotSkillParts } from '../agent/bot-skill-parts.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import {
   LLM_CHANNEL_BOTS,
@@ -74,6 +75,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
   const nestedToolCalls = []
   const nestedUsage = []
   const gmailWrites = []
+  const botSkillEvents = []
 
   const created = await createAgent(sources, profile, {
     customInstructions: customInstructions ?? '',
@@ -90,6 +92,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     botRoutines,
     canWriteMemory,
     gmailWrites,
+    onBotSkill: event => botSkillEvents.push(event),
   })
   const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
 
@@ -121,5 +124,12 @@ export async function runUnattended(task, { session = undefined, conversationId 
   const footer = isYoloMode(sources) ? buildSourcesFooter([...toolCallsFromResult(result), ...nestedToolCalls]) : ''
   const notice = state.wrappedUp ? buildTurnLimitNotice(maxTurns) : ''
 
-  return { result, answer, text: `${answer}${notice}${footer}`, wrappedUp: state.wrappedUp, gmailWrites }
+  return {
+    result,
+    answer,
+    text: `${answer}${notice}${footer}`,
+    wrappedUp: state.wrappedUp,
+    gmailWrites,
+    botSkills: toBotSkillParts(botSkillEvents),
+  }
 }

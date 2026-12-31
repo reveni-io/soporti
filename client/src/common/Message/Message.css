@@ -81,6 +81,31 @@
   color: var(--text-muted);
 }
 
+.message__bubble--assistant .message__skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp1) var(--sp3);
+  margin: 0 0 var(--sp2);
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  line-height: 1rem;
+  color: var(--text-muted);
+}
+
+.message__bubble--assistant .message__skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  margin: 0;
+}
+
+.message__skill-name {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
 .message__request {
   margin-bottom: var(--sp3);
   padding-bottom: var(--sp3);

@@ -22,6 +22,7 @@ import { carriesImage, isValidAttachmentName } from '../documents/attachments.js
 import { buildAgentInput } from '../agent/agent-input.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { toGuardPart } from '../guards/check.js'
+import { botSkillPart, hasBotSkillPart } from '../agent/bot-skill-parts.js'
 import { botTarget, conversationTarget, notifyUser } from '../push/notify.js'
 import {
   AGENT_CHANNEL_WEB,
@@ -50,7 +51,7 @@ function log(icon, ...args) {
   console.log(`[${timestamp}] ${icon}`, ...args)
 }
 
-const SAFE_INPUT_FIELDS = ['repo', 'path', 'query']
+const SAFE_INPUT_FIELDS = ['repo', 'path', 'query', 'skill']
 const MAX_BOT_ID = 999_999_999
 const INTERNAL_ERROR_EVENT = { type: 'error', message: 'An internal error occurred.' }
 const ANSWER_READY_TITLE = 'Your answer is ready'
@@ -344,6 +345,12 @@ function createTurnStream(res) {
     sendEvent(res, { type: 'tool_end', tool: toolName, parent })
   }
 
+  function queueBotSkill(event) {
+    if (hasBotSkillPart([...parts, ...pendingParts], event)) return
+
+    pendingParts.push(botSkillPart(event))
+  }
+
   function flushArtifacts() {
     while (pendingArtifacts.length > 0) {
       const artifact = pendingArtifacts.shift()
@@ -367,6 +374,7 @@ function createTurnStream(res) {
     flushArtifacts,
     queueArtifact: artifact => pendingArtifacts.push(artifact),
     queueGuardResult: result => pendingParts.push(toGuardPart(result)),
+    queueBotSkill,
     hasSentContent: () => sentContent,
   }
 }
@@ -556,6 +564,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       conversationId,
       onArtifactPublished: turn.queueArtifact,
       turnToolNames: () => turn.toolCalls.map(call => call.name),
+      onBotSkill: turn.queueBotSkill,
       guardCases: {
         conversationId,
         onChecked: turn.queueGuardResult,

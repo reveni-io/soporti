@@ -2,6 +2,10 @@ import { z } from 'zod'
 import { isImpersonating } from '../auth/impersonation.js'
 import { defineTool } from './define-tool.js'
 import {
+  BOT_SKILL_FORGOTTEN,
+  BOT_SKILL_SAVED,
+  BOT_SKILL_UPDATED,
+  BOT_SKILL_USED,
   BOT_SKILL_WHEN_TO_USE_MAX_LENGTH,
   FORGET_MEMORY_TOOL_NAME,
   FORGET_SKILL_TOOL_NAME,
@@ -70,18 +74,22 @@ function skillsFull() {
   )
 }
 
-async function createSkill(skill, scope) {
+async function createSkill(skill, { scope, report }) {
   const created = await createBotSkill(scope, skill, { keep: MAX_SKILLS_PER_BOT })
   if (created.exists) return alreadyExists(skill.name)
   if (created.full) return skillsFull()
 
+  report({ name: skill.name, action: BOT_SKILL_SAVED })
+
   return JSON.stringify({ name: skill.name, saved: true, replaced: null })
 }
 
-async function replaceSkill(replaces, skill, scope) {
+async function replaceSkill(replaces, skill, { scope, report }) {
   const updated = await updateBotSkill(replaces, scope, skill)
   if (!updated) return notFound(replaces)
   if (updated.exists) return nameTaken(skill.name, replaces)
+
+  report({ name: skill.name, action: BOT_SKILL_UPDATED })
 
   return JSON.stringify({ name: skill.name, saved: true, replaced: replaces })
 }
@@ -92,42 +100,46 @@ function hasReadThisTurn(turnToolNames) {
   return turnToolNames().some(name => !TOOLS_BEFORE_SAVE.includes(name))
 }
 
-async function saveSkill(input, { scope, turnToolNames }) {
+async function saveSkill(input, target) {
   if (isImpersonating()) return errorResult(IMPERSONATION_REFUSAL)
-  if (hasReadThisTurn(turnToolNames)) return errorResult(SAVE_FIRST_REFUSAL)
+  if (hasReadThisTurn(target.turnToolNames)) return errorResult(SAVE_FIRST_REFUSAL)
 
   const parsed = parseBotSkill(input)
   if (parsed.error) return errorResult(parsed.error)
-  if (input.replaces === null) return createSkill(parsed.value, scope)
+  if (input.replaces === null) return createSkill(parsed.value, target)
 
-  return replaceSkill(input.replaces.trim(), parsed.value, scope)
+  return replaceSkill(input.replaces.trim(), parsed.value, target)
 }
 
-async function forgetSkill({ skill }, scope) {
+async function forgetSkill({ skill }, { scope, report }) {
   if (isImpersonating()) return errorResult(IMPERSONATION_REFUSAL)
 
   const name = skill.trim()
   const removed = await deleteBotSkill(name, scope)
   if (!removed) return notFound(name)
 
+  report({ name, action: BOT_SKILL_FORGOTTEN })
+
   return JSON.stringify({ name, forgotten: true })
 }
 
-async function loadSkill({ skill }, scope) {
+async function loadSkill({ skill }, { scope, report }) {
   const name = skill.trim()
   const found = await getBotSkill(name, scope)
   if (!found) return notFound(name)
 
+  report({ name: found.name, action: BOT_SKILL_USED })
+
   return JSON.stringify({ name: found.name, instructions: found.instructions })
 }
 
-function buildLoadTool(scope) {
+function buildLoadTool(target) {
   return defineTool({
     name: LOAD_SKILL_TOOL_NAME,
     description:
       'Load the instructions of one of your skills: the steps, sources, filters and answer format you saved for a task. Call it before you start, every time you do a task one of your skills covers, even when its steps already show earlier in the chat: it returns the version saved now. Returns an error when you have no skill of that name.',
     parameters: z.object({ skill: SKILL_PARAM }),
-    execute: async input => loadSkill(input, scope),
+    execute: async input => loadSkill(input, target),
   })
 }
 
@@ -146,12 +158,12 @@ function buildSaveTool(target) {
   })
 }
 
-function buildForgetTool(scope) {
+function buildForgetTool(target) {
   return defineTool({
     name: FORGET_SKILL_TOOL_NAME,
     description: 'Forget one of your skills for good, when the user asks you to or it no longer applies.',
     parameters: z.object({ skill: SKILL_PARAM }),
-    execute: async input => forgetSkill(input, scope),
+    execute: async input => forgetSkill(input, target),
   })
 }
 
@@ -161,15 +173,16 @@ export function buildBotSkillTools({
   userId = null,
   botSkills = null,
   turnToolNames = null,
+  onBotSkill,
 }) {
   if (!memoryBotId) return []
 
-  const scope = { botId: memoryBotId, userId }
+  const target = { scope: { botId: memoryBotId, userId }, report: event => onBotSkill?.(event) }
   const hasSkills = botSkills?.length > 0
-  const readTools = hasSkills ? [buildLoadTool(scope)] : []
+  const readTools = hasSkills ? [buildLoadTool(target)] : []
   if (!botId) return readTools
 
-  const forgetTools = hasSkills ? [buildForgetTool(scope)] : []
+  const forgetTools = hasSkills ? [buildForgetTool(target)] : []
 
-  return [...readTools, buildSaveTool({ scope, turnToolNames }), ...forgetTools]
+  return [...readTools, buildSaveTool({ ...target, turnToolNames }), ...forgetTools]
 }

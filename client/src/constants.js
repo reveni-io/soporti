@@ -14,6 +14,11 @@ const SKILL_NAME_CHARS = '[a-z0-9-]'
 export const SKILL_NAME_MAX_LENGTH = 50
 export const SKILL_NAME_RE = new RegExp(`^${SKILL_NAME_CHARS}{1,${SKILL_NAME_MAX_LENGTH}}$`)
 export const SKILL_COMMAND_RE = new RegExp(`^/(${SKILL_NAME_CHARS}*)(\\s[\\s\\S]*)?$`)
+export const BOT_SKILL_PART = 'bot_skill'
+export const BOT_SKILL_USED = 'used'
+export const BOT_SKILL_SAVED = 'saved'
+export const BOT_SKILL_UPDATED = 'updated'
+export const BOT_SKILL_FORGOTTEN = 'forgotten'
 
 export const MAX_ATTACHMENTS = 3
 export const MAX_ATTACHMENT_MB = 10

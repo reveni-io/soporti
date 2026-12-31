@@ -66,6 +66,7 @@ beforeEach(() => {
     answer: 'Three new tickets, one urgent.',
     text: 'Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_',
     wrappedUp: false,
+    botSkills: [],
   })
 })
 
@@ -209,6 +210,25 @@ describe('runBotRoutine', () => {
     expect(storeRoutineResult).toHaveBeenCalledWith(9, 'Three new tickets, one urgent.')
   })
 
+  it('labels the report with the skills the run used, saved or changed, between the routine and its text', async () => {
+    const botSkills = [
+      { type: 'bot_skill', name: 'ticket-triage', action: 'used' },
+      { type: 'bot_skill', name: 'urgent-tag', action: 'saved' },
+      { type: 'bot_skill', name: 'refund-reply', action: 'updated' },
+    ]
+    runUnattended.mockResolvedValue({ answer: 'Two urgent.', text: 'Two urgent.', wrappedUp: false, botSkills })
+    const store = makeStore()
+
+    await runBotRoutine(ROUTINE, store)
+
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage' },
+      ...botSkills,
+      { type: 'text', content: 'Two urgent.' },
+    ])
+  })
+
   it('notifies the owner with the bot name, the report without its footer and a link to the bot chat', async () => {
     await runBotRoutine(ROUTINE, makeStore())
 
@@ -223,7 +243,12 @@ describe('runBotRoutine', () => {
 
   it('keeps at most 4000 characters of the report for the next run and the session, and all of it in the chat', async () => {
     const store = makeStore()
-    runUnattended.mockResolvedValue({ answer: 'x'.repeat(5000), text: 'x'.repeat(5000), wrappedUp: false })
+    runUnattended.mockResolvedValue({
+      answer: 'x'.repeat(5000),
+      text: 'x'.repeat(5000),
+      wrappedUp: false,
+      botSkills: [],
+    })
 
     await runBotRoutine(ROUTINE, store)
 
@@ -237,7 +262,7 @@ describe('runBotRoutine', () => {
     'stays silent when the run answers %s',
     async answer => {
       const store = makeStore()
-      runUnattended.mockResolvedValue({ answer, text: answer, wrappedUp: false })
+      runUnattended.mockResolvedValue({ answer, text: answer, wrappedUp: false, botSkills: [] })
 
       expect(await runBotRoutine(ROUTINE, store)).toEqual({ posted: false })
 
@@ -429,6 +454,31 @@ describe('runBotRoutine with an input', () => {
       url: '/bots/4',
       tag: 'bot-4',
     })
+  })
+
+  it('labels the report once with each skill the runs over its items used', async () => {
+    const triage = { type: 'bot_skill', name: 'ticket-triage', action: 'used' }
+    const reply = { type: 'bot_skill', name: 'refund-reply', action: 'used' }
+    runUnattended
+      .mockResolvedValueOnce({ answer: 'a', text: 'a', wrappedUp: false, botSkills: [triage] })
+      .mockResolvedValueOnce({ answer: 'b', text: 'b', wrappedUp: false, botSkills: [triage, reply] })
+    runInputItems.mockImplementation(async (_routine, _collected, runAgent) => {
+      await runAgent(AGENT_INPUT)
+      await runAgent(AGENT_INPUT)
+      return { report: '**2 email threads · 2 done**', summary: '2 email threads · 2 done', isNothingToDo: false }
+    })
+    const store = makeStore()
+
+    await runBotRoutine(INPUT_ROUTINE, store)
+
+    expect(runUnattended).toHaveBeenCalledTimes(2)
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage' },
+      triage,
+      reply,
+      { type: 'text', content: '**2 email threads · 2 done**' },
+    ])
   })
 
   it('never lets a run that works through items start routines, while it still sends requests', async () => {

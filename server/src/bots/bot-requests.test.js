@@ -21,6 +21,7 @@ const OUTCOME = {
   answer: 'Reply drafted for dispute 4821.',
   text: 'Reply drafted for dispute 4821.\n\n---\n_Sources consulted: Gmail_',
   wrappedUp: false,
+  botSkills: [],
 }
 
 const ROUTINE = {
@@ -137,6 +138,23 @@ describe('askBot', () => {
       ],
     })
     expect(notifyUser).not.toHaveBeenCalled()
+  })
+
+  it('labels the answer kept in the chat of the bot with the skills it used', async () => {
+    const used = { type: 'bot_skill', name: 'dispute-reply', action: 'used' }
+    runUnattended.mockResolvedValue({ ...OUTCOME, botSkills: [used] })
+    const store = makeStore()
+
+    await askBot(REQUEST, store)
+
+    await vi.waitFor(() => expect(store.saveTurn).toHaveBeenCalledTimes(1))
+    expect(savedMessages(store)).toEqual([
+      [
+        { type: 'bot_request', fromBotId: 4, fromName: 'Ticket triager', message: MESSAGE },
+        used,
+        { type: 'text', content: OUTCOME.text },
+      ],
+    ])
   })
 
   it('names Soporti as the sender of a request from the normal chat', async () => {

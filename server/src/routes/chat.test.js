@@ -272,6 +272,7 @@ describe('POST /api/chat', () => {
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
       turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -419,6 +420,7 @@ describe('POST /api/chat', () => {
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
       turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -457,6 +459,7 @@ describe('POST /api/chat', () => {
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
       turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -732,6 +735,7 @@ describe('POST /api/chat', () => {
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
       turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -832,6 +836,7 @@ describe('POST /api/chat', () => {
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
       turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -1022,6 +1027,57 @@ describe('POST /api/chat', () => {
     await request(app).post('/').send({ message: 'always answer disputes like this' })
 
     expect(turnToolNames()).toEqual(['unknown'])
+  })
+
+  it('streams each skill the bot used, saved, changed or forgot as a part, once, and keeps it in the conversation', async () => {
+    createAgent.mockImplementationOnce(async (_sources, _profile, { onBotSkill }) => {
+      onBotSkill({ name: 'disputes-summary', action: 'used' })
+      onBotSkill({ name: 'disputes-summary', action: 'used' })
+      onBotSkill({ name: 'refund-reply', action: 'saved' })
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: {
+            type: 'tool_call_item',
+            rawItem: { name: 'load_skill', arguments: '{"skill":"disputes-summary"}', callId: 'call-1' },
+          },
+        },
+        {
+          type: 'run_item_stream_event',
+          item: { type: 'tool_call_output_item', rawItem: { callId: 'call-1' } },
+        },
+      ])
+    )
+
+    const res = await request(app).post('/').send({ message: 'the weekly disputes, please' })
+
+    const events = res.text
+      .split('\n\n')
+      .filter(line => line.startsWith('data: '))
+      .map(line => JSON.parse(line.replace('data: ', '')))
+    const expected = [
+      { type: 'bot_skill', name: 'disputes-summary', action: 'used' },
+      { type: 'bot_skill', name: 'refund-reply', action: 'saved' },
+    ]
+    expect(events.filter(event => event.type === 'part').map(event => event.part)).toEqual(expected)
+    expect(events.find(event => event.type === 'tool_start')).toMatchObject({
+      tool: 'load_skill',
+      input: { skill: 'disputes-summary' },
+    })
+    expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+    const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
+    expect(uiMessages.at(-1).parts).toEqual([
+      expect.objectContaining({
+        type: 'tool_call',
+        tool: 'load_skill',
+        input: { skill: 'disputes-summary' },
+        done: true,
+      }),
+      ...expected,
+    ])
   })
 
   it('streams no artifact event when the tool published nothing, so the chat shows no dead card', async () => {

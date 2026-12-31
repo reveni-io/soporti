@@ -19,6 +19,24 @@ describe('groupParts', () => {
     ])
   })
 
+  it('keeps the skill labels out of the steps, so they never split a block', () => {
+    const parts = [
+      { type: 'tool_call', tool: 'load_skill', input: { skill: 'disputes-summary' }, done: true },
+      { type: 'bot_skill', name: 'disputes-summary', action: 'used' },
+      { type: 'tool_call', tool: 'search_code', input: {}, done: true },
+    ]
+
+    expect(groupParts(parts)).toEqual([
+      {
+        type: 'steps',
+        steps: [
+          { label: 'Using skill', detail: 'disputes-summary', duration: '', done: true, nested: false },
+          { label: 'Searching code', detail: '', duration: '', done: true, nested: false },
+        ],
+      },
+    ])
+  })
+
   it('starts a new block after a text part', () => {
     const parts = [
       { type: 'tool_call', tool: 'list_repos', input: {}, done: true },

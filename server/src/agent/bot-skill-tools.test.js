@@ -265,3 +265,42 @@ describe('load_skill', () => {
     expect(result.instructions).toBe(SAVED.instructions)
   })
 })
+
+describe('what the skill tools report to show the user', () => {
+  it('reports each skill loaded, saved, changed or forgotten, by the name it has now', async () => {
+    const onBotSkill = vi.fn()
+    const context = { ...CHAT, onBotSkill }
+    getBotSkill.mockResolvedValue({ id: 3, name: 'disputes-summary', instructions: 'Answer with a table.' })
+    updateBotSkill.mockResolvedValue({ skill: { id: 3, name: 'weekly-disputes' } })
+    deleteBotSkill.mockResolvedValue(true)
+
+    await execute('load_skill', { skill: ' disputes-summary ' }, context)
+    await execute('save_skill', INPUT, context)
+    await execute('save_skill', { ...INPUT, name: 'weekly-disputes', replaces: 'disputes-summary' }, context)
+    await execute('forget_skill', { skill: 'weekly-disputes' }, context)
+
+    expect(onBotSkill.mock.calls).toEqual([
+      [{ name: 'disputes-summary', action: 'used' }],
+      [{ name: 'disputes-summary', action: 'saved' }],
+      [{ name: 'weekly-disputes', action: 'updated' }],
+      [{ name: 'weekly-disputes', action: 'forgotten' }],
+    ])
+  })
+
+  it('reports nothing when the skill was missing, taken or refused', async () => {
+    const onBotSkill = vi.fn()
+    const context = { ...CHAT, onBotSkill }
+    getBotSkill.mockResolvedValue(null)
+    createBotSkill.mockResolvedValue({ exists: true })
+    updateBotSkill.mockResolvedValue(null)
+    deleteBotSkill.mockResolvedValue(false)
+
+    await execute('load_skill', { skill: 'missing' }, context)
+    await execute('save_skill', INPUT, context)
+    await execute('save_skill', { ...INPUT, replaces: 'missing' }, context)
+    await execute('forget_skill', { skill: 'missing' }, context)
+    await runAsImpersonation({ id: 1 }, () => execute('forget_skill', { skill: 'disputes-summary' }, context))
+
+    expect(onBotSkill).not.toHaveBeenCalled()
+  })
+})
