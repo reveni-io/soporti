@@ -80,10 +80,9 @@ describe('useAttachments', () => {
         finishUpload = () => resolve(respond({ attachment: { name: 'last.pdf', text: 'Last' } }))
       })
     )
-    const saved = Array.from({ length: VIDEO_MAX_ATTACHMENTS - 1 }, (_, index) => ({
-      name: `file-${index + 1}.pdf`,
-      text: 'Notes',
-    }))
+    const saved = Array.from({ length: VIDEO_MAX_ATTACHMENTS - 1 }, (_, index) => {
+      return { name: `file-${index + 1}.pdf`, text: 'Notes' }
+    })
 
     const { result } = renderHook(() => useAttachments('tok', vi.fn(), saved))
 

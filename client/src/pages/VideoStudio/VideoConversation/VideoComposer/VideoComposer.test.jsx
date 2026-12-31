@@ -82,6 +82,19 @@ describe('VideoComposer', () => {
 
     expect(onAttachableChange).toHaveBeenCalledTimes(2)
     expect(onAttachableChange).toHaveBeenLastCalledWith(false)
+
+    rerender(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        onSend={vi.fn()}
+        onAttachableChange={onAttachableChange}
+      />
+    )
+
+    expect(onAttachableChange).toHaveBeenCalledTimes(3)
+    expect(onAttachableChange).toHaveBeenLastCalledWith(true)
   })
 
   it('locks the file picker while a message is being sent', () => {

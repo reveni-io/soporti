@@ -107,6 +107,13 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(
       /fix its brief later, repos included, and it tells you first whether the storyboard is redone or only the next version changes/i
     )
+  })
+
+  it('says one button of the storyboard attaches a missing logo or adds the repo of a missing library', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
+
     expect(card).toHaveTextContent(
       /when the storyboard misses a logo or a library, one button attaches the file or adds its repo/i
     )
