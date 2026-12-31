@@ -30,7 +30,7 @@ vi.mock('../agent/run-tracking.js', () => {
   }
 })
 vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
-vi.mock('../db/video-versions.js', () => ({ getVersionSummary: vi.fn(), listReadSources: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({ getBaseVersion: vi.fn(), listReadSources: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => {
   return { filterExistingFiles: vi.fn(), filterExistingFilesAt: vi.fn(), pool: { acquireWorktree: vi.fn() } }
 })
@@ -56,7 +56,7 @@ const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { trackAgentRun, traceAgentRun } = await import('../agent/run-tracking.js')
 const { listProjectFiles } = await import('../db/video-files.js')
-const { getVersionSummary, listReadSources } = await import('../db/video-versions.js')
+const { getBaseVersion, listReadSources } = await import('../db/video-versions.js')
 const { filterExistingFiles, filterExistingFilesAt, pool } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { listMessageAttachments, listMessageInstants } = await import('../db/videos.js')

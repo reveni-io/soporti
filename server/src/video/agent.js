@@ -64,7 +64,7 @@ async function loadPromptContext(job, workspace) {
   const [attachments, files, base, sources, frames] = await Promise.all([
     loadAttachments(job),
     listProjectFiles(job.id),
-    job.basedOn === null ? null : getVersionSummary(job.videoId, job.basedOn),
+    job.basedOn === null ? null : getBaseVersion(job.videoId, job.basedOn),
     loadSources(job, workspace.workspaceFor),
   ])
   const images = await loadAttachmentImages([...video.brief.attachments, ...attachments.current], video.userId)
@@ -72,7 +72,7 @@ async function loadPromptContext(job, workspace) {
   return { images, attachments, frames, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces, isBranchRead }) {
+function buildInput(job, { images, hasFiles, base, sources, uiPieces, isBranchRead }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,

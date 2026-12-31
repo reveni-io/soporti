@@ -220,7 +220,13 @@ async function draftWithWorkspace(video, { userId, signal, workspace }) {
     .filter(Boolean)
     .join('\n\n')
 
-  return { title: draftTitle(video, storyboard), storyboard, notices: storyboardNotices(output), reply }
+  return {
+    title: draftTitle(video, storyboard),
+    storyboard,
+    notices: storyboardNotices(output),
+    reply,
+    brief: video.brief,
+  }
 }
 
 async function draftStoryboard(videoId, userId, signal) {

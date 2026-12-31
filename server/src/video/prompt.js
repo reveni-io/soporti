@@ -4,9 +4,11 @@ import {
   BRANCH_CODE_NOTE,
   FORMAT_DESCRIPTIONS,
   LANGUAGE_NAMES,
+  renderBriefChangeLines,
   renderDocuments,
   renderImages,
 } from './storyboard-prompt.js'
+import { listBriefChanges } from './brief-changes.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { toOneLine } from './ui-pieces.js'

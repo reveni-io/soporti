@@ -43,9 +43,9 @@ function parseRepoList(value, { isRequired }) {
   return { value: [...new Set(value.map(trimmedString))] }
 }
 
-function checkReposAvailable(repos, availableRepos) {
+function checkReposAvailable(repos, { availableRepos, keptRepos }) {
   const available = new Set(availableRepos)
-  const unavailable = repos.find(repo => !available.has(repo))
+  const unavailable = repos.find(repo => !available.has(repo) && !keptRepos.has(repo))
 
   if (unavailable !== undefined) return { error: `The repo ${unavailable || '(empty)'} is not available.` }
 
@@ -202,7 +202,7 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
   if (repoList.error) return repoList
 
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = checkReposAvailable(repoList.value, availableRepos)
+  const repos = checkReposAvailable(repoList.value, { availableRepos, keptRepos })
 
   if (repos.error) return repos
 

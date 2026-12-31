@@ -188,6 +188,14 @@ export function renderImages(attachments, availableImageIds, { shouldListIds = f
   return `## Attached images\n\n${lines.join('\n')}`
 }
 
+function describeStoryboardLength(storyboard, { brief, changes }) {
+  if (changes.includes('durationSeconds')) {
+    return `It lasts ${storyboard.durationSeconds} seconds, but the brief now asks for ${brief.durationSeconds}: the new storyboard lasts ${brief.durationSeconds} seconds.`
+  }
+
+  return `It lasts ${storyboard.durationSeconds} seconds: keep that length unless the user asks for another one, even when the brief asked for a different duration.`
+}
+
 function describeChangedFile(file) {
   return `- ${file.status} ${file.path} (+${file.additions} -${file.deletions})`
 }
@@ -236,7 +244,7 @@ function renderPullRequest(brief, source) {
   return `${intro}\n\n${content}`
 }
 
-function renderStoryboard(storyboard) {
+function renderStoryboard(storyboard, context) {
   if (!storyboard) return '## Current storyboard\n\nNone yet.'
 
   return `## Current storyboard
@@ -311,6 +319,7 @@ function describeTask({ storyboard, messages }, changes) {
 }
 
 export function buildStoryboardPrompt(video, availableImageIds, { source = null } = {}) {
+  const changes = listStoryboardBriefChanges(video)
   const sections = [
     renderBrief(video.brief),
     renderPullRequest(video.brief, source),
