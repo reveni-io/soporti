@@ -56,6 +56,7 @@ export function fitNarrations(scenes) {
 
 function narrationSteps(scene, durationsMs) {
   const durationMs = durationsMs.get(scene.id)
+
   if (durationMs === undefined) return toTimeSteps(estimateNarrationSeconds(scene.narration))
 
   return msToTimeSteps(durationMs)

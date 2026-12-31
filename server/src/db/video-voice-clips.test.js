@@ -64,6 +64,7 @@ describe('findVoiceClipDurations', () => {
     const durations = await findVoiceClipDurations(VIDEO_ID, ['k1', 'k2'])
 
     expect(durations).toEqual(new Map([['k1', 2100]]))
+    expect(calls).toHaveLength(1)
     expect(calls[0].target).toBe('video_voice_clips')
     expect(render(calls[0].steps.where)).toEqual({
       sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."key" in ($2, $3))',
@@ -84,6 +85,7 @@ describe('readVoiceClip', () => {
 
     expect(await readVoiceClip(VIDEO_ID, 'k1')).toBe(pcm)
     expect(await readVoiceClip(VIDEO_ID, 'k2')).toBeNull()
+    expect(calls).toHaveLength(2)
     expect(render(calls[0].steps.where).params).toEqual([VIDEO_ID, 'k1'])
   })
 })
@@ -120,6 +122,7 @@ describe('pruneVoiceClips', () => {
   it('deletes the clips of the video that are not kept', async () => {
     await pruneVoiceClips(VIDEO_ID, ['k1', 'k2'])
 
+    expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject({ op: 'delete', target: 'video_voice_clips' })
     expect(render(calls[0].steps.where)).toEqual({
       sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."key" not in ($2, $3))',
@@ -130,6 +133,7 @@ describe('pruneVoiceClips', () => {
   it('deletes every clip of the video when none is kept', async () => {
     await pruneVoiceClips(VIDEO_ID, [])
 
+    expect(calls).toHaveLength(1)
     expect(render(calls[0].steps.where)).toEqual({
       sql: '"video_voice_clips"."video_id" = $1',
       params: [VIDEO_ID],

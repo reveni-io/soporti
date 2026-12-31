@@ -283,6 +283,18 @@ describe('getActiveVoice', () => {
 })
 
 describe('recordSpeech', () => {
+  it('fails with a reason to show when the provider sends no audio, so nothing silent is kept', async () => {
+    fetchMock.mockResolvedValue(cartesiaStream({ type: 'done' }))
+
+    const error = await recordSpeech('Pick the day.', {
+      voice: { provider: 'cartesia', id: 'voice-mateo' },
+      language: 'en',
+    }).catch(err => err)
+
+    expect(error.userMessage).toBe('The voice provider sent no audio. Try again in a moment.')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('records the whole text with the voice it is given, in its language, under its own span', async () => {
     const first = Buffer.alloc(2_400, 1)
     const second = Buffer.alloc(2_400, 2)

@@ -314,7 +314,7 @@ router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
     const pcm = await readSceneVoice(video, req.params.sceneId, { userId: req.user.id })
     if (!pcm) return res.status(404).json({ error: 'This scene has no voiceover to listen to.' })
 
-    res.type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
+    res.set('Cache-Control', 'no-store').type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
   } catch (err) {
     if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
     if (err.userMessage) return res.status(502).json({ error: err.userMessage })

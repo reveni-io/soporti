@@ -745,7 +745,8 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/generate`)
 
       expect(res.status).toBe(202)
-      expect(loadNarrationDurations).toHaveBeenCalledWith(video)
+      expect(loadNarrationDurations).toHaveBeenCalledTimes(2)
+      expect(loadNarrationDurations).toHaveBeenNthCalledWith(1, video)
     })
 
     it('starts a video whose voiceover fits every scene', async () => {
@@ -799,6 +800,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.headers['content-type']).toBe('audio/wav')
+      expect(res.headers['cache-control']).toBe('no-store')
       expect(res.body.subarray(0, 4).toString('ascii')).toBe('RIFF')
       expect(res.body.readUInt32LE(24)).toBe(24_000)
       expect(res.body.length).toBe(44 + 48_000)
@@ -852,6 +854,7 @@ describe('videos routes', () => {
       expect(failed.status).toBe(500)
       expect(failed.body).toEqual({ error: 'Failed to read the voiceover aloud.' })
       expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to read the voiceover of a scene:', expect.any(Error))
     })
   })
 

@@ -5,6 +5,7 @@ import { getSpeechProviderId, isVoiceEnabled } from './settings.js'
 import { traceVoiceCall } from './tracing.js'
 import { transcriptionUsage } from './usage.js'
 import { pcmToWav } from './wav.js'
+import { SpeechProviderError } from './speech-error.js'
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TRANSCRIPTION_MODEL = 'gpt-transcribe'
@@ -12,6 +13,7 @@ const TRANSCRIPTION_SPAN = 'Voice transcription'
 const SPEECH_SPAN = 'Voice speech'
 const PREVIEW_SPAN = 'Voice preview'
 const VOICEOVER_SPAN = 'Video voiceover'
+const EMPTY_SPEECH_ERROR = 'The voice provider sent no audio. Try again in a moment.'
 const WAV_CONTENT_TYPE = 'audio/wav'
 const SAMPLES = {
   es: 'Hola, así sueno cuando leo las respuestas en voz alta.',
@@ -124,7 +126,7 @@ export async function getActiveVoice() {
 }
 
 export async function recordSpeech(text, { voice, language, userId, signal }) {
-  return collectSpeech(getSpeechProvider(voice.provider), {
+  const pcm = await collectSpeech(getSpeechProvider(voice.provider), {
     spanName: VOICEOVER_SPAN,
     text,
     language,
@@ -132,6 +134,10 @@ export async function recordSpeech(text, { voice, language, userId, signal }) {
     signal,
     userId,
   })
+
+  if (pcm.length === 0) throw new SpeechProviderError(EMPTY_SPEECH_ERROR, { userMessage: EMPTY_SPEECH_ERROR })
+
+  return pcm
 }
 
 export async function listVoices(providerId, filters) {

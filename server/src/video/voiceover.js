@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { getActiveVoice, isSpeechReady, recordSpeech } from '../voice/client.js'
 import { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } from '../db/video-voice-clips.js'
+import { getVideo } from '../db/videos.js'
 import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
 
@@ -55,23 +56,33 @@ export async function loadNarrationDurations(video) {
   return new Map(clips.filter(clip => stored.has(clip.key)).map(clip => [clip.sceneId, stored.get(clip.key)]))
 }
 
+async function pruneUnusedClips(videoId, { voice, userId }) {
+  const current = await getVideo(videoId, userId)
+
+  if (!current?.storyboard) return
+
+  await pruneVoiceClips(videoId, sceneClipKeys(current, voice))
+}
+
 async function recordClip(video, { clip, voice, userId }) {
   const pcm = await recordSpeech(clip.text, { voice, language: video.brief.language, userId })
 
   await saveVoiceClip({ videoId: video.id, key: clip.key, text: clip.text, voice, pcm, durationMs: pcmDurationMs(pcm) })
-  await pruneVoiceClips(video.id, sceneClipKeys(video, voice))
+  await pruneUnusedClips(video.id, { voice, userId })
 
   return pcm
 }
 
 export async function readSceneVoice(video, sceneId, { userId }) {
   const scene = findNarratedScene(video, sceneId)
+
   if (!scene) return null
   if (!(await isSpeechReady())) throw new VoiceoverUnavailableError()
 
   const voice = await getActiveVoice()
   const clip = toClip(video, scene, voice)
   const stored = await readVoiceClip(video.id, clip.key)
+
   if (stored) return stored
 
   return recordClip(video, { clip, voice, userId })
