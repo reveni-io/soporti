@@ -14,6 +14,7 @@ const WRITES = ['insert', 'update', 'delete']
 
 let queue = []
 let calls = []
+let returned = []
 
 function makeChain(op) {
   const call = { op, steps: {} }
@@ -34,7 +35,10 @@ function makeChain(op) {
       call.steps.set = value
       return chain
     },
-    returning: () => chain,
+    returning: columns => {
+      returned.push({ op, columns: Object.keys(columns) })
+      return chain
+    },
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
   return chain
@@ -82,6 +86,7 @@ function writes() {
 beforeEach(() => {
   queue = []
   calls = []
+  returned = []
 })
 
 describe('listBotSkills', () => {
@@ -179,6 +184,14 @@ describe('updateBotSkill', () => {
 
     expect(await updateBotSkill('missing', SCOPE, { ...SKILL, name: 'disputes-report' })).toBeNull()
     expect(writes()).toEqual([])
+  })
+
+  it('returns the updated skill with its instructions, for the screen that edits it', async () => {
+    queue = [[{ id: 2 }], [{ id: 2, ...SKILL }]]
+
+    await updateBotSkill(SKILL.name, SCOPE, SKILL)
+
+    expect(returned).toEqual([{ op: 'update', columns: ['id', 'name', 'whenToUse', 'updatedAt', 'instructions'] }])
   })
 
   it('returns null when the skill is forgotten between the check and the update', async () => {

@@ -76,7 +76,7 @@ export async function updateBotSkill(name, scope, { name: newName, whenToUse, in
       .update(botSkills)
       .set({ name: newName, whenToUse, instructions, updatedAt: new Date() })
       .where(ownedSkill(name, scope))
-      .returning(summaryColumns)
+      .returning(skillColumns)
 
     return skill ? { skill } : null
   })

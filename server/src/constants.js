@@ -2,6 +2,7 @@ export const DEFAULT_TIMEZONE = 'UTC'
 export const MAX_INSTRUCTIONS_LENGTH = 50_000
 export const MAX_DESCRIPTION_LENGTH = 200
 export const SKILL_NAME_RE = /^[a-z0-9-]{1,50}$/
+export const SKILL_NAME_RULE = 'lowercase letters, numbers and hyphens, at most 50 characters'
 
 export const SCHEDULE_EVERY_15_MINUTES = 'every_15_minutes'
 export const SCHEDULE_EVERY_30_MINUTES = 'every_30_minutes'

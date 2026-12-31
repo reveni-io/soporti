@@ -24,6 +24,12 @@ vi.mock('../db/bot-memories.js', () => ({
   deleteBotMemory: vi.fn(),
   listBotMemories: vi.fn(),
 }))
+vi.mock('../db/bot-skills.js', () => ({
+  deleteBotSkill: vi.fn(),
+  getBotSkill: vi.fn(),
+  listBotSkills: vi.fn(),
+  updateBotSkill: vi.fn(),
+}))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../bots/routine-runner.js', () => ({ runBotRoutine: vi.fn() }))
 vi.mock('../db/schedules.js', () => ({ markScheduleRun: vi.fn(), markScheduleStarted: vi.fn() }))
@@ -35,6 +41,7 @@ const { deleteRoutine, getRoutine, getRunnableRoutine, listRoutines, setRoutineP
 const { isChannelConfigured } = await import('../llm/model.js')
 const { runBotRoutine } = await import('../bots/routine-runner.js')
 const { clearBotMemories, deleteBotMemory, listBotMemories } = await import('../db/bot-memories.js')
+const { deleteBotSkill, getBotSkill, listBotSkills, updateBotSkill } = await import('../db/bot-skills.js')
 const { generateGreeting } = await import('../bots/greeting.js')
 const { trackScheduleRun } = await import('../schedules/run-tracker.js')
 const { default: botsRoute } = await import('./bots.js')
@@ -43,6 +50,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const BOT_BODY = { name: 'Ticket triager', description: 'Triage the new Zendesk tickets.', profile: 'tech' }
 const BOT = { id: 4, ...BOT_BODY, avatarSeed: 'seed-1', unreadCount: 0, createdAt: '2026-11-17T10:00:00.000Z' }
 const SESSION = { id: 'bot-session' }
+const SKILL_SUMMARY = {
+  id: 2,
+  name: 'disputes-summary',
+  whenToUse: 'When asked for the weekly disputes summary.',
+  updatedAt: '2026-12-30T10:00:00.000Z',
+}
+const SKILL = { ...SKILL_SUMMARY, instructions: '1. Search the disputes.\n2. Answer with a table.' }
+const SKILL_BODY = { name: 'disputes-report', whenToUse: 'Every Monday.', instructions: 'Answer with a table.' }
 const ROUTINE = {
   id: 9,
   title: 'Ticket triage',
@@ -494,6 +509,163 @@ describe('bots routes', () => {
     })
   })
 
+  describe('skills', () => {
+    it('lists the skills of the bot without their instructions', async () => {
+      listBotSkills.mockResolvedValue([SKILL_SUMMARY])
+
+      const res = await request(app).get('/4/skills')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ skills: [SKILL_SUMMARY] })
+      expect(listBotSkills).toHaveBeenCalledTimes(1)
+      expect(listBotSkills).toHaveBeenCalledWith({ botId: 4, userId: 7 })
+    })
+
+    it('returns 404 when listing the skills of a bot of another user', async () => {
+      getBot.mockResolvedValue(null)
+
+      const res = await request(app).get('/4/skills')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Bot not found.' })
+      expect(getBot).toHaveBeenCalledWith(4, 7)
+      expect(listBotSkills).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 when the skills cannot be listed', async () => {
+      listBotSkills.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).get('/4/skills')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to load the skills of the bot.' })
+    })
+
+    it('reads one skill with its instructions, scoped to the owner', async () => {
+      getBotSkill.mockResolvedValue(SKILL)
+
+      const res = await request(app).get('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ skill: SKILL })
+      expect(getBotSkill).toHaveBeenCalledWith('disputes-summary', { botId: 4, userId: 7 })
+    })
+
+    it('returns 404 for a skill that is not one of a bot of the user', async () => {
+      getBotSkill.mockResolvedValue(null)
+
+      const res = await request(app).get('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Skill not found.' })
+    })
+
+    it('returns 500 when a skill cannot be read', async () => {
+      getBotSkill.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).get('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to load the skill.' })
+    })
+
+    it.each([
+      ['get', 'Disputes'],
+      ['put', 'a'.repeat(51)],
+      ['delete', 'disputes_summary'],
+    ])('rejects a skill name the bot could never have saved (%s)', async (method, name) => {
+      const res = await request(app)[method](`/4/skills/${name}`).send(SKILL_BODY)
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid skill name.' })
+      expect(getBotSkill).not.toHaveBeenCalled()
+      expect(updateBotSkill).not.toHaveBeenCalled()
+      expect(deleteBotSkill).not.toHaveBeenCalled()
+    })
+
+    it('edits a skill of the bot with its text tidied up and returns it with its instructions', async () => {
+      const skill = { ...SKILL, ...SKILL_BODY }
+      updateBotSkill.mockResolvedValue({ skill })
+
+      const res = await request(app)
+        .put('/4/skills/disputes-summary')
+        .send({ ...SKILL_BODY, whenToUse: '  Every\n Monday. ' })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ skill })
+      expect(updateBotSkill).toHaveBeenCalledTimes(1)
+      expect(updateBotSkill).toHaveBeenCalledWith('disputes-summary', { botId: 4, userId: 7 }, SKILL_BODY)
+    })
+
+    it.each([
+      [{ ...SKILL_BODY, name: 'Disputes report' }, /is not a valid skill name/],
+      [{ ...SKILL_BODY, whenToUse: 'a'.repeat(301) }, /^When to use is too long \(max 300 characters\)\.$/],
+      [{ ...SKILL_BODY, instructions: '  ' }, /^The text of the instructions is required\.$/],
+    ])('refuses an invalid skill with the same rules the bot follows', async (body, error) => {
+      const res = await request(app).put('/4/skills/disputes-summary').send(body)
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toMatch(error)
+      expect(updateBotSkill).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the skill is not one of a bot of the user', async () => {
+      updateBotSkill.mockResolvedValue(null)
+
+      const res = await request(app).put('/4/skills/disputes-summary').send(SKILL_BODY)
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Skill not found.' })
+    })
+
+    it('returns 409 when another skill of the bot already has the new name', async () => {
+      updateBotSkill.mockResolvedValue({ exists: true })
+
+      const res = await request(app).put('/4/skills/disputes-summary').send(SKILL_BODY)
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'This bot already has a skill named "disputes-report".' })
+    })
+
+    it('returns 500 when a skill cannot be saved', async () => {
+      updateBotSkill.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).put('/4/skills/disputes-summary').send(SKILL_BODY)
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to save the skill.' })
+    })
+
+    it('deletes a skill of the bot scoped to the owner', async () => {
+      deleteBotSkill.mockResolvedValue(true)
+
+      const res = await request(app).delete('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ ok: true })
+      expect(deleteBotSkill).toHaveBeenCalledTimes(1)
+      expect(deleteBotSkill).toHaveBeenCalledWith('disputes-summary', { botId: 4, userId: 7 })
+    })
+
+    it('returns 404 when deleting a skill that is not one of a bot of the user', async () => {
+      deleteBotSkill.mockResolvedValue(false)
+
+      const res = await request(app).delete('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Skill not found.' })
+    })
+
+    it('returns 500 when a skill cannot be deleted', async () => {
+      deleteBotSkill.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).delete('/4/skills/disputes-summary')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to delete the skill.' })
+    })
+  })
+
   describe('GET /:id/routines', () => {
     it('lists the routines of the bot', async () => {
       listRoutines.mockResolvedValue([ROUTINE])
@@ -853,6 +1025,37 @@ describe('bots routes', () => {
       expect(getRoutine).not.toHaveBeenCalled()
       expect(updateRoutine).not.toHaveBeenCalled()
       expect(setRoutinePaused).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('skills while an admin is viewing Soporti as the user', () => {
+    const impersonatedApp = express()
+    impersonatedApp.use(express.json())
+    impersonatedApp.use((req, _res, next) => {
+      req.user = { id: 7 }
+      req.impersonator = { id: 9, email: 'admin@x.io' }
+      next()
+    })
+    impersonatedApp.use('/', botsRoute(store))
+
+    it.each([
+      ['edits', 'put'],
+      ['deletes', 'delete'],
+    ])('refuses a request that %s a skill, like the bot refuses to', async (_action, method) => {
+      const res = await request(impersonatedApp)[method]('/4/skills/disputes-summary').send(SKILL_BODY)
+
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'This is not available while you are viewing Soporti as another user.' })
+      expect(updateBotSkill).not.toHaveBeenCalled()
+      expect(deleteBotSkill).not.toHaveBeenCalled()
+    })
+
+    it('still lists and reads the skills', async () => {
+      listBotSkills.mockResolvedValue([SKILL_SUMMARY])
+      getBotSkill.mockResolvedValue(SKILL)
+
+      expect((await request(impersonatedApp).get('/4/skills')).body).toEqual({ skills: [SKILL_SUMMARY] })
+      expect((await request(impersonatedApp).get('/4/skills/disputes-summary')).body).toEqual({ skill: SKILL })
     })
   })
 

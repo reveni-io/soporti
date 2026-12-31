@@ -6,21 +6,17 @@ import {
   FORGET_MEMORY_TOOL_NAME,
   FORGET_SKILL_TOOL_NAME,
   LOAD_SKILL_TOOL_NAME,
-  MAX_INSTRUCTIONS_LENGTH,
   MAX_SKILLS_PER_BOT,
   SAVE_MEMORY_TOOL_NAME,
   SAVE_SKILL_TOOL_NAME,
-  SKILL_NAME_RE,
+  SKILL_NAME_RULE,
 } from '../constants.js'
 import { createBotSkill, deleteBotSkill, getBotSkill, updateBotSkill } from '../db/bot-skills.js'
-import { parseRequiredText } from '../bots/input.js'
-
-const WHITESPACE_RE = /\s+/g
-const NAME_RULE = 'lowercase letters, numbers and hyphens, at most 50 characters'
+import { parseBotSkill } from '../bots/skill-input.js'
 
 const NAME_PARAM = z
   .string()
-  .describe(`The name of the skill, in ${NAME_RULE}, saying what the task is, such as disputes-summary.`)
+  .describe(`The name of the skill, in ${SKILL_NAME_RULE}, saying what the task is, such as disputes-summary.`)
 const WHEN_TO_USE_PARAM = z
   .string()
   .describe(
@@ -74,32 +70,6 @@ function skillsFull() {
   )
 }
 
-function parseName(value) {
-  const name = value.trim()
-  if (!SKILL_NAME_RE.test(name)) return { error: `"${value}" is not a valid skill name: use only ${NAME_RULE}.` }
-
-  return { value: name }
-}
-
-function parseSkill({ name, whenToUse, instructions }) {
-  const parsedName = parseName(name)
-  if (parsedName.error) return parsedName
-
-  const parsedWhen = parseRequiredText(whenToUse.replace(WHITESPACE_RE, ' '), {
-    label: 'When to use',
-    maxLength: BOT_SKILL_WHEN_TO_USE_MAX_LENGTH,
-  })
-  if (parsedWhen.error) return parsedWhen
-
-  const parsedInstructions = parseRequiredText(instructions, {
-    label: 'The text of the instructions',
-    maxLength: MAX_INSTRUCTIONS_LENGTH,
-  })
-  if (parsedInstructions.error) return parsedInstructions
-
-  return { value: { name: parsedName.value, whenToUse: parsedWhen.value, instructions: parsedInstructions.value } }
-}
-
 async function createSkill(skill, scope) {
   const created = await createBotSkill(scope, skill, { keep: MAX_SKILLS_PER_BOT })
   if (created.exists) return alreadyExists(skill.name)
@@ -126,7 +96,7 @@ async function saveSkill(input, { scope, turnToolNames }) {
   if (isImpersonating()) return errorResult(IMPERSONATION_REFUSAL)
   if (hasReadThisTurn(turnToolNames)) return errorResult(SAVE_FIRST_REFUSAL)
 
-  const parsed = parseSkill(input)
+  const parsed = parseBotSkill(input)
   if (parsed.error) return errorResult(parsed.error)
   if (input.replaces === null) return createSkill(parsed.value, scope)
 
