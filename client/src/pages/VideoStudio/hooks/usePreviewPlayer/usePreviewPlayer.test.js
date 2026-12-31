@@ -7,11 +7,12 @@ function postFrom(source, data) {
   const event = new Event('message')
 
   Object.defineProperties(event, { source: { value: source }, data: { value: data } })
+
   act(() => window.dispatchEvent(event))
 }
 
 describe('usePreviewPlayer', () => {
-  it('follows the second and the playing state the preview reports, and only from its own frame', () => {
+  it('follows the second the preview reports, and only from its own frame', () => {
     const frameWindow = { postMessage: vi.fn() }
     const { result } = renderHook(() => usePreviewPlayer())
 
@@ -27,7 +28,6 @@ describe('usePreviewPlayer', () => {
     })
 
     expect(result.current.time).toBe(0)
-    expect(result.current.playing).toBe(false)
 
     postFrom(frameWindow, {
       source: VIDEO_PREVIEW_SOURCE,
@@ -37,7 +37,6 @@ describe('usePreviewPlayer', () => {
     })
 
     expect(result.current.time).toBe(22.04)
-    expect(result.current.playing).toBe(true)
   })
 
   it('asks the preview to seek', () => {
@@ -45,6 +44,7 @@ describe('usePreviewPlayer', () => {
     const { result } = renderHook(() => usePreviewPlayer())
 
     result.current.frameRef.current = { contentWindow: frameWindow }
+
     result.current.seek(14)
 
     expect(frameWindow.postMessage).toHaveBeenCalledTimes(1)
@@ -59,6 +59,7 @@ describe('usePreviewPlayer', () => {
     const { result } = renderHook(() => usePreviewPlayer())
 
     result.current.frameRef.current = { contentWindow: frameWindow }
+
     postFrom(frameWindow, {
       source: VIDEO_PREVIEW_SOURCE,
       type: VIDEO_PREVIEW_MESSAGES.STATE,
@@ -91,6 +92,7 @@ describe('usePreviewPlayer', () => {
     const { result } = renderHook(() => usePreviewPlayer())
 
     result.current.frameRef.current = { contentWindow: frameWindow }
+
     postFrom(frameWindow, { source: VIDEO_PREVIEW_SOURCE, type: VIDEO_PREVIEW_MESSAGES.STATE, time: 4, playing: false })
 
     expect(await result.current.pause()).toBe(4)

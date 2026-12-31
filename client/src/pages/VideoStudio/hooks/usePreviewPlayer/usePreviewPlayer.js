@@ -33,6 +33,7 @@ export function usePreviewPlayer() {
     }
 
     window.addEventListener('message', handleMessage)
+
     return () => window.removeEventListener('message', handleMessage)
   }, [])
 
@@ -52,7 +53,6 @@ export function usePreviewPlayer() {
   return {
     frameRef,
     time: state.time,
-    playing: state.playing,
     seek: time => send({ type: VIDEO_PREVIEW_MESSAGES.SEEK, time }),
     pause,
   }
