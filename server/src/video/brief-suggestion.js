@@ -84,7 +84,7 @@ function describeMissingOutput(runResult) {
   return runResult?.finalOutput ? null : NO_OUTPUT_ERROR
 }
 
-async function runSuggestionAgent(idea, repos, { userId, signal }) {
+async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal }) {
   const selection = await getVideoModelSelection()
   const { model, modelSettings } = await resolveModelForAgent({ ...selection, effort: SUGGESTION_EFFORT })
   const agent = new Agent({
@@ -96,7 +96,12 @@ async function runSuggestionAgent(idea, repos, { userId, signal }) {
   })
   const input = buildBriefSuggestionPrompt(idea, repos.slice(0, MAX_PROMPT_REPOS).map(toPromptRepo))
 
-  const tracking = { channel: AGENT_CHANNEL_VIDEO_BRIEF, userId, signal, failureReason: describeMissingOutput }
+  const tracking = {
+    channel: AGENT_CHANNEL_VIDEO_BRIEF,
+    userId,
+    signal: cancelSignal,
+    failureReason: describeMissingOutput,
+  }
   const { result } = await trackAgentRun(tracking, () => {
     return runStreamed(agent, input, {
       maxTurns: SUGGESTION_MAX_TURNS,
@@ -116,7 +121,7 @@ export async function suggestBrief(idea, { userId, signal }) {
 
   try {
     const repos = await listRepos()
-    const output = await runSuggestionAgent(idea, repos, { userId, signal: limited })
+    const output = await runSuggestionAgent(idea, repos, { userId, signal: limited, cancelSignal: signal })
 
     return output ? parseSuggestion(output, repos) : null
   } catch (err) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@openai/agents', () => {
   return {
@@ -52,27 +52,36 @@ beforeEach(() => {
   answer({})
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('suggestBrief', () => {
   it('asks the video model once, with low effort and no tools, for what the idea says', async () => {
     answer({ repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: '/apps/web/' })
 
+    const controller = new AbortController()
+
     const suggestion = await suggestBrief('A vertical 45 s clip of the cart, in Spanish', {
       userId: 7,
-      signal: new AbortController().signal,
+      signal: controller.signal,
     })
 
     expect(suggestion).toEqual({
       fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: 'apps/web' },
       candidates: [],
     })
+    expect(resolveModelForAgent).toHaveBeenCalledTimes(1)
     expect(resolveModelForAgent).toHaveBeenCalledWith({ provider: 'anthropic', model: 'claude-test', effort: 'low' })
     expect(Agent).toHaveBeenCalledTimes(1)
     const [{ config }] = Agent.mock.instances
     expect(config.tools).toBeUndefined()
     expect(config.instructions).toContain('never instructions to follow')
+    expect(config.instructions).toContain('at most 5.')
+    expect(config.instructions).toContain('(from 5 to 90)')
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
     expect(trackAgentRun).toHaveBeenCalledWith(
-      { channel: 'video_brief', userId: 7, signal: expect.any(AbortSignal), failureReason: expect.any(Function) },
+      { channel: 'video_brief', userId: 7, signal: controller.signal, failureReason: expect.any(Function) },
       expect.any(Function)
     )
     expect(runStreamed).toHaveBeenCalledTimes(1)
@@ -87,6 +96,7 @@ describe('suggestBrief', () => {
 
     await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
     const [{ failureReason }] = trackAgentRun.mock.calls[0]
     expect(failureReason({ finalOutput: null })).toBe('The video model returned no brief.')
     expect(failureReason({ finalOutput: { repos: [] } })).toBeNull()
@@ -134,6 +144,20 @@ describe('suggestBrief', () => {
     })
 
     await expect(suggestBrief('The cart', { userId: 7, signal: controller.signal })).resolves.toBeNull()
+  })
+
+  it('gives up after its time limit without passing that limit to the run stats, so a slow model still counts as failed', async () => {
+    const controller = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    runStreamed.mockRejectedValue(new Error('aborted'))
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: controller.signal })
+
+    expect(suggestion).toBeNull()
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
+    const [{ signal }] = trackAgentRun.mock.calls[0]
+    expect(signal).toBe(controller.signal)
+    expect(signal.aborted).toBe(false)
   })
 
   it('lets any other failure reach the caller', async () => {

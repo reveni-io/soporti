@@ -349,6 +349,7 @@ router.get('/', async (req, res) => {
 
 router.post('/brief-suggestion', async (req, res) => {
   const idea = parseIdea(req.body?.idea)
+
   if (idea.error) return res.status(400).json({ error: idea.error })
 
   const controller = new AbortController()
