@@ -35,6 +35,7 @@ describe('useBotSkills', () => {
       .mockResolvedValueOnce(respond({ skills: [SKILL] }))
       .mockResolvedValueOnce(respond({ ok: true }))
       .mockResolvedValue(respond({ skills: [] }))
+
     const { result } = renderHook(() => useBotSkills('tok', 3, vi.fn()))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
@@ -53,6 +54,7 @@ describe('useBotSkills', () => {
       .fn()
       .mockResolvedValueOnce(respond({ skills: [SKILL] }))
       .mockResolvedValue(respond({}, 500))
+
     const { result } = renderHook(() => useBotSkills('tok', 3, vi.fn()))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
@@ -71,6 +73,7 @@ describe('useBotSkills', () => {
       .mockResolvedValueOnce(respond({ skills: [SKILL] }))
       .mockResolvedValue(respond({}, 401))
     const onLogout = vi.fn()
+
     const { result } = renderHook(() => useBotSkills('tok', 3, onLogout))
     await waitFor(() => expect(result.current.loading).toBe(false))
 

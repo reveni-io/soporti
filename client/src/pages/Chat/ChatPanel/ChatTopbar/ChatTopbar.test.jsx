@@ -154,6 +154,7 @@ describe('ChatTopbar', () => {
       await user.click(screen.getByRole('button', { name: 'Skills' }))
 
       expect(onOpenSkills).toHaveBeenCalledTimes(1)
+      expect(onOpenSkills).toHaveBeenCalledWith(expect.objectContaining({ type: 'click' }))
     })
 
     it('edits the bot', async () => {
