@@ -7,7 +7,7 @@ import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
-import { loadAttachmentImages } from './brief.js'
+import { briefTitle, loadAttachmentImages } from './brief.js'
 import { splitStoryboardAttachments } from './message-attachments.js'
 import { listStoryboardBriefChanges } from './brief-changes.js'
 import { verifySceneSources } from './sources.js'
@@ -151,13 +151,10 @@ async function loadSourceContext(brief, workspace) {
   return { pullRequest, isBranchRead: !workspace.isBranchUnread }
 }
 
-async function runStoryboardAgent(video, { userId, signal, workspace }) {
+async function runStoryboardAgent(video, { userId, signal, workspace, source }) {
   const { agent, finalAnswerModelSettings, effort } = await buildStoryboardAgent(video.brief, workspace.workspaceFor)
   const { current } = splitStoryboardAttachments(video.messages)
-  const [images, source] = await Promise.all([
-    loadAttachmentImages([...video.brief.attachments, ...current], userId),
-    loadSourceContext(video.brief, workspace),
-  ])
+  const images = await loadAttachmentImages([...video.brief.attachments, ...current], userId)
   const prompt = buildStoryboardPrompt(video, new Set(images.map(image => image.id)), { source })
   const input = buildAgentInput(
     prompt,
@@ -208,21 +205,23 @@ async function runStoryboardAgent(video, { userId, signal, workspace }) {
   return result.finalOutput
 }
 
-function draftTitle(video, storyboard) {
+function draftTitle(video, storyboard, source) {
+  if (source?.pullRequest) return briefTitle(video.brief, source.pullRequest.title)
   if (isPullRequestSource(video.brief.source)) return video.title
 
   return storyboard.title.trim() || video.title
 }
 
 async function draftWithWorkspace(video, { userId, signal, workspace }) {
-  const output = await runStoryboardAgent(video, { userId, signal, workspace })
+  const source = await loadSourceContext(video.brief, workspace)
+  const output = await runStoryboardAgent(video, { userId, signal, workspace, source })
   const storyboard = await normalizeStoryboard(output.storyboard, video, workspace.workspaceFor)
   const reply = [await draftReply(output, storyboard, video), describeUnreadBranch(video.brief, workspace)]
     .filter(Boolean)
     .join('\n\n')
 
   return {
-    title: draftTitle(video, storyboard),
+    title: draftTitle(video, storyboard, source),
     storyboard,
     notices: storyboardNotices(output),
     reply,

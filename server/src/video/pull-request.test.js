@@ -7,15 +7,17 @@ const { findPullRequestLink, loadPullRequest, resolvePullRequest } = await impor
 
 const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
+const TITLE = 'Add recurring orders'
+const BRANCH = 'feat/recurring-orders'
 const SOURCE = { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER }
 
 function details(overrides = {}) {
   return {
-    title: 'Add recurring orders',
+    title: TITLE,
     body: 'Customers can repeat an order every month.',
     state: 'open',
     mergedAt: null,
-    headRef: 'feat/recurring-orders',
+    headRef: BRANCH,
     files: [{ filename: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0, patch: '+code' }],
     filesTruncated: false,
     ...overrides,
@@ -49,11 +51,11 @@ describe('findPullRequestLink', () => {
 
 describe('resolvePullRequest', () => {
   it('matches the repo whatever its case and keeps only the reference', async () => {
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: TITLE, head: { ref: BRANCH } })
 
     const result = await resolvePullRequest({ repo: 'Acme/Shop', number: PULL_REQUEST_NUMBER }, ['acme/api', REPO])
 
-    expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders' })
+    expect(result).toEqual({ value: SOURCE, title: TITLE })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
   })
@@ -79,10 +81,10 @@ describe('loadPullRequest', () => {
     getPullRequestDetails.mockResolvedValue(details())
 
     expect(await loadPullRequest(SOURCE)).toEqual({
-      title: 'Add recurring orders',
+      title: TITLE,
       description: 'Customers can repeat an order every month.',
       state: 'open',
-      branch: 'feat/recurring-orders',
+      branch: BRANCH,
       files: [{ path: 'src/orders/Repeat.tsx', status: 'added', additions: 120, deletions: 0 }],
       moreFiles: 0,
       isFileListCut: false,

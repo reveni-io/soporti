@@ -12,6 +12,7 @@ const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js
 const { getVersionVoiceover, listReadSources, listVideoRequests } = await import('../db/video-versions.js')
 const { saveUiPieces } = await import('../db/video-ui-pieces.js')
 const { collectUiPieces, keepUiPieces } = await import('./keep-ui-pieces.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const BUTTON = { repo: 'acme/shop', path: 'src/components/button' }
 const TOKENS = { repo: 'acme/shop', path: 'src/theme/tokens' }
@@ -148,7 +149,7 @@ describe('collectUiPieces', () => {
   it('keeps nothing from a video made from a pull request, whose branch may never be merged', () => {
     const fromPullRequest = video()
 
-    fromPullRequest.brief.source = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+    fromPullRequest.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
 
     expect(collect({ video: fromPullRequest })).toEqual({ total: 2, kept: [] })
   })

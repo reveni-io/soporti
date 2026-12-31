@@ -219,6 +219,7 @@ async function saveEditedBrief(req, res, video) {
   const brief = await parseBrief(req.body?.brief, userId, {
     keptImageIds: new Set(briefImageIds(video.brief)),
     keptRepos: new Set(video.brief.repos),
+    savedBrief: video.brief,
   })
   if (brief.error) return res.status(400).json({ error: brief.error })
   if (await lacksVoiceForEdit(video.brief, brief.value))

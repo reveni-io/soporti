@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { RepoPool } from './pool.js'
 
+const PR_7_REF_RE = /^refs\/reviews\/pr-7-[a-z0-9]+$/
+const PR_9_REF_RE = /^refs\/reviews\/pr-9-[a-z0-9]+$/
+
 vi.mock('node:child_process', () => ({
   execFile: vi.fn((cmd, args, opts, cb) => {
     if (cb) cb(null, { stdout: '', stderr: '' })
@@ -142,7 +145,7 @@ describe('RepoPool', () => {
       const fetch = (await gitCalls()).find(args => args.includes('fetch'))
       const localRef = fetch.at(-1).split(':')[1]
 
-      expect(localRef).toMatch(/^refs\/reviews\/pr-7-[a-z0-9]+$/)
+      expect(localRef).toMatch(PR_7_REF_RE)
 
       await wt.release()
       await wt.release()
@@ -189,7 +192,7 @@ describe('RepoPool', () => {
       const deletes = calls.filter(args => args.includes('update-ref') && args.includes('-d'))
 
       expect(pool.entries.get('owner/repo').refCount).toBe(0)
-      expect(localRef).toMatch(/^refs\/reviews\/pr-9-[a-z0-9]+$/)
+      expect(localRef).toMatch(PR_9_REF_RE)
       expect(deletes).toEqual([['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef]])
     })
 

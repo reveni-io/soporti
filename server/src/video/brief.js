@@ -143,20 +143,31 @@ export async function parseAttachments(value, { userId, keptImageIds = new Set()
   return { value: attachments }
 }
 
-async function parseSource(link, { repos, availableRepos }) {
-  if (!link) return { value: null, repos, title: null }
+function withSourceRepo(repos, { value, title }) {
+  if (!value) return { value: null, repos, title: null }
 
-  const pullRequest = await resolvePullRequest(link, availableRepos)
-
-  if (pullRequest.error) return pullRequest
-
-  const { repo } = pullRequest.value
-  const withRepo = repos.includes(repo) ? repos : [repo, ...repos]
+  const withRepo = repos.includes(value.repo) ? repos : [value.repo, ...repos]
 
   if (withRepo.length > MAX_VIDEO_REPOS)
     return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
 
-  return { value: pullRequest.value, repos: withRepo, title: pullRequest.title }
+  return { value, repos: withRepo, title }
+}
+
+async function parseSource(link, { repos, readableRepos }) {
+  if (!link) return { value: null, repos, title: null }
+
+  const pullRequest = await resolvePullRequest(link, readableRepos)
+
+  if (pullRequest.error) return pullRequest
+
+  return withSourceRepo(repos, pullRequest)
+}
+
+function sourceOf(idea, link, { repos, readableRepos, savedBrief }) {
+  if (savedBrief?.idea === idea) return withSourceRepo(repos, { value: savedBrief.source ?? null, title: null })
+
+  return parseSource(link, { repos, readableRepos })
 }
 
 function parseSyncFields(brief) {
@@ -186,7 +197,11 @@ function parseSyncFields(brief) {
   }
 }
 
-export async function parseBrief(brief, userId, { keptImageIds = new Set(), keptRepos = new Set() } = {}) {
+export async function parseBrief(
+  brief,
+  userId,
+  { keptImageIds = new Set(), keptRepos = new Set(), savedBrief = null } = {}
+) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief)) return { error: 'A "brief" object is required.' }
 
   const fields = parseSyncFields(brief)
@@ -206,7 +221,8 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
 
   if (repos.error) return repos
 
-  const source = await parseSource(link, { repos: repos.value, availableRepos })
+  const readableRepos = [...availableRepos, ...keptRepos]
+  const source = await sourceOf(idea, link, { repos: repos.value, readableRepos, savedBrief })
 
   if (source.error) return source
 
