@@ -131,6 +131,38 @@ describe('VideoBrief', () => {
     expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toHaveValue('api')
   })
 
+  it('locks the brief while it waits for the deduction before creating the video', async () => {
+    let answerSuggestion
+    mockApi({
+      'POST /api/videos/brief-suggestion': new Promise(resolve => {
+        answerSuggestion = resolve
+      }),
+    })
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(ideaBox(), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    expect(ideaBox()).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
+    expect(createCall()).toHaveLength(0)
+
+    answerSuggestion(respond({ suggestion: null }))
+
+    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(1)
+  })
+
   it('creates the video with the whole brief and opens its studio', async () => {
     mockApi()
     const user = userEvent.setup()

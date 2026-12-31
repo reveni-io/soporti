@@ -242,6 +242,13 @@ export const VIDEO_AUDIENCE_LABELS = {
   developers: 'developers',
 }
 export const MAX_VIDEO_SCENE_SOURCES = 8
+export const MAX_VIDEO_REPOS = 5
+export const VIDEO_BRIEF_CHOICES = {
+  audience: ['customers', 'internal', 'sales', 'developers'],
+  language: ['en', 'es'],
+  format: ['16:9', '1:1', '9:16'],
+  pace: ['relaxed', 'normal', 'fast'],
+}
 export const MIN_VIDEO_DURATION_SECONDS = 5
 export const MAX_VIDEO_DURATION_SECONDS = 90
 export const MAX_NARRATION_LENGTH = 1000

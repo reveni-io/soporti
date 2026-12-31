@@ -5,9 +5,15 @@ import { runStreamed } from '../agent/run-streamed.js'
 import { trackAgentRun } from '../agent/run-tracking.js'
 import { listRepos } from '../github/client.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
-import { CHOICE_FIELDS, MAX_REPOS, parseDuration, parsePath } from './brief.js'
+import { parseDuration, parsePath } from './brief.js'
 import { BRIEF_SUGGESTION_INSTRUCTIONS, buildBriefSuggestionPrompt } from './brief-suggestion-prompt.js'
-import { AGENT_CHANNEL_VIDEO_BRIEF, AGENT_RUN_TRACING, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
+import {
+  AGENT_CHANNEL_VIDEO_BRIEF,
+  AGENT_RUN_TRACING,
+  MAX_VIDEO_REPOS,
+  TOOL_NOT_FOUND_BEHAVIOR,
+  VIDEO_BRIEF_CHOICES,
+} from '../constants.js'
 
 const AGENT_NAME = 'Video brief'
 const SUGGESTION_MAX_TURNS = 1
@@ -16,15 +22,16 @@ const SUGGESTION_EFFORT = 'low'
 const MAX_PROMPT_REPOS = 300
 const MAX_DESCRIPTION_LENGTH = 200
 const NOT_SAID = ''
+const NO_OUTPUT_ERROR = 'The video model returned no brief.'
 
 const SUGGESTION_SCHEMA = z.object({
   repos: z.array(z.string()),
   candidates: z.array(z.string()),
   path: z.string(),
-  audience: z.enum([NOT_SAID, ...CHOICE_FIELDS.audience]),
-  language: z.enum([NOT_SAID, ...CHOICE_FIELDS.language]),
-  format: z.enum([NOT_SAID, ...CHOICE_FIELDS.format]),
-  pace: z.enum([NOT_SAID, ...CHOICE_FIELDS.pace]),
+  audience: z.enum([NOT_SAID, ...VIDEO_BRIEF_CHOICES.audience]),
+  language: z.enum([NOT_SAID, ...VIDEO_BRIEF_CHOICES.language]),
+  format: z.enum([NOT_SAID, ...VIDEO_BRIEF_CHOICES.format]),
+  pace: z.enum([NOT_SAID, ...VIDEO_BRIEF_CHOICES.pace]),
   durationSeconds: z.number().int(),
 })
 
@@ -35,19 +42,20 @@ function toPromptRepo(repo) {
 function pickRepos(names, available) {
   const repos = names.map(name => available.get(name.trim().toLowerCase())).filter(Boolean)
 
-  return [...new Set(repos)].slice(0, MAX_REPOS)
+  return [...new Set(repos)].slice(0, MAX_VIDEO_REPOS)
 }
 
 function parseRepoChoice(output, repos) {
   const available = new Map(repos.map(repo => [repo.fullName.toLowerCase(), repo.fullName]))
   const candidates = pickRepos(output.candidates, available)
+
   if (candidates.length > 1) return { repos: [], candidates }
 
   return { repos: pickRepos([...output.repos, ...candidates], available), candidates: [] }
 }
 
 function parseChoices(output) {
-  const fields = Object.keys(CHOICE_FIELDS).filter(field => CHOICE_FIELDS[field].includes(output[field]))
+  const fields = Object.keys(VIDEO_BRIEF_CHOICES).filter(field => VIDEO_BRIEF_CHOICES[field].includes(output[field]))
 
   return Object.fromEntries(fields.map(field => [field, output[field]]))
 }
@@ -72,6 +80,10 @@ function parseSuggestion(output, repos) {
   return { fields, candidates }
 }
 
+function describeMissingOutput(runResult) {
+  return runResult?.finalOutput ? null : NO_OUTPUT_ERROR
+}
+
 async function runSuggestionAgent(idea, repos, { userId, signal }) {
   const selection = await getVideoModelSelection()
   const { model, modelSettings } = await resolveModelForAgent({ ...selection, effort: SUGGESTION_EFFORT })
@@ -84,7 +96,8 @@ async function runSuggestionAgent(idea, repos, { userId, signal }) {
   })
   const input = buildBriefSuggestionPrompt(idea, repos.slice(0, MAX_PROMPT_REPOS).map(toPromptRepo))
 
-  const { result } = await trackAgentRun({ channel: AGENT_CHANNEL_VIDEO_BRIEF, userId }, () => {
+  const tracking = { channel: AGENT_CHANNEL_VIDEO_BRIEF, userId, signal, failureReason: describeMissingOutput }
+  const { result } = await trackAgentRun(tracking, () => {
     return runStreamed(agent, input, {
       maxTurns: SUGGESTION_MAX_TURNS,
       signal,

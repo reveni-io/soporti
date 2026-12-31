@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 import { useBriefForm } from './useBriefForm.js'
 
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601' }
+const TYPING_PAUSE_MS = 800
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -139,7 +140,7 @@ describe('useBriefForm', () => {
 
     expect(result.current.isFilling).toBe(true)
 
-    await act(() => vi.advanceTimersByTimeAsync(800))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
 
     expect(result.current.fields).toMatchObject({
       idea: 'A 45 s vertical tour of the shop',
@@ -162,7 +163,7 @@ describe('useBriefForm', () => {
     act(() => result.current.setField('format', '1:1'))
     act(() => result.current.toggleRepo('acme/api'))
     act(() => result.current.setIdea('A 45 s vertical tour of the shop'))
-    await act(() => vi.advanceTimersByTimeAsync(800))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
 
     expect(result.current.fields).toMatchObject({ repos: ['acme/api'], format: '1:1', durationSeconds: 45 })
   })
@@ -203,6 +204,23 @@ describe('useBriefForm', () => {
     expect(result.current.fields.repos).toEqual([])
     expect(result.current.errors.repos).toBe('Pick at least one repo.')
     expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('drops the repo question and the filled-in note of a sentence as soon as the sentence changes', async () => {
+    global.fetch = serve({ suggestion: { fields: { format: '9:16' }, candidates: ['acme/shop', 'acme/ui'] } })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea('https://example.com/buttons'))
+    await act(async () => result.current.setIdea('https://example.com/buttons'))
+
+    expect(result.current.candidates).toEqual(['acme/shop', 'acme/ui'])
+    expect(result.current.isFilledIn).toBe(true)
+
+    act(() => result.current.setIdea(''))
+
+    expect(result.current.candidates).toEqual([])
+    expect(result.current.isNoRepoMatch).toBe(false)
+    expect(result.current.isFilledIn).toBe(false)
   })
 
   it('says when no repo fits until the person picks one', async () => {

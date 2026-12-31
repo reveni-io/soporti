@@ -1,10 +1,15 @@
 import { listRepos } from '../github/client.js'
 import { findOwnedAttachmentImageIds, getAttachmentImages } from '../db/attachment-images.js'
 import { isValidAttachmentName } from '../documents/attachments.js'
-import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS, UUID_RE } from '../constants.js'
+import {
+  MAX_VIDEO_DURATION_SECONDS,
+  MAX_VIDEO_REPOS,
+  MIN_VIDEO_DURATION_SECONDS,
+  UUID_RE,
+  VIDEO_BRIEF_CHOICES,
+} from '../constants.js'
 
 const MAX_IDEA_LENGTH = 4000
-export const MAX_REPOS = 5
 const MAX_PATH_LENGTH = 300
 const MAX_ATTACHMENTS = 5
 const MAX_DOCUMENT_CHARS = 20_000
@@ -16,13 +21,6 @@ const INVALID_VOICEOVER_ERROR = '"voiceover" must be true or false.'
 const PATH_RE = /^[\w.-]+(\/[\w.-]+)*$/
 const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
-
-export const CHOICE_FIELDS = {
-  audience: ['customers', 'internal', 'sales', 'developers'],
-  language: ['en', 'es'],
-  format: ['16:9', '1:1', '9:16'],
-  pace: ['relaxed', 'normal', 'fast'],
-}
 
 function trimmedString(value) {
   return typeof value === 'string' ? value.trim() : ''
@@ -38,7 +36,7 @@ export function parseIdea(value) {
 
 async function parseRepos(value, keptRepos) {
   if (!Array.isArray(value) || value.length === 0) return { error: 'Pick at least one repo.' }
-  if (value.length > MAX_REPOS) return { error: `Pick at most ${MAX_REPOS} repos.` }
+  if (value.length > MAX_VIDEO_REPOS) return { error: `Pick at most ${MAX_VIDEO_REPOS} repos.` }
 
   const repos = [...new Set(value.map(trimmedString))]
   const available = new Set((await listRepos()).map(repo => repo.fullName))
@@ -89,7 +87,7 @@ function parseVoiceover(value) {
 
 function parseChoices(brief) {
   const value = {}
-  for (const [field, options] of Object.entries(CHOICE_FIELDS)) {
+  for (const [field, options] of Object.entries(VIDEO_BRIEF_CHOICES)) {
     if (!options.includes(brief[field])) return { error: `"${field}" must be one of: ${options.join(', ')}.` }
 
     value[field] = brief[field]

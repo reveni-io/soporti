@@ -6,6 +6,7 @@ import { DEFAULT_BRIEF } from '../../brief-options.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
+const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
@@ -66,7 +67,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [fields, setFields] = useState(DEFAULT_BRIEF)
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
-  const [repoMatch, setRepoMatch] = useState({ candidates: NO_CANDIDATES, isNoRepoMatch: false })
+  const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
   const [isFilledIn, setIsFilledIn] = useState(false)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
@@ -93,6 +94,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isLinkPastedRef.current = false
 
     setFields(previous => ({ ...previous, idea }))
+    setRepoMatch(NO_REPO_MATCH)
+    setIsFilledIn(false)
     suggestion.request(idea, { isImmediate })
   }
 
@@ -121,6 +124,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   async function submit(attachments) {
     setIsAttempted(true)
     const brief = await settleFields()
+
     if (Object.keys(validateBrief(brief)).length > 0) return
 
     await save(async () => {

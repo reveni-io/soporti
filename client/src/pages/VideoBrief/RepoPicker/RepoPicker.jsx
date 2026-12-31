@@ -113,6 +113,7 @@ function RepoQuestion({ candidates, selected, error, onToggle }) {
       <div className="repo-picker__candidates">
         {candidates.map(fullName => {
           const isSelected = selected.includes(fullName)
+
           return (
             <button
               key={fullName}

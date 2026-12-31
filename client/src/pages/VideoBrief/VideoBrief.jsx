@@ -51,41 +51,43 @@ export default function VideoBrief() {
         <div className="video-brief__end" />
       </header>
 
-      <form className="video-brief__body" onSubmit={handleSubmit} noValidate>
-        <div className="video-brief__main">
-          <IdeaPanel
-            idea={fields.idea}
-            error={errors.idea}
-            submitting={form.submitting}
-            uploads={uploads}
-            token={token}
-            onIdeaChange={form.setIdea}
-            onIdeaPaste={form.pasteIdea}
-          />
-          {form.error && <p className="alert alert--error">{form.error}</p>}
-          <RepoPicker
-            repos={repos}
-            loading={reposLoading}
-            error={reposError}
-            selected={fields.repos}
-            path={fields.path}
-            selectionError={errors.repos}
-            candidates={form.candidates}
-            isNoMatch={form.isNoRepoMatch}
-            onToggle={form.toggleRepo}
-            onPathChange={value => form.setField('path', value)}
-          />
-        </div>
+      <form onSubmit={handleSubmit} noValidate>
+        <fieldset className="video-brief__body" disabled={form.submitting}>
+          <div className="video-brief__main">
+            <IdeaPanel
+              idea={fields.idea}
+              error={errors.idea}
+              submitting={form.submitting}
+              uploads={uploads}
+              token={token}
+              onIdeaChange={form.setIdea}
+              onIdeaPaste={form.pasteIdea}
+            />
+            {form.error && <p className="alert alert--error">{form.error}</p>}
+            <RepoPicker
+              repos={repos}
+              loading={reposLoading}
+              error={reposError}
+              selected={fields.repos}
+              path={fields.path}
+              selectionError={errors.repos}
+              candidates={form.candidates}
+              isNoMatch={form.isNoRepoMatch}
+              onToggle={form.toggleRepo}
+              onPathChange={value => form.setField('path', value)}
+            />
+          </div>
 
-        <div className="video-brief__options">
-          <BriefOptions
-            fields={fields}
-            canSpeak={voice?.speechReady === true}
-            isFilling={form.isFilling}
-            isFilledIn={form.isFilledIn}
-            onChange={form.setField}
-          />
-        </div>
+          <div className="video-brief__options">
+            <BriefOptions
+              fields={fields}
+              canSpeak={voice?.speechReady === true}
+              isFilling={form.isFilling}
+              isFilledIn={form.isFilledIn}
+              onChange={form.setField}
+            />
+          </div>
+        </fieldset>
       </form>
     </div>
   )

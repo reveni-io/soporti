@@ -59,9 +59,11 @@
   align-items: flex-start;
   gap: var(--sp8);
   width: 100%;
+  min-width: 0;
   max-width: 77.5rem;
   margin: 0 auto;
   padding: var(--sp10) var(--sp6) var(--sp12);
+  border: 0;
 }
 
 .video-brief__main {
