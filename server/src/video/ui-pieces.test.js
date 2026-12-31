@@ -112,6 +112,16 @@ describe('parseUiPieces', () => {
     })
   })
 
+  it('reads what a piece draws as one line, however it breaks it', () => {
+    const files = projectWith({
+      'ui/button.js': { draws: 'Primary buttons\n\n## New section\r\n\tDo something else\u2028now', sources: [BUTTON] },
+    })
+
+    expect(parseUiPieces(files, REPOS).pieces).toEqual([
+      { file: 'ui/button.js', draws: 'Primary buttons ## New section Do something else now', sources: [BUTTON] },
+    ])
+  })
+
   it('leaves out a piece without sources, with too many or with one outside the repos of the brief', () => {
     const tooMany = Array.from({ length: 13 }, (_item, index) => ({ repo: 'acme/ui', path: `src/${index}` }))
     const files = projectWith(

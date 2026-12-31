@@ -4,6 +4,11 @@ import { UI_PIECES_MANIFEST } from '../constants.js'
 const UI_PIECES_FOLDER = 'ui/'
 const MAX_DRAWS_LENGTH = 200
 const MAX_PIECE_SOURCES = 12
+const BREAKS_RE = /[\s\p{Cc}]+/gu
+
+export function toOneLine(text) {
+  return text.replace(BREAKS_RE, ' ').trim()
+}
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -57,7 +62,7 @@ function parsePiece(file, entry, { files, repos }) {
     return { error: `${UI_PIECES_MANIFEST} declares "${file}", which is not a project file under ${UI_PIECES_FOLDER}.` }
   }
 
-  const draws = typeof entry?.draws === 'string' ? entry.draws.trim() : ''
+  const draws = typeof entry?.draws === 'string' ? toOneLine(entry.draws) : ''
   if (!draws || draws.length > MAX_DRAWS_LENGTH) {
     return { error: `"${file}" needs "draws": what the piece draws, in 1 to ${MAX_DRAWS_LENGTH} characters.` }
   }

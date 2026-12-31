@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../repo-pool/index.js', () => ({ hashFiles: vi.fn() }))
-vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
+vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn(), readProjectFiles: vi.fn() }))
 vi.mock('../db/video-ui-pieces.js', () => {
   return { listUiPieces: vi.fn(), deleteUiPieces: vi.fn(), copyUiPiecesToVersion: vi.fn() }
 })
 
 const { hashFiles } = await import('../repo-pool/index.js')
-const { listProjectFiles } = await import('../db/video-files.js')
+const { listProjectFiles, readProjectFiles } = await import('../db/video-files.js')
 const { listUiPieces, deleteUiPieces, copyUiPiecesToVersion } = await import('../db/video-ui-pieces.js')
 const { seedUiPieces } = await import('./seed-ui-pieces.js')
 
@@ -88,7 +88,7 @@ describe('seedUiPieces', () => {
       piece('ui/tokens.css', { sources: [THEME] }),
     ])
 
-    const pieces = await seedUiPieces(
+    const { uiPieces: pieces, isSeeded } = await seedUiPieces(
       job({ video: { ...job().video, brief: { repos: ['acme/shop'], path: 'apps/web' } } })
     )
 
@@ -112,6 +112,8 @@ describe('seedUiPieces', () => {
     })
     expect(copy.assets).toEqual([LOGO])
     expect(copy.readSources).toEqual([THEME, BUTTON])
+    expect(isSeeded).toBe(true)
+    expect(deleteUiPieces).toHaveBeenCalledTimes(1)
     expect(deleteUiPieces).toHaveBeenCalledWith([])
   })
 
@@ -119,7 +121,7 @@ describe('seedUiPieces', () => {
     repoAt({ [BUTTON.path]: '1'.repeat(64), [TABLE.path]: TABLE.sha, [LOGO.source.path]: '2'.repeat(64) })
     listUiPieces.mockResolvedValue([piece('ui/table.js', { sources: [TABLE, BUTTON], assets: [LOGO] })])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces).toEqual([
       {
@@ -140,7 +142,7 @@ describe('seedUiPieces', () => {
     repoAt({ [BUTTON.path]: BUTTON.sha })
     listUiPieces.mockResolvedValue([gone, piece('ui/button.js'), goneAsset])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(deleteUiPieces).toHaveBeenCalledTimes(1)
     expect(deleteUiPieces).toHaveBeenCalledWith([gone, goneAsset])
@@ -151,11 +153,13 @@ describe('seedUiPieces', () => {
     hashFiles.mockRejectedValue(new Error('clone failed'))
     listUiPieces.mockResolvedValue([piece('ui/button.js')])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces).toEqual([])
+    expect(deleteUiPieces).toHaveBeenCalledTimes(1)
     expect(deleteUiPieces).toHaveBeenCalledWith([])
     expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to compare the UI pieces of a repository with its files:',
       'acme/shop',
@@ -167,7 +171,7 @@ describe('seedUiPieces', () => {
     const other = { repo: 'acme/admin', path: 'src/button', sha: BUTTON.sha }
     listUiPieces.mockResolvedValue([piece('ui/button.js', { sources: [BUTTON, other] }), piece('ui/table.js')])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces.map(item => item.file)).toEqual(['ui/table.js'])
     expect(hashFiles).toHaveBeenCalledTimes(1)
@@ -178,7 +182,7 @@ describe('seedUiPieces', () => {
     const newest = Array.from({ length: 12 }, (_item, index) => piece(`ui/piece-${index}.js`))
     listUiPieces.mockResolvedValue([...newest, piece('ui/table.js', { sources: [TABLE] }), piece('ui/tokens.css')])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces.map(item => item.file)).toEqual([
       'ui/tokens.css',
@@ -200,7 +204,7 @@ describe('seedUiPieces', () => {
       piece('ui/small.js'),
     ])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces.map(item => item.file)).toEqual(['ui/big.js', 'ui/a.js', 'ui/small.js'])
   })
@@ -213,26 +217,85 @@ describe('seedUiPieces', () => {
       piece('ui/footer.js', { assets: [oldLogo] }),
     ])
 
-    const pieces = await seedUiPieces(job())
+    const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces.map(item => item.file)).toEqual(['ui/header.js'])
     expect(copied().assets).toEqual([LOGO])
   })
 
-  it('copies nothing when no piece was kept for the repository', async () => {
-    const pieces = await seedUiPieces(job())
+  it('copies one piece of each file when two repositories of the brief kept a piece with the same name', async () => {
+    const adminTheme = { repo: 'acme/admin', path: 'src/theme', sha: 'f'.repeat(64) }
+    repoAt({ [THEME.path]: THEME.sha, [adminTheme.path]: adminTheme.sha })
+    listUiPieces.mockResolvedValue([
+      piece('ui/tokens.css', { sources: [THEME] }),
+      piece('ui/tokens.css', { sources: [adminTheme], content: '/* admin tokens */' }),
+    ])
 
-    expect(pieces).toEqual([])
+    const { uiPieces: pieces } = await seedUiPieces(
+      job({ video: { ...job().video, brief: { repos: ['acme/shop', 'acme/admin'], path: null } } })
+    )
+
+    expect(pieces).toEqual([{ file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] }])
+    const copy = copied()
+    expect(copy.files['ui/tokens.css']).toBe('/* ui/tokens.css */')
+    expect(JSON.parse(copy.files['ui/pieces.json'])).toEqual({
+      'ui/tokens.css': { draws: 'Draws ui/tokens.css.', sources: [{ repo: 'acme/shop', path: THEME.path }] },
+    })
+    expect(copy.readSources).toEqual([THEME])
+  })
+
+  it('copies nothing when no piece was kept for the repository', async () => {
+    const result = await seedUiPieces(job())
+
+    expect(result).toEqual({ uiPieces: [], isSeeded: false })
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+  })
+
+  it('names again, without copying anything, the pieces a resumed new video still holds as they were copied', async () => {
+    const row = piece('ui/row.js', { sources: [TABLE] })
+    const rewritten = piece('ui/button.js')
+    repoAt({ [BUTTON.path]: BUTTON.sha, [TABLE.path]: '1'.repeat(64) })
+    listUiPieces.mockResolvedValue([row, rewritten, piece('ui/header.js')])
+    readProjectFiles.mockResolvedValue({
+      'ui/row.js': row.content,
+      'ui/button.js': '/* drawn again */',
+      'ui/pieces.json': '{}',
+      'scenes.js': '',
+    })
+
+    const result = await seedUiPieces(job({ resume: true }))
+
+    expect(result).toEqual({
+      uiPieces: [{ file: 'ui/row.js', draws: 'Draws ui/row.js.', changed: [{ repo: 'acme/shop', path: TABLE.path }] }],
+      isSeeded: false,
+    })
+    expect(readProjectFiles).toHaveBeenCalledTimes(1)
+    expect(readProjectFiles).toHaveBeenCalledWith(41)
+    expect(deleteUiPieces).not.toHaveBeenCalled()
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+  })
+
+  it('never loads the pieces into a resumed new video, even one whose project is still empty', async () => {
+    listUiPieces.mockResolvedValue([piece('ui/button.js')])
+    readProjectFiles.mockResolvedValue({ 'scenes.js': '' })
+
+    expect(await seedUiPieces(job({ resume: true }))).toEqual({ uiPieces: [], isSeeded: false })
+    readProjectFiles.mockResolvedValue({})
+    expect(await seedUiPieces(job({ resume: true }))).toEqual({ uiPieces: [], isSeeded: false })
+
+    expect(listUiPieces).not.toHaveBeenCalled()
     expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
   })
 
   it('never loads the pieces into an edit, a project that already has files, or a brief without repositories', async () => {
     listUiPieces.mockResolvedValue([piece('ui/button.js')])
 
-    expect(await seedUiPieces(job({ basedOn: 1 }))).toEqual([])
-    expect(await seedUiPieces(job({ video: { ...job().video, brief: { repos: [], path: null } } }))).toEqual([])
+    const nothing = { uiPieces: [], isSeeded: false }
+
+    expect(await seedUiPieces(job({ basedOn: 1 }))).toEqual(nothing)
+    expect(await seedUiPieces(job({ video: { ...job().video, brief: { repos: [], path: null } } }))).toEqual(nothing)
     listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
-    expect(await seedUiPieces(job())).toEqual([])
+    expect(await seedUiPieces(job())).toEqual(nothing)
 
     expect(listProjectFiles).toHaveBeenCalledTimes(1)
     expect(listProjectFiles).toHaveBeenCalledWith(41)

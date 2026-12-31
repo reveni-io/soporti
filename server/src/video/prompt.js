@@ -3,6 +3,7 @@ import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
+import { toOneLine } from './ui-pieces.js'
 import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
@@ -218,9 +219,11 @@ ${renderSourceList(sources)}`
 }
 
 function describeUiPiece({ file, draws, changed }) {
-  if (changed.length === 0) return `- \`${file}\`: ${draws}`
+  const line = `- \`${file}\`: ${toOneLine(draws)}`
 
-  return `- \`${file}\`: ${draws} Out of date, these files changed since it was drawn: ${describeSources(changed)}.`
+  if (changed.length === 0) return line
+
+  return `${line} Out of date, these files changed since it was drawn: ${describeSources(changed)}.`
 }
 
 function renderUiPieces(uiPieces) {

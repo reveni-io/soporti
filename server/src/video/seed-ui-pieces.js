@@ -1,7 +1,8 @@
 import { hashFiles } from '../repo-pool/index.js'
-import { listProjectFiles } from '../db/video-files.js'
+import { listProjectFiles, readProjectFiles } from '../db/video-files.js'
 import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces } from '../db/video-ui-pieces.js'
 import { groupPathsByRepo, normalizeSourcePath, sourceKey } from './sources.js'
+import { listUiFiles } from './ui-pieces.js'
 import { UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
 const KB = 1024
@@ -82,7 +83,13 @@ function choosePieces(usable, storyboard) {
   )
   const ranked = usable.toSorted((a, b) => rankOf(a.piece, sceneSources) - rankOf(b.piece, sceneSources))
 
-  return ranked.reduce((chosen, item) => (fits([...chosen, item]) ? [...chosen, item] : chosen), [])
+  return ranked.reduce(addIfFits, [])
+}
+
+function addIfFits(chosen, item) {
+  if (chosen.some(other => other.piece.file === item.piece.file)) return chosen
+
+  return fits([...chosen, item]) ? [...chosen, item] : chosen
 }
 
 function buildManifest(chosen) {
@@ -110,33 +117,60 @@ function buildCopy(chosen) {
   }
 }
 
-async function startsEmpty(job) {
-  if (job.basedOn !== null || job.video.brief.repos.length === 0) return false
-
-  return (await listProjectFiles(job.id)).length === 0
-}
-
 function isFromRepos(piece, repos) {
   return repoFilesOf(piece).every(file => repos.includes(file.repo))
 }
 
-export async function seedUiPieces(job) {
-  if (!(await startsEmpty(job))) return []
+function toPromptEntry({ piece, changed }) {
+  return { file: piece.file, draws: piece.draws, changed }
+}
 
-  const { brief, storyboard } = job.video
+function firstOfEachFile(items) {
+  return items.filter((item, index) => items.findIndex(other => other.piece.file === item.piece.file) === index)
+}
+
+async function compareRepoPieces(brief) {
   const kept = await listUiPieces({ repos: brief.repos, folder: brief.path ?? '' })
   const pieces = kept.filter(piece => isFromRepos(piece, brief.repos))
   const hashes = await hashRepoFiles(pieces)
-  const compared = pieces.map(piece => comparePiece(piece, hashes))
+
+  return pieces.map(piece => comparePiece(piece, hashes))
+}
+
+async function describeResumedPieces(job) {
+  const files = await readProjectFiles(job.id)
+
+  if (listUiFiles(files).length === 0) return []
+
+  const compared = await compareRepoPieces(job.video.brief)
+  const untouched = compared.filter(item => item.isUsable && files[item.piece.file] === item.piece.content)
+
+  return firstOfEachFile(untouched).map(toPromptEntry)
+}
+
+async function copyRepoPieces(job) {
+  const compared = await compareRepoPieces(job.video.brief)
 
   await deleteUiPieces(compared.filter(item => item.isGone).map(item => item.piece))
 
-  const usable = compared.filter(item => item.isUsable)
-  const chosen = choosePieces(usable, storyboard)
+  const chosen = choosePieces(
+    compared.filter(item => item.isUsable),
+    job.video.storyboard
+  )
 
   if (chosen.length === 0) return []
 
   await copyUiPiecesToVersion({ versionId: job.id, videoId: job.videoId, ...buildCopy(chosen) })
 
-  return chosen.map(({ piece, changed }) => ({ file: piece.file, draws: piece.draws, changed }))
+  return chosen.map(toPromptEntry)
+}
+
+export async function seedUiPieces(job) {
+  if (job.basedOn !== null || job.video.brief.repos.length === 0) return { uiPieces: [], isSeeded: false }
+  if (job.resume) return { uiPieces: await describeResumedPieces(job), isSeeded: false }
+  if ((await listProjectFiles(job.id)).length > 0) return { uiPieces: [], isSeeded: false }
+
+  const uiPieces = await copyRepoPieces(job)
+
+  return { uiPieces, isSeeded: uiPieces.length > 0 }
 }

@@ -121,7 +121,7 @@ beforeEach(() => {
   listProjectFiles.mockResolvedValue([])
   getVersionSummary.mockResolvedValue(null)
   listReadSources.mockResolvedValue([])
-  seedUiPieces.mockResolvedValue([])
+  seedUiPieces.mockResolvedValue({ uiPieces: [], isSeeded: false })
   filterExistingFiles.mockImplementation(async (_repo, paths) => paths)
   checksAs(PASSING)
   runStreamed.mockResolvedValue({ finalOutput: '  A short tour of one-click sharing.  ' })
@@ -211,10 +211,13 @@ describe('composeVideo', () => {
     seedUiPieces.mockImplementation(async () => {
       listProjectFiles.mockResolvedValue([{ path: 'ui/cart.js', bytes: 10 }])
       listReadSources.mockResolvedValue([{ ...CART, sha: 'a'.repeat(64) }])
-      return [
-        { file: 'ui/cart.js', draws: 'The cart with its rows.', changed: [] },
-        { file: 'ui/row.js', draws: 'A row of the cart.', changed: [ROW] },
-      ]
+      return {
+        uiPieces: [
+          { file: 'ui/cart.js', draws: 'The cart with its rows.', changed: [] },
+          { file: 'ui/row.js', draws: 'A row of the cart.', changed: [ROW] },
+        ],
+        isSeeded: true,
+      }
     })
 
     await composeVideo(job({ video: { ...job().video, storyboard } }), {
@@ -238,6 +241,25 @@ describe('composeVideo', () => {
     expect(text).not.toContain('`screens/cart`')
     expect(traceAgentRun).toHaveBeenCalledTimes(1)
     expect(traceAgentRun.mock.calls[0][0].details).toEqual({ uiPiecesReused: 1, uiPiecesToRedraw: 1 })
+  })
+
+  it('names the pieces out of date again when a new video that started with them is resumed', async () => {
+    listProjectFiles.mockResolvedValue([{ path: 'ui/row.js', bytes: 10 }])
+    seedUiPieces.mockResolvedValue({
+      uiPieces: [{ file: 'ui/row.js', draws: 'A row of the cart.', changed: [ROW] }],
+      isSeeded: false,
+    })
+
+    await composeVideo(job({ resume: true }), { signal: new AbortController().signal, reporter })
+
+    expect(seedUiPieces).toHaveBeenCalledTimes(1)
+    expect(seedUiPieces).toHaveBeenCalledWith(expect.objectContaining({ id: 41, resume: true }))
+    const text = runStreamed.mock.calls[0][1][0].content[0].text
+    expect(text).toContain(
+      '- `ui/row.js`: A row of the cart. Out of date, these files changed since it was drawn: acme/web (screens/row).'
+    )
+    expect(text).toContain('continue from them instead of starting over')
+    expect(text).not.toContain('The project only holds the UI pieces of earlier videos.')
   })
 
   it('composes from an empty project when the pieces of earlier videos cannot be loaded', async () => {

@@ -45,13 +45,13 @@ async function seedUiPiecesQuietly(job) {
     return await seedUiPieces(job)
   } catch (err) {
     console.error('[videos] Failed to start a video with the UI pieces of earlier videos:', job.id, err)
-    return []
+    return { uiPieces: [], isSeeded: false }
   }
 }
 
 async function loadPromptContext(job) {
   const { video } = job
-  const uiPieces = await seedUiPiecesQuietly(job)
+  const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
   const [images, files, previousSummary, sources] = await Promise.all([
     loadBriefImages(video.brief, video.userId),
     listProjectFiles(job.id),
@@ -59,7 +59,7 @@ async function loadPromptContext(job) {
     loadSources(job),
   ])
 
-  return { images, hasFiles: uiPieces.length === 0 && files.length > 0, previousSummary, sources, uiPieces }
+  return { images, hasFiles: !isSeeded && files.length > 0, previousSummary, sources, uiPieces }
 }
 
 function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces }) {
