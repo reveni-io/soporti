@@ -8,6 +8,10 @@ import RoutineEditor from './RoutineEditor.jsx'
 const BOT = { id: 3, name: 'Ticket triager' }
 const LEGAL = { id: 4, name: 'Legal', description: 'Answers the disputes.', avatarSeed: 'legal' }
 const BOTS = [BOT, LEGAL]
+const BOT_SKILLS = [
+  { id: 1, name: 'ticket-triage', whenToUse: 'Sort the new tickets by urgency.', updatedAt: '2026-12-31T10:00:00Z' },
+  { id: 2, name: 'refund-reply', whenToUse: 'Answer a refund request.', updatedAt: '2026-12-31T10:00:00Z' },
+]
 
 const ROUTINE = {
   id: 9,
@@ -32,8 +36,14 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
+function serveBotSkills(skills) {
+  global.fetch = vi.fn(url => Promise.resolve(url.endsWith('/skills') ? respond({ skills }) : respond({ ok: true })))
+}
+
 function writes() {
-  return global.fetch.mock.calls.map(([url, options]) => ({ url, method: options.method, body: options.body }))
+  return global.fetch.mock.calls
+    .filter(([url]) => !url.endsWith('/skills'))
+    .map(([url, options]) => ({ url, method: options.method, body: options.body }))
 }
 
 function Harness({ routine = ROUTINE, bots = [], onChanged = vi.fn(), onDeleted = vi.fn() }) {
@@ -172,6 +182,75 @@ describe('RoutineEditor', () => {
     expect(screen.getByRole('listbox', { name: 'Bots to mention' })).toBeInTheDocument()
     await user.click(screen.getByRole('textbox', { name: 'Title' }))
     expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
+  })
+
+  describe('naming a skill of the bot with /', () => {
+    it('lists the skills of the bot and writes the picked one as /name in the instruction', async () => {
+      serveBotSkills(BOT_SKILLS)
+      const onChanged = vi.fn()
+      const user = userEvent.setup()
+      render(<Harness onChanged={onChanged} />)
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+
+      const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+      await user.type(instruction, ' Sort them with /')
+      const menu = await screen.findByRole('listbox', { name: 'Skills' })
+      expect(within(menu).getByRole('group')).not.toHaveAccessibleName()
+      expect(
+        within(menu)
+          .getAllByRole('option')
+          .map(option => option.textContent)
+      ).toEqual(['/ticket-triageSort the new tickets by urgency.', '/refund-replyAnswer a refund request.'])
+
+      await user.keyboard('{Enter}')
+      expect(instruction).toHaveValue('Review the new tickets. Sort them with /ticket-triage ')
+      expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: /Save changes/ }))
+
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+      expect(writes()).toHaveLength(1)
+      expect(JSON.parse(writes()[0].body)).toMatchObject({
+        instruction: 'Review the new tickets. Sort them with /ticket-triage',
+      })
+    })
+
+    it('never opens the skills and the bots to mention at once, and closes on Escape and on blur', async () => {
+      serveBotSkills(BOT_SKILLS)
+      const user = userEvent.setup()
+      render(<Harness bots={BOTS} />)
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+
+      const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+      await user.type(instruction, ' /re')
+      expect(await screen.findByRole('listbox', { name: 'Skills' })).toBeInTheDocument()
+      expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument()
+
+      await user.type(instruction, 'fund to @')
+      expect(screen.getByRole('listbox', { name: 'Bots to mention' })).toBeInTheDocument()
+      expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument()
+      await user.keyboard('{Enter}')
+      expect(instruction).toHaveValue('Review the new tickets. /refund to @Legal ')
+
+      await user.type(instruction, '/')
+      expect(screen.getByRole('listbox', { name: 'Skills' })).toBeInTheDocument()
+      await user.click(screen.getByRole('textbox', { name: 'Title' }))
+      expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument()
+    })
+
+    it('offers nothing for a slash inside a path or a link', async () => {
+      serveBotSkills(BOT_SKILLS)
+      const user = userEvent.setup()
+      render(<Harness />)
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+
+      await user.type(screen.getByRole('textbox', { name: 'Instruction' }), ' Check https://status.example.com/')
+
+      expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument()
+    })
   })
 
   it('maps the day of a one-off routine to its date', async () => {

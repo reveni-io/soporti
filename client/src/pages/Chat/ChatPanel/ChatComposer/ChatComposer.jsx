@@ -3,7 +3,7 @@ import AttachmentChip from '../../../../common/AttachmentChip/AttachmentChip.jsx
 import Icon from '../../../../common/Icon/Icon.jsx'
 import Snowfall from '../../../../common/Snowfall/Snowfall.jsx'
 import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
-import SkillMenu from '../SkillMenu/SkillMenu.jsx'
+import SkillMenu from '../../SkillMenu/SkillMenu.jsx'
 import { useFileDrop } from '../../hooks/useFileDrop/useFileDrop.js'
 import { useSnowfall } from '../../hooks/useSnowfall/useSnowfall.js'
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS } from '../../../../constants.js'
@@ -81,7 +81,14 @@ export default function ChatComposer({
 
       <div className={`composer__card${isInputLocked ? ' composer__card--locked' : ''}`}>
         {isSnowing && <Snowfall draftLength={input.length} />}
-        {menuOpen && <SkillMenu groups={skillGroups} activeIndex={menuIndex} onSelect={onSelectSkill} />}
+        {menuOpen && (
+          <SkillMenu
+            className="composer__skill-menu"
+            groups={skillGroups}
+            activeIndex={menuIndex}
+            onSelect={onSelectSkill}
+          />
+        )}
         {mentionMenu.isOpen && (
           <BotMentionMenu
             className="composer__mention-menu"

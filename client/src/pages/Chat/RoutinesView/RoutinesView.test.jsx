@@ -169,7 +169,9 @@ describe('RoutinesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/bots\/3\/routines$/))
-    await waitFor(() => expect(global.fetch.mock.calls.filter(([, o]) => o.method === 'GET')).toHaveLength(2))
+    const routineReads = () =>
+      global.fetch.mock.calls.filter(([url, o]) => o.method === 'GET' && url.endsWith('/routines'))
+    await waitFor(() => expect(routineReads()).toHaveLength(2))
     expect(global.fetch.mock.calls.filter(([, o]) => o.method === 'DELETE')).toHaveLength(1)
   })
 

@@ -59,7 +59,7 @@ describe('SkillMenu', () => {
 
     const options = screen.getAllByRole('option')
     expect(options.map(option => option.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true'])
-    expect(options[2]).toHaveClass('chat__skill-menu-item--active')
+    expect(options[2]).toHaveClass('skill-menu__item--active')
   })
 
   it('scrolls the active option into view when the arrows move to it', () => {
@@ -75,6 +75,12 @@ describe('SkillMenu', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
     expect(Element.prototype.scrollIntoView.mock.contexts[0]).toBe(screen.getAllByRole('option')[2])
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
+  it('takes the class its place on the page needs', () => {
+    render(<SkillMenu groups={[]} activeIndex={0} onSelect={vi.fn()} className="composer__skill-menu" />)
+
+    expect(screen.getByRole('listbox', { name: 'Skills' })).toHaveClass('skill-menu', 'composer__skill-menu')
   })
 
   it('selects a skill without stealing focus from the textarea', async () => {

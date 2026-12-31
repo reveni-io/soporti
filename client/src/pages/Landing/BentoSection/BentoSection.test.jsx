@@ -87,11 +87,13 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(/a skill of its own, which you can read and correct on its skills page/i)
   })
 
-  it('says a routine that names a skill of the bot with / follows it on every run', () => {
+  it('says a routine that names a skill of the bot with /, picked from a list, follows it on every run', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
-    expect(card).toHaveTextContent(/a routine that names that skill with \/ follows it on every run/i)
+    expect(card).toHaveTextContent(
+      /a routine that names that skill with \/, picked from a list as you type, follows it/i
+    )
   })
 
   it('says the skills a bot saved come first when you type / in its chat', () => {
