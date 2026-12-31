@@ -85,6 +85,7 @@ describe('parseBrief', () => {
     const brief = validBrief({ idea: 'https://github.com/acme/shop/pull/482' })
 
     delete brief.repos
+
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
 
     const result = await parseBrief(brief, 7)
@@ -105,6 +106,7 @@ describe('parseBrief', () => {
     expect(hidden).toEqual({ error: message })
     expect(missing).toEqual({ error: message })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 999999)
   })
 
   it('lets any other failure to read the pull request reach the caller', async () => {

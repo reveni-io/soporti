@@ -180,8 +180,17 @@ describe('RepoPool', () => {
       })
 
       await expect(pool.acquireWorktree('owner/repo', 9)).rejects.toThrow(/worktree/i)
+
+      const calls = await gitCalls()
+      const localRef = calls
+        .find(args => args.includes('fetch'))
+        .at(-1)
+        .split(':')[1]
+      const deletes = calls.filter(args => args.includes('update-ref') && args.includes('-d'))
+
       expect(pool.entries.get('owner/repo').refCount).toBe(0)
-      expect((await gitCalls()).filter(args => args.includes('update-ref') && args.includes('-d'))).toHaveLength(1)
+      expect(localRef).toMatch(/^refs\/reviews\/pr-9-[a-z0-9]+$/)
+      expect(deletes).toEqual([['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef]])
     })
 
     it('rejects invalid PR numbers without touching the pool', async () => {
