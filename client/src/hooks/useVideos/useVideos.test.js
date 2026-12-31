@@ -61,6 +61,8 @@ describe('useVideos', () => {
       await advance(20000)
 
       expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(global.fetch.mock.calls[0][0]).toBe('/api/videos')
+      expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
       expect(result.current.isGenerating).toBe(false)
     }
   )
