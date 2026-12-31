@@ -80,7 +80,7 @@ describe('prepareVersionVoiceover', () => {
     expect(isSpeechReady).not.toHaveBeenCalled()
   })
 
-  it('makes the video without a voice, saying so, when no voice is set up', async () => {
+  it('makes the video without a voice, saying so and dropping a script an earlier attempt stored, when no voice is set up', async () => {
     isSpeechReady.mockResolvedValue(false)
 
     const item = job()
@@ -91,7 +91,8 @@ describe('prepareVersionVoiceover', () => {
       notes: ['It has no voiceover: no voice is set up in /admin → Voice.'],
     })
     expect(recordSpeech).not.toHaveBeenCalled()
-    expect(saveVersionVoiceover).not.toHaveBeenCalled()
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, null)
   })
 
   it('records only the scripts the video has no audio of yet and stores the script the version plays', async () => {
@@ -169,6 +170,19 @@ describe('prepareVersionVoiceover', () => {
     ])
   })
 
+  it('leaves out the lines of scenes the storyboard no longer has', async () => {
+    findVersionVoiceover.mockResolvedValue([
+      { sceneId: 'gone0000', text: 'A scene that is gone.', key: 'gone', durationMs: 900 },
+      { sceneId: 'cccc3333', text: END_TEXT, key: 'old', durationMs: 900 },
+    ])
+
+    const prepared = await prepare(job({ basedOn: 3 }))
+
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith(END_TEXT, expect.objectContaining({ voice: CLARA }))
+    expect(prepared.script.map(line => line.sceneId)).toEqual(['cccc3333'])
+  })
+
   it('writes the script from the storyboard when the version it starts from has none', async () => {
     await prepare(job({ basedOn: 3 }))
 
@@ -218,6 +232,24 @@ describe('prepareVersionVoiceover', () => {
     expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
 
+  it('stops at once when cancelled while it waits for a recording of the same line already in flight', async () => {
+    const controller = new AbortController()
+    let finish
+    const listening = recordClipOnce(VIDEO_ID, HOOK_KEY, () => new Promise(resolve => (finish = resolve)))
+    const preparing = prepareVersionVoiceover(job(), { signal: controller.signal })
+
+    await vi.waitFor(() => expect(findVoiceClipDurations).toHaveBeenCalledTimes(1))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    controller.abort()
+
+    await expect(preparing).rejects.toBe(controller.signal.reason)
+    expect(recordSpeech).not.toHaveBeenCalled()
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
+
+    finish(pcmOf(1))
+    await listening
+  })
+
   it('stops without trying again once the version is cancelled', async () => {
     const controller = new AbortController()
     const aborted = new Error('aborted')
@@ -231,7 +263,7 @@ describe('prepareVersionVoiceover', () => {
     expect(recordSpeech).toHaveBeenCalledTimes(1)
   })
 
-  it('gives a scene the time its voice took and proposes shortening it in the version message', async () => {
+  it('gives a scene the time its voice took and says the new length in the version message', async () => {
     recordSpeech.mockResolvedValueOnce(pcmOf(4.25)).mockResolvedValueOnce(pcmOf(2))
 
     const prepared = await prepare()
@@ -243,7 +275,7 @@ describe('prepareVersionVoiceover', () => {
       [8.3, 12.3],
     ])
     expect(prepared.notes).toEqual([
-      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.3 s instead of 12 s. Shorten their voiceover in the storyboard to keep it at 12 s.',
+      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.3 s instead of 12 s.',
     ])
   })
 
@@ -255,7 +287,9 @@ describe('prepareVersionVoiceover', () => {
     recordSpeech.mockResolvedValueOnce(pcmOf(5)).mockResolvedValueOnce(pcmOf(2))
 
     await expect(prepare(long)).rejects.toEqual(
-      new VideoProjectError('The voiceover needs 1:31 but a video lasts at most 1:30: shorten the voiceover of Hook.')
+      new VideoProjectError(
+        'The voiceover needs 1:31 but a video lasts at most 1:30: the voice of Hook took longer than planned.'
+      )
     )
   })
 })

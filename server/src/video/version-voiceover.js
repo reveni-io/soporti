@@ -20,9 +20,11 @@ function storyboardLines(storyboard) {
 async function scriptLines(job) {
   const base = job.basedOn === null ? null : await findVersionVoiceover(job.videoId, job.basedOn)
 
-  if (base) return base.map(({ sceneId, text }) => ({ sceneId, text }))
+  if (!base) return storyboardLines(job.video.storyboard)
 
-  return storyboardLines(job.video.storyboard)
+  const sceneIds = new Set(job.video.storyboard.scenes.map(scene => scene.id))
+
+  return base.filter(line => sceneIds.has(line.sceneId)).map(({ sceneId, text }) => ({ sceneId, text }))
 }
 
 function sceneTitle(job, sceneId) {
@@ -56,9 +58,19 @@ async function recordAndSave(job, { line, voice, signal }) {
   return pcm
 }
 
+function whenAborted(signal) {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+}
+
 async function recordShared(job, { line, voice, signal }) {
+  signal.throwIfAborted()
+
   try {
-    return await recordClipOnce(job.videoId, line.key, () => recordAndSave(job, { line, voice, signal }))
+    const recording = recordClipOnce(job.videoId, line.key, () => recordAndSave(job, { line, voice, signal }))
+
+    return await Promise.race([recording, whenAborted(signal)])
   } catch (error) {
     if (signal.aborted || !(error instanceof SpeechProviderError)) throw error
 
@@ -102,7 +114,7 @@ function describeLengthened(lengthened, { planned, fitted }) {
   const names = lengthened.map(title => `"${title}"`).join(', ')
   const asked = formatSeconds(planned.durationSeconds)
 
-  return `The voice took longer than planned, so ${names} got more time: the video lasts ${formatSeconds(fitted.durationSeconds)} instead of ${asked}. Shorten their voiceover in the storyboard to keep it at ${asked}.`
+  return `The voice took longer than planned, so ${names} got more time: the video lasts ${formatSeconds(fitted.durationSeconds)} instead of ${asked}.`
 }
 
 function fitToScript(job, script) {
@@ -111,7 +123,7 @@ function fitToScript(job, script) {
 
   if (fitted.storyboard.durationSeconds > MAX_VIDEO_DURATION_SECONDS) {
     throw new VideoProjectError(
-      `The voiceover needs ${formatClock(fitted.storyboard.durationSeconds)} but a video lasts at most ${formatClock(MAX_VIDEO_DURATION_SECONDS)}: shorten the voiceover of ${fitted.lengthened.join(', ')}.`
+      `The voiceover needs ${formatClock(fitted.storyboard.durationSeconds)} but a video lasts at most ${formatClock(MAX_VIDEO_DURATION_SECONDS)}: the voice of ${fitted.lengthened.join(', ')} took longer than planned.`
     )
   }
 
@@ -126,7 +138,11 @@ export async function prepareVersionVoiceover(job, { signal }) {
   const { storyboard } = job.video
 
   if (!isNarrated(job.video.brief)) return { script: null, storyboard, notes: [] }
-  if (!(await isSpeechReady())) return { script: null, storyboard, notes: [NO_VOICE_NOTE] }
+  if (!(await isSpeechReady())) {
+    await saveVersionVoiceover(job.id, null)
+
+    return { script: null, storyboard, notes: [NO_VOICE_NOTE] }
+  }
 
   const script = await voiceLines(job, { voice: await getActiveVoice(), signal })
 

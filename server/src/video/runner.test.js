@@ -420,6 +420,11 @@ describe('video runner', () => {
     expect(bundleProject).toHaveBeenCalledTimes(1)
     expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ mode: 'render', voiceover: VOICE_CLIPS }))
     expect(exportsDb.completeExport).toHaveBeenCalledTimes(1)
+    expect(exportsDb.completeExport).toHaveBeenCalledWith(expect.objectContaining({ id: 51 }), {
+      mp4: MP4,
+      durationMs: 62_000,
+      sizeBytes: MP4.length,
+    })
   })
 
   it('reports the export as one percentage across its phases, with the time left', async () => {
