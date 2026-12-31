@@ -55,6 +55,29 @@ describe('ExportActions', () => {
     expect(actions.exportVersion).toHaveBeenCalledWith(2, { subtitles: true })
   })
 
+  it('starts with the box off for a version without an MP4, even after an export with subtitles failed', () => {
+    const version = {
+      ...readyVersionFixture,
+      version: 2,
+      hasVideo: false,
+      hasSubtitles: true,
+      export: { status: 'failed', progress: null, etaSeconds: null, error: 'The render failed.', subtitles: true },
+    }
+
+    render(
+      <ExportActions
+        video={VIDEO}
+        version={version}
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={idleActions()}
+      />
+    )
+
+    expect(screen.getByRole('checkbox', { name: 'Burn in subtitles' })).not.toBeChecked()
+  })
+
   it('offers to export again when the box no longer matches the MP4 it has', async () => {
     const user = userEvent.setup()
     const actions = idleActions()

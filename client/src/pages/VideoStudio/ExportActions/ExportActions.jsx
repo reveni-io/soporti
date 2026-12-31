@@ -9,11 +9,11 @@ import './ExportActions.css'
 const ICON_SIZE = 16
 
 export default function ExportActions({ video, version, token, onLogout, busy, actions }) {
-  const exportedWithSubtitles = version.export.subtitles === true
-  const [burnSubtitles, setBurnSubtitles] = useState(exportedWithSubtitles)
+  const hasBurnedSubtitles = version.hasVideo && version.export.subtitles === true
+  const [isBurningSubtitles, setIsBurningSubtitles] = useState(hasBurnedSubtitles)
 
   function handleExport() {
-    actions.exportVersion(version.version, { subtitles: burnSubtitles })
+    actions.exportVersion(version.version, { subtitles: isBurningSubtitles })
   }
 
   if (isExporting(version)) {
@@ -21,10 +21,10 @@ export default function ExportActions({ video, version, token, onLogout, busy, a
   }
 
   const subtitlesToggle = version.hasSubtitles && (
-    <SubtitlesToggle checked={burnSubtitles} disabled={busy} onChange={setBurnSubtitles} />
+    <SubtitlesToggle checked={isBurningSubtitles} disabled={busy} onChange={setIsBurningSubtitles} />
   )
 
-  if (version.hasVideo && burnSubtitles === exportedWithSubtitles) {
+  if (version.hasVideo && isBurningSubtitles === hasBurnedSubtitles) {
     return (
       <div className="export-actions">
         <ExportedActions
