@@ -39,6 +39,7 @@ const REPOS = [
   { fullName: 'acme/api', description: 'Orders and payments', language: 'Python' },
 ]
 const LINK = 'https://github.com/Acme/Shop/pull/482 as a vertical clip'
+const SUGGESTION_TIMEOUT_MS = 20_000
 const NOTHING_SAID = {
   repos: [],
   candidates: [],
@@ -271,7 +272,7 @@ describe('suggestBrief', () => {
       consoleError.mockRestore()
     })
 
-    it('keeps the pull request when the model is cancelled or runs out of time', async () => {
+    it('keeps the pull request when the person cancels the model', async () => {
       const controller = new AbortController()
       runStreamed.mockImplementation(async () => {
         controller.abort()
@@ -282,6 +283,28 @@ describe('suggestBrief', () => {
 
       expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
+    })
+
+    it('stops the model after its time limit, keeps the pull request and logs nothing', async () => {
+      const clock = new AbortController()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal)
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      runStreamed.mockImplementation(async () => {
+        clock.abort()
+        throw new Error('timed out')
+      })
+
+      const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(timeout).toHaveBeenCalledTimes(1)
+      expect(timeout).toHaveBeenCalledWith(SUGGESTION_TIMEOUT_MS)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
+      expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(true)
+      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
+      expect(consoleError).not.toHaveBeenCalled()
+      timeout.mockRestore()
+      consoleError.mockRestore()
     })
 
     it('says it cannot open a pull request of a repo it cannot read, without asking GitHub', async () => {

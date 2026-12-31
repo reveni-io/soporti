@@ -15,6 +15,7 @@ describe('StartFrom', () => {
   it('reports the start the person picks', async () => {
     const onSelect = vi.fn()
     const user = userEvent.setup()
+
     render(<StartFrom selected="sentence" onSelect={onSelect} />)
 
     await user.click(screen.getByRole('button', { name: 'A pull request' }))
