@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import Icon from '../../../common/Icon/Icon.jsx'
-import AttachmentField from './AttachmentField/AttachmentField.jsx'
+import AttachmentField from '../../../common/AttachmentField/AttachmentField.jsx'
 import StartFrom from './StartFrom/StartFrom.jsx'
 import { VIDEO_START_KINDS } from '../../../constants.js'
 import './IdeaPanel.css'
