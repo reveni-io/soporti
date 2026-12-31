@@ -64,7 +64,13 @@ async function loadAttachments(job) {
   return splitVersionAttachments(rows, job.version)
 }
 
-async function loadPromptContext(job, workspace) {
+async function loadFrames(job, signal) {
+  const instants = await listMessageInstants(job.videoId, job.version)
+
+  return drawInstantFrames(job, instants, { signal })
+}
+
+async function loadPromptContext(job, { signal, workspace }) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
   const [attachments, files, base, sources, frames] = await Promise.all([
@@ -72,6 +78,7 @@ async function loadPromptContext(job, workspace) {
     listProjectFiles(job.id),
     job.basedOn === null ? null : getBaseVersion(job.videoId, job.basedOn),
     loadSources(job, workspace.workspaceFor),
+    loadFrames(job, signal),
   ])
   const images = await loadAttachmentImages([...video.brief.attachments, ...attachments.current], video.userId)
 
@@ -82,7 +89,13 @@ function listAttachmentImageIds(job, { current, earlier }) {
   return new Set(attachmentImageIds([...job.video.brief.attachments, ...current, ...earlier]))
 }
 
-function buildInput(job, { images, attachments, hasFiles, base, sources, uiPieces, isBranchRead }) {
+function listFrameImages(frames) {
+  return frames.flatMap((frame, index) => {
+    return frame.image ? [{ label: buildInstantLabel(frame, index), image: frame.image }] : []
+  })
+}
+
+function buildInput(job, { images, attachments, frames, hasFiles, base, sources, uiPieces, isBranchRead }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -207,7 +220,7 @@ function toCompositionError(error, ctx) {
 }
 
 async function composeWithWorkspace(job, { signal, reporter, workspace }) {
-  const context = await loadPromptContext(job, workspace)
+  const context = await loadPromptContext(job, { signal, workspace })
   const { pending, missing, read } = context.sources
   const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
   const ctx = {
