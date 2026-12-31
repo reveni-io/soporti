@@ -29,6 +29,10 @@ export async function speak({ text, voice: chosen, signal, onAudio }) {
   return speechUsage(usage)
 }
 
+export async function activeVoiceId() {
+  return getVoice()
+}
+
 export async function prepare() {
   const [apiKey, voice] = await Promise.all([getOpenAIApiKey(), getVoice()])
   if (!apiKey) return

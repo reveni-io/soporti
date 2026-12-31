@@ -1,4 +1,4 @@
-import { capText, layOutScenes, roundTime, toTimeSteps } from './scenes.js'
+import { capText, fromTimeSteps, layOutScenes, msToTimeSteps, roundTime, toTimeSteps } from './scenes.js'
 import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 export const NARRATION_WORDS_PER_SECOND = 2.6
@@ -54,17 +54,26 @@ export function fitNarrations(scenes) {
   )
 }
 
-function isLongNarration(scene) {
-  return toTimeSteps(estimateNarrationSeconds(scene.narration)) > toTimeSteps(scene.end - scene.start)
+function narrationSteps(scene, durationsMs) {
+  const durationMs = durationsMs.get(scene.id)
+  if (durationMs === undefined) return toTimeSteps(estimateNarrationSeconds(scene.narration))
+
+  return msToTimeSteps(durationMs)
 }
 
-export function findLongNarrations(scenes) {
-  return scenes.flatMap((scene, index) => (isLongNarration(scene) ? [`${index + 1}. ${scene.title}`] : []))
+function isLongNarration(scene, durationsMs) {
+  return narrationSteps(scene, durationsMs) > toTimeSteps(scene.end - scene.start)
 }
 
-export function withNarrationSeconds(storyboard) {
+export function findLongNarrations(scenes, durationsMs = new Map()) {
+  return scenes.flatMap((scene, index) => {
+    return isLongNarration(scene, durationsMs) ? [`${index + 1}. ${scene.title}`] : []
+  })
+}
+
+export function withNarrationSeconds(storyboard, durationsMs = new Map()) {
   const scenes = storyboard.scenes.map(scene => {
-    return { ...scene, narrationSeconds: estimateNarrationSeconds(scene.narration) }
+    return { ...scene, narrationSeconds: fromTimeSteps(narrationSteps(scene, durationsMs)) }
   })
 
   return { ...storyboard, scenes }

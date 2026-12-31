@@ -187,6 +187,13 @@ describe('toVideoDetail with a voiceover', () => {
     })
   })
 
+  it('takes the real length of the recorded audio over the estimate', () => {
+    const detail = toVideoDetail(video, { narrationDurations: new Map([['a1', 1900]]) })
+
+    expect(detail.storyboard.scenes.map(scene => scene.narrationSeconds)).toEqual([1.9, 0])
+    expect(detail.storyboardNotices.longNarrations).toEqual([])
+  })
+
   it('leaves the storyboard and its notices as stored when the video has no voiceover', () => {
     const detail = toVideoDetail({ ...video, brief: BRIEF })
 

@@ -30,13 +30,16 @@ import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
 import { describeUnfitNarrations } from '../video/storyboard-notices.js'
+import { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } from '../video/voiceover.js'
 import { isSpeechReady } from '../voice/client.js'
+import { pcmToWav } from '../voice/wav.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
 import { sendMp4 } from '../video/mp4-response.js'
 import { VideoProjectError } from '../video/project-error.js'
 import {
+  SPEECH_SAMPLE_RATE,
   UUID_RE,
   VIDEO_RESULT_CONFLICT,
   VIDEO_MESSAGE_MAX_LENGTH,
@@ -51,6 +54,7 @@ import {
 } from '../constants.js'
 
 const POSITIVE_INT_RE = /^[1-9]\d{0,8}$/
+const SCENE_ID_RE = /^[\w-]{1,64}$/
 const UNSAFE_FILENAME_RE = /[\\/:*?"<>|\p{Cc}]+/gu
 const WHITESPACE_RE = /\s+/g
 const DEFAULT_FILENAME = 'video'
@@ -113,8 +117,9 @@ async function loadDetail(id, userId) {
   const frames = await listFrames(versions.map(version => version.id))
   const [latest] = versions
   const queuePosition = latest?.status === VIDEO_STATUS_QUEUED ? await getQueuePosition(latest.id) : null
+  const narrationDurations = await loadNarrationDurations(video)
 
-  return toVideoDetail(video, { versions, frames, queuePosition })
+  return toVideoDetail(video, { versions, frames, queuePosition, narrationDurations })
 }
 
 async function sendDetail(res, status, id, userId) {
@@ -137,10 +142,10 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
-function longNarrationError(video) {
+async function longNarrationError(video) {
   if (!isNarrated(video.brief)) return null
 
-  const long = findLongNarrations(video.storyboard.scenes)
+  const long = findLongNarrations(video.storyboard.scenes, await loadNarrationDurations(video))
   if (long.length === 0) return null
 
   return describeUnfitNarrations(long)
@@ -197,6 +202,12 @@ router.param('id', (req, res, next, id) => {
 
 router.param('version', (req, res, next, version) => {
   if (!POSITIVE_INT_RE.test(version)) return res.status(400).json({ error: 'Invalid version.' })
+
+  next()
+})
+
+router.param('sceneId', (req, res, next, sceneId) => {
+  if (!SCENE_ID_RE.test(sceneId)) return res.status(400).json({ error: 'Invalid scene ID.' })
 
   next()
 })
@@ -292,6 +303,24 @@ router.put('/:id/storyboard', async (req, res) => {
   } catch (err) {
     console.error('Failed to save an edited storyboard:', err)
     res.status(500).json({ error: 'Failed to save the storyboard.' })
+  }
+})
+
+router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
+  try {
+    const video = await getVideo(req.params.id, req.user.id)
+    if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
+    const pcm = await readSceneVoice(video, req.params.sceneId, { userId: req.user.id })
+    if (!pcm) return res.status(404).json({ error: 'This scene has no voiceover to listen to.' })
+
+    res.type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
+  } catch (err) {
+    if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
+    if (err.userMessage) return res.status(502).json({ error: err.userMessage })
+
+    console.error('Failed to read the voiceover of a scene:', err)
+    res.status(500).json({ error: 'Failed to read the voiceover aloud.' })
   }
 })
 

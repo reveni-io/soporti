@@ -11,6 +11,7 @@ const TRANSCRIPTION_MODEL = 'gpt-transcribe'
 const TRANSCRIPTION_SPAN = 'Voice transcription'
 const SPEECH_SPAN = 'Voice speech'
 const PREVIEW_SPAN = 'Voice preview'
+const VOICEOVER_SPAN = 'Video voiceover'
 const WAV_CONTENT_TYPE = 'audio/wav'
 const SAMPLES = {
   es: 'Hola, así sueno cuando leo las respuestas en voz alta.',
@@ -102,10 +103,35 @@ async function speakTraced(provider, { spanName, text, language, voice, signal, 
   })
 }
 
+async function collectSpeech(provider, options) {
+  const chunks = []
+
+  await speakTraced(provider, { ...options, onAudio: chunk => chunks.push(chunk) })
+
+  return Buffer.concat(chunks)
+}
+
 export async function synthesizeSpeech(text, { signal, onAudio, userId, language }) {
   const provider = await activeSpeechProvider()
 
   return speakTraced(provider, { spanName: SPEECH_SPAN, text, language, signal, onAudio, userId })
+}
+
+export async function getActiveVoice() {
+  const provider = await activeSpeechProvider()
+
+  return { provider: provider.id, id: await provider.activeVoiceId() }
+}
+
+export async function recordSpeech(text, { voice, language, userId, signal }) {
+  return collectSpeech(getSpeechProvider(voice.provider), {
+    spanName: VOICEOVER_SPAN,
+    text,
+    language,
+    voice: { id: voice.id },
+    signal,
+    userId,
+  })
 }
 
 export async function listVoices(providerId, filters) {
@@ -127,19 +153,16 @@ function sampleFor(voice) {
 
 async function speakSample(provider, voice, { signal, userId }) {
   const sample = sampleFor(voice)
-  const chunks = []
-
-  await speakTraced(provider, {
+  const pcm = await collectSpeech(provider, {
     spanName: PREVIEW_SPAN,
     text: sample.text,
     language: sample.language,
     voice,
     signal,
     userId,
-    onAudio: chunk => chunks.push(chunk),
   })
 
-  return { audio: pcmToWav(Buffer.concat(chunks), SPEECH_SAMPLE_RATE), contentType: WAV_CONTENT_TYPE }
+  return { audio: pcmToWav(pcm, SPEECH_SAMPLE_RATE), contentType: WAV_CONTENT_TYPE }
 }
 
 export async function previewVoice(providerId, voiceId, { signal, userId }) {

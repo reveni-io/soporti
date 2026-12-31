@@ -1,0 +1,39 @@
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { getDb } from './index.js'
+import { videoVoiceClips } from './schema.js'
+
+export async function findVoiceClipDurations(videoId, keys) {
+  if (keys.length === 0) return new Map()
+
+  const rows = await getDb()
+    .select({ key: videoVoiceClips.key, durationMs: videoVoiceClips.durationMs })
+    .from(videoVoiceClips)
+    .where(and(eq(videoVoiceClips.videoId, videoId), inArray(videoVoiceClips.key, keys)))
+
+  return new Map(rows.map(row => [row.key, row.durationMs]))
+}
+
+export async function readVoiceClip(videoId, key) {
+  const [row] = await getDb()
+    .select({ pcm: videoVoiceClips.pcm })
+    .from(videoVoiceClips)
+    .where(and(eq(videoVoiceClips.videoId, videoId), eq(videoVoiceClips.key, key)))
+    .limit(1)
+
+  return row?.pcm ?? null
+}
+
+export async function saveVoiceClip({ videoId, key, text, voice, pcm, durationMs }) {
+  await getDb()
+    .insert(videoVoiceClips)
+    .values({ videoId, key, text, provider: voice.provider, voice: voice.id, pcm, durationMs })
+    .onConflictDoNothing({ target: [videoVoiceClips.videoId, videoVoiceClips.key] })
+}
+
+export async function pruneVoiceClips(videoId, keptKeys) {
+  const unused = keptKeys.length > 0 ? notInArray(videoVoiceClips.key, keptKeys) : undefined
+
+  await getDb()
+    .delete(videoVoiceClips)
+    .where(and(eq(videoVoiceClips.videoId, videoId), unused))
+}

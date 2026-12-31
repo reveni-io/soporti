@@ -38,12 +38,14 @@ vi.mock('./tracing.js', () => ({ traceVoiceCall }))
 
 const {
   findVoice,
+  getActiveVoice,
   getVoiceReadiness,
   isSpeechReady,
   isVoiceAvailable,
   listVoices,
   prepareSpeech,
   previewVoice,
+  recordSpeech,
   synthesizeSpeech,
   transcribeSpeech,
 } = await import('./client.js')
@@ -261,6 +263,71 @@ describe('synthesizeSpeech with Cartesia', () => {
 
     await expect(synthesizeSpeech('Hi', { onAudio: vi.fn() })).rejects.toThrow('Cartesia rejected the API key')
     expect(readAloud).not.toHaveBeenCalled()
+  })
+})
+
+describe('getActiveVoice', () => {
+  it('names the provider and the voice an admin picked', async () => {
+    expect(await getActiveVoice()).toEqual({ provider: 'openai', id: 'cedar' })
+
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    expect(await getActiveVoice()).toEqual({ provider: 'cartesia', id: 'voice-clara' })
+  })
+
+  it('has no voice while Cartesia has none picked', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    getCartesiaVoice.mockResolvedValue(null)
+
+    expect(await getActiveVoice()).toEqual({ provider: 'cartesia', id: null })
+  })
+})
+
+describe('recordSpeech', () => {
+  it('records the whole text with the voice it is given, in its language, under its own span', async () => {
+    const first = Buffer.alloc(2_400, 1)
+    const second = Buffer.alloc(2_400, 2)
+    fetchMock.mockResolvedValue(
+      cartesiaStream(
+        { type: 'chunk', data: first.toString('base64') },
+        { type: 'chunk', data: second.toString('base64') },
+        { type: 'done' }
+      )
+    )
+
+    const pcm = await recordSpeech('Pick the day.', {
+      voice: { provider: 'cartesia', id: 'voice-mateo' },
+      language: 'en',
+      userId: 7,
+    })
+
+    expect(pcm).toEqual(Buffer.concat([first, second]))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      transcript: 'Pick the day.',
+      voice: { id: 'voice-mateo' },
+      language: 'en',
+    })
+    expect(traced).toEqual([
+      {
+        span: { name: 'Video voiceover (Cartesia)', model: 'sonic-3.6', userId: 7, input: 'Pick the day.' },
+        outcome: { result: undefined, output: '0.1 s of speech', usage: { details: { characters: 13 } } },
+      },
+    ])
+  })
+
+  it('records with the provider of the voice it is given even after an admin switched providers', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    readAloud.mockImplementation(async ({ onAudio: forward }) => {
+      forward(Buffer.alloc(10))
+      return null
+    })
+
+    const pcm = await recordSpeech('Hi', { voice: { provider: 'openai', id: 'marin' }, language: 'en' })
+
+    expect(pcm).toEqual(Buffer.alloc(10))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud.mock.calls[0][0].voice).toBe('marin')
   })
 })
 

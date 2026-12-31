@@ -1,0 +1,78 @@
+import { createHash } from 'node:crypto'
+import { getActiveVoice, isSpeechReady, recordSpeech } from '../voice/client.js'
+import { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } from '../db/video-voice-clips.js'
+import { isNarrated } from './narration.js'
+import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
+
+const PCM_BYTES_PER_SAMPLE = 2
+const UNAVAILABLE_ERROR =
+  'No voice is set up to read the voiceover. Ask an admin to set up a voice provider in /admin → Voice.'
+
+export class VoiceoverUnavailableError extends Error {
+  constructor() {
+    super(UNAVAILABLE_ERROR)
+    this.name = 'VoiceoverUnavailableError'
+  }
+}
+
+function clipKey(text, language, voice) {
+  return createHash('sha256')
+    .update(JSON.stringify([text, language, voice.provider, voice.id]))
+    .digest('hex')
+}
+
+function pcmDurationMs(pcm) {
+  return Math.round((pcm.length / PCM_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE) * MS_PER_SECOND)
+}
+
+function toClip(video, scene, voice) {
+  const text = scene.narration.trim()
+
+  return { sceneId: scene.id, text, key: clipKey(text, video.brief.language, voice) }
+}
+
+function sceneClips(video, voice) {
+  return video.storyboard.scenes.filter(scene => scene.narration.trim()).map(scene => toClip(video, scene, voice))
+}
+
+function sceneClipKeys(video, voice) {
+  return sceneClips(video, voice).map(clip => clip.key)
+}
+
+function findNarratedScene(video, sceneId) {
+  if (!video.storyboard || !isNarrated(video.brief)) return null
+
+  return video.storyboard.scenes.find(scene => scene.id === sceneId && scene.narration.trim()) ?? null
+}
+
+export async function loadNarrationDurations(video) {
+  if (!video.storyboard || !isNarrated(video.brief)) return new Map()
+
+  const voice = await getActiveVoice()
+  const clips = sceneClips(video, voice)
+  const stored = await findVoiceClipDurations(video.id, [...new Set(sceneClipKeys(video, voice))])
+
+  return new Map(clips.filter(clip => stored.has(clip.key)).map(clip => [clip.sceneId, stored.get(clip.key)]))
+}
+
+async function recordClip(video, { clip, voice, userId }) {
+  const pcm = await recordSpeech(clip.text, { voice, language: video.brief.language, userId })
+
+  await saveVoiceClip({ videoId: video.id, key: clip.key, text: clip.text, voice, pcm, durationMs: pcmDurationMs(pcm) })
+  await pruneVoiceClips(video.id, sceneClipKeys(video, voice))
+
+  return pcm
+}
+
+export async function readSceneVoice(video, sceneId, { userId }) {
+  const scene = findNarratedScene(video, sceneId)
+  if (!scene) return null
+  if (!(await isSpeechReady())) throw new VoiceoverUnavailableError()
+
+  const voice = await getActiveVoice()
+  const clip = toClip(video, scene, voice)
+  const stored = await readVoiceClip(video.id, clip.key)
+  if (stored) return stored
+
+  return recordClip(video, { clip, voice, userId })
+}

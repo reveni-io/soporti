@@ -617,6 +617,24 @@ export const videoAssets = pgTable(
   table => [uniqueIndex('video_assets_video_name_idx').on(table.videoId, table.name)]
 )
 
+export const videoVoiceClips = pgTable(
+  'video_voice_clips',
+  {
+    id: serial('id').primaryKey(),
+    videoId: uuid('video_id')
+      .notNull()
+      .references(() => videos.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    text: text('text').notNull(),
+    provider: text('provider').notNull(),
+    voice: text('voice').notNull(),
+    pcm: bytea('pcm').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('video_voice_clips_video_key_idx').on(table.videoId, table.key)]
+)
+
 export const videoFrames = pgTable(
   'video_frames',
   {

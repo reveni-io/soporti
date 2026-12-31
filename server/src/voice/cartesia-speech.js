@@ -125,6 +125,10 @@ export async function speak({ text, language, voice: chosen, signal, onAudio }) 
   return { details: { characters: text.length } }
 }
 
+export async function activeVoiceId() {
+  return (await getCartesiaVoice())?.id ?? null
+}
+
 export async function prepare() {}
 
 export async function listVoices({ query, language, cursor }) {
