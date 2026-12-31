@@ -27,6 +27,8 @@ const MIN_PHRASE_WORDS = 2
 const MIN_WORD_LETTERS = 3
 const SKIPPED_KEYS = new Set(['sources'])
 const FILE_NAME_PUNCTUATION_RE = /[-_.]/g
+const SQUEEZED_OUT_RE = /[^\p{L}\p{N}_-]+/gu
+const SQUEEZED_KEY_LENGTH = 12
 
 function trimGlue(word) {
   let start = 0
@@ -228,29 +230,76 @@ function openersOf(prose) {
   return openers.filter(word => word && isNameWord(word) && !lowercase.has(word.toLowerCase()))
 }
 
-export function buildPrivateText({ video, requests, data }) {
+function squeeze(text) {
+  return text.toLowerCase().replace(SQUEEZED_OUT_RE, '')
+}
+
+function indexSqueezed(texts) {
+  const index = new Map()
+  const squeezed = new Set(texts.map(squeeze))
+
+  for (const text of [...squeezed].filter(item => item.length >= SQUEEZED_KEY_LENGTH)) {
+    const key = text.slice(0, SQUEEZED_KEY_LENGTH)
+
+    index.set(key, [...(index.get(key) ?? []), text])
+  }
+
+  return index
+}
+
+function squeezeTokens(text) {
+  const tokens = text.toLowerCase().split(SQUEEZED_OUT_RE).filter(Boolean)
+  const squeezed = tokens.join('')
+  const tokenEnds = new Int32Array(squeezed.length)
+  let end = 0
+
+  for (const token of tokens) {
+    tokenEnds.fill(end + token.length, end, end + token.length)
+    end += token.length
+  }
+
+  return { squeezed, tokenEnds }
+}
+
+function holdsSqueezed(text, index) {
+  const { squeezed, tokenEnds } = squeezeTokens(text)
+
+  for (let start = 0; start + SQUEEZED_KEY_LENGTH <= squeezed.length; start += 1) {
+    const candidates = index.get(squeezed.slice(start, start + SQUEEZED_KEY_LENGTH))
+    const isHeld = candidates?.some(candidate => {
+      return tokenEnds[start] < start + candidate.length && squeezed.startsWith(candidate, start)
+    })
+
+    if (isHeld) return true
+  }
+
+  return false
+}
+
+export function buildPrivateText({ video, requests, spoken = [], data }) {
   const documents = video.brief.attachments.flatMap(attachment => {
     return [(attachment.name ?? '').replace(FILE_NAME_PUNCTUATION_RE, ' '), attachment.text ?? '']
   })
-  const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests]
+  const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests, ...spoken]
   const { literals, isReadable } = readData(data ?? '')
 
-  return {
-    phrases: new Set([...prose.flatMap(phrasesOfProse), ...literals.flatMap(phrasesOfLiteral)]),
-    names: new Set(openersOf(prose)),
-    isDataReadable: isReadable,
-  }
+  const phrases = new Set([...prose.flatMap(phrasesOfProse), ...literals.flatMap(phrasesOfLiteral)])
+  const names = new Set(openersOf(prose))
+
+  return { phrases, names, squeezed: indexSqueezed([...phrases, ...names]), isDataReadable: isReadable }
 }
 
 function unglue(word) {
   return [...word].filter(character => !GLUE_CHARACTERS.has(character)).join('')
 }
 
-export function holdsPrivateText(text, { phrases, names }) {
+export function holdsPrivateText(text, { phrases, names, squeezed }) {
   const words = toWords(text)
   const holdsGroup = [SINGLE_WORD, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => {
     return groupsOf(words, size).some(group => phrases.has(group))
   })
 
-  return holdsGroup || words.some(word => phrases.has(unglue(word))) || splitWords(text).some(word => names.has(word))
+  if (holdsGroup || words.some(word => phrases.has(unglue(word)))) return true
+
+  return splitWords(text).some(word => names.has(word)) || holdsSqueezed(text, squeezed)
 }

@@ -1,6 +1,8 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
 import {
+  BYTES_PER_KB,
+  BYTES_PER_MB,
   CSS_ASSET_URL_RE,
   MAX_CSS_ASSET_NAME_LENGTH,
   SPEECH_BYTES_PER_SAMPLE,
@@ -27,13 +29,11 @@ export const ASSET_MIME_TYPES = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
 }
-const KB = 1024
-const MB = 1024 * KB
 export const MAX_FILES = 40
-export const MAX_FILE_BYTES = 400 * KB
-export const MAX_FILES_BYTES = 2 * MB
-export const MAX_ASSET_BYTES = 2 * MB
-export const MAX_ASSETS_BYTES = 15 * MB
+export const MAX_FILE_BYTES = 400 * BYTES_PER_KB
+export const MAX_FILES_BYTES = 2 * BYTES_PER_MB
+export const MAX_ASSET_BYTES = 2 * BYTES_PER_MB
+export const MAX_ASSETS_BYTES = 15 * BYTES_PER_MB
 const MAX_TITLE_LENGTH = 200
 export const FORMATS = [
   { width: 1920, height: 1080, label: '16:9' },
@@ -45,8 +45,8 @@ const FORMAT_LIST = FORMATS.map(({ width, height, label }) => `${width}×${heigh
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 
 export function formatSize(bytes) {
-  if (bytes >= MB) return `${(bytes / MB).toFixed(1)} MB`
-  return `${Math.ceil(bytes / KB)} KB`
+  if (bytes >= BYTES_PER_MB) return `${(bytes / BYTES_PER_MB).toFixed(1)} MB`
+  return `${Math.ceil(bytes / BYTES_PER_KB)} KB`
 }
 
 export function describePathProblem(path) {

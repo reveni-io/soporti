@@ -102,6 +102,8 @@ export const PROMPT_SECTION_SEPARATOR = '\n\n---\n\n'
 
 export const MAX_CHAT_MESSAGE_LENGTH = 150_000
 export const MAX_ATTACHMENTS_PER_MESSAGE = 3
+export const BYTES_PER_KB = 1024
+export const BYTES_PER_MB = 1024 * BYTES_PER_KB
 export const MAX_ATTACHMENT_MB = 10
 export const MAX_ATTACHMENT_BYTES = MAX_ATTACHMENT_MB * 1024 * 1024
 export const MAX_ATTACHMENT_CHARS = 50_000
@@ -296,6 +298,8 @@ export const CSS_ASSET_URL_RE = new RegExp(
   String.raw`url\(\s*(['"]?)assets\/([^'")\s]{0,${MAX_CSS_ASSET_NAME_LENGTH}})\1\s*\)`,
   'g'
 )
+export const UI_TOKENS_FILE = 'ui/tokens.css'
+export const UI_PIECES_MANIFEST = 'ui/pieces.json'
 export const MAX_EMAIL_LENGTH = 254
 
 export const REVIEW_TURN_LIMIT_ERROR = 'REVIEW_TURN_LIMIT'

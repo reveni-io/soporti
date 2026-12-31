@@ -11,6 +11,7 @@ import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
+import { seedUiPieces } from './seed-ui-pieces.js'
 import { describeSources, describeUnreadSources, mapReadSources, resolvePendingSources, sourceKey } from './sources.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, MS_PER_SECOND, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
@@ -39,8 +40,18 @@ async function loadSources(job) {
   return { pending, missing, read }
 }
 
+async function seedUiPiecesQuietly(job) {
+  try {
+    return await seedUiPieces(job)
+  } catch (err) {
+    console.error('[videos] Failed to start a video with the UI pieces of earlier videos:', job.id, err)
+    return { uiPieces: [], isSeeded: false }
+  }
+}
+
 async function loadPromptContext(job) {
   const { video } = job
+  const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
   const [images, files, previousSummary, sources] = await Promise.all([
     loadBriefImages(video.brief, video.userId),
     listProjectFiles(job.id),
@@ -48,10 +59,10 @@ async function loadPromptContext(job) {
     loadSources(job),
   ])
 
-  return { images, hasFiles: files.length > 0, previousSummary, sources }
+  return { images, hasFiles: !isSeeded && files.length > 0, previousSummary, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, previousSummary, sources }) {
+function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -59,6 +70,7 @@ function buildInput(job, { images, hasFiles, previousSummary, sources }) {
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
     sources,
+    uiPieces,
   })
 
   return buildAgentInput(
@@ -107,9 +119,22 @@ function wrapUpHandler({ agent, finalAnswerModelSettings, ctx }) {
   }
 }
 
-function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
+function describeUiPieceReuse(uiPieces) {
+  const toRedraw = uiPieces.filter(piece => piece.changed.length > 0).length
+
+  return { uiPiecesReused: uiPieces.length - toRedraw, uiPiecesToRedraw: toRedraw }
+}
+
+function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx, uiPieces }) {
   const { job, signal } = ctx
   const { userId, brief } = job.video
+  const trace = {
+    sessionId: job.videoId,
+    userId,
+    question: brief.idea,
+    effort,
+    details: describeUiPieceReuse(uiPieces),
+  }
 
   return trackAgentRun(
     {
@@ -119,7 +144,7 @@ function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx }) {
       failureReason: () => describeCheckFailure(ctx.state.lastCheck),
     },
     async () => {
-      const result = await traceAgentRun({ sessionId: job.videoId, userId, question: brief.idea, effort }, () => {
+      const result = await traceAgentRun(trace, () => {
         return runStreamed(agent, input, {
           maxTurns: config.video.maxTurns,
           signal,
@@ -173,7 +198,14 @@ export async function composeVideo(job, { signal, reporter }) {
   const input = buildInput(job, context)
 
   try {
-    const { result } = await runComposer({ agent, finalAnswerModelSettings, effort, input, ctx })
+    const { result } = await runComposer({
+      agent,
+      finalAnswerModelSettings,
+      effort,
+      input,
+      ctx,
+      uiPieces: context.uiPieces,
+    })
     const summary = typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
 
     return {
