@@ -73,7 +73,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Add to the next version' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Slower outro')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Slower outro', attachments: [] })
   })
 
   it('says a change sent while composing waits for the version being made', () => {
@@ -110,7 +110,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Bigger logo')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Bigger logo', attachments: [] })
   })
 
   it('takes a change request while the MP4 of the latest version is exporting', async () => {
@@ -128,7 +128,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Slower outro')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Slower outro', attachments: [] })
     expect(screen.queryByText(/next version/)).toBeNull()
   })
 

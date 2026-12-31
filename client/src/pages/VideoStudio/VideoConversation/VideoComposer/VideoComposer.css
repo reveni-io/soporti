@@ -11,6 +11,21 @@
   resize: none;
 }
 
+.video-composer .attachment-field {
+  flex: 1 1 100%;
+}
+
+.video-composer .attachment-field__list,
+.video-composer .attachment-field__error {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.video-composer .attachment-field__bar {
+  padding: 0;
+  border-top: 0;
+}
+
 @media (max-width: 768px) {
   .video-composer__send {
     min-height: var(--touch-target);

@@ -918,12 +918,14 @@ describe('videos', () => {
   })
 
   it('sends a message to the video conversation', async () => {
-    await sendVideoMessage('tok', VIDEO_ID, 'Shorter intro')
+    const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+
+    await sendVideoMessage('tok', VIDEO_ID, { text: 'Shorter intro', attachments })
 
     const [url, options] = lastCall()
     expect(url).toBe(`/api/videos/${VIDEO_ID}/messages`)
     expect(options.method).toBe('POST')
-    expect(JSON.parse(options.body)).toEqual({ text: 'Shorter intro' })
+    expect(JSON.parse(options.body)).toEqual({ text: 'Shorter intro', attachments })
   })
 
   it('asks for the storyboard to be drafted again', async () => {

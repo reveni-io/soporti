@@ -1,16 +1,23 @@
 import { useState } from 'react'
+import AttachmentField from '../../../../common/AttachmentField/AttachmentField.jsx'
+import { useAttachments } from '../../../../hooks/useAttachments/useAttachments.js'
 import './VideoComposer.css'
 
 const TEXTAREA_ROWS = 3
 const MESSAGE_MAX_LENGTH = 4000
 
-export default function VideoComposer({ placeholder, submitLabel = 'Send', disabled, busy, onSend }) {
+export default function VideoComposer({ placeholder, submitLabel = 'Send', disabled, busy, token, onLogout, onSend }) {
   const [draft, setDraft] = useState('')
+  const uploads = useAttachments(token, onLogout)
   const text = draft.trim()
+  const isEmpty = !text && uploads.attachments.length === 0
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (await onSend(text)) setDraft('')
+    if (!(await onSend({ text, attachments: uploads.attachments }))) return
+
+    setDraft('')
+    uploads.clearAttachments()
   }
 
   return (
@@ -25,9 +32,23 @@ export default function VideoComposer({ placeholder, submitLabel = 'Send', disab
         disabled={disabled}
         onChange={event => setDraft(event.target.value)}
       />
-      <button type="submit" className="btn btn--primary video-composer__send" disabled={disabled || busy || !text}>
-        {submitLabel}
-      </button>
+      <AttachmentField
+        attachments={uploads.attachments}
+        isUploading={uploads.isUploading}
+        disabled={disabled}
+        error={uploads.error}
+        token={token}
+        onAddFiles={uploads.addFiles}
+        onRemove={uploads.removeAttachment}
+      >
+        <button
+          type="submit"
+          className="btn btn--primary video-composer__send"
+          disabled={disabled || busy || uploads.isUploading || isEmpty}
+        >
+          {submitLabel}
+        </button>
+      </AttachmentField>
     </form>
   )
 }

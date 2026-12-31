@@ -1,7 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VideoComposer from './VideoComposer.jsx'
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('VideoComposer', () => {
   it('sends the trimmed text and clears the draft once it is accepted', async () => {
@@ -13,8 +17,43 @@ describe('VideoComposer', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Shorter intro')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Shorter intro', attachments: [] })
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+  })
+
+  it('sends the files attached to a message with no text, then clears them', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ attachment: { name: 'notes.pdf', text: 'Show the export first.' } }),
+    })
+    const onSend = vi.fn().mockResolvedValue(true)
+    const user = userEvent.setup()
+    render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        token="tok"
+        onLogout={vi.fn()}
+        onSend={onSend}
+      />
+    )
+
+    await user.upload(
+      screen.getByLabelText('Attach files'),
+      new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/attachments?name=notes.pdf')
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith({
+      text: '',
+      attachments: [{ name: 'notes.pdf', text: 'Show the export first.' }],
+    })
+    expect(screen.queryByRole('list', { name: 'Attachments' })).not.toBeInTheDocument()
   })
 
   it('keeps the draft when sending fails', async () => {

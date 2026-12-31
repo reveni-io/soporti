@@ -4,7 +4,7 @@ import { useRepos } from '../../hooks/useRepos/useRepos.js'
 import { useAuthedResource } from '../../hooks/useAuthedResource/useAuthedResource.js'
 import { getVoiceConfig } from '../../services/services.js'
 import { useBriefForm } from './hooks/useBriefForm/useBriefForm.js'
-import { useBriefAttachments } from './hooks/useBriefAttachments/useBriefAttachments.js'
+import { useAttachments } from '../../hooks/useAttachments/useAttachments.js'
 import { ROUTES } from '../../router/constants.js'
 import { VIDEO_STEPS } from '../../constants.js'
 import Icon from '../../common/Icon/Icon.jsx'
@@ -22,7 +22,7 @@ export default function VideoBrief() {
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, logout)
   const form = useBriefForm({ token, onLogout: logout, onCreated: handleCreated })
   const { fields, errors } = form
-  const uploads = useBriefAttachments(token, logout)
+  const uploads = useAttachments(token, logout)
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
   function handleCreated(video) {

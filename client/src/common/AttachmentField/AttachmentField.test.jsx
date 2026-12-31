@@ -99,4 +99,20 @@ describe('AttachmentField', () => {
 
     expect(screen.getByLabelText('Attach files')).toBeDisabled()
   })
+
+  it('locks the picker while the form it belongs to is disabled', () => {
+    render(
+      <AttachmentField
+        attachments={[]}
+        isUploading={false}
+        disabled={true}
+        error={null}
+        token="tok"
+        onAddFiles={vi.fn()}
+        onRemove={vi.fn()}
+      />
+    )
+
+    expect(screen.getByLabelText('Attach files')).toBeDisabled()
+  })
 })
