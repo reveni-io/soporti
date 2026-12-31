@@ -19,11 +19,14 @@ const NAME_LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' })
 const UNCHANGED = {
   changes: [],
   isRedraft: false,
+  isBlocked: false,
   notice: 'Change anything here and Soporti tells you what it has to redo.',
   saveLabel: 'Back to storyboard',
 }
 const REDRAFT_LABEL = 'Save and redo storyboard'
 const KEEP_LABEL = 'Save'
+const NO_VOICE_OUTCOME =
+  'No voice is set up to read the voiceover now: turn the voiceover off to save, or ask an admin to set one up in /admin → Voice.'
 
 const COMPARED_VALUES = {
   repos: brief => [...brief.repos].sort(),
@@ -66,18 +69,30 @@ function describeOutcome(isRedraft, readyVersion) {
   return 'The storyboard stays, and the video uses it.'
 }
 
-export function describeBriefEdit(video, brief) {
+export function describeBriefEdit(video, brief, { lacksVoice = false } = {}) {
   const changes = listBriefChanges(video.brief, brief)
 
   if (changes.length === 0) return UNCHANGED
 
+  const names = NAME_LIST.format(changes.map(field => FIELD_NAMES[field]))
+
+  if (lacksVoice && brief.voiceover === true) {
+    return {
+      changes,
+      isRedraft: false,
+      isBlocked: true,
+      notice: `You changed ${names}. ${NO_VOICE_OUTCOME}`,
+      saveLabel: KEEP_LABEL,
+    }
+  }
+
   const isRedraft = redraftsStoryboard(changes, { brief, storyboard: video.storyboard })
   const readyVersion = video.versions.find(version => version.status === VIDEO_READY_STATUS)
-  const names = NAME_LIST.format(changes.map(field => FIELD_NAMES[field]))
 
   return {
     changes,
     isRedraft,
+    isBlocked: false,
     notice: `You changed ${names}. ${describeOutcome(isRedraft, readyVersion)}`,
     saveLabel: isRedraft ? REDRAFT_LABEL : KEEP_LABEL,
   }

@@ -44,6 +44,7 @@ export default function IdeaPanel({
   error,
   isSaving,
   saveLabel = null,
+  isSaveBlocked = false,
   notice = null,
   uploads,
   token,
@@ -115,7 +116,7 @@ export default function IdeaPanel({
           <button
             type="submit"
             className="btn btn--primary idea-panel__submit"
-            disabled={isSaving || uploads.isUploading}
+            disabled={isSaving || uploads.isUploading || isSaveBlocked}
           >
             {submitText(isSaving, saveLabel)}
             {!saveLabel && <Icon name="arrow-right" />}

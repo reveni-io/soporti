@@ -4,7 +4,6 @@ import { useAuthedResource } from '../../../hooks/useAuthedResource/useAuthedRes
 import { getVideoStoryTools, getVoiceConfig } from '../../../services/services.js'
 import { useBriefForm } from '../hooks/useBriefForm/useBriefForm.js'
 import { useAttachments } from '../../../hooks/useAttachments/useAttachments.js'
-import { describeBriefEdit } from '../brief-edit.js'
 import { ROUTES } from '../../../router/constants.js'
 import { VIDEO_STEPS } from '../../../constants.js'
 import Icon from '../../../common/Icon/Icon.jsx'
@@ -21,19 +20,25 @@ const NO_STORY_TOOLS = []
 export default function BriefForm({ video = null, token, onLogout }) {
   const navigate = useNavigate()
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, onLogout)
-  const form = useBriefForm({ token, onLogout, onSaved: handleSaved, video })
-  const { fields, errors } = form
   const uploads = useAttachments(token, onLogout, video?.brief.attachments)
   const storyTools = useAuthedResource(getVideoStoryTools, { key: 'storyTools', token, initialValue: NO_STORY_TOOLS })
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
-  const edit = video ? describeBriefEdit(video, form.toBrief(uploads.attachments)) : null
+  const form = useBriefForm({
+    token,
+    onLogout,
+    onSaved: handleSaved,
+    video,
+    attachments: uploads.attachments,
+    speechReady: voice?.speechReady ?? null,
+  })
+  const { fields, errors } = form
 
   function openStudio(id, step) {
     navigate(ROUTES.VIDEO.replace(':id', id), { state: { step } })
   }
 
   function handleSaved(saved) {
-    openStudio(saved.id, video ? VIDEO_STEPS.STORYBOARD : null)
+    openStudio(saved.id, form.savedStep)
   }
 
   function handleStep(step) {
@@ -71,8 +76,9 @@ export default function BriefForm({ video = null, token, onLogout }) {
               storyTools={storyTools}
               error={form.ideaError}
               isSaving={form.isSaving}
-              saveLabel={edit?.saveLabel ?? null}
-              notice={video && <EditNotices notice={edit.notice} warning={form.busyWarning} />}
+              saveLabel={form.saveLabel}
+              isSaveBlocked={form.isSaveBlocked}
+              notice={form.edit && <EditNotices notice={form.edit.notice} warning={form.busyWarning} />}
               uploads={uploads}
               token={token}
               onIdeaChange={form.setIdea}
@@ -97,7 +103,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
           <div className="brief-form__options">
             <BriefOptions
               fields={fields}
-              canSpeak={voice?.speechReady === true || form.hasSavedVoiceover}
+              canSpeak={form.canSpeak}
               isFilling={form.isFilling}
               isFilledIn={form.isFilledIn}
               onChange={form.setField}

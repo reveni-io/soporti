@@ -201,14 +201,20 @@ describe('BriefForm', () => {
     const toggle = screen.getByRole('switch', { name: 'Voiceover' })
     expect(toggle).toBeChecked()
 
-    await user.click(toggle)
+    await user.click(screen.getByRole('radio', { name: 'Fast' }))
+
+    await waitFor(() => expect(impactNotice()).toHaveTextContent(/No voice is set up to read the voiceover now/))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await user.click(screen.getByRole('switch', { name: 'Voiceover' }))
 
     expect(screen.getByRole('switch', { name: 'Voiceover' })).not.toBeChecked()
+    expect(impactNotice()).toHaveTextContent('You changed the pace and the voiceover.')
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await vi.waitFor(() => expect(saveCalls()).toHaveLength(1))
-    expect(JSON.parse(saveCalls()[0][1].body)).toEqual({ brief: BRIEF })
+    expect(JSON.parse(saveCalls()[0][1].body)).toEqual({ brief: { ...BRIEF, pace: 'fast' } })
   })
 
   it('offers the voiceover switch of a silent brief only once speech is ready', async () => {

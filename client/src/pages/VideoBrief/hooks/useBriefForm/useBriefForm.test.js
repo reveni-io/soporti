@@ -730,7 +730,7 @@ describe('useBriefForm on a saved brief', () => {
 
     expect(result.current.steps).toEqual(['storyboard'])
     expect(result.current.busyWarning).toBeNull()
-    expect(result.current.hasSavedVoiceover).toBe(true)
+    expect(result.current.canSpeak).toBe(true)
 
     rerender({ video: making })
 
@@ -744,12 +744,40 @@ describe('useBriefForm on a saved brief', () => {
     expect(result.current.busyWarning).toBe('Soporti is drafting the storyboard. Save your changes once it is ready.')
   })
 
+  it('blocks saving a change to a voiced brief while no voice can read it, until the voiceover is off', () => {
+    const { result } = renderHook(() =>
+      useBriefForm({
+        token: 'tok',
+        onLogout: vi.fn(),
+        onSaved: vi.fn(),
+        video: SAVED_VIDEO,
+        attachments: SAVED_BRIEF.attachments,
+        speechReady: false,
+      })
+    )
+
+    expect(result.current.canSpeak).toBe(true)
+    expect(result.current.isSaveBlocked).toBe(false)
+
+    act(() => result.current.setField('pace', 'relaxed'))
+
+    expect(result.current.isSaveBlocked).toBe(true)
+    expect(result.current.edit.notice).toBe(
+      'You changed the pace. No voice is set up to read the voiceover now: turn the voiceover off to save, or ask an admin to set one up in /admin → Voice.'
+    )
+
+    act(() => result.current.setField('voiceover', false))
+
+    expect(result.current.isSaveBlocked).toBe(false)
+    expect(result.current.saveLabel).toBe('Save')
+  })
+
   it('offers no steps, no warning and no saved voiceover for a new video', () => {
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onSaved: vi.fn() }))
 
     expect(result.current.steps).toEqual([])
     expect(result.current.busyWarning).toBeNull()
-    expect(result.current.hasSavedVoiceover).toBe(false)
+    expect(result.current.canSpeak).toBe(false)
   })
 
   it('saves the whole edited brief and hands over the video the server returns', async () => {
@@ -785,11 +813,20 @@ describe('useBriefForm on a saved brief', () => {
     global.fetch = vi.fn()
 
     const onSaved = vi.fn()
-    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onSaved, video: SAVED_VIDEO }))
+    const { result } = renderHook(() =>
+      useBriefForm({
+        token: 'tok',
+        onLogout: vi.fn(),
+        onSaved,
+        video: SAVED_VIDEO,
+        attachments: SAVED_BRIEF.attachments,
+      })
+    )
 
     act(() => result.current.setField('path', ' /apps/web/ '))
 
-    expect(result.current.toBrief(SAVED_BRIEF.attachments).path).toBe('apps/web')
+    expect(result.current.edit.changes).toEqual([])
+    expect(result.current.saveLabel).toBe('Back to storyboard')
 
     await act(() => result.current.submit(SAVED_BRIEF.attachments))
 

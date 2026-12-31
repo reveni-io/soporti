@@ -3,7 +3,7 @@ import { createVideo, editVideoBrief } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
-import { listBriefChanges, toBriefFields } from '../../brief-edit.js'
+import { describeBriefEdit, listBriefChanges, toBriefFields } from '../../brief-edit.js'
 import {
   ACTIVE_VIDEO_STATUSES,
   VIDEO_MAX_REPOS,
@@ -24,6 +24,7 @@ const LINK_RE = /https?:\/\/\S+/
 const LINKS_RE = /https?:\/\/\S+/g
 const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
 const SLASH = '/'
+const NO_ATTACHMENTS = []
 const NO_STEPS = []
 const STORYBOARD_STEPS = [VIDEO_STEPS.STORYBOARD]
 const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
@@ -155,7 +156,14 @@ function filledInOptions(touched, suggestion) {
   return Object.keys(suggestion.fields).filter(field => OPTION_FIELDS.has(field) && !touched.has(field))
 }
 
-export function useBriefForm({ token, onLogout, onSaved, video = null }) {
+export function useBriefForm({
+  token,
+  onLogout,
+  onSaved,
+  video = null,
+  attachments = NO_ATTACHMENTS,
+  speechReady = null,
+}) {
   const savedBrief = video?.brief ?? null
   const [fields, setFields] = useState(() => (savedBrief ? toBriefFields(savedBrief) : DEFAULT_BRIEF))
   const [isAttempted, setIsAttempted] = useState(false)
@@ -261,12 +269,8 @@ export function useBriefForm({ token, onLogout, onSaved, video = null }) {
     return { brief, settledSource: toSource(current) }
   }
 
-  function toBrief(attachments) {
-    return buildBrief(fields, attachments)
-  }
-
-  async function saveEdit(attachments) {
-    const brief = toBrief(attachments)
+  async function saveEdit(files) {
+    const brief = buildBrief(fields, files)
 
     if (hasErrors(validateBrief(fields, NO_SOURCE))) return
     if (listBriefChanges(savedBrief, brief).length === 0) return onSaved(video)
@@ -278,10 +282,10 @@ export function useBriefForm({ token, onLogout, onSaved, video = null }) {
     })
   }
 
-  async function submit(attachments) {
+  async function submit(files) {
     setIsAttempted(true)
 
-    if (savedBrief) return saveEdit(attachments)
+    if (savedBrief) return saveEdit(files)
 
     const { brief, settledSource } = await settleFields()
 
@@ -289,11 +293,15 @@ export function useBriefForm({ token, onLogout, onSaved, video = null }) {
     if (hasErrors(validateBrief(brief, settledSource))) return
 
     await save(async () => {
-      const { video } = await createVideo(token, buildBrief(brief, attachments))
+      const { video: created } = await createVideo(token, buildBrief(brief, files))
 
-      onSaved(video)
+      onSaved(created)
     })
   }
+
+  const edit = video
+    ? describeBriefEdit(video, buildBrief(fields, attachments), { lacksVoice: speechReady === false })
+    : null
 
   return {
     fields,
@@ -310,12 +318,15 @@ export function useBriefForm({ token, onLogout, onSaved, video = null }) {
     lockedRepo: source.card?.repo ?? savedSourceRepo(savedBrief, fields.idea),
     steps: reachableSteps(video),
     busyWarning: findBusyWarning(video),
-    hasSavedVoiceover: savedBrief?.voiceover === true,
+    edit,
+    saveLabel: edit?.saveLabel ?? null,
+    isSaveBlocked: edit?.isBlocked === true,
+    canSpeak: speechReady === true || savedBrief?.voiceover === true,
+    savedStep: video ? VIDEO_STEPS.STORYBOARD : null,
     setIdea,
     pasteIdea,
     setField,
     toggleRepo,
     submit,
-    toBrief,
   }
 }

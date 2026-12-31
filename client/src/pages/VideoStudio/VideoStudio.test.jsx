@@ -405,6 +405,9 @@ describe('VideoStudio', () => {
 
     expect(await screen.findByText(/Your last change is not saved yet/)).toBeInTheDocument()
     expect(callsTo('PUT', `${VIDEO_URL}/storyboard`)).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].onScreenText).toBe(
+      'Emails that sound like you!'
+    )
     expect(screen.queryByText('Brief page')).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Text on screen' })).toHaveValue('Emails that sound like you!')
   })

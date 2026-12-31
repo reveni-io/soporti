@@ -43,9 +43,26 @@ describe('describeBriefEdit', () => {
     expect(describeBriefEdit(videoWith(), { ...briefFixture })).toEqual({
       changes: [],
       isRedraft: false,
+      isBlocked: false,
       notice: 'Change anything here and Soporti tells you what it has to redo.',
       saveLabel: 'Back to storyboard',
     })
+  })
+
+  it('says a change to a voiced brief cannot be saved while no voice can read it', () => {
+    const voiced = { ...videoWith(), brief: { ...briefFixture, voiceover: true } }
+    const edited = { ...briefFixture, voiceover: true, pace: 'fast' }
+
+    expect(describeBriefEdit(voiced, edited, { lacksVoice: true })).toEqual({
+      changes: ['pace'],
+      isRedraft: false,
+      isBlocked: true,
+      notice:
+        'You changed the pace. No voice is set up to read the voiceover now: turn the voiceover off to save, or ask an admin to set one up in /admin → Voice.',
+      saveLabel: 'Save',
+    })
+    expect(describeBriefEdit(voiced, { ...edited, voiceover: false }, { lacksVoice: true }).isBlocked).toBe(false)
+    expect(describeBriefEdit(voiced, edited).isBlocked).toBe(false)
   })
 
   it('names what changed and says the storyboard is redone while the version made stays', () => {
@@ -61,6 +78,7 @@ describe('describeBriefEdit', () => {
     ).toEqual({
       changes: ['idea', 'durationSeconds', 'pace'],
       isRedraft: true,
+      isBlocked: false,
       notice:
         'You changed the idea, the length and the pace. Saving redoes the storyboard; version 2 of the video stays as it is.',
       saveLabel: 'Save and redo storyboard',
@@ -73,6 +91,7 @@ describe('describeBriefEdit', () => {
     expect(describeBriefEdit(video, { ...briefFixture, path: 'apps/web' })).toEqual({
       changes: ['path'],
       isRedraft: true,
+      isBlocked: false,
       notice: 'You changed the folder. Saving redoes the storyboard.',
       saveLabel: 'Save and redo storyboard',
     })
@@ -84,6 +103,7 @@ describe('describeBriefEdit', () => {
     expect(describeBriefEdit(video, { ...briefFixture, pace: 'fast', voiceover: true })).toEqual({
       changes: ['pace', 'voiceover'],
       isRedraft: false,
+      isBlocked: false,
       notice: 'You changed the pace and the voiceover. The storyboard stays, and the next version uses it.',
       saveLabel: 'Save',
     })
@@ -99,6 +119,7 @@ describe('describeBriefEdit', () => {
     expect(describeBriefEdit(videoWith(), { ...briefFixture, voiceover: true })).toEqual({
       changes: ['voiceover'],
       isRedraft: true,
+      isBlocked: false,
       notice: 'You changed the voiceover. Saving redoes the storyboard.',
       saveLabel: 'Save and redo storyboard',
     })
