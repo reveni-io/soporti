@@ -14,6 +14,7 @@ const FILE_NAME_GLUE_RE = /[-_]/g
 const FOLDER_RE = /^.*\//
 const EXTENSION_RE = /\.[^.]*$/
 const ENCODED_RUN_RE = /[\p{L}\p{N}]{40,}/u
+const SPACED_RUN_RE = /(?<![\p{L}\p{N}])(?:[\p{L}\p{N}][^\p{L}\p{N}\n]{1,3}){9,}[\p{L}\p{N}](?![\p{L}\p{N}])/u
 
 function findAssetNames(content) {
   const names = new Set()
@@ -69,12 +70,16 @@ function holdsPrivateNames({ piece, content, pieceAssets }, privateText) {
   return holdsPrivateText([...names, piece.draws, content].join('\n'), privateText)
 }
 
+function looksEncoded(text) {
+  return ENCODED_RUN_RE.test(text) || SPACED_RUN_RE.test(text)
+}
+
 function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
   const content = files[piece.file]
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
 
-  if (!sources || !pieceAssets || ENCODED_RUN_RE.test(content)) return null
+  if (!sources || !pieceAssets || looksEncoded(`${piece.draws}\n${content}`)) return null
   if (holdsPrivateNames({ piece, content, pieceAssets }, privateText)) return null
 
   return { repo: sources[0].repo, folder, file: piece.file, draws: piece.draws, content, sources, assets: pieceAssets }

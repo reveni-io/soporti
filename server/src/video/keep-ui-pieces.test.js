@@ -430,6 +430,27 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files, voiceover }))).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
+  it('leaves out a piece holding text of an attached document split into short strings', () => {
+    const files = withPiece('ui/note.js', "R.setText(n, 'Our part' + 'ner North' + 'wind Tra' + 'ders')", {
+      draws: 'A note',
+      sources: [BUTTON],
+    })
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('leaves out a piece holding a run of single characters spaced apart, which could be spelled-out text', () => {
+    const spelled = withPiece('ui/name.js', "R.setText(n, 'L u c í a  G ó m e z')", {
+      draws: 'A name',
+      sources: [BUTTON],
+    })
+    const described = withPiece('ui/card.js', BUTTON_JS, { draws: 'A card for L-u-c-í-a G-ó-m-e-z', sources: [BUTTON] })
+
+    for (const files of [spelled, described]) {
+      expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+    }
+  })
+
   it('leaves out a piece whose description or file name holds private text', () => {
     const files = withPiece('ui/card.js', BUTTON_JS, { draws: 'Card for Lucía Gómez', sources: [BUTTON] })
     const named = withPiece('ui/refunds-in-two-clicks.js', BUTTON_JS, { draws: 'A card', sources: [BUTTON] })

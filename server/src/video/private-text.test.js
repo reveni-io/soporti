@@ -199,6 +199,16 @@ describe('holdsPrivateText', () => {
     expect(holdsPrivateText('', text)).toBe(false)
   })
 
+  it('finds a private phrase spaced out or split into short strings, but not a part of one', () => {
+    const text = privateTextOf({
+      attachments: [{ name: 'notes.pdf', text: 'Our partner Northwind Traders asked for faster refunds' }],
+    })
+
+    expect(holdsPrivateText("R.setText(n, 'Our part' + 'ner North' + 'wind Tra' + 'ders')", text)).toBe(true)
+    expect(holdsPrivateText("const s = 'o u r  p a r t n e r  n o r t h w i n d'", text)).toBe(true)
+    expect(holdsPrivateText('[`faster`, `re`, `funds`].join("")', text)).toBe(false)
+  })
+
   it('finds a name that opens a sentence only as it is written', () => {
     const text = privateTextOf({ idea: 'Contoso helps agents', title: 'Demo' })
 
