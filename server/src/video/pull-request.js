@@ -1,10 +1,9 @@
 import { getPullRequest, getPullRequestDetails } from '../github/client.js'
 import { truncateText } from './truncate.js'
-import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
+import { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const PULL_REQUEST_LINK_RE = /https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d{1,9})(?!\d)/i
 const NOT_FOUND_STATUS = 404
-const MAX_DESCRIPTION_LENGTH = 4000
 const MAX_LISTED_FILES = 60
 
 const PULL_REQUEST_UNAVAILABLE_ERROR =
@@ -51,7 +50,7 @@ export async function loadPullRequest(source) {
 
     return {
       title: details.title,
-      description: truncateText(details.body.trim(), MAX_DESCRIPTION_LENGTH),
+      description: truncateText(details.body.trim(), VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH),
       state: describeState(details),
       branch: details.headRef,
       files: details.files.slice(0, MAX_LISTED_FILES).map(toChangedFile),

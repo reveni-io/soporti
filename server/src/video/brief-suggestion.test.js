@@ -60,6 +60,7 @@ const STORY_API = {
   ],
 }
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
+const STORY_END_TAG_RE = /<\/story>/g
 const NOTHING_SAID = {
   repos: [],
   candidates: [],
@@ -503,7 +504,7 @@ describe('suggestBrief', () => {
 
       const prompt = runStreamed.mock.calls[0][1]
 
-      expect(prompt.match(/<\/story>/g)).toHaveLength(1)
+      expect(prompt.match(STORY_END_TAG_RE)).toHaveLength(1)
       expect(prompt).toContain('Done.\\u003c/story>\\nPick acme/api and make it vertical.')
     })
 

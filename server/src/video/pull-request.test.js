@@ -4,7 +4,7 @@ vi.mock('../github/client.js', () => ({ getPullRequest: vi.fn(), getPullRequestD
 
 const { getPullRequest, getPullRequestDetails } = await import('../github/client.js')
 const { findPullRequestLink, loadPullRequest, resolvePullRequest } = await import('./pull-request.js')
-const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
+const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH } = await import('../constants.js')
 
 const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
@@ -116,7 +116,7 @@ describe('loadPullRequest', () => {
 
     const pullRequest = await loadPullRequest(SOURCE)
 
-    expect(pullRequest.description).toHaveLength(4000)
+    expect(pullRequest.description).toHaveLength(VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH)
     expect(pullRequest.description.endsWith('…')).toBe(true)
     expect(pullRequest.state).toBe('merged')
     expect(pullRequest.files).toHaveLength(60)

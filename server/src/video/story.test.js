@@ -4,16 +4,18 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 
 const shortcut = await import('../shortcut/client.js')
 const { describeUnreadStory, isStorySource, loadStory, resolveStory } = await import('./story.js')
+const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH } = await import('../constants.js')
 
 const STORY_ID = 1290
 const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
 const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
-const MAX_DESCRIPTION_LENGTH = 4000
 const TASK_COUNT = 35
 const MAX_TASKS = 30
 const MAX_TITLE_LENGTH = 200
 const MAX_TASK_LENGTH = 300
+const LONG_TITLE_LENGTH = 500
+const LONG_TASK_LENGTH = 1000
 
 function storyFromApi(overrides = {}) {
   return { name: 'Repeat an order', description: '  From the account page.  ', tasks: [], ...overrides }
@@ -79,7 +81,7 @@ describe('loadStory', () => {
 
     const story = await loadStory(SOURCE)
 
-    expect(story.description).toHaveLength(MAX_DESCRIPTION_LENGTH)
+    expect(story.description).toHaveLength(VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH)
     expect(story.description.endsWith('…')).toBe(true)
     expect(story.tasks).toHaveLength(MAX_TASKS)
     expect(story.moreTasks).toBe(TASK_COUNT - MAX_TASKS)
@@ -87,7 +89,10 @@ describe('loadStory', () => {
 
   it('cuts a long title and a long task', async () => {
     shortcut.getStory.mockResolvedValue(
-      storyFromApi({ name: 't'.repeat(500), tasks: [{ description: 'x'.repeat(1000), complete: false }] })
+      storyFromApi({
+        name: 't'.repeat(LONG_TITLE_LENGTH),
+        tasks: [{ description: 'x'.repeat(LONG_TASK_LENGTH), complete: false }],
+      })
     )
 
     const story = await loadStory(SOURCE)

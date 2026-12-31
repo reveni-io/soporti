@@ -5,6 +5,8 @@ import IdeaPanel from './IdeaPanel.jsx'
 import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
+const LINK_HINT_RE = /paste the link of a pull request or a Shortcut story\./
+const STORY_WORD_RE = /\bstory\b/i
 const STORY_ID = 1290
 const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
 const STORY_SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' }
@@ -134,7 +136,7 @@ describe('IdeaPanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'A story' }))
 
-    expect(screen.getByText(/paste the link of a pull request or a Shortcut story\./)).toBeInTheDocument()
+    expect(screen.getByText(LINK_HINT_RE)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What do you want to show?' })).toHaveAttribute(
       'placeholder',
       'Paste the link of a Shortcut story, and add what to focus on if you like.'
@@ -157,7 +159,7 @@ describe('IdeaPanel', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/\bstory\b/i)
+    expect(document.body).not.toHaveTextContent(STORY_WORD_RE)
   })
 
   it('shows the story of the idea and marks it as the start', () => {

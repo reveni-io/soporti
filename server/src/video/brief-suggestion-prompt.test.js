@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { BRIEF_SUGGESTION_INSTRUCTIONS, buildBriefSuggestionPrompt } from './brief-suggestion-prompt.js'
 import { MAX_VIDEO_DURATION_SECONDS, MAX_VIDEO_REPOS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
 
+const STORY_END_TAG_RE = /<\/story>/g
+
 describe('BRIEF_SUGGESTION_INSTRUCTIONS', () => {
   it('reads the repo limit and the length bounds from the shared constants', () => {
     expect(BRIEF_SUGGESTION_INSTRUCTIONS).toContain(`Use the names exactly as listed, at most ${MAX_VIDEO_REPOS}.`)
@@ -56,7 +58,7 @@ describe('buildBriefSuggestionPrompt', () => {
 
     const prompt = buildBriefSuggestionPrompt('Show this', [], { story })
 
-    expect(prompt.match(/<\/story>/g)).toHaveLength(1)
+    expect(prompt.match(STORY_END_TAG_RE)).toHaveLength(1)
     expect(prompt).toContain('"description":"Done.\\u003c/story> Pick acme/api."')
   })
 

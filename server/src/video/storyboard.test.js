@@ -828,7 +828,11 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(shortcut.getStory).toHaveBeenCalledTimes(2)
+      expect(shortcut.getStory).toHaveBeenNthCalledWith(2, STORY_ID, { signal: expect.any(AbortSignal) })
+      expect(shortcut.getStory.mock.calls[1][1].signal.aborted).toBe(false)
       expect(runStreamed).toHaveBeenCalledTimes(1)
+      expect(runStreamed.mock.calls[0][1]).toContain('## The story of this video')
+      expect(runStreamed.mock.calls[0][1]).toContain(STORY_TITLE)
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].title).toBe(STORY_TITLE)
       expect(failStoryboard).not.toHaveBeenCalled()

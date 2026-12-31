@@ -46,6 +46,7 @@ import {
   getSubagents,
   getVideo,
   getVideoFile,
+  getVideoStoryTools,
   getVersionSubtitles,
   getVideoFrame,
   getVideoPreview,
@@ -915,6 +916,27 @@ describe('videos', () => {
     await getVideo('tok', VIDEO_ID)
 
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}`)
+  })
+
+  it('lists the task tools a video can start from', async () => {
+    const tools = [{ id: 'shortcut', name: 'Shortcut' }]
+
+    global.fetch = vi.fn().mockResolvedValue(ok({ tools }))
+
+    const data = await getVideoStoryTools('tok')
+    const [url, options] = lastCall()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(url).toBe('/api/videos/story-tools')
+    expect(options.method).toBe('GET')
+    expect(options.headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(data).toEqual({ tools })
+  })
+
+  it('says the task tools could not be loaded when the list fails without a reason', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getVideoStoryTools('tok')).rejects.toThrow('Failed to load the task tools')
   })
 
   it('sends a message to the video conversation', async () => {

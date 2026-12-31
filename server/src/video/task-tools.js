@@ -3,6 +3,17 @@ import * as shortcut from '../shortcut/client.js'
 const SHORTCUT_STORY_LINK_RE = /https?:\/\/app\.shortcut\.com\/[\w.-]+\/story\/(\d{1,9})(?!\d)/i
 const NOT_FOUND_STATUS = 404
 
+const TASK_TOOLS = [
+  {
+    id: 'shortcut',
+    name: 'Shortcut',
+    isConnected: shortcut.isConfigured,
+    findStoryId: findShortcutStoryId,
+    readStory: readShortcutStory,
+    isNotFound: err => err.status === NOT_FOUND_STATUS,
+  },
+]
+
 function findShortcutStoryId(text) {
   const match = SHORTCUT_STORY_LINK_RE.exec(text)
 
@@ -18,17 +29,6 @@ async function readShortcutStory(id, { signal }) {
     tasks: story.tasks.map(task => ({ text: task.description, isDone: task.complete })),
   }
 }
-
-const TASK_TOOLS = [
-  {
-    id: 'shortcut',
-    name: 'Shortcut',
-    isConnected: shortcut.isConfigured,
-    findStoryId: findShortcutStoryId,
-    readStory: readShortcutStory,
-    isNotFound: err => err.status === NOT_FOUND_STATUS,
-  },
-]
 
 async function listConnectedTools() {
   const connected = await Promise.all(TASK_TOOLS.map(tool => tool.isConnected()))
