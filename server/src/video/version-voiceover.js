@@ -22,8 +22,17 @@ function storyboardLines(storyboard) {
     .map(scene => ({ sceneId: scene.id, text: scene.narration.trim() }))
 }
 
+async function startingScript(job) {
+  const own = job.resume ? await getVersionVoiceover(job.id) : null
+
+  if (own) return own
+  if (job.basedOn === null) return null
+
+  return findVersionVoiceover(job.videoId, job.basedOn)
+}
+
 async function scriptLines(job) {
-  const base = job.basedOn === null ? null : await findVersionVoiceover(job.videoId, job.basedOn)
+  const base = await startingScript(job)
 
   if (!base) return storyboardLines(job.video.storyboard)
 

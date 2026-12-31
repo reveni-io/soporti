@@ -188,6 +188,34 @@ describe('prepareVersionVoiceover', () => {
     expect(prepared.script.map(line => line.sceneId)).toEqual(['cccc3333'])
   })
 
+  it('keeps the lines changed by chat when the version resumes', async () => {
+    const changedText = 'A line changed by chat.'
+    const changedKey = clipKey(changedText, 'es', CLARA)
+
+    getVersionVoiceover.mockResolvedValueOnce([
+      { sceneId: 'aaaa1111', text: changedText, key: changedKey, durationMs: 1500, from: 0.3, to: 1.8 },
+      { sceneId: 'cccc3333', text: END_TEXT, key: END_KEY, durationMs: 2000 },
+    ])
+    findVoiceClipDurations.mockResolvedValue(
+      new Map([
+        [changedKey, 1500],
+        [END_KEY, 2000],
+      ])
+    )
+
+    const prepared = await prepare(job({ resume: true, basedOn: 3 }))
+
+    expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(getVersionVoiceover).toHaveBeenCalledWith(41)
+    expect(findVersionVoiceover).not.toHaveBeenCalled()
+    expect(recordSpeech).not.toHaveBeenCalled()
+    expect(prepared.script.map(line => [line.text, line.key])).toEqual([
+      [changedText, changedKey],
+      [END_TEXT, END_KEY],
+    ])
+    expect(saveVersionVoiceover).toHaveBeenLastCalledWith(41, prepared.script)
+  })
+
   it('writes the script from the storyboard when the version it starts from has none', async () => {
     await prepare(job({ basedOn: 3 }))
 
