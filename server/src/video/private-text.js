@@ -8,6 +8,9 @@ const QUOTES = new Set(["'", '"', '`'])
 const MULTILINE_QUOTE = '`'
 const ESCAPE = '\\'
 const LINE_BREAK = '\n'
+const LINE_COMMENT = '//'
+const BLOCK_COMMENT_START = '/*'
+const BLOCK_COMMENT_END = '*/'
 const COLOR_PREFIX = '#'
 const PHRASE_WORDS = 3
 const MIN_PHRASE_WORDS = 2
@@ -99,9 +102,25 @@ function scanLiteral(code, start) {
   return { end: code.length, value: null }
 }
 
+function endOf(code, marker, from) {
+  const index = code.indexOf(marker, from)
+
+  return index === -1 ? code.length : index + marker.length
+}
+
+function findCommentEnd(code, index) {
+  if (code.startsWith(LINE_COMMENT, index)) return endOf(code, LINE_BREAK, index)
+  if (code.startsWith(BLOCK_COMMENT_START, index))
+    return endOf(code, BLOCK_COMMENT_END, index + BLOCK_COMMENT_START.length)
+
+  return null
+}
+
 function readLiteralAt(code, index, { literals, blockedUntil }) {
+  const commentEnd = findCommentEnd(code, index)
   const quote = code[index]
 
+  if (commentEnd !== null) return commentEnd
   if (!QUOTES.has(quote) || index < blockedUntil.get(quote)) return index + 1
 
   const { end, value } = scanLiteral(code, index)
@@ -132,22 +151,33 @@ function stringsIn(value) {
   return Object.entries(value).flatMap(([key, item]) => (SKIPPED_KEYS.has(key) ? [] : stringsIn(item)))
 }
 
+function openersOf(prose) {
+  const lowercase = new Set(prose.flatMap(splitWords).filter(word => !UPPERCASE_START_RE.test(word)))
+  const openers = prose.flatMap(text => text.split(SENTENCE_SEPARATOR_RE)).map(sentence => splitWords(sentence)[0])
+
+  return openers.filter(word => word && isNameWord(word) && !lowercase.has(word.toLowerCase()))
+}
+
 export function buildPrivateText({ video, requests, data }) {
   const documents = video.brief.attachments.map(attachment => attachment.text ?? '')
   const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests]
+  const literals = stringLiterals(data ?? '')
 
-  return new Set([...prose.flatMap(phrasesOfProse), ...stringLiterals(data ?? '').flatMap(phrasesOfLiteral)])
+  return {
+    phrases: new Set([...prose.flatMap(phrasesOfProse), ...literals.flatMap(phrasesOfLiteral)]),
+    names: new Set(openersOf(prose)),
+  }
 }
 
 function unglue(word) {
   return [...word].filter(character => !GLUE_CHARACTERS.has(character)).join('')
 }
 
-export function holdsPrivateText(text, privateText) {
+export function holdsPrivateText(text, { phrases, names }) {
   const words = toWords(text)
   const holdsGroup = [1, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => {
-    return groupsOf(words, size).some(group => privateText.has(group))
+    return groupsOf(words, size).some(group => phrases.has(group))
   })
 
-  return holdsGroup || words.some(word => privateText.has(unglue(word)))
+  return holdsGroup || words.some(word => phrases.has(unglue(word))) || splitWords(text).some(word => names.has(word))
 }

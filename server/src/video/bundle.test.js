@@ -258,6 +258,16 @@ describe('inlineAssetUrls', () => {
     )
   })
 
+  it('names an asset whose name holds a parenthesis, and reads a long chain of references in well under a second', () => {
+    const run = () => inlineAssetUrls('a { src: url(assets/a(b.woff2) }', { path: 'a.css', assetUrls: {} })
+    const chain = 'url(assets/'.repeat(100_000)
+    const start = performance.now()
+
+    expect(run).toThrow('a.css uses assets/a(b.woff2, but the video has no asset with that name.')
+    expect(inlineAssetUrls(chain, { path: 'a.css', assetUrls: {} })).toBe(chain)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('says when the video has no assets at all', () => {
     expect(() => inlineAssetUrls('a { background: url(assets/x.png) }', { path: 'a.css', assetUrls: {} })).toThrow(
       'The video has no assets.'

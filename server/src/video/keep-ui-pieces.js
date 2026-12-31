@@ -91,12 +91,10 @@ function withoutDependents(kept, leftOut) {
 function keepSelfContained(uiFiles, candidates) {
   const candidateFiles = new Set(candidates.map(piece => piece.file))
   const leftOut = [...new Set(uiFiles)].filter(file => !candidateFiles.has(file))
+  const withNames = candidates.map(piece => ({ piece, names: namesIn(piece.content) }))
+  const kept = withoutDependents(withNames, new Set(leftOut.map(pieceName))).map(item => item.piece)
 
-  if (!candidateFiles.has(UI_TOKENS_FILE)) return []
-
-  const kept = candidates.map(piece => ({ piece, names: namesIn(piece.content) }))
-
-  return withoutDependents(kept, new Set(leftOut.map(pieceName))).map(item => item.piece)
+  return kept.some(piece => piece.file === UI_TOKENS_FILE) ? kept : []
 }
 
 function videoData(files) {

@@ -266,6 +266,21 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files: withoutTokens }))).toEqual([])
   })
 
+  it('keeps nothing when the tokens themselves name a piece that was left out', () => {
+    const files = {
+      ...project({
+        'ui/tokens.css': `${TOKENS_CSS}\n:root { --brand: #ff5a00; }`,
+        'ui/brand.js': "R.UI.brand = n => R.setText(n, 'Lucía Gómez')",
+      }),
+      'ui/pieces.json': manifest({
+        ...JSON.parse(project()['ui/pieces.json']),
+        'ui/brand.js': { draws: 'The brand', sources: [BUTTON] },
+      }),
+    }
+
+    expect(keptFiles(collect({ files }))).toEqual([])
+  })
+
   it('leaves out a piece holding a long unbroken run of letters and digits, which could be encoded text', () => {
     const files = withPiece('ui/badge.js', `R.UI.badge = p => p.dataset.k = '${'4e6f72746877696e64'.repeat(3)}'`, {
       draws: 'A badge',
