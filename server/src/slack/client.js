@@ -1,6 +1,7 @@
 import { redactSecrets } from '../review/output-guard.js'
 import { getSlackBotToken } from './settings.js'
 
+const NO_PREVIEWS = { unfurl_links: false, unfurl_media: false }
 const API_URL = 'https://slack.com/api'
 const REQUEST_TIMEOUT_MS = 15_000
 const MAX_MESSAGE_CHARS = 12_000
@@ -124,6 +125,7 @@ export async function postDirectBlocks(recipient, { text, blocks }) {
     channel,
     text: body,
     blocks: JSON.stringify(redactBlockTexts(blocks)),
+    ...NO_PREVIEWS,
   })
 
   return { channel: posted.channel, ts: posted.ts }
@@ -132,7 +134,7 @@ export async function postDirectBlocks(recipient, { text, blocks }) {
 export async function postMessage(channel, text, { unfurl = true } = {}) {
   const target = toChannelArgument(channel)
   const body = toMessageBody(text)
-  const previews = unfurl ? {} : { unfurl_links: false, unfurl_media: false }
+  const previews = unfurl ? {} : NO_PREVIEWS
   const posted = await callSlack('chat.postMessage', { channel: target, markdown_text: body, ...previews })
 
   return { channel: posted.channel, ts: posted.ts, permalink: await findPermalink(posted.channel, posted.ts) }

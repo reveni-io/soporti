@@ -17,6 +17,7 @@ afterEach(() => {
 describe('useFlowRuns', () => {
   it('loads the runs of a flow and checks again while one is running', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ runs: [{ id: 1, status: 'running' }] }))
@@ -45,6 +46,7 @@ describe('useFlowRuns', () => {
 
   it('keeps checking while a run waits for an answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ runs: [{ id: 1, status: 'waiting' }] }))

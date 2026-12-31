@@ -6,9 +6,11 @@ const NO_BLOCK = { data: [], about: {}, lines: null, basic: [], advanced: [] }
 const SPENT_ENDING = 'the run stops and tells you'
 const ENDING = 'the flow ends here'
 const ANOTHER = 'another at the same time'
+const BACK_UP_TO = 'back, up to'
+const TO_ANOTHER_BLOCK = 'to another block'
 
 function describeLeaving(prefix, { line, title }) {
-  const back = line.max ? ` (back, up to ${countTimes(line.max)})` : ''
+  const back = line.max ? ` (${BACK_UP_TO} ${countTimes(line.max)})` : ''
 
   return { line, title, text: `${prefix}${title}${back}` }
 }
@@ -23,7 +25,7 @@ function describePort(port) {
     ...port,
     leaving: port.leaving.map(leaving => describeLeaving(prefix, leaving)),
     rest: `${prefix}${port.leaving.length > 0 ? ANOTHER : ending}`,
-    connectLabel: port.label ? `Connect ${port.label} to another block` : 'Connect to another block',
+    connectLabel: port.label ? `Connect ${port.label} ${TO_ANOTHER_BLOCK}` : `Connect ${TO_ANOTHER_BLOCK}`,
   }
 }
 

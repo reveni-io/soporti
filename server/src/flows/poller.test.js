@@ -6,7 +6,7 @@ vi.mock('../db/flow-runs.js', () => ({ listAnsweredFlowRuns: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn(), turnFlowOff: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
-vi.mock('./notify.js', () => ({ notifyFlowTurnedOff: vi.fn() }))
+vi.mock('./notify.js', () => ({ notifyFlowMissed: vi.fn(), notifyFlowTurnedOff: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem, releaseFlowItem } = await import('../db/flow-items.js')
@@ -15,7 +15,7 @@ const { listAnsweredFlowRuns } = await import('../db/flow-runs.js')
 const { listEnabledFlows, setFlowCheckedAt, turnFlowOff } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
-const { notifyFlowTurnedOff } = await import('./notify.js')
+const { notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { _resetFlowPollerForTests, continueAnsweredRun, runFlowPollOnce, startFlowPoller, stopFlowPoller } =
   await import('./poller.js')
@@ -305,8 +305,7 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, uncheckedSince, CHECKED_AT)
   })
 
-  it('moves on after three checks in a row could not read every ticket, so the window stops growing', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('moves on after three checks in a row could not read every ticket, and tells the owner a message may be missed', async () => {
     const uncheckedSince = new Date('2026-12-21T09:02:00Z')
 
     findItems.mockResolvedValue({ items: [], checkedUntil: null, retryFrom: uncheckedSince })
@@ -323,11 +322,11 @@ describe('runFlowPollOnce', () => {
       uncheckedSince,
     ])
     expect(setFlowCheckedAt.mock.calls[2][1]).not.toEqual(uncheckedSince)
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith(
-      '[flows] Flow 3 moves on after 3 checks that could not read every ticket.'
+    expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
+    expect(notifyFlowMissed).toHaveBeenCalledWith(
+      FLOW,
+      'Some tickets of its Zendesk view could not be read for 3 checks in a row, about 15 minutes, so a customer message from that time may not have started a run. Look for it in the view.'
     )
-    consoleError.mockRestore()
   })
 
   it('starts counting again once a check reads every ticket', async () => {
@@ -364,7 +363,6 @@ describe('runFlowPollOnce', () => {
   })
 
   it('counts again from one when the flow starts holding at another time, as after an edit', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const first = new Date('2026-12-21T09:02:00Z')
     const afterEdit = new Date('2026-12-21T10:00:00Z')
 
@@ -376,8 +374,7 @@ describe('runFlowPollOnce', () => {
     for (let check = 0; check < 3; check++) await runFlowPollOnce()
 
     expect(setFlowCheckedAt.mock.calls.map(([, next]) => next)).toEqual([first, first, afterEdit])
-    expect(consoleError).not.toHaveBeenCalled()
-    consoleError.mockRestore()
+    expect(notifyFlowMissed).not.toHaveBeenCalled()
   })
 
   it('turns the flow off and tells its owner when its view holds more than it can read, without starting a run', async () => {

@@ -19,6 +19,8 @@ const THREAD = {
   ],
 }
 const START = { values: { query: 'label:legal', mode: 'thread' } }
+const SINCE = new Date('2026-12-21T09:00:00Z')
+const CANDIDATES = [{ key: 'gmail:t1:m2', ref: 't1' }]
 
 describe('readEmailTrigger', () => {
   it('reads the email that started the flow, not a later reply or draft of the thread', async () => {
@@ -73,9 +75,6 @@ describe('readNewestEmail', () => {
 })
 
 describe('findEmailItems', () => {
-  const SINCE = new Date('2026-12-21T09:00:00Z')
-  const CANDIDATES = [{ key: 'gmail:t1:m2', ref: 't1' }]
-
   beforeEach(() => {
     vi.clearAllMocks()
   })

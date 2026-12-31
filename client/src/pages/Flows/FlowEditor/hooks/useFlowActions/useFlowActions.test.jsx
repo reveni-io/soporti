@@ -84,16 +84,29 @@ describe('useFlowActions', () => {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.takeSaved({ ...flow, enabled: true }))
+    act(() => result.current.takeSaved({ ...flow, enabled: true }, { turnedOff: false }))
 
     expect(result.current.notice).toBeNull()
 
-    act(() => result.current.takeSaved({ ...flow, enabled: false }))
+    act(() => result.current.takeSaved({ ...flow, enabled: false }, { turnedOff: true }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBe(
       'The flow is off: this change left it incomplete. Turn it on again to see what is missing.'
     )
+  })
+
+  it('shows the flow off without blaming the change when it was turned off elsewhere', () => {
+    const flow = { id: 3, enabled: true }
+
+    const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), {
+      wrapper: RouterWrapper,
+    })
+
+    act(() => result.current.takeSaved({ ...flow, enabled: false }, { turnedOff: false }))
+
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.notice).toBeNull()
   })
 
   it('deletes the flow and goes back to the list', async () => {

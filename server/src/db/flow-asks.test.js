@@ -124,11 +124,16 @@ describe('listOpenFlowAsks', () => {
 })
 
 describe('findOpenFlowAsk', () => {
-  it('returns the unanswered ask of the run, or null when there is none', async () => {
+  it('returns the unanswered ask of a run of a flow the user owns, or null when there is none', async () => {
     queue = [[ASK], []]
 
-    expect(await findOpenFlowAsk(11)).toEqual(ASK)
-    expect(await findOpenFlowAsk(12)).toBeNull()
+    expect(await findOpenFlowAsk(11, 7)).toEqual(ASK)
+    expect(await findOpenFlowAsk(12, 7)).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_asks"."run_id" = $1 and "flows"."user_id" = $2 and "flow_asks"."answered_at" is null)',
+      params: [11, 7],
+    })
   })
 })
 

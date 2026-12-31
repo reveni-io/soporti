@@ -375,6 +375,7 @@ describe('runFlowGraph', () => {
     })
 
     await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
+
     const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
 
     expect(result.asks).toHaveLength(1)

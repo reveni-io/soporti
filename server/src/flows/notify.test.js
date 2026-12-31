@@ -12,7 +12,7 @@ const { notifyUser } = await import('../push/notify.js')
 const { postDirectBlocks, postDirectMessage } = await import('../slack/client.js')
 const { buildAskMessage } = await import('./slack-asks.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
-const { notifyFlowAsk, notifyFlowEnded, notifyFlowTurnedOff } = await import('./notify.js')
+const { notifyFlowAsk, notifyFlowEnded, notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
 
 const FLOW = { id: 3, name: 'Urgent tickets' }
 const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
@@ -74,6 +74,7 @@ describe('notifyFlowAsk', () => {
 
   it('logs when Slack fails and still sends the notification', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+
     postDirectBlocks.mockRejectedValueOnce(new Error('user_not_found'))
 
     await notifyFlowAsk(FLOW, ASK)
@@ -154,6 +155,7 @@ describe('notifyFlowEnded', () => {
 
   it('logs when Slack fails to tell about a failed run', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+
     postDirectMessage.mockRejectedValueOnce(new Error('user_not_found'))
 
     await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason: 'Slack said no.' })
@@ -193,6 +195,33 @@ describe('notifyFlowTurnedOff', () => {
       body: reason,
       url: '/flows/3',
       tag: 'flow-off-3',
+    })
+  })
+})
+
+describe('notifyFlowMissed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    isSlackConfigured.mockResolvedValue(true)
+    findUserById.mockResolvedValue({ id: 7, slackId: 'U7', email: 'owner@example.com' })
+  })
+
+  it('tells the owner the flow may have missed messages and why, with a link to the flow', async () => {
+    const reason = 'Some tickets of its Zendesk view could not be read.'
+
+    await notifyFlowMissed({ ...FLOW, userId: 7 }, reason)
+
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      `*Urgent tickets* may have missed messages. ${reason}\nhttps://soporti.example.com/flows/3`
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets may have missed messages',
+      body: reason,
+      url: '/flows/3',
+      tag: 'flow-missed-3',
     })
   })
 })

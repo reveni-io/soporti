@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import WaitingAsk from './WaitingAsk.jsx'
+import { flowAskPath } from '../../../block-catalog.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 
@@ -93,8 +94,8 @@ describe('WaitingAsk', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
-    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
+    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', flowAskPath(6))
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
 })

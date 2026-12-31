@@ -8,6 +8,7 @@ const SAVING = { isSaving: true, error: null }
 
 async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef }) {
   let written = null
+  let turnedOff = false
 
   isBusyRef.current = true
   try {
@@ -17,12 +18,12 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef,
 
       savedRef.current = sent
       written = response.flow
+      turnedOff = turnedOff || Boolean(response.turnedOff)
     }
   } finally {
     isBusyRef.current = false
+    if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written, { turnedOff })
   }
-
-  if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written)
 }
 
 function fitsKeepalive(body) {
@@ -37,7 +38,10 @@ function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, 
   updateFlow(token, flowId, JSON.parse(sent), { keepalive: fitsKeepalive(sent) })
     .then(response => {
       savedRef.current = sent
-      if (isMountedRef.current) callbacksRef.current.onSaved?.(response.flow)
+
+      if (!isMountedRef.current) return
+
+      callbacksRef.current.onSaved?.(response.flow, { turnedOff: Boolean(response.turnedOff) })
     })
     .catch(err => {
       if (isUnauthorized(err)) callbacksRef.current.onLogout?.()
@@ -85,12 +89,11 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
 
         setStatus(SAVED)
       } catch (err) {
-        if (!isMountedRef.current) return
         if (isUnauthorized(err)) {
           callbacksRef.current.onLogout?.()
           return
         }
-        if (!active) return
+        if (!isMountedRef.current || !active) return
 
         setStatus({ isSaving: false, error: err.message })
       }

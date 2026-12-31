@@ -13,6 +13,13 @@ const RUN = {
   trigger: { body: 'Delete my data.' },
   fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
 }
+const GRAPH = {
+  blocks: [
+    { ...BLOCK, values: { guard: { title: 'Legal' } } },
+    { id: 'b', type: 'agent' },
+  ],
+  lines: [],
+}
 
 function review(rows) {
   return {
@@ -80,14 +87,6 @@ describe('checkWithGuard', () => {
 })
 
 describe('summarizeGuardChecks', () => {
-  const GRAPH = {
-    blocks: [
-      { ...BLOCK, values: { guard: { title: 'Legal' } } },
-      { id: 'b', type: 'agent' },
-    ],
-    lines: [],
-  }
-
   it('says whether the last guard passed, on which try, and what it warned about before', () => {
     const steps = [
       { blockId: 'g', port: 'warn', values: { warnings: 'No legal basis' } },

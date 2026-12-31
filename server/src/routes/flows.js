@@ -212,7 +212,7 @@ router.put('/:id', refuseWhileImpersonating, async (req, res) => {
 
     if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
 
-    res.json({ flow })
+    res.json({ flow, turnedOff: saved.enabled && !isReady })
   } catch (err) {
     console.error('Failed to update a flow:', err)
     res.status(500).json({ error: 'Failed to update the flow.' })
@@ -349,7 +349,7 @@ router.get('/:id/tests/:runId', async (req, res) => {
 
     if (!run) return res.status(404).json({ error: 'Test not found.' })
 
-    const ask = run.status === FLOW_RUN_WAITING ? await findOpenFlowAsk(run.id) : null
+    const ask = run.status === FLOW_RUN_WAITING ? await findOpenFlowAsk(run.id, req.user.id) : null
 
     res.json({ run, ask })
   } catch (err) {

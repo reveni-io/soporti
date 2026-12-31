@@ -41,6 +41,8 @@ const RUNS_POLL_MS = 3000
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
+const GET_FLOW = 'GET /api/flows/3'
+const GET_RUNS = 'GET /api/flows/3/runs'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -99,8 +101,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -156,8 +158,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -232,8 +234,8 @@ describe('FlowRuns', () => {
     let runs = [failed]
 
     mockApi({
-      'GET /api/flows/3': respond({ flow: { ...flow, graph } }),
-      'GET /api/flows/3/runs': () => respond({ graph, runs }),
+      [GET_FLOW]: respond({ flow: { ...flow, graph } }),
+      [GET_RUNS]: () => respond({ graph, runs }),
       'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
       'POST /api/flows/3/runs/7/go-on': () => {
         runs = [started, failed]
@@ -298,8 +300,8 @@ describe('FlowRuns', () => {
     const started = { ...done, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': () => respond({ graph: flow.graph, runs }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: () => respond({ graph: flow.graph, runs }),
       'POST /api/flows/3/runs': () => {
         runs = [started, done]
         return respond({ run: started }, 202)
@@ -352,8 +354,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [done] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [done] }),
       'GET /api/integrations': respond({
         integrations: [
           { id: 'notion', name: 'Notion', selectable: true },
@@ -407,8 +409,8 @@ describe('FlowRuns', () => {
     const waiting = { ...done, id: 6, status: 'waiting', steps: done.steps.slice(0, 2), waitingAt: ['c'] }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [waiting] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [waiting] }),
     })
 
     render(
@@ -446,8 +448,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ error: 'Failed.' }, 500),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ error: 'Failed.' }, 500),
     })
 
     render(
@@ -476,8 +478,8 @@ describe('FlowRuns', () => {
     let answerRuns = null
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': () => {
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: () => {
         return new Promise(resolve => {
           answerRuns = resolve
         })
@@ -533,8 +535,8 @@ describe('FlowRuns', () => {
     const responses = [respond({ graph: flow.graph, runs: [started] })]
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': () => responses.shift() ?? respond({ graph: flow.graph, runs: [finished] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: () => responses.shift() ?? respond({ graph: flow.graph, runs: [finished] }),
     })
 
     render(
@@ -594,8 +596,8 @@ describe('FlowRuns', () => {
     const before = { blocks: flow.graph.blocks.slice(0, 2), lines: [] }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({
         graph: flow.graph,
         runs: [broken, { ...done, graph: before, steps: done.steps.slice(0, 2) }],
       }),
@@ -655,8 +657,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -703,8 +705,8 @@ describe('FlowRuns', () => {
     }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [broken, done] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [broken, done] }),
     })
 
     render(
@@ -749,8 +751,8 @@ describe('FlowRuns', () => {
     const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets saved in another tab' }], lines: [] }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph, runs: [{ ...done, steps: done.steps.slice(0, 1) }] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph, runs: [{ ...done, steps: done.steps.slice(0, 1) }] }),
     })
 
     render(
@@ -792,8 +794,8 @@ describe('FlowRuns', () => {
     const failed = { ...broken, graph: asItRan, steps: [...broken.steps, { blockId: 'x', error: 'Slack is down.' }] }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [failed] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [failed] }),
     })
 
     render(
@@ -837,8 +839,8 @@ describe('FlowRuns', () => {
     const old = { ...done, graph, steps: done.steps.slice(0, 1) }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [old] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [old] }),
     })
 
     render(
@@ -878,8 +880,8 @@ describe('FlowRuns', () => {
     const continued = { ...broken, steps, continuedAt: '2026-12-18T12:30:00.000Z' }
 
     mockApi({
-      'GET /api/flows/3': respond({ flow }),
-      'GET /api/flows/3/runs': respond({ graph: flow.graph, runs: [continued] }),
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [continued] }),
     })
 
     render(
@@ -893,7 +895,7 @@ describe('FlowRuns', () => {
   })
 
   it('says when the flow cannot be loaded', async () => {
-    mockApi({ 'GET /api/flows/3': respond({ error: 'Flow not found.' }, 404) })
+    mockApi({ [GET_FLOW]: respond({ error: 'Flow not found.' }, 404) })
 
     render(
       <MemoryRouter>

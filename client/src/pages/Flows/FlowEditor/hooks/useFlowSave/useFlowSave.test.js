@@ -44,7 +44,7 @@ describe('useFlowSave', () => {
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
     })
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { turnedOff: false })
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
 
@@ -88,14 +88,41 @@ describe('useFlowSave', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
 
-    await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
+    await act(async () => release(respond({ flow: { id: 3, name: 'Second' }, turnedOff: true })))
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Triage'])
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' }, { turnedOff: true })
     expect(result.current.isSaving).toBe(false)
+  })
+
+  it('hands back the flow an earlier save turned off even when the next save in the same run fails', async () => {
+    let release
+    const onSaved = vi.fn()
+
+    global.fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+      .mockResolvedValueOnce(respond({ error: 'Failed to update the flow.' }, 500))
+
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
+    })
+
+    rerender({ draft: { name: 'Second', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    rerender({ draft: { name: 'Third', graph: { blocks: [], lines: [] } } })
+
+    await act(async () => release(respond({ flow: { id: 3, name: 'Second', enabled: false }, turnedOff: true })))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Second', enabled: false }, { turnedOff: true })
   })
 
   it('keeps saying it is saving when a change comes in while a save is on its way', async () => {
@@ -218,7 +245,7 @@ describe('useFlowSave', () => {
   it('hands back the flow the save made on leaving got, so a page brought back with Back shows how the server left it', async () => {
     const onSaved = vi.fn()
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false }, turnedOff: true }))
 
     const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
@@ -231,7 +258,7 @@ describe('useFlowSave', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { turnedOff: true })
   })
 
   it('logs out when the session is gone on the save made as the page is left', async () => {
@@ -280,6 +307,33 @@ describe('useFlowSave', () => {
       body: JSON.stringify({ name: 'Triage', graph }),
     })
     expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('keepalive')
+  })
+
+  it('logs out when the session is gone on a save the editor closed in the middle of', async () => {
+    let release
+    const onLogout = vi.fn()
+
+    global.fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+      .mockResolvedValue(respond({ flow: { id: 3 } }))
+
+    const { rerender, unmount } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    unmount()
+
+    await act(async () => release(respond({ error: 'Unauthorized' }, 401)))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 
   it('logs out when the session is gone on the save made as the editor closes', async () => {

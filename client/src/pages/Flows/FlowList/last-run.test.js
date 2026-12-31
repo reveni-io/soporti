@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { describeLastRun } from './last-run.js'
-import { formatWhen } from '../block-catalog.js'
+import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
 describe('describeLastRun', () => {
   it('says nothing for a flow that never ran', () => {
@@ -17,7 +17,7 @@ describe('describeLastRun', () => {
     expect(describeLastRun({ id: 3, graph, lastRun: run })).toEqual({
       when: formatWhen(started),
       label: 'Waiting for your yes',
-      to: '/flows/asks/8',
+      to: flowAskPath(8),
     })
     expect(describeLastRun({ id: 3, graph, lastRun: { ...run, askKind: 'question' } }).label).toBe(
       'Waiting for your answer'
@@ -32,7 +32,7 @@ describe('describeLastRun', () => {
     expect(describeLastRun({ id: 3, graph, lastRun: run })).toEqual({
       when: formatWhen(started),
       label: 'See what it did',
-      to: '/flows/3/runs',
+      to: flowRunsPath(3),
     })
     expect(describeLastRun({ id: 3, graph, lastRun: { ...run, status: 'waiting' } }).label).toBe('Waiting')
     expect(describeLastRun({ id: 3, graph, lastRun: { ...run, status: 'running' } }).label).toBe('Running now')

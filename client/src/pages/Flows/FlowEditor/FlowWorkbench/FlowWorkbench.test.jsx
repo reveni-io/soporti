@@ -196,7 +196,9 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false } }),
+      'PUT /api/flows/3': options => {
+        return respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false }, turnedOff: true })
+      },
     })
 
     render(
@@ -212,6 +214,28 @@ describe('FlowWorkbench', () => {
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
+  })
+
+  it('shows a flow turned off while it was open as off, without blaming the next change', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
+    mockApi({
+      'PUT /api/flows/3': options => {
+        return respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false }, turnedOff: false })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, enabled: true }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
+
+    expect(await screen.findByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByText(/this change left it incomplete/)).not.toBeInTheDocument()
+    expect(callsTo('PUT')).toHaveLength(1)
   })
 
   it('saves the last change before turning the flow on', async () => {

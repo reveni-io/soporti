@@ -246,7 +246,13 @@ describe('postDirectBlocks', () => {
 
     expect(result).toEqual({ channel: 'D0123ABCD', ts: '1730000000.000400' })
     expect(mockFetch).toHaveBeenCalledTimes(1)
-    expect(sentParams(0)).toEqual({ channel: 'U0123ABCD', text: 'Send it?', blocks: JSON.stringify(blocks) })
+    expect(sentParams(0)).toEqual({
+      channel: 'U0123ABCD',
+      text: 'Send it?',
+      blocks: JSON.stringify(blocks),
+      unfurl_links: 'false',
+      unfurl_media: 'false',
+    })
   })
 
   it('redacts credential-shaped strings in the text of every block, and leaves the button values alone', async () => {

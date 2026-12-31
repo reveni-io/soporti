@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { FLOW_MAX_BLOCKS } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
 const TICKETS = {
@@ -75,7 +76,10 @@ describe('parseFlowGraph', () => {
 
   it.each([
     [null, 'The flow needs a list of blocks and a list of lines.'],
-    [{ blocks: Array(31).fill(TRIAGE), lines: [] }, 'A flow can have up to 30 blocks.'],
+    [
+      { blocks: Array(FLOW_MAX_BLOCKS + 1).fill(TRIAGE), lines: [] },
+      `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.`,
+    ],
     [{ blocks: [], lines: Array(61).fill(LINES[0]) }, 'A flow can have up to 60 lines.'],
   ])('rejects a flow of the wrong shape or size (%#)', (graph, message) => {
     expect(parseFlowGraph(graph).error).toBe(message)
@@ -190,6 +194,7 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks, lines: throughNo })).toBe(problem)
     expect(findFlowProblem({ blocks, lines: straight }, { testing: true })).toBeNull()
     expect(findFlowProblem({ blocks: [emails, yesFirst, agent, send], lines: agentAfterYes })).toBe(problem)
+
     const recheck = { ...yes, id: 'q', ref: 'recheck', values: { text: '@draft.answer' } }
     const echoed = { ...send, values: { how: 'send', text: '@recheck.text' } }
     const toRecheck = [...agentAfterYes.slice(0, 2), { from: 'a', port: 'out', to: 'q', max: null }]
@@ -222,6 +227,7 @@ describe('findFlowProblem', () => {
       })
     ).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughYes })).toBeNull()
+
     const greets = { ...send, values: { how: 'send', text: 'Hi @email.from,\n\n@draft.answer' } }
     const showsNote = { ...yes, id: 'q', ref: 'again', values: { text: 'Still fine? @check.note' } }
 
@@ -236,6 +242,7 @@ describe('findFlowProblem', () => {
         ],
       })
     ).toBe(problem)
+
     const showsCheck = { ...yes, id: 'q', ref: 'again', values: { text: 'Still fine? @check.text' } }
 
     expect(

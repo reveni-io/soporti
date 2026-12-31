@@ -116,6 +116,10 @@ describe('updateFlow', () => {
 
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, enabled: false, updatedAt: expect.any(Date) })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
   })
 
   it('starts watching again from now when the start of the flow changed', async () => {

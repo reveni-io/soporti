@@ -6,12 +6,14 @@ import { LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
-import { notifyFlowTurnedOff } from './notify.js'
+import { notifyFlowMissed, notifyFlowTurnedOff } from './notify.js'
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
+const HELD_MINUTES = (MAX_HELD_CHECKS * POLL_INTERVAL_MS) / 60_000
+const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 const MAX_RUNNING_PER_FLOW = 3
 const RUN_SLOT_MS = 30 * 60_000
 
@@ -116,14 +118,14 @@ function keepsHolding(flowId, retryFrom) {
   }
 
   heldChecks.delete(flowId)
-  if (retryFrom) console.error(`[flows] Flow ${flowId} moves on after ${held} checks that could not read every ticket.`)
 
   return false
 }
 
-function nextCheckAt(flow, { since, checkedAt, found, results }) {
+async function nextCheckAt(flow, { since, checkedAt, found, results }) {
   if (!results.every(Boolean)) return since
   if (keepsHolding(flow.id, found.retryFrom)) return found.retryFrom
+  if (found.retryFrom) await notifyFlowMissed(flow, UNREAD_TICKETS)
 
   return found.checkedUntil ?? checkedAt
 }
@@ -146,7 +148,7 @@ async function pollFlow(flow) {
   const results = []
   for (const item of found.items) results.push(await runItem(flow, source, item))
 
-  const next = nextCheckAt(flow, { since, checkedAt, found, results })
+  const next = await nextCheckAt(flow, { since, checkedAt, found, results })
 
   await setFlowCheckedAt(flow.id, next, flow.triggerCheckedAt)
 }

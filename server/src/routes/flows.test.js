@@ -238,7 +238,7 @@ describe('flows routes', () => {
       const res = await request(app).put('/3').send({ name: flow.name, graph: emptyGraph })
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ flow: flow })
+      expect(res.body).toEqual({ flow: flow, turnedOff: false })
       expect(updateFlow).toHaveBeenCalledTimes(1)
       expect(updateFlow).toHaveBeenCalledWith(3, 1, {
         name: flow.name,
@@ -246,6 +246,45 @@ describe('flows routes', () => {
         isReady: false,
         restartsTrigger: false,
       })
+    })
+
+    it('says the save did not turn off a flow that was on and is still complete', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph }
+
+      getFlow.mockResolvedValue(flow)
+      updateFlow.mockResolvedValue(flow)
+
+      const res = await request(app).put('/3').send({ name: flow.name, graph: readyGraph })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ flow, turnedOff: false })
+    })
+
+    it('says the save turned the flow off only when it was on and the change left it incomplete', async () => {
+      const emptyGraph = { blocks: [], lines: [] }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: emptyGraph }
+
+      getFlow.mockResolvedValue(flow)
+      updateFlow.mockResolvedValue({ ...flow, enabled: false })
+
+      const res = await request(app).put('/3').send({ name: flow.name, graph: emptyGraph })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ flow: { ...flow, enabled: false }, turnedOff: true })
     })
 
     it('restarts what the flow watches when its start block now watches something else', async () => {
@@ -1082,7 +1121,7 @@ describe('flows routes', () => {
       expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: true })
       expect(findOpenFlowAsk).toHaveBeenCalledTimes(1)
-      expect(findOpenFlowAsk).toHaveBeenCalledWith(11)
+      expect(findOpenFlowAsk).toHaveBeenCalledWith(11, 1)
     })
 
     it('returns a test that waits for nothing', async () => {

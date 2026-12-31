@@ -34,8 +34,8 @@ export function useFlowActions({ flow, token, onLogout }) {
     })
   }
 
-  function takeSaved(saved) {
-    if (enabled && !saved.enabled) setNotice(TURNED_OFF_NOTICE)
+  function takeSaved(saved, { turnedOff }) {
+    if (turnedOff) setNotice(TURNED_OFF_NOTICE)
 
     setEnabled(saved.enabled)
   }

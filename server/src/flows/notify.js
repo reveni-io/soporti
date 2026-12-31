@@ -10,6 +10,7 @@ import { buildAskMessage } from './slack-asks.js'
 
 const RUNS_VIEW = 'runs'
 const TURNED_OFF = 'is off'
+const MAY_HAVE_MISSED = 'may have missed messages'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -54,8 +55,16 @@ export async function notifyFlowEnded(flow, { runId, status, reason }) {
   await tellOwner(flow, { path, status, reason, about: `run ${runId}`, tag: `flow-run-${runId}` })
 }
 
-export async function notifyFlowTurnedOff(flow, reason) {
+function tellAboutFlow(flow, { status, reason, tag }) {
   const path = `${FLOWS_PATH}/${flow.id}`
 
-  await tellOwner(flow, { path, status: TURNED_OFF, reason, about: `flow ${flow.id}`, tag: `flow-off-${flow.id}` })
+  return tellOwner(flow, { path, status, reason, about: `flow ${flow.id}`, tag: `${tag}-${flow.id}` })
+}
+
+export async function notifyFlowTurnedOff(flow, reason) {
+  await tellAboutFlow(flow, { status: TURNED_OFF, reason, tag: 'flow-off' })
+}
+
+export async function notifyFlowMissed(flow, reason) {
+  await tellAboutFlow(flow, { status: MAY_HAVE_MISSED, reason, tag: 'flow-missed' })
 }
