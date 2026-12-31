@@ -108,6 +108,10 @@ describe('VideoComposer', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith({
+      text: '',
+      attachments: [{ name: 'notes.pdf', text: 'Show the export first.' }],
+    })
     expect(screen.getByRole('list', { name: 'Attachments' })).toHaveTextContent('notes.pdf')
   })
 
