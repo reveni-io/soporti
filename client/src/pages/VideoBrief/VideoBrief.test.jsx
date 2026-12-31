@@ -6,6 +6,7 @@ import VideoBrief from './VideoBrief.jsx'
 import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
 
 const STORY_ID = 1290
+const STORY_TITLE = 'Repeat an order'
 const STORY_TOOLS_URL = '/api/videos/story-tools'
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
@@ -479,7 +480,7 @@ describe('VideoBrief', () => {
       [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: ['Shortcut'] }),
       'POST /api/videos/brief-suggestion': respond({
         suggestion: { fields: { repos: ['acme/api'] }, candidates: [] },
-        source: { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' },
+        source: { kind: 'story', tool: 'shortcut', id: STORY_ID, title: STORY_TITLE, toolName: 'Shortcut' },
         sourceError: null,
       }),
     })
@@ -498,7 +499,7 @@ describe('VideoBrief', () => {
     await user.click(await screen.findByRole('button', { name: 'A story' }))
     await user.paste(`https://app.example.com/acme/story/${STORY_ID}`)
 
-    expect(await screen.findByText('Repeat an order')).toBeInTheDocument()
+    expect(await screen.findByText(STORY_TITLE)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeChecked()
   })

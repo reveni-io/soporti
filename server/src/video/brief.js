@@ -150,6 +150,17 @@ function addSourceRepo(repos, { repo }) {
   return [repo, ...repos]
 }
 
+function withSourceRepo(repos, { value, title }) {
+  if (!value) return { value: null, repos, title: null }
+
+  const withRepo = addSourceRepo(repos, value)
+
+  if (withRepo.length > MAX_VIDEO_REPOS)
+    return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
+
+  return { value, repos: withRepo, title }
+}
+
 async function parseSource(found, { repos, availableRepos }) {
   if (!found) return { value: null, repos, title: null }
 
@@ -157,12 +168,13 @@ async function parseSource(found, { repos, availableRepos }) {
 
   if (resolved.error) return resolved
 
-  const withRepo = addSourceRepo(repos, resolved.value)
+  return withSourceRepo(repos, resolved)
+}
 
-  if (withRepo.length > MAX_VIDEO_REPOS)
-    return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
+function sourceOf(idea, found, { repos, availableRepos, savedBrief }) {
+  if (savedBrief?.idea === idea) return withSourceRepo(repos, { value: savedBrief.source ?? null, title: null })
 
-  return { value: resolved.value, repos: withRepo, title: resolved.title }
+  return parseSource(found, { repos, availableRepos })
 }
 
 function parseSyncFields(brief) {
@@ -216,7 +228,7 @@ export async function parseBrief(
 
   if (repos.error) return repos
 
-  const source = await parseSource(found, { repos: repos.value, availableRepos })
+  const source = await sourceOf(idea, found, { repos: repos.value, availableRepos, savedBrief })
 
   if (source.error) return source
 

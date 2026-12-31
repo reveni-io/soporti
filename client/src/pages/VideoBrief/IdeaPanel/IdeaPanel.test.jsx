@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IdeaPanel from './IdeaPanel.jsx'
 import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
+import { VIDEO_START_KINDS } from '../../../constants.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
 const LINK_HINT_RE = /paste the link of a pull request or a Shortcut story\./
@@ -12,7 +13,13 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://example.com/${PULL_REQUEST_REPO}/pull/${PULL_REQUEST_NUMBER}`
 const STORY_ID = 1290
 const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
-const STORY_SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' }
+const STORY_SOURCE = {
+  kind: VIDEO_START_KINDS.STORY,
+  tool: 'shortcut',
+  id: STORY_ID,
+  title: 'Repeat an order',
+  toolName: 'Shortcut',
+}
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -105,7 +112,7 @@ describe('IdeaPanel', () => {
         idea={PULL_REQUEST_LINK}
         storyTools={[]}
         source={{
-          kind: 'pull-request',
+          kind: VIDEO_START_KINDS.PULL_REQUEST,
           repo: PULL_REQUEST_REPO,
           number: PULL_REQUEST_NUMBER,
           title: 'Add recurring orders',

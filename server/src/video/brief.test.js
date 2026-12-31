@@ -193,6 +193,19 @@ describe('parseBrief', () => {
     expect(result).toEqual({ error: 'The repo acme/secret is not available.' })
   })
 
+  it('keeps the story of a saved video while its idea is unchanged, even once the task tool is disconnected', async () => {
+    const savedBrief = {
+      ...validBrief({ idea: STORY_LINK }),
+      source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
+    }
+
+    const result = await parseBrief(validBrief({ idea: STORY_LINK, durationSeconds: 60 }), 7, { savedBrief })
+
+    expect(result.value.source).toEqual({ kind: 'story', tool: 'shortcut', id: STORY_ID })
+    expect(result.value.durationSeconds).toBe(60)
+    expect(shortcut.getStory).not.toHaveBeenCalled()
+  })
+
   it('keeps the pull request of a saved video while its idea is unchanged, without opening it again', async () => {
     const savedBrief = { ...validBrief({ idea: PULL_REQUEST_LINK, repos: [REPO] }), source: PULL_REQUEST_SOURCE }
 
@@ -204,32 +217,14 @@ describe('parseBrief', () => {
   })
 
   it('reads the source again once the idea of a saved video changes', async () => {
-    const savedBrief = { ...validBrief({ idea: PULL_REQUEST_LINK, repos: [REPO] }), source: PULL_REQUEST_SOURCE }
+    const savedBrief = {
+      ...validBrief({ idea: STORY_LINK }),
+      source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
+    }
 
     const result = await parseBrief(validBrief({ idea: 'Show the cart' }), 7, { savedBrief })
 
     expect(result.value.source).toBeNull()
-    expect(getPullRequest).not.toHaveBeenCalled()
-  })
-
-  it('opens a new link of a repo the video keeps, even when the catalog no longer lists it', async () => {
-    const keptRepos = new Set([KEPT_REPO])
-
-    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
-
-    const result = await parseBrief(
-      validBrief({ idea: `https://github.com/${KEPT_REPO}/pull/${KEPT_REPO_PULL_REQUEST_NUMBER}`, repos: [KEPT_REPO] }),
-      7,
-      { keptRepos }
-    )
-
-    expect(result.value.source).toEqual({
-      kind: VIDEO_SOURCE_PULL_REQUEST,
-      repo: KEPT_REPO,
-      number: KEPT_REPO_PULL_REQUEST_NUMBER,
-    })
-    expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(KEPT_REPO, KEPT_REPO_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {

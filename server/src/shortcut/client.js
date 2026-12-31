@@ -54,6 +54,7 @@ async function request(method, path, body, { signal } = {}) {
   if (!res.ok) {
     const text = await res.text()
     const message = `Shortcut API ${method} ${path} failed (${res.status}): ${text.slice(0, MAX_ERROR_CHARS)}`
+
     throw Object.assign(new Error(message), { status: res.status })
   }
 

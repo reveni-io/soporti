@@ -792,6 +792,7 @@ describe('startStoryboardDraft', () => {
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
       expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: expect.any(AbortSignal) })
       expect(pool.acquireWorktree).not.toHaveBeenCalled()
+      expect(runStreamed).toHaveBeenCalledTimes(1)
 
       const prompt = runStreamed.mock.calls[0][1]
 
@@ -848,6 +849,7 @@ describe('startStoryboardDraft', () => {
       startStoryboardDraft(VIDEO_ID, 7)
       await settle()
 
+      expect(runStreamed).toHaveBeenCalledTimes(1)
       expect(runStreamed.mock.calls[0][1]).toContain('Its title, description and tasks could not be read')
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
