@@ -131,6 +131,7 @@ async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal 
     return output ? parseSuggestion(output, repos) : null
   } catch (err) {
     if (!signal.aborted) console.error('[videos] Failed to deduce a video brief:', err)
+
     return null
   }
 }
@@ -144,6 +145,7 @@ async function resolveSource(link, repos) {
     return await resolvePullRequest(link, names)
   } catch (err) {
     console.error('[videos] Failed to open the link of an idea:', err.message)
+
     return { error: SOURCE_LOOKUP_ERROR }
   }
 }

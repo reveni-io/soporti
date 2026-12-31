@@ -22,6 +22,7 @@ function respond(body, status = 200) {
 function serve({ suggestion = null, source = null, sourceError = null, suggestionStatus = 200 } = {}) {
   return vi.fn(async url => {
     if (url === '/api/videos/brief-suggestion') return respond({ suggestion, source, sourceError }, suggestionStatus)
+
     return respond({ video: VIDEO }, 201)
   })
 }

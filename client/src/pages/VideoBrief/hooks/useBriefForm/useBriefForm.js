@@ -203,6 +203,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   async function submit(attachments) {
     setIsAttempted(true)
+
     const { brief, settledSource } = await settleFields()
 
     if (!isMountedRef.current) return
