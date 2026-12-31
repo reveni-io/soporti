@@ -269,6 +269,7 @@ describe('suggestBrief', () => {
         '[videos] Failed to open the link of an idea:',
         'API rate limit exceeded'
       )
+
       consoleError.mockRestore()
     })
 
@@ -303,6 +304,7 @@ describe('suggestBrief', () => {
       expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
       expect(consoleError).not.toHaveBeenCalled()
+
       timeout.mockRestore()
       consoleError.mockRestore()
     })
@@ -364,6 +366,7 @@ describe('suggestBrief', () => {
     expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', failure)
+
     consoleError.mockRestore()
   })
 

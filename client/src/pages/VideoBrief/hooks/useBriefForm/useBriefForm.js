@@ -23,6 +23,7 @@ function hasNoRoomForSourceRepo(fields, card) {
 
 function validateBrief(fields, source) {
   const errors = {}
+
   if (source.error) errors.idea = source.error
   if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
   if (fields.repos.length === 0 && !source.pullRequest) errors.repos = 'Pick at least one repo.'
@@ -37,6 +38,10 @@ function linksOf(idea) {
 
 function toSource(answer) {
   return { pullRequest: answer.source, error: answer.sourceError }
+}
+
+function answerOfSource(source) {
+  return { suggestion: null, source: source.pullRequest, sourceError: source.error }
 }
 
 function tickSourceRepo(fields, card, unticked) {
@@ -118,6 +123,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
   const linksRef = useRef(null)
+  const sourceRef = useRef(NO_SOURCE)
   const { saving, error, save } = useSaveField(onLogout)
   const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
@@ -131,18 +137,18 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     }
   }, [])
 
+  function updateSource(next) {
+    sourceRef.current = next
+    setSource(next)
+  }
+
   function applyAnswer(answer) {
     const touched = touchedRef.current
+    const current = answer ?? answerOfSource(sourceRef.current)
+    const next = current.suggestion
 
-    if (!answer) {
-      setFields(previous => fillIn(previous, touched, NOTHING_DEDUCED))
-      return
-    }
-
-    const next = answer.suggestion
-
-    setSource(toSource(answer))
-    setFields(previous => applyAnswerToFields(previous, answer, { touched, unticked: untickedRef.current }))
+    updateSource(toSource(current))
+    setFields(previous => applyAnswerToFields(previous, current, { touched, unticked: untickedRef.current }))
 
     if (!next) return
 
@@ -161,7 +167,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     if (links === linksRef.current) return
 
     linksRef.current = links
-    setSource(NO_SOURCE)
+    updateSource(NO_SOURCE)
   }
 
   function setIdea(idea) {
@@ -198,11 +204,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setIsSettling(false)
 
-    if (!settled) return { brief: fillIn(fields, touchedRef.current, NOTHING_DEDUCED), settledSource: source }
+    const current = settled ?? answerOfSource(sourceRef.current)
+    const brief = applyAnswerToFields(fields, current, { touched: touchedRef.current, unticked: untickedRef.current })
 
-    const brief = applyAnswerToFields(fields, settled, { touched: touchedRef.current, unticked: untickedRef.current })
-
-    return { brief, settledSource: toSource(settled) }
+    return { brief, settledSource: toSource(current) }
   }
 
   async function submit(attachments) {

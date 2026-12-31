@@ -353,8 +353,8 @@ describe('useBriefForm', () => {
     global.fetch = serve({ source: PULL_REQUEST })
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
     act(() => result.current.setIdea('Recurring orders'))
 
     expect(result.current.source).toEqual({ pullRequest: null, error: null })
@@ -364,9 +364,9 @@ describe('useBriefForm', () => {
     global.fetch = serve({ source: PULL_REQUEST })
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
-    act(() => result.current.setIdea('https://example.com/acme/shop/pull/482 on the account page'))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
+    act(() => result.current.setIdea(`${LINK} on the account page`))
 
     expect(result.current.source.pullRequest).toEqual(PULL_REQUEST)
 
@@ -382,7 +382,7 @@ describe('useBriefForm', () => {
   it('forgets the card when any link of the idea changes, not only the first one', async () => {
     global.fetch = serve({ source: PULL_REQUEST })
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
-    const idea = 'https://example.com/docs and https://example.com/acme/shop/pull/482'
+    const idea = `https://example.com/docs and ${LINK}`
 
     act(() => result.current.pasteIdea(idea))
     await act(async () => result.current.setIdea(idea))
@@ -396,8 +396,8 @@ describe('useBriefForm', () => {
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.toggleRepo('acme/api'))
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
 
     expect(result.current.fields.repos).toEqual(['acme/shop', 'acme/api'])
   })
@@ -408,8 +408,8 @@ describe('useBriefForm', () => {
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
     for (const repo of HAND_PICKED_REPOS) act(() => result.current.toggleRepo(repo))
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
     await act(() => result.current.submit([]))
 
     expect(result.current.fields.repos).toEqual(HAND_PICKED_REPOS)
@@ -431,6 +431,30 @@ describe('useBriefForm', () => {
     expect(result.current.errors.idea).toBe(UNAVAILABLE)
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion'])
     expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('keeps the repo of the card on screen ticked when the request for the same link fails', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        respond({ suggestion: { fields: { format: '9:16' }, candidates: [] }, source: PULL_REQUEST })
+      )
+      .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
+      .mockResolvedValueOnce(respond({ video: VIDEO }, 201))
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
+    act(() => result.current.pasteIdea(`${LINK} as a clip`))
+    await act(async () => result.current.setIdea(`${LINK} as a clip`))
+
+    expect(result.current.source.pullRequest).toEqual(PULL_REQUEST)
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
+
+    await act(() => result.current.submit([]))
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(createdBrief()).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
   })
 
   it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
