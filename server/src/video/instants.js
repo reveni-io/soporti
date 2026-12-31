@@ -1,4 +1,5 @@
 import { listInstantVersions } from '../db/video-versions.js'
+import { withSceneIds } from './scenes.js'
 import { MS_PER_SECOND } from '../constants.js'
 
 const MAX_INSTANTS = 5
@@ -70,7 +71,7 @@ export async function resolveInstants(video, instants) {
     value: instants.map(instant => {
       const { storyboard } = byNumber.get(instant.version)
 
-      return { ...instant, scene: findScene(storyboard, instant.second) }
+      return { ...instant, scene: findScene(withSceneIds(storyboard), instant.second) }
     }),
   }
 }

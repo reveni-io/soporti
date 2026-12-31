@@ -23,6 +23,7 @@ describe('bundleVersionHtml', () => {
     const assets = [{ name: 'logo.png' }]
     const kit = { scripts: [], runtime: '' }
     const voiceover = [{ sceneId: 'hook', pcm: Buffer.from([1, 2]) }]
+
     readProjectFiles.mockResolvedValue(files)
     loadVideoAssets.mockResolvedValue(assets)
     loadVersionVoiceover.mockResolvedValue(voiceover)

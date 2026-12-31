@@ -1033,6 +1033,7 @@ describe('videos routes', () => {
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: 'Only a video in production has instants to comment on.' })
       expect(versions.listInstantVersions).not.toHaveBeenCalled()
+      expect(versions.createChangeRequest).not.toHaveBeenCalled()
       expect(claimStoryboardDraft).not.toHaveBeenCalled()
     })
 

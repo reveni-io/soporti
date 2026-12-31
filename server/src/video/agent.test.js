@@ -183,6 +183,7 @@ describe('composeVideo', () => {
       { version: 1, second: 9, scene: null },
     ]
     const { signal } = new AbortController()
+
     listMessageInstants.mockResolvedValue(instants)
     drawInstantFrames.mockResolvedValue([
       { ...instants[0], image: 'data:image/png;base64,FRAME' },

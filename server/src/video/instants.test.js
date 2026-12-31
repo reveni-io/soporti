@@ -5,15 +5,6 @@ vi.mock('../db/video-versions.js', () => ({ listInstantVersions: vi.fn() }))
 const { listInstantVersions } = await import('../db/video-versions.js')
 const { parseInstants, resolveInstants } = await import('./instants.js')
 
-const STORYBOARD = {
-  scenes: [
-    { id: 'hook', start: 0, end: 4, title: 'Hook' },
-    { id: 'export', start: 4, end: 10, title: 'Export' },
-  ],
-}
-const VIDEO = { id: 'video-1', storyboard: { scenes: [{ id: 'redrafted', start: 0, end: 30, title: 'Redrafted' }] } }
-const READY = { id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard: STORYBOARD }
-
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -75,14 +66,24 @@ describe('parseInstants', () => {
 
 describe('resolveInstants', () => {
   it('looks nothing up when the message has no instants', async () => {
-    expect(await resolveInstants(VIDEO, [])).toEqual({ value: [] })
+    expect(await resolveInstants({ id: 'video-1' }, [])).toEqual({ value: [] })
     expect(listInstantVersions).not.toHaveBeenCalled()
   })
 
   it('gives each instant the scene of the storyboard it was made with, the last one past its end', async () => {
-    listInstantVersions.mockResolvedValue([READY])
+    const storyboard = {
+      scenes: [
+        { id: 'hook', start: 0, end: 4, title: 'Hook' },
+        { id: 'export', start: 4, end: 10, title: 'Export' },
+      ],
+    }
+    const video = {
+      id: 'video-1',
+      storyboard: { scenes: [{ id: 'redrafted', start: 0, end: 30, title: 'Redrafted' }] },
+    }
+    listInstantVersions.mockResolvedValue([{ id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard }])
 
-    const result = await resolveInstants(VIDEO, [
+    const result = await resolveInstants(video, [
       { version: 1, second: 1.5 },
       { version: 1, second: 4 },
       { version: 1, second: 10.2 },
@@ -99,30 +100,50 @@ describe('resolveInstants', () => {
     })
   })
 
-  it('leaves the scene out for a version made before versions kept their storyboard', async () => {
-    listInstantVersions.mockResolvedValue([{ ...READY, storyboard: null }])
+  it('gives a scene stored without an id the id the storyboard shows for it', async () => {
+    const storyboard = {
+      scenes: [
+        { start: 0, end: 4, title: 'Hook' },
+        { start: 4, end: 10, title: 'Export' },
+      ],
+    }
+    listInstantVersions.mockResolvedValue([{ id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard }])
 
-    expect(await resolveInstants(VIDEO, [{ version: 1, second: 1.5 }])).toEqual({
+    expect(await resolveInstants({ id: 'video-1' }, [{ version: 1, second: 5 }])).toEqual({
+      value: [{ version: 1, second: 5, scene: { id: 'scene-2', title: 'Export' } }],
+    })
+  })
+
+  it('leaves the scene out for a version made before versions kept their storyboard', async () => {
+    listInstantVersions.mockResolvedValue([
+      { id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard: null },
+    ])
+
+    expect(await resolveInstants({ id: 'video-1' }, [{ version: 1, second: 1.5 }])).toEqual({
       value: [{ version: 1, second: 1.5, scene: null }],
     })
   })
 
   it.each([
     ['a video without versions', [], 'This video has no version to comment on yet.'],
-    ['a version that does not exist', [READY], 'Version 3 of this video does not exist.'],
+    [
+      'a version that does not exist',
+      [{ id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard: null }],
+      'Version 3 of this video does not exist.',
+    ],
     [
       'a version that is not ready',
-      [{ ...READY, version: 3, previewReady: false }],
+      [{ id: 41, version: 3, previewReady: false, durationMs: null, storyboard: null }],
       'Version 3 is not ready yet. Comment on it once it is.',
     ],
     [
       'a second past the end',
-      [{ ...READY, version: 3, durationMs: 7000 }],
+      [{ id: 41, version: 3, previewReady: true, durationMs: 7000, storyboard: null }],
       'Version 3 lasts 7 s: 8 s is past its end.',
     ],
   ])('refuses an instant of %s', async (_label, versions, error) => {
     listInstantVersions.mockResolvedValue(versions)
 
-    expect(await resolveInstants(VIDEO, [{ version: 3, second: 8 }])).toEqual({ error })
+    expect(await resolveInstants({ id: 'video-1' }, [{ version: 3, second: 8 }])).toEqual({ error })
   })
 })
