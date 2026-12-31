@@ -64,7 +64,8 @@ const db = await import('./video-versions.js')
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const dialect = new PgDialect()
 const BRIEF = { idea: 'Refunds in one click', pace: 'fast' }
-const JOB = { id: 41, videoId: VIDEO_ID, version: 2, video: { brief: BRIEF } }
+const STORYBOARD = { title: 'Refunds', scenes: [{ id: 'hook', start: 0, end: 7, title: 'Hook' }] }
+const JOB = { id: 41, videoId: VIDEO_ID, version: 2, video: { brief: BRIEF, storyboard: STORYBOARD } }
 
 function writes(op, target) {
   return calls.filter(call => call.op === op && call.target === target)
@@ -198,7 +199,7 @@ describe('createChangeRequest', () => {
     })
   })
 
-  it('keeps a message that only carries files for the next version, with a request that starts it', async () => {
+  it('keeps a message with no words for the next version, with a request that starts it', async () => {
     const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
     queue = [
       [{ id: VIDEO_ID, stage: 'production', pendingRequest: null }],
@@ -208,7 +209,7 @@ describe('createChangeRequest', () => {
     expect(await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments })).toEqual({ status: 'pending' })
     expect(writes('update', 'videos')).toHaveLength(2)
     expect(writes('update', 'videos')[0].steps.set).toEqual({
-      pendingRequest: 'Use the files attached to this change where they fit.',
+      pendingRequest: 'Use the instants and files of this change, below.',
     })
     expect(writes('insert', 'video_messages')).toHaveLength(1)
     expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
@@ -353,7 +354,7 @@ describe('createChangeRequest', () => {
     expect(writes('insert', 'video_versions')[0].steps.values.basedOn).toBeNull()
   })
 
-  it('queues a version for a message that only carries files, asking to use them', async () => {
+  it('queues a version for a message with no words, asking to use its instants and files', async () => {
     const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
     queue = [
       [{ id: VIDEO_ID, stage: 'production' }],
@@ -366,7 +367,7 @@ describe('createChangeRequest', () => {
     expect(writes('insert', 'video_versions')).toHaveLength(1)
     expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({
       version: 2,
-      request: 'Use the files attached to this change where they fit.',
+      request: 'Use the instants and files of this change, below.',
       basedOn: 1,
     })
     expect(writes('insert', 'video_messages')).toHaveLength(1)
@@ -636,7 +637,7 @@ describe('progress and outcomes', () => {
     expect(writes('update', 'video_versions')[0].steps.set).toEqual({ progress: 10 })
   })
 
-  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary, brief and message', async () => {
+  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary, brief, storyboard and message', async () => {
     const thumbnail = Buffer.from('jpg')
 
     queue = [[{ id: 41 }], [], [], []]
@@ -658,6 +659,7 @@ describe('progress and outcomes', () => {
       previewReady: true,
       summary: 'A tour.',
       brief: BRIEF,
+      storyboard: STORYBOARD,
       durationMs: 7000,
       thumbnail,
       phase: null,
@@ -872,6 +874,17 @@ describe('reads', () => {
     queue = [[{ position: 0 }]]
 
     expect(await db.getQueuePosition(41)).toBe(1)
+  })
+
+  it('lists the versions an instant can point to, telling whether the storyboard is still theirs', async () => {
+    const rows = [{ id: 41, version: 1, previewReady: true, durationMs: 7000, isStoryboardCurrent: true }]
+    queue = [rows]
+
+    expect(await db.listInstantVersions(VIDEO_ID)).toEqual(rows)
+
+    const { sql } = dialect.sqlToQuery(calls[0].fields.isStoryboardCurrent)
+    expect(sql).toBe('coalesce("video_versions"."storyboard" = "videos"."storyboard", false)')
+    expect(dialect.sqlToQuery(calls[0].steps.where).params).toEqual([VIDEO_ID])
   })
 
   it('reads the summary of a version and the brief it was composed with', async () => {

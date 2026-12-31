@@ -31,7 +31,7 @@ import { withSceneIds } from '../video/scenes.js'
 
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const REQUEST_SEPARATOR = '\n\n'
-const ATTACHMENTS_ONLY_REQUEST = 'Use the files attached to this change where they fit.'
+const UNWRITTEN_REQUEST = 'Use the instants and files of this change, below.'
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
 const VIDEO_IN_PRODUCTION = sql`exists (select 1 from ${videos} where ${videos.id} = ${videoVersions.videoId} and ${videos.stage} = ${VIDEO_STAGE_PRODUCTION} for share)`
 
@@ -172,7 +172,7 @@ export async function createChangeRequest(videoId, userId, message) {
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_CONFLICT }
 
-    const request = message.content || ATTACHMENTS_ONLY_REQUEST
+    const request = message.content || UNWRITTEN_REQUEST
 
     if (joinRequests(video.pendingRequest, request).length > VIDEO_MESSAGE_MAX_LENGTH) {
       return { status: VIDEO_RESULT_TOO_LONG }
@@ -450,6 +450,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
         previewReady: true,
         summary,
         brief: job.video.brief,
+        storyboard: job.video.storyboard,
         durationMs,
         thumbnail,
         finishedAt: new Date(),
@@ -676,6 +677,20 @@ export async function listVideoRequests(videoId) {
   `)
 
   return rows.map(row => row.request)
+}
+
+export async function listInstantVersions(videoId) {
+  return getDb()
+    .select({
+      id: videoVersions.id,
+      version: videoVersions.version,
+      previewReady: videoVersions.previewReady,
+      durationMs: videoVersions.durationMs,
+      isStoryboardCurrent: sql`coalesce(${videoVersions.storyboard} = ${videos.storyboard}, false)`.mapWith(Boolean),
+    })
+    .from(videoVersions)
+    .innerJoin(videos, eq(videos.id, videoVersions.videoId))
+    .where(eq(videoVersions.videoId, videoId))
 }
 
 export async function getBaseVersion(videoId, version) {

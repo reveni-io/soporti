@@ -33,7 +33,8 @@ vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
 vi.mock('../db/video-versions.js', () => ({ getBaseVersion: vi.fn(), listReadSources: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
-vi.mock('../db/videos.js', () => ({ listMessageAttachments: vi.fn() }))
+vi.mock('../db/videos.js', () => ({ listMessageAttachments: vi.fn(), listMessageInstants: vi.fn() }))
+vi.mock('./instant-frames.js', () => ({ drawInstantFrames: vi.fn() }))
 vi.mock('./brief.js', async importOriginal => {
   const { attachmentImageIds } = await importOriginal()
 
@@ -56,7 +57,8 @@ const { listProjectFiles } = await import('../db/video-files.js')
 const { getBaseVersion, listReadSources } = await import('../db/video-versions.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
-const { listMessageAttachments } = await import('../db/videos.js')
+const { listMessageAttachments, listMessageInstants } = await import('../db/videos.js')
+const { drawInstantFrames } = await import('./instant-frames.js')
 const { loadAttachmentImages } = await import('./brief.js')
 const { seedUiPieces } = await import('./seed-ui-pieces.js')
 const { buildVideoTools, runVideoCheck } = await import('./tools.js')
@@ -128,6 +130,8 @@ beforeEach(() => {
   })
   loadAttachmentImages.mockResolvedValue([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
   listMessageAttachments.mockResolvedValue([])
+  listMessageInstants.mockResolvedValue([])
+  drawInstantFrames.mockResolvedValue([])
   listProjectFiles.mockResolvedValue([])
   getBaseVersion.mockResolvedValue(null)
   listReadSources.mockResolvedValue([])
@@ -171,6 +175,35 @@ describe('composeVideo', () => {
 
     const [ctx] = buildVideoTools.mock.calls[0]
     expect([...ctx.attachmentImageIds]).toEqual([IMAGE_ID, LOGO_ID, OLD_LOGO_ID])
+  })
+
+  it('gives the frame of each commented instant after the images, labelled with its instant', async () => {
+    const instants = [
+      { version: 1, second: 4.5, scene: { id: 'hook', title: 'Hook' } },
+      { version: 1, second: 9, scene: null },
+    ]
+    const { signal } = new AbortController()
+    listMessageInstants.mockResolvedValue(instants)
+    drawInstantFrames.mockResolvedValue([
+      { ...instants[0], image: 'data:image/png;base64,FRAME' },
+      { ...instants[1], image: null },
+    ])
+
+    await composeVideo(job({ version: 2, basedOn: 1, request: 'Make this title bigger.' }), { signal, reporter })
+
+    expect(listMessageInstants).toHaveBeenCalledTimes(1)
+    expect(listMessageInstants).toHaveBeenCalledWith(VIDEO_ID, 2)
+    expect(drawInstantFrames).toHaveBeenCalledTimes(1)
+    expect(drawInstantFrames).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), instants, { signal })
+    const [, input] = runStreamed.mock.calls[0]
+    expect(input[0].content[0].text).toContain(
+      '- Instant 1: 4.5 s of version 1, in the scene "Hook" (`hook`). Its frame is the image labelled "Instant 1".\n- Instant 2: 9 s of version 1. Its frame could not be drawn.'
+    )
+    expect(input[0].content.slice(1)).toEqual([
+      { type: 'input_image', image: 'data:image/png;base64,AAAA' },
+      { type: 'input_text', text: 'Instant 1: 4.5 s of version 1' },
+      { type: 'input_image', image: 'data:image/png;base64,FRAME' },
+    ])
   })
 
   it('refuses to run when video generation is not configured', async () => {

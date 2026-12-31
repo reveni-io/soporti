@@ -226,10 +226,20 @@ Revise the current storyboard for these changes and keep everything they do not 
   return [intro, changes.includes('repos') && renderOrphanScenes(video)].filter(Boolean).join('\n\n')
 }
 
-function describeMessage({ content, attachments = [] }) {
-  if (attachments.length === 0) return content
+function describeMessageInstant({ version, second, scene }) {
+  const where = scene ? `, scene "${scene.title}"` : ''
 
-  return [content, `(attached: ${describeAttachmentNames(attachments)})`].filter(Boolean).join(' ')
+  return `${second} s of version ${version}${where}`
+}
+
+function describeMessage({ content, attachments = [], instants = [] }) {
+  return [
+    content,
+    instants.length > 0 && `(at ${instants.map(describeMessageInstant).join('; ')})`,
+    attachments.length > 0 && `(attached: ${describeAttachmentNames(attachments)})`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function renderConversation(messages) {

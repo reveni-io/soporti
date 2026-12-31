@@ -29,6 +29,7 @@ import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
 import { briefImageIds, briefTitle, parseAttachments, parseBrief } from '../video/brief.js'
 import { listBriefChanges, listStoryboardBriefChanges, redraftsStoryboard } from '../video/brief-changes.js'
+import { parseInstants, resolveInstants } from '../video/instants.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
@@ -159,16 +160,20 @@ function isBlankText(text) {
 }
 
 async function parseMessage(body, userId) {
+  const instants = parseInstants(body?.instants)
+  if (instants.error) return instants
+
   const attachments = await parseAttachments(body?.attachments, { userId })
   if (attachments.error) return attachments
-  if (attachments.value.length > 0 && isBlankText(body?.text)) {
-    return { value: { content: '', attachments: attachments.value } }
-  }
+
+  const extras = { attachments: attachments.value, instants: instants.value }
+  const hasExtras = extras.attachments.length > 0 || extras.instants.length > 0
+  if (hasExtras && isBlankText(body?.text)) return { value: { content: '', ...extras } }
 
   const text = parseText(body?.text, 'message')
   if (text.error) return text
 
-  return { value: { content: text.value, attachments: attachments.value } }
+  return { value: { content: text.value, ...extras } }
 }
 
 async function redraftStoryboard(req, res, { video, action, message = null }) {
@@ -370,9 +375,14 @@ router.post('/:id/messages', async (req, res) => {
 
     const video = await getVideo(req.params.id, req.user.id)
     if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
-    if (video.stage === VIDEO_STAGE_PRODUCTION) return await requestChange(req, res, message.value)
 
-    await redraftStoryboard(req, res, { video, action: 'messages', message: message.value })
+    const instants = await resolveInstants(video, message.value.instants)
+    if (instants.error) return res.status(400).json({ error: instants.error })
+
+    const resolved = { ...message.value, instants: instants.value }
+    if (video.stage === VIDEO_STAGE_PRODUCTION) return await requestChange(req, res, resolved)
+
+    await redraftStoryboard(req, res, { video, action: 'messages', message: resolved })
   } catch (err) {
     console.error('Failed to send a video message:', err)
     res.status(500).json({ error: 'Failed to send the message.' })

@@ -153,6 +153,9 @@ When the video is done, write a short message for the user in the language of th
 ${KIT_REFERENCE_SECTION}`
 
 const SMOOTH_FPS_MAX_SECONDS = 30
+const INSTANTS_INTRO =
+  'The user paused the video at these instants to point at what this change is about. Each frame comes after this prompt, labelled with its instant.'
+const INSTANTS_OUTRO = 'Change what the comments point at, and keep everything they do not mention exactly as it is.'
 const EXAMPLE_CAPTION_WORDS = 6
 
 function formatSeconds(value) {
@@ -300,6 +303,42 @@ function renderRequest(request) {
   return `## Change request\n\n${request}`
 }
 
+export function buildInstantLabel(instant, index) {
+  return `Instant ${index + 1}: ${instant.second} s of version ${instant.version}`
+}
+
+function describeInstant(instant, index) {
+  const scene = instant.scene ? `, in the scene "${instant.scene.title}" (\`${instant.scene.id}\`)` : ''
+  const frame = instant.image
+    ? `Its frame is the image labelled "Instant ${index + 1}".`
+    : 'Its frame could not be drawn.'
+
+  return `- ${buildInstantLabel(instant, index)}${scene}. ${frame}`
+}
+
+function describeOtherVersions(instants, basedOn) {
+  const others = [...new Set(instants.map(instant => instant.version))].filter(version => version !== basedOn)
+  if (others.length === 0) return null
+
+  const start =
+    basedOn === null ? 'this one, which starts from scratch' : `version ${basedOn}, which this one starts from`
+
+  return `The instants of version ${others.join(', ')} were taken on another version than ${start}: find the same moments in what you make.`
+}
+
+function renderInstants(instants, basedOn) {
+  if (instants.length === 0) return null
+
+  return [
+    `## Instants the user commented on\n\n${INSTANTS_INTRO}`,
+    instants.map(describeInstant).join('\n'),
+    describeOtherVersions(instants, basedOn),
+    INSTANTS_OUTRO,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 function describeCompositionTask({ version, hasFiles, uiPieces }) {
   if (version.resume && hasFiles) {
     return 'This version was interrupted before it was finished. The project already holds the files written so far: list and read them, then continue from them instead of starting over.'
@@ -324,6 +363,7 @@ export function buildCompositionPrompt({
   previousSummary,
   baseBrief = null,
   attachments,
+  frames = [],
   availableImageIds,
   hasFiles,
   sources,
@@ -341,6 +381,7 @@ export function buildCompositionPrompt({
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderBriefChangesSince({ basedOn: version.basedOn, baseBrief, brief: video.brief }),
     renderRequest(version.request),
+    renderInstants(frames, version.basedOn),
     renderMessageAttachments(attachments, availableImageIds),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles, uiPieces })}`,
   ]
