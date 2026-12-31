@@ -211,7 +211,7 @@ export function briefImageIds(brief) {
 }
 
 export async function loadAttachmentImages(attachments, userId) {
-  const ids = attachmentImageIds(attachments)
+  const ids = [...new Set(attachmentImageIds(attachments))]
   const stored = await getAttachmentImages(ids, userId)
 
   return ids.filter(id => stored.has(id)).map(id => ({ id, image: stored.get(id) }))
