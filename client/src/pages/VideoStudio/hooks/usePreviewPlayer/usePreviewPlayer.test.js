@@ -4,6 +4,7 @@ import { usePreviewPlayer } from './usePreviewPlayer.js'
 
 function postFrom(source, data) {
   const event = new Event('message')
+
   Object.defineProperties(event, { source: { value: source }, data: { value: data } })
   act(() => window.dispatchEvent(event))
 }

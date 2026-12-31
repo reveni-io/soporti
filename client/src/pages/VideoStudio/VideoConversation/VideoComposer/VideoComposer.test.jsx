@@ -76,6 +76,7 @@ describe('VideoComposer', () => {
     const onRemoveInstant = vi.fn()
     const onSend = vi.fn().mockResolvedValue(true)
     const user = userEvent.setup()
+
     render(
       <VideoComposer
         placeholder="Ask for changes"

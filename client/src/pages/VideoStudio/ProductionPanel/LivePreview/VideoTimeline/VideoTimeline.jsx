@@ -1,11 +1,10 @@
 import { formatTimecode } from '../../../format-timecode.js'
-import { findScene, isSameInstant } from '../../../instants.js'
+import { findScene } from '../../../instants.js'
 import './VideoTimeline.css'
 
 export default function VideoTimeline({ duration, time, scenes, draftInstants, sentInstants, onSeek }) {
-  const sent = sentInstants.filter(instant => !draftInstants.some(draft => isSameInstant(draft, instant)))
   const current = findScene(scenes, time)
-  const hasPins = sent.length + draftInstants.length > 0
+  const hasPins = sentInstants.length + draftInstants.length > 0
 
   if (!hasPins && scenes.length === 0) return null
 
@@ -13,7 +12,7 @@ export default function VideoTimeline({ duration, time, scenes, draftInstants, s
     <div className="video-timeline">
       {hasPins && (
         <div className="video-timeline__pins" role="group" aria-label="Comments on the video">
-          <Lane instants={sent} isDraft={false} duration={duration} onSeek={onSeek} />
+          <Lane instants={sentInstants} isDraft={false} duration={duration} onSeek={onSeek} />
           <Lane instants={draftInstants} isDraft={true} duration={duration} onSeek={onSeek} />
         </div>
       )}

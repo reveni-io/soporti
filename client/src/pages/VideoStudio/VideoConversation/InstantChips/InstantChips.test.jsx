@@ -22,6 +22,7 @@ describe('InstantChips', () => {
   it('removes an instant when it can', async () => {
     const onRemove = vi.fn()
     const user = userEvent.setup()
+
     render(<InstantChips instants={INSTANTS} label="Instants in this message" onRemove={onRemove} />)
 
     await user.click(screen.getByRole('button', { name: 'Remove the instant at 0:22 of version 2' }))

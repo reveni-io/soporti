@@ -9,26 +9,23 @@ const SCENES = [
 ]
 
 describe('VideoTimeline', () => {
-  it('marks the instants of this message and, in another tone, the ones already sent, and seeks to one', async () => {
+  it('marks the instants of this message and the ones already sent, and seeks to one', async () => {
     const onSeek = vi.fn()
     const user = userEvent.setup()
+
     render(
       <VideoTimeline
         duration={30}
         time={0}
         scenes={[]}
         draftInstants={[{ version: 1, second: 22, scene: null }]}
-        sentInstants={[
-          { version: 1, second: 14, scene: null },
-          { version: 1, second: 22, scene: null },
-        ]}
+        sentInstants={[{ version: 1, second: 14, scene: null }]}
         onSeek={onSeek}
       />
     )
 
     const sent = screen.getByRole('button', { name: 'Sent comment at 0:14' })
     expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Sent comment at 0:22' })).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument()
 
     await user.click(sent)
@@ -37,9 +34,10 @@ describe('VideoTimeline', () => {
     expect(onSeek).toHaveBeenCalledWith(14)
   })
 
-  it('draws the scenes by their length, presses the one playing and seeks to the start of one', async () => {
+  it('shows the scenes, presses the one playing and seeks to the start of one', async () => {
     const onSeek = vi.fn()
     const user = userEvent.setup()
+
     render(
       <VideoTimeline duration={30} time={7} scenes={SCENES} draftInstants={[]} sentInstants={[]} onSeek={onSeek} />
     )

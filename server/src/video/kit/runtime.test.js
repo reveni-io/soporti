@@ -819,6 +819,12 @@ describe('runtime.js in preview mode', () => {
 
     dom.fire('message', { source: host, data: { source: 'soporti-preview', type: 'pause' } })
     expect(root.className).toBe('kit-player')
+    expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
+      [0, false],
+      [4.5, false],
+      [4.5, true],
+      [4.5, false],
+    ])
     expect(host.postMessage).toHaveBeenLastCalledWith(
       { source: 'soporti-preview', type: 'state', time: 4.5, playing: false, duration: 7 },
       '*'

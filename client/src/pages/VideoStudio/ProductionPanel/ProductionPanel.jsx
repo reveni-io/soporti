@@ -7,7 +7,6 @@ import Icon from '../../../common/Icon/Icon.jsx'
 import { useVideoDownload } from '../hooks/useVideoDownload/useVideoDownload.js'
 import { getVersionSubtitles } from '../../../services/services.js'
 import { VERSION_STATUSES, estimateQueueMinutes, subtitlesFileName } from '../version-state.js'
-import { listSentInstants } from '../instants.js'
 import './ProductionPanel.css'
 
 const ICON_SIZE = 16
@@ -115,7 +114,7 @@ function VideoView({ video, version, token, onLogout, comments }) {
         format={video.brief.format}
         durationMs={version.durationMs}
         scenes={version.scenes}
-        sentInstants={listSentInstants(video.messages, version.version)}
+        messages={video.messages}
         comments={comments}
         onLogout={onLogout}
       />

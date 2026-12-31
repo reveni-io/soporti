@@ -1,5 +1,6 @@
 import { useVideoPreview } from '../../hooks/useVideoPreview/useVideoPreview.js'
 import { usePreviewPlayer } from '../../hooks/usePreviewPlayer/usePreviewPlayer.js'
+import { useTimelineInstants } from '../../hooks/useTimelineInstants/useTimelineInstants.js'
 import ScreenFrame from '../ScreenFrame/ScreenFrame.jsx'
 import VideoTimeline from './VideoTimeline/VideoTimeline.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
@@ -21,12 +22,13 @@ export default function LivePreview({
   format,
   durationMs,
   scenes,
-  sentInstants,
+  messages,
   comments,
   onLogout,
 }) {
   const { html, error } = useVideoPreview({ token, videoId, version, onLogout })
   const player = usePreviewPlayer()
+  const pins = useTimelineInstants({ messages, drafts: comments.instants, version })
   const second = toInstantSecond(player.time)
 
   function handleComment() {
@@ -65,8 +67,8 @@ export default function LivePreview({
         duration={durationMs / MS_PER_SECOND}
         time={player.time}
         scenes={scenes}
-        draftInstants={comments.instants.filter(instant => instant.version === version)}
-        sentInstants={sentInstants}
+        draftInstants={pins.draft}
+        sentInstants={pins.sent}
         onSeek={player.seek}
       />
 

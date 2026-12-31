@@ -21,6 +21,7 @@ function emptyDraft() {
 
 function postFrom(source, data) {
   const event = new Event('message')
+
   Object.defineProperties(event, { source: { value: source }, data: { value: data } })
   act(() => window.dispatchEvent(event))
 }
@@ -41,7 +42,7 @@ describe('LivePreview', () => {
         format="9:16"
         durationMs={30_000}
         scenes={[]}
-        sentInstants={[]}
+        messages={[]}
         comments={emptyDraft()}
         onLogout={vi.fn()}
       />
@@ -66,7 +67,7 @@ describe('LivePreview', () => {
         format="16:9"
         durationMs={30_000}
         scenes={[]}
-        sentInstants={[]}
+        messages={[]}
         comments={emptyDraft()}
         onLogout={vi.fn()}
       />
@@ -80,6 +81,7 @@ describe('LivePreview', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ html: BUNDLE }))
     const comments = emptyDraft()
     const user = userEvent.setup()
+
     render(
       <LivePreview
         token="tok"
@@ -88,7 +90,7 @@ describe('LivePreview', () => {
         format="16:9"
         durationMs={30_000}
         scenes={SCENES}
-        sentInstants={[]}
+        messages={[]}
         comments={comments}
         onLogout={vi.fn()}
       />
@@ -117,6 +119,7 @@ describe('LivePreview', () => {
       add: vi.fn(),
     }
     const user = userEvent.setup()
+
     render(
       <LivePreview
         token="tok"
@@ -125,7 +128,7 @@ describe('LivePreview', () => {
         format="16:9"
         durationMs={30_000}
         scenes={[]}
-        sentInstants={[{ version: 2, second: 14, scene: null }]}
+        messages={[{ id: 3, role: 'user', content: '', instants: [{ version: 2, second: 14, scene: null }] }]}
         comments={comments}
         onLogout={vi.fn()}
       />

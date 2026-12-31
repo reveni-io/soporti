@@ -570,6 +570,7 @@ describe('VideoStudio in production', () => {
         },
       ],
     })
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([ready]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
@@ -583,7 +584,9 @@ describe('VideoStudio in production', () => {
 
     const frame = await screen.findByTitle('Live preview of version 1')
     vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
+
     const event = new Event('message')
+
     Object.defineProperties(event, {
       source: { value: frame.contentWindow },
       data: { value: { source: 'soporti-preview', type: 'state', time: 22.04, playing: true } },
