@@ -13,6 +13,7 @@ const PULL_REQUEST = {
 }
 const UNAVAILABLE = 'Soporti cannot open that pull request.'
 const HAND_PICKED_REPOS = ['acme/api', 'acme/ui', 'acme/docs', 'acme/admin', 'acme/mobile']
+const LINK = 'https://example.com/acme/shop/pull/482'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -288,21 +289,64 @@ describe('useBriefForm', () => {
     expect(result.current.isNoRepoMatch).toBe(false)
   })
 
-  it('shows the pull request the idea links to and creates the video from it without a repo ticked', async () => {
+  it('shows the pull request the idea links to, ticks its repo when nothing was deduced, and creates the video', async () => {
     global.fetch = serve({ source: PULL_REQUEST })
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
 
     expect(result.current.source).toEqual({ pullRequest: PULL_REQUEST, error: null })
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))
 
     expect(result.current.errors).toEqual({})
-    expect(createdBrief()).toMatchObject({ idea: 'https://example.com/acme/shop/pull/482', repos: [] })
+    expect(createdBrief()).toMatchObject({ idea: LINK, repos: ['acme/shop'] })
     expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
+  })
+
+  it('keeps what an earlier answer deduced when a later one deduces nothing', async () => {
+    global.fetch = serve({
+      suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
+      source: PULL_REQUEST,
+    })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
+
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16' })
+
+    global.fetch = serve({ source: PULL_REQUEST })
+    act(() => result.current.pasteIdea(`${LINK} as a clip`))
+    await act(async () => result.current.setIdea(`${LINK} as a clip`))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16' })
+  })
+
+  it('leaves the repo of the pull request unticked once the person unticks it', async () => {
+    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
+    act(() => result.current.toggleRepo('acme/shop'))
+    act(() => result.current.pasteIdea(`${LINK} on the account page`))
+    await act(async () => result.current.setIdea(`${LINK} on the account page`))
+
+    expect(result.current.fields.repos).toEqual([])
+
+    await act(() => result.current.submit([]))
+
+    expect(createdBrief()).toMatchObject({ idea: `${LINK} on the account page`, repos: [] })
+    expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
 
   it('forgets the pull request as soon as the idea holds no link', async () => {

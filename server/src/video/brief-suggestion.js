@@ -26,7 +26,6 @@ const MAX_DESCRIPTION_LENGTH = 200
 const NOT_SAID = ''
 const NO_OUTPUT_ERROR = 'The video model returned no brief.'
 const NO_ANSWER = { suggestion: null, source: null, sourceError: null }
-const NOTHING_DEDUCED = { fields: {}, candidates: [] }
 const SOURCE_LOOKUP_ERROR = 'Soporti could not open that link right now. Try again in a moment.'
 
 const SUGGESTION_SCHEMA = z.object({
@@ -163,7 +162,7 @@ function toAnswer(suggestion, source) {
 
   return {
     ...NO_ANSWER,
-    suggestion: withSourceRepo(suggestion ?? NOTHING_DEDUCED, value.repo),
+    suggestion: suggestion && withSourceRepo(suggestion, value.repo),
     source: { ...value, title, branch },
   }
 }

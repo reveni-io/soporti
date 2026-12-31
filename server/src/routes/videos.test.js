@@ -187,6 +187,7 @@ describe('videos routes', () => {
         source: { kind: 'pull-request', repo: 'acme/shop', number: 4, title: 'Reports', branch: 'feat/reports' },
         sourceError: null,
       }
+
       parseIdea.mockReturnValue({ value: 'A vertical tour of the reports page' })
       suggestBrief.mockResolvedValue(answered)
 

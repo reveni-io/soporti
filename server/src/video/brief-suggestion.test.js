@@ -242,13 +242,13 @@ describe('suggestBrief', () => {
       })
     })
 
-    it('returns the pull request and its repo without asking the model when video generation is not configured', async () => {
+    it('returns the pull request without asking the model when video generation is not configured', async () => {
       isVideoConfigured.mockResolvedValue(false)
 
       const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
 
       expect(runStreamed).not.toHaveBeenCalled()
-      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
     })
 
@@ -272,7 +272,7 @@ describe('suggestBrief', () => {
       consoleError.mockRestore()
     })
 
-    it('keeps the pull request when the person cancels the model', async () => {
+    it('keeps the pull request and deduces nothing when the person cancels the model', async () => {
       const controller = new AbortController()
       runStreamed.mockImplementation(async () => {
         controller.abort()
@@ -281,11 +281,11 @@ describe('suggestBrief', () => {
 
       const answered = await suggestBrief(LINK, { userId: 7, signal: controller.signal })
 
-      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
     })
 
-    it('stops the model after its time limit, keeps the pull request and logs nothing', async () => {
+    it('stops the model after its time limit, keeps the pull request, deduces nothing and logs nothing', async () => {
       const clock = new AbortController()
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal)
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -300,7 +300,7 @@ describe('suggestBrief', () => {
       expect(timeout).toHaveBeenCalledWith(SUGGESTION_TIMEOUT_MS)
       expect(runStreamed).toHaveBeenCalledTimes(1)
       expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(true)
-      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
       expect(consoleError).not.toHaveBeenCalled()
       timeout.mockRestore()
