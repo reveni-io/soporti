@@ -12,6 +12,7 @@ vi.mock('../schedules/input-run.js', () => ({ runInputItems: vi.fn() }))
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 vi.mock('./bot-requests.js', () => ({ bindBotRequests: vi.fn() }))
 vi.mock('./routine-launches.js', () => ({ bindRoutineLaunches: vi.fn() }))
+vi.mock('../db/bot-skills.js', () => ({ getBotSkill: vi.fn() }))
 
 const { getBot, incrementBotUnread } = await import('../db/bots.js')
 const { storeRoutineResult } = await import('../db/routines.js')
@@ -21,11 +22,15 @@ const { bindBotRequests } = await import('./bot-requests.js')
 const { bindRoutineLaunches } = await import('./routine-launches.js')
 const { collectInputItems, hasInputToReport } = await import('../schedules/input-items.js')
 const { runInputItems } = await import('../schedules/input-run.js')
+const { getBotSkill } = await import('../db/bot-skills.js')
 const { runBotRoutine } = await import('./routine-runner.js')
 
 const NOW = new Date('2026-11-17T16:00:30Z')
 const BOT = { id: 4, name: 'Ticket triager', description: 'Triage the new Zendesk tickets.', profile: 'tech' }
 const SESSION = { id: 'bot-session' }
+const TRIAGE_SKILL = { id: 3, name: 'ticket-triage', instructions: 'Tag as urgent any refund of more than $50.' }
+const MISSING_NOTICE =
+  '\n\n_The routine names /old-triage, but this bot has no skill with that name: it may have been forgotten or renamed._'
 
 const ROUTINE = {
   id: 9,
@@ -229,6 +234,96 @@ describe('runBotRoutine', () => {
     ])
   })
 
+  describe('naming a skill of the bot with /', () => {
+    const SKILL_ROUTINE = {
+      ...ROUTINE,
+      question: 'Triage the new tickets with /ticket-triage and tag the urgent ones.',
+    }
+
+    beforeEach(() => {
+      getBotSkill.mockImplementation(async name => (name === 'ticket-triage' ? TRIAGE_SKILL : null))
+    })
+
+    it('loads the latest version of the skill from the bot of the routine and hands it to the run', async () => {
+      await runBotRoutine(SKILL_ROUTINE, makeStore())
+
+      expect(getBotSkill).toHaveBeenCalledTimes(1)
+      expect(getBotSkill).toHaveBeenCalledWith('ticket-triage', { botId: 4, userId: 7 })
+      expect(runUnattended).toHaveBeenCalledTimes(1)
+      const [{ input }] = runUnattended.mock.calls[0]
+      expect(input).toContain('The instruction names "/ticket-triage". Soporti loaded them for this run')
+      expect(input).toContain('#### ticket-triage\n\nTag as urgent any refund of more than $50.')
+    })
+
+    it('labels the report with the skill as used, once, even when the run loads it too', async () => {
+      const used = { type: 'bot_skill', name: 'ticket-triage', action: 'used' }
+      const saved = { type: 'bot_skill', name: 'urgent-tag', action: 'saved' }
+      runUnattended.mockResolvedValue({
+        answer: 'Two urgent.',
+        text: 'Two urgent.',
+        wrappedUp: false,
+        botSkills: [used, saved],
+      })
+      const store = makeStore()
+
+      await runBotRoutine(SKILL_ROUTINE, store)
+
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
+      expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+        { type: 'routine', routineId: 9, title: 'Ticket triage' },
+        used,
+        saved,
+        { type: 'text', content: 'Two urgent.' },
+      ])
+    })
+
+    it('runs anyway and says in the report, never in what the next run reads, that the bot has no such skill', async () => {
+      const store = makeStore()
+
+      await runBotRoutine({ ...ROUTINE, question: 'Triage the new tickets with /old-triage.' }, store)
+
+      expect(runUnattended).toHaveBeenCalledTimes(1)
+      expect(runUnattended.mock.calls[0][0].input).not.toContain('### Your skills that the instruction names')
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
+      expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+        { type: 'routine', routineId: 9, title: 'Ticket triage' },
+        {
+          type: 'text',
+          content: `Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_${MISSING_NOTICE}`,
+        },
+      ])
+      expect(storeRoutineResult).toHaveBeenCalledTimes(1)
+      expect(storeRoutineResult).toHaveBeenCalledWith(9, 'Three new tickets, one urgent.')
+      expect(notifyUser).toHaveBeenCalledTimes(1)
+      expect(notifyUser).toHaveBeenCalledWith(7, expect.objectContaining({ body: 'Three new tickets, one urgent.' }))
+    })
+
+    it('posts nothing only to say that a skill is missing when the run had nothing to report', async () => {
+      runUnattended.mockResolvedValue({ answer: 'NOTHING_TO_REPORT', text: 'NOTHING_TO_REPORT', botSkills: [] })
+      const store = makeStore()
+
+      expect(await runBotRoutine({ ...ROUTINE, question: 'Tell me with /old-triage.' }, store)).toEqual({
+        posted: false,
+      })
+      expect(store.saveTurn).not.toHaveBeenCalled()
+    })
+
+    it('loads no skill, labels none and warns of none when the instruction names none', async () => {
+      const store = makeStore()
+
+      await runBotRoutine({ ...ROUTINE, question: 'Check /api/orders and https://example.com/status.' }, store)
+
+      expect(getBotSkill).not.toHaveBeenCalled()
+      expect(runUnattended).toHaveBeenCalledTimes(1)
+      expect(runUnattended.mock.calls[0][0].input).not.toContain('### Your skills that the instruction names')
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
+      expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+        { type: 'routine', routineId: 9, title: 'Ticket triage' },
+        { type: 'text', content: 'Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_' },
+      ])
+    })
+  })
+
   it('notifies the owner with the bot name, the report without its footer and a link to the bot chat', async () => {
     await runBotRoutine(ROUTINE, makeStore())
 
@@ -413,7 +508,7 @@ describe('runBotRoutine with an input', () => {
     expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: true })
 
     expect(runInputItems).toHaveBeenCalledTimes(1)
-    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, unread, expect.any(Function))
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, unread, expect.any(Function), { skills: [] })
     expect(runUnattended).not.toHaveBeenCalled()
     expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts[1]).toEqual({
@@ -434,7 +529,7 @@ describe('runBotRoutine with an input', () => {
 
     expect(await runBotRoutine(INPUT_ROUTINE, store)).toEqual({ posted: true })
 
-    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, COLLECTED, expect.any(Function))
+    expect(runInputItems).toHaveBeenCalledWith(INPUT_ROUTINE, COLLECTED, expect.any(Function), { skills: [] })
     const [task, options] = runUnattended.mock.calls[0]
     expect(task).toMatchObject({
       sources: ['yolo'],
@@ -478,6 +573,55 @@ describe('runBotRoutine with an input', () => {
       triage,
       reply,
       { type: 'text', content: '**2 email threads · 2 done**' },
+    ])
+  })
+
+  it('loads the named skill once for all its runs and labels and warns once in the report', async () => {
+    getBotSkill.mockImplementation(async name => (name === 'ticket-triage' ? TRIAGE_SKILL : null))
+    const used = { type: 'bot_skill', name: 'ticket-triage', action: 'used' }
+    runUnattended
+      .mockResolvedValueOnce({ answer: 'a', text: 'a', wrappedUp: false, botSkills: [used] })
+      .mockResolvedValueOnce({ answer: 'b', text: 'b', wrappedUp: false, botSkills: [] })
+    runInputItems.mockImplementation(async (_routine, _collected, runAgent) => {
+      await runAgent(AGENT_INPUT)
+      await runAgent(AGENT_INPUT)
+      return { report: '**2 email threads · 2 done**', summary: '2 email threads · 2 done', isNothingToDo: false }
+    })
+    const routine = { ...INPUT_ROUTINE, question: 'Answer each email with /ticket-triage, then /old-triage.' }
+    const store = makeStore()
+
+    await runBotRoutine(routine, store)
+
+    expect(getBotSkill).toHaveBeenCalledTimes(2)
+    expect(runInputItems).toHaveBeenCalledTimes(1)
+    expect(runInputItems).toHaveBeenCalledWith(routine, COLLECTED, expect.any(Function), { skills: [TRIAGE_SKILL] })
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage' },
+      used,
+      { type: 'text', content: `**2 email threads · 2 done**${MISSING_NOTICE}` },
+    ])
+    expect(storeRoutineResult).toHaveBeenCalledTimes(1)
+    expect(storeRoutineResult).toHaveBeenCalledWith(9, '**2 email threads · 2 done**')
+  })
+
+  it('labels no skill as used when nothing could be read and no run took place', async () => {
+    getBotSkill.mockImplementation(async name => (name === 'ticket-triage' ? TRIAGE_SKILL : null))
+    collectInputItems.mockResolvedValue({ items: [], notices: ['Could not read x.'], failedReads: 1 })
+    runInputItems.mockResolvedValue({
+      report: '**1 email thread · could not be read**',
+      summary: '1 email thread · could not be read',
+      isNothingToDo: false,
+    })
+    const store = makeStore()
+
+    await runBotRoutine({ ...INPUT_ROUTINE, question: 'Answer with /ticket-triage, then /old-triage.' }, store)
+
+    expect(runUnattended).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage' },
+      { type: 'text', content: `**1 email thread · could not be read**${MISSING_NOTICE}` },
     ])
   })
 

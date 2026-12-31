@@ -73,6 +73,41 @@ describe('runInputItems', () => {
     expect(cacheBreakpoint).toHaveBeenCalledWith({ channel: 'bots' })
   })
 
+  it('hands every run the skills the routine names, after its instruction', async () => {
+    const runAgent = vi.fn().mockResolvedValue(answered('Note left.'))
+    const skills = [{ name: 'refund-reply', instructions: 'Refund orders of more than $50.' }]
+
+    await runInputItems(SCHEDULE, { items: [item(101), item(102)], notices: [] }, runAgent, { skills })
+
+    expect(runAgent).toHaveBeenCalledTimes(2)
+    for (const [input] of runAgent.mock.calls) {
+      expect(input[0].content[0].text).toContain('### Your skills that the instruction names')
+      expect(input[0].content[0].text).toContain('#### refund-reply\n\nRefund orders of more than $50.')
+    }
+  })
+
+  it('hands the run over all the items together the skills the routine names', async () => {
+    const schedule = { ...SCHEDULE, input: { source: 'gmail', mode: 'all' } }
+    const runAgent = vi.fn().mockResolvedValue(answered('Both answered.'))
+    const skills = [{ name: 'refund-reply', instructions: 'Refund orders of more than $50.' }]
+
+    await runInputItems(schedule, { items: [item(101), item(102)], notices: [] }, runAgent, { skills })
+
+    expect(runAgent).toHaveBeenCalledTimes(1)
+    expect(runAgent.mock.calls[0][0][0].content[0].text).toContain(
+      '#### refund-reply\n\nRefund orders of more than $50.'
+    )
+  })
+
+  it('hands the runs no skill section when the routine names none', async () => {
+    const runAgent = vi.fn().mockResolvedValue(answered('Note left.'))
+
+    await runInputItems(SCHEDULE, { items: [item(101)], notices: [] }, runAgent)
+
+    expect(runAgent).toHaveBeenCalledTimes(1)
+    expect(runAgent.mock.calls[0][0][0].content[0].text).not.toContain('### Your skills that the instruction names')
+  })
+
   it('marks each item done as soon as its run finishes', async () => {
     const runAgent = vi.fn().mockResolvedValue(answered('Note left.'))
 

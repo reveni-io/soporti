@@ -32,9 +32,9 @@ async function withContent(schedule, item, budget) {
   return { ...item, content: fitContent(await describeInputItem(schedule, item, budget), budget) }
 }
 
-function buildAgentInput(schedule, items, breakpoint) {
+function buildAgentInput(schedule, items, { breakpoint, skills }) {
   const { question: instruction, input } = schedule
-  const task = buildInputTaskPrompt({ instruction, source: input.source, mode: input.mode })
+  const task = buildInputTaskPrompt({ instruction, source: input.source, mode: input.mode, skills })
 
   return [
     {
@@ -78,10 +78,12 @@ async function holdBack(schedule, item, { text, failedWrites }) {
   return { item, text, failedWrites }
 }
 
-async function runItem(schedule, item, { runAgent, breakpoint }) {
+async function runItem(schedule, item, options) {
   try {
     const described = await withContent(schedule, item, ITEM_MAX_CHARS)
-    const { answer, text, wrappedUp, gmailWrites } = await runAgent(buildAgentInput(schedule, [described], breakpoint))
+    const { answer, text, wrappedUp, gmailWrites } = await options.runAgent(
+      buildAgentInput(schedule, [described], options)
+    )
     if (wrappedUp) return { item, error: TURN_LIMIT_ERROR }
 
     const failedWrites = failedWritesOfOne(gmailWritesOf(schedule, gmailWrites))
@@ -215,10 +217,11 @@ async function finishBatch(schedule, items, { wrappedUp, gmailWrites }) {
   return unfinished
 }
 
-async function settleBatch(schedule, items, { runAgent, breakpoint, nouns }) {
+async function settleBatch(schedule, items, options) {
+  const { runAgent, nouns } = options
   const budget = Math.min(ITEM_MAX_CHARS, Math.floor(BATCH_MAX_CHARS / items.length))
   const described = await mapWithConcurrency(items, DESCRIBE_CONCURRENCY, item => withContent(schedule, item, budget))
-  const result = await runAgent(buildAgentInput(schedule, described, breakpoint))
+  const result = await runAgent(buildAgentInput(schedule, described, options))
   const unfinished = await finishBatch(schedule, items, result)
   const givenUp = await givenUpAmong(schedule, result.wrappedUp ? items : unfinished.pending)
 
@@ -258,11 +261,11 @@ function reportUnread({ notices, failedReads }, nouns) {
   return { report: [`**${summary}**`, ...noticeLines(notices)].join('\n\n'), summary, isNothingToDo: false }
 }
 
-export async function runInputItems(schedule, collected, runAgent) {
+export async function runInputItems(schedule, collected, runAgent, { skills = [] } = {}) {
   if (collected.items.length === 0) return reportUnread(collected, SCHEDULE_INPUT_NOUNS[schedule.input.source])
 
   const breakpoint = await cacheBreakpoint({ channel: LLM_CHANNEL_BOTS })
-  const options = { runAgent, breakpoint, nouns: SCHEDULE_INPUT_NOUNS[schedule.input.source] }
+  const options = { runAgent, breakpoint, skills, nouns: SCHEDULE_INPUT_NOUNS[schedule.input.source] }
 
   if (schedule.input.mode === SCHEDULE_INPUT_ALL) return reportBatch(schedule, collected, options)
 
