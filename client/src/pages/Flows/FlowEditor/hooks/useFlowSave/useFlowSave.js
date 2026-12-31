@@ -53,6 +53,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   const queueRef = useRef(Promise.resolve())
   const mountedRef = useRef(true)
   const callbacksRef = useRef({ onSaved, onLogout })
+
   callbacksRef.current = { onSaved, onLogout }
   pendingRef.current = serialized
 

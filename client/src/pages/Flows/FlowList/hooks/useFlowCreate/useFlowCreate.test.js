@@ -21,6 +21,7 @@ describe('useFlowCreate', () => {
     const draft = { name: 'New flow', graph: { blocks: [], lines: [] } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 9 } }, 201))
+
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout: vi.fn() }), ROUTER)
 
     await act(() => result.current.creator.create(draft))
@@ -36,10 +37,12 @@ describe('useFlowCreate', () => {
   it('says why the flow could not be created, and logs out when the session is gone', async () => {
     const draft = { name: 'New flow', graph: { blocks: [], lines: [] } }
     const onLogout = vi.fn()
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error: 'Failed.' }, 500))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
+
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout }), ROUTER)
 
     await act(() => result.current.creator.create(draft))

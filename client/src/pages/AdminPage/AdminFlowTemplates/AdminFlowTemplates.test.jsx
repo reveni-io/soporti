@@ -121,6 +121,7 @@ describe('AdminFlowTemplates', () => {
       'GET /api/flows/templates': respond({ error: 'Failed to list the templates.' }, 500),
       'GET /api/flows': respond({ flows: [] }),
     })
+
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
 
     expect(await screen.findByText('Failed to list the templates.')).toBeInTheDocument()

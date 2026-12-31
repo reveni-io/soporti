@@ -21,6 +21,7 @@ beforeEach(() => {
 describe('FlowEditor', () => {
   it('loads the flow and opens it to edit', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ flow }))
 
     render(

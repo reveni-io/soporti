@@ -172,6 +172,7 @@ describe('BlockField', () => {
 
   it('picks the Shortcut team of a new story, and asks for the story only to comment on one', async () => {
     const onChange = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ teams: [{ id: 'team-1', name: 'Support' }] }))
 
     const { rerender } = render(

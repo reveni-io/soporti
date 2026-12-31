@@ -22,6 +22,7 @@ describe('AnswerForm', () => {
       expiresAt: null,
     }
     const onAnswered = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: 'no' } } }))
 
     render(<AnswerForm ask={approval} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
@@ -47,6 +48,7 @@ describe('AnswerForm', () => {
     }
     const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund without the box?', isEditable: true }
     const onLogout = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
 
     render(<AnswerForm ask={question} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
@@ -57,6 +59,7 @@ describe('AnswerForm', () => {
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
 
     global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
+
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

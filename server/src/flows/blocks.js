@@ -314,7 +314,9 @@ function checkScheduleDay({ repeats, day }) {
 }
 
 function isEmpty(value) {
-  return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+  if (typeof value === 'string') return value.trim() === ''
+
+  return value === null || (Array.isArray(value) && value.length === 0)
 }
 
 function isRequired(field, values) {

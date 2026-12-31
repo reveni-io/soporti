@@ -133,6 +133,19 @@ describe('findTicketItems', () => {
     )
   })
 
+  it('starts at the whole second, because Zendesk stamps messages to the second', async () => {
+    findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
+
+    await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, new Date('2026-12-21T09:00:00.700Z'))
+
+    expect(findCustomerMessages).toHaveBeenCalledTimes(1)
+    expect(findCustomerMessages).toHaveBeenCalledWith(
+      7,
+      { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
+      { since: new Date('2026-12-21T09:00:00.000Z') }
+    )
+  })
+
   it('runs on each customer message by naming each item after the message', async () => {
     const uncheckedSince = new Date('2026-12-21T09:02:00Z')
     findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince })

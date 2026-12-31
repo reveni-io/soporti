@@ -129,6 +129,12 @@ describe('findMissingValue', () => {
     expect(findMissingValue(block)).toBe('Fill in "Gives back" in "Triage".')
   })
 
+  it('takes a field holding only spaces as empty', () => {
+    const block = { type: 'gmail_label', title: 'Label it', values: { label: '   ', remove: [] } }
+
+    expect(findMissingValue(block)).toBe('Fill in "Label" in "Label it".')
+  })
+
   it('asks for the team of a new story, and for the story of a comment', () => {
     const story = { type: 'shortcut_story', title: 'File it' }
     const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }

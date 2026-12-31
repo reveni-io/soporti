@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   canConnect,
+  paletteFromDrop,
   connectLine,
   createBlock,
   dropLooseLines,
@@ -123,6 +124,25 @@ describe('connectLine', () => {
 
     expect(connectLine(forward, { source: 'c', sourceHandle: 'yes', target: 'd' }).max).toBeNull()
     expect(connectLine(forward, { source: 'c', sourceHandle: 'spent', target: 'a' }).max).toBeNull()
+  })
+})
+
+describe('paletteFromDrop', () => {
+  it('opens the palette from the port a line was dragged out of and dropped on empty canvas', () => {
+    const fromNode = { id: 'b' }
+
+    expect(paletteFromDrop({ toNode: null, fromNode, fromHandle: { id: 'out', type: 'source' } })).toEqual({
+      from: 'b',
+      port: 'out',
+    })
+  })
+
+  it('opens nothing for a line dropped on a block or dragged out of an entry dot', () => {
+    const fromNode = { id: 'b' }
+
+    expect(paletteFromDrop({ toNode: { id: 'c' }, fromNode, fromHandle: { id: 'out', type: 'source' } })).toBeNull()
+    expect(paletteFromDrop({ toNode: null, fromNode, fromHandle: { id: 'in', type: 'target' } })).toBeNull()
+    expect(paletteFromDrop({ toNode: null, fromNode, fromHandle: null })).toBeNull()
   })
 })
 

@@ -4,7 +4,7 @@ import { isUnauthorized } from '../../services/services.js'
 const CLIENT_ERROR_MIN_STATUS = 400
 const CLIENT_ERROR_END_STATUS = 500
 
-function isPassing(err) {
+function isWorthRetrying(err) {
   return !(err.status >= CLIENT_ERROR_MIN_STATUS && err.status < CLIENT_ERROR_END_STATUS)
 }
 
@@ -45,7 +45,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
           return
         }
         setError(err.message)
-        setIsRetrying(isPassing(err))
+        setIsRetrying(isWorthRetrying(err))
       } finally {
         if (isCurrent()) setLoading(false)
       }

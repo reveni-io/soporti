@@ -116,6 +116,7 @@ describe('BlockInspector', () => {
     expect(screen.getByText('After 2: the run stops and tells you')).toBeInTheDocument()
 
     const spent = { from: 'd', port: 'spent', to: 'e', max: null }
+
     rerender(
       <BlockInspector block={holds} graph={{ ...graph, lines: [...graph.lines, spent] }} onSetTries={onSetTries} />
     )
@@ -194,6 +195,7 @@ describe('BlockInspector', () => {
     const onAnswered = vi.fn()
     const onStop = vi.fn()
     const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
+
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
     render(<BlockInspector block={note} graph={graph} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)

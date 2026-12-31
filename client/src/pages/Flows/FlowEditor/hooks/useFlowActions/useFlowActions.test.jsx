@@ -33,10 +33,12 @@ describe('useFlowActions', () => {
     const flow = { id: 3, enabled: false }
     const order = []
     const flush = vi.fn(async () => order.push('flush'))
+
     global.fetch = vi.fn(async () => {
       order.push('patch')
       return respond({ flow: { ...flow, enabled: true } })
     })
+
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.toggle(flush))
@@ -54,10 +56,12 @@ describe('useFlowActions', () => {
     const flow = { id: 3, enabled: false }
     const onLogout = vi.fn()
     const flush = vi.fn().mockResolvedValue(null)
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error: 'Add a block that starts the flow.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
+
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok', onLogout }), {
       wrapper: RouterWrapper,
     })
@@ -75,6 +79,7 @@ describe('useFlowActions', () => {
 
   it('says when a save turned the flow off', () => {
     const flow = { id: 3, enabled: true }
+
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), {
       wrapper: RouterWrapper,
     })
@@ -93,7 +98,9 @@ describe('useFlowActions', () => {
 
   it('deletes the flow and goes back to the list', async () => {
     const flow = { id: 3, enabled: false }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ ok: true }))
+
     const { result } = renderHook(() => useActionsAndPath({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
     await act(() => result.current.remove())

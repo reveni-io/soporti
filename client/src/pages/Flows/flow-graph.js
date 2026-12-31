@@ -132,6 +132,12 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
   return !lines.some(line => lineKey(line) === key)
 }
 
+export function paletteFromDrop({ toNode, fromNode, fromHandle }) {
+  if (toNode || fromHandle?.type !== 'source') return null
+
+  return { from: fromNode.id, port: fromHandle.id }
+}
+
 export function nextTargets(nodes, lines, palette) {
   if (!palette?.from) return []
 

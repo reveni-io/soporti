@@ -7,6 +7,7 @@ const FLOWS_URL_RE = /\/api\/flows$/
 describe('useFlows', () => {
   it('loads the flows of the user', async () => {
     const onLogout = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ flows: [{ id: 3 }] }) })
 
     const { result } = renderHook(() => useFlows('tok', onLogout))
@@ -22,6 +23,7 @@ describe('useFlows', () => {
 
   it('says why the flows could not be loaded, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Failed.' }) })
 
     const { result, unmount } = renderHook(() => useFlows('tok', onLogout))
@@ -32,6 +34,7 @@ describe('useFlows', () => {
 
     unmount()
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
+
     renderHook(() => useFlows('tok', onLogout))
 
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))

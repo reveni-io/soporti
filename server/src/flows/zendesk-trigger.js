@@ -4,6 +4,7 @@ import { messageIdOf } from '../schedules/input-keys.js'
 import { getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
+const SECOND_MS = 1000
 
 function findCustomerMessage(comments) {
   return comments.findLast(isCustomerComment) ?? comments.find(comment => comment.public) ?? null
@@ -46,9 +47,14 @@ function uniqueItems(items) {
   return [...new Map(items.map(item => [item.key, item])).values()]
 }
 
+function wholeSecondOf(date) {
+  return new Date(Math.floor(date.getTime() / SECOND_MS) * SECOND_MS)
+}
+
 export async function findTicketItems(userId, start, since) {
   const settings = { views: [start.values.view], statuses: OPEN_STATUSES }
-  const { candidates, notices, uncheckedSince } = await findCustomerMessages(userId, settings, { since })
+  const window = { since: wholeSecondOf(since) }
+  const { candidates, notices, uncheckedSince } = await findCustomerMessages(userId, settings, window)
 
   for (const notice of notices) console.error(`[flows] Zendesk view of user ${userId}:`, notice)
 

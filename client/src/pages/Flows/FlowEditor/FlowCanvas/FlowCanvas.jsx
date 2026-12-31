@@ -4,7 +4,7 @@ import Icon from '../../../../common/Icon/Icon.jsx'
 import { FLOW_FIT_VIEW_OPTIONS, FLOW_MIN_ZOOM, FLOW_NODE_TYPE } from '../../../../constants.js'
 import BlockPalette from '../BlockPalette/BlockPalette.jsx'
 import FlowBlockNode from '../../FlowBlockNode/FlowBlockNode.jsx'
-import { canConnect } from '../../flow-graph.js'
+import { canConnect, paletteFromDrop } from '../../flow-graph.js'
 import { useCanvasView } from '../hooks/useCanvasView/useCanvasView.js'
 import './FlowCanvas.css'
 
@@ -27,9 +27,9 @@ export default function FlowCanvas({
   const { lines, shownNodes, shownEdges, hasStart, targets } = useCanvasView({ nodes, edges, marks, palette })
 
   function handleConnectEnd(_event, connection) {
-    if (connection.toNode || connection.fromHandle?.type !== 'source') return
+    const opened = paletteFromDrop(connection)
 
-    onPalette({ from: connection.fromNode.id, port: connection.fromHandle.id })
+    if (opened) onPalette(opened)
   }
 
   function handleTogglePalette() {

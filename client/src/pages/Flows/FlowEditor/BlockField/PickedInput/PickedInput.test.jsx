@@ -23,6 +23,7 @@ beforeEach(() => {
 describe('PickedInput', () => {
   it('picks a Zendesk view by name and keeps its id', async () => {
     const onChange = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
 
     render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} token="tok" onChange={onChange} />)
@@ -63,6 +64,7 @@ describe('PickedInput', () => {
 
   it('picks one of the guards that can check a text', async () => {
     const onChange = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))
 
     render(<PickedInput field={fieldOf('guard', 'guard')} token="tok" onChange={onChange} />)
@@ -80,6 +82,7 @@ describe('PickedInput', () => {
 
   it('picks one of your bots', async () => {
     const onChange = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
 
     render(<PickedInput field={fieldOf('bot', 'bot')} value={null} token="tok" onChange={onChange} />)

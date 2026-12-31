@@ -20,6 +20,7 @@ export function useFlowActions({ flow, token, onLogout }) {
         onLogout?.()
         return
       }
+
       setNotice(err.message)
     }
   }
