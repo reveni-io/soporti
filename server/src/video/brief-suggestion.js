@@ -120,7 +120,7 @@ export async function suggestBrief(idea, { userId, signal }) {
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
 
   try {
-    const repos = await listRepos()
+    const repos = await listRepos({ signal: limited })
     const output = await runSuggestionAgent(idea, repos, { userId, signal: limited, cancelSignal: signal })
 
     return output ? parseSuggestion(output, repos) : null

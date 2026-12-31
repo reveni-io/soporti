@@ -147,6 +147,29 @@ describe('listRepos', () => {
     expect(mockListForAuthenticatedUser).toHaveBeenCalledTimes(2)
   })
 
+  it('hands the signal to every page it asks for, so a caller can stop the listing', async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => ({ full_name: `org/repo-${i}` }))
+    const { signal } = new AbortController()
+
+    mockListForAuthenticatedUser.mockResolvedValueOnce({ data: page1 }).mockResolvedValueOnce({ data: [] })
+
+    await listRepos({ signal })
+
+    expect(mockListForAuthenticatedUser).toHaveBeenCalledTimes(2)
+    expect(mockListForAuthenticatedUser).toHaveBeenNthCalledWith(1, {
+      per_page: 100,
+      page: 1,
+      sort: 'updated',
+      request: { signal },
+    })
+    expect(mockListForAuthenticatedUser).toHaveBeenNthCalledWith(2, {
+      per_page: 100,
+      page: 2,
+      sort: 'updated',
+      request: { signal },
+    })
+  })
+
   it('handles empty repo list', async () => {
     mockListForAuthenticatedUser.mockResolvedValue({ data: [] })
     const repos = await listRepos()

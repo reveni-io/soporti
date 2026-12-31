@@ -20,6 +20,7 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
   async function fetchSuggestion(idea, signal) {
     try {
       const data = await suggestVideoBrief(token, idea, signal)
+
       return data.suggestion ?? null
     } catch (err) {
       if (isUnauthorized(err)) onLogout?.()
@@ -65,6 +66,7 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
     }
 
     setIsPending(true)
+
     if (isImmediate) {
       start()
       return

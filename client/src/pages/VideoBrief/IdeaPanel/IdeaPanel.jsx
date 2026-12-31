@@ -11,6 +11,10 @@ export default function IdeaPanel({ idea, error, submitting, uploads, token, onI
   const headingId = useId()
   const errorId = useId()
 
+  function handleIdeaPaste(event) {
+    onIdeaPaste(event.clipboardData.getData('text'))
+  }
+
   return (
     <section className="idea-panel" aria-labelledby={headingId}>
       <div className="idea-panel__intro">
@@ -33,7 +37,7 @@ export default function IdeaPanel({ idea, error, submitting, uploads, token, onI
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
           onChange={event => onIdeaChange(event.target.value)}
-          onPaste={event => onIdeaPaste(event.clipboardData.getData('text'))}
+          onPaste={handleIdeaPaste}
         />
         {error && (
           <p id={errorId} className="idea-panel__error">

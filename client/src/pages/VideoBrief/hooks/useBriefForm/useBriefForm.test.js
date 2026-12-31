@@ -16,8 +16,12 @@ function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
   })
 }
 
+function creationCalls() {
+  return global.fetch.mock.calls.filter(([url]) => url === '/api/videos')
+}
+
 function createdBrief() {
-  const call = global.fetch.mock.calls.find(([url]) => url === '/api/videos')
+  const [call] = creationCalls()
 
   return JSON.parse(call[1].body).brief
 }
@@ -88,6 +92,7 @@ describe('useBriefForm', () => {
 
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
+    expect(creationCalls()).toHaveLength(1)
     expect(createdBrief()).toMatchObject({
       path: null,
       attachments: [
@@ -303,6 +308,7 @@ describe('useBriefForm', () => {
     act(() => result.current.toggleRepo('acme/shop'))
     await act(() => result.current.submit([]))
 
+    expect(creationCalls()).toHaveLength(1)
     expect(createdBrief()).toMatchObject({ idea: 'Reports', repos: ['acme/shop'], format: '16:9' })
     expect(onCreated).toHaveBeenCalledTimes(1)
   })

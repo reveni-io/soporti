@@ -78,7 +78,9 @@ describe('useBriefSuggestion', () => {
     const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onSuggestion: vi.fn() }))
 
     act(() => result.current.request('A tour'))
+
     let settled
+
     await act(async () => {
       settled = await result.current.settle()
     })
@@ -93,7 +95,9 @@ describe('useBriefSuggestion', () => {
     const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onSuggestion }))
 
     act(() => result.current.request('A tour'))
+
     let settled
+
     await act(async () => {
       settled = await result.current.settle()
     })
