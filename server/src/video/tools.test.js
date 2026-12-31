@@ -428,6 +428,7 @@ describe('images and fonts written as base64', () => {
 describe('asset tools', () => {
   it('copies a file from the branch of the pull request when the repo is read there', async () => {
     ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
+
     readBinaryFileAt.mockResolvedValue(Buffer.from('<svg/>'))
 
     const result = await invokeJson('copy_repo_asset', { repo: 'acme/web', path: 'public/logo.svg', name: 'logo.svg' })
@@ -748,6 +749,7 @@ describe('check_video source files', () => {
   it('hashes a source file in the branch of the pull request when the repo is read there', async () => {
     ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
     ctx.state.pendingSources = pending(VIEW)
+
     hashFilesAt.mockResolvedValue(new Map([['views/checkout', VIEW_SHA]]))
 
     await readFile({ repo: 'acme/web', path: 'views/checkout' })

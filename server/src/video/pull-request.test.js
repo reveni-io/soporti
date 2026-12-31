@@ -22,6 +22,7 @@ function details(overrides = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 

@@ -379,6 +379,7 @@ router.post('/', async (req, res) => {
     }
 
     const id = await createVideo(userId, { title: briefTitle(brief.value, brief.sourceTitle), brief: brief.value })
+
     startStoryboardDraft(id, userId)
     await sendDetail(res, 201, id, userId)
   } catch (err) {

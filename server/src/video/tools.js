@@ -481,6 +481,7 @@ async function recordSourceRead(ctx, { repo, path }) {
   if (ctx.state.pendingSources.delete(key)) invalidateCheck(ctx)
 
   const sha = await hashSource(ctx, source)
+
   if (ctx.state.readSources.has(key) && ctx.state.readSources.get(key) === sha) return
 
   ctx.state.readSources.set(key, sha)

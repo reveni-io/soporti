@@ -222,6 +222,7 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
 
 export function briefTitle(brief, sourceTitle = null) {
   const firstLine = (sourceTitle ?? brief.idea.split('\n')[0]).replace(WHITESPACE_RE, ' ').trim()
+
   if (firstLine.length <= MAX_TITLE_LENGTH) return firstLine
 
   return `${firstLine.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`

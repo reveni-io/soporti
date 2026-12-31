@@ -34,6 +34,7 @@ async function openWorkspace(brief) {
       `${source.repo}#${source.number}`,
       err.message
     )
+
     return mainBranchWorkspace({ isBranchUnread: true })
   }
 }

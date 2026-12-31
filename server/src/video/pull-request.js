@@ -70,6 +70,7 @@ export async function loadPullRequest(source) {
       `${source.repo}#${source.number}`,
       err.message
     )
+
     return null
   }
 }

@@ -20,6 +20,7 @@ const WORKTREE = '/tmp/soporti-repos/acme--shop--pr-482-abc123'
 
 beforeEach(() => {
   vi.clearAllMocks()
+
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -39,6 +40,7 @@ describe('withBriefWorkspace', () => {
 
     const paths = await withBriefWorkspace(BRIEF, async ({ workspaceFor }) => {
       expect(release).not.toHaveBeenCalled()
+
       return [workspaceFor('acme/shop'), workspaceFor('acme/ui')]
     })
 
@@ -49,6 +51,7 @@ describe('withBriefWorkspace', () => {
 
   it('releases the copy when the work fails or is cancelled', async () => {
     const release = vi.fn()
+
     pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
 
     await expect(
@@ -81,6 +84,7 @@ describe('withBriefWorkspace', () => {
 describe('reading files in a workspace', () => {
   it('reads the checked out branch of the repo it holds and the default branch of the others', async () => {
     const workspaceFor = repo => (repo === 'acme/shop' ? WORKTREE : null)
+
     filterExistingFilesAt.mockResolvedValue(['src/a.ts'])
     filterExistingFiles.mockResolvedValue(['src/b.ts'])
     readBinaryFileAt.mockResolvedValue(Buffer.from('branch'))

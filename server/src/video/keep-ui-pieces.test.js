@@ -147,6 +147,7 @@ describe('collectUiPieces', () => {
 
   it('keeps nothing from a video made from a pull request, whose branch may never be merged', () => {
     const fromPullRequest = video()
+
     fromPullRequest.brief.source = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
 
     expect(collect({ video: fromPullRequest })).toEqual({ total: 2, kept: [] })
