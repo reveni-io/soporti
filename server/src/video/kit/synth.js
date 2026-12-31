@@ -592,9 +592,11 @@
       tracks.lead[i] * BUS_GAINS.lead * gains.lead
     const dry = music * gains.music + tracks.sfx[i] * BUS_GAINS.sfx * gains.sfx
     const room = roomOf(tracks, i, gains)
+
     if (!tracks.effectRoom) return dry * gains.cut + room * gains.music * gains.room
 
     const effectRoom = roomOf(tracks.effectRoom, i, gains)
+
     return dry * gains.cut + ((room - effectRoom) * gains.music + effectRoom * gains.sfx) * gains.room
   }
 

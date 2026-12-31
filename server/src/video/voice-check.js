@@ -17,6 +17,7 @@ function describeCount(sceneId, count) {
   if (count === 0) {
     return `The voiceover of scene ${sceneId} is never placed: call R.voice("${sceneId}", t) once, at the second that scene starts speaking.`
   }
+
   return `The voiceover of scene ${sceneId} is placed ${count} times: place it exactly once.`
 }
 
