@@ -6,7 +6,7 @@ import { useBriefAttachments } from './hooks/useBriefAttachments/useBriefAttachm
 import { ROUTES } from '../../router/constants.js'
 import { VIDEO_STEPS } from '../../constants.js'
 import Icon from '../../common/Icon/Icon.jsx'
-import VideoSteps from '../../common/VideoSteps/VideoSteps.jsx'
+import VideoSteps from './VideoSteps/VideoSteps.jsx'
 import IdeaPanel from './IdeaPanel/IdeaPanel.jsx'
 import RepoPicker from './RepoPicker/RepoPicker.jsx'
 import BriefOptions from './BriefOptions/BriefOptions.jsx'

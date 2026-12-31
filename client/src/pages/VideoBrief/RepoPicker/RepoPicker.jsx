@@ -3,9 +3,14 @@ import './RepoPicker.css'
 
 const MAX_REPOS = 5
 const PATH_PLACEHOLDER = 'apps/dashboard'
+const ENTER_KEY = 'Enter'
 
 function matchesRepo(repo, query) {
   return [repo.fullName, repo.description, repo.language].some(value => value?.toLowerCase().includes(query))
+}
+
+function keepFormOnEnter(event) {
+  if (event.key === ENTER_KEY) event.preventDefault()
 }
 
 export default function RepoPicker({ repos, loading, error, selected, path, selectionError, onToggle, onPathChange }) {
@@ -34,6 +39,7 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
             placeholder="Name, language or description"
             value={search}
             onChange={event => setSearch(event.target.value)}
+            onKeyDown={keepFormOnEnter}
           />
         </label>
         <label className="repo-picker__field">
@@ -45,6 +51,7 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
             placeholder={PATH_PLACEHOLDER}
             value={path}
             onChange={event => onPathChange(event.target.value)}
+            onKeyDown={keepFormOnEnter}
           />
         </label>
       </div>

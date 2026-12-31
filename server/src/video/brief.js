@@ -1,7 +1,7 @@
 import { listRepos } from '../github/client.js'
 import { findOwnedAttachmentImageIds, getAttachmentImages } from '../db/attachment-images.js'
 import { isValidAttachmentName } from '../documents/attachments.js'
-import { UUID_RE } from '../constants.js'
+import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS, UUID_RE } from '../constants.js'
 
 const MAX_IDEA_LENGTH = 4000
 const MAX_REPOS = 5
@@ -9,8 +9,6 @@ const MAX_PATH_LENGTH = 300
 const MAX_ATTACHMENTS = 5
 const MAX_DOCUMENT_CHARS = 20_000
 const MAX_TITLE_LENGTH = 80
-const MIN_DURATION_SECONDS = 5
-const MAX_DURATION_SECONDS = 90
 const ELLIPSIS = '…'
 const SLASH = '/'
 const INVALID_PATH_ERROR = 'The folder must be a path inside the repo, like "apps/dashboard/src".'
@@ -73,9 +71,9 @@ function parsePath(value) {
 }
 
 function parseDuration(value) {
-  if (!Number.isInteger(value) || value < MIN_DURATION_SECONDS || value > MAX_DURATION_SECONDS) {
+  if (!Number.isInteger(value) || value < MIN_VIDEO_DURATION_SECONDS || value > MAX_VIDEO_DURATION_SECONDS) {
     return {
-      error: `"durationSeconds" must be a whole number of seconds from ${MIN_DURATION_SECONDS} to ${MAX_DURATION_SECONDS}.`,
+      error: `"durationSeconds" must be a whole number of seconds from ${MIN_VIDEO_DURATION_SECONDS} to ${MAX_VIDEO_DURATION_SECONDS}.`,
     }
   }
 

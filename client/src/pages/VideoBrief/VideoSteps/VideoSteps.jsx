@@ -1,5 +1,5 @@
-import Icon from '../Icon/Icon.jsx'
-import { VIDEO_STEPS } from '../../constants.js'
+import Icon from '../../../common/Icon/Icon.jsx'
+import { VIDEO_STEPS } from '../../../constants.js'
 import './VideoSteps.css'
 
 const STEPS = [

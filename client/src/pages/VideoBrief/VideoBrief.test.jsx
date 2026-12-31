@@ -108,6 +108,29 @@ describe('VideoBrief', () => {
     expect(createCall()).toHaveLength(0)
   })
 
+  it('keeps the brief open when Enter is pressed in the repo search or the folder', async () => {
+    mockApi()
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(ideaBox(), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find a repo' }), 'api{Enter}')
+    await user.type(screen.getByRole('textbox', { name: /Folder/ }), 'apps/web{Enter}')
+
+    expect(createCall()).toHaveLength(0)
+    expect(screen.queryByText('Studio page')).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toHaveValue('api')
+  })
+
   it('creates the video with the whole brief and opens its studio', async () => {
     mockApi()
     const user = userEvent.setup()
@@ -215,9 +238,11 @@ describe('VideoBrief', () => {
     await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
 
     expect(await screen.findByText('Studio page')).toBeInTheDocument()
-    const upload = global.fetch.mock.calls.find(([url]) => url.startsWith('/api/attachments?'))
-    expect(upload[0]).toBe('/api/attachments?name=logo.png')
-    expect(upload[1].headers['Content-Type']).toBe('image/png')
+    const uploads = global.fetch.mock.calls.filter(([url]) => url.startsWith('/api/attachments?'))
+    expect(uploads).toHaveLength(1)
+    expect(uploads[0][0]).toBe('/api/attachments?name=logo.png')
+    expect(uploads[0][1].headers['Content-Type']).toBe('image/png')
+    expect(createCall()).toHaveLength(1)
     expect(JSON.parse(createCall()[0][1].body).brief.attachments).toEqual([
       { name: 'spec.pdf', text: 'Sharing rules' },
       { name: 'logo.png', imageId: 'img-1' },

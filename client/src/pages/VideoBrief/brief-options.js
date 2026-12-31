@@ -12,7 +12,7 @@ export const LANGUAGE_OPTIONS = [
   { value: 'es', label: 'Spanish' },
 ]
 
-export const FORMAT_OPTIONS = ['16:9', '1:1', '9:16'].map(value => ({ value, name: VIDEO_FORMAT_NAMES[value] }))
+export const FORMAT_OPTIONS = Object.entries(VIDEO_FORMAT_NAMES).map(([value, name]) => ({ value, name }))
 
 export const PACE_OPTIONS = [
   { value: 'relaxed', label: 'Relaxed' },

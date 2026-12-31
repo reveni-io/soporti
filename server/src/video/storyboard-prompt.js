@@ -9,6 +9,8 @@ import {
 } from '../constants.js'
 import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
 
+const SHORT_VIDEO_SECONDS = 10
+
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
 ## Ground every scene in the real product
@@ -71,7 +73,6 @@ The brief asks for a voiceover: a voice reads a script over the video, generated
 
 When the user asks for changes, keep the \`narration\` of every scene they did not ask to change exactly as it is, word for word.`
 
-const SHORT_VIDEO_SECONDS = 10
 const PACE_GUIDES = {
   relaxed:
     'relaxed: the viewer must read every text comfortably. Keep each on-screen text up for at least 1 second plus 0.5 seconds per word, give each scene at least 4 seconds, and show one new idea at a time.',

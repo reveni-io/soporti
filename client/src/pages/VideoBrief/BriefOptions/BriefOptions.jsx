@@ -74,6 +74,10 @@ function FormatField({ value, onChange }) {
 function LengthField({ value, onChange }) {
   const inputId = useId()
 
+  function handleLengthChange(event) {
+    onChange(Number(event.target.value))
+  }
+
   return (
     <div className="brief-options__field">
       <div className="brief-options__length">
@@ -92,7 +96,7 @@ function LengthField({ value, onChange }) {
         max={VIDEO_MAX_DURATION_SECONDS}
         step={1}
         value={value}
-        onChange={event => onChange(Number(event.target.value))}
+        onChange={handleLengthChange}
       />
       <div className="brief-options__bounds" aria-hidden="true">
         <span>{VIDEO_MIN_DURATION_SECONDS} s</span>
