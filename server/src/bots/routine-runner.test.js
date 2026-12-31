@@ -289,7 +289,9 @@ describe('runBotRoutine', () => {
           content: `Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_${MISSING_NOTICE}`,
         },
       ])
+      expect(storeRoutineResult).toHaveBeenCalledTimes(1)
       expect(storeRoutineResult).toHaveBeenCalledWith(9, 'Three new tickets, one urgent.')
+      expect(notifyUser).toHaveBeenCalledTimes(1)
       expect(notifyUser).toHaveBeenCalledWith(7, expect.objectContaining({ body: 'Three new tickets, one urgent.' }))
     })
 
@@ -303,10 +305,18 @@ describe('runBotRoutine', () => {
       expect(store.saveTurn).not.toHaveBeenCalled()
     })
 
-    it('loads no skill when the instruction names none', async () => {
-      await runBotRoutine({ ...ROUTINE, question: 'Check /api/orders and https://example.com/status.' }, makeStore())
+    it('loads no skill, labels none and warns of none when the instruction names none', async () => {
+      const store = makeStore()
+
+      await runBotRoutine({ ...ROUTINE, question: 'Check /api/orders and https://example.com/status.' }, store)
 
       expect(getBotSkill).not.toHaveBeenCalled()
+      expect(runUnattended).toHaveBeenCalledTimes(1)
+      expect(runUnattended.mock.calls[0][0].input).not.toContain('### Your skills that the instruction names')
+      expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+        { type: 'routine', routineId: 9, title: 'Ticket triage' },
+        { type: 'text', content: 'Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_' },
+      ])
     })
   })
 
@@ -579,12 +589,14 @@ describe('runBotRoutine with an input', () => {
     await runBotRoutine(routine, store)
 
     expect(getBotSkill).toHaveBeenCalledTimes(2)
+    expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(routine, COLLECTED, expect.any(Function), { skills: [TRIAGE_SKILL] })
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
       { type: 'routine', routineId: 9, title: 'Ticket triage' },
       used,
       { type: 'text', content: `**2 email threads · 2 done**${MISSING_NOTICE}` },
     ])
+    expect(storeRoutineResult).toHaveBeenCalledTimes(1)
     expect(storeRoutineResult).toHaveBeenCalledWith(9, '**2 email threads · 2 done**')
   })
 
