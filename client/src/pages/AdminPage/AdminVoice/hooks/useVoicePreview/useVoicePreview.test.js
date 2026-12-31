@@ -56,6 +56,7 @@ describe('useVoicePreview', () => {
 
   it('plays only the latest press when a voice is pressed again before its first sample arrives', async () => {
     const pending = []
+    const samples = [new Blob(['ash-1']), new Blob(['sage']), new Blob(['ash-2'])]
     global.fetch = vi.fn(() => new Promise(done => pending.push(done)))
     const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
 
@@ -68,12 +69,21 @@ describe('useVoicePreview', () => {
     act(() => {
       result.current.toggle('ash')
     })
-    await act(async () => pending.forEach(done => done(blobResponse())))
+    await act(async () =>
+      pending.forEach((done, index) => done({ ...blobResponse(), blob: async () => samples[index] }))
+    )
 
     await waitFor(() => expect(result.current.playingId).toBe('ash'))
     expect(global.fetch).toHaveBeenCalledTimes(3)
-    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/admin/config/voice/voices/ash/preview?provider=openai',
+      '/api/admin/config/voice/voices/sage/preview?provider=openai',
+      '/api/admin/config/voice/voices/ash/preview?provider=openai',
+    ])
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(URL.createObjectURL).toHaveBeenCalledWith(samples[2])
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+    expect(lastAudio().src).toBe('blob:voice')
   })
 
   it('stops a voice whose sample is still loading when pressed again', async () => {
@@ -103,6 +113,26 @@ describe('useVoicePreview', () => {
 
     await waitFor(() => expect(result.current.error).toBe('Playback was blocked.'))
     expect(result.current.playingId).toBeNull()
+  })
+
+  it('starts the next voice when the one it replaces is cut off while starting', async () => {
+    const interrupted = Object.assign(new Error('The play() request was interrupted by a call to pause().'), {
+      name: 'AbortError',
+    })
+    let rejectFirst
+    window.HTMLMediaElement.prototype.play
+      .mockImplementationOnce(() => new Promise((_, reject) => (rejectFirst = reject)))
+      .mockResolvedValue()
+    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+
+    await act(() => result.current.toggle('ash'))
+    await act(() => result.current.toggle('sage'))
+    await act(async () => rejectFirst(interrupted))
+
+    expect(result.current.playingId).toBe('sage')
+    expect(result.current.error).toBeNull()
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
+    expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)
   })
 
   it('logs out when the session expired', async () => {

@@ -97,6 +97,22 @@ describe('useVoiceCatalogue', () => {
     expect(oldPageOptions.signal.aborted).toBe(true)
   })
 
+  it('offers no next page while a new search has not answered yet', async () => {
+    global.fetch = vi.fn(url => {
+      if (url.includes('q=ma')) return new Promise(() => {})
+      return Promise.resolve(okResponse({ voices: [CLARA], nextCursor: 'voice-clara' }))
+    })
+    const { result } = renderHook(() => useVoiceCatalogue({ token: 'tok', provider: 'cartesia' }))
+    await waitFor(() => expect(result.current.nextCursor).toBe('voice-clara'))
+
+    act(() => result.current.setQuery('ma'))
+
+    expect(result.current.nextCursor).toBeNull()
+    expect(result.current.voices).toEqual([CLARA])
+    act(() => result.current.setQuery(''))
+    expect(result.current.nextCursor).toBe('voice-clara')
+  })
+
   it('logs out when the session expired while loading more', async () => {
     const onLogout = vi.fn()
     global.fetch = vi

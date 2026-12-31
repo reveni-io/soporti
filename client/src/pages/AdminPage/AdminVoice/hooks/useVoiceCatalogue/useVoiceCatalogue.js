@@ -3,6 +3,10 @@ import { isUnauthorized, listVoices } from '../../../../../services/services.js'
 
 const SEARCH_DELAY_MS = 300
 
+function searchKeyOf(provider, query, language) {
+  return JSON.stringify([provider, query.trim(), language])
+}
+
 function reportFailure(err, onLogout, setFailure) {
   if (isUnauthorized(err)) {
     onLogout?.()
@@ -15,12 +19,14 @@ export function useVoiceCatalogue({ token, provider, onLogout }) {
   const [query, setQuery] = useState('')
   const [language, setLanguage] = useState('')
   const [voices, setVoices] = useState([])
-  const [nextCursor, setNextCursor] = useState(null)
+  const [cursor, setCursor] = useState({ searchKey: null, value: null })
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
   const [moreError, setMoreError] = useState(null)
   const moreRequest = useRef(null)
+  const searchKey = searchKeyOf(provider, query, language)
+  const nextCursor = cursor.searchKey === searchKey ? cursor.value : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -37,7 +43,7 @@ export function useVoiceCatalogue({ token, provider, onLogout }) {
         if (controller.signal.aborted) return
 
         setVoices(page.voices)
-        setNextCursor(page.nextCursor)
+        setCursor({ searchKey: searchKeyOf(provider, query, language), value: page.nextCursor })
         setError(null)
         setLoading(false)
       } catch (err) {
@@ -71,7 +77,7 @@ export function useVoiceCatalogue({ token, provider, onLogout }) {
       if (controller.signal.aborted) return
 
       setVoices(current => [...current, ...page.voices])
-      setNextCursor(page.nextCursor)
+      setCursor({ searchKey, value: page.nextCursor })
       setLoadingMore(false)
     } catch (err) {
       if (controller.signal.aborted) return

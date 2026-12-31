@@ -39,6 +39,8 @@ export function useVoicePreview({ token, provider, onLogout }) {
     setLoadingId(null)
     setPlayingId(voiceId)
     audio.play().catch(err => {
+      if (playback.current?.audio !== audio) return
+
       stop()
       setError(err.message)
     })
