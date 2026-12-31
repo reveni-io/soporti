@@ -52,6 +52,7 @@ const versionColumns = {
   previewReady: videoVersions.previewReady,
   hasVideo: sql`${videoVersions.mp4} is not null`.mapWith(Boolean),
   hasThumbnail: sql`${videoVersions.thumbnail} is not null`.mapWith(Boolean),
+  hasVoiceover: sql`${videoVersions.voiceover} is not null`.mapWith(Boolean),
   hasPlacedVoiceover: sql`${videoVersions.voiceover} @? '$[*].from'`.mapWith(Boolean),
   durationMs: videoVersions.durationMs,
   sizeBytes: videoVersions.sizeBytes,

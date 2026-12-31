@@ -229,6 +229,7 @@ describe('toVideoDetail in production', () => {
       previewReady: false,
       hasVideo: false,
       hasThumbnail: false,
+      hasVoiceover: false,
       hasPlacedVoiceover: false,
       durationMs: null,
       sizeBytes: null,
@@ -280,6 +281,7 @@ describe('toVideoDetail in production', () => {
       previewReady: false,
       hasVideo: false,
       hasThumbnail: false,
+      hasVoiceover: false,
       hasSubtitles: false,
       durationMs: null,
       sizeBytes: null,
@@ -309,5 +311,20 @@ describe('toVideoDetail in production', () => {
     )
 
     expect(detail.versions.map(version => version.hasSubtitles)).toEqual([true, false, false])
+  })
+
+  it('says which versions kept a voiceover script', () => {
+    const base = { version: 1, status: 'ready', events: [], previewReady: true }
+    const versions = [
+      { ...base, id: 13, version: 3, hasVoiceover: true },
+      { ...base, id: 12, version: 2, hasVoiceover: false },
+    ]
+
+    const detail = toVideoDetail(
+      { id: 'v1', title: 'Refunds', stage: 'production', brief: BRIEF, messages: [] },
+      { versions, frames: [], queuePosition: null }
+    )
+
+    expect(detail.versions.map(version => version.hasVoiceover)).toEqual([true, false])
   })
 })

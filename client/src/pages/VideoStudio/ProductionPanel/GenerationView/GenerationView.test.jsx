@@ -41,6 +41,37 @@ describe('GenerationView', () => {
     expect(screen.queryByText(/left$/)).toBeNull()
   })
 
+  it('shows the voice as the first step while it is read aloud', () => {
+    const voiced = { ...VIDEO, brief: { ...VIDEO.brief, voiceover: true } }
+    const version = { ...readyVersionFixture, status: 'running', phase: 'voice', step: 'Reading the script aloud' }
+
+    render(<GenerationView video={voiced} version={version} token="tok" onLogout={vi.fn()} />)
+
+    expect(screen.getByRole('list', { name: 'Generation steps' }).firstChild).toHaveTextContent('Voice and music')
+    expect(screen.getByText('Voice and music')).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('heading', { name: 'Reading the script aloud' })).toBeInTheDocument()
+  })
+
+  it('keeps the voice step done once a version has its voiceover', () => {
+    const voiced = { ...VIDEO, brief: { ...VIDEO.brief, voiceover: true } }
+    const version = { ...readyVersionFixture, status: 'running', phase: 'composing', hasVoiceover: true }
+
+    render(<GenerationView video={voiced} version={version} token="tok" onLogout={vi.fn()} />)
+
+    expect(screen.getByText('Voice and music')).toHaveClass('phase-stepper__step--done')
+    expect(screen.getByText('Composing')).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('leaves the voice step out when no voice could read the script', () => {
+    const voiced = { ...VIDEO, brief: { ...VIDEO.brief, voiceover: true } }
+    const version = { ...readyVersionFixture, status: 'running', phase: 'composing', hasVoiceover: false }
+
+    render(<GenerationView video={voiced} version={version} token="tok" onLogout={vi.fn()} />)
+
+    expect(screen.queryByText('Voice and music')).not.toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Generation steps' }).firstChild).toHaveTextContent('Preparing')
+  })
+
   it('lists the frames and the notes of the version being made', () => {
     const version = {
       ...readyVersionFixture,

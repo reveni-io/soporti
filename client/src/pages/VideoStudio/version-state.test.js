@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimateQueueMinutes, isComposing, isExporting, videoFileName } from './version-state.js'
+import { estimateQueueMinutes, isComposing, isExporting, subtitlesFileName, videoFileName } from './version-state.js'
 
 describe('version-state', () => {
   it.each([
@@ -27,5 +27,10 @@ describe('version-state', () => {
     expect(videoFileName('Email templates!', 2)).toBe('email-templates-v2.mp4')
     expect(videoFileName('¿Qué?', 1)).toBe('qu-v1.mp4')
     expect(videoFileName('***', 3)).toBe('video-v3.mp4')
+  })
+
+  it('names the subtitles the same way as the video', () => {
+    expect(subtitlesFileName('Email templates!', 2)).toBe('email-templates-v2.srt')
+    expect(subtitlesFileName('***', 3)).toBe('video-v3.srt')
   })
 })

@@ -65,6 +65,14 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
   })
 
+  it('says a voiced video offers its subtitles as an .srt file', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+
+    expect(card).toHaveTextContent(/with its subtitles as an \.srt file when the video has a voiceover/i)
+  })
+
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {
     render(<BentoSection />)
 

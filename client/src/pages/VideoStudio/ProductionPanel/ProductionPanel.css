@@ -40,3 +40,21 @@
     flex: 1;
   }
 }
+
+.production-panel__files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp3);
+}
+
+.production-panel__files .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+}
+
+.production-panel__file-error {
+  color: var(--warning-text);
+  font-size: var(--fs-sm);
+}

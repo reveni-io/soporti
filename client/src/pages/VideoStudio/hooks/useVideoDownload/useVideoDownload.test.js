@@ -36,6 +36,18 @@ describe('useVideoDownload', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('downloads another file of the version with the loader it is given', async () => {
+    const load = vi.fn().mockResolvedValue(new Blob(['1']))
+
+    const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout: vi.fn(), load }))
+
+    await act(() => result.current.download(3, 'refunds-v3.srt'))
+
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('tok', VIDEO_ID, 3)
+    expect(saved).toEqual([{ href: 'blob:video', download: 'refunds-v3.srt', attached: true }])
+  })
+
   it('says why the MP4 could not be fetched', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
 
