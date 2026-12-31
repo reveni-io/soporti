@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createHmac } from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
@@ -12,7 +12,6 @@ vi.mock('../github/client.js', () => ({
 }))
 
 const { createGithubWebhookRouter } = await import('./webhook.js')
-const { ReviewQueue } = await import('./queue.js')
 
 const SECRET = 'webhook-secret'
 const DEBOUNCE_MS = 120_000
@@ -169,26 +168,26 @@ describe('POST /api/webhooks/github', () => {
     expect(mockCreateIssueCommentReaction).not.toHaveBeenCalled()
   })
 
-  it('supersedes a running review of the same PR when a review command arrives', async () => {
-    const signals = []
-    const realQueue = new ReviewQueue({
-      processor: (job, { signal }) => {
-        signals.push(signal)
-        return new Promise(() => {})
-      },
-    })
+  it('logs that the command supersedes an older review of the same PR', async () => {
+    queue.enqueue.mockResolvedValue({ accepted: true, superseded: true })
     const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
-    const app = buildApp(realQueue, { logger })
 
-    await post(app, triggerPayload())
-    const res = await post(app, commandPayload(), { event: 'issue_comment' })
+    const res = await post(buildApp(queue, { logger }), commandPayload(), { event: 'issue_comment' })
 
     expect(res.body).toEqual({ queued: true })
-    expect(signals).toHaveLength(1)
-    expect(signals[0].aborted).toBe(true)
     expect(logger.log).toHaveBeenCalledWith(
       '[review] Queued mention_command for acme-io/app#7@HEAD (superseding an older review of this PR)'
     )
+  })
+
+  it('does not react to the command when the review cannot be stored', async () => {
+    queue.enqueue.mockRejectedValue(new Error('db down'))
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    const res = await post(buildApp(queue, { logger }), commandPayload(), { event: 'issue_comment' })
+
+    expect(res.status).toBe(500)
+    expect(mockCreateIssueCommentReaction).not.toHaveBeenCalled()
   })
 
   it('ignores mentions from authors who are not owners, members or collaborators', async () => {
@@ -394,10 +393,6 @@ describe('POST /api/webhooks/github', () => {
   })
 
   describe('review on push', () => {
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     it('queues a delayed re-review for a push to a PR carrying the review label', async () => {
       const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
@@ -433,53 +428,6 @@ describe('POST /api/webhooks/github', () => {
 
       expect(res.body).toEqual({ queued: false })
       expect(queue.enqueue).not.toHaveBeenCalled()
-    })
-
-    it('reviews only the latest head after several pushes within the debounce window', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      const processor = vi.fn(async () => {})
-      const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
-      const app = buildApp(new ReviewQueue({ processor }), { logger })
-
-      await post(app, pushPayload('aaa1'))
-      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS / 2)
-      await post(app, pushPayload('bbb2'))
-      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS / 2)
-      await post(app, pushPayload('ccc3'))
-      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 1)
-
-      expect(processor).not.toHaveBeenCalled()
-
-      await vi.advanceTimersByTimeAsync(1)
-
-      expect(processor).toHaveBeenCalledTimes(1)
-      expect(processor.mock.calls[0][0]).toMatchObject({ kind: 'synchronize', headSha: 'ccc3' })
-      expect(logger.log).toHaveBeenCalledWith(
-        '[review] Queued synchronize for acme-io/app#7@ccc3 to start in 120s unless a newer push replaces it ' +
-          '(superseding an older review of this PR)'
-      )
-    })
-
-    it('aborts a running review when a push lands and reviews the new head after the debounce', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      const processor = vi.fn((job, { signal }) => {
-        if (job.kind === 'synchronize') return Promise.resolve()
-        return new Promise(resolve => signal.addEventListener('abort', resolve))
-      })
-      const app = buildApp(new ReviewQueue({ processor }))
-
-      await post(app, triggerPayload())
-      await vi.advanceTimersByTimeAsync(0)
-      await post(app, pushPayload('f00d'))
-
-      expect(processor).toHaveBeenCalledTimes(1)
-      expect(processor.mock.calls[0][1].signal.aborted).toBe(true)
-
-      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-
-      expect(processor).toHaveBeenCalledTimes(2)
-      expect(processor.mock.calls[1][0]).toMatchObject({ kind: 'synchronize', headSha: 'f00d' })
-      expect(processor.mock.calls[1][1].signal.aborted).toBe(false)
     })
   })
 })

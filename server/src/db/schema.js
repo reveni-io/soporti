@@ -877,3 +877,15 @@ export const impersonations = pgTable('impersonations', {
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const reviewJobs = pgTable('review_jobs', {
+  id: serial('id').primaryKey(),
+  dedupeKey: text('dedupe_key').notNull().unique(),
+  supersedeKey: text('supersede_key'),
+  job: jsonb('job').notNull(),
+  status: text('status').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  notBefore: timestamp('not_before', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+})

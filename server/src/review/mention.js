@@ -41,13 +41,13 @@ export async function runMention(mention, { logger = console, reviewerLogin = nu
     logger.log(`[review] Replied to ${dedupeKey}`)
   } catch (err) {
     logger.error(`[review] Failed to reply to ${dedupeKey}:`, err)
-    await postFailureNotice(mention, logger)
+    await postMentionFailure(mention, logger)
   } finally {
     await workspace?.release()
   }
 }
 
-async function postFailureNotice(mention, logger) {
+export async function postMentionFailure(mention, logger) {
   const { repoFullName, prNumber, channel, commentId, dedupeKey } = mention
   const notice = '⚠️ Soporti could not reply to the mention. Mention it again to retry.'
   try {

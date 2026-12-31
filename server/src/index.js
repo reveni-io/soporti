@@ -60,7 +60,7 @@ registerLangfuseTracing()
 
 const app = express()
 
-setupReviewWebhook(app)
+const reviewQueue = setupReviewWebhook(app)
 
 setupSecurity(app)
 
@@ -156,6 +156,12 @@ app.listen(config.port, async () => {
 
 async function startBackgroundWork() {
   try {
+    await reviewQueue.start()
+  } catch (err) {
+    console.error('Failed to start the review queue:', err.message)
+  }
+
+  try {
     await recoverInterruptedDrafts()
   } catch (err) {
     console.error('Failed to recover interrupted storyboard drafts:', err.message)
@@ -185,6 +191,7 @@ async function startBackgroundWork() {
 }
 
 async function shutdown() {
+  reviewQueue.stop()
   stopVideoRunner()
   stopSchedulePoller()
   stopImageRetention()

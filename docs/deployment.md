@@ -203,8 +203,7 @@ VAPID keys and stores them in the database.
 
 The README carries two deploy buttons. Each reads a manifest committed in this
 repo, and both only work while the GitHub repository is public. In both cases,
-keep a **single server instance** — see the operational notes on rate limiting
-and the review queue.
+keep a **single server instance** — see the operational note on rate limiting.
 
 ### DigitalOcean App Platform
 
@@ -498,9 +497,12 @@ To avoid diagnosing the whole historical backlog on first activation, archived t
   the upgrade, because they are stored as `v1:` ciphertext; every credential saved
   in `/admin` or in the per-user settings must be entered again after the rollback.
 - **Rate limiting** is in-memory and per-instance; running several server
-  replicas multiplies the effective limits and breaks the review queue's
-  in-memory dedup. Run a single server instance unless you know what you are
-  doing.
+  replicas multiplies the effective limits. Run a single server instance unless
+  you know what you are doing.
+- **PR reviews** waiting or running are stored in the app DB (`review_jobs`) and
+  only the process holding the leader lock runs them, so a restart or a deploy
+  picks them up again. A review cut short by three restarts is reported as failed
+  on the PR.
 - **Conversations** are purged 14 days after last use.
 - **Notion search index**: with a Notion token configured, the server copies the
   text of every page and database row shared with the integration into the app
