@@ -481,7 +481,9 @@ describe('VideoBrief', () => {
         sourceError: null,
       }),
     })
+
     const user = userEvent.setup()
+
     render(
       <MemoryRouter initialEntries={['/videos/new']}>
         <Routes>
@@ -501,6 +503,7 @@ describe('VideoBrief', () => {
 
   it('never offers a story when no task tool is connected', async () => {
     mockApi({ 'GET /api/videos/story-tools': respond({ storyTools: [] }) })
+
     render(
       <MemoryRouter initialEntries={['/videos/new']}>
         <Routes>
@@ -512,8 +515,11 @@ describe('VideoBrief', () => {
     await waitFor(() => {
       expect(global.fetch.mock.calls.filter(([url]) => url === '/api/videos/story-tools')).toHaveLength(1)
     })
+
     expect(global.fetch).toHaveBeenCalledWith('/api/videos/story-tools', expect.anything())
+
     await act(async () => {})
+
     expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
   })
 })

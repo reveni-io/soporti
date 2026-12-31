@@ -62,6 +62,7 @@ describe('resolveStory', () => {
 describe('loadStory', () => {
   it('cuts a long description and a long task list', async () => {
     const tasks = Array.from({ length: TASK_COUNT }, (_, index) => ({ description: `Task ${index}`, complete: false }))
+
     shortcut.getStory.mockResolvedValue(storyFromApi({ description: 'a'.repeat(LONG_DESCRIPTION_LENGTH), tasks }))
 
     const story = await loadStory(SOURCE)
@@ -86,6 +87,7 @@ describe('loadStory', () => {
 
   it('logs the reason and returns nothing when the story cannot be read', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     shortcut.getStory.mockRejectedValue(new Error('Shortcut is not configured'))
 
     expect(await loadStory(SOURCE)).toBeNull()
@@ -95,6 +97,7 @@ describe('loadStory', () => {
       'shortcut#1290',
       'Shortcut is not configured'
     )
+
     consoleError.mockRestore()
   })
 })

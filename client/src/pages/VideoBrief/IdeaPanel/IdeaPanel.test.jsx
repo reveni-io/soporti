@@ -121,6 +121,7 @@ describe('IdeaPanel', () => {
 
   it('offers a story only when a task tool is connected, and names the tool', async () => {
     const user = userEvent.setup()
+
     render(
       <IdeaPanel
         idea=""
@@ -179,6 +180,7 @@ describe('IdeaPanel', () => {
     )
 
     const card = screen.getByRole('status')
+
     expect(card).toHaveTextContent('Repeat an order')
     expect(card).toHaveTextContent('Soporti uses the title, the description and the tasks of the Shortcut story.')
     expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
