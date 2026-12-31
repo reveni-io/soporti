@@ -160,11 +160,15 @@ describe('composeVideo', () => {
     expect(listMessageAttachments).toHaveBeenCalledWith(VIDEO_ID)
     expect(loadAttachmentImages).toHaveBeenCalledTimes(1)
     expect(loadAttachmentImages).toHaveBeenCalledWith([{ name: 'shot.png', imageId: IMAGE_ID }, logo], 7)
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+    expect(buildVideoTools).toHaveBeenCalledTimes(1)
+
     const [, input] = runStreamed.mock.calls[0]
     expect(input[0].content[0].text).toContain(`- logo.png (attached below, imageId \`${LOGO_ID}\`)`)
     expect(input[0].content[0].text).toContain(`- old-logo.png (image, imageId \`${OLD_LOGO_ID}\`)`)
     expect(input[0].content[0].text).not.toContain('next.png')
     expect(input[0].content[2]).toEqual({ type: 'input_image', image: 'data:image/png;base64,BBBB' })
+
     const [ctx] = buildVideoTools.mock.calls[0]
     expect([...ctx.attachmentImageIds]).toEqual([IMAGE_ID, LOGO_ID, OLD_LOGO_ID])
   })

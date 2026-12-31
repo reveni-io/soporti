@@ -195,11 +195,14 @@ function isComposing(version) {
   return Boolean(version) && VIDEO_ACTIVE_STATUSES.includes(version.status)
 }
 
-function joinRequests(pendingRequest, request) {
-  const kept = pendingRequest ? pendingRequest.split(REQUEST_SEPARATOR) : []
-  const added = request && !kept.includes(request) ? [request] : []
+function isKeptFilesRequest(pendingRequest, request) {
+  return request === ATTACHMENTS_ONLY_REQUEST && Boolean(pendingRequest?.split(REQUEST_SEPARATOR).includes(request))
+}
 
-  return [...kept, ...added].join(REQUEST_SEPARATOR)
+function joinRequests(pendingRequest, request) {
+  if (isKeptFilesRequest(pendingRequest, request)) return pendingRequest
+
+  return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
 }
 
 async function keepForNextVersion(tx, { video, latest, request, message }) {

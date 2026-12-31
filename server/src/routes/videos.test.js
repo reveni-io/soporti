@@ -434,6 +434,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.video.status).toBe('drafting')
+      expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { message: null })
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
     })

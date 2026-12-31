@@ -206,9 +206,11 @@ describe('createChangeRequest', () => {
     ]
 
     expect(await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments })).toEqual({ status: 'pending' })
+    expect(writes('update', 'videos')).toHaveLength(2)
     expect(writes('update', 'videos')[0].steps.set).toEqual({
       pendingRequest: 'Use the files attached to this change where they fit.',
     })
+    expect(writes('insert', 'video_messages')).toHaveLength(1)
     expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       role: 'user',
@@ -233,6 +235,7 @@ describe('createChangeRequest', () => {
     expect(
       await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments: [{ name: 'logo.png', imageId: 'img-1' }] })
     ).toEqual({ status: 'pending' })
+    expect(writes('update', 'videos')).toHaveLength(2)
     expect(writes('update', 'videos')[0].steps.set).toEqual({
       pendingRequest: 'Orange.\n\nUse the files attached to this change where they fit.',
     })
@@ -257,6 +260,19 @@ describe('createChangeRequest', () => {
       status: 'pending',
     })
     expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Orange.\n\nShorter.' })
+  })
+
+  it('keeps a written change sent twice twice, as the user wrote it', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Shorter.' }],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Shorter.', attachments: [] })).toEqual({
+      status: 'pending',
+    })
+    expect(writes('update', 'videos')).toHaveLength(2)
+    expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Shorter.\n\nShorter.' })
   })
 
   it('starts the next version with the kept changes before the new one and clears them', async () => {
@@ -347,11 +363,13 @@ describe('createChangeRequest', () => {
     const result = await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments })
 
     expect(result).toEqual({ status: 'ok', version: 2 })
+    expect(writes('insert', 'video_versions')).toHaveLength(1)
     expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({
       version: 2,
       request: 'Use the files attached to this change where they fit.',
       basedOn: 1,
     })
+    expect(writes('insert', 'video_messages')).toHaveLength(1)
     expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       role: 'user',
