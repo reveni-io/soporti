@@ -28,6 +28,7 @@ function buildBrief(fields, attachments) {
     durationSeconds: fields.durationSeconds,
     pace: fields.pace,
     attachments: attachments.map(toBriefAttachment),
+    voiceover: fields.voiceover,
   }
 }
 

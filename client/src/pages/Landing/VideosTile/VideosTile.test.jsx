@@ -16,6 +16,7 @@ describe('VideosTile', () => {
     expect(container.querySelectorAll('.lp-videos-tile__phase--done')).toHaveLength(5)
     expect(screen.getByText('Wide 16:9')).toBeInTheDocument()
     expect(screen.getByText('45 s')).toBeInTheDocument()
+    expect(screen.getByText('Voiceover')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__wave span').length).toBeGreaterThan(0)
   })
 

@@ -42,6 +42,12 @@ describe('BentoSection', () => {
     expect(screen.getByText(/makes a video of 5 to 90 seconds, wide, square or tall/i)).toBeInTheDocument()
   })
 
+  it('says a video can read a script for each scene aloud', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(/a voiceover that reads a script for each scene/i)).toBeInTheDocument()
+  })
+
   it('says a bot can hand work to another one', () => {
     render(<BentoSection />)
 

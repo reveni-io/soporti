@@ -25,6 +25,7 @@ describe('useBriefForm', () => {
       format: '16:9',
       durationSeconds: 30,
       pace: 'relaxed',
+      voiceover: false,
     })
     expect(result.current.errors).toEqual({})
   })
@@ -76,6 +77,22 @@ describe('useBriefForm', () => {
         { name: 'logo.png', imageId: 'img-1' },
       ],
     })
+  })
+
+  it('asks for a voiceover only when it is switched on', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ video: VIDEO }, 201))
+
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setField('idea', 'Reports'))
+    act(() => result.current.toggleRepo('acme/shop'))
+    await act(() => result.current.submit([]))
+    act(() => result.current.setField('voiceover', true))
+    await act(() => result.current.submit([]))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).brief.voiceover).toBe(false)
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).brief.voiceover).toBe(true)
   })
 
   it('exposes the server error', async () => {

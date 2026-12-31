@@ -4,7 +4,7 @@ import { AUDIENCE_OPTIONS, FORMAT_OPTIONS, LANGUAGE_OPTIONS, PACE_HINTS, PACE_OP
 import { VIDEO_MAX_DURATION_SECONDS, VIDEO_MIN_DURATION_SECONDS } from '../../../constants.js'
 import './BriefOptions.css'
 
-export default function BriefOptions({ fields, onChange }) {
+export default function BriefOptions({ fields, canSpeak, onChange }) {
   const headingId = useId()
 
   return (
@@ -39,7 +39,37 @@ export default function BriefOptions({ fields, onChange }) {
         hint={PACE_HINTS[fields.pace]}
         onChange={value => onChange('pace', value)}
       />
+
+      {canSpeak && <VoiceoverSwitch checked={fields.voiceover} onChange={value => onChange('voiceover', value)} />}
     </section>
+  )
+}
+
+function VoiceoverSwitch({ checked, onChange }) {
+  const labelId = useId()
+  const hintId = useId()
+
+  return (
+    <label className="brief-options__switch">
+      <input
+        type="checkbox"
+        role="switch"
+        className="brief-options__switch-input"
+        checked={checked}
+        aria-labelledby={labelId}
+        aria-describedby={hintId}
+        onChange={event => onChange(event.target.checked)}
+      />
+      <span className="brief-options__switch-track" aria-hidden="true" />
+      <span className="brief-options__switch-text">
+        <span id={labelId} className="brief-options__label">
+          Voiceover
+        </span>
+        <span id={hintId} className="brief-options__hint">
+          Soporti writes the script and reads it aloud. Subtitles included.
+        </span>
+      </span>
+    </label>
   )
 }
 

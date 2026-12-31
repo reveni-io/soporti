@@ -13,7 +13,7 @@ const SCENES = ['Emails that sound like you', 'Drafted from your own sent mail',
 const WAVEFORM = [
   0.35, 0.6, 0.9, 0.5, 0.75, 1, 0.65, 0.4, 0.8, 0.55, 0.95, 0.7, 0.45, 0.85, 0.6, 0.3, 0.7, 0.9, 0.5, 0.65,
 ]
-const BRIEF = { format: 'Wide 16:9', length: '45 s', pace: 'Upbeat' }
+const BRIEF = { format: 'Wide 16:9', length: '45 s', pace: 'Upbeat', voiceover: 'Voiceover' }
 const ICON_SIZE = 12
 
 const playRender = frameLoop([
