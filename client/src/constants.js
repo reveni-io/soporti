@@ -89,6 +89,7 @@ export const FLOW_ZENDESK_NOTE_BLOCK = 'zendesk_note'
 export const FLOW_SHORTCUT_STORY_BLOCK = 'shortcut_story'
 export const FLOW_GMAIL_REPLY_BLOCK = 'gmail_reply'
 export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
+
 export const FLOW_OPERATOR_IS = 'is'
 export const FLOW_START_KIND = 'start'
 export const FLOW_TEXT_FIELD = 'text'
@@ -103,6 +104,7 @@ export const FLOW_TEAM_FIELD = 'team'
 export const FLOW_GUARD_FIELD = 'guard'
 export const FLOW_SOURCES_FIELD = 'sources'
 export const FLOW_OUTPUTS_FIELD = 'outputs'
+
 export const FLOW_OUT_PORT = 'out'
 export const FLOW_SPENT_PORT = 'spent'
 export const FLOW_YES_PORT = 'yes'
@@ -110,21 +112,26 @@ export const FLOW_NO_PORT = 'no'
 export const FLOW_AGAIN_PORT = 'again'
 export const FLOW_PASS_PORT = 'pass'
 export const FLOW_WARN_PORT = 'warn'
+
 export const FLOW_INTEGRATION_PREFIX = 'integration:'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
 export const FLOW_GMAIL_SEND = 'send'
+
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_WAITING = 'waiting'
 export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
+
 export const FLOW_ASK_APPROVAL = 'approval'
 export const FLOW_ASK_QUESTION = 'question'
+
 export const FLOW_VIEW_EDITOR = 'editor'
 export const FLOW_VIEW_RUNS = 'runs'
 export const FLOW_VIEW_ASK = 'ask'
+
 export const FLOW_RUN_PARAM = 'run'
 export const FLOW_FIRST_DAY = 1
 

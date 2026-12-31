@@ -340,12 +340,12 @@ async function resumeHeldRuns(isModelReady) {
   }
 }
 
+function tick() {
+  runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))
+}
+
 export async function startFlowPoller() {
   if (intervalHandle) return
-
-  const tick = () => {
-    runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))
-  }
 
   intervalHandle = setInterval(tick, POLL_INTERVAL_MS)
   intervalHandle.unref?.()

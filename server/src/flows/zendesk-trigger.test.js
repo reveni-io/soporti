@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../zendesk/client.js', () => ({ findComment: vi.fn(), getNewestComments: vi.fn(), getTicket: vi.fn() }))
-vi.mock('../schedules/zendesk-input.js', async importOriginal => ({
-  ...(await importOriginal()),
-  findCustomerMessages: vi.fn(),
-}))
+vi.mock('../schedules/zendesk-input.js', async importOriginal => {
+  const actual = await importOriginal()
+
+  return { ...actual, findCustomerMessages: vi.fn() }
+})
 
 const { findComment, getNewestComments, getTicket } = await import('../zendesk/client.js')
 const { findCustomerMessages } = await import('../schedules/zendesk-input.js')

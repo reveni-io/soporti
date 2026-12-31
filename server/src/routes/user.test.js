@@ -450,6 +450,7 @@ describe('user Shortcut teams and guards routes', () => {
     expect(missing.status).toBe(404)
     expect(missing.body.error).toBe('Shortcut is not set up. An admin can add its token in /admin.')
     expect(listTeams).toHaveBeenCalledTimes(1)
+    expect(listTeams).toHaveBeenCalledWith()
   })
 
   it('returns 500 without the raw error when the Shortcut teams cannot be listed', async () => {

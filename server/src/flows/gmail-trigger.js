@@ -8,6 +8,7 @@ const SEARCH_TOO_BIG =
 
 const LOOK_BACK_MS = 6 * 60 * 60_000
 const NOT_FROM_ME = '-from:me'
+const THREAD_KEY_PREFIX = 'thread:'
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
 
 export class NoEmailMatchError extends Error {}
@@ -37,7 +38,7 @@ export async function readNewestEmail(userId, start) {
 }
 
 function toItem(candidate, mode) {
-  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `thread:${candidate.ref}`
+  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `${THREAD_KEY_PREFIX}${candidate.ref}`
 
   return { key, ref: candidate.ref, messageId: messageIdOf(candidate.key) }
 }

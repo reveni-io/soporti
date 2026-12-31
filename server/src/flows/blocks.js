@@ -41,6 +41,7 @@ import {
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_WEEKDAY_MAX,
   SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
@@ -50,7 +51,6 @@ import { isValidTimezone } from '../schedules/next-run.js'
 const NUMERIC_ID_RE = /^\d{1,20}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
-const LAST_WEEKDAY = 6
 const DEFAULT_DAY = 1
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
@@ -313,8 +313,8 @@ function parseTimezone(value) {
 }
 
 function checkScheduleDay({ repeats, day }) {
-  if (repeats === SCHEDULE_WEEKLY && day > LAST_WEEKDAY)
-    return `must be a day of the week, from 0 (Sunday) to ${LAST_WEEKDAY}`
+  if (repeats === SCHEDULE_WEEKLY && day > SCHEDULE_WEEKDAY_MAX)
+    return `must be a day of the week, from 0 (Sunday) to ${SCHEDULE_WEEKDAY_MAX}`
   if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
 
   return null

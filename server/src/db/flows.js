@@ -10,12 +10,16 @@ const flowColumns = {
   updatedAt: flows.updatedAt,
 }
 
+export function flowsOfUser(userId) {
+  return eq(flows.userId, userId)
+}
+
 function ownedFlow(id, userId) {
-  return and(eq(flows.id, id), eq(flows.userId, userId))
+  return and(eq(flows.id, id), flowsOfUser(userId))
 }
 
 export async function listFlows(userId) {
-  return getDb().select(flowColumns).from(flows).where(eq(flows.userId, userId)).orderBy(flows.name, flows.id)
+  return getDb().select(flowColumns).from(flows).where(flowsOfUser(userId)).orderBy(flows.name, flows.id)
 }
 
 export async function getFlow(id, userId) {

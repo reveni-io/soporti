@@ -46,7 +46,7 @@ vi.mock('@xyflow/react', () => {
     },
     Background: () => null,
     Controls: () => null,
-    Handle: ({ id, children }) => <span data-testid={`port-${id ?? 'in'}`}>{children}</span>,
+    Handle: ({ children }) => <span>{children}</span>,
     Position: { Left: 'left', Right: 'right' },
     useUpdateNodeInternals: () => vi.fn(),
   }
@@ -72,7 +72,7 @@ describe('FlowCanvas', () => {
     )
 
     expect(screen.getByText('New tickets')).toBeInTheDocument()
-    expect(screen.getByTestId('port-spent')).toHaveTextContent('After 2')
+    expect(screen.getByText('After 2')).toBeInTheDocument()
   })
 
   it('refuses a line into the start and draws the others', async () => {

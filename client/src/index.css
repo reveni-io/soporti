@@ -131,6 +131,11 @@
   --waiting-ask-text-width: 24rem;
   --run-diagram-height: 20rem;
   --run-now-ticket-width: 14rem;
+  --flow-block-width: 13rem;
+  --flow-list-intro-width: 22rem;
+  --flow-list-text-width: 36rem;
+  --flow-list-content-width: 66rem;
+  --flow-template-min-width: 16rem;
   --export-progress-width: 14.5rem;
   --video-chat-min-width: 21rem;
   --sidebar-drawer-width: min(22rem, 88vw);

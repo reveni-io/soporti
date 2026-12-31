@@ -6,6 +6,7 @@ import { findGoOnStart } from './go-on.js'
 
 const LOOP_CHECKS = 5
 const SPENT_LOOP_REASON = '"Does it hold?" used all its tries and nothing comes after.'
+const UNANSWERED_REASON = '"Does it hold?" got no answer in time.'
 const SHOPIFY_DOWN = 'Shopify is down'
 const STEP_MS = 1500
 const WAITED_MS = 90_000
@@ -392,8 +393,7 @@ describe('runFlowGraph', () => {
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'b') return { values: { reply: 'Hi' }, port: 'out' }
       if (block.id === 'c') return { values: {}, port: 'out', updates: { draft: { reply: 'Hello' } } }
-      if (block.id === 'd')
-        return { values: { seen: outputs.draft.reply }, stop: '"Does it hold?" got no answer in time.' }
+      if (block.id === 'd') return { values: { seen: outputs.draft.reply }, stop: UNANSWERED_REASON }
 
       return { values: {}, port: 'out' }
     })
@@ -405,7 +405,7 @@ describe('runFlowGraph', () => {
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
-      reason: '"Does it hold?" got no answer in time.',
+      reason: UNANSWERED_REASON,
     })
   })
 

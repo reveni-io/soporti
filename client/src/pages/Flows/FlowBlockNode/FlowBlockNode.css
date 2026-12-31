@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp3);
-  width: 13rem;
+  width: var(--flow-block-width);
   min-height: var(--sp16);
   padding: var(--sp3);
   border: 1px solid var(--flow-block-border);

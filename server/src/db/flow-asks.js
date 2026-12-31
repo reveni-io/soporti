@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { flowsOfUser } from './flows.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
@@ -75,7 +76,7 @@ export async function listOpenFlowAsks(userId) {
 
 export async function findOpenFlowAsk(runId, ownerId) {
   const [row] = await selectAsks()
-    .where(and(eq(flowAsks.runId, runId), eq(flows.userId, ownerId), isNull(flowAsks.answeredAt)))
+    .where(and(eq(flowAsks.runId, runId), flowsOfUser(ownerId), isNull(flowAsks.answeredAt)))
     .limit(1)
 
   return row ?? null

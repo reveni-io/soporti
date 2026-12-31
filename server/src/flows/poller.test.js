@@ -263,6 +263,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13]])
     expect(startFlowRun).not.toHaveBeenCalled()
     expect(findItems).toHaveBeenCalledTimes(1)
+    expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
 
@@ -319,7 +320,9 @@ describe('runFlowPollOnce', () => {
     startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
 
     await runFlowPollOnce()
+
     expect(startFlowRun).toHaveBeenCalledTimes(3)
+    expect(startFlowRun.mock.calls.map(([, { trigger }]) => trigger.id)).toEqual(['1', '2', '3'])
 
     await vi.advanceTimersByTimeAsync(FLOW_RUN_SLOT_MS)
     claimFlowItem.mockImplementation(async (_flowId, key) => key === 'ticket:4')

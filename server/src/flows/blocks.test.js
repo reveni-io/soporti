@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_LONG_TEXT_MAX_LENGTH, SCHEDULE_MONTH_DAY_MAX } from '../constants.js'
+import { FLOW_LONG_TEXT_MAX_LENGTH, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKDAY_MAX } from '../constants.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
 
 const AGENT = { type: 'agent', title: 'Triage' }
@@ -97,7 +97,10 @@ describe('parseBlockValues on a schedule', () => {
       `"Day" in "Every Friday" must be a number from 0 to ${SCHEDULE_MONTH_DAY_MAX}.`,
     ],
     [{ timezone: 'Mars/Olympus' }, '"Time zone" in "Every Friday" must be a time zone like Europe/Madrid.'],
-    [{ repeats: 'weekly', day: 7 }, '"Day" in "Every Friday" must be a day of the week, from 0 (Sunday) to 6.'],
+    [
+      { repeats: 'weekly', day: SCHEDULE_WEEKDAY_MAX + 1 },
+      `"Day" in "Every Friday" must be a day of the week, from 0 (Sunday) to ${SCHEDULE_WEEKDAY_MAX}.`,
+    ],
     [
       { repeats: 'monthly', day: 0 },
       `"Day" in "Every Friday" must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}.`,

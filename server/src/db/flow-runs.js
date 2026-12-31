@@ -1,5 +1,6 @@
 import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { flowsOfUser } from './flows.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
@@ -113,7 +114,7 @@ export async function listLastFlowRuns(userId) {
     .from(flows)
     .innerJoinLateral(lastRun, sql`true`)
     .leftJoinLateral(openAsk, sql`true`)
-    .where(eq(flows.userId, userId))
+    .where(flowsOfUser(userId))
 
   return rows
 }
@@ -133,7 +134,7 @@ export async function listFlowRuns(flowId, userId) {
     .select({ ...runColumns, graph: graphIfChanged, flowGraph: flows.graph })
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, false)))
+    .where(and(eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.isTest, false)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
   const waiting = await listWaitingBlocks(rows.filter(row => row.status === FLOW_RUN_WAITING).map(row => row.id))
@@ -149,7 +150,7 @@ export async function getFlowRun(id, { flowId, userId, isTest }) {
     .select(resumeColumns)
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .where(and(eq(flowRuns.id, id), eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, isTest)))
+    .where(and(eq(flowRuns.id, id), eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.isTest, isTest)))
 
   return row ?? null
 }
@@ -158,7 +159,7 @@ function flowOwnedBy(db, userId) {
   return db
     .select({ id: flows.id })
     .from(flows)
-    .where(and(eq(flows.id, flowRuns.flowId), eq(flows.userId, userId)))
+    .where(and(eq(flows.id, flowRuns.flowId), flowsOfUser(userId)))
 }
 
 export async function markFlowRunContinued(id, { flowId, userId }) {
@@ -268,7 +269,7 @@ export async function listWaitingFlowRunIds(flowId, userId) {
     .select({ id: flowRuns.id })
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
-    .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.status, FLOW_RUN_WAITING)))
+    .where(and(eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.status, FLOW_RUN_WAITING)))
 
   return rows.map(row => row.id)
 }

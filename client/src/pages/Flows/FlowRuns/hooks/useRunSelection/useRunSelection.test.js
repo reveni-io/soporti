@@ -2,9 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { ROUTES } from '../../../../../router/constants.js'
 import { useRunSelection } from './useRunSelection.js'
 
-const RUNS_PATH = '/flows/3/runs'
+const FLOW_ID_PARAM = ':flowId'
+const RUNS_PATH = ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, 3)
 
 function routerAt(entry) {
   return function Router({ children }) {
