@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VideoComposer from './VideoComposer.jsx'
 
@@ -80,6 +80,60 @@ describe('VideoComposer', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Shorter intro')
+  })
+
+  it('keeps the attached files when sending fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ attachment: { name: 'notes.pdf', text: 'Show the export first.' } }),
+    })
+    const onSend = vi.fn().mockResolvedValue(false)
+    const user = userEvent.setup()
+    render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        token="tok"
+        onLogout={vi.fn()}
+        onSend={onSend}
+      />
+    )
+
+    await user.upload(
+      screen.getByLabelText('Attach files'),
+      new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('list', { name: 'Attachments' })).toHaveTextContent('notes.pdf')
+  })
+
+  it('cannot send while a file is still uploading', async () => {
+    let finishUpload
+    global.fetch = vi.fn(() => new Promise(resolve => (finishUpload = resolve)))
+    const user = userEvent.setup()
+    render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        token="tok"
+        onLogout={vi.fn()}
+        onSend={vi.fn()}
+      />
+    )
+
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Use this logo')
+    await user.upload(screen.getByLabelText('Attach files'), new File(['png'], 'logo.png', { type: 'image/png' }))
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+
+    finishUpload({ ok: true, status: 200, json: async () => ({ attachment: { name: 'logo.png', imageId: 'img-1' } }) })
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
   })
 
   it('cannot send an empty message or while busy', async () => {
