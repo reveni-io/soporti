@@ -183,6 +183,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ suggestion })
+      expect(parseIdea).toHaveBeenCalledTimes(1)
       expect(parseIdea).toHaveBeenCalledWith('  A vertical tour of the reports page ')
       expect(suggestBrief).toHaveBeenCalledTimes(1)
       expect(suggestBrief).toHaveBeenCalledWith('A vertical tour of the reports page', {
@@ -219,6 +220,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(500)
       expect(res.body).toEqual({ error: 'Failed to fill in the brief.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('Failed to fill in a video brief:', expect.any(Error))
     })
   })

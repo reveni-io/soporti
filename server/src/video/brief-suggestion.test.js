@@ -10,7 +10,16 @@ vi.mock('@openai/agents', () => {
 vi.mock('../agent/run-streamed.js', () => ({ runStreamed: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ resolveModelForAgent: vi.fn() }))
 vi.mock('../agent/run-tracking.js', () => {
-  return { trackAgentRun: vi.fn(async (_options, runAgent) => ({ result: await runAgent() })) }
+  return {
+    trackAgentRun: vi.fn(async ({ failureReason }, runAgent) => {
+      const result = await runAgent()
+      const failure = failureReason?.(result)
+
+      if (failure) throw new Error(failure)
+
+      return { result }
+    }),
+  }
 })
 vi.mock('../github/client.js', () => ({ listRepos: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
@@ -100,6 +109,15 @@ describe('suggestBrief', () => {
     const [{ failureReason }] = trackAgentRun.mock.calls[0]
     expect(failureReason({ finalOutput: null })).toBe('The video model returned no brief.')
     expect(failureReason({ finalOutput: { repos: [] } })).toBeNull()
+  })
+
+  it('answers that nothing was deduced when the model returns no brief', async () => {
+    runStreamed.mockResolvedValue({ finalOutput: null })
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
   })
 
   it('drops the repos that are not available and the values outside the brief rules', async () => {

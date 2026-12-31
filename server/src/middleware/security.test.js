@@ -163,6 +163,8 @@ describe('setupSecurity', () => {
     setupSecurity(app)
     const suggestionCall = mockRateLimit.mock.calls[6][0]
 
+    expect(mockRateLimit).toHaveBeenCalledTimes(9)
+
     expect(suggestionCall.windowMs).toBe(60_000)
     expect(suggestionCall.limit).toBe(20)
     expect(suggestionCall.message).toEqual({ error: 'Too many requests. Please wait a moment.' })

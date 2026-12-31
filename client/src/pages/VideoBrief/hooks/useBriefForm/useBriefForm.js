@@ -86,6 +86,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   function touch(name) {
     touchedRef.current.add(name)
+
     if (name === 'repos') setRepoMatch(previous => ({ ...previous, isNoRepoMatch: false }))
   }
 

@@ -125,7 +125,7 @@ export async function suggestBrief(idea, { userId, signal }) {
 
     return output ? parseSuggestion(output, repos) : null
   } catch (err) {
-    if (limited.aborted) return null
+    if (limited.aborted || err.message === NO_OUTPUT_ERROR) return null
 
     throw err
   }
