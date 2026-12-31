@@ -28,6 +28,7 @@ import { composeVideo } from './agent.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import config from '../config.js'
 import {
   MS_PER_SECOND,
   VIDEO_PHASE_COMPOSING,
@@ -39,7 +40,7 @@ import {
   VIDEO_STATUS_READY,
 } from '../constants.js'
 
-const MAX_RUNNING_JOBS = 1
+const SLOTS_PER_TYPE = 1
 const POLL_INTERVAL_MS = 15_000
 const THUMBNAIL_POSITION = 0.35
 const WORK_ROOT = join(tmpdir(), 'soporti-videos')
@@ -211,8 +212,16 @@ function countRunningJobs() {
   return JOB_TYPES.reduce((total, type) => total + type.running.size, 0)
 }
 
+function hasFreeSlot(type) {
+  const running = config.video.sharedSlot ? countRunningJobs() : type.running.size
+
+  return running < SLOTS_PER_TYPE
+}
+
 async function claimNextJob() {
   for (const type of JOB_TYPES) {
+    if (!hasFreeSlot(type)) continue
+
     const job = await type.claim()
 
     if (job) return { type, job }
@@ -222,7 +231,7 @@ async function claimNextJob() {
 }
 
 async function claimWhileFree() {
-  while (!loop.stopped && countRunningJobs() < MAX_RUNNING_JOBS) {
+  while (!loop.stopped) {
     const next = await claimNextJob()
 
     if (!next) return

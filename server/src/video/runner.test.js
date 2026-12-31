@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), rm: vi.fn() }))
+vi.mock('../config.js', () => ({ default: { video: { sharedSlot: false } } }))
 vi.mock('../db/video-versions.js', () => {
   return {
     claimNextVersion: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('./progress.js', async importOriginal => {
 })
 
 const { readFile, rm } = await import('node:fs/promises')
+const { default: config } = await import('../config.js')
 const versions = await import('../db/video-versions.js')
 const exportsDb = await import('../db/video-exports.js')
 const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js')
@@ -54,6 +56,7 @@ const PNG = Buffer.from('png-bytes')
 const JPEG = Buffer.from('jpeg-bytes')
 const FILES = { 'project.json': '{}' }
 const ASSETS = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
+const WORK_DIR_JOB_RE = /(\d+)-\d+$/
 
 let reporter
 
@@ -71,6 +74,14 @@ function job(overrides = {}) {
 
 function exportJob(overrides = {}) {
   return { id: 51, videoId: 'video-2', version: 3, video: { id: 'video-2', userId: 7, title: 'Refunds' }, ...overrides }
+}
+
+function renderedJobIds() {
+  return renderVideo.mock.calls.map(([options]) => Number(WORK_DIR_JOB_RE.exec(options.workDir)[1]))
+}
+
+function composedJobIds() {
+  return composeVideo.mock.calls.map(([item]) => item.id)
 }
 
 function renderResult() {
@@ -112,6 +123,7 @@ function hangUntilAborted() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  config.video.sharedSlot = false
   reporter = { update: vi.fn(), step: vi.fn(), event: vi.fn(), close: vi.fn().mockResolvedValue(undefined) }
   createProgressReporter.mockReturnValue(reporter)
   versions.requeueInterruptedVersions.mockResolvedValue(0)
@@ -356,7 +368,34 @@ describe('video runner', () => {
     expect(notifyExportOutcome).not.toHaveBeenCalled()
   })
 
-  it('runs one job at a time, compositions before exports, and claims the next when one ends', async () => {
+  it('composes a version while an MP4 exports, one job of each type at a time', async () => {
+    let finishExport
+    let finishComposition
+
+    renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
+    composeVideo.mockImplementationOnce(() => new Promise(resolve => (finishComposition = resolve)))
+    queueExports(exportJob({ id: 1 }), exportJob({ id: 2 }))
+    queueVersions(job({ id: 3 }), job({ id: 4 }))
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(composeVideo).toHaveBeenCalledTimes(1))
+    wakeVideoRunner()
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    expect(renderedJobIds()).toEqual([1])
+    expect(composedJobIds()).toEqual([3])
+
+    finishComposition({ summary: 'Composed.', durationMs: 9000 })
+    finishExport(renderResult())
+    await settle(4)
+    expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3, 4])
+    expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
+  })
+
+  it('runs one job at a time, compositions before exports, when the slot is shared', async () => {
+    config.video.sharedSlot = true
+
     let finishExport
 
     renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
@@ -375,6 +414,8 @@ describe('video runner', () => {
 
     expect(versions.markPreviewReady.mock.calls.map(([item]) => item.id)).toEqual([3])
     expect(exportsDb.completeExport.mock.calls.map(([item]) => item.id)).toEqual([1, 2])
+    expect(renderedJobIds()).toEqual([1, 2])
+    expect(composedJobIds()).toEqual([3])
     expect(composeVideo.mock.invocationCallOrder[0]).toBeLessThan(renderVideo.mock.invocationCallOrder[1])
   })
 

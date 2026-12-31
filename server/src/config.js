@@ -122,6 +122,7 @@ const config = {
     maxSubframes: parseInt(process.env.VIDEO_MAX_SUBFRAMES || '16', 10) || 16,
     ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
     maxTurns: parseInt(process.env.VIDEO_MAX_TURNS || '300', 10) || 300,
+    sharedSlot: process.env.VIDEO_SHARED_SLOT === 'true',
   },
 
   review: {

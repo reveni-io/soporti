@@ -380,12 +380,37 @@ more Chromium to synthesize the soundtrack and plan the frames. Give the server
 API needs. Frames are blended inside the workers, so an export never blocks the
 API's event loop.
 
+**Compositions and exports side by side.** The server composes one version and
+exports one MP4 at a time, each in its own slot, so a long export never holds
+up someone else's composition. A composition spends most of its time waiting
+for the model, but its checks and frames open one more Chromium (~450 MB) next
+to the export's workers. Measured with the kit example
+(`server/src/video/__fixtures__/example-project.js`, 7 s at 30 fps, no model or
+network) inside `systemd-run --user --scope -p CPUQuota=100% -p MemoryMax=2G`
+pinned to one core, twice. That is a cgroup emulation of a 1 vCPU / 2 GB
+instance with one render worker, run on a shared 8-core host, not a measurement
+on a real small instance:
+
+| Run | Export | Check + 12-frame sheet | Peak memory |
+|---|---|---|---|
+| Export alone | 143–150 s | — | 872–879 MB |
+| Composition tools alone | — | 1.3 s + 7.2 s | 454 MB |
+| Both at once | 154 s | 2.5 s + 22.5 s | 951–966 MB |
+
+Both fit in 2 GB with room to spare, so side by side is the default on the
+smallest instance too: the export barely slows down, and while it runs a
+composition's checks and frames take about three times longer. The host was
+shared with other work during the runs (load average 7–18), so read the times
+as a ceiling. If a real small instance runs short of memory, set
+`VIDEO_SHARED_SLOT=true` to go back to one job at a time, compositions first.
+
 | Variable | Default | Description |
 |---|---|---|
 | `VIDEO_RENDER_WORKERS` | `max(1, min(4, CPUs - 1))` | Render processes working in parallel, each with its own Chromium. Lower it on a small instance |
 | `VIDEO_MAX_SUBFRAMES` | `16` | Cap on the motion-blur subframes captured per frame |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary that encodes the videos |
 | `VIDEO_MAX_TURNS` | `300` | Safety net of agent turns per video version. At the limit the agent wraps up, and the version only succeeds if the last check of its files passed |
+| `VIDEO_SHARED_SLOT` | `false` | `true` runs one video job at a time, compositions first, instead of one composition and one MP4 export side by side |
 
 **Export time.** Seeking a frame takes ~3 ms, but each captured subframe (seek +
 PNG screenshot at 1080p) costs ~100–150 ms of CPU, and motion blur averages ~3
