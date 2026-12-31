@@ -15,6 +15,7 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}`
 const STORY_TITLE = 'Repeat an order'
+const PULL_REQUEST_TITLE = 'Add recurring orders'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -46,11 +47,11 @@ describe('resolveIdeaSource', () => {
     const { signal } = new AbortController()
     const found = { kind: VIDEO_SOURCE_PULL_REQUEST, link: { repo: REPO, number: PULL_REQUEST_NUMBER } }
 
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: 'feat/recurring' } })
 
     const resolved = await resolveIdeaSource(found, [REPO], { signal })
 
-    expect(resolved.title).toBe('Add recurring orders')
+    expect(resolved.title).toBe(PULL_REQUEST_TITLE)
     expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal })
   })

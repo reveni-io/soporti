@@ -13,6 +13,8 @@ const TOOL_ID = 'shortcut'
 const TOOL_NAME = 'Shortcut'
 const NOT_FOUND_STATUS = 404
 const RATE_LIMITED_STATUS = 429
+const RATE_LIMITED = 'Too many requests'
+const NOT_CONFIGURED = 'Shortcut is not configured'
 const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: TOOL_ID, id: STORY_ID }
 const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
@@ -75,9 +77,9 @@ describe('resolveStory', () => {
   })
 
   it('lets any other failure reach the caller', async () => {
-    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Too many requests'), { status: RATE_LIMITED_STATUS }))
+    shortcut.getStory.mockRejectedValue(Object.assign(new Error(RATE_LIMITED), { status: RATE_LIMITED_STATUS }))
 
-    await expect(resolveStory({ tool: TOOL_ID, id: STORY_ID })).rejects.toThrow('Too many requests')
+    await expect(resolveStory({ tool: TOOL_ID, id: STORY_ID })).rejects.toThrow(RATE_LIMITED)
   })
 })
 
@@ -113,14 +115,14 @@ describe('loadStory', () => {
   it('logs the reason and returns nothing when the story cannot be read', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    shortcut.getStory.mockRejectedValue(new Error('Shortcut is not configured'))
+    shortcut.getStory.mockRejectedValue(new Error(NOT_CONFIGURED))
 
     expect(await loadStory(SOURCE)).toBeNull()
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(
       '[videos] Failed to read the story of a video:',
       `shortcut#${STORY_ID}`,
-      'Shortcut is not configured'
+      NOT_CONFIGURED
     )
 
     consoleError.mockRestore()

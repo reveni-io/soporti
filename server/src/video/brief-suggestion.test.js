@@ -39,6 +39,8 @@ const { suggestBrief } = await import('./brief-suggestion.js')
 const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
+const TOOL_ID = 'shortcut'
+const TOOL_NAME = 'Shortcut'
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app and customer account', language: 'TypeScript' },
   { fullName: 'acme/ui', description: 'Buttons, tables and forms', language: 'TypeScript' },
@@ -542,10 +544,10 @@ describe('suggestBrief', () => {
         suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
         source: {
           kind: VIDEO_SOURCE_STORY,
-          tool: 'shortcut',
+          tool: TOOL_ID,
           id: STORY_ID,
           title: STORY_TITLE,
-          toolName: 'Shortcut',
+          toolName: TOOL_NAME,
         },
         sourceError: null,
       })

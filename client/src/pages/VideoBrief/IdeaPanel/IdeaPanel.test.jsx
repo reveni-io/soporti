@@ -14,12 +14,14 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://example.com/${PULL_REQUEST_REPO}/pull/${PULL_REQUEST_NUMBER}`
 const STORY_ID = 1290
 const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
+const TOOL_NAME = 'Shortcut'
+const STORY_TITLE = 'Repeat an order'
 const STORY_SOURCE = {
   kind: VIDEO_START_KINDS.STORY,
   tool: 'shortcut',
   id: STORY_ID,
-  title: 'Repeat an order',
-  toolName: 'Shortcut',
+  title: STORY_TITLE,
+  toolName: TOOL_NAME,
 }
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
@@ -140,7 +142,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
-        storyTools={['Shortcut']}
+        storyTools={[TOOL_NAME]}
         source={null}
         error={null}
         isCreating={false}
@@ -156,7 +158,7 @@ describe('IdeaPanel', () => {
     expect(screen.getByText(LINK_HINT_RE)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What do you want to show?' })).toHaveAttribute(
       'placeholder',
-      'Paste the link of a Shortcut story, and add what to focus on if you like.'
+      `Paste the link of a ${TOOL_NAME} story, and add what to focus on if you like.`
     )
   })
 
@@ -183,7 +185,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea={STORY_LINK}
-        storyTools={['Shortcut']}
+        storyTools={[TOOL_NAME]}
         source={STORY_SOURCE}
         error={null}
         isCreating={false}
@@ -196,8 +198,8 @@ describe('IdeaPanel', () => {
 
     const card = screen.getByRole('status')
 
-    expect(card).toHaveTextContent('Repeat an order')
-    expect(card).toHaveTextContent('Soporti uses the title, the description and the tasks of the Shortcut story.')
+    expect(card).toHaveTextContent(STORY_TITLE)
+    expect(card).toHaveTextContent(`Soporti uses the title, the description and the tasks of the ${TOOL_NAME} story.`)
     expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
   })
 

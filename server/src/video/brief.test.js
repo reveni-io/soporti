@@ -106,7 +106,7 @@ describe('parseBrief', () => {
       expect(result.value.repos).toEqual([REPO])
       expect(result.sourceTitle).toBe(STORY_TITLE)
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: undefined })
+      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, NO_SIGNAL)
     })
 
     it('still asks for a repo, since a story names none', async () => {

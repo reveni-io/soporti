@@ -82,7 +82,7 @@ describe('readStory', () => {
 
   it('refuses a source of a task tool it does not know', () => {
     expect(() => readStory({ kind: VIDEO_SOURCE_STORY, tool: UNKNOWN_TOOL_ID, id: 1 })).toThrow(
-      'No task tool is called "nowhere".'
+      `No task tool is called "${UNKNOWN_TOOL_ID}".`
     )
   })
 })
