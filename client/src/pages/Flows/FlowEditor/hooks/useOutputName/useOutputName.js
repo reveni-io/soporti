@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
 const VALID_OUTPUT_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
@@ -8,10 +8,17 @@ export function useOutputName({ name, isTaken, onRename }) {
   const [saved, setSaved] = useState(name)
   const isFreedAgain = text !== saved && VALID_OUTPUT_NAME_RE.test(text) && !isTaken(text)
 
-  if (name !== saved || isFreedAgain) {
+  if (name !== saved) {
     setSaved(name)
     setText(name)
   }
+
+  useEffect(() => {
+    if (!isFreedAgain) return
+
+    setSaved(text)
+    onRename(text)
+  }, [isFreedAgain, text, onRename])
 
   function change(value) {
     const next = value.toLowerCase().replace(OUTPUT_NAME_RE, '_')

@@ -127,36 +127,49 @@ async function pollFlowOnce(flow) {
   }
 }
 
-export function continueAnsweredRun(run) {
+function logGoOnFailure(run, err) {
+  console.error(`[flows] Failed to go on with answered run ${run.id}:`, err.message)
+}
+
+function goOnUnlessHeld(run, isModelReady) {
+  if (!isModelReady && needsModel(run.graph)) return
   if (!hasRoom(run.flowId)) return
 
-  const finished = continueFlowRun(run.id).catch(err => {
-    console.error(`[flows] Failed to go on with answered run ${run.id}:`, err.message)
-  })
+  const finished = continueFlowRun(run.id).catch(err => logGoOnFailure(run, err))
 
   trackRun(run.flowId, finished)
 }
 
-async function continueAnsweredRuns() {
+export async function continueAnsweredRun(run) {
+  try {
+    goOnUnlessHeld(run, await isChannelConfigured(LLM_CHANNEL_BOTS))
+  } catch (err) {
+    logGoOnFailure(run, err)
+  }
+}
+
+async function continueAnsweredRuns(isModelReady) {
   await answerLateFlowAsks(new Date())
 
   const runs = await listAnsweredFlowRuns()
 
-  runs.forEach(continueAnsweredRun)
+  runs.forEach(run => goOnUnlessHeld(run, isModelReady))
 }
 
-async function listFlowsToCheck() {
+async function listFlowsToCheck(isModelReady) {
   const flows = await listEnabledFlows()
 
-  if (await isChannelConfigured(LLM_CHANNEL_BOTS)) return flows
+  if (isModelReady) return flows
 
   return flows.filter(flow => !needsModel(flow.graph))
 }
 
 export async function runFlowPollOnce() {
-  await continueAnsweredRuns()
+  const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
 
-  const flows = await listFlowsToCheck()
+  await continueAnsweredRuns(isModelReady)
+
+  const flows = await listFlowsToCheck(isModelReady)
 
   await Promise.all(flows.map(pollFlowOnce))
 }

@@ -5,6 +5,7 @@ import { useShareFlowTemplate } from './useShareFlowTemplate.js'
 describe('useShareFlowTemplate', () => {
   it('shares the picked flow, clears the form and tells the page', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ template: { id: 'a1' } }) })
+
     const onShared = vi.fn()
 
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout: vi.fn(), onShared }))
@@ -33,6 +34,7 @@ describe('useShareFlowTemplate', () => {
     global.fetch = vi
       .fn()
       .mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'Flow not found.' }) })
+
     const onShared = vi.fn()
 
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout: vi.fn(), onShared }))
@@ -49,6 +51,7 @@ describe('useShareFlowTemplate', () => {
 
   it('logs out instead of showing an error when the session is gone', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout, onShared: vi.fn() }))

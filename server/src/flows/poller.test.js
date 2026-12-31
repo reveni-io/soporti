@@ -153,6 +153,7 @@ describe('runFlowPollOnce', () => {
       [3, 'ticket:2'],
       [3, 'ticket:3'],
     ])
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
 
     settleRuns()
@@ -172,7 +173,7 @@ describe('runFlowPollOnce', () => {
       settleRuns = resolve
     })
     continueFlowRun.mockReturnValue(runsSettle)
-    listAnsweredFlowRuns.mockResolvedValue([11, 12, 13, 14].map(id => ({ id, flowId: 3 })))
+    listAnsweredFlowRuns.mockResolvedValue([11, 12, 13, 14].map(id => ({ id, flowId: 3, graph: FLOW.graph })))
     findItems.mockResolvedValue({ items: [{ key: 'ticket:1', ref: '1' }], checkedUntil: null })
 
     await runFlowPollOnce()
@@ -186,7 +187,7 @@ describe('runFlowPollOnce', () => {
 
     settleRuns()
     await runsSettle
-    listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3 }])
+    listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3, graph: FLOW.graph }])
     await runFlowPollOnce()
 
     expect(continueFlowRun).toHaveBeenCalledTimes(4)
@@ -196,13 +197,38 @@ describe('runFlowPollOnce', () => {
   it('counts a run that goes on after an answer given on the web or in Slack in the three of its flow', async () => {
     continueFlowRun.mockReturnValue(new Promise(() => {}))
 
-    ;[11, 12, 13, 14].forEach(id => continueAnsweredRun({ id, flowId: 3 }))
+    await Promise.all([11, 12, 13, 14].map(id => continueAnsweredRun({ id, flowId: 3, graph: FLOW.graph })))
     findItems.mockResolvedValue({ items: [{ key: 'ticket:1', ref: '1' }], checkedUntil: null })
     await runFlowPollOnce()
 
     expect(continueFlowRun).toHaveBeenCalledTimes(3)
     expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13]])
     expect(startFlowRun).not.toHaveBeenCalled()
+  })
+
+  it('holds a run answered on the web or in Slack while its flow needs a model and there is none', async () => {
+    const withoutModel = { blocks: [START, { id: 'b', type: 'slack_message' }], lines: [] }
+
+    isChannelConfigured.mockResolvedValue(false)
+
+    await continueAnsweredRun({ id: 11, flowId: 3, graph: FLOW.graph })
+    await continueAnsweredRun({ id: 12, flowId: 4, graph: withoutModel })
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(1)
+    expect(continueFlowRun).toHaveBeenCalledWith(12)
+  })
+
+  it('logs an answered run that cannot go on because the model could not be checked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    isChannelConfigured.mockRejectedValue(new Error('DB down'))
+
+    await continueAnsweredRun({ id: 11, flowId: 3, graph: FLOW.graph })
+
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'DB down')
+    consoleError.mockRestore()
   })
 
   it('frees the place of a run that has not ended after half an hour, so a stuck run does not hold the flow', async () => {
@@ -250,8 +276,8 @@ describe('runFlowPollOnce', () => {
   it('goes on with the other answered runs when one cannot go on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     listAnsweredFlowRuns.mockResolvedValue([
-      { id: 11, flowId: 3 },
-      { id: 12, flowId: 3 },
+      { id: 11, flowId: 3, graph: FLOW.graph },
+      { id: 12, flowId: 3, graph: FLOW.graph },
     ])
     continueFlowRun.mockRejectedValueOnce(new Error('No saved state'))
 
@@ -305,11 +331,14 @@ describe('runFlowPollOnce', () => {
     consoleError.mockRestore()
   })
 
-  it('without a model, goes on with answered runs and checks only the flows that need no model', async () => {
+  it('without a model, holds the answered runs and the flows that need one, and goes on with the rest', async () => {
     const withoutModel = { ...FLOW, id: 4, graph: { blocks: [START, { id: 'b', type: 'slack_message' }], lines: [] } }
     const withBot = { ...FLOW, id: 5, graph: { blocks: [START, { id: 'b', type: 'bot' }], lines: [] } }
     isChannelConfigured.mockResolvedValue(false)
-    listAnsweredFlowRuns.mockResolvedValue([{ id: 11, flowId: 5 }])
+    listAnsweredFlowRuns.mockResolvedValue([
+      { id: 11, flowId: 5, graph: withBot.graph },
+      { id: 12, flowId: 4, graph: withoutModel.graph },
+    ])
     listEnabledFlows.mockResolvedValue([FLOW, withoutModel, withBot])
     findItems.mockResolvedValue({ items: [], checkedUntil: null })
 
@@ -318,7 +347,7 @@ describe('runFlowPollOnce', () => {
     expect(isChannelConfigured).toHaveBeenCalledTimes(1)
     expect(isChannelConfigured).toHaveBeenCalledWith('bots')
     expect(continueFlowRun).toHaveBeenCalledTimes(1)
-    expect(continueFlowRun).toHaveBeenCalledWith(11)
+    expect(continueFlowRun).toHaveBeenCalledWith(12)
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), CHECKED_AT)
   })
@@ -328,6 +357,7 @@ describe('startFlowPoller', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     _resetFlowPollerForTests()
+    isChannelConfigured.mockResolvedValue(true)
     listAnsweredFlowRuns.mockResolvedValue([])
     listEnabledFlows.mockResolvedValue([])
   })
@@ -350,7 +380,7 @@ describe('startFlowPoller', () => {
     const holding = new Promise(() => {})
     const resumed = [11, 12, 13].map(id => ({ run: { id, flowId: 3 }, finished: holding }))
     resumeInterruptedFlowRuns.mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(resumed), 5)))
-    listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3 }])
+    listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3, graph: FLOW.graph }])
 
     await startFlowPoller()
 

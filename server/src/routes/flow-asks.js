@@ -132,7 +132,7 @@ router.post('/:id/answer', refuseWhileImpersonating, async (req, res) => {
 
     if (!answered) return res.status(409).json({ error: findAnswerRefusal(ask) ?? ALREADY_ANSWERED })
 
-    continueAnsweredRun({ id: ask.runId, flowId: ask.flowId })
+    continueAnsweredRun({ id: ask.runId, flowId: ask.flowId, graph: ask.graph })
     res.json({ ask: toAskView({ ...ask, ...answered }, req.user.id) })
   } catch (err) {
     console.error('Failed to answer a flow question:', err)

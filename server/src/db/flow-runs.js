@@ -252,8 +252,13 @@ export async function listAnsweredFlowRuns() {
   const db = getDb()
 
   return db
-    .select({ id: flowRuns.id, flowId: flowRuns.flowId })
+    .select({
+      id: flowRuns.id,
+      flowId: flowRuns.flowId,
+      graph: sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph),
+    })
     .from(flowRuns)
+    .leftJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.status, FLOW_RUN_WAITING), exists(unusedAnswersOf(db, flowRuns.id))))
     .orderBy(flowRuns.id)
 }

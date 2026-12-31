@@ -5,6 +5,8 @@ import {
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_MAX_BLOCKS,
+  FLOW_MAX_LOOP_TIMES,
   FLOW_NAME_RE,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_SPENT_PORT,
@@ -16,9 +18,7 @@ import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 import { listReferences, usesReferences } from './references.js'
 
 const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
-const MAX_BLOCKS = 30
 const MAX_LINES = 60
-const MAX_LOOPS = 5
 const TITLE_MAX_LENGTH = 80
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
 const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
@@ -74,8 +74,8 @@ function parseBlock(raw) {
 
 function parseMax(max) {
   if (max === undefined || max === null || max === 0) return { value: null }
-  if (!Number.isInteger(max) || max < 1 || max > MAX_LOOPS) {
-    return { error: `A line that goes back can do it between 1 and ${MAX_LOOPS} times.` }
+  if (!Number.isInteger(max) || max < 1 || max > FLOW_MAX_LOOP_TIMES) {
+    return { error: `A line that goes back can do it between 1 and ${FLOW_MAX_LOOP_TIMES} times.` }
   }
 
   return { value: max }
@@ -192,7 +192,7 @@ export function parseFlowGraph(graph) {
   if (!isObject(graph) || !Array.isArray(graph.blocks) || !Array.isArray(graph.lines)) {
     return { error: 'The flow needs a list of blocks and a list of lines.' }
   }
-  if (graph.blocks.length > MAX_BLOCKS) return { error: `A flow can have up to ${MAX_BLOCKS} blocks.` }
+  if (graph.blocks.length > FLOW_MAX_BLOCKS) return { error: `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.` }
   if (graph.lines.length > MAX_LINES) return { error: `A flow can have up to ${MAX_LINES} lines.` }
 
   const blocks = parseList(graph.blocks, parseBlock)

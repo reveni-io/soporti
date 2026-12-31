@@ -24,6 +24,7 @@ const APPROVAL = {
   text: 'We will delete it.\nWithin 30 days.',
   isEditable: true,
   flowId: 3,
+  graph: { blocks: [], lines: [] },
   flowName: 'Legal reply',
 }
 
@@ -162,7 +163,7 @@ describe('registerFlowAskActions', () => {
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
     expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
+    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: APPROVAL.graph })
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,

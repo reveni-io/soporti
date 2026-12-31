@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowAsk from './FlowAsk.jsx'
 import { formatWhen } from '../block-catalog.js'
+import { ROUTES } from '../../../router/constants.js'
 
 const SPACES_RE = /\s+/g
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
@@ -109,7 +110,7 @@ describe('FlowAsk', () => {
     await userEvent.click(answer)
 
     expect(screen.getByRole('heading', { name: 'Do we refund without the box?' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Legal reply, checked' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('link', { name: 'Legal reply, checked' })).toHaveAttribute('href', ROUTES.FLOWS)
     expect(postedBodies()).toEqual([{ text: 'Yes, if unused.' }])
     expect(await screen.findByRole('status')).toHaveTextContent('The flow goes on with your answer.')
   })
@@ -226,7 +227,7 @@ describe('FlowAsk', () => {
     )
 
     expect(await screen.findByRole('status')).toHaveTextContent('Nobody answered in time.')
-    expect(screen.getByRole('link', { name: 'Back to your flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('link', { name: 'Back to your flows' })).toHaveAttribute('href', ROUTES.FLOWS)
     expect(screen.getByRole('region', { name: 'When you answer' })).toHaveTextContent(
       'Nothing comes after, so the flow ends here.'
     )

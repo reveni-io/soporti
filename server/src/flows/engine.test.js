@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemorySaver, interrupt } from '@langchain/langgraph'
+import { FLOW_MAX_BLOCKS, FLOW_MAX_LOOP_TIMES } from '../constants.js'
 import { runFlowGraph } from './engine.js'
 import { findGoOnStart } from './go-on.js'
+
+const LOOP_CHECKS = 5
 
 const BLOCKS = [
   { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
@@ -196,17 +199,17 @@ describe('runFlowGraph', () => {
 
   it('finishes the largest flow allowed, with loops that go back the most times', async () => {
     const trigger = { id: 'a0', type: 'zendesk_tickets', title: 'New tickets' }
-    const agents = Array.from({ length: 24 }, (_, index) => {
+    const agents = Array.from({ length: FLOW_MAX_BLOCKS - 1 - LOOP_CHECKS }, (_, index) => {
       return { id: `a${index + 1}`, type: 'agent', title: `Agent ${index}` }
     })
-    const checks = Array.from({ length: 5 }, (_, index) => {
+    const checks = Array.from({ length: LOOP_CHECKS }, (_, index) => {
       return { id: `c${index}`, type: 'condition', title: `Check ${index}` }
     })
     const chain = [trigger, ...agents, checks[0]]
     const forward = chain
       .slice(1)
       .map((block, index) => ({ from: chain[index].id, port: 'out', to: block.id, max: null }))
-    const back = checks.map(check => ({ from: check.id, port: 'no', to: 'a1', max: 5 }))
+    const back = checks.map(check => ({ from: check.id, port: 'no', to: 'a1', max: FLOW_MAX_LOOP_TIMES }))
     const spent = checks
       .slice(1)
       .map((check, index) => ({ from: checks[index].id, port: 'spent', to: check.id, max: null }))
@@ -215,8 +218,8 @@ describe('runFlowGraph', () => {
 
     const result = await run({ blocks: [trigger, ...agents, ...checks], lines }, execute)
 
-    expect(result.steps.length).toBeGreaterThan(200)
-    expect(result.ending).toMatchObject({ status: 'stopped', blockId: 'c4' })
+    expect(result.steps.length).toBeGreaterThan(LOOP_CHECKS * FLOW_MAX_LOOP_TIMES * agents.length)
+    expect(result.ending).toMatchObject({ status: 'stopped', blockId: checks.at(-1).id })
   })
 
   it('ends the whole run when one of two ways side by side fails', async () => {

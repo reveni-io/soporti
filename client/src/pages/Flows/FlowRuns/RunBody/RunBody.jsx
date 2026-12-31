@@ -38,21 +38,23 @@ export default function RunBody({
   return (
     <div className="run-body">
       <nav className="run-body__list" aria-label="Runs">
-        {runs.map(other => (
-          <button
-            key={other.id}
-            type="button"
-            className="run-body__run"
-            aria-pressed={other.id === run.id}
-            onClick={() => onPickRun(other.id)}
-          >
-            <b className="run-body__one">{runTitle(other)}</b>
-            <span className={`run-body__one run-body__state run-body__state--${runStatus(other).tone}`}>
-              {runStatus(other).label}
-            </span>
-            <span className="run-body__when">{formatWhen(other.startedAt)}</span>
-          </button>
-        ))}
+        {runs.map(other => {
+          return (
+            <button
+              key={other.id}
+              type="button"
+              className="run-body__run"
+              aria-pressed={other.id === run.id}
+              onClick={() => onPickRun(other.id)}
+            >
+              <b className="run-body__one">{runTitle(other)}</b>
+              <span className={`run-body__one run-body__state run-body__state--${runStatus(other).tone}`}>
+                {runStatus(other).label}
+              </span>
+              <span className="run-body__when">{formatWhen(other.startedAt)}</span>
+            </button>
+          )
+        })}
       </nav>
       <section className="run-body__steps" aria-label="Steps">
         <h2 className="run-body__title">{runTitle(run)}</h2>

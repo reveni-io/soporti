@@ -181,7 +181,7 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'Sorry about that.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH })
     })
 
     it('takes a no on text that can be edited without asking for a text', async () => {
@@ -194,7 +194,7 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH })
     })
 
     it('says no to text that cannot be edited', async () => {
@@ -218,7 +218,7 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH })
     })
 
     it('stops the run from a question', async () => {
@@ -242,7 +242,7 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 12, flowId: 3 })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 12, flowId: 3, graph: GRAPH })
     })
 
     it.each([

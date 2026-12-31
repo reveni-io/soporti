@@ -5,6 +5,7 @@ import { initialValues } from '../../../block-fields.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const NO_TEMPLATES = []
+const SHARED_TEMPLATE_USES = 'Shared in Soporti'
 
 function withOwnTimezone(block) {
   if (block.type !== FLOW_SCHEDULE_BLOCK || block.values.timezone) return block
@@ -19,7 +20,7 @@ function toCard(template) {
     key: template.id,
     name: template.name,
     about: template.about,
-    uses: 'Shared in Soporti',
+    uses: SHARED_TEMPLATE_USES,
     build: () => ({ ...graph, blocks: graph.blocks.map(withOwnTimezone) }),
   }
 }

@@ -34,13 +34,17 @@ function makeChain(op, columns) {
   return chain
 }
 
-vi.mock('./index.js', () => ({
-  getDb: () => ({
-    select: columns => makeChain('select', columns),
-    insert: () => makeChain('insert'),
-    update: () => makeChain('update'),
-  }),
-}))
+vi.mock('./index.js', () => {
+  return {
+    getDb: () => {
+      return {
+        select: columns => makeChain('select', columns),
+        insert: () => makeChain('insert'),
+        update: () => makeChain('update'),
+      }
+    },
+  }
+})
 
 const {
   createFlowAsks,
@@ -237,6 +241,7 @@ describe('readFlowAnswers', () => {
   it('returns the answers of a run by interrupt, with how long each waited, and leaves them unused', async () => {
     const createdAt = new Date('2026-12-24T09:00:00Z')
     const answeredAt = new Date('2026-12-24T11:30:00Z')
+
     queue = [[{ interruptId: 'i1', answer: { port: 'yes' }, createdAt, answeredAt }]]
 
     expect(await readFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 9_000_000 } })

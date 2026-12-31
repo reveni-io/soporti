@@ -4,6 +4,8 @@ import { findMissingValue, parseBlockValues } from './blocks.js'
 const AGENT = { type: 'agent', title: 'Triage' }
 const CONDITION = { type: 'condition', title: 'Is it urgent?' }
 const TICKETS = { type: 'zendesk_tickets', title: 'New tickets' }
+const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
+const APPROVAL = { type: 'approval', title: 'You say yes' }
 
 describe('parseBlockValues', () => {
   it('fills the fields left out with empty values and the first option', () => {
@@ -69,8 +71,6 @@ describe('parseBlockValues on a block that picks something', () => {
 })
 
 describe('parseBlockValues on a schedule', () => {
-  const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
-
   it('keeps a valid time, day and time zone', () => {
     const values = { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' }
 
@@ -97,8 +97,6 @@ describe('parseBlockValues on a schedule', () => {
 })
 
 describe('parseBlockValues on a block that asks someone', () => {
-  const APPROVAL = { type: 'approval', title: 'You say yes' }
-
   it('keeps the email of who answers in lowercase and waits a day unless told otherwise', () => {
     expect(parseBlockValues(APPROVAL, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
       value: { who: 'lead@example.com', text: '@draft.reply', wait: 'day' },

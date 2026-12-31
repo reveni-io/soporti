@@ -54,7 +54,7 @@ describe('OutputsInput', () => {
     expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
   })
 
-  it('shows the kept name again once the field that had the typed name is removed', async () => {
+  it('takes the typed name once the field that had it is removed', async () => {
     const onChange = vi.fn()
 
     const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
@@ -65,13 +65,42 @@ describe('OutputsInput', () => {
     await userEvent.type(first, 'b')
     await userEvent.click(screen.getByRole('button', { name: 'Remove b' }))
 
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith(['a'])
-
     rerender(<OutputsInput value={['a']} onChange={onChange} />)
 
-    expect(first).toHaveValue('a')
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls).toEqual([[['a']], [['b']]])
+
+    rerender(<OutputsInput value={['b']} onChange={onChange} />)
+
+    expect(first).toHaveValue('b')
     expect(first).toHaveAttribute('aria-invalid', 'false')
     expect(screen.queryByText(/It keeps/)).not.toBeInTheDocument()
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes the typed name once the field that had it is renamed', async () => {
+    const onChange = vi.fn()
+
+    const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
+
+    const [first, second] = screen.getAllByRole('textbox', { name: 'Field name' })
+
+    await userEvent.clear(first)
+    await userEvent.type(first, 'b')
+    await userEvent.clear(second)
+    await userEvent.type(second, 'c')
+
+    rerender(<OutputsInput value={['a', 'c']} onChange={onChange} />)
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls).toEqual([[['a', 'c']], [['b', 'c']]])
+
+    rerender(<OutputsInput value={['b', 'c']} onChange={onChange} />)
+
+    expect(first).toHaveValue('b')
+    expect(second).toHaveValue('c')
+    expect(first).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText(/It keeps/)).not.toBeInTheDocument()
+    expect(onChange).toHaveBeenCalledTimes(2)
   })
 })

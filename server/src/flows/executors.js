@@ -140,9 +140,9 @@ async function askABot(block, run) {
 
 function checkCondition(block, run) {
   const { field, operator, value } = block.values
-  const passes = COMPARISONS[operator](normalize(run.fill(field)), normalize(value))
+  const isMatch = COMPARISONS[operator](normalize(run.fill(field)), normalize(value))
 
-  return { values: {}, port: passes ? FLOW_YES_PORT : FLOW_NO_PORT }
+  return { values: {}, port: isMatch ? FLOW_YES_PORT : FLOW_NO_PORT }
 }
 
 function fillShown(text, run) {
@@ -201,6 +201,7 @@ async function labelEmail(block, run) {
     threadIds: [run.trigger.id],
     add: [change.label],
     remove: change.remove,
+    skipMissingRemovals: true,
   })
   const [thread] = threads
 

@@ -643,12 +643,18 @@ function modifyThreads(userId, threadIds, change) {
   })
 }
 
-export async function labelThreads(userId, { threadIds, add, remove }) {
+function keepExistingLabels(names, labels) {
+  const known = new Set(labels.map(label => normalizeLabelName(label.name)))
+
+  return names.filter(name => known.has(normalizeLabelName(name)))
+}
+
+export async function labelThreads(userId, { threadIds, add, remove, skipMissingRemovals = false }) {
   assertLabelChange({ add, remove })
 
   const [labels, email] = await Promise.all([listUserLabels(userId), resolveAccountEmail(userId)])
   const added = resolveLabels(add, labels)
-  const removed = resolveLabels(remove, labels)
+  const removed = resolveLabels(skipMissingRemovals ? keepExistingLabels(remove, labels) : remove, labels)
   const change = { addLabelIds: added.map(label => label.id), removeLabelIds: removed.map(label => label.id), email }
 
   return {

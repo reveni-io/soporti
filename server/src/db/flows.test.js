@@ -172,6 +172,7 @@ describe('listEnabledFlows', () => {
       triggerCheckedAt: null,
       watchedSince: new Date('2026-12-20T18:00:00Z'),
     }
+
     queue = [[row]]
 
     expect(await listEnabledFlows()).toEqual([row])
@@ -200,6 +201,8 @@ describe('setFlowCheckedAt', () => {
 
     await setFlowCheckedAt(3, checkedAt, null)
 
+    expect(calls.map(call => call.op)).toEqual(['update'])
+    expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" is null)',
       params: [3],

@@ -995,6 +995,35 @@ describe('labelThreads', () => {
       .map(([url, options]) => ({ url, method: options.method, body: JSON.parse(options.body) }))
   }
 
+  it('changes nothing when a label to take off does not exist and it was not asked to skip it', async () => {
+    routeLabels(LABELS)
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: ['Old label'] })).rejects.toThrow(
+      'No label named "Old label" in this Gmail, so nothing was changed.'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
+  it('skips a label to take off that no longer exists when asked to, and still adds the other', async () => {
+    routeLabels(LABELS)
+
+    const result = await labelThreads(7, {
+      threadIds: ['t1'],
+      add: ['Customs'],
+      remove: ['Old label', 'Legal/Contracts'],
+      skipMissingRemovals: true,
+    })
+
+    expect(modifyCalls()).toEqual([
+      {
+        url: `${BASE_URL}/threads/t1/modify`,
+        method: 'POST',
+        body: { addLabelIds: ['Label_1'], removeLabelIds: ['Label_2'] },
+      },
+    ])
+    expect(result.removed).toEqual(['Legal/Contracts'])
+  })
+
   it('adds and removes the named labels on every thread, matching names without case', async () => {
     routeLabels(LABELS)
 

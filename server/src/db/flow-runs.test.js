@@ -241,6 +241,7 @@ describe('listLastFlowRuns', () => {
     await listLastFlowRuns(7)
 
     const [lastRun, openAsk, flowsOfUser] = calls
+
     expect(calls.map(call => call.op)).toEqual(['select', 'select', 'select'])
     expect(render(lastRun.steps.where)).toMatchObject({
       sql: '("flow_runs"."flow_id" = "flows"."id" and "flow_runs"."is_test" = $1)',
@@ -311,6 +312,7 @@ describe('claimAnsweredFlowRun', () => {
     expect(await claimAnsweredFlowRun(11)).toBeNull()
 
     const [claim, answered] = calls
+
     expect(render(claim.steps.where).sql).toBe('("flow_runs"."id" = $1 and "flow_runs"."status" = $2 and exists $3)')
     expect(render(claim.steps.where).params.slice(0, 2)).toEqual([11, 'waiting'])
     expect(render(answered.steps.where)).toEqual({
@@ -322,20 +324,24 @@ describe('claimAnsweredFlowRun', () => {
 })
 
 describe('listAnsweredFlowRuns', () => {
-  it('returns the waiting runs with an answer nobody went on with, and their flows', async () => {
+  it('returns the waiting runs with an answer nobody went on with, with their flows and the graph they run', async () => {
+    const graph = { blocks: [{ id: 'a', type: 'agent' }], lines: [] }
+
     queue = [
       [
-        { id: 11, flowId: 3 },
-        { id: 14, flowId: 4 },
+        { id: 11, flowId: 3, graph },
+        { id: 14, flowId: 4, graph },
       ],
     ]
 
     expect(await listAnsweredFlowRuns()).toEqual([
-      { id: 11, flowId: 3 },
-      { id: 14, flowId: 4 },
+      { id: 11, flowId: 3, graph },
+      { id: 14, flowId: 4, graph },
     ])
 
     const [runs, answered] = calls
+
+    expect(Object.keys(runs.columns)).toEqual(['id', 'flowId', 'graph'])
     expect(render(runs.steps.where).sql).toBe('("flow_runs"."status" = $1 and exists $2)')
     expect(render(runs.steps.where).params[0]).toBe('waiting')
     expect(render(answered.steps.where).sql).toBe(

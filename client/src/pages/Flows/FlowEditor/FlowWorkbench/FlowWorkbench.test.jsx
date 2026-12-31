@@ -368,8 +368,8 @@ describe('FlowWorkbench', () => {
     render(
       <MemoryRouter initialEntries={['/flows/3']}>
         <Routes>
-          <Route path="/flows/:flowId" element={<FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />} />
-          <Route path="/flows" element={<p>The list</p>} />
+          <Route path={ROUTES.FLOW} element={<FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />} />
+          <Route path={ROUTES.FLOWS} element={<p>The list</p>} />
         </Routes>
       </MemoryRouter>
     )
