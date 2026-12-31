@@ -9,6 +9,7 @@ import {
   materializeVersionFiles,
   requeueInterruptedVersions,
   saveVersionProgress,
+  saveVersionThumbnail,
 } from '../db/video-versions.js'
 import {
   claimNextExport,
@@ -88,18 +89,14 @@ async function bundleForRender(job) {
   return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
 }
 
-async function drawThumbnail(job, { durationMs, signal }) {
+async function storeThumbnail(job, durationMs) {
   try {
     const html = await bundleForRender(job)
-    const png = await captureFrame({ html, t: (durationMs / MS_PER_SECOND) * THUMBNAIL_POSITION, signal })
+    const png = await captureFrame({ html, t: (durationMs / MS_PER_SECOND) * THUMBNAIL_POSITION })
 
-    return await encodeThumbnail(png)
+    await saveVersionThumbnail(job.id, await encodeThumbnail(png))
   } catch (error) {
-    if (signal.aborted) throw error
-
     console.error('[videos] Failed to draw the thumbnail of a video version:', job.id, error)
-
-    return null
   }
 }
 
@@ -112,13 +109,7 @@ async function composePhases(job, { signal, reporter }) {
 
   const { summary, durationMs } = await composeVideo(job, { signal, reporter })
 
-  signal.throwIfAborted()
-
-  reporter.step('Drawing the thumbnail')
-
-  const thumbnail = await drawThumbnail(job, { durationMs, signal })
-
-  return { summary, durationMs, thumbnail }
+  return { summary, durationMs }
 }
 
 async function exportPhases(job, { signal, reporter }) {
@@ -146,6 +137,7 @@ async function recordSuccess(job, preview) {
   if (!(await markPreviewReady(job, { ...preview, message }))) return
 
   await notifyVersionOutcome({ job, status: VIDEO_STATUS_READY, durationMs: preview.durationMs })
+  await storeThumbnail(job, preview.durationMs)
 }
 
 async function recordExportSuccess(job, media) {

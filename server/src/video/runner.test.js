@@ -10,6 +10,7 @@ vi.mock('../db/video-versions.js', () => {
     materializeVersionFiles: vi.fn(),
     requeueInterruptedVersions: vi.fn(),
     saveVersionProgress: vi.fn(),
+    saveVersionThumbnail: vi.fn(),
   }
 })
 vi.mock('../db/video-exports.js', () => {
@@ -171,7 +172,6 @@ describe('video runner', () => {
     expect(versions.markPreviewReady).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
       summary: 'A tour of one-click sharing.',
       durationMs: 62_000,
-      thumbnail: JPEG,
       message: 'Version 2 is ready (1:02).',
     })
     expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
@@ -182,7 +182,7 @@ describe('video runner', () => {
     })
   })
 
-  it('draws the thumbnail from one frame of the preview at the same instant as before', async () => {
+  it('draws the thumbnail from one frame of the preview once the version is ready, and stores it apart', async () => {
     queueVersions(job())
 
     await startVideoRunner()
@@ -196,15 +196,19 @@ describe('video runner', () => {
       mode: 'render',
     })
     expect(captureFrame).toHaveBeenCalledTimes(1)
-    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7, signal: expect.any(AbortSignal) })
+    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7 })
+    expect(versions.markPreviewReady.mock.invocationCallOrder[0]).toBeLessThan(captureFrame.mock.invocationCallOrder[0])
     expect(encodeThumbnail).toHaveBeenCalledTimes(1)
     expect(encodeThumbnail).toHaveBeenCalledWith(PNG)
+    expect(versions.saveVersionThumbnail).toHaveBeenCalledTimes(1)
+    expect(versions.saveVersionThumbnail).toHaveBeenCalledWith(41, JPEG)
   })
 
   it.each([
     ['the frame cannot be drawn', () => captureFrame.mockRejectedValue(new Error('The page failed to boot.'))],
     ['the files cannot be read', () => readProjectFiles.mockRejectedValue(new Error('Connection reset.'))],
-  ])('still makes the version ready, without a thumbnail, when %s', async (_case, breakThumbnail) => {
+    ['it cannot be stored', () => versions.saveVersionThumbnail.mockRejectedValue(new Error('Connection reset.'))],
+  ])('leaves the version ready, without a thumbnail, when %s', async (_case, breakThumbnail) => {
     breakThumbnail()
     queueVersions(job())
 
@@ -212,10 +216,8 @@ describe('video runner', () => {
     await settle()
 
     expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
-    expect(versions.markPreviewReady).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 41 }),
-      expect.objectContaining({ thumbnail: null })
-    )
+    expect(versions.markPreviewReady).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), expect.any(Object))
+    expect(versions.failVersion).not.toHaveBeenCalled()
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to draw the thumbnail of a video version:',
@@ -435,21 +437,6 @@ describe('video runner', () => {
     expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
     expect(versions.failVersion).not.toHaveBeenCalled()
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
-  })
-
-  it('cancels a version while its thumbnail is drawn, without waiting for the capture', async () => {
-    captureFrame.mockImplementation(options => hangUntilAborted()(options))
-    queueVersions(job())
-
-    await startVideoRunner()
-    await vi.waitFor(() => expect(captureFrame).toHaveBeenCalledTimes(1))
-    cancelVideoVersion(41)
-    await settle()
-
-    expect(versions.markVersionCancelled).toHaveBeenCalledTimes(1)
-    expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
-    expect(versions.markPreviewReady).not.toHaveBeenCalled()
-    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('stops claiming once stopped and ignores cancels of versions it does not run', async () => {

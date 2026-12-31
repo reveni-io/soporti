@@ -352,15 +352,12 @@ describe('progress and outcomes', () => {
     expect(writes('update', 'video_versions')[0].steps.set).toEqual({ progress: 10 })
   })
 
-  it('makes a composed version ready without an MP4, with its duration, thumbnail, summary and message', async () => {
-    const thumbnail = Buffer.from('jpg')
-
+  it('makes a composed version ready without an MP4, with its duration, summary and message', async () => {
     queue = [[{ id: 41 }], [], [], []]
 
     const marked = await db.markPreviewReady(JOB, {
       summary: 'A tour.',
       durationMs: 7000,
-      thumbnail,
       message: 'Version 2 is ready (0:07).',
     })
 
@@ -374,11 +371,11 @@ describe('progress and outcomes', () => {
       previewReady: true,
       summary: 'A tour.',
       durationMs: 7000,
-      thumbnail,
       phase: null,
       progress: null,
     })
     expect(updates[0].steps.set).not.toHaveProperty('mp4')
+    expect(updates[0].steps.set).not.toHaveProperty('thumbnail')
     expect(updates[0].steps.set.finishedAt).toBeInstanceOf(Date)
     expect(writes('insert', 'video_messages').map(call => call.steps.values)).toEqual([
       { videoId: VIDEO_ID, role: 'assistant', content: 'A tour.', version: 2 },
@@ -389,10 +386,20 @@ describe('progress and outcomes', () => {
   it('stores nothing more for a version that was cancelled or deleted meanwhile', async () => {
     queue = [[]]
 
-    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
-      false
-    )
+    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, message: 'x' })).toBe(false)
     expect(writes('insert', 'video_messages')).toHaveLength(0)
+  })
+
+  it('stores the thumbnail of a version on its own', async () => {
+    const thumbnail = Buffer.from('jpg')
+
+    await db.saveVersionThumbnail(41, thumbnail)
+
+    const updates = writes('update', 'video_versions')
+
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toEqual({ thumbnail })
+    expect(dialect.sqlToQuery(updates[0].steps.where).params).toEqual([41])
   })
 
   it('fails a running version with its error and message', async () => {

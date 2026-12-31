@@ -162,29 +162,6 @@ describe('captureFrame', () => {
     expect(fake.browser.close).toHaveBeenCalledTimes(1)
   })
 
-  it('closes the browser as soon as the capture is cancelled', async () => {
-    const controller = new AbortController()
-
-    openProjectPage.mockImplementation(() => {
-      controller.abort()
-
-      return Promise.resolve(createSession({ bootError: 'Target closed' }))
-    })
-
-    await expect(captureFrame({ html: '<html>', t: 1, signal: controller.signal })).rejects.toThrow('Target closed')
-    expect(fake.browser.close).toHaveBeenCalledTimes(2)
-  })
-
-  it('opens no page once the capture is cancelled', async () => {
-    const controller = new AbortController()
-
-    controller.abort()
-
-    await expect(captureFrame({ html: '<html>', t: 1, signal: controller.signal })).rejects.toThrow()
-    expect(openProjectPage).not.toHaveBeenCalled()
-    expect(fake.browser.close).toHaveBeenCalledTimes(1)
-  })
-
   it('fails with the boot error and still closes the browser', async () => {
     openProjectPage.mockResolvedValue(createSession({ bootError: 'The page failed to boot: nope' }))
 

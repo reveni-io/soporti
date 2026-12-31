@@ -302,7 +302,7 @@ export async function saveVersionProgress(id, fields) {
   return saved ?? null
 }
 
-export async function markPreviewReady(job, { summary, durationMs, thumbnail, message }) {
+export async function markPreviewReady(job, { summary, durationMs, message }) {
   return getDb().transaction(async tx => {
     const [marked] = await tx
       .update(videoVersions)
@@ -312,7 +312,6 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
         previewReady: true,
         summary,
         durationMs,
-        thumbnail,
         finishedAt: new Date(),
       })
       .where(and(eq(videoVersions.id, job.id), eq(videoVersions.status, VIDEO_STATUS_RUNNING)))
@@ -328,6 +327,10 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
 
     return true
   })
+}
+
+export async function saveVersionThumbnail(id, thumbnail) {
+  await getDb().update(videoVersions).set({ thumbnail }).where(eq(videoVersions.id, id))
 }
 
 export async function failVersion(job, { error, message }) {
