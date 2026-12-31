@@ -15,11 +15,13 @@ describe('VideoTimeline', () => {
 
     render(
       <VideoTimeline
-        duration={30}
-        time={0}
         scenes={[]}
-        draftInstants={[{ version: 1, second: 22, scene: null }]}
-        sentInstants={[{ version: 1, second: 14, scene: null }]}
+        timeline={{
+          draft: [{ version: 1, second: 22, scene: null, at: 0.73 }],
+          sent: [{ version: 1, second: 14, scene: null, at: 0.47 }],
+          hasPins: true,
+          currentScene: null,
+        }}
         onSeek={onSeek}
       />
     )
@@ -27,6 +29,7 @@ describe('VideoTimeline', () => {
     const sent = screen.getByRole('button', { name: 'Sent comment at 0:14' })
 
     expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
+    expect(sent.style.getPropertyValue('--at')).toBe('0.47')
     expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument()
 
     await user.click(sent)
@@ -40,7 +43,11 @@ describe('VideoTimeline', () => {
     const user = userEvent.setup()
 
     render(
-      <VideoTimeline duration={30} time={7} scenes={SCENES} draftInstants={[]} sentInstants={[]} onSeek={onSeek} />
+      <VideoTimeline
+        scenes={SCENES}
+        timeline={{ draft: [], sent: [], hasPins: false, currentScene: SCENES[1] }}
+        onSeek={onSeek}
+      />
     )
 
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-pressed', 'true')
@@ -54,7 +61,11 @@ describe('VideoTimeline', () => {
 
   it('shows nothing with no scenes and no instants', () => {
     const { container } = render(
-      <VideoTimeline duration={30} time={0} scenes={[]} draftInstants={[]} sentInstants={[]} onSeek={vi.fn()} />
+      <VideoTimeline
+        scenes={[]}
+        timeline={{ draft: [], sent: [], hasPins: false, currentScene: null }}
+        onSeek={vi.fn()}
+      />
     )
 
     expect(container).toBeEmptyDOMElement()

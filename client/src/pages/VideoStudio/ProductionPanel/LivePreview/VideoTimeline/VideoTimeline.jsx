@@ -1,19 +1,15 @@
 import { formatTimecode } from '../../../format-timecode.js'
-import { findScene } from '../../../instants.js'
 import './VideoTimeline.css'
 
-export default function VideoTimeline({ duration, time, scenes, draftInstants, sentInstants, onSeek }) {
-  const current = findScene(scenes, time)
-  const hasPins = sentInstants.length + draftInstants.length > 0
-
-  if (!hasPins && scenes.length === 0) return null
+export default function VideoTimeline({ scenes, timeline, onSeek }) {
+  if (!timeline.hasPins && scenes.length === 0) return null
 
   return (
     <div className="video-timeline">
-      {hasPins && (
+      {timeline.hasPins && (
         <div className="video-timeline__pins" role="group" aria-label="Comments on the video">
-          <Lane instants={sentInstants} isDraft={false} duration={duration} onSeek={onSeek} />
-          <Lane instants={draftInstants} isDraft={true} duration={duration} onSeek={onSeek} />
+          <Lane instants={timeline.sent} isDraft={false} onSeek={onSeek} />
+          <Lane instants={timeline.draft} isDraft={true} onSeek={onSeek} />
         </div>
       )}
 
@@ -28,7 +24,7 @@ export default function VideoTimeline({ duration, time, scenes, draftInstants, s
               <button
                 type="button"
                 className="video-timeline__scene-button"
-                aria-pressed={scene === current}
+                aria-pressed={scene === timeline.currentScene}
                 onClick={() => onSeek(scene.start)}
               >
                 {scene.title}
@@ -41,35 +37,29 @@ export default function VideoTimeline({ duration, time, scenes, draftInstants, s
   )
 }
 
-function Lane({ instants, isDraft, duration, onSeek }) {
+function Lane({ instants, isDraft, onSeek }) {
   if (instants.length === 0) return null
 
   return (
     <div className="video-timeline__lane">
       {instants.map(instant => (
-        <Pin
-          key={`${instant.version}-${instant.second}`}
-          second={instant.second}
-          isDraft={isDraft}
-          duration={duration}
-          onSeek={onSeek}
-        />
+        <Pin key={`${instant.version}-${instant.second}`} instant={instant} isDraft={isDraft} onSeek={onSeek} />
       ))}
     </div>
   )
 }
 
-function Pin({ second, isDraft, duration, onSeek }) {
-  const clock = formatTimecode(second)
+function Pin({ instant, isDraft, onSeek }) {
+  const clock = formatTimecode(instant.second)
   const label = isDraft ? `Comment in this message at ${clock}` : `Sent comment at ${clock}`
 
   return (
     <button
       type="button"
       className={`video-timeline__pin${isDraft ? ' video-timeline__pin--draft' : ''}`}
-      style={{ '--at': Math.min(second / duration, 1) }}
+      style={{ '--at': instant.at }}
       aria-label={label}
-      onClick={() => onSeek(second)}
+      onClick={() => onSeek(instant.second)}
     >
       {clock}
     </button>

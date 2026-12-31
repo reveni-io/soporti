@@ -25,6 +25,7 @@ describe('usePreviewPlayer', () => {
       time: 'late',
       playing: true,
     })
+
     expect(result.current.time).toBe(0)
     expect(result.current.playing).toBe(false)
 
@@ -34,6 +35,7 @@ describe('usePreviewPlayer', () => {
       time: 22.04,
       playing: true,
     })
+
     expect(result.current.time).toBe(22.04)
     expect(result.current.playing).toBe(true)
   })

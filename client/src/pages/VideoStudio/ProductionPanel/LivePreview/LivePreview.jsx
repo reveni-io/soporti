@@ -1,6 +1,6 @@
 import { useVideoPreview } from '../../hooks/useVideoPreview/useVideoPreview.js'
 import { usePreviewPlayer } from '../../hooks/usePreviewPlayer/usePreviewPlayer.js'
-import { useTimelineInstants } from '../../hooks/useTimelineInstants/useTimelineInstants.js'
+import { useVideoTimeline } from '../../hooks/useVideoTimeline/useVideoTimeline.js'
 import { useInstantCapture } from '../../hooks/useInstantCapture/useInstantCapture.js'
 import ScreenFrame from '../ScreenFrame/ScreenFrame.jsx'
 import VideoTimeline from './VideoTimeline/VideoTimeline.jsx'
@@ -24,7 +24,14 @@ export default function LivePreview({
 }) {
   const { html, error } = useVideoPreview({ token, videoId, version, onLogout })
   const player = usePreviewPlayer()
-  const pins = useTimelineInstants({ messages, drafts: comments.instants, version })
+  const timeline = useVideoTimeline({
+    messages,
+    drafts: comments.instants,
+    version,
+    scenes,
+    time: player.time,
+    duration: durationMs / MS_PER_SECOND,
+  })
   const instant = useInstantCapture({ player, scenes, version, onCapture: comments.add })
 
   if (error) return <p className="alert alert--error">{error}</p>
@@ -54,14 +61,7 @@ export default function LivePreview({
         </button>
       </div>
 
-      <VideoTimeline
-        duration={durationMs / MS_PER_SECOND}
-        time={player.time}
-        scenes={scenes}
-        draftInstants={pins.draft}
-        sentInstants={pins.sent}
-        onSeek={player.seek}
-      />
+      <VideoTimeline scenes={scenes} timeline={timeline} onSeek={player.seek} />
 
       <p className="live-preview__hint">
         This is the live preview: click inside it to play with sound. You only need the MP4 to download or share it.
