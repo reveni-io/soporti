@@ -213,6 +213,7 @@ export const VIDEO_STATUS_READY = 'ready'
 export const VIDEO_STATUS_FAILED = 'failed'
 export const VIDEO_STATUS_CANCELLED = 'cancelled'
 export const VIDEO_ACTIVE_STATUSES = [VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING]
+export const VIDEO_PHASE_VOICE = 'voice'
 export const VIDEO_PHASE_PREPARING = 'preparing'
 export const VIDEO_PHASE_COMPOSING = 'composing'
 export const VIDEO_PHASE_MUSIC = 'music'

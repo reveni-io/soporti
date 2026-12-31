@@ -4,6 +4,7 @@ import {
   estimateNarrationSeconds,
   findLongNarrations,
   fitNarrations,
+  fitScenesToVoice,
   isNarrated,
   withNarrationSeconds,
 } from './narration.js'
@@ -136,6 +137,37 @@ describe('findLongNarrations with recorded audio', () => {
     ])
 
     expect(findLongNarrations(scenes, durations)).toEqual(['2. Screen'])
+  })
+})
+
+describe('fitScenesToVoice', () => {
+  it('leaves the storyboard as it is when every voice fits its scene', () => {
+    const storyboard = { durationSeconds: 10, scenes: [scene('Hook', 0, 5, 'Hi.'), scene('End', 5, 10, '')] }
+
+    expect(fitScenesToVoice(storyboard, new Map([['hook', 4900]]))).toEqual({ storyboard, lengthened: [] })
+  })
+
+  it('lengthens a scene to its voice, to the tenth above, and moves the scenes after it', () => {
+    const storyboard = {
+      durationSeconds: 10,
+      scenes: [scene('Hook', 0, 4, 'Hi.'), scene('Screen', 4, 7, 'Look.'), scene('End', 7, 10, '')],
+    }
+
+    const fitted = fitScenesToVoice(
+      storyboard,
+      new Map([
+        ['hook', 4210],
+        ['screen', 2000],
+      ])
+    )
+
+    expect(fitted.lengthened).toEqual(['Hook'])
+    expect(fitted.storyboard.durationSeconds).toBe(10.3)
+    expect(timings(fitted.storyboard.scenes)).toEqual([
+      ['Hook', 0, 4.3],
+      ['Screen', 4.3, 7.3],
+      ['End', 7.3, 10.3],
+    ])
   })
 })
 

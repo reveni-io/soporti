@@ -72,6 +72,29 @@ export function findLongNarrations(scenes, durationsMs = new Map()) {
   })
 }
 
+function voicedSteps(scene, durationsMs) {
+  const length = toTimeSteps(scene.end - scene.start)
+  const durationMs = durationsMs.get(scene.id)
+
+  if (durationMs === undefined) return length
+
+  return Math.max(length, msToTimeSteps(durationMs))
+}
+
+export function fitScenesToVoice(storyboard, durationsMs) {
+  const steps = storyboard.scenes.map(scene => voicedSteps(scene, durationsMs))
+  const lengthened = storyboard.scenes.filter((scene, index) => steps[index] > toTimeSteps(scene.end - scene.start))
+
+  if (lengthened.length === 0) return { storyboard, lengthened: [] }
+
+  const scenes = layOutScenes(storyboard.scenes, steps)
+
+  return {
+    storyboard: { ...storyboard, durationSeconds: scenes.at(-1).end, scenes },
+    lengthened: lengthened.map(scene => scene.title),
+  }
+}
+
 export function withNarrationSeconds(storyboard, durationsMs = new Map()) {
   const scenes = storyboard.scenes.map(scene => {
     return { ...scene, narrationSeconds: fromTimeSteps(narrationSteps(scene, durationsMs)) }

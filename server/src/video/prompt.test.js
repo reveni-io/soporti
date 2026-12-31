@@ -184,6 +184,28 @@ describe('buildCompositionPrompt', () => {
     expect(text).not.toContain('## Change request')
   })
 
+  it('says nothing about a voiceover when the version has no script', () => {
+    expect(prompt()).not.toContain('## Voiceover')
+    expect(prompt({ version: { voiceover: [] } })).not.toContain('## Voiceover')
+    expect(prompt()).not.toContain('R.voice(')
+  })
+
+  it('lists every recorded line with its scene and real length and how to place it', () => {
+    const voiceover = [
+      { sceneId: 'aaaa1111', key: 'k1', text: 'Some orders repeat.', durationMs: 2340 },
+      { sceneId: 'cccc3333', key: 'k2', text: 'Set it "once".', durationMs: 1000 },
+    ]
+
+    const text = prompt({ version: { voiceover } })
+
+    expect(text).toContain('## Voiceover')
+    expect(text).toContain('- Scene `aaaa1111`, 2.3 s: "Some orders repeat."')
+    expect(text).toContain('- Scene `cccc3333`, 1.0 s: "Set it \\"once\\"."')
+    expect(text).toContain('`R.voice(sceneId, t)`')
+    expect(text).toContain('Place every one exactly once. Two voices never speak at once')
+    expect(text.indexOf('## Voiceover')).toBeGreaterThan(text.indexOf('## Approved storyboard'))
+  })
+
   it('takes the length of the approved storyboard over the duration of the brief', () => {
     const text = prompt({ storyboard: { ...STORYBOARD, durationSeconds: 34.5 } })
 

@@ -21,13 +21,13 @@ export class VoiceoverUnavailableError extends Error {
   }
 }
 
-function clipKey(text, language, voice) {
+export function clipKey(text, language, voice) {
   return createHash('sha256')
     .update(JSON.stringify([text, language, voice.provider, voice.id]))
     .digest('hex')
 }
 
-function pcmDurationMs(pcm) {
+export function pcmDurationMs(pcm) {
   return Math.round((pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE) * MS_PER_SECOND)
 }
 

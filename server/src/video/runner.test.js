@@ -31,6 +31,7 @@ vi.mock('./contact-sheet.js', () => ({ captureFrame: vi.fn() }))
 vi.mock('./thumbnail.js', () => ({ encodeThumbnail: vi.fn() }))
 vi.mock('./agent.js', () => ({ composeVideo: vi.fn() }))
 vi.mock('./keep-ui-pieces.js', () => ({ keepUiPieces: vi.fn() }))
+vi.mock('./version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn(), prepareVersionVoiceover: vi.fn() }))
 vi.mock('./notify.js', () => ({ notifyExportOutcome: vi.fn(), notifyVersionOutcome: vi.fn() }))
 vi.mock('./progress.js', async importOriginal => {
   const actual = await importOriginal()
@@ -48,6 +49,7 @@ const { captureFrame } = await import('./contact-sheet.js')
 const { encodeThumbnail } = await import('./thumbnail.js')
 const { composeVideo } = await import('./agent.js')
 const { keepUiPieces } = await import('./keep-ui-pieces.js')
+const { loadVersionVoiceover, prepareVersionVoiceover } = await import('./version-voiceover.js')
 const { notifyExportOutcome, notifyVersionOutcome } = await import('./notify.js')
 const { createProgressReporter } = await import('./progress.js')
 const { VideoProjectError } = await import('./project-error.js')
@@ -59,6 +61,11 @@ const JPEG = Buffer.from('jpeg-bytes')
 const FILES = { 'project.json': '{}' }
 const ASSETS = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
 const WORK_DIR_JOB_RE = /(\d+)-\d+$/
+const VOICE_CLIPS = [{ sceneId: 'aaaa1111', pcm: Buffer.alloc(4) }]
+const STORYBOARD = { durationSeconds: 12, scenes: [{ id: 'aaaa1111', title: 'Hook', start: 0, end: 4 }] }
+const SCRIPT = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Returns, sorted.', durationMs: 4600 }]
+const FITTED = { durationSeconds: 12.6, scenes: [{ id: 'aaaa1111', title: 'Hook', start: 0, end: 4.6 }] }
+const LENGTHENED_NOTE = 'The voice took longer than planned, so "Hook" got more time (now 0:13).'
 
 let reporter
 
@@ -148,6 +155,7 @@ beforeEach(() => {
   rm.mockResolvedValue(undefined)
   composeVideo.mockResolvedValue({ summary: 'A tour of one-click sharing.', durationMs: 62_000 })
   keepUiPieces.mockResolvedValue(undefined)
+  loadVersionVoiceover.mockResolvedValue([])
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -197,6 +205,69 @@ describe('video runner', () => {
     })
   })
 
+  it('composes a video without a voiceover as before, without reading any script aloud', async () => {
+    queueVersions(job({ video: { id: 'video-1', userId: 7, brief: {}, storyboard: STORYBOARD } }))
+
+    await startVideoRunner()
+    await settle()
+
+    expect(prepareVersionVoiceover).not.toHaveBeenCalled()
+    expect(reporter.update.mock.calls.map(([fields]) => fields.phase).filter(Boolean)).toEqual([
+      'preparing',
+      'composing',
+    ])
+    expect(composeVideo).toHaveBeenCalledTimes(1)
+    expect(composeVideo.mock.calls[0][0].video.storyboard).toBe(STORYBOARD)
+    expect(composeVideo.mock.calls[0][0].voiceover).toBeNull()
+  })
+
+  it('reads the script aloud first, then composes on the scenes the voice needed and says what changed', async () => {
+    const narrated = job({ video: { id: 'video-1', userId: 7, brief: { voiceover: true }, storyboard: STORYBOARD } })
+
+    prepareVersionVoiceover.mockResolvedValue({ script: SCRIPT, storyboard: FITTED, notes: [LENGTHENED_NOTE] })
+    loadVersionVoiceover.mockResolvedValue(VOICE_CLIPS)
+    queueVersions(narrated)
+
+    await startVideoRunner()
+    await settle()
+
+    expect(reporter.update.mock.calls[0][0]).toEqual({
+      phase: 'voice',
+      progress: null,
+      step: 'Reading the script aloud',
+    })
+    expect(prepareVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(prepareVersionVoiceover).toHaveBeenCalledWith(narrated, { signal: expect.any(AbortSignal) })
+    expect(composeVideo).toHaveBeenCalledTimes(1)
+    expect(composeVideo.mock.calls[0][0]).toMatchObject({ id: 41, voiceover: SCRIPT, video: { storyboard: FITTED } })
+    expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(loadVersionVoiceover).toHaveBeenCalledWith(41, 'video-1')
+    expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ voiceover: VOICE_CLIPS }))
+    expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
+    expect(versions.markPreviewReady).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 41 }),
+      expect.objectContaining({ message: `Version 2 is ready (1:02). ${LENGTHENED_NOTE}` })
+    )
+  })
+
+  it('fails the version before composing when its voiceover cannot be recorded', async () => {
+    const reason = 'The voiceover of the scene "Hook" could not be recorded: the voice provider failed'
+
+    prepareVersionVoiceover.mockRejectedValue(new VideoProjectError(reason))
+    queueVersions(job({ video: { id: 'video-1', userId: 7, brief: { voiceover: true }, storyboard: STORYBOARD } }))
+
+    await startVideoRunner()
+    await settle()
+
+    expect(versions.materializeVersionFiles).not.toHaveBeenCalled()
+    expect(composeVideo).not.toHaveBeenCalled()
+    expect(versions.failVersion).toHaveBeenCalledTimes(1)
+    expect(versions.failVersion).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
+      error: reason,
+      message: `Version 2 failed: ${reason}`,
+    })
+  })
+
   it('draws the thumbnail from one frame of the preview at the same instant as before', async () => {
     queueVersions(job())
 
@@ -209,6 +280,7 @@ describe('video runner', () => {
       assets: ASSETS,
       kit: { scripts: [], runtime: '' },
       mode: 'render',
+      voiceover: [],
     })
     expect(captureFrame).toHaveBeenCalledTimes(1)
     expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7, signal: expect.any(AbortSignal) })
@@ -334,6 +406,20 @@ describe('video runner', () => {
     expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
     expect(notifyExportOutcome).toHaveBeenCalledWith({ job: expect.objectContaining({ id: 51 }), status: 'ready' })
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
+  })
+
+  it('exports the MP4 of a version with its voiceover in the bundle, so the file speaks like the preview', async () => {
+    loadVersionVoiceover.mockResolvedValue(VOICE_CLIPS)
+    queueExports(exportJob())
+
+    await startVideoRunner()
+    await settle()
+
+    expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(loadVersionVoiceover).toHaveBeenCalledWith(51, 'video-2')
+    expect(bundleProject).toHaveBeenCalledTimes(1)
+    expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ mode: 'render', voiceover: VOICE_CLIPS }))
+    expect(exportsDb.completeExport).toHaveBeenCalledTimes(1)
   })
 
   it('reports the export as one percentage across its phases, with the time left', async () => {

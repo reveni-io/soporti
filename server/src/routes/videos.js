@@ -37,6 +37,7 @@ import {
   narrationDurations,
   readSceneVoice,
 } from '../video/voiceover.js'
+import { loadVersionVoiceover } from '../video/version-voiceover.js'
 import { isSpeechReady } from '../voice/client.js'
 import { pcmToWav } from '../voice/wav.js'
 import { SpeechProviderError } from '../voice/speech-error.js'
@@ -198,8 +199,13 @@ async function sendPreview(req, res) {
   if (!version) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
   if (!version.previewReady) return res.status(409).json({ error: 'The preview of this version is not ready yet.' })
 
-  const [files, assets] = await Promise.all([readProjectFiles(version.id), loadVideoAssets(target.videoId)])
-  const { html } = bundleProject({ files, assets, kit: loadKit(), mode: 'preview' })
+  const [files, assets, voiceover] = await Promise.all([
+    readProjectFiles(version.id),
+    loadVideoAssets(target.videoId),
+    loadVersionVoiceover(version.id, target.videoId),
+  ])
+  const { html } = bundleProject({ files, assets, kit: loadKit(), mode: 'preview', voiceover })
+
   res.json({ html })
 }
 
