@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RepoPicker from './RepoPicker.jsx'
 
@@ -18,6 +18,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -37,6 +39,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -58,6 +62,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -78,6 +84,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={onToggle}
         onPathChange={vi.fn()}
       />
@@ -99,6 +107,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={['acme/api']}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={onToggle}
         onPathChange={vi.fn()}
       />
@@ -123,6 +133,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={selected}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -142,6 +154,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path="apps/we"
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={onPathChange}
       />
@@ -164,6 +178,8 @@ describe('RepoPicker', () => {
         selected={[]}
         path=""
         selectionError="Pick at least one repo."
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -180,6 +196,8 @@ describe('RepoPicker', () => {
         error={null}
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
@@ -196,11 +214,98 @@ describe('RepoPicker', () => {
         error="Failed to fetch repos"
         selected={[]}
         path=""
+        candidates={[]}
+        isNoMatch={false}
         onToggle={vi.fn()}
         onPathChange={vi.fn()}
       />
     )
 
     expect(screen.getByText('Failed to fetch repos')).toBeInTheDocument()
+  })
+
+  it('asks which of the candidates it is about and lets the person pick more than one', async () => {
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+
+    render(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={['acme/api']}
+        path=""
+        selectionError={null}
+        candidates={['acme/shop', 'acme/api']}
+        isNoMatch={false}
+        onToggle={onToggle}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    const question = screen.getByRole('group', { name: 'Which of these is it about?' })
+
+    expect(within(question).getByRole('button', { name: 'acme/api' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(within(question).getByRole('button', { name: 'acme/shop' }))
+
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledWith('acme/shop')
+  })
+
+  it('shows the selection error in the question while it is open', () => {
+    render(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={[]}
+        path=""
+        selectionError="Pick at least one repo."
+        candidates={['acme/shop', 'acme/api']}
+        isNoMatch={false}
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    const question = screen.getByRole('group', { name: 'Which of these is it about?' })
+
+    expect(within(question).getByText('Pick at least one repo.')).toBeInTheDocument()
+    expect(screen.getAllByText('Pick at least one repo.')).toHaveLength(1)
+  })
+
+  it('says when no repo fits what was written until one is picked', () => {
+    const { rerender } = render(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={[]}
+        path=""
+        candidates={[]}
+        isNoMatch
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('None of your repos seems to fit what you wrote. Pick them below.')).toBeInTheDocument()
+
+    rerender(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={['acme/docs']}
+        path=""
+        candidates={[]}
+        isNoMatch
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByText(/None of your repos/)).toBeNull()
   })
 })

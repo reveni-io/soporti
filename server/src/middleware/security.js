@@ -10,6 +10,8 @@ const ANALYTICS_REQUESTS_PER_MINUTE = 300
 const VOICE_PATH = '/api/voice'
 const VOICE_REQUESTS_PER_MINUTE = 240
 const OWN_LIMIT_PATHS = [ANALYTICS_PATH, VOICE_PATH]
+const VIDEO_BRIEF_SUGGESTION_PATH = '/api/videos/brief-suggestion'
+const VIDEO_BRIEF_SUGGESTIONS_PER_MINUTE = 20
 
 function parseTrustProxy(value) {
   if (value === 'false') return false
@@ -112,6 +114,14 @@ export function setupSecurity(app) {
     message: { error: 'Too many requests. Please wait a moment.' },
   })
 
+  const briefSuggestionLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: VIDEO_BRIEF_SUGGESTIONS_PER_MINUTE,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please wait a moment.' },
+  })
+
   app.use('/api/chat', chatLimiter)
   app.use('/api/auth/login', authLimiter)
   app.use(PASSKEY_LOGIN_OPTIONS, rateLimit(authLimits))
@@ -121,6 +131,7 @@ export function setupSecurity(app) {
   app.use('/api/mcp', mcpOriginGuard, mcpLimiter)
   app.use(ANALYTICS_PATH, analyticsLimiter)
   app.use(`${VOICE_PATH}/`, voiceLimiter)
+  app.use(VIDEO_BRIEF_SUGGESTION_PATH, briefSuggestionLimiter)
   app.use('/api/', generalLimiter)
 
   app.disable('x-powered-by')

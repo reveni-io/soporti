@@ -27,7 +27,15 @@ export function traceAgentRun(
 }
 
 export async function trackAgentRun(
-  { channel, subject = null, userId = null, failureReason = null, nestedUsage = [], nestedToolCalls = [] },
+  {
+    channel,
+    subject = null,
+    userId = null,
+    signal = null,
+    failureReason = null,
+    nestedUsage = [],
+    nestedToolCalls = [],
+  },
   runAgent
 ) {
   const startTime = Date.now()
@@ -36,7 +44,8 @@ export async function trackAgentRun(
   try {
     result = await runAgent()
   } catch (err) {
-    await recordAgentRun({ channel, status: RUN_STATUS_ERROR, subject, userId })
+    if (!signal?.aborted) await recordAgentRun({ channel, status: RUN_STATUS_ERROR, subject, userId })
+
     throw err
   }
 

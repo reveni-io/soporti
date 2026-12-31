@@ -383,6 +383,11 @@
   border-radius: var(--radius-sm);
 }
 
+.note--accent {
+  background-color: var(--bg-accent-subtle);
+  border-color: var(--accent-strong);
+}
+
 .badge {
   display: inline-block;
   padding: 0 var(--sp2);

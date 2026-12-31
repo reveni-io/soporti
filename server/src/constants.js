@@ -242,6 +242,13 @@ export const VIDEO_AUDIENCE_LABELS = {
   developers: 'developers',
 }
 export const MAX_VIDEO_SCENE_SOURCES = 8
+export const MAX_VIDEO_REPOS = 5
+export const VIDEO_BRIEF_CHOICES = {
+  audience: ['customers', 'internal', 'sales', 'developers'],
+  language: ['en', 'es'],
+  format: ['16:9', '1:1', '9:16'],
+  pace: ['relaxed', 'normal', 'fast'],
+}
 export const MIN_VIDEO_DURATION_SECONDS = 5
 export const MAX_VIDEO_DURATION_SECONDS = 90
 export const MAX_NARRATION_LENGTH = 1000
@@ -276,6 +283,7 @@ export const AGENT_CHANNEL_AUTO_DIAGNOSE = 'auto_diagnose'
 export const AGENT_CHANNEL_MCP = 'mcp'
 export const AGENT_CHANNEL_VIDEO_STORYBOARD = 'video_storyboard'
 export const AGENT_CHANNEL_VIDEO = 'video'
+export const AGENT_CHANNEL_VIDEO_BRIEF = 'video_brief'
 export const AGENT_CHANNEL_ANALYTICS = 'analytics'
 export const RUN_STATUS_OK = 'ok'
 export const RUN_STATUS_ERROR = 'error'

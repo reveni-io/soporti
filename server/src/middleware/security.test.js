@@ -159,6 +159,19 @@ describe('setupSecurity', () => {
     expect(app.use).toHaveBeenCalledWith('/api/voice/', 'rate-limiter')
   })
 
+  it('gives the video brief deduction its own rate limiter with 20 req/min, as it runs a model', () => {
+    setupSecurity(app)
+
+    const suggestionCall = mockRateLimit.mock.calls[6][0]
+
+    expect(mockRateLimit).toHaveBeenCalledTimes(9)
+
+    expect(suggestionCall.windowMs).toBe(60_000)
+    expect(suggestionCall.limit).toBe(20)
+    expect(suggestionCall.message).toEqual({ error: 'Too many requests. Please wait a moment.' })
+    expect(app.use).toHaveBeenCalledWith('/api/videos/brief-suggestion', 'rate-limiter')
+  })
+
   it('keeps analytics and voice requests out of the general rate limiter', () => {
     setupSecurity(app)
     const { skip } = mockRateLimit.mock.calls[1][0]
@@ -183,7 +196,8 @@ describe('setupSecurity', () => {
 
   it('calls app.use the expected number of times', () => {
     setupSecurity(app)
-    expect(app.use).toHaveBeenCalledTimes(12)
+
+    expect(app.use).toHaveBeenCalledTimes(13)
   })
 })
 

@@ -13,6 +13,19 @@
   font-weight: 600;
 }
 
+.brief-options__fill {
+  display: flex;
+  align-items: center;
+  gap: var(--sp1);
+  margin-top: var(--sp1);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+.brief-options__fill svg {
+  flex: none;
+}
+
 .brief-options__field {
   display: flex;
   flex-direction: column;
