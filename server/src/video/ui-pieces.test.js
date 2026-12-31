@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { findUiPieceProblems, parseUiPieces } from './ui-pieces.js'
+import { findUiPieceProblems, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
+import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const REPOS = ['acme/shop', 'acme/ui']
 const BUTTON = { repo: 'acme/ui', path: 'src/button' }
 const TOKENS = { repo: 'acme/shop', path: 'src/theme/tokens' }
 const BUTTON_ENTRY = { draws: 'Primary and secondary buttons', sources: [BUTTON] }
 const TOKENS_ENTRY = { draws: 'Brand colors and fonts', sources: [TOKENS, BUTTON] }
+const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: TOKENS.repo, number: 482 }
 
 function projectWith(manifest, extra = {}) {
   return {
@@ -162,5 +164,13 @@ describe('findUiPieceProblems', () => {
       '"ui/button.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
       '"ui/tokens.css" is drawn from files that were never opened for this project (acme/shop src/theme/tokens): open them with get_file_contents, or remove them from its sources.',
     ])
+  })
+})
+
+describe('readsUnmergedCode', () => {
+  it('tells a brief made from a pull request apart from any other', () => {
+    expect(readsUnmergedCode({ source: PULL_REQUEST_SOURCE })).toBe(true)
+    expect(readsUnmergedCode({ source: null })).toBe(false)
+    expect(readsUnmergedCode({})).toBe(false)
   })
 })

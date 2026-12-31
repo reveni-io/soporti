@@ -7,11 +7,14 @@ vi.mock('../db/video-versions.js', () => ({
   listVideoRequests: vi.fn(),
 }))
 vi.mock('../db/video-ui-pieces.js', () => ({ saveUiPieces: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => ({ hashFiles: vi.fn() }))
 
 const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js')
 const { getVersionVoiceover, listReadSources, listVideoRequests } = await import('../db/video-versions.js')
 const { saveUiPieces } = await import('../db/video-ui-pieces.js')
+const { hashFiles } = await import('../repo-pool/index.js')
 const { collectUiPieces, keepUiPieces } = await import('./keep-ui-pieces.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const BUTTON = { repo: 'acme/shop', path: 'src/components/button' }
 const TOKENS = { repo: 'acme/shop', path: 'src/theme/tokens' }
@@ -19,8 +22,10 @@ const TABLE = { repo: 'acme/admin', path: 'src/table' }
 const BUTTON_SHA = 'a'.repeat(64)
 const TOKENS_SHA = 'b'.repeat(64)
 const TABLE_SHA = 'c'.repeat(64)
+const OTHER_SHA = 'd'.repeat(64)
 const FONT = { mimeType: 'font/woff2', data: Buffer.from('wOF2'), sha256: 'f'.repeat(64) }
 const FONT_SOURCE = { repo: 'acme/shop', path: 'public/fonts/sans.woff2' }
+const PULL_REQUEST_NUMBER = 482
 const LOGO = { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>'), sha256: 'e'.repeat(64) }
 
 const BUTTON_JS = `;(function () {
@@ -98,10 +103,30 @@ function assets(extra = {}) {
   return { 'sans.woff2': { ...FONT, source: FONT_SOURCE }, ...extra }
 }
 
-function collect({ files = project(), videoAssets = assets(), readSources = reads(), requests = [], ...rest } = {}) {
-  const { voiceover = null } = rest
+function defaultBranchOf(readSources, videoAssets) {
+  const assetFiles = Object.values(videoAssets).map(asset => ({ ...asset.source, sha: asset.sha256 }))
+  const branch = new Map()
 
-  return collectUiPieces({ video: video(rest.video), files, assets: videoAssets, readSources, requests, voiceover })
+  for (const { repo, path, sha } of [...readSources, ...assetFiles]) {
+    if (!branch.has(repo)) branch.set(repo, new Map())
+    branch.get(repo).set(path, sha)
+  }
+
+  return branch
+}
+
+function collect({ files = project(), videoAssets = assets(), readSources = reads(), requests = [], ...rest } = {}) {
+  const { voiceover = null, defaultBranch = defaultBranchOf(readSources, videoAssets) } = rest
+
+  return collectUiPieces({
+    video: video(rest.video),
+    files,
+    assets: videoAssets,
+    readSources,
+    requests,
+    voiceover,
+    defaultBranch,
+  })
 }
 
 function keptFiles(result) {
@@ -116,6 +141,24 @@ function withPiece(file, content, entry) {
 }
 
 describe('collectUiPieces', () => {
+  it('keeps no piece drawn from a file that is not the same on the default branch, and keeps the others', () => {
+    const defaultBranch = defaultBranchOf([{ ...BUTTON, sha: OTHER_SHA }, ...reads().slice(1)], assets())
+
+    const result = collect({ defaultBranch })
+
+    expect(result.total).toBe(2)
+    expect(keptFiles(result)).toEqual(['ui/tokens.css'])
+  })
+
+  it('keeps no piece whose repo asset is not the same on the default branch', () => {
+    const defaultBranch = defaultBranchOf(
+      reads(),
+      assets({ 'sans.woff2': { ...FONT, sha256: OTHER_SHA, source: FONT_SOURCE } })
+    )
+
+    expect(collect({ defaultBranch }).kept).toEqual([])
+  })
+
   it('keeps every piece drawn from repository files read in this version, with their hashes and repo assets', () => {
     const result = collect()
 
@@ -143,6 +186,14 @@ describe('collectUiPieces', () => {
         assets: [{ name: 'sans.woff2', ...FONT, source: FONT_SOURCE }],
       },
     ])
+  })
+
+  it('keeps nothing from a video made from a pull request, whose branch may never be merged', () => {
+    const fromPullRequest = video()
+
+    fromPullRequest.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: BUTTON.repo, number: PULL_REQUEST_NUMBER }
+
+    expect(collect({ video: fromPullRequest })).toEqual({ total: 2, kept: [] })
   })
 
   it('keeps nothing from a video that has no UI pieces', () => {
@@ -486,6 +537,7 @@ describe('keepUiPieces', () => {
     listVideoRequests.mockResolvedValue(['Make the button bigger.'])
     getVersionVoiceover.mockResolvedValue(null)
     saveUiPieces.mockResolvedValue()
+    hashFiles.mockImplementation(async repo => defaultBranchOf(reads(), assets()).get(repo))
   })
 
   it('saves the pieces of the version that may be shared', async () => {
@@ -505,8 +557,55 @@ describe('keepUiPieces', () => {
     expect(listVideoRequests).toHaveBeenCalledWith('video-1')
     expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(getVersionVoiceover).toHaveBeenCalledWith(41)
+    expect(hashFiles).toHaveBeenCalledTimes(1)
+    expect(hashFiles).toHaveBeenCalledWith(BUTTON.repo, [BUTTON.path, TOKENS.path, FONT_SOURCE.path])
     expect(saveUiPieces).toHaveBeenCalledTimes(1)
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('keeps nothing read from the branch of a pull request once its link is gone from the idea', async () => {
+    hashFiles.mockImplementation(async repo => {
+      return defaultBranchOf(
+        [{ ...BUTTON, sha: OTHER_SHA }, { ...TOKENS, sha: OTHER_SHA }, ...reads().slice(2)],
+        assets()
+      ).get(repo)
+    })
+
+    await keepUiPieces(JOB)
+
+    expect(hashFiles).toHaveBeenCalledTimes(1)
+    expect(saveUiPieces).not.toHaveBeenCalled()
+  })
+
+  it('compares nothing with the default branch for a video made from a pull request', async () => {
+    const job = { ...JOB, video: video() }
+
+    job.video.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: BUTTON.repo, number: PULL_REQUEST_NUMBER }
+
+    await keepUiPieces(job)
+
+    expect(readProjectFiles).toHaveBeenCalledTimes(1)
+    expect(readProjectFiles).toHaveBeenCalledWith(41)
+    expect(hashFiles).not.toHaveBeenCalled()
+    expect(saveUiPieces).not.toHaveBeenCalled()
+  })
+
+  it('keeps nothing from a repo whose default branch cannot be compared', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    hashFiles.mockRejectedValue(new Error('clone failed'))
+
+    await keepUiPieces(JOB)
+
+    expect(saveUiPieces).not.toHaveBeenCalled()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[videos] Failed to compare the UI pieces of a repository with its files:',
+      BUTTON.repo,
+      'clone failed'
+    )
+
+    consoleError.mockRestore()
   })
 
   it('saves no piece holding a line of the voiceover of the version', async () => {
@@ -524,11 +623,12 @@ describe('keepUiPieces', () => {
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
-  it('saves nothing for a version without UI pieces that may be shared', async () => {
+  it('saves nothing and compares nothing with the default branch for a version without UI pieces', async () => {
     readProjectFiles.mockResolvedValue({ 'project.json': '{}' })
 
     await keepUiPieces(JOB)
 
+    expect(hashFiles).not.toHaveBeenCalled()
     expect(saveUiPieces).not.toHaveBeenCalled()
   })
 })

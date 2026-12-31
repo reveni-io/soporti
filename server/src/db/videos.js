@@ -196,10 +196,16 @@ async function hasActiveVersion(tx, videoId) {
   return Boolean(active)
 }
 
-function editedBriefFields(video, { brief, redraft }) {
+function briefFields(video, { brief, title }) {
   const fields = { brief, storyboardBrief: video.storyboardBrief ?? video.brief, updatedAt: new Date() }
 
-  if (!redraft) return fields
+  return title ? { ...fields, title } : fields
+}
+
+function editedBriefFields(video, plan) {
+  const fields = briefFields(video, plan)
+
+  if (!plan.redraft) return fields
 
   return { ...fields, stage: VIDEO_STAGE_DRAFTING, storyboardError: null }
 }

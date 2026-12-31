@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { exampleProjectFixture } from './__fixtures__/example-project.js'
 
 vi.mock('../agent/tools.js', () => ({ buildRepoTools: vi.fn(() => [{ name: 'get_file_contents' }]) }))
-vi.mock('../repo-pool/index.js', () => ({ hashFiles: vi.fn(), readBinaryFile: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => {
+  return { hashFiles: vi.fn(), hashFilesAt: vi.fn(), readBinaryFile: vi.fn(), readBinaryFileAt: vi.fn() }
+})
 vi.mock('../db/attachment-images.js', () => ({ getAttachmentImages: vi.fn() }))
 vi.mock('../db/video-versions.js', () => ({ addReadSource: vi.fn() }))
 vi.mock('../db/video-files.js', () => {
@@ -23,7 +25,7 @@ vi.mock('./version-voiceover.js', () => ({ changeVoiceoverLine: vi.fn(), loadVer
 vi.mock('./contact-sheet.js', () => ({ captureContactSheet: vi.fn() }))
 
 const { buildRepoTools } = await import('../agent/tools.js')
-const { hashFiles, readBinaryFile } = await import('../repo-pool/index.js')
+const { hashFiles, hashFilesAt, readBinaryFile, readBinaryFileAt } = await import('../repo-pool/index.js')
 const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { addReadSource } = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
@@ -45,6 +47,7 @@ const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
 const BUTTON = { repo: 'acme/ui', path: 'button/index' }
 const VIEW_SHA = 'a'.repeat(64)
 const STYLES_SHA = 'b'.repeat(64)
+const BRANCH_WORKTREE = '/tmp/soporti-repos/acme--web--pr-7-abc123'
 
 let ctx
 
@@ -423,6 +426,21 @@ describe('images and fonts written as base64', () => {
 })
 
 describe('asset tools', () => {
+  it('copies a file from the branch of the pull request when the repo is read there', async () => {
+    ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
+
+    readBinaryFileAt.mockResolvedValue(Buffer.from('<svg/>'))
+
+    const result = await invokeJson('copy_repo_asset', { repo: 'acme/web', path: 'public/logo.svg', name: 'logo.svg' })
+
+    expect(result).toMatchObject({ name: 'logo.svg' })
+    expect(readBinaryFileAt).toHaveBeenCalledTimes(1)
+    expect(readBinaryFileAt).toHaveBeenCalledWith(BRANCH_WORKTREE, 'public/logo.svg', {
+      maxBytes: 2 * MB,
+    })
+    expect(readBinaryFile).not.toHaveBeenCalled()
+  })
+
   it('copies a font from a repo of the brief into the assets of the video', async () => {
     const font = Buffer.from('wOF2-font')
     readBinaryFile.mockResolvedValue(font)
@@ -726,6 +744,21 @@ describe('check_video source files', () => {
     expect(ctx.state.revision).toBe(1)
     expect(result).toMatchObject({ ok: true, errors: [] })
     expect(result.nextStep).toBeUndefined()
+  })
+
+  it('hashes a source file in the branch of the pull request when the repo is read there', async () => {
+    ctx.workspaceFor = repo => (repo === 'acme/web' ? BRANCH_WORKTREE : null)
+    ctx.state.pendingSources = pending(VIEW)
+
+    hashFilesAt.mockResolvedValue(new Map([['views/checkout', VIEW_SHA]]))
+
+    await readFile({ repo: 'acme/web', path: 'views/checkout' })
+
+    expect(hashFilesAt).toHaveBeenCalledTimes(1)
+    expect(hashFilesAt).toHaveBeenCalledWith(BRANCH_WORKTREE, ['views/checkout'])
+    expect(hashFiles).not.toHaveBeenCalled()
+    expect(addReadSource).toHaveBeenCalledTimes(1)
+    expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: VIEW_SHA })
   })
 
   it('checks again after a source file is read, naming only the files still unread', async () => {

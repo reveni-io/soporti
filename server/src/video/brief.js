@@ -1,6 +1,7 @@
 import { listRepos } from '../github/client.js'
 import { findOwnedAttachmentImageIds, getAttachmentImages } from '../db/attachment-images.js'
 import { isValidAttachmentName } from '../documents/attachments.js'
+import { findPullRequestLink, resolvePullRequest } from './pull-request.js'
 import {
   MAX_VIDEO_DURATION_SECONDS,
   MAX_VIDEO_REPOS,
@@ -34,13 +35,18 @@ export function parseIdea(value) {
   return { value: idea }
 }
 
-async function parseRepos(value, keptRepos) {
-  if (!Array.isArray(value) || value.length === 0) return { error: 'Pick at least one repo.' }
+function parseRepoList(value, { isRequired }) {
+  if (value === undefined && !isRequired) return { value: [] }
+  if (!Array.isArray(value) || (isRequired && value.length === 0)) return { error: 'Pick at least one repo.' }
   if (value.length > MAX_VIDEO_REPOS) return { error: `Pick at most ${MAX_VIDEO_REPOS} repos.` }
 
-  const repos = [...new Set(value.map(trimmedString))]
-  const available = new Set((await listRepos()).map(repo => repo.fullName))
+  return { value: [...new Set(value.map(trimmedString))] }
+}
+
+function checkReposAvailable(repos, { availableRepos, keptRepos }) {
+  const available = new Set(availableRepos)
   const unavailable = repos.find(repo => !available.has(repo) && !keptRepos.has(repo))
+
   if (unavailable !== undefined) return { error: `The repo ${unavailable || '(empty)'} is not available.` }
 
   return { value: repos }
@@ -137,6 +143,33 @@ export async function parseAttachments(value, { userId, keptImageIds = new Set()
   return { value: attachments }
 }
 
+function withSourceRepo(repos, { value, title }) {
+  if (!value) return { value: null, repos, title: null }
+
+  const withRepo = repos.includes(value.repo) ? repos : [value.repo, ...repos]
+
+  if (withRepo.length > MAX_VIDEO_REPOS)
+    return { error: `Pick at most ${MAX_VIDEO_REPOS} repos, counting the pull request's.` }
+
+  return { value, repos: withRepo, title }
+}
+
+async function parseSource(link, { repos, readableRepos }) {
+  if (!link) return { value: null, repos, title: null }
+
+  const pullRequest = await resolvePullRequest(link, readableRepos)
+
+  if (pullRequest.error) return pullRequest
+
+  return withSourceRepo(repos, pullRequest)
+}
+
+function sourceOf(idea, link, { repos, readableRepos, savedBrief }) {
+  if (savedBrief?.idea === idea) return withSourceRepo(repos, { value: savedBrief.source ?? null, title: null })
+
+  return parseSource(link, { repos, readableRepos })
+}
+
 function parseSyncFields(brief) {
   const idea = parseIdea(brief.idea)
   if (idea.error) return idea
@@ -164,7 +197,11 @@ function parseSyncFields(brief) {
   }
 }
 
-export async function parseBrief(brief, userId, { keptImageIds = new Set(), keptRepos = new Set() } = {}) {
+export async function parseBrief(
+  brief,
+  userId,
+  { keptImageIds = new Set(), keptRepos = new Set(), savedBrief = null } = {}
+) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief)) return { error: 'A "brief" object is required.' }
 
   const fields = parseSyncFields(brief)
@@ -173,15 +210,26 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
   const attachments = await parseAttachments(brief.attachments, { userId, keptImageIds })
   if (attachments.error) return attachments
 
-  const repos = await parseRepos(brief.repos, keptRepos)
+  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
+  const link = findPullRequestLink(idea)
+  const repoList = parseRepoList(brief.repos, { isRequired: !link })
+
+  if (repoList.error) return repoList
+
+  const availableRepos = (await listRepos()).map(repo => repo.fullName)
+  const repos = checkReposAvailable(repoList.value, { availableRepos, keptRepos })
+
   if (repos.error) return repos
 
-  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
+  const readableRepos = [...availableRepos, ...keptRepos]
+  const source = await sourceOf(idea, link, { repos: repos.value, readableRepos, savedBrief })
+
+  if (source.error) return source
 
   return {
     value: {
       idea,
-      repos: repos.value,
+      repos: source.repos,
       path,
       audience,
       language,
@@ -190,12 +238,15 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
       pace,
       attachments: attachments.value,
       voiceover,
+      source: source.value,
     },
+    sourceTitle: source.title,
   }
 }
 
-export function briefTitle(brief) {
-  const firstLine = brief.idea.split('\n')[0].replace(WHITESPACE_RE, ' ').trim()
+export function briefTitle(brief, sourceTitle = null) {
+  const firstLine = (sourceTitle ?? brief.idea.split('\n')[0]).replace(WHITESPACE_RE, ' ').trim()
+
   if (firstLine.length <= MAX_TITLE_LENGTH) return firstLine
 
   return `${firstLine.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`

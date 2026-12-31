@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { RepoPool } from './pool.js'
 
+const PR_7_REF_RE = /^refs\/reviews\/pr-7-[a-z0-9]+$/
+const PR_9_REF_RE = /^refs\/reviews\/pr-9-[a-z0-9]+$/
+
 vi.mock('node:child_process', () => ({
   execFile: vi.fn((cmd, args, opts, cb) => {
     if (cb) cb(null, { stdout: '', stderr: '' })
@@ -137,6 +140,22 @@ describe('RepoPool', () => {
       expect(after.some(args => args.includes('worktree') && args.includes('remove'))).toBe(true)
     })
 
+    it('deletes the ref it fetched the PR head into when the worktree is released, once', async () => {
+      const wt = await pool.acquireWorktree('owner/repo', 7)
+      const fetch = (await gitCalls()).find(args => args.includes('fetch'))
+      const localRef = fetch.at(-1).split(':')[1]
+
+      expect(localRef).toMatch(PR_7_REF_RE)
+
+      await wt.release()
+      await wt.release()
+
+      const deletes = (await gitCalls()).filter(args => args.includes('update-ref') && args.includes('-d'))
+
+      expect(deletes).toHaveLength(1)
+      expect(deletes[0]).toEqual(['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef])
+    })
+
     it('release is idempotent and removes the worktree once', async () => {
       const wt = await pool.acquireWorktree('owner/repo', 7)
       await wt.release()
@@ -164,7 +183,17 @@ describe('RepoPool', () => {
       })
 
       await expect(pool.acquireWorktree('owner/repo', 9)).rejects.toThrow(/worktree/i)
+
+      const calls = await gitCalls()
+      const localRef = calls
+        .find(args => args.includes('fetch'))
+        .at(-1)
+        .split(':')[1]
+      const deletes = calls.filter(args => args.includes('update-ref') && args.includes('-d'))
+
       expect(pool.entries.get('owner/repo').refCount).toBe(0)
+      expect(localRef).toMatch(PR_9_REF_RE)
+      expect(deletes).toEqual([['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef]])
     })
 
     it('rejects invalid PR numbers without touching the pool', async () => {

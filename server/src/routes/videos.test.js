@@ -84,6 +84,7 @@ const RECORDED = { voice: { provider: 'cartesia', id: 'voice-clara' }, stored: n
 const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const PULL_REQUEST_TITLE = 'Add recurring orders'
 const SAVED_BRIEF = {
   idea: 'Share a report in one click',
   repos: ['acme/shop'],
@@ -285,6 +286,21 @@ describe('videos routes', () => {
       })
       expect(createVideo).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('names the video after the title of the pull request its idea links to', async () => {
+      parseBrief.mockResolvedValue({ value: BRIEF, sourceTitle: PULL_REQUEST_TITLE })
+      briefTitle.mockReturnValue(PULL_REQUEST_TITLE)
+      createVideo.mockResolvedValue(VIDEO_ID)
+      getVideo.mockResolvedValue(videoRow({ stage: 'drafting' }))
+
+      const res = await request(app).post('/').send({ brief: BRIEF })
+
+      expect(res.status).toBe(201)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
+      expect(briefTitle).toHaveBeenCalledWith(BRIEF, PULL_REQUEST_TITLE)
+      expect(createVideo).toHaveBeenCalledTimes(1)
+      expect(createVideo).toHaveBeenCalledWith(7, { title: PULL_REQUEST_TITLE, brief: BRIEF })
     })
 
     it('returns 400 with the brief error', async () => {
@@ -705,11 +721,30 @@ describe('videos routes', () => {
       expect(parseBrief).toHaveBeenCalledWith(brief, 7, {
         keptImageIds: new Set([IMAGE_ID]),
         keptRepos: new Set(['acme/shop']),
+        savedBrief: SAVED_BRIEF,
       })
       expect(editBrief).toHaveBeenCalledTimes(1)
       expect(editBrief.mock.calls[0][0]).toBe(VIDEO_ID)
       expect(editBrief.mock.calls[0][1]).toBe(7)
+      expect(editBrief.mock.calls[0][2](savedVideo()).title).toBeNull()
+      expect(briefTitle).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('names the video after the pull request a changed link points to when it saves the brief', async () => {
+      const brief = { ...SAVED_BRIEF, idea: 'https://github.com/acme/shop/pull/482' }
+
+      editTo(brief)
+      parseBrief.mockResolvedValue({ value: brief, sourceTitle: PULL_REQUEST_TITLE })
+      briefTitle.mockReturnValue(PULL_REQUEST_TITLE)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief })
+
+      expect(res.status).toBe(202)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
+      expect(briefTitle).toHaveBeenCalledWith(brief, PULL_REQUEST_TITLE)
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief.mock.calls[0][2](savedVideo())).toMatchObject({ brief, title: PULL_REQUEST_TITLE })
     })
 
     it.each([

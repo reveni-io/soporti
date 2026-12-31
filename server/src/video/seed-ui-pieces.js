@@ -1,9 +1,9 @@
-import { hashFiles } from '../repo-pool/index.js'
 import { listProjectFiles, readProjectFiles } from '../db/video-files.js'
 import { listReadSources } from '../db/video-versions.js'
 import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, readUiPieces } from '../db/video-ui-pieces.js'
-import { groupPathsByRepo, normalizeSourcePath, sourceKey } from './sources.js'
-import { keepSelfContained, parseUiPieces } from './ui-pieces.js'
+import { hashOf, hashRepoFiles, pieceRepoFiles } from './repo-hashes.js'
+import { normalizeSourcePath, sourceKey } from './sources.js'
+import { keepSelfContained, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
 import { BYTES_PER_KB, BYTES_PER_MB, UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
 const MAX_SEEDED_PIECES = 12
@@ -14,34 +14,8 @@ const TOKENS_RANK = 0
 const SCENE_PIECE_RANK = 1
 const OTHER_PIECE_RANK = 2
 
-function repoFilesOf(piece) {
-  return [...piece.sources, ...piece.assets.map(asset => ({ ...asset.source, sha: asset.sha256 }))]
-}
-
-async function hashRepo(repo, paths) {
-  try {
-    return await hashFiles(repo, [...paths])
-  } catch (err) {
-    console.error('[videos] Failed to compare the UI pieces of a repository with its files:', repo, err.message)
-    return null
-  }
-}
-
-async function hashRepoFiles(pieces) {
-  const groups = [...groupPathsByRepo(pieces.flatMap(repoFilesOf))]
-  const hashes = await Promise.all(groups.map(([repo, paths]) => hashRepo(repo, paths)))
-
-  return new Map(groups.map(([repo], index) => [repo, hashes[index]]))
-}
-
-function hashOf(file, hashes) {
-  const repoHashes = hashes.get(file.repo)
-
-  return repoHashes ? repoHashes.get(file.path) : null
-}
-
 function comparePiece(piece, hashes) {
-  const files = repoFilesOf(piece)
+  const files = pieceRepoFiles(piece)
   const current = files.map(file => hashOf(file, hashes))
 
   if (current.includes(null)) return { piece, isUsable: false, isGone: false }
@@ -121,7 +95,7 @@ function buildCopy(chosen) {
 }
 
 function isFromRepos(piece, repos) {
-  return repoFilesOf(piece).every(file => repos.includes(file.repo))
+  return pieceRepoFiles(piece).every(file => repos.includes(file.repo))
 }
 
 function toPromptEntry({ piece, changed }) {
@@ -131,7 +105,7 @@ function toPromptEntry({ piece, changed }) {
 async function compareRepoPieces(brief) {
   const kept = await listUiPieces({ repos: brief.repos, folder: brief.path ?? '' })
   const pieces = kept.filter(piece => isFromRepos(piece, brief.repos))
-  const hashes = await hashRepoFiles(pieces)
+  const hashes = await hashRepoFiles(pieces.flatMap(pieceRepoFiles))
 
   return { compared: pieces.map(piece => comparePiece(piece, hashes)), kitFiles: kept.map(piece => piece.file) }
 }
@@ -194,6 +168,7 @@ async function describeResumedPieces(job) {
 export async function seedUiPieces(job) {
   if (job.basedOn !== null || job.video.brief.repos.length === 0) return { uiPieces: [], isSeeded: false }
   if (job.resume) return { uiPieces: await describeResumedPieces(job), isSeeded: false }
+  if (readsUnmergedCode(job.video.brief)) return { uiPieces: [], isSeeded: false }
   if ((await listProjectFiles(job.id)).length > 0) return { uiPieces: [], isSeeded: false }
 
   const uiPieces = await copyRepoPieces(job)

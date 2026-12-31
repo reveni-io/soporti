@@ -197,13 +197,17 @@ async function redraftStoryboard(req, res, { video, action, message = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
-function planBriefEdit(brief) {
+function editedTitle({ value, sourceTitle }) {
+  return sourceTitle ? briefTitle(value, sourceTitle) : null
+}
+
+function planBriefEdit(brief, title) {
   return video => {
     const changes = listBriefChanges(video.brief, brief)
 
     if (changes.length === 0) return null
 
-    return { brief, redraft: redraftsStoryboard(changes, { brief, storyboard: video.storyboard }) }
+    return { brief, title, redraft: redraftsStoryboard(changes, { brief, storyboard: video.storyboard }) }
   }
 }
 
@@ -219,12 +223,13 @@ async function saveEditedBrief(req, res, video) {
   const brief = await parseBrief(req.body?.brief, userId, {
     keptImageIds: new Set(briefImageIds(video.brief)),
     keptRepos: new Set(video.brief.repos),
+    savedBrief: video.brief,
   })
   if (brief.error) return res.status(400).json({ error: brief.error })
   if (await lacksVoiceForEdit(video.brief, brief.value))
     return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
 
-  const result = await editBrief(video.id, userId, planBriefEdit(brief.value))
+  const result = await editBrief(video.id, userId, planBriefEdit(brief.value, editedTitle(brief)))
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
   if (result.status === VIDEO_RESULT_COMPOSING) return res.status(409).json({ error: BRIEF_COMPOSING_ERROR })
@@ -378,7 +383,8 @@ router.post('/', async (req, res) => {
       return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
     }
 
-    const id = await createVideo(userId, { title: briefTitle(brief.value), brief: brief.value })
+    const id = await createVideo(userId, { title: briefTitle(brief.value, brief.sourceTitle), brief: brief.value })
+
     startStoryboardDraft(id, userId)
     await sendDetail(res, 201, id, userId)
   } catch (err) {
