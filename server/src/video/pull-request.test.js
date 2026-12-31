@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe('findPullRequestLink', () => {
   it.each([
-    ['https://github.com/acme/shop/pull/482', { repo: 'acme/shop', number: 482 }],
+    [`https://github.com/${REPO}/pull/482`, { repo: REPO, number: 482 }],
     ['See https://www.github.com/acme/shop.web/pull/7/files please', { repo: 'acme/shop.web', number: 7 }],
     ['http://github.com/acme/my-app/pull/12#discussion', { repo: 'acme/my-app', number: 12 }],
   ])('finds the pull request in %s', (text, link) => {
@@ -81,7 +81,7 @@ describe('resolvePullRequest', () => {
   })
 
   it('does not ask GitHub about a repo Soporti cannot read', async () => {
-    const result = await resolvePullRequest({ repo: 'other/secret', number: 1 }, ['acme/shop'])
+    const result = await resolvePullRequest({ repo: 'other/secret', number: 1 }, [REPO])
 
     expect(result.error).toMatch(/cannot open that pull request/)
     expect(getPullRequest).not.toHaveBeenCalled()

@@ -36,7 +36,7 @@ describe('repo-hashes', () => {
     expect(hashFiles).toHaveBeenCalledTimes(2)
     expect(hashFiles).toHaveBeenCalledWith(BUTTON.repo, [BUTTON.path, FONT_SOURCE.path])
     expect(hashFiles).toHaveBeenCalledWith(TABLE.repo, [TABLE.path])
-    expect(hashOf(BUTTON, hashes)).toBe(`acme/shop:${BUTTON.path}`)
+    expect(hashOf(BUTTON, hashes)).toBe(`${BUTTON.repo}:${BUTTON.path}`)
     expect(hashOf({ repo: BUTTON.repo, path: 'src/gone.tsx' }, hashes)).toBeUndefined()
   })
 
