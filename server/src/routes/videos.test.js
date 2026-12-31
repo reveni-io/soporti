@@ -38,10 +38,11 @@ vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
 vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
+vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.fn(), getAttachmentImages: vi.fn() }))
 vi.mock('../video/brief.js', async importOriginal => {
-  const { briefImageIds } = await importOriginal()
+  const { briefImageIds, parseAttachments } = await importOriginal()
 
-  return { parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn(), briefImageIds }
+  return { parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn(), briefImageIds, parseAttachments }
 })
 vi.mock('../video/brief-suggestion.js', () => ({ suggestBrief: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
@@ -66,6 +67,7 @@ const versions = await import('../db/video-versions.js')
 const videoExports = await import('../db/video-exports.js')
 const files = await import('../db/video-files.js')
 const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
+const { findOwnedAttachmentImageIds } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle, parseIdea } = await import('../video/brief.js')
 const { suggestBrief } = await import('../video/brief-suggestion.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
