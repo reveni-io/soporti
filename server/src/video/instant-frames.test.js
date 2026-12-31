@@ -39,6 +39,7 @@ describe('drawInstantFrames', () => {
       { ...HOOK, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
       { ...EXPORT, image: `data:image/png;base64,${Buffer.from('png').toString('base64')}` },
     ])
+    expect(listInstantVersions).toHaveBeenCalledTimes(1)
     expect(listInstantVersions).toHaveBeenCalledWith('video-1')
     expect(bundleVersionHtml).toHaveBeenCalledTimes(1)
     expect(bundleVersionHtml).toHaveBeenCalledWith({ id: 41, videoId: 'video-1' })
@@ -70,6 +71,7 @@ describe('drawInstantFrames', () => {
 
     await expect(drawInstantFrames(JOB, [HOOK, EXPORT], { signal: controller.signal })).rejects.toThrow('Target closed')
     expect(captureFrame).toHaveBeenCalledTimes(1)
+    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>v1</html>', t: 1.5, signal: controller.signal })
     expect(console.error).not.toHaveBeenCalled()
   })
 })

@@ -56,11 +56,13 @@ import {
   UUID_RE,
   VIDEO_RESULT_COMPOSING,
   VIDEO_RESULT_CONFLICT,
+  VIDEO_MAX_VERSION_INSTANTS,
   VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_RESULT_IDLE,
   VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_TOO_LONG,
+  VIDEO_RESULT_TOO_MANY_INSTANTS,
   VIDEO_STAGE_DRAFTING,
   VIDEO_STAGE_PRODUCTION,
   VIDEO_STAGE_STORYBOARD,
@@ -96,6 +98,8 @@ const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version of a video in p
 const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
 const SUBTITLES_FLAG_ERROR = 'subtitles must be true or false.'
 const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
+const INSTANTS_STAGE_ERROR = 'Only a video in production has instants to comment on.'
+const INSTANTS_FULL_ERROR = `The next version reads at most ${VIDEO_MAX_VERSION_INSTANTS} commented instants, and these would go past that. Send them once it is ready.`
 const KEPT_TOO_LONG_ERROR = `The changes kept for the next version would pass ${VIDEO_MESSAGE_MAX_LENGTH} characters. Shorten this one.`
 
 const EDIT_CONFLICTS = {
@@ -253,6 +257,7 @@ async function requestChange(req, res, message) {
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
   if (result.status === VIDEO_RESULT_TOO_LONG) return res.status(422).json({ error: KEPT_TOO_LONG_ERROR })
+  if (result.status === VIDEO_RESULT_TOO_MANY_INSTANTS) return res.status(422).json({ error: INSTANTS_FULL_ERROR })
 
   wakeVideoRunner()
   await sendDetail(res, 202, id, req.user.id)
@@ -375,6 +380,9 @@ router.post('/:id/messages', async (req, res) => {
 
     const video = await getVideo(req.params.id, req.user.id)
     if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (message.value.instants.length > 0 && video.stage !== VIDEO_STAGE_PRODUCTION) {
+      return res.status(409).json({ error: INSTANTS_STAGE_ERROR })
+    }
 
     const instants = await resolveInstants(video, message.value.instants)
     if (instants.error) return res.status(400).json({ error: instants.error })

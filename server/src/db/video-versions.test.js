@@ -251,6 +251,40 @@ describe('createChangeRequest', () => {
     expect(calls.filter(call => call.op !== 'select')).toEqual([])
   })
 
+  it('refuses instants that would give the next version more than it reads, inserting nothing', async () => {
+    const instants = [
+      { version: 3, second: 2, scene: null },
+      { version: 3, second: 5, scene: null },
+    ]
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Orange.' }],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+      [{ total: 9 }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments: [], instants })).toEqual({
+      status: 'too_many_instants',
+    })
+    expect(calls.filter(call => call.op !== 'select')).toEqual([])
+    const { sql, params } = dialect.sqlToQuery(calls[2].steps.where)
+    expect(sql).toBe('("video_messages"."video_id" = $1 and "video_messages"."version" = $2)')
+    expect(params).toEqual([VIDEO_ID, 4])
+  })
+
+  it('keeps instants for the next version while it still reads fewer than the most it takes', async () => {
+    const instants = [{ version: 3, second: 2, scene: null }]
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Orange.' }],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+      [{ total: 9 }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments: [], instants })).toEqual({
+      status: 'pending',
+    })
+    expect(writes('insert', 'video_messages')[0].steps.values).toMatchObject({ instants, version: 4 })
+  })
+
   it('adds a change to the ones already kept for the next version', async () => {
     queue = [
       [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Orange.' }],

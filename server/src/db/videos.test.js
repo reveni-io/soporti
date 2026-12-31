@@ -222,6 +222,7 @@ describe('listMessageInstants', () => {
 
     expect(await listMessageInstants(VIDEO_ID, 2)).toEqual([first, second])
 
+    expect(calls).toHaveLength(1)
     expect(calls[0].target).toBe('video_messages')
     const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
     expect(sql).toBe(

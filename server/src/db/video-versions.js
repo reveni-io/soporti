@@ -5,6 +5,7 @@ import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAss
 import {
   VIDEO_ACTIVE_STATUSES,
   VIDEO_KIND_COMPOSE,
+  VIDEO_MAX_VERSION_INSTANTS,
   VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_PROJECT_FILE,
   VIDEO_PHASE_PREPARING,
@@ -17,6 +18,7 @@ import {
   VIDEO_RESULT_OK,
   VIDEO_RESULT_PENDING,
   VIDEO_RESULT_TOO_LONG,
+  VIDEO_RESULT_TOO_MANY_INSTANTS,
   VIDEO_ROLE_ASSISTANT,
   VIDEO_ROLE_USER,
   VIDEO_STAGE_PRODUCTION,
@@ -180,6 +182,9 @@ export async function createChangeRequest(videoId, userId, message) {
 
     const versions = await listVersionStates(tx, videoId)
 
+    if (await overflowsInstants(tx, { videoId, version: nextVersionNumber(versions), message })) {
+      return { status: VIDEO_RESULT_TOO_MANY_INSTANTS }
+    }
     if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request, message })
 
     const version = await queueNextVersion(tx, { video, versions, request })
@@ -189,6 +194,23 @@ export async function createChangeRequest(videoId, userId, message) {
 
     return { status: VIDEO_RESULT_OK, version }
   })
+}
+
+function nextVersionNumber(versions) {
+  return (versions[0]?.version ?? 0) + 1
+}
+
+async function overflowsInstants(tx, { videoId, version, message }) {
+  const added = message.instants?.length ?? 0
+
+  if (added === 0) return false
+
+  const [row] = await tx
+    .select({ total: sql`coalesce(sum(jsonb_array_length(${videoMessages.instants})), 0)`.mapWith(Number) })
+    .from(videoMessages)
+    .where(and(eq(videoMessages.videoId, videoId), eq(videoMessages.version, version)))
+
+  return row.total + added > VIDEO_MAX_VERSION_INSTANTS
 }
 
 function isComposing(version) {
@@ -217,8 +239,7 @@ async function keepForNextVersion(tx, { video, latest, request, message }) {
 }
 
 async function queueNextVersion(tx, { video, versions, request = null }) {
-  const [latest] = versions
-  const version = (latest?.version ?? 0) + 1
+  const version = nextVersionNumber(versions)
   const basedOn = findCurrentPreview(versions)?.version ?? null
 
   await tx.insert(videoVersions).values({

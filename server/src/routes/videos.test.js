@@ -1022,6 +1022,19 @@ describe('videos routes', () => {
       expect(versions.createChangeRequest).not.toHaveBeenCalled()
     })
 
+    it('returns 409 for instants sent while the video is back at its storyboard, storing nothing', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'storyboard', storyboard: { scenes: SCENES } }))
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Here.', instants: [{ version: 1, second: 2 }] })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'Only a video in production has instants to comment on.' })
+      expect(versions.listInstantVersions).not.toHaveBeenCalled()
+      expect(claimStoryboardDraft).not.toHaveBeenCalled()
+    })
+
     it('returns 400 for instants that are not a list, before the video is read', async () => {
       const res = await request(app)
         .post(`/${VIDEO_ID}/messages`)
@@ -1051,6 +1064,11 @@ describe('videos routes', () => {
     it.each([
       ['conflict', 409, 'The storyboard is still being drafted. Wait for it to finish.'],
       ['too_long', 422, 'The changes kept for the next version would pass 4000 characters. Shorten this one.'],
+      [
+        'too_many_instants',
+        422,
+        'The next version reads at most 10 commented instants, and these would go past that. Send them once it is ready.',
+      ],
       ['not_found', 404, 'Video not found.'],
     ])('answers %s with %i', async (status, code, error) => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))

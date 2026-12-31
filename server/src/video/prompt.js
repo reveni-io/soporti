@@ -318,6 +318,7 @@ function describeInstant(instant, index) {
 
 function describeOtherVersions(instants, basedOn) {
   const others = [...new Set(instants.map(instant => instant.version))].filter(version => version !== basedOn)
+
   if (others.length === 0) return null
 
   const start =

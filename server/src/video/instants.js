@@ -7,6 +7,7 @@ const STEPS_PER_SECOND = 10
 function parseInstant(value) {
   const hasVersion = Number.isInteger(value?.version) && value.version > 0
   const hasSecond = Number.isFinite(value?.second) && value.second >= 0
+
   if (!hasVersion || !hasSecond) return { error: 'Every instant needs the number of a version and a second of it.' }
 
   return { value: { version: value.version, second: Math.round(value.second * STEPS_PER_SECOND) / STEPS_PER_SECOND } }
@@ -23,9 +24,11 @@ export function parseInstants(value) {
 
   const parsed = value.map(parseInstant)
   const invalid = parsed.find(item => item.error)
+
   if (invalid) return invalid
 
   const instants = parsed.map(item => item.value)
+
   if (new Set(instants.map(instantKey)).size < instants.length) return { error: 'Each instant goes once in a message.' }
 
   return { value: instants }
@@ -55,15 +58,18 @@ export async function resolveInstants(video, instants) {
   if (instants.length === 0) return { value: [] }
 
   const versions = await listInstantVersions(video.id)
+
   if (versions.length === 0) return { error: 'This video has no version to comment on yet.' }
 
   const byNumber = new Map(versions.map(version => [version.version, version]))
   const error = instants.map(instant => checkInstant(instant, byNumber.get(instant.version))).find(Boolean)
+
   if (error) return { error }
 
   return {
     value: instants.map(instant => {
       const isCurrent = byNumber.get(instant.version).isStoryboardCurrent
+
       return { ...instant, scene: isCurrent ? findScene(video.storyboard, instant.second) : null }
     }),
   }
