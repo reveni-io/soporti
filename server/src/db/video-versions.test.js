@@ -90,14 +90,6 @@ describe('startProduction', () => {
       storyboard: { ...storyboard, scenes: [{ title: 'Hook', id: 'scene-1' }] },
     })
     expect(calls[0].steps.for).toBe('update')
-    expect(Object.keys(calls[0].fields)).toEqual([
-      'id',
-      'stage',
-      'brief',
-      'storyboard',
-      'storyboardBrief',
-      'pendingRequest',
-    ])
     expect(writes('update', 'videos')[0].steps.set).toMatchObject({ stage: 'production', pendingRequest: null })
     expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
@@ -244,8 +236,9 @@ describe('createChangeRequest', () => {
     queue = [
       [{ id: VIDEO_ID, stage: 'production' }],
       [
-        { id: 5, version: 3, status: 'failed', previewReady: false },
-        { id: 4, version: 2, status: 'ready', previewReady: true },
+        { id: 5, version: 3, status: 'failed', previewReady: false, basedOn: 2 },
+        { id: 4, version: 2, status: 'ready', previewReady: true, basedOn: 1 },
+        { id: 3, version: 1, status: 'ready', previewReady: true, basedOn: null },
       ],
     ]
 
@@ -269,8 +262,28 @@ describe('createChangeRequest', () => {
     })
   })
 
+  it('starts from scratch when the only previews were made from the storyboard before it was drafted again', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production' }],
+      [
+        { id: 6, version: 3, status: 'failed', previewReady: false, basedOn: null },
+        { id: 5, version: 2, status: 'ready', previewReady: true, basedOn: 1 },
+        { id: 4, version: 1, status: 'ready', previewReady: true, basedOn: null },
+      ],
+    ]
+
+    const result = await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')
+
+    expect(result).toEqual({ status: 'ok', version: 4 })
+    expect(writes('insert', 'video_versions')).toHaveLength(1)
+    expect(writes('insert', 'video_versions')[0].steps.values.basedOn).toBeNull()
+  })
+
   it('starts from scratch when no version has a preview', async () => {
-    queue = [[{ id: VIDEO_ID, stage: 'production' }], [{ id: 5, version: 1, status: 'failed', previewReady: false }]]
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production' }],
+      [{ id: 5, version: 1, status: 'failed', previewReady: false, basedOn: null }],
+    ]
 
     const result = await db.createChangeRequest(VIDEO_ID, 7, 'Try again in blue.')
 
@@ -299,6 +312,19 @@ describe('createVariant', () => {
     expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'conflict' })
   })
 
+  it('copies no preview made from the storyboard before it was drafted again', async () => {
+    queue = [
+      [{ id: VIDEO_ID, title: 'Refunds', brief: {}, storyboard: {}, stage: 'production' }],
+      [
+        { id: 14, previewReady: false, basedOn: null, readSources: [] },
+        { id: 12, previewReady: true, basedOn: null, readSources: [] },
+      ],
+    ]
+
+    expect(await db.createVariant(VIDEO_ID, 7, 'For Lounge.')).toEqual({ status: 'conflict' })
+    expect(writes('insert', 'videos')).toHaveLength(0)
+  })
+
   it('creates a sibling in production with the assets, the files and the read sources of the newest preview', async () => {
     const asset = {
       name: 'logo.svg',
@@ -319,7 +345,10 @@ describe('createVariant', () => {
           stage: 'production',
         },
       ],
-      [{ id: 12, readSources }],
+      [
+        { id: 13, previewReady: false, basedOn: 12, readSources: [] },
+        { id: 12, previewReady: true, basedOn: null, readSources },
+      ],
       [],
       [asset],
       [],

@@ -347,6 +347,7 @@ describe('editBrief', () => {
 
     expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'composing' })
     expect(planEdit).toHaveBeenCalledTimes(1)
+    expect(planEdit).toHaveBeenCalledWith({ ...LOCKED, stage: 'production', storyboard: { ...STORYBOARD, scenes: [] } })
     expect(calls.filter(call => call.op === 'update')).toHaveLength(0)
   })
 

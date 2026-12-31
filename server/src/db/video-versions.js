@@ -111,10 +111,18 @@ function listVersionStates(tx, videoId) {
       version: videoVersions.version,
       status: videoVersions.status,
       previewReady: videoVersions.previewReady,
+      basedOn: videoVersions.basedOn,
     })
     .from(videoVersions)
     .where(eq(videoVersions.videoId, videoId))
     .orderBy(desc(videoVersions.version))
+}
+
+function findCurrentPreview(versions) {
+  const start = versions.findIndex(item => item.basedOn === null)
+  const current = start === -1 ? versions : versions.slice(0, start + 1)
+
+  return current.find(item => item.previewReady) ?? null
 }
 
 export async function startProduction(videoId, userId, check) {
@@ -201,7 +209,7 @@ async function keepForNextVersion(tx, { video, latest, request }) {
 async function queueNextVersion(tx, { video, versions, request = null }) {
   const [latest] = versions
   const version = (latest?.version ?? 0) + 1
-  const basedOn = versions.find(item => item.previewReady)?.version ?? null
+  const basedOn = findCurrentPreview(versions)?.version ?? null
 
   await tx.insert(videoVersions).values({
     videoId: video.id,
@@ -258,13 +266,17 @@ async function copyAssets(tx, { fromVideoId, toVideoId }) {
   await tx.insert(videoAssets).values(rows.map(row => ({ ...row, videoId: toVideoId })))
 }
 
-function findNewestPreview(tx, videoId) {
+function listVariantSources(tx, videoId) {
   return tx
-    .select({ id: videoVersions.id, readSources: videoVersions.readSources })
+    .select({
+      id: videoVersions.id,
+      previewReady: videoVersions.previewReady,
+      basedOn: videoVersions.basedOn,
+      readSources: videoVersions.readSources,
+    })
     .from(videoVersions)
-    .where(and(eq(videoVersions.videoId, videoId), eq(videoVersions.previewReady, true)))
+    .where(eq(videoVersions.videoId, videoId))
     .orderBy(desc(videoVersions.version))
-    .limit(1)
 }
 
 export async function createVariant(sourceId, userId, request) {
@@ -277,7 +289,7 @@ export async function createVariant(sourceId, userId, request) {
     if (!source) return { status: VIDEO_RESULT_NOT_FOUND }
     if (source.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_INVALID }
 
-    const [preview] = await findNewestPreview(tx, sourceId)
+    const preview = findCurrentPreview(await listVariantSources(tx, sourceId))
     if (!preview) return { status: VIDEO_RESULT_CONFLICT }
 
     const id = randomUUID()
