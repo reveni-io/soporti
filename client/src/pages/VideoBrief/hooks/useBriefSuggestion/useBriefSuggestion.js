@@ -42,7 +42,7 @@ export function useBriefSuggestion({ token, onLogout, onAnswer }) {
       requestRef.current = null
       latestRef.current = answer
       setIsPending(false)
-      if (answer) onAnswer(answer)
+      onAnswer(answer)
 
       return answer
     })
@@ -66,6 +66,7 @@ export function useBriefSuggestion({ token, onLogout, onAnswer }) {
 
     if (!ideaRef.current) {
       setIsPending(false)
+      onAnswer(null)
       return
     }
 

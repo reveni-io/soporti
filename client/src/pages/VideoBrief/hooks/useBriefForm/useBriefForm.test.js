@@ -308,7 +308,7 @@ describe('useBriefForm', () => {
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
 
-  it('keeps what an earlier answer deduced when a later one deduces nothing', async () => {
+  it('puts back the defaults when a later answer deduces nothing, and keeps the repo of the pull request', async () => {
     global.fetch = serve({
       suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
       source: PULL_REQUEST,
@@ -326,7 +326,7 @@ describe('useBriefForm', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
-    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16' })
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
   })
 
   it('leaves the repo of the pull request unticked once the person unticks it', async () => {
@@ -431,6 +431,35 @@ describe('useBriefForm', () => {
     expect(result.current.errors.idea).toBe(UNAVAILABLE)
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion'])
     expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
+    vi.useFakeTimers()
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        respond({ suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } })
+      )
+      .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setField('pace', 'fast'))
+    act(() => result.current.setIdea('A vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
+
+    act(() => result.current.setIdea('A wide tour of the reports'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(result.current.fields).toMatchObject({ repos: [], format: '16:9', pace: 'fast' })
+
+    act(() => result.current.setIdea('A vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+    act(() => result.current.setIdea(''))
+
+    expect(result.current.fields).toMatchObject({ idea: '', repos: [], format: '16:9', pace: 'fast' })
   })
 
   it('creates no video when the page is left while it waits for the deduction', async () => {

@@ -60,8 +60,9 @@ describe('useBriefSuggestion', () => {
     expect(onAnswer).toHaveBeenCalledTimes(1)
   })
 
-  it('asks for nothing when the text is emptied', async () => {
-    const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onAnswer: vi.fn() }))
+  it('asks for nothing when the text is emptied, and says nothing is deduced from it', async () => {
+    const onAnswer = vi.fn()
+    const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onAnswer }))
 
     act(() => result.current.request('A tour'))
     act(() => result.current.request('   '))
@@ -69,6 +70,8 @@ describe('useBriefSuggestion', () => {
 
     expect(global.fetch).not.toHaveBeenCalled()
     expect(result.current.isPending).toBe(false)
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    expect(onAnswer).toHaveBeenCalledWith(null)
   })
 
   it('settles by asking at once for a text still waiting for the pause', async () => {
@@ -100,7 +103,8 @@ describe('useBriefSuggestion', () => {
     })
 
     expect(settled).toBeNull()
-    expect(onAnswer).not.toHaveBeenCalled()
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    expect(onAnswer).toHaveBeenCalledWith(null)
   })
 
   it('logs out when the session has expired', async () => {

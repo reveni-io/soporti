@@ -10,6 +10,7 @@ const NO_CANDIDATES = []
 const NO_FIELDS = []
 const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
 const NO_SOURCE = { pullRequest: null, error: null }
+const NOTHING_DEDUCED = { fields: {}, candidates: NO_CANDIDATES }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
@@ -46,7 +47,7 @@ function tickSourceRepo(fields, card, unticked) {
 }
 
 function applyAnswerToFields(fields, answer, { touched, unticked }) {
-  const filled = answer.suggestion ? fillIn(fields, touched, answer.suggestion) : fields
+  const filled = fillIn(fields, touched, answer.suggestion ?? NOTHING_DEDUCED)
 
   return tickSourceRepo(filled, answer.source, unticked)
 }
@@ -132,6 +133,12 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   function applyAnswer(answer) {
     const touched = touchedRef.current
+
+    if (!answer) {
+      setFields(previous => fillIn(previous, touched, NOTHING_DEDUCED))
+      return
+    }
+
     const next = answer.suggestion
 
     setSource(toSource(answer))
@@ -191,7 +198,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setIsSettling(false)
 
-    if (!settled) return { brief: fields, settledSource: source }
+    if (!settled) return { brief: fillIn(fields, touchedRef.current, NOTHING_DEDUCED), settledSource: source }
 
     const brief = applyAnswerToFields(fields, settled, { touched: touchedRef.current, unticked: untickedRef.current })
 
