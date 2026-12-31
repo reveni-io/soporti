@@ -147,7 +147,7 @@ describe('fitScenesToVoice', () => {
     expect(fitScenesToVoice(storyboard, new Map([['hook', 4900]]))).toEqual({ storyboard, lengthened: [] })
   })
 
-  it('lengthens a scene to its voice, to the tenth above, and moves the scenes after it', () => {
+  it('lengthens a scene to its voice and a short lead-in, to the tenth above, and moves the scenes after it', () => {
     const storyboard = {
       durationSeconds: 10,
       scenes: [scene('Hook', 0, 4, 'Hi.'), scene('Screen', 4, 7, 'Look.'), scene('End', 7, 10, '')],
@@ -162,11 +162,11 @@ describe('fitScenesToVoice', () => {
     )
 
     expect(fitted.lengthened).toEqual(['Hook'])
-    expect(fitted.storyboard.durationSeconds).toBe(10.3)
+    expect(fitted.storyboard.durationSeconds).toBe(10.6)
     expect(timings(fitted.storyboard.scenes)).toEqual([
-      ['Hook', 0, 4.3],
-      ['Screen', 4.3, 7.3],
-      ['End', 7.3, 10.3],
+      ['Hook', 0, 4.6],
+      ['Screen', 4.6, 7.6],
+      ['End', 7.6, 10.6],
     ])
   })
 })

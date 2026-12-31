@@ -16,8 +16,14 @@ vi.mock('../db/video-voice-clips.js', () => {
 const { getActiveVoice, isSpeechReady, recordSpeech } = await import('../voice/client.js')
 const { findVoiceClipDurations, listVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
   await import('../db/video-voice-clips.js')
-const { VoiceoverUnavailableError, loadNarrationDurations, loadRecordedVoice, narrationDurations, readSceneVoice } =
-  await import('./voiceover.js')
+const {
+  VoiceoverUnavailableError,
+  loadNarrationDurations,
+  loadRecordedVoice,
+  narrationDurations,
+  readSceneVoice,
+  recordClipOnce,
+} = await import('./voiceover.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const KEY_RE = /^[0-9a-f]{64}$/
@@ -110,6 +116,26 @@ describe('readSceneVoice', () => {
     expect(recordSpeech).toHaveBeenCalledTimes(2)
     expect(recordSpeech).toHaveBeenLastCalledWith('Some orders repeat.', { voice: CLARA, language: 'es', userId: 7 })
     expect(saveVoiceClip).toHaveBeenCalledTimes(2)
+  })
+
+  it('records the line itself when the request it joined is cancelled', async () => {
+    const aborted = new DOMException('This operation was aborted', 'AbortError')
+    const cancelled = recordClipOnce(VIDEO_ID, 'shared', () => Promise.reject(aborted))
+    const listening = recordClipOnce(VIDEO_ID, 'shared', () => Promise.resolve(pcmOf(1)))
+
+    await expect(cancelled).rejects.toBe(aborted)
+    expect(await listening).toEqual(pcmOf(1))
+  })
+
+  it('hands a failure that is not a cancel to every request that joined it', async () => {
+    const failure = new Error('boom')
+    const record = vi.fn().mockResolvedValue(pcmOf(1))
+    const first = recordClipOnce(VIDEO_ID, 'failing', () => Promise.reject(failure))
+    const joined = recordClipOnce(VIDEO_ID, 'failing', record)
+
+    await expect(first).rejects.toBe(failure)
+    await expect(joined).rejects.toBe(failure)
+    expect(record).not.toHaveBeenCalled()
   })
 
   it('records again when the text, the language or the voice changes', async () => {

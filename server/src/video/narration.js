@@ -4,6 +4,7 @@ import { MAX_NARRATION_LENGTH } from '../constants.js'
 export const NARRATION_WORDS_PER_SECOND = 2.6
 
 const MIN_FITTED_SCENE_SECONDS = 1.5
+const VOICE_LEAD_IN_MS = 300
 const WORD_RE = /\S+/g
 
 function sum(values) {
@@ -76,9 +77,9 @@ function voicedSteps(scene, durationsMs) {
   const length = toTimeSteps(scene.end - scene.start)
   const durationMs = durationsMs.get(scene.id)
 
-  if (durationMs === undefined) return length
+  if (durationMs === undefined || msToTimeSteps(durationMs) <= length) return length
 
-  return Math.max(length, msToTimeSteps(durationMs))
+  return msToTimeSteps(VOICE_LEAD_IN_MS + durationMs)
 }
 
 export function fitScenesToVoice(storyboard, durationsMs) {

@@ -268,14 +268,14 @@ describe('prepareVersionVoiceover', () => {
 
     const prepared = await prepare()
 
-    expect(prepared.storyboard.durationSeconds).toBe(12.3)
+    expect(prepared.storyboard.durationSeconds).toBe(12.6)
     expect(prepared.storyboard.scenes.map(({ start, end }) => [start, end])).toEqual([
-      [0, 4.3],
-      [4.3, 8.3],
-      [8.3, 12.3],
+      [0, 4.6],
+      [4.6, 8.6],
+      [8.6, 12.6],
     ])
     expect(prepared.notes).toEqual([
-      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.3 s instead of 12 s.',
+      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.6 s instead of 12 s.',
     ])
   })
 
