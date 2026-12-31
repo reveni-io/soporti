@@ -58,7 +58,7 @@ export default function VideoBrief() {
               idea={fields.idea}
               source={form.source.pullRequest}
               error={errors.idea ?? form.source.error}
-              submitting={form.submitting}
+              isCreating={form.isCreating}
               uploads={uploads}
               token={token}
               onIdeaChange={form.setIdea}

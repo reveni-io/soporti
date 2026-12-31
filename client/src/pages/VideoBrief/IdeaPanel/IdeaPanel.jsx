@@ -14,7 +14,7 @@ const IDEA_ROWS = 3
 const IDEA_MAX_LENGTH = 4000
 const SOURCE_ICON_SIZE = 20
 
-export default function IdeaPanel({ idea, source, error, submitting, uploads, token, onIdeaChange, onIdeaPaste }) {
+export default function IdeaPanel({ idea, source, error, isCreating, uploads, token, onIdeaChange, onIdeaPaste }) {
   const headingId = useId()
   const errorId = useId()
   const ideaRef = useRef(null)

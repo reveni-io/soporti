@@ -28,7 +28,7 @@ vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfig
 const { Agent } = await import('@openai/agents')
 const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
-const { trackAgentRun } = await import('../agent/run-tracking.js')
+const { traceAgentRun, trackAgentRun } = await import('../agent/run-tracking.js')
 const { listRepos, getPullRequest } = await import('../github/client.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { suggestBrief } = await import('./brief-suggestion.js')
@@ -142,6 +142,10 @@ describe('suggestBrief', () => {
 
     expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
+    expect(trackAgentRun).toHaveBeenCalledWith(
+      { channel: 'video_brief', userId: 7, signal: expect.any(AbortSignal), failureReason: expect.any(Function) },
+      expect.any(Function)
+    )
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', expect.any(Error))
   })

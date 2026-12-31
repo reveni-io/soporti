@@ -45,6 +45,7 @@ describe('useBriefSuggestion', () => {
 
   it('asks right away when told to and cancels the request a newer text replaces', async () => {
     global.fetch.mockReturnValueOnce(new Promise(() => {}))
+
     const onAnswer = vi.fn()
     const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onAnswer }))
 
@@ -58,6 +59,7 @@ describe('useBriefSuggestion', () => {
     expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true)
     expect(requestedIdeas()).toEqual(['https://example.com/a', 'https://example.com/b'])
     expect(onAnswer).toHaveBeenCalledTimes(1)
+    expect(onAnswer).toHaveBeenCalledWith(ANSWER)
   })
 
   it('asks for nothing when the text is emptied, and says nothing is deduced from it', async () => {
@@ -91,6 +93,7 @@ describe('useBriefSuggestion', () => {
 
   it('settles with nothing when the deduction fails, so the form keeps working by hand', async () => {
     global.fetch.mockResolvedValue(respond({ error: 'Failed to fill in the brief.' }, 500))
+
     const onAnswer = vi.fn()
     const { result } = renderHook(() => useBriefSuggestion({ token: 'tok', onLogout: vi.fn(), onAnswer }))
 

@@ -482,13 +482,14 @@ describe('useBriefForm', () => {
   })
 
   it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
+    const vertical = { suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } }
+
     vi.useFakeTimers()
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(
-        respond({ suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } })
-      )
+      .mockResolvedValueOnce(respond(vertical))
       .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
+      .mockResolvedValueOnce(respond(vertical))
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.setField('pace', 'fast'))
@@ -505,6 +506,10 @@ describe('useBriefForm', () => {
 
     act(() => result.current.setIdea('A vertical tour of the shop'))
     await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
+
     act(() => result.current.setIdea(''))
 
     expect(result.current.fields).toMatchObject({ idea: '', repos: [], format: '16:9', pace: 'fast' })
