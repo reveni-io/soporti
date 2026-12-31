@@ -1,6 +1,6 @@
 {
-  "id": "1e991439-0090-47a2-9d6f-5fad2a499f3e",
-  "prevId": "7b63f601-0934-49cf-8344-80b9f25ec21f",
+  "id": "7b63f601-0934-49cf-8344-80b9f25ec21f",
+  "prevId": "a96f39ab-f1fb-40a6-abc3-0be7aa59f0ab",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1855,13 +1855,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "watched_since": {
-          "name": "watched_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         },
         "created_at": {
           "name": "created_at",
@@ -4552,6 +4545,13 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "instants": {
+          "name": "instants",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -4997,6 +4997,12 @@
         },
         "brief": {
           "name": "brief",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "storyboard": {
+          "name": "storyboard",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

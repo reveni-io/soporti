@@ -122,6 +122,27 @@ describe('buildStoryboardPrompt', () => {
     expect(prompt).not.toContain('## Attached to earlier messages')
   })
 
+  it('says in the conversation which instants a message commented on, with their scene when known', () => {
+    const prompt = buildStoryboardPrompt(
+      video({
+        messages: [
+          {
+            role: 'user',
+            content: '',
+            instants: [
+              { version: 2, second: 4.5, scene: { id: 'hook', title: 'Hook' } },
+              { version: 2, second: 9, scene: null },
+            ],
+            attachments: [{ name: 'logo.png', imageId: 'img-1' }],
+          },
+        ],
+      }),
+      new Set()
+    )
+
+    expect(prompt).toContain('**User:** (at 4.5 s of version 2, scene "Hook"; 9 s of version 2) (attached: logo.png)')
+  })
+
   it('plans a single product scene and the outro for a video of 10 seconds or less', () => {
     const short = buildStoryboardPrompt(video({ brief: { ...video().brief, durationSeconds: 5 } }), new Set())
     const long = buildStoryboardPrompt(video({ brief: { ...video().brief, durationSeconds: 11 } }), new Set())

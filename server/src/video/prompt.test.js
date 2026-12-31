@@ -75,6 +75,7 @@ function prompt({
   previousSummary = null,
   baseBrief = null,
   attachments = NO_ATTACHMENTS,
+  frames = [],
   hasFiles = false,
   sources = NO_SOURCES,
   uiPieces = [],
@@ -85,6 +86,7 @@ function prompt({
     previousSummary,
     baseBrief,
     attachments,
+    frames,
     availableImageIds: new Set(['img-1', 'img-3']),
     hasFiles,
     sources,
@@ -398,6 +400,36 @@ describe('buildCompositionPrompt', () => {
       '## Attached to earlier messages\n\nThe user attached these files to earlier messages. Only their names are here; an image can still go in the video by its imageId.\n\n- old-logo.png (image, imageId `img-9`)\n- notes.pdf (document)'
     )
     expect(text).not.toContain('Old notes.')
+  })
+
+  it('names the second, the scene and the frame of each commented instant, and keeps the rest as it is', () => {
+    const text = prompt({
+      version: { basedOn: 2, request: 'Bigger title.' },
+      frames: [
+        { version: 2, second: 4.5, scene: { id: 'hook', title: 'Hook' }, image: 'data:image/png;base64,AAA' },
+        { version: 2, second: 9, scene: null, image: null },
+      ],
+      hasFiles: true,
+    })
+
+    expect(text).toContain(
+      '## Instants the user commented on\n\nThe user paused the video at these instants to point at what this change is about. Each frame comes after this prompt, labelled with its instant.\n\n- Instant 1: 4.5 s of version 2, in the scene "Hook" (`hook`). Its frame is the image labelled "Instant 1".\n- Instant 2: 9 s of version 2. Its frame could not be drawn.\n\nChange what the comments point at, and keep everything they do not mention exactly as it is.'
+    )
+    expect(text).not.toContain('were taken on another version')
+  })
+
+  it('says when an instant was taken on another version than the one this one starts from', () => {
+    const frame = { version: 1, second: 2, scene: null, image: null }
+
+    const edit = prompt({ version: { basedOn: 3, request: 'Slower.' }, frames: [frame], hasFiles: true })
+    const fresh = prompt({ version: { basedOn: null, request: 'Slower.' }, frames: [frame] })
+
+    expect(edit).toContain(
+      'The instants of version 1 were taken on another version than version 3, which this one starts from: find the same moments in what you make.'
+    )
+    expect(fresh).toContain(
+      'The instants of version 1 were taken on another version than this one, which starts from scratch: find the same moments in what you make.'
+    )
   })
 
   it('resumes from the files written before a restart', () => {

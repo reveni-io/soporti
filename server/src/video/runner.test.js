@@ -200,6 +200,7 @@ describe('video runner', () => {
       durationMs: 62_000,
       thumbnail: JPEG,
       message: 'Version 2 is ready (1:02).',
+      storyboard: {},
     })
     expect(notifyVersionOutcome).toHaveBeenCalledTimes(1)
     expect(notifyVersionOutcome).toHaveBeenCalledWith({
@@ -255,7 +256,7 @@ describe('video runner', () => {
     expect(versions.markPreviewReady).toHaveBeenCalledTimes(1)
     expect(versions.markPreviewReady).toHaveBeenCalledWith(
       expect.objectContaining({ id: 41 }),
-      expect.objectContaining({ message: `Version 2 is ready (1:02). ${LENGTHENED_NOTE}` })
+      expect.objectContaining({ message: `Version 2 is ready (1:02). ${LENGTHENED_NOTE}`, storyboard: FITTED })
     )
   })
 

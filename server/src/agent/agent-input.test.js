@@ -32,4 +32,18 @@ describe('buildAgentInput', () => {
     expect(message.content[1].image).toBe('data:image/png;base64,AAA')
     expect(message.content[2].image).toBe('data:image/jpeg;base64,BBB')
   })
+
+  it('puts the label of a labelled image right before it', () => {
+    const [message] = buildAgentInput('frames', [
+      'data:image/png;base64,AAA',
+      { label: 'Instant 1: 4.5 s of version 1', image: 'data:image/png;base64,BBB' },
+    ])
+
+    expect(message.content).toEqual([
+      { type: 'input_text', text: 'frames' },
+      { type: 'input_image', image: 'data:image/png;base64,AAA' },
+      { type: 'input_text', text: 'Instant 1: 4.5 s of version 1' },
+      { type: 'input_image', image: 'data:image/png;base64,BBB' },
+    ])
+  })
 })

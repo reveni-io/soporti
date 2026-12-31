@@ -37,7 +37,7 @@ import { VideoProjectError } from './project-error.js'
 import { changeVoiceoverLine, loadVersionVoiceover } from './version-voiceover.js'
 import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
 import { findUiPieceProblems } from './ui-pieces.js'
-import { MAX_NARRATION_LENGTH } from '../constants.js'
+import { MAX_NARRATION_LENGTH, VIDEO_BUNDLE_MODE_RENDER } from '../constants.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -325,7 +325,7 @@ async function loadProject(ctx) {
 }
 
 function bundleVersion({ files, assets, voiceover }) {
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover }).html
+  return bundleProject({ files, assets, kit: loadKit(), mode: VIDEO_BUNDLE_MODE_RENDER, voiceover }).html
 }
 
 function countCueTypes(cues) {
