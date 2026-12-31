@@ -11,6 +11,20 @@ import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
 import { diffAttachments, diffRepos, listStoryboardBriefChanges } from './brief-changes.js'
 
 const SHORT_VIDEO_SECONDS = 10
+const BRIEF_CHANGE_LINES = {
+  idea: before => `Idea: it was "${before.idea}"`,
+  durationSeconds: (before, after) => `Duration: ${before.durationSeconds} → ${after.durationSeconds} seconds`,
+  audience: (before, after) => {
+    return `Audience: ${VIDEO_AUDIENCE_LABELS[before.audience]} → ${VIDEO_AUDIENCE_LABELS[after.audience]}`
+  },
+  language: (before, after) => `Language: ${LANGUAGE_NAMES[before.language]} → ${LANGUAGE_NAMES[after.language]}`,
+  format: (before, after) => `Format: ${before.format} → ${after.format}`,
+  repos: (before, after) => `Repositories: ${describeAddedAndRemoved(diffRepos(before, after))}`,
+  path: (before, after) => `Folder: ${before.path ?? 'none'} → ${after.path ?? 'none'}`,
+  attachments: (before, after) => `Attachments: ${describeAddedAndRemoved(namedAttachments(before, after))}`,
+  pace: (before, after) => `Pace: ${before.pace} → ${after.pace}`,
+  voiceover: (before, after) => `Voiceover: ${describeVoiceover(before)} → ${describeVoiceover(after)}`,
+}
 
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
@@ -91,21 +105,6 @@ export const FORMAT_DESCRIPTIONS = {
 }
 
 const SPEAKER_LABELS = { [VIDEO_ROLE_USER]: 'User', [VIDEO_ROLE_ASSISTANT]: 'You' }
-
-const BRIEF_CHANGE_LINES = {
-  idea: before => `Idea: it was "${before.idea}"`,
-  durationSeconds: (before, after) => `Duration: ${before.durationSeconds} → ${after.durationSeconds} seconds`,
-  audience: (before, after) => {
-    return `Audience: ${VIDEO_AUDIENCE_LABELS[before.audience]} → ${VIDEO_AUDIENCE_LABELS[after.audience]}`
-  },
-  language: (before, after) => `Language: ${LANGUAGE_NAMES[before.language]} → ${LANGUAGE_NAMES[after.language]}`,
-  format: (before, after) => `Format: ${before.format} → ${after.format}`,
-  repos: (before, after) => `Repositories: ${describeAddedAndRemoved(diffRepos(before, after))}`,
-  path: (before, after) => `Folder: ${before.path ?? 'none'} → ${after.path ?? 'none'}`,
-  attachments: (before, after) => `Attachments: ${describeAddedAndRemoved(namedAttachments(before, after))}`,
-  pace: (before, after) => `Pace: ${before.pace} → ${after.pace}`,
-  voiceover: (before, after) => `Voiceover: ${describeVoiceover(before)} → ${describeVoiceover(after)}`,
-}
 
 function describeAddedAndRemoved({ added, removed }) {
   const parts = [added.length > 0 && `added ${added.join(', ')}`, removed.length > 0 && `removed ${removed.join(', ')}`]

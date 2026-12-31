@@ -74,6 +74,16 @@ describe('parseBrief', () => {
     expect(result).toEqual({ error: 'The repo acme/secret is not available.' })
   })
 
+  it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {
+    const keptRepos = new Set(['acme/legacy'])
+
+    const kept = await parseBrief(validBrief({ repos: ['acme/shop', 'acme/legacy'] }), 7, { keptRepos })
+    const added = await parseBrief(validBrief({ repos: ['acme/legacy', 'acme/secret'] }), 7, { keptRepos })
+
+    expect(kept.value.repos).toEqual(['acme/shop', 'acme/legacy'])
+    expect(added).toEqual({ error: 'The repo acme/secret is not available.' })
+  })
+
   it('rejects a repo entry that is not a string', async () => {
     expect((await parseBrief(validBrief({ repos: [42] }), 7)).error).toBe('The repo (empty) is not available.')
   })

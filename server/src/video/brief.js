@@ -36,13 +36,13 @@ function parseIdea(value) {
   return { value: idea }
 }
 
-async function parseRepos(value) {
+async function parseRepos(value, keptRepos) {
   if (!Array.isArray(value) || value.length === 0) return { error: 'Pick at least one repo.' }
   if (value.length > MAX_REPOS) return { error: `Pick at most ${MAX_REPOS} repos.` }
 
   const repos = [...new Set(value.map(trimmedString))]
   const available = new Set((await listRepos()).map(repo => repo.fullName))
-  const unavailable = repos.find(repo => !available.has(repo))
+  const unavailable = repos.find(repo => !available.has(repo) && !keptRepos.has(repo))
   if (unavailable !== undefined) return { error: `The repo ${unavailable || '(empty)'} is not available.` }
 
   return { value: repos }
@@ -165,7 +165,7 @@ function parseSyncFields(brief) {
   }
 }
 
-export async function parseBrief(brief, userId, { keptImageIds = new Set() } = {}) {
+export async function parseBrief(brief, userId, { keptImageIds = new Set(), keptRepos = new Set() } = {}) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief)) return { error: 'A "brief" object is required.' }
 
   const fields = parseSyncFields(brief)
@@ -174,7 +174,7 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set() } = {
   const attachments = await parseAttachments(brief.attachments, { userId, keptImageIds })
   if (attachments.error) return attachments
 
-  const repos = await parseRepos(brief.repos)
+  const repos = await parseRepos(brief.repos, keptRepos)
   if (repos.error) return repos
 
   const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value

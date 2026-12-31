@@ -191,7 +191,7 @@ describe('videos routes', () => {
         versions: [],
         queuePosition: null,
       })
-      expect(parseBrief).toHaveBeenCalledWith(BRIEF, 7, {})
+      expect(parseBrief).toHaveBeenCalledWith(BRIEF, 7)
       expect(createVideo).toHaveBeenCalledWith(7, { title: 'Share a report in one click', brief: BRIEF })
       expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
@@ -588,7 +588,10 @@ describe('videos routes', () => {
       expect(res.status).toBe(200)
       expect(res.body.video.id).toBe(VIDEO_ID)
       expect(parseBrief).toHaveBeenCalledTimes(1)
-      expect(parseBrief).toHaveBeenCalledWith(brief, 7, { keptImageIds: new Set([IMAGE_ID]) })
+      expect(parseBrief).toHaveBeenCalledWith(brief, 7, {
+        keptImageIds: new Set([IMAGE_ID]),
+        keptRepos: new Set(['acme/shop']),
+      })
       expect(editBrief).toHaveBeenCalledTimes(1)
       expect(editBrief.mock.calls[0][0]).toBe(VIDEO_ID)
       expect(editBrief.mock.calls[0][1]).toBe(7)

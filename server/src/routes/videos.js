@@ -177,24 +177,22 @@ function planBriefEdit(brief) {
   }
 }
 
-async function readBrief(value, userId, { isUnchanged = () => false, ...options } = {}) {
-  const brief = await parseBrief(value, userId, options)
-  if (brief.error) return { status: 400, error: brief.error }
-  if (brief.value.voiceover && !isUnchanged(brief.value) && !(await isSpeechReady())) {
-    return { status: 422, error: VOICEOVER_UNAVAILABLE_ERROR }
-  }
+async function lacksVoiceForEdit(saved, edited) {
+  if (!edited.voiceover || listBriefChanges(saved, edited).length === 0) return false
 
-  return brief
+  return !(await isSpeechReady())
 }
 
 async function saveEditedBrief(req, res, video) {
   const userId = req.user.id
 
-  const brief = await readBrief(req.body?.brief, userId, {
+  const brief = await parseBrief(req.body?.brief, userId, {
     keptImageIds: new Set(briefImageIds(video.brief)),
-    isUnchanged: edited => listBriefChanges(video.brief, edited).length === 0,
+    keptRepos: new Set(video.brief.repos),
   })
-  if (brief.error) return res.status(brief.status).json({ error: brief.error })
+  if (brief.error) return res.status(400).json({ error: brief.error })
+  if (await lacksVoiceForEdit(video.brief, brief.value))
+    return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
 
   const result = await editBrief(video.id, userId, planBriefEdit(brief.value))
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
@@ -324,8 +322,11 @@ router.post('/', async (req, res) => {
   const userId = req.user.id
 
   try {
-    const brief = await readBrief(req.body?.brief, userId)
-    if (brief.error) return res.status(brief.status).json({ error: brief.error })
+    const brief = await parseBrief(req.body?.brief, userId)
+    if (brief.error) return res.status(400).json({ error: brief.error })
+    if (brief.value.voiceover && !(await isSpeechReady())) {
+      return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
+    }
 
     const id = await createVideo(userId, { title: briefTitle(brief.value), brief: brief.value })
     startStoryboardDraft(id, userId)
