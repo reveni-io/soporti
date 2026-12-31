@@ -108,6 +108,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   function setIdea(idea) {
     const isImmediate = isLinkPastedRef.current
+
     isLinkPastedRef.current = false
 
     setFields(previous => ({ ...previous, idea }))
@@ -132,7 +133,9 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   async function settleFields() {
     setIsSettling(true)
+
     const settled = await suggestion.settle()
+
     setIsSettling(false)
 
     return fillIn(fields, touchedRef.current, settled ?? NOTHING_DEDUCED)
@@ -140,6 +143,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   async function submit(attachments) {
     setIsAttempted(true)
+
     const brief = await settleFields()
 
     if (!isMountedRef.current) return
@@ -147,6 +151,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     await save(async () => {
       const { video } = await createVideo(token, buildBrief(brief, attachments))
+
       onCreated(video)
     })
   }

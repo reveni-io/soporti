@@ -55,6 +55,7 @@ function answer(output) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+
   isVideoConfigured.mockResolvedValue(true)
   getVideoModelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-test', effort: 'max' })
   resolveModelForAgent.mockResolvedValue({ model: 'model', modelSettings: { reasoning: { effort: 'low' } } })

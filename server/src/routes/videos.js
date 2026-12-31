@@ -353,10 +353,12 @@ router.post('/brief-suggestion', async (req, res) => {
   if (idea.error) return res.status(400).json({ error: idea.error })
 
   const controller = new AbortController()
+
   res.on('close', () => controller.abort())
 
   try {
     const suggestion = await suggestBrief(idea.value, { userId: req.user.id, signal: controller.signal })
+
     res.json({ suggestion })
   } catch (err) {
     console.error('Failed to fill in a video brief:', err)

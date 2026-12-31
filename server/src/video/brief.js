@@ -87,6 +87,7 @@ function parseVoiceover(value) {
 
 function parseChoices(brief) {
   const value = {}
+
   for (const [field, options] of Object.entries(VIDEO_BRIEF_CHOICES)) {
     if (!options.includes(brief[field])) return { error: `"${field}" must be one of: ${options.join(', ')}.` }
 

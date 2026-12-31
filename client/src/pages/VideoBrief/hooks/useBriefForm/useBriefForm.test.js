@@ -12,6 +12,7 @@ function respond(body, status = 200) {
 function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
   return vi.fn(async url => {
     if (url === '/api/videos/brief-suggestion') return respond({ suggestion }, suggestionStatus)
+
     return respond({ video: VIDEO }, 201)
   })
 }
@@ -126,6 +127,7 @@ describe('useBriefForm', () => {
   it('exposes the server error', async () => {
     global.fetch = vi.fn(async url => {
       if (url === '/api/videos/brief-suggestion') return respond({ suggestion: null })
+
       return respond({ error: 'Invalid brief.' }, 400)
     })
 
@@ -307,6 +309,7 @@ describe('useBriefForm', () => {
         answerSuggestion = resolve
       })
     })
+
     const onCreated = vi.fn()
     const { result, unmount } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 

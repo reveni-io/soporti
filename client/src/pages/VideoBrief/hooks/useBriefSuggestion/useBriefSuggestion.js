@@ -24,12 +24,14 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
       return data.suggestion ?? null
     } catch (err) {
       if (isUnauthorized(err)) onLogout?.()
+
       return null
     }
   }
 
   function start() {
     timerRef.current = null
+
     const controller = new AbortController()
 
     const promise = fetchSuggestion(ideaRef.current, controller.signal).then(suggestion => {
@@ -42,6 +44,7 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
 
       return suggestion
     })
+
     requestRef.current = { controller, promise }
 
     return promise
@@ -78,8 +81,10 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
   function settle() {
     if (timerRef.current) {
       clearTimeout(timerRef.current)
+
       return start()
     }
+
     if (requestRef.current) return requestRef.current.promise
 
     return Promise.resolve(latestRef.current)
