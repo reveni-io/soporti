@@ -1,10 +1,16 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
-import { CSS_ASSET_URL_RE, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE, VIDEO_PROJECT_FILE } from '../constants.js'
+import {
+  CSS_ASSET_URL_RE,
+  MAX_CSS_ASSET_NAME_LENGTH,
+  SPEECH_BYTES_PER_SAMPLE,
+  SPEECH_SAMPLE_RATE,
+  VIDEO_PROJECT_FILE,
+} from '../constants.js'
 
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
-const OVERLONG_ASSET_URL_RE = /url\(\s*['"]?assets\/([^'")\s]{201})/
+const OVERLONG_ASSET_URL_RE = new RegExp(String.raw`url\(\s*['"]?assets\/([^'")\s]{${MAX_CSS_ASSET_NAME_LENGTH + 1}})`)
 const SCRIPT_BREAKOUT_RE = /<(?=\/script|!--)/gi
 const PROJECT_LINE_RE = /^window\.__PROJECT__ = (.+)$/m
 const RESERVED_PREFIXES = ['assets/', 'kit/']

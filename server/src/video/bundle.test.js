@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { bundleProject, escapeInlineScript, escapeInlineStyle, inlineAssetUrls, readBundleProject } from './bundle.js'
 import { VideoProjectError } from './project-error.js'
-import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
+import { MAX_CSS_ASSET_NAME_LENGTH, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const KIT = {
   scripts: [
@@ -266,7 +266,7 @@ describe('inlineAssetUrls', () => {
   })
 
   it('refuses an asset name longer than any asset can have, however long it runs', () => {
-    const name = 'a'.repeat(201)
+    const name = 'a'.repeat(MAX_CSS_ASSET_NAME_LENGTH + 1)
     const run = () => inlineAssetUrls(`a { src: url(assets/${name}) }`, { path: 'a.css', assetUrls: {} })
 
     expect(run).toThrow(VideoProjectError)

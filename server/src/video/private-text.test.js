@@ -73,6 +73,16 @@ describe('buildPrivateText', () => {
     }
   })
 
+  it('reads the names of the attached files as prose', () => {
+    const attachments = [{ name: 'acme-pricing_2025.pdf', text: 'Plans and prices' }, { name: 'contoso logo.png' }]
+
+    const text = privateTextOf({ attachments })
+
+    expect(text.phrases.has('acme pricing 2025')).toBe(true)
+    expect(text.phrases.has('contoso logo png')).toBe(true)
+    expect(holdsPrivateText("R.setText(n, 'Acme Pricing 2025')", text)).toBe(true)
+  })
+
   it('leaves out the source files the storyboard names', () => {
     const storyboard = { scenes: [{ title: 'Hi', sources: [{ repo: 'acme/shop', path: 'src/order/page/view' }] }] }
 

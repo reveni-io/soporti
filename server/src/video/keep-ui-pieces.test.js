@@ -163,12 +163,12 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ readSources: [{ ...TOKENS, sha: TOKENS_SHA }] }))).toEqual(['ui/tokens.css'])
   })
 
-  it('takes the hash of the last read of a file', () => {
-    const readSources = [...reads(), { ...TOKENS, sha: 'd'.repeat(64) }]
+  it('leaves out a piece whose source changed between two reads, since it may follow either one', () => {
+    const changed = [...reads(), { ...BUTTON, sha: 'd'.repeat(64) }]
+    const readTwice = [...reads(), { ...BUTTON, sha: BUTTON_SHA }]
 
-    const [, tokens] = collect({ readSources }).kept
-
-    expect(tokens.sources).toEqual([{ ...TOKENS, sha: 'd'.repeat(64) }])
+    expect(keptFiles(collect({ readSources: changed }))).toEqual(['ui/tokens.css'])
+    expect(keptFiles(collect({ readSources: readTwice }))).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
   it('leaves out a piece that uses an image added from the brief attachments', () => {

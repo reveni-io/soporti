@@ -2,7 +2,7 @@ import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText, toWords } from './private-text.js'
-import { mapReadSources, sourceKey } from './sources.js'
+import { sourceKey } from './sources.js'
 import { listUiFiles, parseUiPieces } from './ui-pieces.js'
 import { CSS_ASSET_URL_RE } from '../constants.js'
 
@@ -26,6 +26,20 @@ function findAssetNames(content) {
   }, content)
 
   return ASSET_MENTION_RE.test(rest) ? null : names
+}
+
+function mapSteadyReads(readSources) {
+  const shas = new Map()
+
+  for (const source of readSources) {
+    const key = sourceKey(source)
+    const sha = source.sha ?? null
+    const seen = shas.has(key) ? shas.get(key) : sha
+
+    shas.set(key, seen === sha ? sha : null)
+  }
+
+  return shas
 }
 
 function readFromRepo(piece, read) {
@@ -108,7 +122,7 @@ export function collectUiPieces({ video, files, assets, readSources, requests })
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
   const privateText = buildPrivateText({ video, requests, data: videoData(files) })
-  const context = { files, assets, read: mapReadSources(readSources), privateText, folder: brief.path ?? '' }
+  const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
 
   if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
 

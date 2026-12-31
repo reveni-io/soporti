@@ -23,6 +23,7 @@ const PHRASE_WORDS = 3
 const MIN_PHRASE_WORDS = 2
 const MIN_WORD_LETTERS = 3
 const SKIPPED_KEYS = new Set(['sources'])
+const FILE_NAME_PUNCTUATION_RE = /[-_.]/g
 
 function trimGlue(word) {
   let start = 0
@@ -161,6 +162,7 @@ function skipRegex(code, index, blockedUntil) {
   if (isClosed) return end
 
   blockedUntil.set(SLASH, end)
+
   return index + 1
 }
 
@@ -177,10 +179,12 @@ function readLiteralAt(code, index, state) {
   if (value === null) {
     state.blockedUntil.set(quote, end)
     state.isUnclosed = true
+
     return index + 1
   }
 
   state.literals.push(value)
+
   return end
 }
 
@@ -220,7 +224,9 @@ function openersOf(prose) {
 }
 
 export function buildPrivateText({ video, requests, data }) {
-  const documents = video.brief.attachments.map(attachment => attachment.text ?? '')
+  const documents = video.brief.attachments.flatMap(attachment => {
+    return [(attachment.name ?? '').replace(FILE_NAME_PUNCTUATION_RE, ' '), attachment.text ?? '']
+  })
   const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests]
   const { literals, isReadable } = readData(data ?? '')
 
