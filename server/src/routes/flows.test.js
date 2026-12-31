@@ -12,6 +12,7 @@ vi.mock('../db/flows.js', () => ({
 }))
 
 vi.mock('../db/flow-runs.js', () => ({
+  countRunningFlowRuns: vi.fn(),
   getFlowRun: vi.fn(),
   listFlowRuns: vi.fn(),
   listLastFlowRuns: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
 const {
   clearFlowRunContinued,
+  countRunningFlowRuns,
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
@@ -44,6 +46,8 @@ const { listFlowTemplates } = await import('../flows/templates.js')
 const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
 const { default: flowsRouter } = await import('./flows.js')
 
+const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
+
 describe('flows routes', () => {
   let app
 
@@ -51,6 +55,7 @@ describe('flows routes', () => {
     vi.clearAllMocks()
     isChannelConfigured.mockResolvedValue(true)
     markFlowRunContinued.mockResolvedValue(true)
+    countRunningFlowRuns.mockResolvedValue(0)
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -545,6 +550,44 @@ describe('flows routes', () => {
   describe('POST /:id/runs', () => {
     const readManual = vi.fn()
 
+    it('refuses to start a run while the flow already has three at work, and starts one with two', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+
+      getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
+      readManual.mockResolvedValue({ id: '48213' })
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve() })
+      countRunningFlowRuns.mockResolvedValueOnce(3).mockResolvedValueOnce(2)
+      vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-31T17:30:00Z').getTime())
+
+      const busy = await request(app).post('/3/runs').send({ ticket: 48213 })
+      const started = await request(app).post('/3/runs').send({ ticket: 48213 })
+
+      vi.mocked(Date.now).mockRestore()
+
+      expect(busy.status).toBe(409)
+      expect(busy.body).toEqual({ error: FLOW_BUSY })
+      expect(started.status).toBe(202)
+      expect(countRunningFlowRuns.mock.calls).toEqual([
+        [3, { since: new Date('2026-12-31T17:00:00Z') }],
+        [3, { since: new Date('2026-12-31T17:00:00Z') }],
+      ])
+      expect(readManual).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+    })
+
     beforeEach(() => {
       findTriggerSource.mockReturnValue({
         needsTicket: true,
@@ -766,6 +809,44 @@ describe('flows routes', () => {
   })
 
   describe('POST /:id/runs/:runId/go-on', () => {
+    it('refuses to go on while the flow already has three runs at work, before marking the run', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+
+      getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
+      getFlowRun.mockResolvedValue({
+        id: 11,
+        status: 'failed',
+        trigger: { id: '48213' },
+        steps: [
+          { blockId: 'a', port: 'out', values: { id: '48213' } },
+          { blockId: 'a', error: 'Down.' },
+        ],
+      })
+      countRunningFlowRuns.mockResolvedValue(3)
+
+      const res = await request(app).post('/3/runs/11/go-on')
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: FLOW_BUSY })
+      expect(countRunningFlowRuns).toHaveBeenCalledTimes(1)
+      expect(countRunningFlowRuns).toHaveBeenCalledWith(3, { since: expect.any(Date) })
+      expect(markFlowRunContinued).not.toHaveBeenCalled()
+      expect(startFlowRun).not.toHaveBeenCalled()
+    })
+
     it('starts a new run at the block that failed, with the same ticket and what came before', async () => {
       const readyGraph = {
         blocks: [

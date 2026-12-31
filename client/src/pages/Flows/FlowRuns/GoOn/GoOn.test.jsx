@@ -8,6 +8,7 @@ const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
 const GO_ON_LABEL = 'Go on from this block'
 const NOT_FAILED_ERROR = 'Only a run that failed at a block can go on from it.'
+const FAILED_GROUP_NAME = 'It failed here'
 const TOKEN = 'tok'
 
 function respond(body, status = 200) {
@@ -31,7 +32,7 @@ describe('GoOn', () => {
       />
     )
 
-    expect(screen.getByRole('group', { name: 'It failed here' })).toHaveTextContent(
+    expect(screen.getByRole('group', { name: FAILED_GROUP_NAME })).toHaveTextContent(
       '“Slack message” failed. Fix it and go on from there: the blocks before it don’t run again.'
     )
 
@@ -84,7 +85,7 @@ describe('GoOn', () => {
       />
     )
 
-    expect(screen.queryByRole('group', { name: 'It failed here' })).toBeNull()
+    expect(screen.queryByRole('group', { name: FAILED_GROUP_NAME })).toBeNull()
   })
 
   it('lets you go on again when the run it started fails at the same block', async () => {

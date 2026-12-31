@@ -18,6 +18,9 @@ const SECTION_MAX_LENGTH = 3000
 const SECTION_LINE_BREAKS = 2
 const CUT_MARK = '…'
 const CUT_ENTITY_RE = /&[a-z]{0,3}$/
+const AMPERSAND_RE = /&/g
+const LESS_THAN_RE = /</g
+const GREATER_THAN_RE = />/g
 const WIDEST_FLOW_NAME = '&'.repeat(FLOW_NAME_MAX_LENGTH)
 const KIND_PROMPTS = {
   [FLOW_APPROVAL_BLOCK]: 'needs a yes or a no from you',
@@ -42,7 +45,7 @@ const ANSWER_BUTTONS = [
 ]
 
 function escapeMrkdwn(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return text.replace(AMPERSAND_RE, '&amp;').replace(LESS_THAN_RE, '&lt;').replace(GREATER_THAN_RE, '&gt;')
 }
 
 function shown(text) {

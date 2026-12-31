@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -271,6 +271,22 @@ export async function listWaitingFlowRunIds(flowId, userId) {
     .where(and(eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.status, FLOW_RUN_WAITING)))
 
   return rows.map(row => row.id)
+}
+
+export async function countRunningFlowRuns(flowId, { since }) {
+  const [row] = await getDb()
+    .select({ value: count() })
+    .from(flowRuns)
+    .where(
+      and(
+        eq(flowRuns.flowId, flowId),
+        eq(flowRuns.status, FLOW_RUN_RUNNING),
+        eq(flowRuns.isTest, false),
+        gt(flowRuns.startedAt, since)
+      )
+    )
+
+  return row?.value ?? 0
 }
 
 export async function listInterruptedFlowRuns() {

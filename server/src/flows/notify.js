@@ -35,7 +35,12 @@ export async function notifyFlowAsk(flow, ask) {
 
   await Promise.all([
     messageOnSlack(ask.userId, { send: recipient => postDirectBlocks(recipient, message), about: `ask ${ask.id}` }),
-    notifyUser(ask.userId, { title: flow.name, body: redactSecrets(ask.text), url: path, tag: `flow-ask-${ask.id}` }),
+    notifyUser(ask.userId, {
+      title: redactSecrets(flow.name),
+      body: redactSecrets(ask.text),
+      url: path,
+      tag: `flow-ask-${ask.id}`,
+    }),
   ])
 }
 
@@ -45,7 +50,7 @@ async function tellOwner(flow, { path, status, reason, about, tag }) {
 
   await Promise.all([
     messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about }),
-    notifyUser(flow.userId, { title: `${flow.name} ${status}`, body: shown, url: path, tag }),
+    notifyUser(flow.userId, { title: redactSecrets(`${flow.name} ${status}`), body: shown, url: path, tag }),
   ])
 }
 

@@ -61,6 +61,7 @@ const THREAD_MODE = 'thread'
 const SHORTCUT_BUG = 'bug'
 const SHORTCUT_FEATURE = 'feature'
 const NEW_EMAILS_TITLE = 'New emails'
+const ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
 const ZENDESK_MODES = [TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]
@@ -158,7 +159,7 @@ const FLOW_BLOCKS = {
   [FLOW_ZENDESK_NOTE_BLOCK]: {
     kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: 'Zendesk tickets' },
+    startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: ZENDESK_TICKETS_TITLE },
     fields: {
       text: { label: 'Note', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
     },

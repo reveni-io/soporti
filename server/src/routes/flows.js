@@ -1,8 +1,15 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
-import { FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, LLM_CHANNEL_BOTS } from '../constants.js'
+import {
+  FLOW_MAX_RUNNING,
+  FLOW_NAME_MAX_LENGTH,
+  FLOW_RUN_SLOT_MS,
+  FLOW_RUN_WAITING,
+  LLM_CHANNEL_BOTS,
+} from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
+  countRunningFlowRuns,
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
@@ -28,8 +35,15 @@ const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
+const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
+
+async function isFlowBusy(flowId) {
+  const running = await countRunningFlowRuns(flowId, { since: new Date(Date.now() - FLOW_RUN_SLOT_MS) })
+
+  return running >= FLOW_MAX_RUNNING
+}
 
 function parseFlowInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
@@ -263,6 +277,7 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+    if (await isFlowBusy(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
 
     const start = flow.graph.blocks.find(isStart)
     const { trigger, unreadable } = await readManualTrigger(source, { userId: req.user.id, ticket, start })
@@ -299,6 +314,7 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
     const start = findGoOnStart(flow.graph, failed)
 
     if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
+    if (await isFlowBusy(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
 
     const isFirstGoOn = await markFlowRunContinued(failed.id, { flowId: req.flowId, userId: req.user.id })
 

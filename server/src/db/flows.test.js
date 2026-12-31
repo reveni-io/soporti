@@ -219,6 +219,10 @@ describe('turnFlowOff', () => {
       sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
       params: [3, readAt.toISOString()],
     })
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      params: [3, readAt.toISOString()],
+    })
   })
 })
 

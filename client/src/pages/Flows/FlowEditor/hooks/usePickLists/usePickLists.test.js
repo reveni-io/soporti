@@ -43,6 +43,7 @@ describe('usePickLists', () => {
     await act(() => result.current.load('bot'))
 
     act(() => window.dispatchEvent(new Event('focus')))
+
     act(() => {
       result.current.load('bot')
     })

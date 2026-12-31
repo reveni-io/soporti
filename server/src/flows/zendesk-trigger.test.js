@@ -16,6 +16,12 @@ const TICKET = {
   subject: 'My order arrived broken',
   requester: { name: 'Marta', email: 'marta@example.com' },
 }
+const SINCE = new Date('2026-12-21T09:00:00Z')
+const VIEW = { id: '360001', title: 'Support inbox' }
+const CANDIDATES = [
+  { key: 'zendesk:48213:901', ref: '48213' },
+  { key: 'zendesk:48213:902', ref: '48213' },
+]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -122,13 +128,6 @@ describe('readTicketTrigger', () => {
 })
 
 describe('findTicketItems', () => {
-  const SINCE = new Date('2026-12-21T09:00:00Z')
-  const VIEW = { id: '360001', title: 'Support inbox' }
-  const CANDIDATES = [
-    { key: 'zendesk:48213:901', ref: '48213' },
-    { key: 'zendesk:48213:902', ref: '48213' },
-  ]
-
   it('runs once per ticket by naming each item after its ticket, on the newest message', async () => {
     findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
 

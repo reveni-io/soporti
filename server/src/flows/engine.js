@@ -53,12 +53,13 @@ function chooseNext(lines, { blockId, port, tries }) {
   const forward = taken.filter(line => !line.max)
 
   if (isUsedUp && spentTargets.length === 0 && forward.length === 0) {
-    return { targets: [], tries: nextTries, isStopped: true }
+    return { targets: [], tries: nextTries, isStopped: true, leftBy: port }
   }
 
   const targets = [...forward, ...open, ...spentTargets].map(line => line.to)
+  const leftBy = spentTargets.length > 0 ? FLOW_SPENT_PORT : port
 
-  return { targets, tries: nextTries, isStopped: false }
+  return { targets, tries: nextTries, isStopped: false, leftBy }
 }
 
 function stoppedEnding(block) {
@@ -103,7 +104,7 @@ function followResult(block, result, { lines, tries }) {
     outputs: { ...updates, [block.ref]: values },
     tries: route.tries,
     next: { [block.id]: route.targets },
-    steps: [{ blockId: block.id, port, values, got: result.got }],
+    steps: [{ blockId: block.id, port: route.leftBy, values, got: result.got }],
     ending: route.isStopped ? stoppedEnding(block) : null,
   }
 }

@@ -1011,7 +1011,7 @@ describe('labelThreads', () => {
       threadIds: ['t1'],
       add: ['Customs'],
       remove: ['Old label', 'Legal/Contracts'],
-      skipMissingRemovals: true,
+      isMissingRemovalSkipped: true,
     })
 
     expect(modifyCalls()).toEqual([

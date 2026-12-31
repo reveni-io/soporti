@@ -83,6 +83,7 @@ describe('useFlowTest', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
     act(() => result.current.markAnswered())
+
     await act(async () => {
       answerCheck(respond(waiting))
     })

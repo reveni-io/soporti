@@ -218,7 +218,11 @@ describe('FlowWorkbench', () => {
 
     expect(screen.queryByText('Loading your bots…')).toBeNull()
     expect(screen.getByRole('option', { name: 'Ops' })).toBeInTheDocument()
-    expect(global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))).toHaveLength(1)
+
+    const firstBotLoads = global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))
+
+    expect(firstBotLoads).toHaveLength(1)
+    expect(firstBotLoads[0][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
 
     unmount()
     render(

@@ -384,7 +384,7 @@ describe('createExecutor', () => {
         threadIds: ['thread1'],
         add: ['Soporti/Charges and collections'],
         remove: ['Soporti/Return issues', 'Soporti/Legal - Disputes'],
-        skipMissingRemovals: true,
+        isMissingRemovalSkipped: true,
       })
     })
 
@@ -415,7 +415,7 @@ describe('createExecutor', () => {
         threadIds: ['thread1'],
         add: ['Soporti/Charges and collections'],
         remove: ['Soporti/Return issues', 'Soporti/Legal - Disputes'],
-        skipMissingRemovals: true,
+        isMissingRemovalSkipped: true,
       })
     })
   })

@@ -204,7 +204,7 @@ async function labelEmail(block, run) {
     threadIds: [run.trigger.id],
     add: [change.label],
     remove: change.remove,
-    skipMissingRemovals: true,
+    isMissingRemovalSkipped: true,
   })
   const [thread] = threads
 

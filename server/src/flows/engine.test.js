@@ -8,6 +8,7 @@ const LOOP_CHECKS = 5
 const SPENT_LOOP_REASON = '"Does it hold?" used all its tries and nothing comes after.'
 const SHOPIFY_DOWN = 'Shopify is down'
 const STEP_MS = 1500
+const WAITED_MS = 90_000
 
 const BLOCKS = [
   { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
@@ -137,6 +138,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines: [...LINES, SPENT_LINE] }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcdf')
+    expect(result.steps.filter(step => step.blockId === 'd').map(step => step.port)).toEqual(['no', 'no', 'spent'])
     expect(result.ending).toBeNull()
   })
 
@@ -335,7 +337,7 @@ describe('runFlowGraph', () => {
     const graph = { blocks: BLOCKS, lines: LINES }
     const execute = vi.fn(async block => {
       if (block.id === 'c') {
-        return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out', waited: 90_000 }
+        return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out', waited: WAITED_MS }
       }
       if (block.type === 'condition') return { values: {}, port: 'yes' }
 
@@ -349,7 +351,7 @@ describe('runFlowGraph', () => {
     expect(paused.asks).toEqual([{ blockId: 'c', text: 'Is it right?', interruptId: expect.any(String) }])
     expect(ranBlocks(paused)).toBe('ab')
     expect(ranBlocks(result)).toBe('abcde')
-    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' }, took: 0, waited: 90_000 })
+    expect(result.steps[2]).toEqual({ blockId: 'c', port: 'out', values: { said: 'yes' }, took: 0, waited: WAITED_MS })
     expect(result.asks).toEqual([])
   })
 

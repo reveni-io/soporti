@@ -67,6 +67,7 @@ const {
   waitFlowRun,
   claimAnsweredFlowRun,
   releaseFlowRun,
+  countRunningFlowRuns,
   listInterruptedFlowRuns,
   listWaitingFlowRunIds,
   getFlowRun,
@@ -369,6 +370,21 @@ describe('markFlowRunContinued', () => {
     expect(render(owned.steps.where)).toMatchObject({
       sql: '("flows"."id" = "flow_runs"."flow_id" and "flows"."user_id" = $1)',
       params: [7],
+    })
+  })
+})
+
+describe('countRunningFlowRuns', () => {
+  it('counts the runs of the flow still at work that started since a time, leaving tests out', async () => {
+    const since = new Date('2026-12-31T17:00:00Z')
+
+    queue = [[{ value: 2 }]]
+
+    expect(await countRunningFlowRuns(3, { since })).toBe(2)
+    expect(calls.map(call => call.op)).toEqual(['select'])
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."flow_id" = $1 and "flow_runs"."status" = $2 and "flow_runs"."is_test" = $3 and "flow_runs"."started_at" > $4)',
+      params: [3, 'running', false, since.toISOString()],
     })
   })
 })

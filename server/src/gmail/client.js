@@ -649,12 +649,12 @@ function keepExistingLabels(names, labels) {
   return names.filter(name => known.has(normalizeLabelName(name)))
 }
 
-export async function labelThreads(userId, { threadIds, add, remove, skipMissingRemovals = false }) {
+export async function labelThreads(userId, { threadIds, add, remove, isMissingRemovalSkipped = false }) {
   assertLabelChange({ add, remove })
 
   const [labels, email] = await Promise.all([listUserLabels(userId), resolveAccountEmail(userId)])
   const added = resolveLabels(add, labels)
-  const removed = resolveLabels(skipMissingRemovals ? keepExistingLabels(remove, labels) : remove, labels)
+  const removed = resolveLabels(isMissingRemovalSkipped ? keepExistingLabels(remove, labels) : remove, labels)
   const change = { addLabelIds: added.map(label => label.id), removeLabelIds: removed.map(label => label.id), email }
 
   return {

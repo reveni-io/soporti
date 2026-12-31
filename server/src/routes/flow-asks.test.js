@@ -2,12 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
-vi.mock('../db/flow-asks.js', async importOriginal => ({
-  ...(await importOriginal()),
-  answerFlowAsk: vi.fn(),
-  getFlowAsk: vi.fn(),
-  listOpenFlowAsks: vi.fn(),
-}))
+vi.mock('../db/flow-asks.js', async importOriginal => {
+  const actual = await importOriginal()
+
+  return {
+    ...actual,
+    answerFlowAsk: vi.fn(),
+    getFlowAsk: vi.fn(),
+    listOpenFlowAsks: vi.fn(),
+  }
+})
 vi.mock('../flows/poller.js', () => ({ continueAnsweredRun: vi.fn() }))
 
 const { answerFlowAsk, getFlowAsk, listOpenFlowAsks } = await import('../db/flow-asks.js')

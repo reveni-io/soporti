@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { FLOW_LONG_TEXT_MAX_LENGTH } from '../constants.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
 
 const AGENT = { type: 'agent', title: 'Triage' }
@@ -36,7 +37,11 @@ describe('parseBlockValues', () => {
 
   it.each([
     [AGENT, { prompt: 42 }, '"What it has to do" in "Triage" must be text.'],
-    [AGENT, { prompt: 'x'.repeat(4001) }, '"What it has to do" in "Triage" is too long (max 4000 characters).'],
+    [
+      AGENT,
+      { prompt: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) },
+      `"What it has to do" in "Triage" is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`,
+    ],
     [AGENT, { sources: 'zendesk' }, '"Can read" in "Triage" must be a list of up to'],
     [AGENT, { outputs: ['a', 'b', 'c', 'd'] }, '"Gives back" in "Triage" must be a list of up to 3 names.'],
     [AGENT, { outputs: ['Summary'] }, '"Gives back" in "Triage" must use lowercase letters'],

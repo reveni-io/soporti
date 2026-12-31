@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { FLOW_RUN_SLOT_MS } from '../constants.js'
 
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
@@ -242,7 +243,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
     expect(startFlowRun).toHaveBeenCalledTimes(3)
 
-    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    await vi.advanceTimersByTimeAsync(FLOW_RUN_SLOT_MS)
     claimFlowItem.mockImplementation(async (_flowId, key) => key === 'ticket:4')
     await runFlowPollOnce()
 

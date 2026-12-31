@@ -2,7 +2,7 @@ import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
 import { listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
-import { LLM_CHANNEL_BOTS } from '../constants.js'
+import { FLOW_MAX_RUNNING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
@@ -15,8 +15,6 @@ const MAX_HELD_CHECKS = 3
 const MAX_LISTED_ITEMS = 5
 const HELD_MINUTES = (MAX_HELD_CHECKS * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
-const MAX_RUNNING_PER_FLOW = 3
-const RUN_SLOT_MS = 30 * 60_000
 
 const pollingFlows = new Set()
 const itemFailures = new Map()
@@ -75,7 +73,7 @@ async function countFailure(flow, item, err) {
 }
 
 function hasRoom(flowId) {
-  return (runningByFlow.get(flowId) ?? 0) < MAX_RUNNING_PER_FLOW
+  return (runningByFlow.get(flowId) ?? 0) < FLOW_MAX_RUNNING
 }
 
 function countRunning(flowId, change) {
@@ -87,7 +85,7 @@ function countRunning(flowId, change) {
 
 function slotFreed(finished) {
   return new Promise(resolve => {
-    const timer = setTimeout(resolve, RUN_SLOT_MS)
+    const timer = setTimeout(resolve, FLOW_RUN_SLOT_MS)
 
     timer.unref()
     finished.finally(() => {
@@ -284,6 +282,7 @@ async function resumeHeldRuns(isModelReady) {
   const held = new Set(heldResumes)
 
   heldResumes.clear()
+
   try {
     await resumeRuns(run => held.has(run.id))
   } catch (err) {

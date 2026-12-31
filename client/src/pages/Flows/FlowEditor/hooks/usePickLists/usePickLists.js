@@ -20,12 +20,12 @@ export function usePickLists(token, onLogout) {
   const requestedRef = useRef(new Set())
 
   useEffect(() => {
-    function forgetLoaded() {
+    function handleFocus() {
       requestedRef.current.clear()
     }
 
-    window.addEventListener('focus', forgetLoaded)
-    return () => window.removeEventListener('focus', forgetLoaded)
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
   }, [])
 
   const load = useCallback(

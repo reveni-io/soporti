@@ -11,6 +11,7 @@ function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     const path = new URL(url, 'http://localhost').pathname
     const response = routes[`${options.method ?? 'GET'} ${path}`]
+
     return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
   })
 }
@@ -43,6 +44,7 @@ describe('AdminFlowTemplates', () => {
       'GET /api/flows': respond({ flows: [flow] }),
       'POST /api/admin/flow-templates': () => {
         templates = [template, { ...template, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
+
         return respond({ template: templates[1] }, 201)
       },
     })
@@ -82,6 +84,7 @@ describe('AdminFlowTemplates', () => {
       'GET /api/flows': respond({ flows: [flow] }),
       'DELETE /api/admin/flow-templates/a1b2c3d4': () => {
         templates = []
+
         return respond({})
       },
       'POST /api/admin/flow-templates': respond({ error: 'Flow not found.' }, 404),

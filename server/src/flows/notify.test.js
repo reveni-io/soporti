@@ -43,12 +43,14 @@ describe('notifyFlowAsk', () => {
     })
   })
 
-  it('redacts credential-shaped strings in the text of the notification', async () => {
-    await notifyFlowAsk(FLOW, { ...ASK, text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?' })
+  it('redacts credential-shaped strings in the title and the text of the notification', async () => {
+    const flow = { ...FLOW, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+
+    await notifyFlowAsk(flow, { ...ASK, text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?' })
 
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
-      title: 'Urgent tickets',
+      title: 'Urgent [redacted]',
       body: 'Send the key [redacted]?',
       url: '/flows/asks/21',
       tag: 'flow-ask-21',
@@ -134,6 +136,20 @@ describe('notifyFlowEnded', () => {
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets failed',
       body: '"Look it up" failed: [redacted] was refused.',
+      url: '/flows/3/runs',
+      tag: 'flow-run-11',
+    })
+  })
+
+  it('redacts credential-shaped strings in the name of the flow in the title of the notification', async () => {
+    const flow = { ...FLOW, userId: 7, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+
+    await notifyFlowEnded(flow, { runId: 11, status: 'failed', reason: 'Zendesk is down.' })
+
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent [redacted] failed',
+      body: 'Zendesk is down.',
       url: '/flows/3/runs',
       tag: 'flow-run-11',
     })

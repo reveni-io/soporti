@@ -2,6 +2,7 @@ import { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres'
 import { getDb } from '../db/index.js'
 
 const SCHEMA = 'langgraph'
+const THREAD_PREFIX = 'flow-run-'
 
 let ready = null
 
@@ -23,5 +24,5 @@ export function getFlowCheckpointer() {
 }
 
 export function threadOf(runId) {
-  return `flow-run-${runId}`
+  return `${THREAD_PREFIX}${runId}`
 }
