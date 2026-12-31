@@ -311,6 +311,26 @@ describe('toVideoDetail in production', () => {
     ])
   })
 
+  it('gives a scene of a version stored without an id the id the storyboard shows for it', () => {
+    const storyboard = {
+      scenes: [
+        { start: 0, end: 4, title: 'Hook' },
+        { id: 'send', start: 4, end: 9, title: 'Send' },
+      ],
+    }
+    const versions = [{ id: 11, version: 1, status: 'ready', events: [], previewReady: true, storyboard }]
+
+    const detail = toVideoDetail(
+      { id: 'v1', title: 'Refunds', stage: 'production', brief: BRIEF, messages: [] },
+      { versions, frames: [], queuePosition: null }
+    )
+
+    expect(detail.versions[0].scenes).toEqual([
+      { id: 'scene-1', title: 'Hook', start: 0, end: 4 },
+      { id: 'send', title: 'Send', start: 4, end: 9 },
+    ])
+  })
+
   it('offers subtitles only for a ready version whose voices were placed', () => {
     const base = { version: 1, status: 'ready', events: [], previewReady: true, hasPlacedVoiceover: true }
     const versions = [

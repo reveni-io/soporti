@@ -1,5 +1,6 @@
 import { FORMATS } from '../video/bundle.js'
 import { findLongNarrations, isNarrated, withNarrationSeconds } from '../video/narration.js'
+import { withSceneIds } from '../video/scenes.js'
 import { VIDEO_STAGE_PRODUCTION, VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING } from '../constants.js'
 
 const MS_PER_SECOND = 1000
@@ -40,7 +41,7 @@ function toVersionView(version, frames) {
     hasSubtitles: version.previewReady && version.hasPlacedVoiceover,
     durationMs: version.durationMs,
     sizeBytes: version.sizeBytes,
-    scenes: (version.storyboard?.scenes ?? []).map(toSceneTime),
+    scenes: (withSceneIds(version.storyboard)?.scenes ?? []).map(toSceneTime),
     export: {
       status: version.exportStatus,
       progress: version.exportProgress,
