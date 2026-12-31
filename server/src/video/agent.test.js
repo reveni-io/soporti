@@ -77,6 +77,7 @@ const NEXT_LOGO_ID = '44444444-4444-4444-8444-444444444444'
 const CART = { repo: 'acme/web', path: 'screens/cart' }
 const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
 const ROW = { repo: 'acme/web', path: 'screens/row' }
+const PULL_REQUEST_REPO = 'acme/web'
 const PULL_REQUEST_NUMBER = 482
 const WORKTREE = `/tmp/soporti-repos/acme--web--pr-${PULL_REQUEST_NUMBER}-abc123`
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
@@ -265,7 +266,7 @@ describe('composeVideo', () => {
           ...base.video,
           brief: {
             ...base.video.brief,
-            source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/web', number: PULL_REQUEST_NUMBER },
+            source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: PULL_REQUEST_REPO, number: PULL_REQUEST_NUMBER },
           },
           storyboard: { title: 'Reports', scenes: [{ sources: [CART] }] },
         },
@@ -282,15 +283,15 @@ describe('composeVideo', () => {
 
       expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250, voices: [] })
       expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
-      expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/web', PULL_REQUEST_NUMBER)
+      expect(pool.acquireWorktree).toHaveBeenCalledWith(PULL_REQUEST_REPO, PULL_REQUEST_NUMBER)
       expect(buildVideoTools).toHaveBeenCalledTimes(1)
-      expect(buildVideoTools.mock.calls[0][0].workspaceFor('acme/web')).toBe(WORKTREE)
+      expect(buildVideoTools.mock.calls[0][0].workspaceFor(PULL_REQUEST_REPO)).toBe(WORKTREE)
       expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
       expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['screens/cart'])
       expect(filterExistingFiles).not.toHaveBeenCalled()
       expect(runStreamed).toHaveBeenCalledTimes(1)
       expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain(
-        `- Pull request: #${PULL_REQUEST_NUMBER} of acme/web. The tools read acme/web at its branch`
+        `- Pull request: #${PULL_REQUEST_NUMBER} of ${PULL_REQUEST_REPO}. The tools read ${PULL_REQUEST_REPO} at its branch`
       )
       expect(release).toHaveBeenCalledTimes(1)
     })
@@ -316,9 +317,11 @@ describe('composeVideo', () => {
       expect(buildVideoTools).toHaveBeenCalledTimes(1)
       expect(buildVideoTools.mock.calls[0][0].workspaceFor).toBeNull()
       expect(runStreamed).toHaveBeenCalledTimes(1)
-      expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain('Its branch could not be read: acme/web')
+      expect(runStreamed.mock.calls[0][1][0].content[0].text).toContain(
+        `Its branch could not be read: ${PULL_REQUEST_REPO}`
+      )
       expect(result.summary).toBe(
-        `A short tour of one-click sharing.\n\nSoporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read acme/web as it is on its default branch.`
+        `A short tour of one-click sharing.\n\nSoporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${PULL_REQUEST_REPO} as it is on its default branch.`
       )
     })
   })

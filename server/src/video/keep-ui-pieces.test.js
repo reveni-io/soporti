@@ -25,6 +25,7 @@ const TABLE_SHA = 'c'.repeat(64)
 const OTHER_SHA = 'd'.repeat(64)
 const FONT = { mimeType: 'font/woff2', data: Buffer.from('wOF2'), sha256: 'f'.repeat(64) }
 const FONT_SOURCE = { repo: 'acme/shop', path: 'public/fonts/sans.woff2' }
+const PULL_REQUEST_NUMBER = 482
 const LOGO = { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>'), sha256: 'e'.repeat(64) }
 
 const BUTTON_JS = `;(function () {
@@ -190,7 +191,7 @@ describe('collectUiPieces', () => {
   it('keeps nothing from a video made from a pull request, whose branch may never be merged', () => {
     const fromPullRequest = video()
 
-    fromPullRequest.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
+    fromPullRequest.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: BUTTON.repo, number: PULL_REQUEST_NUMBER }
 
     expect(collect({ video: fromPullRequest })).toEqual({ total: 2, kept: [] })
   })
@@ -557,8 +558,8 @@ describe('keepUiPieces', () => {
     expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(getVersionVoiceover).toHaveBeenCalledWith(41)
     expect(hashFiles).toHaveBeenCalledTimes(2)
-    expect(hashFiles).toHaveBeenCalledWith('acme/shop', [BUTTON.path, TOKENS.path, FONT_SOURCE.path])
-    expect(hashFiles).toHaveBeenCalledWith('acme/admin', [TABLE.path])
+    expect(hashFiles).toHaveBeenCalledWith(BUTTON.repo, [BUTTON.path, TOKENS.path, FONT_SOURCE.path])
+    expect(hashFiles).toHaveBeenCalledWith(TABLE.repo, [TABLE.path])
     expect(saveUiPieces).toHaveBeenCalledTimes(1)
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
@@ -577,6 +578,19 @@ describe('keepUiPieces', () => {
     expect(saveUiPieces).not.toHaveBeenCalled()
   })
 
+  it('compares nothing with the default branch for a video made from a pull request', async () => {
+    const job = { ...JOB, video: video() }
+
+    job.video.brief.source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: BUTTON.repo, number: PULL_REQUEST_NUMBER }
+
+    await keepUiPieces(job)
+
+    expect(readProjectFiles).toHaveBeenCalledTimes(1)
+    expect(readProjectFiles).toHaveBeenCalledWith(41)
+    expect(hashFiles).not.toHaveBeenCalled()
+    expect(saveUiPieces).not.toHaveBeenCalled()
+  })
+
   it('keeps nothing from a repo whose default branch cannot be compared', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -588,9 +602,10 @@ describe('keepUiPieces', () => {
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith(
       '[videos] Failed to compare the UI pieces of a repository with its files:',
-      'acme/shop',
+      BUTTON.repo,
       'clone failed'
     )
+
     consoleError.mockRestore()
   })
 

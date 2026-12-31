@@ -23,6 +23,9 @@ const READ_LIMIT = { maxBytes: 10 }
 const BRANCH_FILE = 'src/a.ts'
 const DEFAULT_BRANCH_FILE = 'src/b.ts'
 const FAILURE = 'aborted'
+const WORKTREE_FAILURE = 'Worktree failed'
+const BRANCH_CONTENT = 'branch'
+const DEFAULT_BRANCH_CONTENT = 'main'
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
   repos: [REPO, OTHER_REPO],
@@ -77,7 +80,7 @@ describe('withBriefWorkspace', () => {
   })
 
   it('falls back to the default branch and says so when the branch cannot be checked out', async () => {
-    pool.acquireWorktree.mockRejectedValue(new Error('Worktree failed'))
+    pool.acquireWorktree.mockRejectedValue(new Error(WORKTREE_FAILURE))
 
     const workspace = await withBriefWorkspace(BRIEF, async current => current)
 
@@ -86,7 +89,7 @@ describe('withBriefWorkspace', () => {
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to check out the branch of a pull request:',
       `${REPO}#${PULL_REQUEST_NUMBER}`,
-      'Worktree failed'
+      WORKTREE_FAILURE
     )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
       `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${REPO} as it is on its default branch.`
@@ -100,13 +103,13 @@ describe('reading files in a workspace', () => {
 
     filterExistingFilesAt.mockResolvedValue([BRANCH_FILE])
     filterExistingFiles.mockResolvedValue([DEFAULT_BRANCH_FILE])
-    readBinaryFileAt.mockResolvedValue(Buffer.from('branch'))
-    readBinaryFile.mockResolvedValue(Buffer.from('main'))
+    readBinaryFileAt.mockResolvedValue(Buffer.from(BRANCH_CONTENT))
+    readBinaryFile.mockResolvedValue(Buffer.from(DEFAULT_BRANCH_CONTENT))
 
     expect(await filterExistingFilesIn(workspaceFor, REPO, [BRANCH_FILE])).toEqual([BRANCH_FILE])
     expect(await filterExistingFilesIn(workspaceFor, OTHER_REPO, [DEFAULT_BRANCH_FILE])).toEqual([DEFAULT_BRANCH_FILE])
-    expect(String(await readBinaryFileIn(workspaceFor, REPO, LOGO, READ_LIMIT))).toBe('branch')
-    expect(String(await readBinaryFileIn(null, REPO, LOGO, READ_LIMIT))).toBe('main')
+    expect(String(await readBinaryFileIn(workspaceFor, REPO, LOGO, READ_LIMIT))).toBe(BRANCH_CONTENT)
+    expect(String(await readBinaryFileIn(null, REPO, LOGO, READ_LIMIT))).toBe(DEFAULT_BRANCH_CONTENT)
 
     expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
     expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, [BRANCH_FILE])

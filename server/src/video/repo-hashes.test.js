@@ -34,10 +34,10 @@ describe('repo-hashes', () => {
     const hashes = await hashRepoFiles([BUTTON, TABLE, FONT_SOURCE, BUTTON])
 
     expect(hashFiles).toHaveBeenCalledTimes(2)
-    expect(hashFiles).toHaveBeenCalledWith('acme/shop', [BUTTON.path, FONT_SOURCE.path])
-    expect(hashFiles).toHaveBeenCalledWith('acme/admin', [TABLE.path])
+    expect(hashFiles).toHaveBeenCalledWith(BUTTON.repo, [BUTTON.path, FONT_SOURCE.path])
+    expect(hashFiles).toHaveBeenCalledWith(TABLE.repo, [TABLE.path])
     expect(hashOf(BUTTON, hashes)).toBe(`acme/shop:${BUTTON.path}`)
-    expect(hashOf({ repo: 'acme/shop', path: 'src/gone.tsx' }, hashes)).toBeUndefined()
+    expect(hashOf({ repo: BUTTON.repo, path: 'src/gone.tsx' }, hashes)).toBeUndefined()
   })
 
   it('gives no hash for the files of a repo that cannot be read', async () => {
@@ -52,9 +52,10 @@ describe('repo-hashes', () => {
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(
       '[videos] Failed to compare the UI pieces of a repository with its files:',
-      'acme/shop',
+      BUTTON.repo,
       'clone failed'
     )
+
     consoleError.mockRestore()
   })
 })

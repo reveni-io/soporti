@@ -142,6 +142,9 @@ export async function keepUiPieces(job) {
     listVideoRequests(job.videoId),
     getVersionVoiceover(job.id),
   ])
+
+  if (readsUnmergedCode(job.video.brief)) return
+
   const defaultBranch = await hashRepoFiles(readRepoFiles(readSources, assets))
   const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover, defaultBranch })
 

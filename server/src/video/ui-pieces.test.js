@@ -7,6 +7,7 @@ const BUTTON = { repo: 'acme/ui', path: 'src/button' }
 const TOKENS = { repo: 'acme/shop', path: 'src/theme/tokens' }
 const BUTTON_ENTRY = { draws: 'Primary and secondary buttons', sources: [BUTTON] }
 const TOKENS_ENTRY = { draws: 'Brand colors and fonts', sources: [TOKENS, BUTTON] }
+const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: TOKENS.repo, number: 482 }
 
 function projectWith(manifest, extra = {}) {
   return {
@@ -168,9 +169,7 @@ describe('findUiPieceProblems', () => {
 
 describe('readsUnmergedCode', () => {
   it('tells a brief made from a pull request apart from any other', () => {
-    expect(readsUnmergedCode({ source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 } })).toBe(
-      true
-    )
+    expect(readsUnmergedCode({ source: PULL_REQUEST_SOURCE })).toBe(true)
     expect(readsUnmergedCode({ source: null })).toBe(false)
     expect(readsUnmergedCode({})).toBe(false)
   })
