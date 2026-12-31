@@ -472,6 +472,7 @@ describe('runBotRoutine with an input', () => {
     await runBotRoutine(INPUT_ROUTINE, store)
 
     expect(runUnattended).toHaveBeenCalledTimes(2)
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
       { type: 'routine', routineId: 9, title: 'Ticket triage' },
       triage,
