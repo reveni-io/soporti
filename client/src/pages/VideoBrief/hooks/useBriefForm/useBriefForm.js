@@ -45,6 +45,7 @@ function toggle(list, item) {
 
 function fillIn(fields, touched, suggestion) {
   const filled = { ...fields }
+
   for (const field of FILLABLE_FIELDS) {
     if (!touched.has(field)) filled[field] = suggestion.fields[field] ?? DEFAULT_BRIEF[field]
   }
@@ -154,6 +155,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     fields,
     errors,
     submitting: saving || isSettling,
+    isCreating: saving,
     error,
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,

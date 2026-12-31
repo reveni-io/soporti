@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { Agent } from '@openai/agents'
 import { resolveModelForAgent } from '../llm/model.js'
 import { runStreamed } from '../agent/run-streamed.js'
-import { trackAgentRun } from '../agent/run-tracking.js'
+import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { listRepos } from '../github/client.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { parseDuration, parsePath } from './brief.js'
@@ -102,12 +102,16 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
     signal: cancelSignal,
     failureReason: describeMissingOutput,
   }
+  const trace = { userId, question: idea, effort: SUGGESTION_EFFORT }
+
   const { result } = await trackAgentRun(tracking, () => {
-    return runStreamed(agent, input, {
-      maxTurns: SUGGESTION_MAX_TURNS,
-      signal,
-      toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
-      tracing: AGENT_RUN_TRACING,
+    return traceAgentRun(trace, () => {
+      return runStreamed(agent, input, {
+        maxTurns: SUGGESTION_MAX_TURNS,
+        signal,
+        toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR,
+        tracing: AGENT_RUN_TRACING,
+      })
     })
   })
 

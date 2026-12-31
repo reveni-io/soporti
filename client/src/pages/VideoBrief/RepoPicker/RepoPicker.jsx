@@ -103,7 +103,7 @@ function RepoQuestion({ candidates, selected, error, onToggle }) {
   const isFull = selected.length >= MAX_REPOS
 
   return (
-    <div className="note repo-picker__question" role="group" aria-labelledby={titleId}>
+    <div className="note note--accent repo-picker__question" role="group" aria-labelledby={titleId}>
       <p id={titleId} className="repo-picker__question-title">
         Which of these is it about?
       </p>

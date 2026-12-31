@@ -133,6 +133,7 @@ describe('VideoBrief', () => {
 
   it('locks the brief while it waits for the deduction before creating the video', async () => {
     let answerSuggestion
+
     mockApi({
       'POST /api/videos/brief-suggestion': new Promise(resolve => {
         answerSuggestion = resolve
@@ -155,12 +156,14 @@ describe('VideoBrief', () => {
 
     expect(ideaBox()).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create storyboard' })).toBeDisabled()
     expect(createCall()).toHaveLength(0)
 
     answerSuggestion(respond({ suggestion: null }))
 
     expect(await screen.findByText('Studio page')).toBeInTheDocument()
     expect(createCall()).toHaveLength(1)
+    expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({ idea: 'Reports', repos: ['acme/shop'] })
   })
 
   it('creates the video with the whole brief and opens its studio', async () => {
@@ -408,6 +411,7 @@ describe('VideoBrief', () => {
     await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
 
     const question = await screen.findByRole('group', { name: 'Which of these is it about?' })
+
     expect(within(question).getByText('Pick at least one repo.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Tall 9:16' })).toBeChecked()
     expect(screen.getByText('Filled in from what you wrote')).toBeInTheDocument()

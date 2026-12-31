@@ -9,11 +9,12 @@ describe('IdeaPanel', () => {
   it('names the idea box after the question it answers and reports what is typed', async () => {
     const onIdeaChange = vi.fn()
     const user = userEvent.setup()
+
     render(
       <IdeaPanel
         idea=""
         error={null}
-        submitting={false}
+        isCreating={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={onIdeaChange}
@@ -33,7 +34,7 @@ describe('IdeaPanel', () => {
       <IdeaPanel
         idea=""
         error="Say what you want to show."
-        submitting={false}
+        isCreating={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -48,7 +49,7 @@ describe('IdeaPanel', () => {
 
   it('locks the submit button while the video is created or a file uploads', () => {
     const { rerender } = render(
-      <IdeaPanel idea="Reports" error={null} submitting={true} uploads={UPLOADS} token="tok" onIdeaChange={vi.fn()} />
+      <IdeaPanel idea="Reports" error={null} isCreating={true} uploads={UPLOADS} token="tok" onIdeaChange={vi.fn()} />
     )
 
     expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
@@ -57,7 +58,7 @@ describe('IdeaPanel', () => {
       <IdeaPanel
         idea="Reports"
         error={null}
-        submitting={false}
+        isCreating={false}
         uploads={{ ...UPLOADS, isUploading: true }}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -71,11 +72,12 @@ describe('IdeaPanel', () => {
   it('reports the text that is pasted into the idea box', async () => {
     const onIdeaPaste = vi.fn()
     const user = userEvent.setup()
+
     render(
       <IdeaPanel
         idea=""
         error={null}
-        submitting={false}
+        isCreating={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}

@@ -227,6 +227,7 @@ describe('RepoPicker', () => {
   it('asks which of the candidates it is about and lets the person pick more than one', async () => {
     const user = userEvent.setup()
     const onToggle = vi.fn()
+
     render(
       <RepoPicker
         repos={REPOS}
@@ -243,7 +244,9 @@ describe('RepoPicker', () => {
     )
 
     const question = screen.getByRole('group', { name: 'Which of these is it about?' })
+
     expect(within(question).getByRole('button', { name: 'acme/api' })).toHaveAttribute('aria-pressed', 'true')
+
     await user.click(within(question).getByRole('button', { name: 'acme/shop' }))
 
     expect(onToggle).toHaveBeenCalledTimes(1)
@@ -267,6 +270,7 @@ describe('RepoPicker', () => {
     )
 
     const question = screen.getByRole('group', { name: 'Which of these is it about?' })
+
     expect(within(question).getByText('Pick at least one repo.')).toBeInTheDocument()
     expect(screen.getAllByText('Pick at least one repo.')).toHaveLength(1)
   })

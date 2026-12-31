@@ -95,6 +95,7 @@ describe('trackAgentRun', () => {
   it('records nothing for a run its caller cancelled, and still rethrows', async () => {
     const controller = new AbortController()
     const aborted = new Error('aborted')
+
     controller.abort()
 
     await expect(

@@ -195,6 +195,7 @@ describe('useBriefForm', () => {
 
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion', '/api/videos'])
     expect(createdBrief()).toMatchObject({ idea: 'A quick tour of the shop', repos: ['acme/shop'], pace: 'fast' })
+    expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
 
@@ -244,13 +245,14 @@ describe('useBriefForm', () => {
   })
 
   it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
+    const vertical = { suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } }
+
     vi.useFakeTimers()
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(
-        respond({ suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } })
-      )
+      .mockResolvedValueOnce(respond(vertical))
       .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
+      .mockResolvedValueOnce(respond(vertical))
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.setField('pace', 'fast'))
@@ -267,6 +269,10 @@ describe('useBriefForm', () => {
 
     act(() => result.current.setIdea('A vertical tour of the shop'))
     await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
+
     act(() => result.current.setIdea(''))
 
     expect(result.current.fields).toMatchObject({ idea: '', repos: [], format: '16:9', pace: 'fast' })
@@ -274,6 +280,7 @@ describe('useBriefForm', () => {
 
   it('creates no video when the page is left while it waits for the deduction', async () => {
     let answerSuggestion
+
     global.fetch = vi.fn(url => {
       if (url !== '/api/videos/brief-suggestion') return Promise.resolve(respond({ video: VIDEO }, 201))
 
@@ -286,7 +293,9 @@ describe('useBriefForm', () => {
 
     act(() => result.current.setIdea('Reports'))
     act(() => result.current.toggleRepo('acme/shop'))
+
     let submitted
+
     act(() => {
       submitted = result.current.submit([])
     })

@@ -71,6 +71,7 @@ export function useBriefSuggestion({ token, onLogout, onSuggestion }) {
       start()
       return
     }
+
     timerRef.current = setTimeout(start, TYPING_PAUSE_MS)
   }
 
