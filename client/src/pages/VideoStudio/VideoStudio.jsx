@@ -21,11 +21,11 @@ const PANEL_LABELS = { [VIDEO_STEPS.VIDEO]: 'Video', [VIDEO_STEPS.STORYBOARD]: '
 export default function VideoStudio({ id }) {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
-  const { video, loading, error, replaceVideo } = useVideo(token, id, logout)
+  const { video, loading, error, replaceVideo, reload } = useVideo(token, id, logout)
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
   const selection = useVersionSelection(video?.versions)
   const editor = useStoryboardEditor({ token, video, onVideo: replaceVideo, onLogout: logout })
-  const voice = useSceneVoice({ token, videoId: id, editor, onLogout: logout })
+  const voice = useSceneVoice({ token, videoId: id, editor, reloadVideo: reload, onLogout: logout })
   const { step, selectStep, resetStep } = useStudioStep(video)
   const busy = actions.busy || editor.isBusy
 

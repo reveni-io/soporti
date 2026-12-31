@@ -53,6 +53,7 @@ export function useVoicePreview({ load, onLogout }) {
       onLogout?.()
       return
     }
+
     setFailure({ id, message: err.message })
   }
 

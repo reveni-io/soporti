@@ -38,6 +38,18 @@ function productionVideo(versions, overrides = {}) {
   }
 }
 
+function narratedVideo(narrationSeconds) {
+  const scenes = storyboardVideoFixture.storyboard.scenes.map(scene => {
+    return { ...scene, narration: 'Write once, send often.', narrationSeconds }
+  })
+
+  return {
+    ...storyboardVideoFixture,
+    brief: { ...storyboardVideoFixture.brief, voiceover: true },
+    storyboard: { ...storyboardVideoFixture.storyboard, scenes },
+  }
+}
+
 function callsTo(method, url) {
   return global.fetch.mock.calls.filter(([calledUrl, options = {}]) => {
     return calledUrl === url && (options.method ?? 'GET') === method
@@ -215,15 +227,8 @@ describe('VideoStudio', () => {
 
   it('saves a voiceover still being typed before it reads it aloud', async () => {
     const user = userEvent.setup()
-    const scenes = storyboardVideoFixture.storyboard.scenes.map(scene => {
-      return { ...scene, narration: 'Write once, send often.', narrationSeconds: 1.5 }
-    })
-    const narrated = {
-      ...storyboardVideoFixture,
-      brief: { ...storyboardVideoFixture.brief, voiceover: true },
-      storyboard: { ...storyboardVideoFixture.storyboard, scenes },
-    }
-    const sceneId = scenes[0].id
+    const narrated = narratedVideo(1.5)
+    const sceneId = narrated.storyboard.scenes[0].id
 
     URL.createObjectURL = vi.fn(() => 'blob:scene')
     URL.revokeObjectURL = vi.fn()
@@ -259,6 +264,39 @@ describe('VideoStudio', () => {
       'Sounds like you.'
     )
     expect(play).toHaveBeenCalledTimes(1)
+    play.mockRestore()
+  })
+
+  it('shows the length the voice really took once a voiceover was read aloud', async () => {
+    const user = userEvent.setup()
+    const sceneId = storyboardVideoFixture.storyboard.scenes[0].id
+    const voiceUrl = `${VIDEO_URL}/scenes/${sceneId}/voice`
+
+    URL.createObjectURL = vi.fn(() => 'blob:scene')
+    URL.revokeObjectURL = vi.fn()
+
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue()
+
+    global.fetch = vi.fn().mockImplementation(url => {
+      if (url === voiceUrl) return Promise.resolve(respondBlob('wav'))
+
+      const isRecorded = global.fetch.mock.calls.some(([calledUrl]) => calledUrl === voiceUrl)
+
+      return Promise.resolve(respond({ video: narratedVideo(isRecorded ? 1.9 : 1.5) }))
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('It takes about 1.5 s to say, and the scene lasts 6 s.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+
+    expect(await screen.findByText('It takes about 1.9 s to say, and the scene lasts 6 s.')).toBeInTheDocument()
+    expect(callsTo('GET', voiceUrl)).toHaveLength(1)
+    expect(callsTo('GET', VIDEO_URL)).toHaveLength(2)
     play.mockRestore()
   })
 

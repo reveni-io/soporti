@@ -15,7 +15,7 @@ function isInProgress({ video }) {
 
 export function useVideo(token, id, onLogout) {
   const fetchVideo = useCallback(currentToken => getVideo(currentToken, id), [id])
-  const { data, setData, loading, error } = usePolledResource(fetchVideo, {
+  const { data, setData, loading, error, reload } = usePolledResource(fetchVideo, {
     token,
     intervalMs: POLL_INTERVAL_MS,
     shouldPoll: isInProgress,
@@ -26,5 +26,5 @@ export function useVideo(token, id, onLogout) {
     setData({ video })
   }
 
-  return { video: data?.video ?? null, loading, error, replaceVideo }
+  return { video: data?.video ?? null, loading, error, replaceVideo, reload }
 }
