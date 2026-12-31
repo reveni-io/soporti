@@ -240,6 +240,7 @@ describe('deleteUiPieces', () => {
     ])
 
     const deletes = writes('delete', 'video_ui_pieces').map(call => toQuery(call.steps.where))
+
     expect(deletes).toEqual([
       {
         sql: '("video_ui_pieces"."id" = $1 and "video_ui_pieces"."sources" = $2::jsonb)',

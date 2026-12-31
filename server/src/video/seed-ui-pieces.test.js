@@ -153,6 +153,19 @@ describe('seedUiPieces', () => {
     expect(copied().readSources).toEqual([TABLE])
   })
 
+  it('counts as read no file that is out of date for any copied piece, even one another piece holds as it is now', async () => {
+    const oldTheme = { ...THEME, sha: '1'.repeat(64) }
+    keptAs([piece('ui/tokens.css', { sources: [oldTheme] }), piece('ui/button.js', { sources: [BUTTON, THEME] })])
+
+    const { uiPieces: pieces } = await seedUiPieces(job())
+
+    expect(pieces).toEqual([
+      { file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [{ repo: 'acme/shop', path: THEME.path }] },
+      { file: 'ui/button.js', draws: 'Draws ui/button.js.', changed: [] },
+    ])
+    expect(copied().readSources).toEqual([BUTTON])
+  })
+
   it('removes from the kept pieces one drawn from a file that is no longer in the repository', async () => {
     const gone = piece('ui/table.js', { sources: [TABLE] })
     const goneAsset = piece('ui/header.js', { assets: [LOGO] })
@@ -211,12 +224,10 @@ describe('seedUiPieces', () => {
   it('leaves room for the video: half a megabyte of pieces and five of assets at most', async () => {
     const big = piece('ui/big.js', { content: 'x'.repeat(400 * BYTES_PER_KB) })
     const tooBig = piece('ui/too-big.js', { content: 'x'.repeat(200 * BYTES_PER_KB) })
-    const font = name => ({
-      ...LOGO,
-      name,
-      data: Buffer.alloc(2048 * BYTES_PER_KB),
-      source: { repo: 'acme/shop', path: name },
-    })
+    function font(name) {
+      return { ...LOGO, name, data: Buffer.alloc(2048 * BYTES_PER_KB), source: { repo: 'acme/shop', path: name } }
+    }
+
     repoAt({ [BUTTON.path]: BUTTON.sha, 'a.woff2': LOGO.sha256, 'b.woff2': LOGO.sha256, 'c.woff2': LOGO.sha256 })
     keptAs([
       big,

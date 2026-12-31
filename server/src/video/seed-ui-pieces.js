@@ -96,10 +96,13 @@ function buildManifest(chosen) {
   return JSON.stringify(Object.fromEntries(entries), null, MANIFEST_INDENT)
 }
 
-function unchangedSources({ piece, changed }) {
-  const changedKeys = new Set(changed.map(sourceKey))
+function readCopiedSources(chosen) {
+  const changedKeys = new Set(chosen.flatMap(({ changed }) => changed.map(sourceKey)))
 
-  return piece.sources.filter(source => !changedKeys.has(sourceKey(source)))
+  return chosen
+    .flatMap(({ piece }) => piece.sources)
+    .filter(source => !changedKeys.has(sourceKey(source)))
+    .map(({ repo, path, sha }) => ({ repo, path, sha }))
 }
 
 function buildCopy(chosen) {
@@ -109,7 +112,7 @@ function buildCopy(chosen) {
   return {
     files: { ...files, [UI_PIECES_MANIFEST]: buildManifest(chosen) },
     assets: [...assets.values()],
-    readSources: chosen.flatMap(unchangedSources).map(({ repo, path, sha }) => ({ repo, path, sha })),
+    readSources: readCopiedSources(chosen),
   }
 }
 
