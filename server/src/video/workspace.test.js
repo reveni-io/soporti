@@ -16,22 +16,8 @@ const { describeUnreadBranch, filterExistingFilesIn, readBinaryFileIn, withBrief
   await import('./workspace.js')
 const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
-const REPO = 'acme/shop'
-const OTHER_REPO = 'acme/ui'
-const LOGO = 'logo.svg'
-const READ_LIMIT = { maxBytes: 10 }
-const BRANCH_FILE = 'src/a.ts'
-const DEFAULT_BRANCH_FILE = 'src/b.ts'
-const FAILURE = 'aborted'
-const WORKTREE_FAILURE = 'Worktree failed'
-const BRANCH_CONTENT = 'branch'
-const DEFAULT_BRANCH_CONTENT = 'main'
-const PULL_REQUEST_NUMBER = 482
-const BRIEF = {
-  repos: [REPO, OTHER_REPO],
-  source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER },
-}
-const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
+const BRIEF = { repos: ['acme/shop', 'acme/ui'], source: { kind: 'pull-request', repo: 'acme/shop', number: 482 } }
+const WORKTREE = '/tmp/soporti-repos/acme--shop--pr-482-abc123'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -61,7 +47,7 @@ describe('withBriefWorkspace', () => {
 
     expect(paths).toEqual([WORKTREE, null])
     expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
-    expect(pool.acquireWorktree).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
+    expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', 482)
     expect(release).toHaveBeenCalledTimes(1)
   })
 
@@ -88,11 +74,11 @@ describe('withBriefWorkspace', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to check out the branch of a pull request:',
-      `${REPO}#${PULL_REQUEST_NUMBER}`,
-      WORKTREE_FAILURE
+      'acme/shop#482',
+      'Worktree failed'
     )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
-      `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${REPO} as it is on its default branch.`
+      'Soporti could not read the branch of pull request #482, so it read acme/shop as it is on its default branch.'
     )
   })
 })
