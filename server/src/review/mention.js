@@ -10,7 +10,7 @@ import { loadPullRequestContext, refreshTrigger } from './pr-context.js'
 import { runMentionAgent } from './mention-agent.js'
 import { redactSecrets } from './output-guard.js'
 
-export async function runMention(mention, { logger = console, reviewerLogin = null } = {}) {
+export async function runMention(mention, { logger = console, reviewerLogin = null, signal } = {}) {
   const { repoFullName, prNumber, dedupeKey } = mention
   logger.log(`[review] Replying to ${dedupeKey} (${mention.channel})`)
 
@@ -31,6 +31,8 @@ export async function runMention(mention, { logger = console, reviewerLogin = nu
       context,
     })
 
+    signal?.throwIfAborted()
+
     const body = redactSecrets(`${quoteTrigger(mention)}\n\n${reply}`)
     if (mention.channel === 'review_thread') {
       await createReviewCommentReply(repoFullName, prNumber, mention.commentId, body)
@@ -40,6 +42,11 @@ export async function runMention(mention, { logger = console, reviewerLogin = nu
 
     logger.log(`[review] Replied to ${dedupeKey}`)
   } catch (err) {
+    if (signal?.aborted) {
+      logger.log(`[review] Stopped replying to ${dedupeKey}: the server is shutting down; posting nothing`)
+      return
+    }
+
     logger.error(`[review] Failed to reply to ${dedupeKey}:`, err)
     await postMentionFailure(mention, logger)
   } finally {

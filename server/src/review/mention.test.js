@@ -237,6 +237,23 @@ describe('runMention', () => {
     expect(mockCreateIssueComment).not.toHaveBeenCalled()
   })
 
+  it('posts neither the reply nor the failure notice once the server stops it', async () => {
+    setupHappyPath()
+    const controller = new AbortController()
+    mockRunMentionAgent.mockImplementation(async () => {
+      controller.abort()
+
+      return 'Sí, cuadra.'
+    })
+
+    await runMention(mention(), { logger: silentLogger, signal: controller.signal })
+
+    expect(mockCreateIssueComment).not.toHaveBeenCalled()
+    expect(mockCreateReviewCommentReply).not.toHaveBeenCalled()
+    expect(silentLogger.error).not.toHaveBeenCalled()
+    expect(mockRelease).toHaveBeenCalledTimes(1)
+  })
+
   it('never throws, even if the fallback comment fails too', async () => {
     setupHappyPath()
     mockGetPullRequest.mockRejectedValue(new Error('404'))

@@ -155,11 +155,7 @@ app.listen(config.port, async () => {
 })
 
 async function startBackgroundWork() {
-  try {
-    await reviewQueue.start()
-  } catch (err) {
-    console.error('Failed to start the review queue:', err.message)
-  }
+  reviewQueue.start()
 
   try {
     await recoverInterruptedDrafts()

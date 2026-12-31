@@ -100,7 +100,7 @@ vi.mock('./slack/bot.js', () => ({
 }))
 
 vi.mock('./review/index.js', () => ({
-  setupReviewWebhook: vi.fn(() => ({ start: vi.fn().mockResolvedValue(undefined), stop: vi.fn() })),
+  setupReviewWebhook: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
   isReviewConfigured: vi.fn(() => false),
 }))
 

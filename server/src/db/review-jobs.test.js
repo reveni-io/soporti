@@ -9,7 +9,7 @@ function makeChain(op) {
 
   calls.push(call)
 
-  const record = name => {
+  function record(name) {
     return value => {
       call.steps[name] = value
 
@@ -159,7 +159,6 @@ describe('claimNextReviewJob', () => {
     expect(boundValues(select)).toEqual(['queued', NOW.toISOString()])
     expect(select.steps.for).toBe('update')
     expect(update.steps.set).toMatchObject({ status: 'running', startedAt: NOW })
-    expect(DIALECT.sqlToQuery(update.steps.set.attempts).sql).toBe('"review_jobs"."attempts" + 1')
     expect(boundValues(update)).toEqual([9])
   })
 

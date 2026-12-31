@@ -127,7 +127,7 @@ describe('setupReviewWebhook', () => {
 
     const app = express()
     const queue = setupReviewWebhook(app, { logger: silentLogger })
-    await queue.start()
+    queue.start()
     expect(queue).not.toBeNull()
     await tick()
 
@@ -148,7 +148,7 @@ describe('setupReviewWebhook', () => {
 
     const app = express()
     const queue = setupReviewWebhook(app, { logger: silentLogger })
-    await queue.start()
+    queue.start()
     await tick()
 
     const payload = {
@@ -177,6 +177,7 @@ describe('setupReviewWebhook', () => {
     expect(mockRunMention).toHaveBeenCalledTimes(1)
     expect(mockRunMention.mock.calls[0][0]).toMatchObject({ kind: 'mention', dedupeKey: 'acme-io/app#3@mention-42' })
     expect(mockRunMention.mock.calls[0][1]).toMatchObject({ reviewerLogin: 'soporti-bot' })
+    expect(mockRunMention.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
     expect(mockRunReview).not.toHaveBeenCalled()
   })
 
@@ -186,7 +187,7 @@ describe('setupReviewWebhook', () => {
 
     const app = express()
     const queue = setupReviewWebhook(app, { logger: silentLogger })
-    await queue.start()
+    queue.start()
     await tick()
 
     const first = await signedPost(app, reviewRequestedPayload('soporti-bot'))
@@ -258,7 +259,8 @@ describe('setupReviewWebhook', () => {
     const job = { kind: 'review_requested', dedupeKey: 'acme-io/app#3@cafe123', supersedeKey: 'acme-io/app#3' }
     mockRequeueInterruptedReviewJobs.mockResolvedValueOnce({ abandoned: [job], requeued: 0 })
 
-    await setupReviewWebhook(express(), { logger: silentLogger }).start()
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    await tick()
 
     expect(mockPostReviewFailure).toHaveBeenCalledTimes(1)
     expect(mockPostReviewFailure).toHaveBeenCalledWith(job, { logger: silentLogger })
@@ -269,7 +271,8 @@ describe('setupReviewWebhook', () => {
     const job = { kind: 'mention', dedupeKey: 'acme-io/app#3@mention-42', commentId: 42 }
     mockRequeueInterruptedReviewJobs.mockResolvedValueOnce({ abandoned: [job], requeued: 0 })
 
-    await setupReviewWebhook(express(), { logger: silentLogger }).start()
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    await tick()
 
     expect(mockPostMentionFailure).toHaveBeenCalledTimes(1)
     expect(mockPostMentionFailure).toHaveBeenCalledWith(job, silentLogger)

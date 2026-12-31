@@ -6,7 +6,7 @@ const QUEUED = 'queued'
 const RUNNING = 'running'
 const IN_FLIGHT = 'in-flight'
 
-const matchedColumns = {
+const MATCHED_COLUMNS = {
   id: reviewJobs.id,
   dedupeKey: reviewJobs.dedupeKey,
   status: reviewJobs.status,
@@ -41,7 +41,7 @@ export async function saveReviewJob(job) {
   const now = new Date()
 
   return getDb().transaction(async tx => {
-    const rows = await tx.select(matchedColumns).from(reviewJobs).where(matchesJob(job)).for('update')
+    const rows = await tx.select(MATCHED_COLUMNS).from(reviewJobs).where(matchesJob(job)).for('update')
     const duplicate = rows.find(row => row.dedupeKey === job.dedupeKey)
 
     if (duplicate && !isWaiting(duplicate, now)) return { accepted: false, reason: IN_FLIGHT }

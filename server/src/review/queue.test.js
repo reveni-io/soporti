@@ -131,7 +131,7 @@ describe('ReviewQueue', () => {
     const processor = vi.fn(job => gates[job.dedupeKey].promise)
     const queue = new ReviewQueue({ processor, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'a' })
     await queue.enqueue({ dedupeKey: 'b' })
     await tick()
@@ -158,7 +158,7 @@ describe('ReviewQueue', () => {
     await queue.enqueue({ dedupeKey: 'a' })
     await queue.enqueue({ dedupeKey: 'b' })
     await queue.enqueue({ dedupeKey: 'c' })
-    await queue.start()
+    queue.start()
     await tick()
 
     expect(startedKeys(processor)).toEqual(['a', 'b'])
@@ -184,7 +184,7 @@ describe('ReviewQueue', () => {
 
     const processor = vi.fn(async () => {})
     const after = new ReviewQueue({ processor, logger: silentLogger })
-    await after.start()
+    after.start()
     await tick()
 
     expect(processor).toHaveBeenCalledTimes(1)
@@ -200,38 +200,84 @@ describe('ReviewQueue', () => {
 
     for (let run = 1; run <= 3; run++) {
       const task = new ReviewQueue({ processor, onAbandoned, logger: silentLogger })
-      await task.start()
+      task.start()
       await tick()
       task.stop()
       await tick()
 
       expect(processor).toHaveBeenCalledTimes(run)
+      expect(processor.mock.calls[run - 1][0]).toEqual(job)
       expect(storedStatuses()).toEqual(['repo#1@sha:running'])
     }
 
-    await new ReviewQueue({ processor, onAbandoned, logger: silentLogger }).start()
+    new ReviewQueue({ processor, onAbandoned, logger: silentLogger }).start()
     await tick()
 
-    expect(processor).toHaveBeenCalledTimes(3)
+    expect(startedKeys(processor)).toEqual(['repo#1@sha', 'repo#1@sha', 'repo#1@sha'])
     expect(onAbandoned).toHaveBeenCalledTimes(1)
     expect(onAbandoned).toHaveBeenCalledWith(job)
     expect(table.rows).toEqual([])
+    expect(silentLogger.log).toHaveBeenCalledTimes(2)
     expect(silentLogger.log).toHaveBeenCalledWith('[review] Resuming 1 review job(s) a restart interrupted')
+    expect(silentLogger.error).toHaveBeenCalledTimes(1)
     expect(silentLogger.error).toHaveBeenCalledWith('[review] Gave up on repo#1@sha: 3 restarts interrupted it')
+  })
+
+  it('keeps trying to resume the interrupted jobs until the table answers, and claims none before', async () => {
+    const processor = vi.fn(async () => {})
+    const logger = { log: vi.fn(), error: vi.fn() }
+    const queue = new ReviewQueue({ processor, logger })
+    await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
+    mockRequeueInterruptedReviewJobs.mockRejectedValueOnce(new Error('db down'))
+
+    queue.start()
+    await tick()
+
+    expect(mockClaimNextReviewJob).not.toHaveBeenCalled()
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to process the review queue:', expect.any(Error))
+
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    await tick()
+
+    expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledTimes(2)
+    expect(startedKeys(processor)).toEqual(['repo#1@sha'])
+  })
+
+  it('claims nothing when it stops before the interrupted jobs are resumed', async () => {
+    const recovery = deferred()
+    const processor = vi.fn()
+    const queue = new ReviewQueue({ processor, logger: silentLogger })
+    await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
+    mockRequeueInterruptedReviewJobs.mockImplementationOnce(async () => {
+      await recovery.promise
+
+      return { abandoned: [], requeued: 0 }
+    })
+
+    queue.start()
+    queue.stop()
+    recovery.resolve()
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    await tick()
+
+    expect(mockClaimNextReviewJob).not.toHaveBeenCalled()
+    expect(processor).not.toHaveBeenCalled()
+    expect(storedStatuses()).toEqual(['repo#1@sha:queued'])
   })
 
   it('leaves the queued and running jobs stored when it stops', async () => {
     const processor = vi.fn((job, { signal }) => untilAborted(signal))
     const queue = new ReviewQueue({ processor, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
     await queue.enqueue({ dedupeKey: 'repo#2@sha', supersedeKey: 'repo#2' })
     await tick()
     queue.stop()
     await vi.advanceTimersByTimeAsync(POLL_MS)
 
-    expect(processor).toHaveBeenCalledTimes(1)
+    expect(startedKeys(processor)).toEqual(['repo#1@sha'])
     expect(processor.mock.calls[0][1].signal.aborted).toBe(true)
     expect(mockDeleteReviewJob).not.toHaveBeenCalled()
     expect(storedStatuses()).toEqual(['repo#1@sha:running', 'repo#2@sha:queued'])
@@ -245,7 +291,7 @@ describe('ReviewQueue', () => {
     expect(await queue.enqueue({ dedupeKey: 'repo#1@sha' })).toEqual({ accepted: true, superseded: false })
     expect(await queue.enqueue({ dedupeKey: 'repo#1@sha' })).toEqual({ accepted: false, reason: 'in-flight' })
 
-    await queue.start()
+    queue.start()
     await tick()
 
     expect(await queue.enqueue({ dedupeKey: 'repo#1@sha' })).toEqual({ accepted: false, reason: 'in-flight' })
@@ -253,7 +299,7 @@ describe('ReviewQueue', () => {
     gate.resolve()
     await tick()
 
-    expect(processor).toHaveBeenCalledTimes(1)
+    expect(startedKeys(processor)).toEqual(['repo#1@sha'])
     expect(await queue.enqueue({ dedupeKey: 'repo#1@sha' })).toEqual({ accepted: true, superseded: false })
   })
 
@@ -264,7 +310,7 @@ describe('ReviewQueue', () => {
     })
     const queue = new ReviewQueue({ processor, concurrency: 2, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'repo#1@old', supersedeKey: 'repo#1' })
     await tick()
     const result = await queue.enqueue({ dedupeKey: 'repo#1@new', supersedeKey: 'repo#1' })
@@ -283,7 +329,7 @@ describe('ReviewQueue', () => {
     const processor = vi.fn(() => gate.promise)
     const queue = new ReviewQueue({ processor, concurrency: 3, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'repo#1@old', supersedeKey: 'repo#1' })
     await tick()
     await queue.enqueue({ dedupeKey: 'repo#1@new', supersedeKey: 'repo#1' })
@@ -302,7 +348,7 @@ describe('ReviewQueue', () => {
     const processor = vi.fn((job, { signal }) => untilAborted(signal))
     const queue = new ReviewQueue({ processor, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'repo#1@old', supersedeKey: 'repo#1' })
     await tick()
     await new ReviewQueue({ processor, logger: silentLogger }).enqueue({
@@ -323,7 +369,7 @@ describe('ReviewQueue', () => {
     const processor = vi.fn(async () => {})
     const queue = new ReviewQueue({ processor, logger: silentLogger })
 
-    await queue.start()
+    queue.start()
     await queue.enqueue({ dedupeKey: 'repo#1@a', supersedeKey: 'repo#1', delayMs: DEBOUNCE_MS })
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS / 2)
     const result = await queue.enqueue({ dedupeKey: 'repo#1@b', supersedeKey: 'repo#1', delayMs: DEBOUNCE_MS })
@@ -347,10 +393,11 @@ describe('ReviewQueue', () => {
 
     await queue.enqueue({ dedupeKey: 'boom' })
     await queue.enqueue({ dedupeKey: 'fine' })
-    await queue.start()
+    queue.start()
     await tick()
 
     expect(startedKeys(processor)).toEqual(['boom', 'fine'])
+    expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
       '[review] Job failed (boom):',
       expect.objectContaining({ message: 'exploded' })
@@ -364,16 +411,18 @@ describe('ReviewQueue', () => {
     const queue = new ReviewQueue({ processor, logger })
     mockClaimNextReviewJob.mockRejectedValueOnce(new Error('db down'))
 
-    await queue.start()
+    queue.start()
     await tick()
 
-    expect(logger.error).toHaveBeenCalledWith('[review] Failed to claim a queued review job:', expect.any(Error))
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to process the review queue:', expect.any(Error))
 
     await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
     await tick()
     mockFindReviewJobIds.mockRejectedValueOnce(new Error('db down'))
     await vi.advanceTimersByTimeAsync(POLL_MS)
 
+    expect(logger.error).toHaveBeenCalledTimes(2)
     expect(logger.error).toHaveBeenCalledWith('[review] Failed to check the running review jobs:', expect.any(Error))
 
     mockDeleteReviewJob.mockRejectedValueOnce(new Error('db down'))
@@ -381,6 +430,7 @@ describe('ReviewQueue', () => {
     await vi.advanceTimersByTimeAsync(POLL_MS)
     await tick()
 
+    expect(logger.error).toHaveBeenCalledTimes(3)
     expect(logger.error).toHaveBeenCalledWith(
       '[review] Failed to delete the finished review job repo#1@sha:',
       expect.any(Error)

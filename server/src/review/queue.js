@@ -13,8 +13,9 @@ export class ReviewQueue {
   #running = new Map()
   #timer = null
   #stopped = true
+  #recovered = false
   #draining = false
-  #again = false
+  #isRerunRequested = false
 
   constructor({ processor, onAbandoned, concurrency = 1, logger = console }) {
     if (typeof processor !== 'function') {
@@ -42,16 +43,7 @@ export class ReviewQueue {
     return { accepted: true, superseded: result.superseded }
   }
 
-  async start() {
-    const { abandoned, requeued } = await requeueInterruptedReviewJobs(MAX_ATTEMPTS)
-
-    if (requeued > 0) this.logger.log(`[review] Resuming ${requeued} review job(s) a restart interrupted`)
-
-    for (const job of abandoned) {
-      this.logger.error(`[review] Gave up on ${job.dedupeKey}: ${MAX_ATTEMPTS} restarts interrupted it`)
-      await this.onAbandoned(job)
-    }
-
+  start() {
     this.#stopped = false
     this.#timer = setInterval(() => this.#poll(), POLL_INTERVAL_MS)
     this.#timer.unref()
@@ -68,7 +60,7 @@ export class ReviewQueue {
   wake() {
     if (this.#stopped) return
 
-    this.#drain().catch(err => this.logger.error('[review] Failed to claim a queued review job:', err))
+    this.#drain().catch(err => this.logger.error('[review] Failed to process the review queue:', err))
   }
 
   #abort(ids) {
@@ -93,7 +85,7 @@ export class ReviewQueue {
 
   async #drain() {
     if (this.#draining) {
-      this.#again = true
+      this.#isRerunRequested = true
 
       return
     }
@@ -101,15 +93,30 @@ export class ReviewQueue {
     this.#draining = true
     try {
       do {
-        this.#again = false
+        this.#isRerunRequested = false
         await this.#claimWhileFree()
-      } while (this.#again)
+      } while (this.#isRerunRequested)
     } finally {
       this.#draining = false
     }
   }
 
+  async #recover() {
+    const { abandoned, requeued } = await requeueInterruptedReviewJobs(MAX_ATTEMPTS)
+
+    this.#recovered = true
+
+    if (requeued > 0) this.logger.log(`[review] Resuming ${requeued} review job(s) a restart interrupted`)
+
+    for (const job of abandoned) {
+      this.logger.error(`[review] Gave up on ${job.dedupeKey}: ${MAX_ATTEMPTS} restarts interrupted it`)
+      await this.onAbandoned(job)
+    }
+  }
+
   async #claimWhileFree() {
+    if (!this.#recovered) await this.#recover()
+
     while (!this.#stopped && this.#running.size < this.concurrency) {
       const claimed = await claimNextReviewJob(this.#busySupersedeKeys())
 
