@@ -910,14 +910,12 @@ describe('reads', () => {
     expect(await db.getQueuePosition(41)).toBe(1)
   })
 
-  it('lists the versions an instant can point to, telling whether the storyboard is still theirs', async () => {
-    const rows = [{ id: 41, version: 1, previewReady: true, durationMs: 7000, isStoryboardCurrent: true }]
+  it('lists the versions an instant can point to, with the storyboard each one was made from', async () => {
+    const rows = [{ id: 41, version: 1, previewReady: true, durationMs: 7000, storyboard: { scenes: [] } }]
     queue = [rows]
 
     expect(await db.listInstantVersions(VIDEO_ID)).toEqual(rows)
-
-    const { sql } = dialect.sqlToQuery(calls[0].fields.isStoryboardCurrent)
-    expect(sql).toBe('coalesce("video_versions"."storyboard" = "videos"."storyboard", false)')
+    expect(Object.keys(calls[0].fields)).toEqual(['id', 'version', 'previewReady', 'durationMs', 'storyboard'])
     expect(dialect.sqlToQuery(calls[0].steps.where).params).toEqual([VIDEO_ID])
   })
 

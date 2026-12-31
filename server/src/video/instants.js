@@ -68,9 +68,9 @@ export async function resolveInstants(video, instants) {
 
   return {
     value: instants.map(instant => {
-      const isCurrent = byNumber.get(instant.version).isStoryboardCurrent
+      const { storyboard } = byNumber.get(instant.version)
 
-      return { ...instant, scene: isCurrent ? findScene(video.storyboard, instant.second) : null }
+      return { ...instant, scene: findScene(storyboard, instant.second) }
     }),
   }
 }

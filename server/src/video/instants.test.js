@@ -11,8 +11,8 @@ const STORYBOARD = {
     { id: 'export', start: 4, end: 10, title: 'Export' },
   ],
 }
-const VIDEO = { id: 'video-1', storyboard: STORYBOARD }
-const READY = { id: 41, version: 1, previewReady: true, durationMs: 10_500, isStoryboardCurrent: true }
+const VIDEO = { id: 'video-1', storyboard: { scenes: [{ id: 'redrafted', start: 0, end: 30, title: 'Redrafted' }] } }
+const READY = { id: 41, version: 1, previewReady: true, durationMs: 10_500, storyboard: STORYBOARD }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,8 +99,8 @@ describe('resolveInstants', () => {
     })
   })
 
-  it('leaves the scene out when the storyboard was drafted again after the version', async () => {
-    listInstantVersions.mockResolvedValue([{ ...READY, isStoryboardCurrent: false }])
+  it('leaves the scene out for a version made before versions kept their storyboard', async () => {
+    listInstantVersions.mockResolvedValue([{ ...READY, storyboard: null }])
 
     expect(await resolveInstants(VIDEO, [{ version: 1, second: 1.5 }])).toEqual({
       value: [{ version: 1, second: 1.5, scene: null }],

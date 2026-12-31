@@ -165,9 +165,11 @@ function isBlankText(text) {
 
 async function parseMessage(body, userId) {
   const instants = parseInstants(body?.instants)
+
   if (instants.error) return instants
 
   const attachments = await parseAttachments(body?.attachments, { userId })
+
   if (attachments.error) return attachments
 
   const extras = { attachments: attachments.value, instants: instants.value }
@@ -385,9 +387,11 @@ router.post('/:id/messages', async (req, res) => {
     }
 
     const instants = await resolveInstants(video, message.value.instants)
+
     if (instants.error) return res.status(400).json({ error: instants.error })
 
     const resolved = { ...message.value, instants: instants.value }
+
     if (video.stage === VIDEO_STAGE_PRODUCTION) return await requestChange(req, res, resolved)
 
     await redraftStoryboard(req, res, { video, action: 'messages', message: resolved })

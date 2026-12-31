@@ -707,10 +707,9 @@ export async function listInstantVersions(videoId) {
       version: videoVersions.version,
       previewReady: videoVersions.previewReady,
       durationMs: videoVersions.durationMs,
-      isStoryboardCurrent: sql`coalesce(${videoVersions.storyboard} = ${videos.storyboard}, false)`.mapWith(Boolean),
+      storyboard: videoVersions.storyboard,
     })
     .from(videoVersions)
-    .innerJoin(videos, eq(videos.id, videoVersions.videoId))
     .where(eq(videoVersions.videoId, videoId))
 }
 

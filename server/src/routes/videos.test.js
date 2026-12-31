@@ -967,9 +967,9 @@ describe('videos routes', () => {
     })
 
     it('stores each commented instant with the scene the server finds for it', async () => {
-      getVideo.mockResolvedValue(videoRow({ stage: 'production', storyboard: { scenes: SCENES } }))
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
       versions.listInstantVersions.mockResolvedValue([
-        { id: 41, version: 1, previewReady: true, durationMs: 30_000, isStoryboardCurrent: true },
+        { id: 41, version: 1, previewReady: true, durationMs: 30_000, storyboard: { scenes: SCENES } },
       ])
       versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 2 })
 
@@ -991,7 +991,7 @@ describe('videos routes', () => {
     it('takes a message with only instants', async () => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production', storyboard: { scenes: SCENES } }))
       versions.listInstantVersions.mockResolvedValue([
-        { id: 41, version: 1, previewReady: true, durationMs: 30_000, isStoryboardCurrent: false },
+        { id: 41, version: 1, previewReady: true, durationMs: 30_000, storyboard: null },
       ])
       versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 2 })
 
@@ -1000,6 +1000,7 @@ describe('videos routes', () => {
         .send({ instants: [{ version: 1, second: 3 }] })
 
       expect(res.status).toBe(202)
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
       expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
         content: '',
         attachments: [],
@@ -1010,7 +1011,7 @@ describe('videos routes', () => {
     it('returns 400 for an instant past the end of its version, before anything is stored', async () => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production', storyboard: { scenes: SCENES } }))
       versions.listInstantVersions.mockResolvedValue([
-        { id: 41, version: 1, previewReady: true, durationMs: 7000, isStoryboardCurrent: true },
+        { id: 41, version: 1, previewReady: true, durationMs: 7000, storyboard: null },
       ])
 
       const res = await request(app)

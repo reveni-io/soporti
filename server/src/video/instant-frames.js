@@ -28,6 +28,7 @@ export async function drawInstantFrames(job, instants, { signal }) {
 
   for (const instant of instants) {
     const versionId = versionIds.get(instant.version)
+
     frames.push({ ...instant, image: await drawFrame(job, { instant, versionId, pages, signal }) })
   }
 
