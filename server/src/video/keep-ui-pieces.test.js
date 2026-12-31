@@ -267,7 +267,7 @@ describe('collectUiPieces', () => {
   })
 
   it('keeps nothing when a string of the data never closes, since its strings cannot be told apart from its code', () => {
-    const files = project({ 'data.js': 'const re = /`/\nR.DATA = { agent: `Lucía Gómez` }' })
+    const files = project({ 'data.js': "R.DATA = { agent: `Lucía Gómez, team: 'Support' }" })
 
     expect(keptFiles(collect({ files }))).toEqual([])
     expect(keptFiles(collect())).toEqual(['ui/button.js', 'ui/tokens.css'])

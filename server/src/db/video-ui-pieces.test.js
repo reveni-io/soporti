@@ -126,7 +126,7 @@ describe('saveUiPieces', () => {
     ])
   })
 
-  it('saves the pieces in the same order whatever order they come in, so two saves never wait on each other', async () => {
+  it('saves the pieces sorted by repository, folder and file whatever order they come in', async () => {
     const pieces = [piece({ file: 'ui/table.js' }), piece({ repo: 'acme/admin' }), piece({ file: 'ui/button.js' })]
     queue = [[{ id: 1 }], [], [], [{ id: 2 }], [], [], [{ id: 3 }], [], []]
 

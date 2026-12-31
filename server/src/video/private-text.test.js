@@ -114,8 +114,18 @@ describe('buildPrivateText', () => {
     expect(text.isDataReadable).toBe(true)
   })
 
+  it('skips the regular expressions of the data, so a quote inside one opens no string, and still reads a division', () => {
+    const regexes = privateTextOf({ data: "const re = /'/; const a = 'Lucía'; const b = /[/']/" })
+    const division = privateTextOf({ data: "const x = a / b; const n = 'Fabrikam'; const y = c / d" })
+
+    expect(regexes.phrases.has('lucía')).toBe(true)
+    expect(regexes.isDataReadable).toBe(true)
+    expect(division.phrases.has('fabrikam')).toBe(true)
+    expect(division.isDataReadable).toBe(true)
+  })
+
   it('calls the data unreadable when a string of its code never closes, and readable when only a comment holds a stray quote', () => {
-    const strayInCode = privateTextOf({ data: 'const re = /`/; R.DATA = { name: `Lucía Gómez` }' })
+    const strayInCode = privateTextOf({ data: "R.DATA = { name: `Lucía Gómez, team: 'Support' }" })
     const strayInComment = privateTextOf({ data: "// the user's ` list\nR.DATA = { name: 'Fabrikam' }" })
 
     expect(strayInCode.isDataReadable).toBe(false)
@@ -177,7 +187,7 @@ describe('holdsPrivateText', () => {
 describe('reading text made to be slow', () => {
   it('reads long runs of dashes and underscores and long unclosed strings in well under a second', () => {
     const glued = `a${'-'.repeat(500_000)}b ${'_'.repeat(500_000)}`
-    const unclosed = `'${'"'.repeat(200_000)}\n"${"'".repeat(200_000)}\n\`${'x'.repeat(200_000)}`
+    const unclosed = `'${'"'.repeat(200_000)}\n"${"'".repeat(200_000)}\n${'(/['.repeat(100_000)}\n\`${'x'.repeat(200_000)}`
     const start = performance.now()
 
     const text = buildPrivateText({ video: video(), requests: [], data: unclosed })

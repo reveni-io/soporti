@@ -7,6 +7,13 @@ const UPPERCASE_START_RE = /^\p{Lu}/u
 const QUOTES = new Set(["'", '"', '`'])
 const MULTILINE_QUOTE = '`'
 const ESCAPE = '\\'
+const ESCAPE_LENGTH = 2
+const SLASH = '/'
+const CLASS_START = '['
+const CLASS_END = ']'
+const NOT_REGEX_SECOND = new Set([SLASH, '*'])
+const REGEX_PRECEDERS = new Set([...'(,=:[!&|?{};+-*%<>~^'])
+const INLINE_SPACES = new Set([' ', '\t'])
 const LINE_BREAK = '\n'
 const LINE_COMMENT = '//'
 const BLOCK_COMMENT_START = '/*'
@@ -96,7 +103,7 @@ function scanLiteral(code, start) {
     if (character === quote) return { end: index + 1, value: code.slice(start + 1, index) }
     if (character === LINE_BREAK && quote !== MULTILINE_QUOTE) return { end: index + 1, value: null }
 
-    index += character === ESCAPE ? 2 : 1
+    index += character === ESCAPE ? ESCAPE_LENGTH : 1
   }
 
   return { end: code.length, value: null }
@@ -116,11 +123,53 @@ function findCommentEnd(code, index) {
   return null
 }
 
+function followsRegexPreceder(code, index) {
+  let before = index - 1
+
+  while (before >= 0 && INLINE_SPACES.has(code[before])) before -= 1
+
+  return before < 0 || code[before] === LINE_BREAK || REGEX_PRECEDERS.has(code[before])
+}
+
+function opensRegex(code, index, blockedUntil) {
+  if (code[index] !== SLASH || index < blockedUntil.get(SLASH)) return false
+  if (NOT_REGEX_SECOND.has(code[index + 1])) return false
+
+  return followsRegexPreceder(code, index)
+}
+
+function scanRegex(code, start) {
+  let index = start + 1
+  let isInClass = false
+
+  while (index < code.length && code[index] !== LINE_BREAK) {
+    const character = code[index]
+
+    if (character === SLASH && !isInClass) return { end: index + 1, isClosed: true }
+    if (character === CLASS_START) isInClass = true
+    if (character === CLASS_END) isInClass = false
+
+    index += character === ESCAPE ? ESCAPE_LENGTH : 1
+  }
+
+  return { end: index, isClosed: false }
+}
+
+function skipRegex(code, index, blockedUntil) {
+  const { end, isClosed } = scanRegex(code, index)
+
+  if (isClosed) return end
+
+  blockedUntil.set(SLASH, end)
+  return index + 1
+}
+
 function readLiteralAt(code, index, state) {
   const commentEnd = state.skipsComments ? findCommentEnd(code, index) : null
   const quote = code[index]
 
   if (commentEnd !== null) return commentEnd
+  if (opensRegex(code, index, state.blockedUntil)) return skipRegex(code, index, state.blockedUntil)
   if (!QUOTES.has(quote) || index < state.blockedUntil.get(quote)) return index + 1
 
   const { end, value } = scanLiteral(code, index)
@@ -136,7 +185,7 @@ function readLiteralAt(code, index, state) {
 }
 
 function stringLiterals(code, { skipsComments }) {
-  const blockedUntil = new Map([...QUOTES].map(quote => [quote, 0]))
+  const blockedUntil = new Map([...QUOTES, SLASH].map(delimiter => [delimiter, 0]))
   const state = { literals: [], blockedUntil, skipsComments, isUnclosed: false }
   let index = 0
 
