@@ -145,6 +145,13 @@ describe('collectUiPieces', () => {
     ])
   })
 
+  it('keeps nothing from a video made from a pull request, whose branch may never be merged', () => {
+    const fromPullRequest = video()
+    fromPullRequest.brief.source = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+
+    expect(collect({ video: fromPullRequest })).toEqual({ total: 2, kept: [] })
+  })
+
   it('keeps nothing from a video that has no UI pieces', () => {
     expect(collect({ files: { 'project.json': '{}', 'scenes.js': 'R.video({})' } })).toEqual({ total: 0, kept: [] })
   })
