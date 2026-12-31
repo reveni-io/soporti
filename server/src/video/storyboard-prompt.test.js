@@ -21,6 +21,7 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
+const PULL_REQUEST_FILE = 'src/Repeat.tsx'
 const FENCE = '````'
 
 function video(overrides = {}) {

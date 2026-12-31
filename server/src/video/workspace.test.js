@@ -23,6 +23,9 @@ const READ_LIMIT = { maxBytes: 10 }
 const BRANCH_FILE = 'src/a.ts'
 const DEFAULT_BRANCH_FILE = 'src/b.ts'
 const FAILURE = 'aborted'
+const WORKTREE_FAILURE = 'Worktree failed'
+const BRANCH_CONTENT = 'branch'
+const DEFAULT_BRANCH_CONTENT = 'main'
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
   repos: [REPO, OTHER_REPO],
@@ -86,7 +89,7 @@ describe('withBriefWorkspace', () => {
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to check out the branch of a pull request:',
       `${REPO}#${PULL_REQUEST_NUMBER}`,
-      'Worktree failed'
+      WORKTREE_FAILURE
     )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
       `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${REPO} as it is on its default branch.`
