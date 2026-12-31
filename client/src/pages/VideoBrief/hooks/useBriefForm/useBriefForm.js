@@ -182,8 +182,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   }
 
   function toggleRepo(fullName) {
+    const card = sourceRef.current.pullRequest
+
     touch('repos')
-    setFields(previous => ({ ...previous, repos: toggle(previous.repos, fullName) }))
+    setFields(previous => tickSourceRepo({ ...previous, repos: toggle(previous.repos, fullName) }, card))
   }
 
   async function settleFields() {

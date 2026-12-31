@@ -329,7 +329,7 @@ describe('useBriefForm', () => {
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
   })
 
-  it('ticks the repo of the pull request again with the next answer for its link', async () => {
+  it('keeps the repo of the pull request ticked when it is toggled, and with the next answer for its link', async () => {
     global.fetch = serve({ suggestion: { fields: {}, candidates: [] }, source: PULL_REQUEST })
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
@@ -337,12 +337,16 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.toggleRepo('acme/shop'))
 
-    expect(result.current.fields.repos).toEqual([])
+    expect(result.current.fields.repos).toEqual(['acme/shop'])
 
     act(() => result.current.pasteIdea(`${LINK} on the account page`))
     await act(async () => result.current.setIdea(`${LINK} on the account page`))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body).idea])).toEqual([
+      ['/api/videos/brief-suggestion', LINK],
+      ['/api/videos/brief-suggestion', `${LINK} on the account page`],
+    ])
     expect(result.current.fields.repos).toEqual(['acme/shop'])
   })
 
@@ -413,6 +417,25 @@ describe('useBriefForm', () => {
     expect(result.current.errors.repos).toBe("Pick at most 5 repos, counting the pull request's.")
     expect(global.fetch.mock.calls.filter(([url]) => url === '/api/videos')).toHaveLength(0)
     expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('ticks the repo of the pull request as soon as the person makes room among five repos picked by hand', async () => {
+    global.fetch = serve({ source: PULL_REQUEST })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    for (const repo of HAND_PICKED_REPOS) act(() => result.current.toggleRepo(repo))
+    act(() => result.current.pasteIdea(LINK))
+    await act(async () => result.current.setIdea(LINK))
+    act(() => result.current.toggleRepo('acme/mobile'))
+
+    expect(result.current.fields.repos).toEqual(['acme/shop', 'acme/api', 'acme/ui', 'acme/docs', 'acme/admin'])
+
+    await act(() => result.current.submit([]))
+
+    expect(creationCalls()).toHaveLength(1)
+    expect(createdBrief().repos).toEqual(['acme/shop', 'acme/api', 'acme/ui', 'acme/docs', 'acme/admin'])
+    expect(onCreated).toHaveBeenCalledTimes(1)
   })
 
   it('does not create the video while the pull request of the idea cannot be opened', async () => {
