@@ -212,7 +212,7 @@ export async function parseBrief(
   if (repoList.error) return repoList
 
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = checkReposAvailable(repoList.value, availableRepos)
+  const repos = checkReposAvailable(repoList.value, { availableRepos, keptRepos })
 
   if (repos.error) return repos
 

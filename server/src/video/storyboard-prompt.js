@@ -276,7 +276,7 @@ function renderSource(brief, source) {
   return renderPullRequest(brief, source)
 }
 
-function renderStoryboard(storyboard) {
+function renderStoryboard(storyboard, context) {
   if (!storyboard) return '## Current storyboard\n\nNone yet.'
 
   return `## Current storyboard

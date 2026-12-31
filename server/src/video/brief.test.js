@@ -11,6 +11,7 @@ const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
 
 const STORY_ID = 1290
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
 
 function validBrief(overrides = {}) {
