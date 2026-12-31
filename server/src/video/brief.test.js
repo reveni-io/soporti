@@ -231,28 +231,27 @@ describe('loadAttachmentImages', () => {
   })
 
   it('loads an image attached more than once only once, where it first appears', async () => {
-    const other = '22222222-2222-4222-8222-222222222222'
     getAttachmentImages.mockResolvedValue(
       new Map([
         [IMAGE_ID, 'data:image/png;base64,AAAA'],
-        [other, 'data:image/png;base64,BBBB'],
+        [NEW_IMAGE_ID, 'data:image/png;base64,BBBB'],
       ])
     )
 
     const images = await loadAttachmentImages(
       [
         { name: 'logo.png', imageId: IMAGE_ID },
-        { name: 'shot.png', imageId: other },
+        { name: 'shot.png', imageId: NEW_IMAGE_ID },
         { name: 'logo-again.png', imageId: IMAGE_ID },
       ],
       7
     )
 
     expect(getAttachmentImages).toHaveBeenCalledTimes(1)
-    expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID, other], 7)
+    expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID, NEW_IMAGE_ID], 7)
     expect(images).toEqual([
       { id: IMAGE_ID, image: 'data:image/png;base64,AAAA' },
-      { id: other, image: 'data:image/png;base64,BBBB' },
+      { id: NEW_IMAGE_ID, image: 'data:image/png;base64,BBBB' },
     ])
   })
 })
