@@ -371,6 +371,7 @@ describe('video runner', () => {
   it('composes a version while an MP4 exports, one job of each type at a time', async () => {
     let finishExport
     let finishComposition
+
     renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
     composeVideo.mockImplementationOnce(() => new Promise(resolve => (finishComposition = resolve)))
     queueExports(exportJob({ id: 1 }), exportJob({ id: 2 }))
@@ -394,6 +395,7 @@ describe('video runner', () => {
 
   it('runs one job at a time, compositions before exports, when the slot is shared', async () => {
     config.video.sharedSlot = true
+
     let finishExport
 
     renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
