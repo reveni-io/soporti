@@ -13,6 +13,7 @@ const READ_ONLY_NOTES = {
 const NOTICE_TEXTS = {
   missingImages: 'Not in the repos or the attachments, so the video shows the name as text:',
   missingLibraries: 'Their code is not in the repos of the brief, so Soporti guessed how they look:',
+  longNarrations: 'Their voiceover takes longer to say than the scene lasts. Shorten it or give them more time:',
 }
 const ALERT_ICON_SIZE = 16
 
@@ -22,7 +23,7 @@ function describeLength(total, asked) {
   return `${total} s of the ${asked} you asked for`
 }
 
-export default function StoryboardPanel({ video, editor, canGenerate, onGenerate }) {
+export default function StoryboardPanel({ video, editor, voice, canGenerate, onGenerate }) {
   const { scenes, isEditable } = editor
   const [selectedId, setSelectedId] = useState(null)
   const selected = scenes.find(scene => scene.id === selectedId) ?? scenes[0]
@@ -61,6 +62,7 @@ export default function StoryboardPanel({ video, editor, canGenerate, onGenerate
           mainRepo={video.brief.repos[0]}
           isEditable={isEditable}
           isBusy={editor.isBusy}
+          voice={video.brief.voiceover === true ? voice : null}
           onEdit={editor.edit}
           onSelect={setSelectedId}
         />

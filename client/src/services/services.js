@@ -1561,6 +1561,13 @@ export function getVideoFrame(token, id, frameId) {
   return requestBlob(`/api/videos/${id}/frames/${frameId}`, { token, errorMessage: 'Failed to load the frames' })
 }
 
+export function getSceneVoice(token, id, sceneId) {
+  return requestBlob(`/api/videos/${id}/scenes/${sceneId}/voice`, {
+    token,
+    errorMessage: 'Failed to read the voiceover aloud',
+  })
+}
+
 export function shareVideoVersion(token, id, version) {
   return request(`/api/videos/${id}/versions/${version}/share`, {
     method: 'POST',

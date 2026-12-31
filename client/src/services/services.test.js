@@ -50,6 +50,7 @@ import {
   getVideoFrame,
   getVideoPreview,
   getVideoThumbnail,
+  getSceneVoice,
   isUnauthorized,
   listVideos,
   markBotRead,
@@ -1017,6 +1018,10 @@ describe('videos', () => {
 
     await expect(getVersionSubtitles('tok', VIDEO_ID, 3)).resolves.toBe(blob)
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/3/subtitles`)
+
+    await expect(getSceneVoice('tok', VIDEO_ID, 'a1b2c3d4')).resolves.toBe(blob)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/scenes/a1b2c3d4/voice`)
+    expect(global.fetch).toHaveBeenCalledTimes(5)
   })
 
   it('rejects a binary request with the server reason', async () => {

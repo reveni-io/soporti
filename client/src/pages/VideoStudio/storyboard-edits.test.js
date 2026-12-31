@@ -5,6 +5,7 @@ import {
   moveScene,
   removeScene,
   sceneStarts,
+  setSceneNarration,
   setSceneText,
   stepDuration,
   toEditableScenes,
@@ -40,6 +41,13 @@ describe('storyboard-edits', () => {
     const scenes = setSceneText([scene('a', 4), scene('b', 4)], 'b', 'New text ')
 
     expect(scenes.map(item => item.onScreenText)).toEqual(['Text a', 'New text '])
+  })
+
+  it('changes the voiceover of one scene only, as typed', () => {
+    const scenes = setSceneNarration([scene('a', 4), scene('b', 4)], 'a', 'Share it in one click ')
+
+    expect(scenes.map(item => item.narration)).toEqual(['Share it in one click ', undefined])
+    expect(scenes[1]).toEqual(scene('b', 4))
   })
 
   it('moves a scene earlier or later and leaves the edges alone', () => {
@@ -93,6 +101,18 @@ describe('storyboard-edits', () => {
     expect(toStoryboardEdit([scene('b', 2), scene('a', 4)])).toEqual([
       { id: 'b', onScreenText: 'Text b', durationSeconds: 2 },
       { id: 'a', onScreenText: 'Text a', durationSeconds: 4 },
+    ])
+  })
+
+  it('sends the voiceover of every scene of a video that has one, even when it is empty', () => {
+    const scenes = [
+      { ...scene('a', 4), narration: 'Share it in one click', narrationSeconds: 2 },
+      { ...scene('b', 2), narration: '' },
+    ]
+
+    expect(toStoryboardEdit(scenes)).toEqual([
+      { id: 'a', onScreenText: 'Text a', durationSeconds: 4, narration: 'Share it in one click' },
+      { id: 'b', onScreenText: 'Text b', durationSeconds: 2, narration: '' },
     ])
   })
 })

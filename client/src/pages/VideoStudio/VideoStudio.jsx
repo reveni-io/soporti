@@ -5,6 +5,7 @@ import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
 import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
 import { useStoryboardEditor } from './hooks/useStoryboardEditor/useStoryboardEditor.js'
 import { useStudioStep } from './hooks/useStudioStep/useStudioStep.js'
+import { useSceneVoice } from './hooks/useSceneVoice/useSceneVoice.js'
 import { ROUTES } from '../../router/constants.js'
 import StudioHeader from './StudioHeader/StudioHeader.jsx'
 import VideoConversation from './VideoConversation/VideoConversation.jsx'
@@ -24,6 +25,7 @@ export default function VideoStudio({ id }) {
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
   const selection = useVersionSelection(video?.versions)
   const editor = useStoryboardEditor({ token, video, onVideo: replaceVideo, onLogout: logout })
+  const voice = useSceneVoice({ token, videoId: id, editor, onLogout: logout })
   const { step, selectStep, resetStep } = useStudioStep(video)
   const busy = actions.busy || editor.isBusy
 
@@ -102,6 +104,7 @@ export default function VideoStudio({ id }) {
             busy={busy}
             actions={actions}
             editor={editor}
+            voice={voice}
             onGenerate={handleGenerate}
           />
         </section>

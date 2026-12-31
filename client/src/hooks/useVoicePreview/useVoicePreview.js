@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getVoicePreview, isUnauthorized } from '../../../../../services/services.js'
+import { isUnauthorized } from '../../services/services.js'
 
 function release(playback) {
   if (!playback) return
@@ -8,7 +8,7 @@ function release(playback) {
   URL.revokeObjectURL(playback.url)
 }
 
-export function useVoicePreview({ token, provider, onLogout }) {
+export function useVoicePreview({ load, onLogout }) {
   const [playingId, setPlayingId] = useState(null)
   const [loadingId, setLoadingId] = useState(null)
   const [error, setError] = useState(null)
@@ -30,14 +30,14 @@ export function useVoicePreview({ token, provider, onLogout }) {
     setLoadingId(null)
   }
 
-  function play(voiceId, blob) {
+  function play(id, blob) {
     const url = URL.createObjectURL(blob)
     const audio = new Audio(url)
 
     playback.current = { audio, url }
     audio.addEventListener('ended', stop)
     setLoadingId(null)
-    setPlayingId(voiceId)
+    setPlayingId(id)
     audio.play().catch(err => {
       if (playback.current?.audio !== audio) return
 
@@ -56,22 +56,22 @@ export function useVoicePreview({ token, provider, onLogout }) {
     setError(err.message)
   }
 
-  async function toggle(voiceId) {
-    const isCurrent = playingId === voiceId || loadingId === voiceId
+  async function toggle(id) {
+    const isCurrent = playingId === id || loadingId === id
 
     stop()
     setError(null)
 
     if (isCurrent) return
 
-    const request = { voiceId }
+    const request = { id }
 
     requested.current = request
-    setLoadingId(voiceId)
+    setLoadingId(id)
     try {
-      const blob = await getVoicePreview(token, { provider, voiceId })
+      const blob = await load(id)
 
-      if (requested.current === request) play(voiceId, blob)
+      if (requested.current === request) play(id, blob)
     } catch (err) {
       if (requested.current === request) fail(err)
     }

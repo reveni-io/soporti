@@ -213,6 +213,55 @@ describe('VideoStudio', () => {
     expect(callsTo('POST', `${VIDEO_URL}/generate`)).toHaveLength(0)
   })
 
+  it('saves a voiceover still being typed before it reads it aloud', async () => {
+    const user = userEvent.setup()
+    const scenes = storyboardVideoFixture.storyboard.scenes.map(scene => {
+      return { ...scene, narration: 'Write once, send often.', narrationSeconds: 1.5 }
+    })
+    const narrated = {
+      ...storyboardVideoFixture,
+      brief: { ...storyboardVideoFixture.brief, voiceover: true },
+      storyboard: { ...storyboardVideoFixture.storyboard, scenes },
+    }
+    const sceneId = scenes[0].id
+
+    URL.createObjectURL = vi.fn(() => 'blob:scene')
+    URL.revokeObjectURL = vi.fn()
+
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue()
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: narrated }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: narrated }),
+      [`GET ${VIDEO_URL}/scenes/${sceneId}/voice`]: respondBlob('wav'),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const script = await screen.findByRole('textbox', { name: 'Voiceover' })
+
+    await user.clear(script)
+    await user.type(script, 'Sounds like you.')
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
+
+    const requests = global.fetch.mock.calls.map(([url, options = {}]) => `${options.method ?? 'GET'} ${url}`)
+
+    expect(requests.filter(request => request !== `GET ${VIDEO_URL}`)).toEqual([
+      `PUT ${VIDEO_URL}/storyboard`,
+      `GET ${VIDEO_URL}/scenes/${sceneId}/voice`,
+    ])
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].narration).toBe(
+      'Sounds like you.'
+    )
+    expect(play).toHaveBeenCalledTimes(1)
+    play.mockRestore()
+  })
+
   it('saves an edit still being typed before it sends a message', async () => {
     const user = userEvent.setup()
     const revising = { ...storyboardVideoFixture, status: 'drafting', stage: 'drafting' }

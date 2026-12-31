@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SceneEditor from './SceneEditor.jsx'
-import { VIDEO_SCENE_TEXT_MAX_LENGTH } from '../../../../constants.js'
+import { VIDEO_NARRATION_MAX_LENGTH, VIDEO_SCENE_TEXT_MAX_LENGTH } from '../../../../constants.js'
 
 const SCENES = [
   { id: 'a', title: 'Hook', onScreenText: 'One click', durationSeconds: 4, sources: [] },
@@ -20,7 +20,14 @@ const SCENES = [
   { id: 'c', title: 'Done', onScreenText: 'Live', durationSeconds: 3, sources: [] },
 ]
 
-function Editable({ initialScenes, initialId, mainRepo, isEditable }) {
+const NARRATED = [
+  { ...SCENES[0], narration: 'Share a report in one click.', narrationSeconds: 2.3 },
+  { ...SCENES[1], narration: '', narrationSeconds: 0 },
+  { ...SCENES[2], narration: 'Your team sees it at once, wherever they are working today.', narrationSeconds: 4.2 },
+]
+const IDLE_VOICE = { playingId: null, loadingId: null, error: null, toggle: vi.fn() }
+
+function Editable({ initialScenes, initialId, mainRepo, isEditable, voice = null }) {
   const [scenes, setScenes] = useState(initialScenes)
   const [selectedId, setSelectedId] = useState(initialId)
   const scene = scenes.find(item => item.id === selectedId)
@@ -31,6 +38,7 @@ function Editable({ initialScenes, initialId, mainRepo, isEditable }) {
       scene={scene}
       mainRepo={mainRepo}
       isEditable={isEditable}
+      voice={voice}
       onEdit={change => setScenes(change)}
       onSelect={setSelectedId}
     />
@@ -179,6 +187,147 @@ describe('SceneEditor', () => {
     expect(screen.getByRole('button', { name: 'Delete the scene' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Move the scene earlier' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Move the scene later' })).toBeDisabled()
+  })
+
+  it('shows no voiceover for a video without one', () => {
+    render(<Editable initialScenes={SCENES} initialId="a" mainRepo="acme/shop" isEditable />)
+
+    expect(screen.queryByText('Voiceover')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Listen' })).toBeNull()
+  })
+
+  it('changes the voiceover as it is typed, up to its longest length', async () => {
+    const user = userEvent.setup()
+
+    render(<Editable initialScenes={NARRATED} initialId="a" mainRepo="acme/shop" isEditable voice={IDLE_VOICE} />)
+
+    const script = screen.getByRole('textbox', { name: 'Voiceover' })
+
+    await user.clear(script)
+    await user.type(script, 'Send it to the team ')
+
+    expect(script).toHaveValue('Send it to the team ')
+    expect(script).toHaveAttribute('maxLength', String(VIDEO_NARRATION_MAX_LENGTH))
+  })
+
+  it('says how long a voiceover takes to say against the length of its scene', () => {
+    render(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[0]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={IDLE_VOICE}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('It takes about 2.3 s to say, and the scene lasts 4 s.')).toBeInTheDocument()
+  })
+
+  it('warns when a voiceover takes longer to say than its scene lasts', () => {
+    render(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[2]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={IDLE_VOICE}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('It takes about 4.2 s to say. Shorten it or give the scene more time.')).toHaveClass(
+      'scene-editor__fit--long'
+    )
+  })
+
+  it('says when a scene has no voice and offers nothing to listen to', async () => {
+    const user = userEvent.setup()
+
+    render(<Editable initialScenes={NARRATED} initialId="a" mainRepo="acme/shop" isEditable voice={IDLE_VOICE} />)
+
+    await user.clear(screen.getByRole('textbox', { name: 'Voiceover' }))
+
+    expect(screen.getByText('No voice in this scene.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeDisabled()
+  })
+
+  it('reads the voiceover of the scene aloud and stops it', async () => {
+    const toggle = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[0]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={{ ...IDLE_VOICE, toggle }}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+    rerender(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[0]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={{ ...IDLE_VOICE, playingId: 'a', toggle }}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+
+    expect(toggle).toHaveBeenCalledTimes(2)
+    expect(toggle.mock.calls).toEqual([['a'], ['a']])
+  })
+
+  it('shows why the voiceover could not be read aloud', () => {
+    render(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[0]}
+        mainRepo="acme/shop"
+        isEditable
+        voice={{ ...IDLE_VOICE, error: 'The voice provider could not read the voiceover. Try again in a moment.' }}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByText('The voice provider could not read the voiceover. Try again in a moment.')
+    ).toBeInTheDocument()
+  })
+
+  it('shows the voiceover as text and still reads it aloud once the video is in production', async () => {
+    const toggle = vi.fn()
+    const user = userEvent.setup()
+
+    render(
+      <SceneEditor
+        scenes={NARRATED}
+        scene={NARRATED[0]}
+        mainRepo="acme/shop"
+        isEditable={false}
+        voice={{ ...IDLE_VOICE, toggle }}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+
+    expect(screen.getByText('Share a report in one click.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(toggle).toHaveBeenCalledTimes(1)
+    expect(toggle).toHaveBeenCalledWith('a')
   })
 
   it('shows the scene without controls when it cannot be edited', () => {

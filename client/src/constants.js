@@ -226,6 +226,7 @@ export const VIDEO_MAX_DURATION_SECONDS = 90
 export const VIDEO_STEPS = { BRIEF: 'brief', STORYBOARD: 'storyboard', VIDEO: 'video' }
 export const STORYBOARD_SAVE_STATUS = { IDLE: 'idle', SAVING: 'saving', SAVED: 'saved', FAILED: 'failed' }
 export const VIDEO_SCENE_TEXT_MAX_LENGTH = 500
+export const VIDEO_NARRATION_MAX_LENGTH = 1000
 
 export const ANALYTICS_STATUS = { GENERATING: 'generating', READY: 'ready', FAILED: 'failed' }
 export const ANALYTICS_PROMPT_MAX_LENGTH = 2000
