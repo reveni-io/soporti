@@ -217,12 +217,12 @@ function isComposing(version) {
   return Boolean(version) && VIDEO_ACTIVE_STATUSES.includes(version.status)
 }
 
-function isKeptFilesRequest(pendingRequest, request) {
-  return request === ATTACHMENTS_ONLY_REQUEST && Boolean(pendingRequest?.split(REQUEST_SEPARATOR).includes(request))
+function isKeptUnwrittenRequest(pendingRequest, request) {
+  return request === UNWRITTEN_REQUEST && Boolean(pendingRequest?.split(REQUEST_SEPARATOR).includes(request))
 }
 
 function joinRequests(pendingRequest, request) {
-  if (isKeptFilesRequest(pendingRequest, request)) return pendingRequest
+  if (isKeptUnwrittenRequest(pendingRequest, request)) return pendingRequest
 
   return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
 }
