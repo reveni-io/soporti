@@ -137,6 +137,7 @@ async function composePhases(job, { signal, reporter }) {
   const { summary, durationMs, voices } = await composeVideo(voiced, { signal, reporter })
 
   signal.throwIfAborted()
+
   await saveVoicePlacements(job.id, { script, voices })
 
   reporter.step('Drawing the thumbnail')

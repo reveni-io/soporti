@@ -6,6 +6,8 @@ const SENTENCE_END_RE = /(?<=[.!?…])\s+/u
 const WHITESPACE_RE = /\s+/u
 const SECONDS_PER_MINUTE = 60
 const MINUTES_PER_HOUR = 60
+const CLOCK_DIGITS = 2
+const MS_DIGITS = 3
 
 function wrapWords(words) {
   const lines = []
@@ -60,7 +62,10 @@ function formatTimestamp(seconds) {
   const totalSeconds = Math.floor(totalMs / MS_PER_SECOND)
   const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE)
 
-  return `${pad(Math.floor(minutes / MINUTES_PER_HOUR), 2)}:${pad(minutes % MINUTES_PER_HOUR, 2)}:${pad(totalSeconds % SECONDS_PER_MINUTE, 2)},${pad(ms, 3)}`
+  const hours = pad(Math.floor(minutes / MINUTES_PER_HOUR), CLOCK_DIGITS)
+  const clock = `${hours}:${pad(minutes % MINUTES_PER_HOUR, CLOCK_DIGITS)}:${pad(totalSeconds % SECONDS_PER_MINUTE, CLOCK_DIGITS)}`
+
+  return `${clock},${pad(ms, MS_DIGITS)}`
 }
 
 function isPlaced(line) {

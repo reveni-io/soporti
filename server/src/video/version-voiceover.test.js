@@ -348,6 +348,7 @@ describe('saveVoicePlacements', () => {
   it('keeps a line the video never placed as it was', async () => {
     await saveVoicePlacements(41, { script, voices: [{ sceneId: 'aaaa1111', from: 0.3, to: 1.3 }] })
 
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [{ ...script[0], from: 0.3, to: 1.3 }, script[1]])
   })
 
