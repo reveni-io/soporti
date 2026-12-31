@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const POLL_MS = 5_000
 const DEBOUNCE_MS = 120_000
+const MAX_RESTARTS = 3
 
 const table = { rows: [], nextId: 1 }
 
@@ -201,7 +202,7 @@ describe('ReviewQueue', () => {
     const onAbandoned = vi.fn(async () => {})
     await new ReviewQueue({ processor, logger: silentLogger }).enqueue(job)
 
-    for (let run = 1; run <= 3; run++) {
+    for (let run = 1; run <= MAX_RESTARTS; run++) {
       const task = new ReviewQueue({ processor, onAbandoned, logger: silentLogger })
       task.start()
       await tick()
@@ -244,7 +245,7 @@ describe('ReviewQueue', () => {
     await tick()
 
     expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledTimes(2)
-    expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledWith(3)
+    expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledWith(MAX_RESTARTS)
     expect(startedKeys(processor)).toEqual(['repo#1@sha'])
   })
 
