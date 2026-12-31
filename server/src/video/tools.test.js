@@ -19,7 +19,7 @@ vi.mock('../db/video-files.js', () => {
   }
 })
 vi.mock('./inspect.js', () => ({ inspectProject: vi.fn() }))
-vi.mock('./version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn() }))
+vi.mock('./version-voiceover.js', () => ({ changeVoiceoverLine: vi.fn(), loadVersionVoiceover: vi.fn() }))
 vi.mock('./contact-sheet.js', () => ({ captureContactSheet: vi.fn() }))
 
 const { buildRepoTools } = await import('../agent/tools.js')
@@ -28,9 +28,10 @@ const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { addReadSource } = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
 const { inspectProject } = await import('./inspect.js')
-const { loadVersionVoiceover } = await import('./version-voiceover.js')
+const { changeVoiceoverLine, loadVersionVoiceover } = await import('./version-voiceover.js')
 const { captureContactSheet } = await import('./contact-sheet.js')
 const { buildVideoTools, describeToolStep, runVideoCheck } = await import('./tools.js')
+const { VideoProjectError } = await import('./project-error.js')
 
 const KB = 1024
 const MB = 1024 * KB
@@ -107,6 +108,57 @@ beforeEach(() => {
   loadVersionVoiceover.mockResolvedValue([])
   files.saveVersionFrame.mockResolvedValue(9)
   inspectProject.mockResolvedValue(report())
+})
+
+describe('set_voiceover_line', () => {
+  const SCRIPT = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Some orders repeat.', durationMs: 2340 }]
+
+  it('is only there for a version whose voiceover has lines', () => {
+    expect(findTool('set_voiceover_line')).toBeUndefined()
+
+    ctx.job.voiceover = []
+    expect(findTool('set_voiceover_line')).toBeUndefined()
+
+    ctx.job.voiceover = SCRIPT
+    expect(findTool('set_voiceover_line')).toBeDefined()
+  })
+
+  it('records the new line of a scene, returns its length and asks for a new check', async () => {
+    const signal = new AbortController().signal
+    const changed = { sceneId: 'aaaa1111', seconds: 2.5, sceneSeconds: 4 }
+
+    ctx.job.voiceover = SCRIPT
+    ctx.signal = signal
+    changeVoiceoverLine.mockResolvedValue(changed)
+
+    const result = await invokeJson('set_voiceover_line', { sceneId: 'aaaa1111', text: '  Most orders come back. ' })
+
+    expect(result).toEqual(changed)
+    expect(changeVoiceoverLine).toHaveBeenCalledTimes(1)
+    expect(changeVoiceoverLine).toHaveBeenCalledWith(ctx.job, {
+      sceneId: 'aaaa1111',
+      text: 'Most orders come back.',
+      signal,
+    })
+    expect(ctx.state.lastCheck).toBeNull()
+    expect(ctx.state.revision).toBe(1)
+  })
+
+  it('hands the reason back to the model when the line cannot be changed', async () => {
+    ctx.job.voiceover = SCRIPT
+    changeVoiceoverLine.mockRejectedValue(new VideoProjectError('This video has no scene ffff9999.'))
+
+    const result = await invokeJson('set_voiceover_line', { sceneId: 'ffff9999', text: 'Hello.' })
+
+    expect(result).toEqual({ error: 'This video has no scene ffff9999.' })
+    expect(ctx.state.lastCheck).toEqual({ ok: true })
+  })
+
+  it('names the step it shows in the studio', () => {
+    expect(describeToolStep('set_voiceover_line', '{"sceneId":"aaaa1111","text":"Hi."}')).toBe(
+      'Recording a new voiceover line'
+    )
+  })
 })
 
 describe('buildVideoTools', () => {

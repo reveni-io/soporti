@@ -247,7 +247,8 @@ ${script.map(describeVoiceLine).join('\n')}
 - Place each one with \`R.voice(sceneId, t)\` in \`main.js\`, at the second its scene starts speaking, usually a few tenths after the scene starts, or right at its start when the voice fills the scene. It returns the second the voice ends: time the scene's moves around it.
 - Place every one exactly once. Two voices never speak at once, and each one ends before the video does: \`check_video\` fails otherwise.
 - The kit lowers the music and the effects while a voice speaks, so write the soundtrack as usual.
-- The voice tells, the screen shows: never put its sentences on screen word for word.`
+- The voice tells, the screen shows: never put its sentences on screen word for word.
+- Only when the change request asks to change what the voice says, call \`set_voiceover_line\` for each scene it names and place the new line with the length it returns. Never change a line the request does not ask about.`
 }
 
 function renderRequest(request) {

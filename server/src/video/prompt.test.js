@@ -213,6 +213,7 @@ describe('buildCompositionPrompt', () => {
     expect(text).toContain('- Scene `cccc3333`, 1.0 s: "Set it \\"once\\"."')
     expect(text).toContain('`R.voice(sceneId, t)`')
     expect(text).toContain('Place every one exactly once. Two voices never speak at once')
+    expect(text).toContain('Only when the change request asks to change what the voice says, call `set_voiceover_line`')
     expect(text.indexOf('## Voiceover')).toBeGreaterThan(text.indexOf('## Approved storyboard'))
   })
 
