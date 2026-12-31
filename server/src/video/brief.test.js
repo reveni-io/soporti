@@ -8,10 +8,16 @@ const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
 const shortcut = await import('../shortcut/client.js')
 const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const STORY_ID = 1290
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
+const REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
+const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER}`
+const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
 
 function validBrief(overrides = {}) {

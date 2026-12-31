@@ -123,8 +123,8 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, s
   return result.finalOutput
 }
 
-async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal, story }) {
-  if (!isConfigured || signal.aborted) return null
+async function deduce(idea, repos, { userId, signal, cancelSignal, story }) {
+  if (repos.length === 0 || signal.aborted) return null
 
   try {
     const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, story })
@@ -197,17 +197,16 @@ function withinTimeLimit(signal) {
   return AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
 }
 
-function sourceBesideDeduction(found, { idea, repos, isConfigured, userId, signal, limited }) {
+function sourceBesideDeduction(found, { idea, repos, userId, signal, limited }) {
   return Promise.all([
     resolveSource(found, repos, { signal: limited, cancelSignal: signal }),
-    deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal, story: null }),
+    deduce(idea, repos, { userId, signal: limited, cancelSignal: signal, story: null }),
   ])
 }
 
-async function storyThenDeduction(found, { idea, repos, isConfigured, userId, signal, limited }) {
+async function storyThenDeduction(found, { idea, repos, userId, signal, limited }) {
   const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
   const suggestion = await deduce(idea, repos, {
-    isConfigured,
     userId,
     signal: withinTimeLimit(signal),
     cancelSignal: signal,
@@ -218,16 +217,20 @@ async function storyThenDeduction(found, { idea, repos, isConfigured, userId, si
 }
 
 export async function suggestBrief(idea, { userId, signal }) {
-  const [found, isConfigured] = await Promise.all([findIdeaSource(idea), isVideoConfigured()])
+  const [found, isConfigured, githubToken] = await Promise.all([
+    findIdeaSource(idea),
+    isVideoConfigured(),
+    getGithubToken(),
+  ])
 
-  if (!isConfigured && !found) return NO_ANSWER
+  if (!isConfigured || !githubToken) return NO_ANSWER
 
   const limited = withinTimeLimit(signal)
   const repos = await listReposWithin(limited, { found })
 
   if (!repos) return unlistedAnswer(found)
 
-  const context = { idea, repos, isConfigured, userId, signal, limited }
+  const context = { idea, repos, userId, signal, limited }
   const [source, suggestion] = isStorySource(found)
     ? await storyThenDeduction(found, context)
     : await sourceBesideDeduction(found, context)

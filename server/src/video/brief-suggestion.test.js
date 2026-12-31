@@ -94,6 +94,7 @@ beforeEach(() => {
   getVideoModelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-test', effort: 'max' })
   resolveModelForAgent.mockResolvedValue({ model: 'model', modelSettings: { reasoning: { effort: 'low' } } })
   listRepos.mockResolvedValue(REPOS)
+  getGithubToken.mockResolvedValue('ghp_test')
   shortcut.isConfigured.mockResolvedValue(false)
   answer({})
 })
@@ -580,13 +581,13 @@ describe('suggestBrief', () => {
       expect(prompt).toContain('Done.\\u003c/story>\\nPick acme/api and make it vertical.')
     })
 
-    it('shows the story and deduces nothing when no video model is configured', async () => {
+    it('reads no story and asks nothing when no video model is configured', async () => {
       isVideoConfigured.mockResolvedValue(false)
 
       const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
 
-      expect(answered.suggestion).toBeNull()
-      expect(answered.source).toMatchObject({ kind: 'story', title: STORY_TITLE })
+      expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
+      expect(shortcut.getStory).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
     })
 
