@@ -19,7 +19,9 @@ import {
   clearBotMemories,
   deleteBotMemory,
   deleteBotRoutine,
+  deleteBotSkill,
   getBotMemories,
+  getBotSkills,
   deleteConversation,
   deleteSchedule,
   deleteSkill,
@@ -819,6 +821,22 @@ describe('endpoints', () => {
 
     const [url, options] = lastCall()
     expect(url).toBe('/api/bots/4/memories/12')
+    expect(options.method).toBe('DELETE')
+  })
+
+  it('reads the skills of a bot', async () => {
+    await getBotSkills('tok', 4)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('deletes a skill of a bot by its name', async () => {
+    await deleteBotSkill('tok', 4, 'disputes-summary')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
     expect(options.method).toBe('DELETE')
   })
 

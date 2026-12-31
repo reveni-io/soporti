@@ -101,6 +101,7 @@ export default function Router() {
             <Route path={ROUTES.BOTS} />
             <Route path={ROUTES.BOT} />
             <Route path={ROUTES.BOT_MEMORY} />
+            <Route path={ROUTES.BOT_SKILLS} />
             <Route path={ROUTES.BOT_ROUTINES} />
             <Route path={ROUTES.BOT_ROUTINE} />
             <Route path={ROUTES.SCHEDULES} />

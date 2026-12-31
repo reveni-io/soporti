@@ -80,6 +80,13 @@ describe('BentoSection', () => {
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Followed your urgent-tickets skill')
   })
 
+  it('says the skills a bot saved are listed on its skills page', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(/a skill of its own, listed on its skills page/i)
+  })
+
   it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
     render(<BentoSection />)
 

@@ -595,6 +595,18 @@ export function clearBotMemories(token, botId) {
   })
 }
 
+export function getBotSkills(token, botId) {
+  return request(`/api/bots/${botId}/skills`, { token, errorMessage: 'Failed to load the skills' })
+}
+
+export function deleteBotSkill(token, botId, name) {
+  return request(`/api/bots/${botId}/skills/${name}`, {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to delete the skill',
+  })
+}
+
 export function getAdminUsers(token) {
   return request('/api/admin/users', { token, errorMessage: 'Failed to load users' })
 }

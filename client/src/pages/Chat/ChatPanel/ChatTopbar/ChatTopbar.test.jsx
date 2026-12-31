@@ -146,6 +146,16 @@ describe('ChatTopbar', () => {
       expect(onOpenMemory).toHaveBeenCalledTimes(1)
     })
 
+    it('opens the skills', async () => {
+      const onOpenSkills = vi.fn()
+      const user = userEvent.setup()
+      render(<ChatTopbar {...BASE_PROPS} bot={BOT} onOpenSkills={onOpenSkills} />)
+
+      await user.click(screen.getByRole('button', { name: 'Skills' }))
+
+      expect(onOpenSkills).toHaveBeenCalledTimes(1)
+    })
+
     it('edits the bot', async () => {
       const onEditBot = vi.fn()
       const user = userEvent.setup()

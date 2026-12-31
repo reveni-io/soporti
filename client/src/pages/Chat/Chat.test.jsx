@@ -79,6 +79,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
     bot,
     onOpenRoutines,
     onOpenMemory,
+    onOpenSkills,
     onEditBot,
     onBackToBots,
     isShared,
@@ -103,6 +104,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
       <span data-testid="chat-bot">{bot?.name}</span>
       <button onClick={onOpenRoutines}>Open Routines</button>
       <button onClick={onOpenMemory}>Open Memory</button>
+      <button onClick={onOpenSkills}>Open Skills</button>
       <button onClick={onEditBot}>Edit Bot</button>
       <button onClick={onBackToBots}>Back To Bots</button>
       <span data-testid="msg-count">{messages.length}</span>
@@ -951,6 +953,7 @@ describe('Chat', () => {
         if (path === '/api/bots') return Promise.resolve(respond({ bots }))
         if (path.endsWith('/routines')) return Promise.resolve(respond({ routines: [] }))
         if (path.endsWith('/memories')) return Promise.resolve(respond({ memories: [] }))
+        if (path.endsWith('/skills')) return Promise.resolve(respond({ skills: [] }))
         return Promise.resolve(respond({ ok: true }))
       })
     }
@@ -1327,6 +1330,50 @@ describe('Chat', () => {
       )
 
       expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
+    })
+
+    it('opens the skills page of the bot without the chat under it, and goes back to its chat', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3']}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+      expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
+      await user.click(screen.getByText('Open Skills'))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+      expect(await screen.findByText(/^No skills yet\./)).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /ticket triager/i, current: 'page' })).toBeInTheDocument()
+      expect(useChat.mock.lastCall[3]).toBe(3)
+
+      await user.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3')
+      expect(screen.getByTestId('chat')).toBeInTheDocument()
+    })
+
+    it('says the bot is not found on the skills page of a bot that does not exist', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/99/skills']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Skills' })).not.toBeInTheDocument()
+      expect(global.fetch.mock.calls.some(([url]) => String(url).endsWith('/skills'))).toBe(false)
     })
 
     it('edits the bot from its chat', async () => {

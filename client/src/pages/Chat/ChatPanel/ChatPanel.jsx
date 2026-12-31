@@ -42,6 +42,7 @@ export default function ChatPanel({
   fetchError = null,
   onOpenRoutines,
   onOpenMemory,
+  onOpenSkills,
   onEditBot,
   onBackToBots,
   isShared = false,
@@ -115,6 +116,7 @@ export default function ChatPanel({
         onNewChat={onNewChat}
         onOpenRoutines={onOpenRoutines}
         onOpenMemory={onOpenMemory}
+        onOpenSkills={onOpenSkills}
         onEditBot={onEditBot}
         onBackToBots={onBackToBots}
       />

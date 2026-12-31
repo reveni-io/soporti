@@ -30,6 +30,7 @@ import BotsIntro from './BotsIntro/BotsIntro.jsx'
 import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
 import BotMemory from './BotMemory/BotMemory.jsx'
+import BotSkills from './BotSkills/BotSkills.jsx'
 import RoutinesView from './RoutinesView/RoutinesView.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import VoiceMode from './VoiceMode/VoiceMode.jsx'
@@ -312,14 +313,14 @@ export default function Chat({ initialQuestion = '' }) {
           onExpandSidebar={() => handleSidebarCollapsed(false)}
         />
       )}
-      {(view.isBotsView || view.isBotView || view.isMemoryView) && (
+      {(view.isBotsView || view.isBotPageView) && (
         <ScreenTransition>
           <BotsPanel
             bots={bots.bots}
             busyBotIds={busyBotIds}
             loading={bots.loading}
             error={bots.error}
-            isBotOpen={view.isBotView || view.isMemoryView}
+            isBotOpen={view.isBotPageView}
             onCreate={() => setBotForm(BOT_FORM_CREATE)}
             isSidebarCollapsed={isSidebarCollapsed}
             onOpenSidebar={() => setSidebarOpen(true)}
@@ -342,7 +343,12 @@ export default function Chat({ initialQuestion = '' }) {
           <BotMemory bot={bot} token={token} onLogout={logout} />
         </ScreenTransition>
       )}
-      {(view.isBotView || view.isMemoryView) && !bot && (
+      {view.isSkillsView && bot && (
+        <ScreenTransition>
+          <BotSkills bot={bot} token={token} onLogout={logout} />
+        </ScreenTransition>
+      )}
+      {view.isBotPageView && !bot && (
         <ScreenTransition>
           <BotNotFound loading={bots.loading} />
         </ScreenTransition>
@@ -372,6 +378,7 @@ export default function Chat({ initialQuestion = '' }) {
             isFetching={isFetching}
             fetchError={fetchError}
             onOpenMemory={() => view.showBotMemory(bot.id)}
+            onOpenSkills={() => view.showBotSkills(bot.id)}
             onOpenRoutines={() => view.showRoutines(bot.id)}
             onEditBot={() => setBotForm(BOT_FORM_EDIT)}
             onBackToBots={view.showBots}
