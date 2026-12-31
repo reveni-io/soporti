@@ -29,7 +29,7 @@ import { keepUiPieces } from './keep-ui-pieces.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
-import { loadVersionVoiceover, prepareVersionVoiceover } from './version-voiceover.js'
+import { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } from './version-voiceover.js'
 import { isNarrated } from './narration.js'
 import config from '../config.js'
 import {
@@ -134,9 +134,11 @@ async function composePhases(job, { signal, reporter }) {
   reporter.update({ phase: VIDEO_PHASE_COMPOSING, step: 'Reading the brief and the storyboard' })
 
   const voiced = { ...job, video: { ...job.video, storyboard }, voiceover: script }
-  const { summary, durationMs } = await composeVideo(voiced, { signal, reporter })
+  const { summary, durationMs, voices } = await composeVideo(voiced, { signal, reporter })
 
   signal.throwIfAborted()
+
+  await saveVoicePlacements(job.id, { script, voices })
 
   reporter.step('Drawing the thumbnail')
 

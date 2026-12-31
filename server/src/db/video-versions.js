@@ -52,6 +52,7 @@ const versionColumns = {
   previewReady: videoVersions.previewReady,
   hasVideo: sql`${videoVersions.mp4} is not null`.mapWith(Boolean),
   hasThumbnail: sql`${videoVersions.thumbnail} is not null`.mapWith(Boolean),
+  hasPlacedVoiceover: sql`${videoVersions.voiceover} @? '$[*].from'`.mapWith(Boolean),
   durationMs: videoVersions.durationMs,
   sizeBytes: videoVersions.sizeBytes,
   exportStatus: videoVersions.exportStatus,
@@ -311,6 +312,17 @@ export async function findVersionVoiceover(videoId, version) {
     .limit(1)
 
   return row?.voiceover ?? null
+}
+
+export async function getOwnedVersionVoiceover({ videoId, userId, version }) {
+  const [row] = await getDb()
+    .select({ title: videos.title, voiceover: videoVersions.voiceover })
+    .from(videoVersions)
+    .innerJoin(videos, eq(videos.id, videoVersions.videoId))
+    .where(and(ownedVideo(videoId, userId), eq(videoVersions.version, version), eq(videoVersions.previewReady, true)))
+    .limit(1)
+
+  return row ?? null
 }
 
 export async function getVersionVoiceover(versionId) {

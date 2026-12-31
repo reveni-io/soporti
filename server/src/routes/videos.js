@@ -12,6 +12,7 @@ import {
   createChangeRequest,
   createVariant,
   getOwnedVersion,
+  getOwnedVersionVoiceover,
   getQueuePosition,
   getVersionMedia,
   listActiveVersionIds,
@@ -38,6 +39,7 @@ import {
   readSceneVoice,
 } from '../video/voiceover.js'
 import { loadVersionVoiceover } from '../video/version-voiceover.js'
+import { buildSubtitles, hasSubtitles } from '../video/subtitles.js'
 import { isSpeechReady } from '../voice/client.js'
 import { pcmToWav } from '../voice/wav.js'
 import { SpeechProviderError } from '../voice/speech-error.js'
@@ -69,6 +71,10 @@ const DEFAULT_FILENAME = 'video'
 
 const NOT_FOUND_ERROR = 'Video not found.'
 const VOICE_PROVIDER_FAILED_ERROR = 'The voice provider could not read the voiceover. Try again in a moment.'
+const NO_SUBTITLES_ERROR = 'This version has no voiceover to subtitle.'
+const MP4_EXTENSION = 'mp4'
+const SUBTITLES_EXTENSION = 'srt'
+const SUBTITLES_MIME_TYPE = 'application/x-subrip'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
@@ -188,9 +194,10 @@ async function queueExport(req, res, body = {}) {
   res.status(202).json({ ...body, video })
 }
 
-function downloadName(title, version) {
+function downloadName(title, version, extension = MP4_EXTENSION) {
   const base = title.replace(UNSAFE_FILENAME_RE, ' ').replace(WHITESPACE_RE, ' ').trim() || DEFAULT_FILENAME
-  return `${base} v${version}.mp4`
+
+  return `${base} v${version}.${extension}`
 }
 
 async function sendPreview(req, res) {
@@ -439,6 +446,20 @@ router.get('/:id/versions/:version/video', async (req, res) => {
   } catch (err) {
     console.error('Failed to send a video file:', err)
     res.status(500).json({ error: 'Failed to download the video.' })
+  }
+})
+
+router.get('/:id/versions/:version/subtitles', async (req, res) => {
+  try {
+    const owned = await getOwnedVersionVoiceover(versionTarget(req))
+
+    if (!owned || !hasSubtitles(owned.voiceover)) return res.status(404).json({ error: NO_SUBTITLES_ERROR })
+
+    res.attachment(downloadName(owned.title, req.params.version, SUBTITLES_EXTENSION))
+    res.type(SUBTITLES_MIME_TYPE).send(buildSubtitles(owned.voiceover))
+  } catch (err) {
+    console.error('Failed to send the subtitles of a version:', err)
+    res.status(500).json({ error: 'Failed to send the subtitles.' })
   }
 })
 

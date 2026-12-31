@@ -697,6 +697,24 @@ describe('reads', () => {
     expect(await db.getOwnedVersion({ videoId: VIDEO_ID, userId: 7, version: 9 })).toBeNull()
   })
 
+  it('reads the title and the voiceover script of an owned version whose preview is ready, or null', async () => {
+    const voiceover = [{ sceneId: 'aaaa1111', text: 'Hi.', from: 0.4, to: 1 }]
+
+    queue = [[{ title: 'Refunds', voiceover }], []]
+
+    expect(await db.getOwnedVersionVoiceover({ videoId: VIDEO_ID, userId: 7, version: 1 })).toEqual({
+      title: 'Refunds',
+      voiceover,
+    })
+    expect(await db.getOwnedVersionVoiceover({ videoId: VIDEO_ID, userId: 8, version: 1 })).toBeNull()
+    expect(calls).toHaveLength(2)
+    expect(dialect.sqlToQuery(calls[0].steps.where)).toEqual({
+      sql: '(("videos"."id" = $1 and "videos"."user_id" = $2) and "video_versions"."version" = $3 and "video_versions"."preview_ready" = $4)',
+      params: [VIDEO_ID, 7, 1, true],
+      typings: expect.anything(),
+    })
+  })
+
   it('reads the MP4 or the thumbnail with the title, or null when it is gone', async () => {
     const data = Buffer.from('mp4')
     queue = [[{ title: 'Refunds', data }], [{ title: 'Refunds', data: null }], []]

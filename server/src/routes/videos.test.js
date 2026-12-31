@@ -20,6 +20,7 @@ vi.mock('../db/video-versions.js', () => {
     createChangeRequest: vi.fn(),
     createVariant: vi.fn(),
     getOwnedVersion: vi.fn(),
+    getOwnedVersionVoiceover: vi.fn(),
     getQueuePosition: vi.fn(),
     getVersionMedia: vi.fn(),
     listActiveVersionIds: vi.fn(),
@@ -1192,6 +1193,56 @@ describe('videos routes', () => {
       const res = await request(app).get(`/${VIDEO_ID}/versions/1/video`)
 
       expect(res.headers['content-disposition']).toBe('attachment; filename="video v1.mp4"')
+    })
+  })
+
+  describe('GET /:id/versions/:version/subtitles', () => {
+    const script = [
+      { sceneId: 'aaaa1111', key: 'k1', text: 'Returns, sorted.', durationMs: 1500, from: 0.4, to: 1.9 },
+      { sceneId: 'cccc3333', key: 'k2', text: 'Set it up once.', durationMs: 1250, from: 8, to: 9.25 },
+    ]
+
+    it('downloads the subtitles of the voiceover as a SubRip file named after the title', async () => {
+      versions.getOwnedVersionVoiceover.mockResolvedValue({ title: 'Reports: one click', voiceover: script })
+
+      const res = await request(app).get(`/${VIDEO_ID}/versions/2/subtitles`)
+
+      expect(res.status).toBe(200)
+      expect(versions.getOwnedVersionVoiceover).toHaveBeenCalledTimes(1)
+      expect(versions.getOwnedVersionVoiceover).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(res.headers['content-type']).toBe('application/x-subrip; charset=utf-8')
+      expect(res.headers['content-disposition']).toBe('attachment; filename="Reports one click v2.srt"')
+      expect(res.text).toBe(
+        '1\n00:00:00,400 --> 00:00:01,900\nReturns, sorted.\n\n2\n00:00:08,000 --> 00:00:09,250\nSet it up once.\n'
+      )
+    })
+
+    it('returns 404 for a version that is not ready or not owned, or has no voiceover placed', async () => {
+      versions.getOwnedVersionVoiceover
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ title: 'Reports', voiceover: null })
+        .mockResolvedValueOnce({ title: 'Reports', voiceover: [{ sceneId: 'aaaa1111', text: 'Hi.' }] })
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await request(app).get(`/${VIDEO_ID}/versions/2/subtitles`)
+
+        expect(res.status).toBe(404)
+        expect(res.body).toEqual({ error: 'This version has no voiceover to subtitle.' })
+      }
+      expect(versions.getOwnedVersionVoiceover).toHaveBeenCalledTimes(3)
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      const error = new Error('boom')
+
+      versions.getOwnedVersionVoiceover.mockRejectedValue(error)
+
+      const res = await request(app).get(`/${VIDEO_ID}/versions/2/subtitles`)
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to send the subtitles.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to send the subtitles of a version:', error)
     })
   })
 
