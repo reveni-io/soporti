@@ -9,7 +9,7 @@ function matchesRepo(repo, query) {
   return [repo.fullName, repo.description, repo.language].some(value => value?.toLowerCase().includes(query))
 }
 
-function keepFormOnEnter(event) {
+function handleEnterKey(event) {
   if (event.key === ENTER_KEY) event.preventDefault()
 }
 
@@ -39,7 +39,7 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
             placeholder="Name, language or description"
             value={search}
             onChange={event => setSearch(event.target.value)}
-            onKeyDown={keepFormOnEnter}
+            onKeyDown={handleEnterKey}
           />
         </label>
         <label className="repo-picker__field">
@@ -51,7 +51,7 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
             placeholder={PATH_PLACEHOLDER}
             value={path}
             onChange={event => onPathChange(event.target.value)}
-            onKeyDown={keepFormOnEnter}
+            onKeyDown={handleEnterKey}
           />
         </label>
       </div>
