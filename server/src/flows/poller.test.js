@@ -61,6 +61,7 @@ describe('runFlowPollOnce', () => {
     startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: Promise.resolve() })
     listAnsweredFlowRuns.mockResolvedValue([])
     continueFlowRun.mockResolvedValue()
+    resumeInterruptedFlowRuns.mockResolvedValue([])
   })
 
   it('answers the questions past their time, then goes on with every answered run nobody went on with', async () => {
@@ -610,12 +611,12 @@ describe('startFlowPoller', () => {
 
     await startFlowPoller()
     await startFlowPoller()
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
 
     const [[canResume]] = resumeInterruptedFlowRuns.mock.calls
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
     expect(canResume({ id: 11, flowId: 3, graph: FLOW.graph })).toBe(true)
-    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
   })
 
   it('holds an interrupted run that needs a model while there is none, and goes on with it once there is one', async () => {
@@ -689,6 +690,27 @@ describe('startFlowPoller', () => {
 
     expect(resumedIds).toEqual([[11, 12, 13], [14]])
     expect(hasRoomForRun(3)).toBe(false)
+  })
+
+  it('lists the interrupted runs again at the next check when listing them failed at start, and only until it works', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const interrupted = { id: 11, flowId: 3, graph: FLOW.graph }
+
+    resumeInterruptedFlowRuns
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockImplementation(async canResume =>
+        [interrupted].filter(canResume).map(run => ({ run, finished: Promise.resolve() }))
+      )
+
+    await startFlowPoller()
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'Connection lost')
+    consoleError.mockRestore()
   })
 
   it('logs a resumed run that fails, without stopping the poller', async () => {

@@ -16,6 +16,9 @@ const { findUserByEmail } = await import('../db/users.js')
 const { continueAnsweredRun } = await import('./poller.js')
 const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.js')
 
+const ANSWER_LINK_END_RE = /\|Answer in Soporti>$/
+const NOT_ALL_SHOWN_END_RE = /\|Not all of it shows in Slack: read it whole and answer in Soporti>$/
+
 const FLOW = { id: 3, name: 'Legal reply' }
 const APPROVAL = {
   id: 21,
@@ -74,14 +77,14 @@ describe('buildAskMessage', () => {
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
     expect(blocks[0].text.text).toContain('x…\n<')
-    expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(ANSWER_LINK_END_RE)
   })
 
   it('keeps a long text of many short lines within what Slack takes, quote marks included', () => {
     const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'ok\n'.repeat(1333) })
 
     expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
-    expect(blocks[0].text.text).toMatch(/\|Answer in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(ANSWER_LINK_END_RE)
   })
 
   it('offers no buttons for an approval too long to show whole, only the link to read it in Soporti', () => {
@@ -89,7 +92,7 @@ describe('buildAskMessage', () => {
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text).toContain('x…\n<')
-    expect(blocks[0].text.text).toMatch(/\|Not all of it shows in Slack: read it whole and answer in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
   })
 
   it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
@@ -103,7 +106,7 @@ describe('buildAskMessage', () => {
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text).not.toContain('sk-aaaa')
-    expect(blocks[0].text.text).toMatch(/\|Not all of it shows in Slack: read it whole and answer in Soporti>$/)
+    expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
     expect(answerFlowAsk).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({

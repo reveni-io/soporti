@@ -25,6 +25,7 @@ const heldResumes = new Map()
 const failedChecks = new Map()
 const runningByFlow = new Map()
 let intervalHandle = null
+let hasResumedInterrupted = false
 
 function failureKey(flow, item) {
   return `${flow.id}:${item.key}`
@@ -268,6 +269,7 @@ async function listFlowsToCheck(isModelReady) {
 export async function runFlowPollOnce() {
   const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
 
+  await resumeInterruptedRuns(isModelReady)
   await resumeHeldRuns(isModelReady)
   await continueAnsweredRuns(isModelReady)
 
@@ -310,12 +312,15 @@ async function resumeRuns(canResume) {
   resumed.forEach(trackResumedRun)
 }
 
-async function resumeInterruptedRuns() {
-  try {
-    const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
+async function resumeInterruptedRuns(isModelReady) {
+  if (hasResumedInterrupted) return
 
+  hasResumedInterrupted = true
+
+  try {
     await resumeRuns(run => canResumeNow(run, isModelReady))
   } catch (err) {
+    hasResumedInterrupted = false
     console.error('[flows] Failed to go on with interrupted runs:', err.message)
   }
 }
@@ -344,7 +349,6 @@ export async function startFlowPoller() {
 
   intervalHandle = setInterval(tick, POLL_INTERVAL_MS)
   intervalHandle.unref?.()
-  await resumeInterruptedRuns()
   tick()
 }
 
@@ -355,6 +359,7 @@ export function _resetFlowPollerForTests() {
   heldResumes.clear()
   failedChecks.clear()
   runningByFlow.clear()
+  hasResumedInterrupted = false
 }
 
 export function stopFlowPoller() {

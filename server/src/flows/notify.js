@@ -12,6 +12,9 @@ const RUNS_VIEW = 'runs'
 const TURNED_OFF = 'is off'
 const MAY_HAVE_MISSED = 'may have missed messages'
 const CANNOT_CHECK = 'cannot check what starts it'
+const TURNED_OFF_TAG = 'flow-off'
+const MAY_HAVE_MISSED_TAG = 'flow-missed'
+const CANNOT_CHECK_TAG = 'flow-check'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -68,13 +71,13 @@ function tellAboutFlow(flow, { status, reason, tag }) {
 }
 
 export async function notifyFlowTurnedOff(flow, reason) {
-  await tellAboutFlow(flow, { status: TURNED_OFF, reason, tag: 'flow-off' })
+  await tellAboutFlow(flow, { status: TURNED_OFF, reason, tag: TURNED_OFF_TAG })
 }
 
 export async function notifyFlowCannotCheck(flow, reason) {
-  await tellAboutFlow(flow, { status: CANNOT_CHECK, reason, tag: 'flow-check' })
+  await tellAboutFlow(flow, { status: CANNOT_CHECK, reason, tag: CANNOT_CHECK_TAG })
 }
 
 export async function notifyFlowMissed(flow, reason) {
-  await tellAboutFlow(flow, { status: MAY_HAVE_MISSED, reason, tag: 'flow-missed' })
+  await tellAboutFlow(flow, { status: MAY_HAVE_MISSED, reason, tag: MAY_HAVE_MISSED_TAG })
 }

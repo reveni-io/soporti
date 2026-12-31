@@ -9,7 +9,9 @@ const VIEW_TOO_BIG =
   'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'
 
 function findCustomerMessage(comments) {
-  return comments.findLast(isCustomerComment) ?? comments.find(comment => comment.public) ?? null
+  const [description] = comments
+
+  return comments.findLast(isCustomerComment) ?? (description?.public ? description : null)
 }
 
 async function listComments(userId, ticket) {

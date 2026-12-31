@@ -39,7 +39,6 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
-  WEEKDAY_LABELS,
 } from '../../constants.js'
 
 const TIME_NONE = 'none'
@@ -89,11 +88,6 @@ const SHORTCUT_OPTIONS = [
   { value: SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
-const LAST_WEEKDAY = WEEKDAY_LABELS.length - 1
-const DAY_OUT_OF_RANGE = {
-  [SCHEDULE_WEEKLY]: day => day > LAST_WEEKDAY,
-  [SCHEDULE_MONTHLY]: day => day < FLOW_FIRST_DAY,
-}
 const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FLOW_CUSTOMER_FIELD, BODY_DATA]
@@ -284,10 +278,9 @@ const INITIAL_VALUES = {
 }
 
 function pickRepeats(values, repeats) {
-  const changesWhatDayMeans = DAY_REPEATS.has(values.repeats) && DAY_REPEATS.has(repeats) && values.repeats !== repeats
-  const isOutOfRange = DAY_OUT_OF_RANGE[repeats]?.(values.day) ?? false
+  const readsDayAnew = DAY_REPEATS.has(repeats) && values.repeats !== repeats
 
-  return changesWhatDayMeans || isOutOfRange ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
+  return readsDayAnew ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
 }
 
 function pauseFields(textLabel, lateHelp) {

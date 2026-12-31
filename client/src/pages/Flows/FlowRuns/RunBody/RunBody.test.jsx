@@ -23,6 +23,9 @@ vi.mock('@xyflow/react', () => {
 
 const CHARGED_TWICE_RE = /Charged twice/
 const URGENT_STEP_RE = /Is it urgent\?/
+const BROKEN_ORDER_RE = /My order arrived broken/
+const NEW_TICKETS_STEP_RE = /New tickets/
+const TRIAGE_STEP_RE = /Triage/
 
 describe('RunBody', () => {
   it('lists the runs with the one shown pressed, and opens another when it is picked', async () => {
@@ -58,13 +61,10 @@ describe('RunBody', () => {
     expect(within(list).getByRole('button', { name: CHARGED_TWICE_RE })).toHaveTextContent(
       'Failed: Slack said not_in_channel.'
     )
-    expect(within(list).getByRole('button', { name: /My order arrived broken/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(within(list).getByRole('button', { name: BROKEN_ORDER_RE })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
 
-    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+    await userEvent.click(within(list).getByRole('button', { name: BROKEN_ORDER_RE }))
 
     expect(onPickRun).toHaveBeenCalledTimes(1)
     expect(onPickRun).toHaveBeenCalledWith(8)
@@ -105,7 +105,7 @@ describe('RunBody', () => {
 
     const steps = screen.getByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /New tickets/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(steps).getByRole('button', { name: NEW_TICKETS_STEP_RE })).toHaveAttribute('aria-pressed', 'true')
     expect(within(steps).getByRole('button', { name: URGENT_STEP_RE })).toHaveTextContent('Went to YesWaited 34 s')
     expect(within(steps).getByRole('button', { name: URGENT_STEP_RE })).toHaveAttribute('aria-pressed', 'false')
 
@@ -142,7 +142,7 @@ describe('RunBody', () => {
 
     const steps = screen.getByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /Triage/ })).toHaveTextContent(
+    expect(within(steps).getByRole('button', { name: TRIAGE_STEP_RE })).toHaveTextContent(
       'Took 12 sRan out of turns, so it answered with what it had'
     )
   })

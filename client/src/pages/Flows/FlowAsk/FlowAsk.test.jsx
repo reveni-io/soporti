@@ -19,6 +19,7 @@ function respond(body, status = 200) {
 function mockApi(ask, answerResponse) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     if (options.method === 'POST') return Promise.resolve(answerResponse(JSON.parse(options.body)))
+
     return Promise.resolve(respond({ ask }))
   })
 }

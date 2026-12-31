@@ -9,6 +9,7 @@ import {
   FLOW_MAX_LINES,
   FLOW_MAX_LOOP_TIMES,
   FLOW_NAME_RE,
+  FLOW_REFERENCE_SEPARATOR,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_SPENT_PORT,
   FLOW_START_KIND,
@@ -258,7 +259,7 @@ function reachFrom(graph, fromId, canLeave) {
 }
 
 function referenceKey({ ref, field }) {
-  return `${ref}.${field}`
+  return `${ref}${FLOW_REFERENCE_SEPARATOR}${field}`
 }
 
 function echoOf(approval) {
@@ -284,7 +285,7 @@ function listUsedReferences(graph, text) {
 }
 
 function writtenBy(used, writer) {
-  return [...used].filter(reference => reference.startsWith(`${writer.ref}.`))
+  return [...used].filter(reference => reference.startsWith(`${writer.ref}${FLOW_REFERENCE_SEPARATOR}`))
 }
 
 function showsAll(graph, written) {

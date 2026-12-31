@@ -18,6 +18,7 @@ import { formatWhen, startTypeOf } from './block-catalog.js'
 import { portKey } from './flow-graph.js'
 
 const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/
+
 const LOOKS_FOR = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: 'On, looks for new tickets every 5 minutes',
   [FLOW_GMAIL_EMAILS_BLOCK]: 'On, looks for new emails every 5 minutes',

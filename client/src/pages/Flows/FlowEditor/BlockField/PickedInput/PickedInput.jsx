@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { FLOW_BOT_FIELD, FLOW_GUARD_FIELD, FLOW_TEAM_FIELD, FLOW_VIEW_FIELD } from '../../../../../constants.js'
+import './PickedInput.css'
 
 const PICKS = {
   [FLOW_VIEW_FIELD]: {
@@ -30,7 +31,7 @@ export default function PickedInput({ field, value, picks, onChange }) {
   }, [load, field.kind])
 
   if (error) return <p className="alert alert--error">{error}</p>
-  if (!config) return <p className="block-field__help">Loading your {pick.noun}s…</p>
+  if (!config) return <p className="picked-input__loading">Loading your {pick.noun}s…</p>
 
   const options = pick.list(config)
   const isGone = Boolean(value?.id) && !options.some(option => option.id === value.id)

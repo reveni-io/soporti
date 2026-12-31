@@ -50,6 +50,8 @@ const ZENDESK_WRITES_OFF =
 const WHO_ANSWERS_UNKNOWN = 'Nobody can answer this: the email in “Who answers” is not one Soporti knows.'
 const EMPTY_LABEL = 'The label came out empty, so the email was left as it was.'
 const SHORTCUT_WRITES_OFF = 'Writing in Shortcut is off. An admin can turn it on in /admin.'
+const NO_SHORTCUT_MEMBER =
+  'No active Shortcut member has the email you sign in to Soporti with, so this block cannot write in your name. Ask a Shortcut admin to add that email, then go on from this block.'
 
 const COMPARISONS = {
   [FLOW_OPERATOR_IS]: (actual, expected) => actual === expected,
@@ -254,9 +256,12 @@ async function writeInShortcut(block, run) {
   if (!(await areShortcutWritesEnabled())) throw new Error(SHORTCUT_WRITES_OFF)
 
   const { member } = await getMyMember(run.userId)
+
+  if (!member) throw new Error(NO_SHORTCUT_MEMBER)
+
   const write = block.values.how === FLOW_SHORTCUT_COMMENT ? commentOnStory : fileStory
 
-  return write(block, run, member?.id ?? null)
+  return write(block, run, member.id)
 }
 
 function unlessTesting(send, fill) {

@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp6);
-  max-width: 42rem;
+  max-width: var(--flow-ask-content-width);
   min-height: 100dvh;
   margin: 0 auto;
   padding: var(--sp10) var(--sp-gutter);
@@ -40,7 +40,7 @@
 
 .flow-ask__context {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--flow-ask-panel-min-width), 100%), 1fr));
   gap: var(--sp4);
 }
 
@@ -67,7 +67,7 @@
 }
 
 .flow-ask__quote {
-  max-height: 12rem;
+  max-height: var(--flow-ask-quote-max-height);
   overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

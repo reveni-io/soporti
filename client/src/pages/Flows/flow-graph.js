@@ -12,15 +12,7 @@ import { dataBefore, initialValues } from './block-fields.js'
 const BLOCK_SPACING = 280
 const FIRST_X = 48
 const FIRST_Y = 200
-const DEFAULT_TRIES = 2
-const BLOCK_ID_BASE = 'b'
-const OUTPUT_HANDLE = 'source'
-const PORT_LABELS = {
-  [FLOW_YES_PORT]: 'Yes',
-  [FLOW_NO_PORT]: 'No',
-  [FLOW_PASS_PORT]: 'Passes',
-  [FLOW_WARN_PORT]: 'Warns',
-}
+const ROW_HEIGHT = 120
 const PORT_ROWS = {
   [FLOW_YES_PORT]: -1,
   [FLOW_NO_PORT]: 1,
@@ -28,10 +20,21 @@ const PORT_ROWS = {
   [FLOW_WARN_PORT]: 1,
   [FLOW_SPENT_PORT]: 2,
 }
-const ROW_HEIGHT = 120
+
+const DEFAULT_TRIES = 2
+const BLOCK_ID_BASE = 'b'
+const OUTPUT_HANDLE = 'source'
+
+const PORT_LABELS = {
+  [FLOW_YES_PORT]: 'Yes',
+  [FLOW_NO_PORT]: 'No',
+  [FLOW_PASS_PORT]: 'Passes',
+  [FLOW_WARN_PORT]: 'Warns',
+}
+const ONE_TIME = '1 time'
+
 const LINE_CLASS = 'flow-line'
 const BACK_LINE_CLASS = 'flow-line flow-line--back'
-const ONE_TIME = '1 time'
 
 function lineKey(line) {
   return `${line.from} ${line.port} ${line.to}`

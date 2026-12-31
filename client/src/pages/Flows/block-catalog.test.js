@@ -35,7 +35,17 @@ describe('describeStart', () => {
 describe('flowPath', () => {
   it('builds the link to a flow', () => {
     expect(flowPath(3)).toBe('/flows/3')
+  })
+})
+
+describe('flowAskPath', () => {
+  it('builds the link to an ask', () => {
     expect(flowAskPath(5)).toBe('/flows/asks/5')
+  })
+})
+
+describe('flowRunPath', () => {
+  it('builds the link to a run of a flow', () => {
     expect(flowRunPath(3, 11)).toBe('/flows/3/runs?run=11')
   })
 })

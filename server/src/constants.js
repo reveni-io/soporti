@@ -90,7 +90,8 @@ export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
 
 export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
-export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
+export const FLOW_REFERENCE_SEPARATOR = '.'
+export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\${FLOW_REFERENCE_SEPARATOR}(${FLOW_NAME_PATTERN})`
 export const FLOW_WHOLE_REFERENCE_RE = new RegExp(`^${FLOW_REFERENCE_PATTERN}$`)
 
 export const FLOW_OPERATOR_IS = 'is'

@@ -124,7 +124,7 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenLastCalledWith({ repeats: 'monthly', day: 15 })
   })
 
-  it('moves the day to the first one when it does not fit the new cadence', async () => {
+  it('moves the day to the first one when the new cadence reads a day, even after a cadence without one', async () => {
     const onChange = vi.fn()
     const field = fieldOf('schedule', 'repeats')
 
@@ -145,7 +145,7 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledTimes(3)
     expect(onChange).toHaveBeenNthCalledWith(1, { repeats: 'weekly', day: 1 })
     expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 3 })
+    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 1 })
   })
 
   it('moves the day to the first one when it switches between a day of the week and a day of the month', async () => {
@@ -167,7 +167,7 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
   })
 
-  it('keeps the day when the new cadence has none, so it is still there when the day comes back', async () => {
+  it('leaves the day alone when the new cadence has none', async () => {
     const onChange = vi.fn()
     const field = fieldOf('schedule', 'repeats')
 

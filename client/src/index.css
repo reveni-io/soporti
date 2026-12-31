@@ -119,6 +119,13 @@
   --run-values-panel-width: 25rem;
   --block-inspector-panel-width: 22.5rem;
   --block-palette-panel-width: 22rem;
+  --test-bar-panel-width: 26rem;
+  --flow-switcher-menu-width: 20rem;
+  --flow-switcher-menu-max-height: 24rem;
+  --flow-ask-content-width: 42rem;
+  --flow-ask-panel-min-width: 15rem;
+  --flow-ask-quote-max-height: 12rem;
+  --send-back-input-width: 16rem;
   --export-progress-width: 14.5rem;
   --video-chat-min-width: 21rem;
   --sidebar-drawer-width: min(22rem, 88vw);

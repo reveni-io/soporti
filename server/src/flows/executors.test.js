@@ -300,6 +300,18 @@ describe('createExecutor', () => {
       expect(getMyMember).toHaveBeenCalledWith(7)
     })
 
+    it('writes nothing when the owner of the flow is no Shortcut member, instead of writing as whoever owns the token', async () => {
+      getMyMember.mockResolvedValue({ member: null })
+
+      const block = { type: 'shortcut_story', values: { how: 'bug', team: TEAM, text: 'Missing items' } }
+
+      await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow(
+        'No active Shortcut member has the email you sign in to Soporti with'
+      )
+      expect(postStory).not.toHaveBeenCalled()
+      expect(postComment).not.toHaveBeenCalled()
+    })
+
     it('shows the images other blocks gave in a story or a comment as text with their address', async () => {
       postStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
       postComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })

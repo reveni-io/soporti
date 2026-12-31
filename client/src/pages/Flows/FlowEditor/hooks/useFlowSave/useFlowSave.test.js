@@ -375,18 +375,22 @@ describe('useFlowSave', () => {
   })
 
   it('drops the change the server refused as the editor closed, since saving it again would fail the same way', async () => {
+    const after = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Read-only while you act as someone else.' }, 403))
 
     const closing = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
-    closing.rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+    closing.rerender({ draft: after })
     closing.unmount()
 
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
     await act(() => vi.advanceTimersByTimeAsync(0))
 
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
     expect(findUnsavedDraft(3)).toBeNull()
   })
 

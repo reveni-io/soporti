@@ -15,5 +15,5 @@
 }
 
 .send-back__input {
-  flex: 1 1 16rem;
+  flex: 1 1 var(--send-back-input-width);
 }

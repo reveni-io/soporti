@@ -117,6 +117,18 @@ describe('readTicketTrigger', () => {
     expect(await readTicketTrigger(7, '48213')).toMatchObject({ customer: '', body: 'Opened by phone.' })
   })
 
+  it('takes no reply of an agent as the message when the customer wrote none and the description is a private note', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [
+        { public: false, authorRole: 'agent', body: 'Customer called about a refund.' },
+        { public: true, authorRole: 'agent', body: 'We have refunded your order.' },
+      ],
+    })
+
+    expect(await readTicketTrigger(7, '48213')).toMatchObject({ body: '' })
+  })
+
   it('reads no message when the only one is a private note', async () => {
     getTicket.mockResolvedValue({
       ...TICKET,

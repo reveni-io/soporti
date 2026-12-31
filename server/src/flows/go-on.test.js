@@ -54,6 +54,18 @@ describe('findGoOnStart', () => {
     expect(findGoOnStart(GRAPH, { status: 'failed', steps: STEPS, graph: GRAPH })).toMatchObject({ blockIds: ['s'] })
   })
 
+  it('keeps what an earlier block gave under the name it ran with, edits included, after that block was removed or another took its id', () => {
+    const removed = { ...GRAPH, blocks: GRAPH.blocks.filter(block => block.id !== 'b') }
+    const replaced = {
+      ...GRAPH,
+      blocks: GRAPH.blocks.map(block => (block.id === 'b' ? { ...block, type: 'slack_message', ref: 'note' } : block)),
+    }
+    const given = { ticket: { id: '7' }, draft: { reply: 'Hello there', tone: 'warm' }, yes: { text: 'Hello there' } }
+
+    expect(findGoOnStart(removed, { status: 'failed', steps: STEPS, graph: GRAPH }).outputs).toEqual(given)
+    expect(findGoOnStart(replaced, { status: 'failed', steps: STEPS, graph: GRAPH }).outputs).toEqual(given)
+  })
+
   it('also starts the blocks the failure left to run that are still in the flow, wherever its step was saved', () => {
     const steps = [STEPS[0], { blockId: 's', error: 'not_in_channel', pending: ['q', 'gone'] }, STEPS[1]]
 
