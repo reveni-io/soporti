@@ -1524,6 +1524,7 @@ describe('createAgent for a bot', () => {
 
     const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, conversationId: 'c-1' })
 
+    expect(listBotSkills).toHaveBeenCalledTimes(1)
     expect(listBotSkills).toHaveBeenCalledWith({ botId: 4, userId: 7 })
     expect(agent.instructions).toContain('- **disputes-summary**: When asked for the weekly disputes summary.')
     expect(agent.instructions).toContain('### Saving a skill')
