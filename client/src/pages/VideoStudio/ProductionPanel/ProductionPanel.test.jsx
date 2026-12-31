@@ -147,6 +147,7 @@ describe('ProductionPanel', () => {
     )
 
     const scenes = await screen.findByRole('list', { name: 'Scenes' })
+
     expect(scenes).toHaveTextContent('HookSend')
     expect(screen.getByRole('button', { name: 'Sent comment at 0:14' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sent comment at 0:05' })).not.toBeInTheDocument()

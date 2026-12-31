@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { VIDEO_MAX_MESSAGE_INSTANTS } from '../../../../constants.js'
 import { isSameInstant, sortInstants } from '../../instants.js'
 
@@ -6,24 +6,29 @@ function toInstantRef({ version, second }) {
   return { version, second }
 }
 
+function canAdd(instants, instant) {
+  return instants.length < VIDEO_MAX_MESSAGE_INSTANTS && !instants.some(item => isSameInstant(item, instant))
+}
+
 export function useInstantDraft() {
   const [instants, setInstants] = useState([])
+  const latest = useRef([])
+
+  function update(next) {
+    latest.current = next
+    setInstants(next)
+  }
 
   function add(instant) {
-    setInstants(previous => {
-      if (previous.length >= VIDEO_MAX_MESSAGE_INSTANTS) return previous
-      if (previous.some(item => isSameInstant(item, instant))) return previous
-
-      return sortInstants([...previous, instant])
-    })
+    if (canAdd(latest.current, instant)) update(sortInstants([...latest.current, instant]))
   }
 
   function discard(sent) {
-    setInstants(previous => previous.filter(item => !sent.some(instant => isSameInstant(item, instant))))
+    update(latest.current.filter(item => !sent.some(instant => isSameInstant(item, instant))))
   }
 
   async function sendWith(message, sendMessage) {
-    const sent = instants
+    const sent = latest.current
     const isAccepted = await sendMessage({ ...message, instants: sent.map(toInstantRef) })
 
     if (isAccepted) discard(sent)

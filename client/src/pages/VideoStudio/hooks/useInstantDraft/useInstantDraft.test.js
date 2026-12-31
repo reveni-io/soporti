@@ -57,6 +57,26 @@ describe('useInstantDraft', () => {
     expect(result.current.instants).toEqual([{ version: 2, second: 9, scene: null }])
   })
 
+  it('sends the instants it holds when the message goes out, without one removed after Send was pressed', async () => {
+    const sendMessage = vi.fn().mockResolvedValue(true)
+    const { result } = renderHook(() => useInstantDraft())
+
+    for (const second of [3, 9]) act(() => result.current.add({ version: 1, second, scene: null }))
+
+    const pressed = result.current
+
+    act(() => result.current.remove({ version: 1, second: 3 }))
+    await act(() => pressed.sendWith({ text: 'Hold it longer.', attachments: [] }, sendMessage))
+
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(sendMessage).toHaveBeenCalledWith({
+      text: 'Hold it longer.',
+      attachments: [],
+      instants: [{ version: 1, second: 9 }],
+    })
+    expect(result.current.instants).toEqual([])
+  })
+
   it('keeps its instants when the message is refused', async () => {
     const sendMessage = vi.fn().mockResolvedValue(false)
     const { result } = renderHook(() => useInstantDraft())
