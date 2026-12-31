@@ -454,6 +454,7 @@
     const [gl, gr] = panGains(pan)
     const voice = { left: buffer.L || buffer, right: buffer.R || buffer, start: Math.round(t * sampleRate) }
     const isEffect = busName === 'sfx'
+
     mixVoice(voice, target, gain * gl, gain * gr)
     if (verb) send(voice, 'verb', { L: gain * gl * verb, R: gain * gr * verb, isEffect })
     if (dly) send(voice, 'dly', { L: gain * gl * dly, R: gain * gr * dly, isEffect })
@@ -640,6 +641,7 @@
 
   function roomReturns(sends) {
     const echo = pingpong(sends.dly)
+
     return { echo, reverb: freeverb(sends.verb, REVERB), echoReverb: freeverb(echo, ECHO_REVERB) }
   }
 
@@ -689,6 +691,7 @@
 
   function finishMix(sources, frames, sidechain) {
     const mix = stereo(frames)
+
     mixdown(sources, mix, sidechain)
     filt(mix.L, 'hp', HIGHPASS_HZ, 0.7)
     filt(mix.R, 'hp', HIGHPASS_HZ, 0.7)
@@ -704,12 +707,14 @@
     const ducked = options.speech
       ? finishMix(duckedSources(sources, effectSends), frames, { ...sidechain, speech: options.speech })
       : mix
+
     session = null
 
     const level = peakOf(mix.L, mix.R)
     const output = { frames: Math.round(duration * sampleRate), norm: level > 0 ? OUTPUT_LEVEL / level : 0, duration }
     const left = shapeChannel(ducked.L, output)
     const right = shapeChannel(ducked.R, output)
+
     return { sampleRate, left, right, peak: peakOf(left, right) }
   }
 

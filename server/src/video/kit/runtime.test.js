@@ -55,6 +55,7 @@ function tone(amplitude) {
 
 async function renderedLeft() {
   const summary = await globalThis.__renderSoundtrack()
+
   return { summary, left: channel(decodeChunk(globalThis.__soundtrackChunk(0, summary.frames)), 0) }
 }
 
@@ -355,6 +356,7 @@ describe('runtime.js with a voiceover', () => {
     dom?.uninstall()
     dom = installFakeDom({ project: PROJECT, voice })
     const R = await loadKit()
+
     R.music(arrangement)
     if (voice) R.voice('a1', 1.5)
     R.video({ duration: 4, init() {}, update() {} })
@@ -384,6 +386,7 @@ describe('runtime.js with a voiceover', () => {
     dom = installFakeDom({ project: PROJECT, voice: voiceOf({ a1: pcmClip(0.5, tone(0.5)) }) })
     const R = await loadKit()
     const end = R.voice('a1', 0.4)
+
     R.video({ duration: 1.5, init() {}, update() {} })
     await startRuntime()
 
@@ -435,8 +438,10 @@ describe('runtime.js with a voiceover', () => {
 
   it('keeps a loud voice over loud music under full scale', async () => {
     const square = t => (Math.sin(2 * Math.PI * 200 * t) >= 0 ? 1 : -1)
+
     dom = installFakeDom({ project: PROJECT, voice: voiceOf({ a1: pcmClip(1, square) }) })
     const R = await loadKit()
+
     R.music(S => S.put(S.padChord([48, 52, 55], 2), 0, 'pad'))
     R.voice('a1', 0.5)
     R.video({ duration: 2, init() {}, update() {} })
@@ -474,14 +479,16 @@ describe('runtime.js with a voiceover', () => {
   it('plays the same mix in the preview as in the exported file', async () => {
     dom = installFakeDom({ project: PROJECT, mode: 'preview', voice: voiceOf({ a1: pcmClip(0.5, tone(0.4)) }) })
     const R = await loadKit()
+
     R.music(S => S.put(S.kick(), 0.2, 'drums'))
     R.voice('a1', 0.5)
     R.video({ duration: 1.5, init() {}, update() {} })
     await startRuntime()
 
     dom.document.body.find('kit-player').dispatch('click')
+    await vi.waitFor(() => expect(dom.audioContexts[0].sources).toHaveLength(1))
+
     const [context] = dom.audioContexts
-    await vi.waitFor(() => expect(context.sources).toHaveLength(1))
     const { left } = await renderedLeft()
 
     expect(Array.from(context.sources[0].buffer.data[0])).toEqual(Array.from(left))

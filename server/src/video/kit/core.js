@@ -337,6 +337,7 @@
     if (Object.hasOwn(clips, sceneId)) return clips[sceneId]
 
     const known = Object.keys(clips).join(', ') || 'none, this video has no voiceover'
+
     throw new Error(`R.voice("${sceneId}", t): that scene has no voiceover. Scenes with one: ${known}.`)
   }
 
@@ -349,6 +350,7 @@
     }
 
     const to = round4(t + clip.duration)
+
     STATE.voices.push({ sceneId, from: round4(t), to })
 
     return to

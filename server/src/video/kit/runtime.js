@@ -149,6 +149,7 @@
     for (let i = 0; i < samples.length; i++) {
       const offset = PCM_BYTES_PER_SAMPLE * i
       const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << BITS_PER_BYTE)
+
       samples[i] = (value & PCM_SIGN_BIT ? value - PCM_WRAP : value) / PCM_FULL_SCALE
     }
 
@@ -166,6 +167,7 @@
       const position = (i - start) * step
       const index = Math.floor(position)
       const next = samples[Math.min(index + 1, samples.length - 1)]
+
       track[i] += R.lerp(samples[index], next, position - index)
     }
   }
@@ -185,6 +187,7 @@
     for (let i = first; i < last; i++) {
       const t = i / SAMPLE_RATE
       const level = t >= placement.from && t <= placement.to ? 1 : rampLevel(t, placement)
+
       if (level > levels[i]) levels[i] = level
     }
   }
