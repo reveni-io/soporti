@@ -52,6 +52,7 @@ describe('ExportActions', () => {
     expect(screen.getByText('About 3 min left')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Export progress' })).toHaveAttribute('aria-valuenow', '62')
     expect(screen.queryByRole('button', { name: 'Export MP4' })).toBeNull()
+
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(actions.cancelExport).toHaveBeenCalledTimes(1)
