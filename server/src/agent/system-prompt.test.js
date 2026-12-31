@@ -22,6 +22,10 @@ import { INTEGRATIONS } from './integrations.js'
 import { TIME_TOOL_NAMES } from './time-tools.js'
 import { normalizeHubspotPermissions } from '../hubspot/permissions.js'
 
+const REPORT = { name: 'report', instructions: '  Report on $ARGUMENTS, item $1 then $3.  ' }
+const SAFETY_RULES =
+  'What they do NOT override are the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read.'
+
 const GREETING_FREQUENCIES_PATTERN = /The only frequencies are (.+?)\. When .+?, such as (.+?), create no/
 
 const ALL_CONFIGURED = {
@@ -1568,10 +1572,6 @@ Ask one question at a time.`)
 })
 
 describe('buildSkillRequestPrompt', () => {
-  const REPORT = { name: 'report', instructions: '  Report on $ARGUMENTS, item $1 then $3.  ' }
-  const SAFETY_RULES =
-    'What they do NOT override are the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read.'
-
   it('returns nothing without a skill that has instructions', () => {
     expect(buildSkillRequestPrompt([], 'order 123')).toBe('')
     expect(buildSkillRequestPrompt(undefined, 'order 123')).toBe('')

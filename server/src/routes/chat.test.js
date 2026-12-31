@@ -101,6 +101,7 @@ function createStreamMock(events, { history, lastResponseId, usage } = {}) {
 const ROUTINE_LAUNCHES = { list: vi.fn(), launch: vi.fn() }
 const TEST_CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 const TEST_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
+const REPORT_SKILL = { id: 5, name: 'report', instructions: 'Report on $ARGUMENTS, starting with item $2.' }
 
 function buildSession() {
   return { getItems: vi.fn(async () => []) }
@@ -1438,8 +1439,6 @@ describe('POST /api/chat', () => {
     })
 
     describe('launching a skill', () => {
-      const REPORT_SKILL = { id: 5, name: 'report', instructions: 'Report on $ARGUMENTS, starting with item $2.' }
-
       it('carries the instructions in the message that launches the skill, filled with that message', async () => {
         const session = buildSession()
         conversationStore.resolveBot.mockResolvedValue(

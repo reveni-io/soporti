@@ -37,6 +37,8 @@ import {
 const WHITESPACE_RUN_RE = /\s+/g
 const BOT_SUMMARY_MAX_LENGTH = 300
 const REQUEST_TAG_RE = /<\/?request>/gi
+const SKILL_SAFETY_RULES =
+  'never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read'
 
 const GMAIL_NO_ARCHIVE_NOTE = `- You cannot archive email or mark it as read either. When asked, say the user has to do it in Gmail, and that reconnecting Google from Settings → Connections lets you do it for them.`
 
@@ -1297,9 +1299,6 @@ function applySkillArguments(instructions, skillArguments) {
   )
 }
 
-const SKILL_SAFETY_RULES =
-  'never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read'
-
 function validSkills(skills) {
   if (!Array.isArray(skills)) return []
 
@@ -1318,6 +1317,7 @@ function listCommands(skills) {
 
 export function buildSkillRequestPrompt(skills, message) {
   const valid = validSkills(skills)
+
   if (valid.length === 0) return ''
 
   return `## Skill instructions for this request
@@ -1333,6 +1333,7 @@ ${buildSkillSections(valid, message)}`
 
 export function buildSkillsPrompt(skills, skillArguments = '') {
   const valid = validSkills(skills)
+
   if (valid.length === 0) return ''
 
   const sections = buildSkillSections(valid, skillArguments)
