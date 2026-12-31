@@ -36,6 +36,7 @@ const { VideoProjectError } = await import('./project-error.js')
 const KB = 1024
 const MB = 1024 * KB
 const IMAGE_ID = '5b0f7c3e-1d2a-4e3f-9a8b-7c6d5e4f3a2b'
+const MESSAGE_IMAGE_ID = '6c1a8d4f-2e3b-4f4a-8b9c-8d7e6f5a4b3c'
 const PNG = Buffer.from('png-bytes')
 const PNG_BASE64 = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200, 1)]).toString('base64')
 const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).toString('base64')
@@ -64,6 +65,7 @@ function context() {
         },
       },
     },
+    attachmentImageIds: new Set([IMAGE_ID, MESSAGE_IMAGE_ID]),
     reporter: { event: vi.fn() },
     state: { lastCheck: { ok: true }, revision: 0, pendingSources: new Map(), readSources: new Map() },
   }
@@ -324,7 +326,7 @@ describe('images and fonts written as base64', () => {
       '"data.js" would embed an image or a font as base64 ("data:image/png;base64,iVBORw0KGgo'
     )
     expect(result.error).toContain('copy the file from a repository with copy_repo_asset')
-    expect(result.error).toContain('add an image attached to the brief with use_attachment_image')
+    expect(result.error).toContain('add an image attached to the brief or to a message with use_attachment_image')
     expect(result.error).toContain('write its name as text instead: never draw a logo')
     expect(result.error).toContain('When a font is in neither, use the closest system font stack.')
     expect(files.saveProjectFile).not.toHaveBeenCalled()
@@ -512,6 +514,24 @@ describe('asset tools', () => {
     expect(result.css).toBe('url("assets/screenshot.png")')
   })
 
+  it('adds an image attached to a message', async () => {
+    getAttachmentImages.mockResolvedValue(
+      new Map([[MESSAGE_IMAGE_ID, `data:image/png;base64,${PNG.toString('base64')}`]])
+    )
+
+    const result = await invokeJson('use_attachment_image', { imageId: MESSAGE_IMAGE_ID, name: 'logo.png' })
+
+    expect(getAttachmentImages).toHaveBeenCalledWith([MESSAGE_IMAGE_ID], 7)
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
+    expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {
+      name: 'logo.png',
+      mimeType: 'image/png',
+      data: PNG,
+      source: null,
+    })
+    expect(result.css).toBe('url("assets/logo.png")')
+  })
+
   it('refuses an image that is not attached, gone or named with the wrong extension', async () => {
     getAttachmentImages
       .mockResolvedValueOnce(new Map())
@@ -524,7 +544,7 @@ describe('asset tools', () => {
     const gone = await invokeJson('use_attachment_image', { imageId: IMAGE_ID, name: 'x.png' })
     const mismatch = await invokeJson('use_attachment_image', { imageId: IMAGE_ID, name: 'x.jpg' })
 
-    expect(foreign.error).toBe('That image is not attached to the brief.')
+    expect(foreign.error).toBe('That image is not attached to the brief or to a message.')
     expect(gone.error).toBe('That image is no longer available.')
     expect(mismatch.error).toBe('The image is image/png: give the asset name the matching extension.')
     expect(files.saveVideoAsset).not.toHaveBeenCalled()

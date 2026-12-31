@@ -5,7 +5,7 @@ vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.f
 
 const { listRepos } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
-const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
+const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
@@ -212,19 +212,17 @@ describe('briefTitle', () => {
   })
 })
 
-describe('loadBriefImages', () => {
-  it('loads the images of the brief that are still stored, in order', async () => {
+describe('loadAttachmentImages', () => {
+  it('loads the attached images that are still stored, in order', async () => {
     const other = '22222222-2222-4222-8222-222222222222'
     getAttachmentImages.mockResolvedValue(new Map([[IMAGE_ID, 'data:image/png;base64,AAAA']]))
 
-    const images = await loadBriefImages(
-      {
-        attachments: [
-          { name: 'a.png', imageId: IMAGE_ID },
-          { name: 'notes.pdf', text: 'x' },
-          { name: 'b.png', imageId: other },
-        ],
-      },
+    const images = await loadAttachmentImages(
+      [
+        { name: 'a.png', imageId: IMAGE_ID },
+        { name: 'notes.pdf', text: 'x' },
+        { name: 'b.png', imageId: other },
+      ],
       7
     )
 

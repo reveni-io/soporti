@@ -31,6 +31,7 @@ import { withSceneIds } from '../video/scenes.js'
 
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const REQUEST_SEPARATOR = '\n\n'
+const ATTACHMENTS_ONLY_REQUEST = 'Use the files attached to this change where they fit.'
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
 const VIDEO_IN_PRODUCTION = sql`exists (select 1 from ${videos} where ${videos.id} = ${videoVersions.videoId} and ${videos.stage} = ${VIDEO_STAGE_PRODUCTION} for share)`
 
@@ -91,8 +92,8 @@ function touchVideo(tx, videoId) {
   return tx.update(videos).set({ updatedAt: new Date() }).where(eq(videos.id, videoId))
 }
 
-function insertMessage(tx, { videoId, role, content, version }) {
-  return tx.insert(videoMessages).values({ videoId, role, content, version })
+function insertMessage(tx, message) {
+  return tx.insert(videoMessages).values(message)
 }
 
 function lockVideo(tx, videoId, userId) {
@@ -165,22 +166,25 @@ export async function startProduction(videoId, userId, check) {
   })
 }
 
-export async function createChangeRequest(videoId, userId, request) {
+export async function createChangeRequest(videoId, userId, message) {
   return getDb().transaction(async tx => {
     const [video] = await lockVideo(tx, videoId, userId)
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_CONFLICT }
+
+    const request = message.content || ATTACHMENTS_ONLY_REQUEST
+
     if (joinRequests(video.pendingRequest, request).length > VIDEO_MESSAGE_MAX_LENGTH) {
       return { status: VIDEO_RESULT_TOO_LONG }
     }
 
     const versions = await listVersionStates(tx, videoId)
 
-    if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request })
+    if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request, message })
 
     const version = await queueNextVersion(tx, { video, versions, request })
 
-    await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, content: request, version })
+    await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, ...message, version })
     await touchVideo(tx, videoId)
 
     return { status: VIDEO_RESULT_OK, version }
@@ -195,12 +199,12 @@ function joinRequests(pendingRequest, request) {
   return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
 }
 
-async function keepForNextVersion(tx, { video, latest, request }) {
+async function keepForNextVersion(tx, { video, latest, request, message }) {
   await tx
     .update(videos)
     .set({ pendingRequest: joinRequests(video.pendingRequest, request) })
     .where(eq(videos.id, video.id))
-  await insertMessage(tx, { videoId: video.id, role: VIDEO_ROLE_USER, content: request, version: latest.version + 1 })
+  await insertMessage(tx, { videoId: video.id, role: VIDEO_ROLE_USER, ...message, version: latest.version + 1 })
   await touchVideo(tx, video.id)
 
   return { status: VIDEO_RESULT_PENDING }

@@ -9,6 +9,7 @@ import {
 } from '../constants.js'
 import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
 import { diffAttachments, diffRepos, listStoryboardBriefChanges } from './brief-changes.js'
+import { describeAttachmentNames, renderMessageAttachments, splitStoryboardAttachments } from './message-attachments.js'
 
 const SHORT_VIDEO_SECONDS = 10
 const BRIEF_CHANGE_LINES = {
@@ -225,10 +226,16 @@ Revise the current storyboard for these changes and keep everything they do not 
   return [intro, changes.includes('repos') && renderOrphanScenes(video)].filter(Boolean).join('\n\n')
 }
 
+function describeMessage({ content, attachments = [] }) {
+  if (attachments.length === 0) return content
+
+  return [content, `(attached: ${describeAttachmentNames(attachments)})`].filter(Boolean).join(' ')
+}
+
 function renderConversation(messages) {
   if (messages.length === 0) return null
 
-  const lines = messages.map(message => `**${SPEAKER_LABELS[message.role]}:** ${message.content}`)
+  const lines = messages.map(message => `**${SPEAKER_LABELS[message.role]}:** ${describeMessage(message)}`)
   return `## Conversation\n\n${lines.join('\n\n')}`
 }
 
@@ -255,6 +262,10 @@ export function buildStoryboardPrompt(video, availableImageIds) {
     renderStoryboard(video.storyboard, { brief: video.brief, changes }),
     renderBriefChanges(video, changes),
     renderConversation(video.messages),
+    renderMessageAttachments(
+      { current: splitStoryboardAttachments(video.messages).current, earlier: [] },
+      availableImageIds
+    ),
     `## Your task\n\n${describeTask(video, changes)}`,
   ]
 

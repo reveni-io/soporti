@@ -7,7 +7,8 @@ import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
-import { loadBriefImages } from './brief.js'
+import { loadAttachmentImages } from './brief.js'
+import { splitStoryboardAttachments } from './message-attachments.js'
 import { listStoryboardBriefChanges } from './brief-changes.js'
 import { verifySceneSources } from './sources.js'
 import {
@@ -144,7 +145,8 @@ async function runStoryboardAgent(video, { userId, signal }) {
   if (!(await isVideoConfigured())) throw new StoryboardError(NOT_CONFIGURED_ERROR)
 
   const { agent, finalAnswerModelSettings, effort } = await buildStoryboardAgent(video.brief)
-  const images = await loadBriefImages(video.brief, userId)
+  const { current } = splitStoryboardAttachments(video.messages)
+  const images = await loadAttachmentImages([...video.brief.attachments, ...current], userId)
   const prompt = buildStoryboardPrompt(video, new Set(images.map(image => image.id)))
   const input = buildAgentInput(
     prompt,

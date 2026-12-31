@@ -165,13 +165,17 @@ describe('createChangeRequest', () => {
   it('reports a video that is missing or not owned', async () => {
     queue = [[]]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Orange.')).toEqual({ status: 'not_found' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Orange.', attachments: [] })).toEqual({
+      status: 'not_found',
+    })
   })
 
   it('reports a video that is not in production', async () => {
     queue = [[{ id: VIDEO_ID, stage: 'storyboard' }]]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Orange.')).toEqual({ status: 'conflict' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Orange.', attachments: [] })).toEqual({
+      status: 'conflict',
+    })
   })
 
   it.each([
@@ -180,13 +184,36 @@ describe('createChangeRequest', () => {
   ])('keeps a change sent while the latest version is %s for the next version', async (_label, latest) => {
     queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: null }], [{ id: 5, version: 3, ...latest }]]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Orange.')).toEqual({ status: 'pending' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Orange.', attachments: [] })).toEqual({
+      status: 'pending',
+    })
     expect(writes('insert', 'video_versions')).toHaveLength(0)
     expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Orange.' })
     expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
       role: 'user',
       content: 'Orange.',
+      attachments: [],
+      version: 4,
+    })
+  })
+
+  it('keeps a message that only carries files for the next version, with a request that starts it', async () => {
+    const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: null }],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments })).toEqual({ status: 'pending' })
+    expect(writes('update', 'videos')[0].steps.set).toEqual({
+      pendingRequest: 'Use the files attached to this change where they fit.',
+    })
+    expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      role: 'user',
+      content: '',
+      attachments,
       version: 4,
     })
   })
@@ -194,7 +221,9 @@ describe('createChangeRequest', () => {
   it('refuses a change that would make the kept changes longer than one message may be', async () => {
     queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: 'a'.repeat(3990) }]]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it shorter.')).toEqual({ status: 'too_long' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Make it shorter.', attachments: [] })).toEqual({
+      status: 'too_long',
+    })
     expect(calls.filter(call => call.op !== 'select')).toEqual([])
   })
 
@@ -204,7 +233,9 @@ describe('createChangeRequest', () => {
       [{ id: 5, version: 3, status: 'running', previewReady: false }],
     ]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Shorter.')).toEqual({ status: 'pending' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Shorter.', attachments: [] })).toEqual({
+      status: 'pending',
+    })
     expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Orange.\n\nShorter.' })
   })
 
@@ -214,7 +245,10 @@ describe('createChangeRequest', () => {
       [{ id: 5, version: 3, status: 'cancelled', previewReady: false }],
     ]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Shorter.')).toEqual({ status: 'ok', version: 4 })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Shorter.', attachments: [] })).toEqual({
+      status: 'ok',
+      version: 4,
+    })
     expect(writes('insert', 'video_versions')[0].steps.values.request).toBe('Orange.\n\nShorter.')
     expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: null })
     expect(writes('insert', 'video_messages')[0].steps.values).toMatchObject({ content: 'Shorter.', version: 4 })
@@ -226,7 +260,10 @@ describe('createChangeRequest', () => {
       [{ id: 5, version: 3, status: 'ready', previewReady: true, exportStatus: 'running' }],
     ]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')).toEqual({ status: 'ok', version: 4 })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, { content: 'Make it orange.', attachments: [] })).toEqual({
+      status: 'ok',
+      version: 4,
+    })
     expect(writes('update', 'video_versions')).toHaveLength(0)
     expect(writes('insert', 'video_versions')).toHaveLength(1)
     expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({ version: 4, basedOn: 3 })
@@ -242,7 +279,7 @@ describe('createChangeRequest', () => {
       ],
     ]
 
-    const result = await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')
+    const result = await db.createChangeRequest(VIDEO_ID, 7, { content: 'Make it orange.', attachments: [] })
 
     expect(result).toEqual({ status: 'ok', version: 4 })
     expect(writes('update', 'video_versions')).toHaveLength(0)
@@ -258,6 +295,7 @@ describe('createChangeRequest', () => {
       videoId: VIDEO_ID,
       role: 'user',
       content: 'Make it orange.',
+      attachments: [],
       version: 4,
     })
   })
@@ -272,11 +310,35 @@ describe('createChangeRequest', () => {
       ],
     ]
 
-    const result = await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')
+    const result = await db.createChangeRequest(VIDEO_ID, 7, { content: 'Make it orange.', attachments: [] })
 
     expect(result).toEqual({ status: 'ok', version: 4 })
     expect(writes('insert', 'video_versions')).toHaveLength(1)
     expect(writes('insert', 'video_versions')[0].steps.values.basedOn).toBeNull()
+  })
+
+  it('queues a version for a message that only carries files, asking to use them', async () => {
+    const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production' }],
+      [{ id: 5, version: 1, status: 'ready', previewReady: true, basedOn: null }],
+    ]
+
+    const result = await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments })
+
+    expect(result).toEqual({ status: 'ok', version: 2 })
+    expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({
+      version: 2,
+      request: 'Use the files attached to this change where they fit.',
+      basedOn: 1,
+    })
+    expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      role: 'user',
+      content: '',
+      attachments,
+      version: 2,
+    })
   })
 
   it('starts from scratch when no version has a preview', async () => {
@@ -285,7 +347,7 @@ describe('createChangeRequest', () => {
       [{ id: 5, version: 1, status: 'failed', previewReady: false, basedOn: null }],
     ]
 
-    const result = await db.createChangeRequest(VIDEO_ID, 7, 'Try again in blue.')
+    const result = await db.createChangeRequest(VIDEO_ID, 7, { content: 'Try again in blue.', attachments: [] })
 
     expect(result).toEqual({ status: 'ok', version: 2 })
     expect(writes('insert', 'video_versions')[0].steps.values.basedOn).toBeNull()

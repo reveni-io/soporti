@@ -73,6 +73,7 @@ const {
   saveStoryboard,
   editStoryboard,
   editBrief,
+  listMessageAttachments,
   failStoryboard,
   failInterruptedStoryboards,
   deleteVideo,
@@ -173,16 +174,31 @@ describe('getVideo', () => {
   })
 })
 
-describe('claimStoryboardDraft', () => {
-  it('moves a storyboard-stage video to drafting and stores the request', async () => {
-    queue = [[{ id: VIDEO_ID }], []]
+describe('listMessageAttachments', () => {
+  it('lists the files of the messages of a video that carry any, with their version', async () => {
+    const rows = [{ version: 2, attachments: [{ name: 'logo.png', imageId: 'img-1' }] }]
+    queue = [rows]
 
-    expect(await claimStoryboardDraft(VIDEO_ID, 7, { request: 'Shorter intro' })).toBe(true)
+    expect(await listMessageAttachments(VIDEO_ID)).toEqual(rows)
+
+    expect(calls[0].target).toBe('video_messages')
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
+    expect(sql).toBe('("video_messages"."video_id" = $1 and jsonb_array_length("video_messages"."attachments") > 0)')
+    expect(params).toEqual([VIDEO_ID])
+  })
+})
+
+describe('claimStoryboardDraft', () => {
+  it('moves a storyboard-stage video to drafting and stores the message with its files', async () => {
+    queue = [[{ id: VIDEO_ID }], []]
+    const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+
+    expect(await claimStoryboardDraft(VIDEO_ID, 7, { message: { content: 'Shorter intro', attachments } })).toBe(true)
 
     expect(calls[0].steps.where).toEqual(ownedInStage('storyboard'))
     expect(calls[0].steps.set).toMatchObject({ stage: 'drafting', storyboardError: null })
     expect(calls[1].target).toBe('video_messages')
-    expect(calls[1].steps.values).toEqual({ videoId: VIDEO_ID, role: 'user', content: 'Shorter intro' })
+    expect(calls[1].steps.values).toEqual({ videoId: VIDEO_ID, role: 'user', content: 'Shorter intro', attachments })
   })
 
   it('stores no message when there is no request', async () => {
@@ -195,7 +211,9 @@ describe('claimStoryboardDraft', () => {
   it('returns false when the video is not in the storyboard stage', async () => {
     queue = [[]]
 
-    expect(await claimStoryboardDraft(VIDEO_ID, 7, { request: 'Shorter intro' })).toBe(false)
+    expect(await claimStoryboardDraft(VIDEO_ID, 7, { message: { content: 'Shorter intro', attachments: [] } })).toBe(
+      false
+    )
     expect(calls).toHaveLength(1)
   })
 })
