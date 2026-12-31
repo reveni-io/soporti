@@ -50,6 +50,7 @@ describe('IdeaPanel', () => {
     )
 
     const card = screen.getByRole('status')
+
     expect(card).toHaveTextContent('Add recurring orders acme/shop #482')
     expect(card).toHaveTextContent(
       'Soporti reads the branch feat/recurring-orders, so the video shows what is not merged yet.'

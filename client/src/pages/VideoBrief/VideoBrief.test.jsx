@@ -446,7 +446,9 @@ describe('VideoBrief', () => {
         sourceError: null,
       }),
     })
+
     const user = userEvent.setup()
+
     render(
       <MemoryRouter initialEntries={['/videos/new']}>
         <Routes>

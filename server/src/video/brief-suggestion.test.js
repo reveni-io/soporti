@@ -136,6 +136,7 @@ describe('suggestBrief', () => {
 
   it('answers that nothing was deduced when the model returns no brief', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     runStreamed.mockResolvedValue({ finalOutput: null })
 
     const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
@@ -258,6 +259,7 @@ describe('suggestBrief', () => {
 
     it('keeps the deduction and asks to try again when GitHub refuses for another reason', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getPullRequest.mockRejectedValue(Object.assign(new Error('API rate limit exceeded'), { status: 403 }))
       answer({ format: '9:16' })
 
@@ -279,6 +281,7 @@ describe('suggestBrief', () => {
 
     it('keeps the pull request and deduces nothing when the person cancels the model', async () => {
       const controller = new AbortController()
+
       runStreamed.mockImplementation(async () => {
         controller.abort()
         throw new Error('aborted')
@@ -294,6 +297,7 @@ describe('suggestBrief', () => {
       const clock = new AbortController()
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal)
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       runStreamed.mockImplementation(async () => {
         clock.abort()
         throw new Error('timed out')
@@ -363,6 +367,7 @@ describe('suggestBrief', () => {
   it('logs a failure of the model and answers that nothing was deduced, so the form keeps working by hand', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failure = new Error('provider exploded')
+
     runStreamed.mockRejectedValue(failure)
 
     const answered = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
