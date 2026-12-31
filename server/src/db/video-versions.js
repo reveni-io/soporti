@@ -5,6 +5,7 @@ import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAss
 import {
   VIDEO_ACTIVE_STATUSES,
   VIDEO_KIND_COMPOSE,
+  VIDEO_MAX_VERSION_INSTANTS,
   VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_PROJECT_FILE,
   VIDEO_PHASE_PREPARING,
@@ -17,6 +18,7 @@ import {
   VIDEO_RESULT_OK,
   VIDEO_RESULT_PENDING,
   VIDEO_RESULT_TOO_LONG,
+  VIDEO_RESULT_TOO_MANY_INSTANTS,
   VIDEO_ROLE_ASSISTANT,
   VIDEO_ROLE_USER,
   VIDEO_STAGE_PRODUCTION,
@@ -31,7 +33,7 @@ import { withSceneIds } from '../video/scenes.js'
 
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const REQUEST_SEPARATOR = '\n\n'
-const ATTACHMENTS_ONLY_REQUEST = 'Use the files attached to this change where they fit.'
+const UNWRITTEN_REQUEST = 'Use the instants and files of this change, below.'
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
 const VIDEO_IN_PRODUCTION = sql`exists (select 1 from ${videos} where ${videos.id} = ${videoVersions.videoId} and ${videos.stage} = ${VIDEO_STAGE_PRODUCTION} for share)`
 
@@ -172,7 +174,7 @@ export async function createChangeRequest(videoId, userId, message) {
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_CONFLICT }
 
-    const request = message.content || ATTACHMENTS_ONLY_REQUEST
+    const request = message.content || UNWRITTEN_REQUEST
 
     if (joinRequests(video.pendingRequest, request).length > VIDEO_MESSAGE_MAX_LENGTH) {
       return { status: VIDEO_RESULT_TOO_LONG }
@@ -180,6 +182,9 @@ export async function createChangeRequest(videoId, userId, message) {
 
     const versions = await listVersionStates(tx, videoId)
 
+    if (await overflowsInstants(tx, { videoId, version: nextVersionNumber(versions), message })) {
+      return { status: VIDEO_RESULT_TOO_MANY_INSTANTS }
+    }
     if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request, message })
 
     const version = await queueNextVersion(tx, { video, versions, request })
@@ -191,16 +196,33 @@ export async function createChangeRequest(videoId, userId, message) {
   })
 }
 
+function nextVersionNumber(versions) {
+  return (versions[0]?.version ?? 0) + 1
+}
+
+async function overflowsInstants(tx, { videoId, version, message }) {
+  const added = message.instants?.length ?? 0
+
+  if (added === 0) return false
+
+  const [row] = await tx
+    .select({ total: sql`coalesce(sum(jsonb_array_length(${videoMessages.instants})), 0)`.mapWith(Number) })
+    .from(videoMessages)
+    .where(and(eq(videoMessages.videoId, videoId), eq(videoMessages.version, version)))
+
+  return row.total + added > VIDEO_MAX_VERSION_INSTANTS
+}
+
 function isComposing(version) {
   return Boolean(version) && VIDEO_ACTIVE_STATUSES.includes(version.status)
 }
 
-function isKeptFilesRequest(pendingRequest, request) {
-  return request === ATTACHMENTS_ONLY_REQUEST && Boolean(pendingRequest?.split(REQUEST_SEPARATOR).includes(request))
+function isKeptUnwrittenRequest(pendingRequest, request) {
+  return request === UNWRITTEN_REQUEST && Boolean(pendingRequest?.split(REQUEST_SEPARATOR).includes(request))
 }
 
 function joinRequests(pendingRequest, request) {
-  if (isKeptFilesRequest(pendingRequest, request)) return pendingRequest
+  if (isKeptUnwrittenRequest(pendingRequest, request)) return pendingRequest
 
   return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
 }
@@ -217,8 +239,7 @@ async function keepForNextVersion(tx, { video, latest, request, message }) {
 }
 
 async function queueNextVersion(tx, { video, versions, request = null }) {
-  const [latest] = versions
-  const version = (latest?.version ?? 0) + 1
+  const version = nextVersionNumber(versions)
   const basedOn = findCurrentPreview(versions)?.version ?? null
 
   await tx.insert(videoVersions).values({
@@ -440,7 +461,7 @@ export async function saveVersionProgress(id, fields) {
   return saved ?? null
 }
 
-export async function markPreviewReady(job, { summary, durationMs, thumbnail, message }) {
+export async function markPreviewReady(job, { summary, durationMs, thumbnail, message, storyboard }) {
   return getDb().transaction(async tx => {
     const [marked] = await tx
       .update(videoVersions)
@@ -450,6 +471,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
         previewReady: true,
         summary,
         brief: job.video.brief,
+        storyboard,
         durationMs,
         thumbnail,
         finishedAt: new Date(),
@@ -676,6 +698,19 @@ export async function listVideoRequests(videoId) {
   `)
 
   return rows.map(row => row.request)
+}
+
+export async function listInstantVersions(videoId) {
+  return getDb()
+    .select({
+      id: videoVersions.id,
+      version: videoVersions.version,
+      previewReady: videoVersions.previewReady,
+      durationMs: videoVersions.durationMs,
+      storyboard: videoVersions.storyboard,
+    })
+    .from(videoVersions)
+    .where(eq(videoVersions.videoId, videoId))
 }
 
 export async function getBaseVersion(videoId, version) {

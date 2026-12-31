@@ -51,6 +51,7 @@ function messageColumns({ withDocumentText }) {
     role: videoMessages.role,
     content: videoMessages.content,
     attachments: withDocumentText ? videoMessages.attachments : attachmentsWithoutText(),
+    instants: videoMessages.instants,
     version: videoMessages.version,
     createdAt: videoMessages.createdAt,
   }
@@ -120,6 +121,22 @@ export async function listMessageAttachments(videoId) {
     .from(videoMessages)
     .where(and(eq(videoMessages.videoId, videoId), sql`jsonb_array_length(${videoMessages.attachments}) > 0`))
     .orderBy(asc(videoMessages.id))
+}
+
+export async function listMessageInstants(videoId, version) {
+  const rows = await getDb()
+    .select({ instants: videoMessages.instants })
+    .from(videoMessages)
+    .where(
+      and(
+        eq(videoMessages.videoId, videoId),
+        eq(videoMessages.version, version),
+        sql`jsonb_array_length(${videoMessages.instants}) > 0`
+      )
+    )
+    .orderBy(asc(videoMessages.id))
+
+  return rows.flatMap(row => row.instants)
 }
 
 export async function saveStoryboard(id, userId, { title, storyboard, notices, reply, brief }) {

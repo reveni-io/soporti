@@ -6,11 +6,17 @@ import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { listProjectFiles } from '../db/video-files.js'
 import { getBaseVersion, listReadSources } from '../db/video-versions.js'
-import { listMessageAttachments } from '../db/videos.js'
+import { listMessageAttachments, listMessageInstants } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { attachmentImageIds, loadAttachmentImages } from './brief.js'
 import { splitVersionAttachments } from './message-attachments.js'
-import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
+import { drawInstantFrames } from './instant-frames.js'
+import {
+  buildCompositionPrompt,
+  buildCompositionTurnLimitMessage,
+  buildInstantLabel,
+  VIDEO_INSTRUCTIONS,
+} from './prompt.js'
 import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
 import { seedUiPieces } from './seed-ui-pieces.js'
@@ -57,41 +63,52 @@ async function loadAttachments(job) {
   return splitVersionAttachments(rows, job.version)
 }
 
-async function loadPromptContext(job) {
+async function loadFrames(job, signal) {
+  const instants = await listMessageInstants(job.videoId, job.version)
+
+  return drawInstantFrames(job, instants, { signal })
+}
+
+async function loadPromptContext(job, signal) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
-  const [attachments, files, base, sources] = await Promise.all([
+  const [attachments, files, base, sources, frames] = await Promise.all([
     loadAttachments(job),
     listProjectFiles(job.id),
     job.basedOn === null ? null : getBaseVersion(job.videoId, job.basedOn),
     loadSources(job),
+    loadFrames(job, signal),
   ])
   const images = await loadAttachmentImages([...video.brief.attachments, ...attachments.current], video.userId)
 
-  return { images, attachments, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
+  return { images, attachments, frames, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
 }
 
 function listAttachmentImageIds(job, { current, earlier }) {
   return new Set(attachmentImageIds([...job.video.brief.attachments, ...current, ...earlier]))
 }
 
-function buildInput(job, { images, attachments, hasFiles, base, sources, uiPieces }) {
+function listFrameImages(frames) {
+  return frames.flatMap((frame, index) => {
+    return frame.image ? [{ label: buildInstantLabel(frame, index), image: frame.image }] : []
+  })
+}
+
+function buildInput(job, { images, attachments, frames, hasFiles, base, sources, uiPieces }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
     previousSummary: base?.summary ?? null,
     baseBrief: base?.brief ?? null,
     attachments,
+    frames,
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
     sources,
     uiPieces,
   })
 
-  return buildAgentInput(
-    prompt,
-    images.map(image => image.image)
-  )
+  return buildAgentInput(prompt, [...images.map(image => image.image), ...listFrameImages(frames)])
 }
 
 async function buildComposer(ctx) {
@@ -200,7 +217,7 @@ function toCompositionError(error, ctx) {
 export async function composeVideo(job, { signal, reporter }) {
   if (!(await isVideoConfigured())) throw new VideoProjectError(NOT_CONFIGURED_ERROR)
 
-  const context = await loadPromptContext(job)
+  const context = await loadPromptContext(job, signal)
   const { pending, missing, read } = context.sources
   const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
   const ctx = {

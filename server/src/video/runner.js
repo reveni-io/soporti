@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import {
   claimNextVersion,
   failVersion,
-  getVersionVoiceover,
   markPreviewReady,
   markVersionCancelled,
   materializeVersionFiles,
@@ -19,9 +18,7 @@ import {
   requeueInterruptedExports,
   saveExportProgress,
 } from '../db/video-exports.js'
-import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
-import { bundleProject } from './bundle.js'
-import { loadKit } from './kit.js'
+import { bundleVersionHtml } from './version-html.js'
 import { renderVideo } from './render.js'
 import { captureFrame } from './contact-sheet.js'
 import { encodeThumbnail } from './thumbnail.js'
@@ -30,8 +27,7 @@ import { keepUiPieces } from './keep-ui-pieces.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
-import { subtitleCues } from './subtitles.js'
-import { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } from './version-voiceover.js'
+import { prepareVersionVoiceover, saveVoicePlacements } from './version-voiceover.js'
 import { isNarrated } from './narration.js'
 import config from '../config.js'
 import {
@@ -89,26 +85,9 @@ function toExportProgress({ phase, done, total, etaSeconds }) {
   return { progress: Math.round(from + (to - from) * fraction), etaSeconds: etaSeconds ?? null }
 }
 
-async function loadSubtitles(job) {
-  if (!job.subtitles) return []
-
-  return subtitleCues((await getVersionVoiceover(job.id)) ?? [])
-}
-
-async function bundleForRender(job) {
-  const [files, assets, voiceover, subtitles] = await Promise.all([
-    readProjectFiles(job.id),
-    loadVideoAssets(job.videoId),
-    loadVersionVoiceover(job.id, job.videoId),
-    loadSubtitles(job),
-  ])
-
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover, subtitles }).html
-}
-
 async function drawThumbnail(job, { durationMs, signal }) {
   try {
-    const html = await bundleForRender(job)
+    const html = await bundleVersionHtml(job)
     const png = await captureFrame({ html, t: (durationMs / MS_PER_SECOND) * THUMBNAIL_POSITION, signal })
 
     return await encodeThumbnail(png)
@@ -153,11 +132,11 @@ async function composePhases(job, { signal, reporter }) {
 
   const thumbnail = await drawThumbnail(job, { durationMs, signal })
 
-  return { summary, durationMs, thumbnail, notes }
+  return { summary, durationMs, thumbnail, notes, storyboard }
 }
 
 async function exportPhases(job, { signal, reporter }) {
-  const html = await bundleForRender(job)
+  const html = await bundleVersionHtml(job)
   const workDir = join(WORK_ROOT, `${job.id}-${Date.now()}`)
 
   try {

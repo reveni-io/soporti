@@ -74,6 +74,7 @@ const {
   editStoryboard,
   editBrief,
   listMessageAttachments,
+  listMessageInstants,
   failStoryboard,
   failInterruptedStoryboards,
   deleteVideo,
@@ -210,6 +211,25 @@ describe('listMessageAttachments', () => {
     const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
     expect(sql).toBe('("video_messages"."video_id" = $1 and jsonb_array_length("video_messages"."attachments") > 0)')
     expect(params).toEqual([VIDEO_ID])
+  })
+})
+
+describe('listMessageInstants', () => {
+  it('lists the instants of the messages sent for one version, in order', async () => {
+    const first = { version: 1, second: 4.5, scene: { id: 'hook', title: 'Hook' } }
+    const second = { version: 1, second: 9, scene: null }
+    queue = [[{ instants: [first] }, { instants: [second] }]]
+
+    expect(await listMessageInstants(VIDEO_ID, 2)).toEqual([first, second])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].target).toBe('video_messages')
+
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
+    expect(sql).toBe(
+      '("video_messages"."video_id" = $1 and "video_messages"."version" = $2 and jsonb_array_length("video_messages"."instants") > 0)'
+    )
+    expect(params).toEqual([VIDEO_ID, 2])
   })
 })
 

@@ -25,6 +25,7 @@ vi.mock('../db/video-versions.js', () => {
     getQueuePosition: vi.fn(),
     getVersionMedia: vi.fn(),
     listActiveVersionIds: vi.fn(),
+    listInstantVersions: vi.fn(),
     listFrames: vi.fn(),
     listVersionSummaries: vi.fn(),
     listVersions: vi.fn(),
@@ -318,7 +319,7 @@ describe('videos routes', () => {
       expect(res.body.video.stage).toBe('drafting')
       expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, {
-        message: { content: 'Shorter intro', attachments: [] },
+        message: { content: 'Shorter intro', attachments: [], instants: [] },
       })
       expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
@@ -339,7 +340,9 @@ describe('videos routes', () => {
       expect(findOwnedAttachmentImageIds).toHaveBeenCalledTimes(1)
       expect(findOwnedAttachmentImageIds).toHaveBeenCalledWith([IMAGE_ID], 7)
       expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
-      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { message: { content: '', attachments } })
+      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        message: { content: '', attachments, instants: [] },
+      })
     })
 
     it('returns 400 for a text that is not a string, even with files', async () => {
@@ -956,10 +959,92 @@ describe('videos routes', () => {
       expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
         content: 'Make the title orange.',
         attachments: [],
+        instants: [],
       })
       expect(cancelVideoVersion).not.toHaveBeenCalled()
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('stores each commented instant with the scene the server finds for it', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+      versions.listInstantVersions.mockResolvedValue([
+        { id: 41, version: 1, previewReady: true, durationMs: 30_000, storyboard: { scenes: SCENES } },
+      ])
+      versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 2 })
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Bigger title here.', instants: [{ version: 1, second: 22.04 }] })
+
+      expect(res.status).toBe(202)
+      expect(versions.listInstantVersions).toHaveBeenCalledTimes(1)
+      expect(versions.listInstantVersions).toHaveBeenCalledWith(VIDEO_ID)
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
+      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        content: 'Bigger title here.',
+        attachments: [],
+        instants: [{ version: 1, second: 22, scene: { id: 'hook', title: 'Hook' } }],
+      })
+    })
+
+    it('takes a message with only instants', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'production', storyboard: { scenes: SCENES } }))
+      versions.listInstantVersions.mockResolvedValue([
+        { id: 41, version: 1, previewReady: true, durationMs: 30_000, storyboard: null },
+      ])
+      versions.createChangeRequest.mockResolvedValue({ status: 'ok', version: 2 })
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ instants: [{ version: 1, second: 3 }] })
+
+      expect(res.status).toBe(202)
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
+      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        content: '',
+        attachments: [],
+        instants: [{ version: 1, second: 3, scene: null }],
+      })
+    })
+
+    it('returns 400 for an instant past the end of its version, before anything is stored', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'production', storyboard: { scenes: SCENES } }))
+      versions.listInstantVersions.mockResolvedValue([
+        { id: 41, version: 1, previewReady: true, durationMs: 7000, storyboard: null },
+      ])
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Here.', instants: [{ version: 1, second: 9 }] })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Version 1 lasts 7 s: 9 s is past its end.' })
+      expect(versions.createChangeRequest).not.toHaveBeenCalled()
+    })
+
+    it('returns 409 for instants sent while the video is back at its storyboard, storing nothing', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'storyboard', storyboard: { scenes: SCENES } }))
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Here.', instants: [{ version: 1, second: 2 }] })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'Only a video in production has instants to comment on.' })
+      expect(versions.listInstantVersions).not.toHaveBeenCalled()
+      expect(versions.createChangeRequest).not.toHaveBeenCalled()
+      expect(claimStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 for instants that are not a list, before the video is read', async () => {
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Here.', instants: { version: 1, second: 2 } })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Instants must be a list.' })
+      expect(getVideo).not.toHaveBeenCalled()
     })
 
     it('keeps a change sent while a version is composed for the next version and answers with the video', async () => {
@@ -973,6 +1058,7 @@ describe('videos routes', () => {
       expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
         content: 'Make the title orange.',
         attachments: [],
+        instants: [],
       })
       expect(res.body.video.pendingRequest).toBe('Make the title orange.')
     })
@@ -980,6 +1066,11 @@ describe('videos routes', () => {
     it.each([
       ['conflict', 409, 'The storyboard is still being drafted. Wait for it to finish.'],
       ['too_long', 422, 'The changes kept for the next version would pass 4000 characters. Shorten this one.'],
+      [
+        'too_many_instants',
+        422,
+        'The next version reads at most 10 commented instants, and these would go past that. Send them once it is ready.',
+      ],
       ['not_found', 404, 'Video not found.'],
     ])('answers %s with %i', async (status, code, error) => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
