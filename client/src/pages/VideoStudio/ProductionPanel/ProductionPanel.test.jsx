@@ -12,6 +12,10 @@ function idleActions() {
   return { cancel: vi.fn(), retry: vi.fn(), createVariant: vi.fn(), error: null }
 }
 
+function emptyDraft() {
+  return { instants: [], isFull: false, add: vi.fn() }
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ html: '<!doctype html>' }) })
@@ -28,6 +32,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 
@@ -47,6 +52,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={actions}
+        comments={emptyDraft()}
       />
     )
 
@@ -70,6 +76,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={true}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 
@@ -89,6 +96,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 
@@ -102,6 +110,46 @@ describe('ProductionPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Make a variant' }))
 
     expect(screen.getByRole('dialog', { name: 'Create a variant' })).toBeInTheDocument()
+  })
+
+  it('gives the preview the scenes of the storyboard the version was made from and the instants sent for it', async () => {
+    const ready = {
+      ...readyVersionFixture,
+      version: 2,
+      scenes: [
+        { id: 'hook', title: 'Hook', start: 0, end: 6 },
+        { id: 'send', title: 'Send', start: 6, end: 30 },
+      ],
+    }
+    const message = {
+      id: 3,
+      role: 'user',
+      content: 'Bigger title',
+      version: 3,
+      attachments: [],
+      instants: [
+        { version: 2, second: 14, scene: null },
+        { version: 1, second: 5, scene: null },
+      ],
+    }
+
+    render(
+      <ProductionPanel
+        video={{ ...productionVideo([ready]), messages: [message] }}
+        version={ready}
+        onSelectVersion={vi.fn()}
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={idleActions()}
+        comments={emptyDraft()}
+      />
+    )
+
+    const scenes = await screen.findByRole('list', { name: 'Scenes' })
+    expect(scenes).toHaveTextContent('HookSend')
+    expect(screen.getByRole('button', { name: 'Sent comment at 0:14' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sent comment at 0:05' })).not.toBeInTheDocument()
   })
 
   it('says why the last MP4 export failed', () => {
@@ -120,6 +168,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 
@@ -195,6 +244,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 

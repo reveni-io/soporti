@@ -893,6 +893,7 @@ describe('reads', () => {
     expect(await db.listVersionSummaries([])).toEqual([])
     expect(await db.listFrames([])).toEqual([])
     expect(calls).toHaveLength(3)
+    expect(calls[0].fields.storyboard).toBe(videoVersions.storyboard)
   })
 
   it('reads the size of the project only for versions whose preview is ready, without the file itself', async () => {

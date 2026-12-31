@@ -7,6 +7,7 @@ import Icon from '../../../common/Icon/Icon.jsx'
 import { useVideoDownload } from '../hooks/useVideoDownload/useVideoDownload.js'
 import { getVersionSubtitles } from '../../../services/services.js'
 import { VERSION_STATUSES, estimateQueueMinutes, subtitlesFileName } from '../version-state.js'
+import { listSentInstants } from '../instants.js'
 import './ProductionPanel.css'
 
 const ICON_SIZE = 16
@@ -24,7 +25,7 @@ const VIEWS = {
   [VERSION_STATUSES.CANCELLED]: FailedView,
 }
 
-export default function ProductionPanel({ video, version, onSelectVersion, token, onLogout, busy, actions }) {
+export default function ProductionPanel({ video, version, onSelectVersion, token, onLogout, busy, actions, comments }) {
   const { versions } = video
 
   if (!version) return <p className="production-panel__note">Preparing the first version…</p>
@@ -51,6 +52,7 @@ export default function ProductionPanel({ video, version, onSelectVersion, token
         onLogout={onLogout}
         busy={busy}
         actions={actions}
+        comments={comments}
       />
     </div>
   )
@@ -101,7 +103,7 @@ function QueuedView({ video, isLatest }) {
   )
 }
 
-function VideoView({ video, version, token, onLogout }) {
+function VideoView({ video, version, token, onLogout, comments }) {
   const { status, error } = version.export
 
   return (
@@ -111,6 +113,10 @@ function VideoView({ video, version, token, onLogout }) {
         videoId={video.id}
         version={version.version}
         format={video.brief.format}
+        durationMs={version.durationMs}
+        scenes={version.scenes}
+        sentInstants={listSentInstants(video.messages, version.version)}
+        comments={comments}
         onLogout={onLogout}
       />
       {version.hasSubtitles && <SubtitlesDownload video={video} version={version} token={token} onLogout={onLogout} />}

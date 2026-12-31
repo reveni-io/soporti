@@ -40,6 +40,8 @@
     zIndex: '2147483646',
     display: 'none',
   }
+  const HOST_SOURCE = 'soporti-preview'
+  const HOST_STEPS_PER_SECOND = 10
   const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
   const SOUND_ON_ICON =
@@ -78,6 +80,7 @@
   const stage = document.getElementById('stage')
   const soundtrack = { promise: null, result: null }
   const player = { duration: 0, playing: false, position: 0, anchor: 0, frame: 0, scrubbing: false, resume: false }
+  const host = { window: window.parent && window.parent !== window ? window.parent : null, announced: null }
   const audio = { enabled: true, context: null, buffer: null, source: null, startedAt: 0, offset: 0, pending: null }
   let ui = null
   let errorBox = null
@@ -370,15 +373,38 @@
     return heard
   }
 
+  function announce(t) {
+    if (!host.window) return
+
+    const key = `${Math.round(t * HOST_STEPS_PER_SECOND)}:${player.playing}`
+    if (key === host.announced) return
+
+    host.announced = key
+    host.window.postMessage(
+      { source: HOST_SOURCE, type: 'state', time: t, playing: player.playing, duration: player.duration },
+      '*'
+    )
+  }
+
+  function handleHostMessage(event) {
+    const data = event.data
+    if (!host.window || event.source !== host.window || data?.source !== HOST_SOURCE) return
+
+    if (data.type === 'seek' && Number.isFinite(data.time)) seekTo(data.time)
+    if (data.type === 'pause' && player.playing) pause()
+  }
+
   function renderState() {
     R.cls(ui.root, 'kit-player--playing', player.playing)
     R.setHTML(ui.toggle, player.playing ? PAUSE_ICON : PLAY_ICON)
     ui.toggle.setAttribute('aria-label', player.playing ? 'Pause' : 'Play')
+    announce(currentTime())
   }
 
   function renderClock(t) {
     R.setText(ui.time, `${formatTime(t)} / ${formatTime(player.duration)}`)
     if (!player.scrubbing) ui.scrubber.value = String(t)
+    announce(t)
   }
 
   function halt(error) {
@@ -570,6 +596,7 @@
     ui.scrubber.addEventListener('pointercancel', handleScrubEnd)
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('resize', fitStage)
+    window.addEventListener('message', handleHostMessage)
     renderSound('Sound on: click to play')
     renderState()
     renderClock(0)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
@@ -120,6 +120,7 @@ describe('VideoStudio', () => {
     expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
       text: 'Make the intro shorter',
       attachments: [],
+      instants: [],
     })
   })
 
@@ -542,6 +543,69 @@ describe('VideoStudio in production', () => {
     expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
       text: 'Slower outro',
       attachments: [],
+      instants: [],
+    })
+  })
+
+  it('comments on the second the preview shows and sends that instant with the message', async () => {
+    const user = userEvent.setup()
+    const ready = {
+      ...readyVersionFixture,
+      scenes: [
+        { id: 'hook', title: 'Hook', start: 0, end: 20 },
+        { id: 'send', title: 'Send', start: 20, end: 30 },
+      ],
+    }
+    const sentInstant = { version: 1, second: 22, scene: { id: null, title: 'Send' } }
+    const answered = productionVideo([ready], {
+      messages: [
+        {
+          id: 9,
+          role: 'user',
+          content: 'Bigger title here',
+          version: 2,
+          attachments: [],
+          instants: [sentInstant],
+          createdAt: '2026-10-30T10:44:00Z',
+        },
+      ],
+    })
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([ready]) }),
+      [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
+      [`POST ${VIDEO_URL}/messages`]: respond({ video: answered }, 202),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const frame = await screen.findByTitle('Live preview of version 1')
+    vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
+    const event = new Event('message')
+    Object.defineProperties(event, {
+      source: { value: frame.contentWindow },
+      data: { value: { source: 'soporti-preview', type: 'state', time: 22.04, playing: true } },
+    })
+    act(() => window.dispatchEvent(event))
+    await user.click(screen.getByRole('button', { name: 'Comment at 0:22' }))
+
+    expect(screen.getByRole('list', { name: 'Instants in this message' })).toHaveTextContent('0:22Send')
+    expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
+
+    const conversation = screen.getByRole('region', { name: 'Conversation' })
+    await user.type(within(conversation).getByRole('textbox', { name: 'Message' }), 'Bigger title here')
+    await user.click(within(conversation).getByRole('button', { name: 'Send' }))
+
+    expect(await screen.findByRole('list', { name: 'Instants this message comments on' })).toHaveTextContent('0:22Send')
+    expect(screen.queryByRole('list', { name: 'Instants in this message' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sent comment at 0:22' })).toBeInTheDocument()
+    expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1)
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
+      text: 'Bigger title here',
+      attachments: [],
+      instants: [{ version: 1, second: 22 }],
     })
   })
 

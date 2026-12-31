@@ -1479,11 +1479,11 @@ export function getVideo(token, id) {
   return request(`/api/videos/${id}`, { token, errorMessage: 'Failed to load the video' })
 }
 
-export function sendVideoMessage(token, id, { text, attachments }) {
+export function sendVideoMessage(token, id, { text, attachments, instants }) {
   return request(`/api/videos/${id}/messages`, {
     method: 'POST',
     token,
-    body: { text, attachments },
+    body: { text, attachments, instants },
     errorMessage: 'Failed to send the message',
   })
 }

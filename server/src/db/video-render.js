@@ -15,6 +15,10 @@ function toFrameView(frame) {
   return { id: frame.id, times: frame.times, createdAt: frame.createdAt }
 }
 
+function toSceneTime(scene) {
+  return { id: scene.id, title: scene.title, start: scene.start, end: scene.end }
+}
+
 function toVersionView(version, frames) {
   return {
     version: version.version,
@@ -36,6 +40,7 @@ function toVersionView(version, frames) {
     hasSubtitles: version.previewReady && version.hasPlacedVoiceover,
     durationMs: version.durationMs,
     sizeBytes: version.sizeBytes,
+    scenes: (version.storyboard?.scenes ?? []).map(toSceneTime),
     export: {
       status: version.exportStatus,
       progress: version.exportProgress,
