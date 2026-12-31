@@ -41,7 +41,7 @@ function toChatMessage(message) {
   return { role: 'assistant', parts: [{ type: 'text', content: message.content }] }
 }
 
-export default function VideoConversation({ video, token, busy, onSend, onRetry }) {
+export default function VideoConversation({ video, token, onLogout, busy, onSend, onRetry }) {
   const messagesRef = useRef(null)
   const isDrafting = video.stage === VIDEO_STAGES.DRAFTING
   const messageCount = video.messages.length
@@ -76,6 +76,8 @@ export default function VideoConversation({ video, token, busy, onSend, onRetry 
         submitLabel={composer.submitLabel}
         disabled={composer.disabled}
         busy={busy}
+        token={token}
+        onLogout={onLogout}
         onSend={onSend}
       />
     </section>

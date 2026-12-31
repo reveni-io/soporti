@@ -25,6 +25,15 @@ describe('UserMessage', () => {
     expect(screen.getAllByTestId('skill-badge').map(node => node.textContent)).toEqual(['triage', 'trace'])
   })
 
+  it('shows only the files of a message sent without text, with no empty bubble', () => {
+    const { container } = render(
+      <UserMessage message={{ role: 'user', content: '', attachments: [{ name: 'notes.pdf', text: 'Rules' }] }} />
+    )
+
+    expect(screen.getByText('notes.pdf')).toBeInTheDocument()
+    expect(container.querySelector('.message__bubble')).not.toBeInTheDocument()
+  })
+
   it('renders no badges when no skill was invoked', () => {
     render(<UserMessage message={{ role: 'user', content: 'go' }} />)
 

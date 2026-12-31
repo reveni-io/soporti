@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useBriefAttachments } from './useBriefAttachments.js'
+import { useAttachments } from './useAttachments.js'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -16,14 +16,14 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('useBriefAttachments', () => {
+describe('useAttachments', () => {
   it('uploads each file with its mime type and keeps what the server returns', async () => {
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ attachment: { name: 'spec.pdf', text: 'Rules', truncated: true } }))
       .mockResolvedValueOnce(respond({ attachment: { name: 'logo.png', imageId: 'img-1' } }))
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles([pdf(), new File(['png'], 'logo.png', { type: 'image/png' })]))
 
     expect(result.current.attachments).toEqual([
@@ -38,7 +38,7 @@ describe('useBriefAttachments', () => {
   it('ignores an empty selection', async () => {
     global.fetch = vi.fn()
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles([]))
 
     expect(global.fetch).not.toHaveBeenCalled()
@@ -49,7 +49,7 @@ describe('useBriefAttachments', () => {
     global.fetch = vi.fn()
     const files = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => pdf(`${name}.pdf`))
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles(files))
 
     expect(result.current.error).toBe('You can attach up to 5 files.')
@@ -59,7 +59,7 @@ describe('useBriefAttachments', () => {
   it('refuses a file over the size limit', async () => {
     global.fetch = vi.fn()
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles([pdf('huge.pdf', 11 * 1024 * 1024)]))
 
     expect(result.current.error).toBe('"huge.pdf" is too large (max 10 MB).')
@@ -69,7 +69,7 @@ describe('useBriefAttachments', () => {
   it('refuses a file type the server cannot read', async () => {
     global.fetch = vi.fn()
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]))
 
     expect(result.current.error).toBe(
@@ -83,7 +83,7 @@ describe('useBriefAttachments', () => {
       .mockResolvedValueOnce(respond({ attachment: { name: 'spec.pdf', text: 'Rules' } }))
       .mockResolvedValueOnce(respond({ error: 'Could not read "scan.pdf".' }, 422))
 
-    const { result } = renderHook(() => useBriefAttachments('tok', vi.fn()))
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
     await act(() => result.current.addFiles([pdf(), pdf('scan.pdf')]))
 
     expect(result.current.error).toBe('Could not read "scan.pdf".')
@@ -95,11 +95,25 @@ describe('useBriefAttachments', () => {
     expect(result.current.attachments).toEqual([])
   })
 
+  it('drops every attachment and the error once the files are sent', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ attachment: { name: 'spec.pdf', text: 'Rules' } }))
+      .mockResolvedValueOnce(respond({ error: 'Could not read "scan.pdf".' }, 422))
+
+    const { result } = renderHook(() => useAttachments('tok', vi.fn()))
+    await act(() => result.current.addFiles([pdf(), pdf('scan.pdf')]))
+    act(() => result.current.clearAttachments())
+
+    expect(result.current.attachments).toEqual([])
+    expect(result.current.error).toBeNull()
+  })
+
   it('logs out on a 401', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
     const onLogout = vi.fn()
 
-    const { result } = renderHook(() => useBriefAttachments('tok', onLogout))
+    const { result } = renderHook(() => useAttachments('tok', onLogout))
     await act(() => result.current.addFiles([pdf()]))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

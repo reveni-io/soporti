@@ -117,7 +117,10 @@ describe('VideoStudio', () => {
     expect(await screen.findByText('Make the intro shorter')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
-    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Make the intro shorter' })
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
+      text: 'Make the intro shorter',
+      attachments: [],
+    })
   })
 
   it('asks for generation and shows why the server refused it', async () => {
@@ -320,7 +323,10 @@ describe('VideoStudio', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     await waitFor(() => expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1))
-    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Add a closing scene' })
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
+      text: 'Add a closing scene',
+      attachments: [],
+    })
     expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes).toEqual([
       { id: 'send', onScreenText: 'Live in minutes', durationSeconds: 24 },
     ])
@@ -533,7 +539,10 @@ describe('VideoStudio in production', () => {
     expect(await screen.findByText('Added to the next version: it starts as soon as version 1 is ready.')).toBeVisible()
     expect(screen.getByText('Slower outro')).toBeInTheDocument()
     expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1)
-    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Slower outro' })
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
+      text: 'Slower outro',
+      attachments: [],
+    })
   })
 
   it('plays the live preview of a ready version while its MP4 exports, and still takes a change', async () => {

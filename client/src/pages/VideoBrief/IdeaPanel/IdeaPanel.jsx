@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import Icon from '../../../common/Icon/Icon.jsx'
-import AttachmentField from './AttachmentField/AttachmentField.jsx'
+import AttachmentField from '../../../common/AttachmentField/AttachmentField.jsx'
 import './IdeaPanel.css'
 
 const IDEA_PLACEHOLDER = 'e.g. How a customer sets up an email template, from the editor to the first email sent.'

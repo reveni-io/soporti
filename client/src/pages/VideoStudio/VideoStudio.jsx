@@ -33,8 +33,8 @@ export default function VideoStudio({ id }) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
   }
 
-  function handleSend(text) {
-    return editor.saveThen(() => actions.sendMessage(text))
+  function handleSend(message) {
+    return editor.saveThen(() => actions.sendMessage(message))
   }
 
   function handleRedraft() {
@@ -92,7 +92,14 @@ export default function VideoStudio({ id }) {
       {actions.error && <p className="alert alert--error video-studio__alert">{actions.error}</p>}
 
       <div className={`video-studio__columns${step === VIDEO_STEPS.VIDEO ? ' video-studio__columns--video' : ''}`}>
-        <VideoConversation video={video} token={token} busy={busy} onSend={handleSend} onRetry={handleRedraft} />
+        <VideoConversation
+          video={video}
+          token={token}
+          onLogout={logout}
+          busy={busy}
+          onSend={handleSend}
+          onRetry={handleRedraft}
+        />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
           <StudioPanel
