@@ -12,6 +12,7 @@ const PULL_REQUEST = {
   branch: 'feat/recurring-orders',
 }
 const UNAVAILABLE = 'Soporti cannot open that pull request.'
+const HAND_PICKED_REPOS = ['acme/api', 'acme/ui', 'acme/docs', 'acme/admin', 'acme/mobile']
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -355,6 +356,22 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
 
     expect(result.current.fields.repos).toEqual(['acme/shop', 'acme/api'])
+  })
+
+  it('leaves five repos picked by hand as they are and asks to make room for the pull request', async () => {
+    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    for (const repo of HAND_PICKED_REPOS) act(() => result.current.toggleRepo(repo))
+    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/482'))
+    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/482'))
+    await act(() => result.current.submit([]))
+
+    expect(result.current.fields.repos).toEqual(HAND_PICKED_REPOS)
+    expect(result.current.errors.repos).toBe("Pick at most 5 repos, counting the pull request's.")
+    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/videos')).toHaveLength(0)
+    expect(onCreated).not.toHaveBeenCalled()
   })
 
   it('does not create the video while the pull request of the idea cannot be opened', async () => {

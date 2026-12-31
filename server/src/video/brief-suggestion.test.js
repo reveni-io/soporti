@@ -22,7 +22,7 @@ vi.mock('../agent/run-tracking.js', () => {
     traceAgentRun: vi.fn((_, runAgent) => runAgent()),
   }
 })
-vi.mock('../github/client.js', () => ({ listRepos: vi.fn(), getPullRequest: vi.fn(), getPullRequestDetails: vi.fn() }))
+vi.mock('../github/client.js', () => ({ listRepos: vi.fn(), getPullRequest: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')

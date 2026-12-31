@@ -21,7 +21,7 @@ export default function StartFrom({ selected, onSelect }) {
         <button
           key={option.kind}
           type="button"
-          className="start-from__option"
+          className="chip chip--pill start-from__option"
           aria-pressed={option.kind === selected}
           onClick={() => onSelect(option.kind)}
         >

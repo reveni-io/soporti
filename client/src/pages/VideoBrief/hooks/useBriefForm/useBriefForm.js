@@ -3,6 +3,7 @@ import { createVideo } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
+import { VIDEO_MAX_REPOS } from '../../../../constants.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
@@ -13,12 +14,18 @@ const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'dur
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
 const LINKS_RE = /https?:\/\/\S+/g
+const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
+
+function hasNoRoomForSourceRepo(fields, card) {
+  return Boolean(card?.repo) && !fields.repos.includes(card.repo) && fields.repos.length >= VIDEO_MAX_REPOS
+}
 
 function validateBrief(fields, source) {
   const errors = {}
   if (source.error) errors.idea = source.error
   if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
   if (fields.repos.length === 0 && !source.pullRequest) errors.repos = 'Pick at least one repo.'
+  if (hasNoRoomForSourceRepo(fields, source.pullRequest)) errors.repos = TOO_MANY_REPOS_ERROR
 
   return errors
 }
@@ -32,7 +39,7 @@ function toSource(answer) {
 }
 
 function tickSourceRepo(fields, card) {
-  if (!card?.repo || fields.repos.includes(card.repo)) return fields
+  if (!card?.repo || fields.repos.includes(card.repo) || hasNoRoomForSourceRepo(fields, card)) return fields
 
   return { ...fields, repos: [card.repo, ...fields.repos] }
 }

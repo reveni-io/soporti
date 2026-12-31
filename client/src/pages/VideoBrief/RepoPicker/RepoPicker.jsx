@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
+import { VIDEO_MAX_REPOS } from '../../../constants.js'
 import './RepoPicker.css'
 
-const MAX_REPOS = 5
 const PATH_PLACEHOLDER = 'apps/dashboard'
 const ENTER_KEY = 'Enter'
 
@@ -37,7 +37,7 @@ export default function RepoPicker({
           Repos to read
         </h2>
         <span className="repo-picker__count">
-          {selected.length} of {MAX_REPOS}
+          {selected.length} of {VIDEO_MAX_REPOS}
         </span>
       </div>
 
@@ -100,7 +100,7 @@ export default function RepoPicker({
 
 function RepoQuestion({ candidates, selected, error, onToggle }) {
   const titleId = useId()
-  const isFull = selected.length >= MAX_REPOS
+  const isFull = selected.length >= VIDEO_MAX_REPOS
 
   return (
     <div className="note note--accent repo-picker__question" role="group" aria-labelledby={titleId}>
@@ -134,7 +134,7 @@ function RepoQuestion({ candidates, selected, error, onToggle }) {
 }
 
 function RepoOptions({ repos, loading, error, selected, onToggle }) {
-  const isFull = selected.length >= MAX_REPOS
+  const isFull = selected.length >= VIDEO_MAX_REPOS
 
   if (loading) return <p className="repo-picker__status">Loading repos...</p>
   if (error) return <p className="alert alert--error">{error}</p>

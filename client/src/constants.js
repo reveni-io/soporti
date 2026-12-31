@@ -227,6 +227,7 @@ export const VIDEO_PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pa
 export const MS_PER_SECOND = 1000
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90
+export const VIDEO_MAX_REPOS = 5
 export const VIDEO_STEPS = { BRIEF: 'brief', STORYBOARD: 'storyboard', VIDEO: 'video' }
 export const VIDEO_START_KINDS = { SENTENCE: 'sentence', PULL_REQUEST: 'pull-request' }
 
