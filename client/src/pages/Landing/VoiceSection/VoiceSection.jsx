@@ -27,6 +27,11 @@ const POINTS = [
     text: 'Same sources, skills and tools as the text chat. It says the answer like a colleague would and leaves code, tables and links on screen instead of reading them out.',
   },
   {
+    icon: 'volume',
+    title: 'Your choice of voice',
+    text: 'Pick the voice provider in the admin panel, search its voices by name or language and listen to each one before choosing.',
+  },
+  {
     icon: 'bot',
     title: 'A face, if you want one',
     text: 'Upload a 3D head from the admin panel and it lip-syncs every answer. Without one, a cloud of light ripples with the voice.',

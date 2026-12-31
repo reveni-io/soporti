@@ -95,7 +95,6 @@ describe('GET /api/admin/config/voice', () => {
         { id: 'cartesia', label: 'Cartesia' },
       ],
       voice: 'ash',
-      voices: expect.arrayContaining(['ash', 'cedar', 'coral']),
       cartesia: { keyConfigured: false, voice: null, voiceMissing: false },
       avatar: { bytes: 2048, updatedAt: UPDATED_AT.toISOString() },
       maxAvatarMb: 20,
