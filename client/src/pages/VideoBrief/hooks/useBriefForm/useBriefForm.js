@@ -109,6 +109,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
   const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
   const [source, setSource] = useState(NO_SOURCE)
+  const fieldsRef = useRef(DEFAULT_BRIEF)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -118,6 +119,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
   const errors = isAttempted ? validateBrief(fields, source) : NO_ERRORS
+
+  useEffect(() => {
+    fieldsRef.current = fields
+  }, [fields])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -196,7 +201,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setIsSettling(false)
 
     const current = settled ?? answerOfSource(sourceRef.current)
-    const brief = applyAnswerToFields(fields, current, touchedRef.current)
+    const brief = applyAnswerToFields(fieldsRef.current, current, touchedRef.current)
 
     return { brief, settledSource: toSource(current) }
   }

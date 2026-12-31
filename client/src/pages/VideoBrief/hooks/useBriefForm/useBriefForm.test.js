@@ -448,6 +448,42 @@ describe('useBriefForm', () => {
     expect(creationCalls()).toHaveLength(1)
     expect(createdBrief().repos).toEqual(['acme/shop', 'acme/api', 'acme/ui', 'acme/docs', 'acme/admin'])
     expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
+  })
+
+  it('creates the video with what the person changed while Create waited for the answer', async () => {
+    let answerSuggestion
+
+    global.fetch = vi.fn(url => {
+      if (url !== '/api/videos/brief-suggestion') return Promise.resolve(respond({ video: VIDEO }, 201))
+
+      return new Promise(resolve => {
+        answerSuggestion = () => {
+          resolve(respond({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: null }))
+        }
+      })
+    })
+
+    const onCreated = vi.fn()
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.setIdea('A quick tour of the shop'))
+
+    let created
+
+    act(() => {
+      created = result.current.submit([])
+    })
+    act(() => result.current.setField('format', '1:1'))
+    await act(async () => {
+      answerSuggestion()
+      await created
+    })
+
+    expect(creationCalls()).toHaveLength(1)
+    expect(createdBrief()).toMatchObject({ idea: 'A quick tour of the shop', repos: ['acme/shop'], format: '1:1' })
+    expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
 
   it('does not create the video while the pull request of the idea cannot be opened', async () => {

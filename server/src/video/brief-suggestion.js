@@ -122,8 +122,8 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
   return result.finalOutput
 }
 
-async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal }) {
-  if (!isConfigured || repos.length === 0) return null
+async function deduce(idea, repos, { userId, signal, cancelSignal }) {
+  if (repos.length === 0) return null
 
   try {
     const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
@@ -190,8 +190,7 @@ export async function suggestBrief(idea, { userId, signal }) {
   const link = findPullRequestLink(idea)
   const [isConfigured, githubToken] = await Promise.all([isVideoConfigured(), getGithubToken()])
 
-  if (!githubToken) return NO_ANSWER
-  if (!isConfigured && !link) return NO_ANSWER
+  if (!isConfigured || !githubToken) return NO_ANSWER
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
   const repos = await listReposWithin(limited, { link })
@@ -199,7 +198,7 @@ export async function suggestBrief(idea, { userId, signal }) {
   if (!repos) return unlistedAnswer(link)
 
   const [suggestion, source] = await Promise.all([
-    deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal }),
+    deduce(idea, repos, { userId, signal: limited, cancelSignal: signal }),
     resolveSource(link, repos, { signal: limited, cancelSignal: signal }),
   ])
 

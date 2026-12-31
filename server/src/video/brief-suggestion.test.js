@@ -260,14 +260,15 @@ describe('suggestBrief', () => {
       })
     })
 
-    it('returns the pull request without asking the model when video generation is not configured', async () => {
+    it('opens no link, lists no repo and asks nothing when video generation is not configured', async () => {
       isVideoConfigured.mockResolvedValue(false)
 
       const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
 
+      expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
+      expect(listRepos).not.toHaveBeenCalled()
+      expect(getPullRequest).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
-      expect(answered.suggestion).toBeNull()
-      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, title: 'Add recurring orders' })
     })
 
     it('stops a lookup that outlasts the time limit and asks to try again', async () => {
