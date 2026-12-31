@@ -23,6 +23,7 @@ function makeChain(op, target) {
     where: record('where'),
     values: record('values'),
     onConflictDoNothing: record('onConflict'),
+    for: record('for'),
     limit: () => chain,
     then: (resolve, reject) => {
       const next = queue.shift()
@@ -37,6 +38,7 @@ const handle = {
   select: () => makeChain('select'),
   insert: table => makeChain('insert', table),
   delete: table => makeChain('delete', table),
+  transaction: fn => fn(handle),
 }
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
@@ -119,24 +121,47 @@ describe('saveVoiceClip', () => {
 })
 
 describe('pruneVoiceClips', () => {
-  it('deletes the clips of the video that are not kept', async () => {
-    await pruneVoiceClips(VIDEO_ID, ['k1', 'k2'])
+  const storyboard = { scenes: [{ narration: 'Hello.' }, { narration: 'Bye.' }] }
 
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ op: 'delete', target: 'video_voice_clips' })
-    expect(render(calls[0].steps.where)).toEqual({
-      sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."key" not in ($2, $3))',
-      params: [VIDEO_ID, 'k1', 'k2'],
+  it('locks the video, reads its storyboard and deletes the clips of texts it no longer says', async () => {
+    const keptTexts = vi.fn().mockReturnValue(['Hello.', 'Bye.'])
+    queue = [[{ storyboard }], []]
+
+    await pruneVoiceClips(VIDEO_ID, keptTexts)
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0]).toMatchObject({ op: 'select', target: 'videos', steps: { for: 'update' } })
+    expect(render(calls[0].steps.where)).toEqual({ sql: '"videos"."id" = $1', params: [VIDEO_ID] })
+    expect(keptTexts).toHaveBeenCalledTimes(1)
+    expect(keptTexts).toHaveBeenCalledWith(storyboard)
+    expect(calls[1]).toMatchObject({ op: 'delete', target: 'video_voice_clips' })
+    expect(render(calls[1].steps.where)).toEqual({
+      sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."text" not in ($2, $3))',
+      params: [VIDEO_ID, 'Hello.', 'Bye.'],
     })
   })
 
-  it('deletes every clip of the video when none is kept', async () => {
-    await pruneVoiceClips(VIDEO_ID, [])
+  it('deletes every clip of the video when its storyboard says nothing', async () => {
+    queue = [[{ storyboard }], []]
 
-    expect(calls).toHaveLength(1)
-    expect(render(calls[0].steps.where)).toEqual({
+    await pruneVoiceClips(VIDEO_ID, () => [])
+
+    expect(calls).toHaveLength(2)
+    expect(render(calls[1].steps.where)).toEqual({
       sql: '"video_voice_clips"."video_id" = $1',
       params: [VIDEO_ID],
     })
+  })
+
+  it('deletes nothing when the video or its storyboard is gone', async () => {
+    const keptTexts = vi.fn()
+    queue = [[], [{ storyboard: null }]]
+
+    await pruneVoiceClips(VIDEO_ID, keptTexts)
+    await pruneVoiceClips(VIDEO_ID, keptTexts)
+
+    expect(calls).toHaveLength(2)
+    expect(calls.every(call => call.op === 'select')).toBe(true)
+    expect(keptTexts).not.toHaveBeenCalled()
   })
 })

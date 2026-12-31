@@ -309,9 +309,11 @@ router.put('/:id/storyboard', async (req, res) => {
 router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
   try {
     const video = await getVideo(req.params.id, req.user.id)
+
     if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
 
     const pcm = await readSceneVoice(video, req.params.sceneId, { userId: req.user.id })
+
     if (!pcm) return res.status(404).json({ error: 'This scene has no voiceover to listen to.' })
 
     res.set('Cache-Control', 'no-store').type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))

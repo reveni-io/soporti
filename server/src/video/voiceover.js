@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { getActiveVoice, isSpeechReady, recordSpeech } from '../voice/client.js'
 import { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } from '../db/video-voice-clips.js'
-import { getVideo } from '../db/videos.js'
 import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
 
@@ -56,19 +55,15 @@ export async function loadNarrationDurations(video) {
   return new Map(clips.filter(clip => stored.has(clip.key)).map(clip => [clip.sceneId, stored.get(clip.key)]))
 }
 
-async function pruneUnusedClips(videoId, { voice, userId }) {
-  const current = await getVideo(videoId, userId)
-
-  if (!current?.storyboard) return
-
-  await pruneVoiceClips(videoId, sceneClipKeys(current, voice))
+function narrationTexts(storyboard) {
+  return [...new Set(storyboard.scenes.map(scene => scene.narration.trim()).filter(Boolean))]
 }
 
 async function recordClip(video, { clip, voice, userId }) {
   const pcm = await recordSpeech(clip.text, { voice, language: video.brief.language, userId })
 
   await saveVoiceClip({ videoId: video.id, key: clip.key, text: clip.text, voice, pcm, durationMs: pcmDurationMs(pcm) })
-  await pruneUnusedClips(video.id, { voice, userId })
+  await pruneVoiceClips(video.id, narrationTexts)
 
   return pcm
 }

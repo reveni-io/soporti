@@ -3,13 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../voice/client.js', () => {
   return { getActiveVoice: vi.fn(), isSpeechReady: vi.fn(), recordSpeech: vi.fn() }
 })
-vi.mock('../db/videos.js', () => ({ getVideo: vi.fn() }))
 vi.mock('../db/video-voice-clips.js', () => {
   return { findVoiceClipDurations: vi.fn(), pruneVoiceClips: vi.fn(), readVoiceClip: vi.fn(), saveVoiceClip: vi.fn() }
 })
 
 const { getActiveVoice, isSpeechReady, recordSpeech } = await import('../voice/client.js')
-const { getVideo } = await import('../db/videos.js')
 const { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
   await import('../db/video-voice-clips.js')
 const { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } = await import('./voiceover.js')
@@ -50,7 +48,6 @@ beforeEach(() => {
   readVoiceClip.mockResolvedValue(null)
   recordSpeech.mockResolvedValue(pcmOf(2.5))
   findVoiceClipDurations.mockResolvedValue(new Map())
-  getVideo.mockImplementation(async () => video())
 })
 
 describe('readSceneVoice', () => {
@@ -109,32 +106,16 @@ describe('readSceneVoice', () => {
     expect(savedKey(1)).toBe(savedKey(0))
   })
 
-  it('drops the clips no scene of the storyboard says any more, reading the storyboard once recorded', async () => {
-    const edited = video()
-    edited.storyboard.scenes[2].narration = 'Set it up once, and forget it.'
-    getVideo.mockResolvedValueOnce(edited)
-
+  it('then drops the clips of the texts the saved storyboard no longer says, whatever their voice', async () => {
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
-    await readSceneVoice(video(), 'cccc3333', { userId: 7 })
 
-    expect(getVideo).toHaveBeenCalledTimes(2)
-    expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
-    expect(pruneVoiceClips).toHaveBeenCalledTimes(2)
-    const [[videoId, keptAfterEdit], [, keptNow]] = pruneVoiceClips.mock.calls
+    expect(pruneVoiceClips).toHaveBeenCalledTimes(1)
+    const [videoId, keptTexts] = pruneVoiceClips.mock.calls[0]
+    const edited = video().storyboard
+    edited.scenes[2].narration = ' Set it up once, and forget it. '
+    edited.scenes.push({ id: 'dddd4444', title: 'Again', start: 12, end: 14, narration: 'Some orders repeat.' })
     expect(videoId).toBe(VIDEO_ID)
-    expect(keptAfterEdit).toHaveLength(2)
-    expect(keptAfterEdit).toContain(savedKey(0))
-    expect(keptAfterEdit).not.toContain(savedKey(1))
-    expect(keptNow).toEqual([savedKey(0), savedKey(1)])
-  })
-
-  it('prunes nothing when the video is gone by the time the clip is recorded', async () => {
-    getVideo.mockResolvedValue(null)
-
-    await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
-
-    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
-    expect(pruneVoiceClips).not.toHaveBeenCalled()
+    expect(keptTexts(edited)).toEqual(['Some orders repeat.', 'Set it up once, and forget it.'])
   })
 
   it('has nothing to read for a scene without a script, a missing scene or a video without a voiceover', async () => {

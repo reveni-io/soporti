@@ -804,6 +804,7 @@ describe('videos routes', () => {
       expect(res.body.subarray(0, 4).toString('ascii')).toBe('RIFF')
       expect(res.body.readUInt32LE(24)).toBe(24_000)
       expect(res.body.length).toBe(44 + 48_000)
+      expect(getVideo).toHaveBeenCalledTimes(1)
       expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
       expect(readSceneVoice).toHaveBeenCalledTimes(1)
       expect(readSceneVoice).toHaveBeenCalledWith(narrated, 'aaaa1111', { userId: 7 })
@@ -820,7 +821,10 @@ describe('videos routes', () => {
       expect(missing.body).toEqual({ error: 'Video not found.' })
       expect(silent.status).toBe(404)
       expect(silent.body).toEqual({ error: 'This scene has no voiceover to listen to.' })
+      expect(getVideo).toHaveBeenCalledTimes(2)
+      expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
       expect(readSceneVoice).toHaveBeenCalledTimes(1)
+      expect(readSceneVoice).toHaveBeenCalledWith(narrated, 'aaaa1111', { userId: 7 })
     })
 
     it('returns 400 for an invalid scene id', async () => {
