@@ -38,6 +38,7 @@ async function listConnectedTools() {
 
 function toolOf(source) {
   const tool = TASK_TOOLS.find(entry => entry.id === source.tool)
+
   if (!tool) throw new Error(`No task tool is called "${source.tool}".`)
 
   return tool

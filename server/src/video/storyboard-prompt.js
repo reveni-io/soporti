@@ -252,6 +252,7 @@ function describeStoryTask(task) {
 
 function renderStoryContent(story) {
   const lines = [`Title: ${story.title}`, '', 'Description:', story.description || '(none)', '', 'Tasks:']
+
   lines.push(...(story.tasks.length > 0 ? story.tasks.map(describeStoryTask) : ['(none)']))
   if (story.moreTasks > 0) lines.push(`- and ${story.moreTasks} more`)
 

@@ -50,6 +50,7 @@ export async function loadStory(source) {
     return trimStory(await readStory(source))
   } catch (err) {
     console.error('[videos] Failed to read the story of a video:', `${source.tool}#${source.id}`, err.message)
+
     return null
   }
 }

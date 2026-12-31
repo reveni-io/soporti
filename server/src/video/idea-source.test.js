@@ -12,6 +12,7 @@ const STORY_LINK = 'https://app.shortcut.com/acme/story/1290'
 
 beforeEach(() => {
   vi.clearAllMocks()
+
   shortcut.isConfigured.mockResolvedValue(true)
 })
 

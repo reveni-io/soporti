@@ -9,6 +9,7 @@ const SOURCE = { kind: 'story', tool: 'shortcut', id: 1290 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+
   shortcut.isConfigured.mockResolvedValue(true)
 })
 
