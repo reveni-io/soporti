@@ -137,6 +137,7 @@ export async function listFlowRuns(flowId, userId) {
     .where(and(eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.isTest, false)))
     .orderBy(desc(flowRuns.startedAt), desc(flowRuns.id))
     .limit(RUNS_PAGE_SIZE)
+
   const waiting = await listWaitingBlocks(rows.filter(row => row.status === FLOW_RUN_WAITING).map(row => row.id))
   const runs = rows.map(({ flowGraph: _flowGraph, ...run }) => {
     return { ...run, waitingAt: waiting.filter(ask => ask.runId === run.id).map(ask => ask.blockId) }

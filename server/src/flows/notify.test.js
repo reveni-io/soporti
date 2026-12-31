@@ -143,11 +143,16 @@ describe('notifyFlowEnded', () => {
     })
   })
 
-  it('redacts credential-shaped strings in the name of the flow in the title of the notification', async () => {
+  it('redacts credential-shaped strings in the name of the flow on Slack and in the title of the notification', async () => {
     const flow = { ...FLOW, userId: 7, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
 
     await notifyFlowEnded(flow, { runId: 11, status: 'failed', reason: 'Zendesk is down.' })
 
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      '*Urgent [redacted]* failed. Zendesk is down.\nhttps://soporti.example.com/flows/3/runs'
+    )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent [redacted] failed',

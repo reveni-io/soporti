@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useShareFlowTemplate } from './useShareFlowTemplate.js'
 
+const ADMIN_FLOW_TEMPLATES_PATH = '/api/admin/flow-templates'
+
 describe('useShareFlowTemplate', () => {
   it('shares the picked flow, clears the form and tells the page', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ template: { id: 'a1' } }) })
@@ -22,7 +24,7 @@ describe('useShareFlowTemplate', () => {
     await act(() => result.current.share())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe('/api/admin/flow-templates')
+    expect(global.fetch.mock.calls[0][0]).toBe(ADMIN_FLOW_TEMPLATES_PATH)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ flowId: 3, about: 'Answers legal emails.' })
     expect(result.current).toMatchObject({ flowId: '', about: '', error: null, saving: false })

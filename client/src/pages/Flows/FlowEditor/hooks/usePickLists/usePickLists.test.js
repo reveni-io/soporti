@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { usePickLists } from './usePickLists.js'
 
 const VIEWS_URL_RE = /\/api\/user\/zendesk\/views$/
@@ -12,25 +12,32 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
+function focusWindow() {
+  act(() => window.dispatchEvent(new Event('focus')))
+}
+
 describe('usePickLists', () => {
-  it('loads a list once however many times it is asked for', async () => {
+  it('loads a list once however many fields show it', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
-    await act(() => result.current.load('view'))
-
-    await act(() => result.current.load('view'))
-
-    expect(result.current.lists.view).toEqual({
-      config: { views: [{ id: 360001, title: 'Escalations' }] },
-      error: null,
+    act(() => {
+      result.current.show('view')
+      result.current.show('view')
     })
+
+    await waitFor(() =>
+      expect(result.current.lists.view).toEqual({
+        config: { views: [{ id: 360001, title: 'Escalations' }] },
+        error: null,
+      })
+    )
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
   })
 
-  it('loads a list again after the window comes back into focus, keeping the old one meanwhile', async () => {
+  it('loads the lists on screen again when the window comes back into focus, keeping the old ones meanwhile', async () => {
     let answerAgain
 
     global.fetch = vi
@@ -40,22 +47,67 @@ describe('usePickLists', () => {
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
-    await act(() => result.current.load('bot'))
-
-    act(() => window.dispatchEvent(new Event('focus')))
-
     act(() => {
-      result.current.load('bot')
+      result.current.show('bot')
     })
 
+    await waitFor(() =>
+      expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
+    )
+
+    focusWindow()
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
 
     await act(async () => answerAgain(respond({ bots: [{ id: 5, name: 'Billing' }] })))
 
     expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 5, name: 'Billing' }] }, error: null })
-    expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
+  })
+
+  it('leaves a list no field shows for when one shows it again, instead of loading it on focus', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
+
+    const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+    let hide
+
+    act(() => {
+      hide = result.current.show('bot')
+    })
+
+    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] }))
+
+    hide()
+    focusWindow()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      result.current.show('bot')
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
+  })
+
+  it('asks once for a list still loading when the window comes back into focus', async () => {
+    let answer
+
+    global.fetch = vi.fn().mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+
+    const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+
+    act(() => {
+      result.current.show('view')
+    })
+    focusWindow()
+
+    await act(async () => answer(respond({ views: [] })))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null })
   })
 
   it('loads the bots, the guards and the Shortcut teams from their own lists', async () => {
@@ -63,35 +115,94 @@ describe('usePickLists', () => {
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
-    await act(() => result.current.load('bot'))
+    act(() => {
+      result.current.show('bot')
+      result.current.show('guard')
+      result.current.show('team')
+    })
 
-    await act(() => result.current.load('guard'))
-
-    await act(() => result.current.load('team'))
-
+    await waitFor(() => expect(Object.keys(result.current.lists)).toHaveLength(3))
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(GUARDS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(TEAMS_URL_RE), AUTH_GET)
   })
 
-  it('says why a list cannot be loaded and tries again the next time it is asked for', async () => {
+  it('says why a list cannot be loaded and tries again the next time a field shows it', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+    let hide
 
-    await act(() => result.current.load('view'))
+    act(() => {
+      hide = result.current.show('view')
+    })
 
-    expect(result.current.lists.view).toEqual({ config: null, error: 'Zendesk is not connected.' })
+    await waitFor(() => expect(result.current.lists.view).toEqual({ config: null, error: 'Zendesk is not connected.' }))
 
     global.fetch.mockResolvedValue(respond({ views: [] }))
+    hide()
 
-    await act(() => result.current.load('view'))
+    act(() => {
+      result.current.show('view')
+    })
 
-    expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null })
+    await waitFor(() => expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null }))
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
+  })
+
+  it('tries a list on screen that could not be loaded again when the window comes back into focus', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce(respond({ error: 'Zendesk is not connected.' }, 500))
+
+    const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+
+    act(() => {
+      result.current.show('view')
+    })
+
+    await waitFor(() => expect(result.current.lists.view?.error).toBe('Zendesk is not connected.'))
+
+    global.fetch.mockResolvedValueOnce(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
+    focusWindow()
+
+    await waitFor(() =>
+      expect(result.current.lists.view).toEqual({
+        config: { views: [{ id: 360001, title: 'Escalations' }] },
+        error: null,
+      })
+    )
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
+  })
+
+  it('keeps a list it has when loading it again on focus fails, and tries again on the next focus', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ bots: [{ id: 4, name: 'Ops' }] }))
+      .mockResolvedValueOnce(respond({ error: 'Soporti is restarting.' }, 503))
+      .mockResolvedValueOnce(respond({ bots: [{ id: 5, name: 'Billing' }] }))
+
+    const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+
+    act(() => {
+      result.current.show('bot')
+    })
+
+    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] }))
+
+    focusWindow()
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+
+    expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
+
+    focusWindow()
+
+    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] }))
+    expect(global.fetch).toHaveBeenCalledTimes(3)
   })
 
   it('logs out when the session is no longer valid', async () => {
@@ -101,9 +212,11 @@ describe('usePickLists', () => {
 
     const { result } = renderHook(() => usePickLists('tok', onLogout))
 
-    await act(() => result.current.load('bot'))
+    act(() => {
+      result.current.show('bot')
+    })
 
-    expect(onLogout).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(result.current.lists).toEqual({})
   })

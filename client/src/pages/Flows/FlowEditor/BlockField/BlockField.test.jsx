@@ -193,8 +193,8 @@ describe('BlockField', () => {
 
   it('picks the Shortcut team of a new story, and asks for the story only to comment on one', async () => {
     const onChange = vi.fn()
-    const load = vi.fn()
-    const picks = { lists: { team: { config: { teams: [{ id: 'team-1', name: 'Support' }] }, error: null } }, load }
+    const show = vi.fn()
+    const picks = { lists: { team: { config: { teams: [{ id: 'team-1', name: 'Support' }] }, error: null } }, show }
 
     const { rerender } = render(
       <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} picks={picks} onChange={onChange} />
@@ -202,8 +202,8 @@ describe('BlockField', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Team' }), 'Support')
 
-    expect(load).toHaveBeenCalledTimes(1)
-    expect(load).toHaveBeenCalledWith('team')
+    expect(show).toHaveBeenCalledTimes(1)
+    expect(show).toHaveBeenCalledWith('team')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()

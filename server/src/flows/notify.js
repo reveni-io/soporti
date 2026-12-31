@@ -15,6 +15,8 @@ const CANNOT_CHECK = 'cannot check what starts it'
 const TURNED_OFF_TAG = 'flow-off'
 const MAY_HAVE_MISSED_TAG = 'flow-missed'
 const CANNOT_CHECK_TAG = 'flow-check'
+const ASK_TAG_PREFIX = 'flow-ask-'
+const RUN_TAG_PREFIX = 'flow-run-'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -43,14 +45,14 @@ export async function notifyFlowAsk(flow, ask) {
       title: redactSecrets(flow.name),
       body: redactSecrets(ask.text),
       url: path,
-      tag: `flow-ask-${ask.id}`,
+      tag: `${ASK_TAG_PREFIX}${ask.id}`,
     }),
   ])
 }
 
 async function tellOwner(flow, { path, status, reason, about, tag }) {
   const shown = redactSecrets(reason)
-  const message = `*${plainSlackText(flow.name)}* ${status}. ${plainSlackText(shown)}\n${config.publicUrl}${path}`
+  const message = `*${plainSlackText(redactSecrets(flow.name))}* ${status}. ${plainSlackText(shown)}\n${config.publicUrl}${path}`
 
   await Promise.all([
     messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about }),
@@ -61,7 +63,7 @@ async function tellOwner(flow, { path, status, reason, about, tag }) {
 export async function notifyFlowEnded(flow, { runId, status, reason }) {
   const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
 
-  await tellOwner(flow, { path, status, reason, about: `run ${runId}`, tag: `flow-run-${runId}` })
+  await tellOwner(flow, { path, status, reason, about: `run ${runId}`, tag: `${RUN_TAG_PREFIX}${runId}` })
 }
 
 function tellAboutFlow(flow, { status, reason, tag }) {

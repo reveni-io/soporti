@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { ROUTES } from '../../router/constants.js'
 import { describeStart, flowAskPath, flowPath, flowRunPath } from './block-catalog.js'
 
 function graphWith(block) {
@@ -34,18 +35,18 @@ describe('describeStart', () => {
 
 describe('flowPath', () => {
   it('builds the link to a flow', () => {
-    expect(flowPath(3)).toBe('/flows/3')
+    expect(flowPath(3)).toBe(ROUTES.FLOW.replace(':flowId', '3'))
   })
 })
 
 describe('flowAskPath', () => {
   it('builds the link to an ask', () => {
-    expect(flowAskPath(5)).toBe('/flows/asks/5')
+    expect(flowAskPath(5)).toBe(ROUTES.FLOW_ASK.replace(':askId', '5'))
   })
 })
 
 describe('flowRunPath', () => {
   it('builds the link to a run of a flow', () => {
-    expect(flowRunPath(3, 11)).toBe('/flows/3/runs?run=11')
+    expect(flowRunPath(3, 11)).toBe(`${ROUTES.FLOW_RUNS.replace(':flowId', '3')}?run=11`)
   })
 })

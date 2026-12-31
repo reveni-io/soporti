@@ -33,6 +33,7 @@ const TOO_MANY_REQUESTS_STATUS = 429
 const SERVER_ERROR_STATUS = 500
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
+const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Test it again when one of them ends.`
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
 
@@ -80,6 +81,12 @@ function parseSample(body) {
 
 async function stopTests(flowId, userId) {
   await forgetFlowRuns(await stopLiveFlowTests(flowId, userId))
+}
+
+async function startTest(flow, { userId, trigger }) {
+  await stopTests(flow.id, userId)
+
+  return startFlowRun(flow, { userId, trigger, isTest: true })
 }
 
 async function startGoOnRun(flow, { failed, start, userId }) {
@@ -358,10 +365,10 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
+    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY_TESTING })
 
-    await stopTests(req.flowId, req.user.id)
-
-    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger: source.readSample(sample), isTest: true })
+    const trigger = source.readSample(sample)
+    const { run } = await startCounted(flow.id, startTest(flow, { userId: req.user.id, trigger }))
 
     res.status(202).json({ run })
   } catch (err) {

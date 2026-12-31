@@ -15,27 +15,23 @@ const LOADERS = {
   [FLOW_TEAM_FIELD]: getShortcutTeams,
 }
 
+const LOADING = 'loading'
+const LOADED = 'loaded'
+
 export function usePickLists(token, onLogout) {
   const [lists, setLists] = useState({})
-  const requestedRef = useRef(new Set())
-
-  useEffect(() => {
-    function handleFocus() {
-      requestedRef.current.clear()
-    }
-
-    window.addEventListener('focus', handleFocus)
-    return () => window.removeEventListener('focus', handleFocus)
-  }, [])
+  const shownRef = useRef(new Set())
+  const requestedRef = useRef(new Map())
 
   const load = useCallback(
     async kind => {
       if (requestedRef.current.has(kind)) return
 
-      requestedRef.current.add(kind)
+      requestedRef.current.set(kind, LOADING)
       try {
         const config = await LOADERS[kind](token)
 
+        requestedRef.current.set(kind, LOADED)
         setLists(prev => ({ ...prev, [kind]: { config, error: null } }))
       } catch (err) {
         if (isUnauthorized(err)) {
@@ -44,11 +40,33 @@ export function usePickLists(token, onLogout) {
         }
 
         requestedRef.current.delete(kind)
-        setLists(prev => ({ ...prev, [kind]: { config: null, error: err.message } }))
+        setLists(prev => (prev[kind]?.config ? prev : { ...prev, [kind]: { config: null, error: err.message } }))
       }
     },
     [token, onLogout]
   )
 
-  return { lists, load }
+  const show = useCallback(
+    kind => {
+      shownRef.current.add(kind)
+      load(kind)
+
+      return () => shownRef.current.delete(kind)
+    },
+    [load]
+  )
+
+  useEffect(() => {
+    function handleFocus() {
+      requestedRef.current.forEach((state, kind) => {
+        if (state === LOADED) requestedRef.current.delete(kind)
+      })
+      shownRef.current.forEach(load)
+    }
+
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
+  }, [load])
+
+  return { lists, show }
 }

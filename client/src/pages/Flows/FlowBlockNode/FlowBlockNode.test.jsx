@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import FlowBlockNode from './FlowBlockNode.jsx'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
@@ -31,9 +31,9 @@ describe('FlowBlockNode', () => {
     expect(screen.getByText('Is it urgent?')).toBeInTheDocument()
     expect(screen.getByText('@urgent')).toBeInTheDocument()
     expect(screen.getByTestId('target-in')).toBeInTheDocument()
-    expect(screen.getByTestId('source-yes')).toHaveTextContent('Yes')
+    expect(within(screen.getByTestId('source-yes')).getByText('Yes')).toBeInTheDocument()
     expect(screen.getByTestId('source-yes')).toHaveAttribute('data-top', `${100 / 3}%`)
-    expect(screen.getByTestId('source-no')).toHaveTextContent('No')
+    expect(within(screen.getByTestId('source-no')).getByText('No')).toBeInTheDocument()
   })
 
   it('has no way in when it starts the flow', () => {
@@ -66,7 +66,7 @@ describe('FlowBlockNode', () => {
     rerender(<FlowBlockNode id="g" data={{ block, ports: [...ports, { id: 'spent', label: 'After 2' }] }} selected />)
 
     expect(screen.getByTestId('source-pass')).toHaveAttribute('data-top', '25%')
-    expect(screen.getByTestId('source-spent')).toHaveTextContent('After 2')
+    expect(within(screen.getByTestId('source-spent')).getByText('After 2')).toBeInTheDocument()
     expect(screen.getByTestId('source-spent')).toHaveAttribute('data-top', '75%')
     expect(updateNodeInternals).toHaveBeenCalledTimes(1)
     expect(updateNodeInternals).toHaveBeenCalledWith('g')
@@ -106,7 +106,7 @@ describe('FlowBlockNode', () => {
     )
 
     expect(screen.queryByTestId('source-yes')).toBeNull()
-    expect(screen.getByTestId('source-warn')).toHaveTextContent('Warns')
+    expect(within(screen.getByTestId('source-warn')).getByText('Warns')).toBeInTheDocument()
     expect(screen.getByTestId('source-warn')).toHaveAttribute('data-top', `${200 / 3}%`)
     expect(updateNodeInternals).toHaveBeenCalledTimes(1)
     expect(updateNodeInternals).toHaveBeenCalledWith('g')

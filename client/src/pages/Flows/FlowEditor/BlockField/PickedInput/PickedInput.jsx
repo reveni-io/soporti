@@ -23,12 +23,10 @@ const PICKS = {
 
 export default function PickedInput({ field, value, picks, onChange }) {
   const pick = PICKS[field.kind]
-  const { lists, load } = picks
+  const { lists, show } = picks
   const { config, error } = lists[field.kind] ?? {}
 
-  useEffect(() => {
-    load(field.kind)
-  }, [load, field.kind])
+  useEffect(() => show(field.kind), [show, field.kind])
 
   if (error) return <p className="alert alert--error">{error}</p>
   if (!config) return <p className="picked-input__loading">Loading your {pick.noun}s…</p>

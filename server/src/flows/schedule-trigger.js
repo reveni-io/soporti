@@ -1,5 +1,7 @@
 import { computeNextRun } from '../schedules/next-run.js'
 
+const RUN_KEY_PREFIX = 'run:'
+
 function toTiming({ repeats, day, at, timezone }) {
   const [hour, minute] = at.split(':').map(Number)
 
@@ -17,5 +19,5 @@ export async function findScheduledItems(_userId, start, since) {
 
   const trigger = buildScheduledTrigger(due, since)
 
-  return { items: [{ key: `run:${trigger.at}`, trigger }], checkedUntil: null }
+  return { items: [{ key: `${RUN_KEY_PREFIX}${trigger.at}`, trigger }], checkedUntil: null }
 }

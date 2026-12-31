@@ -4,6 +4,7 @@ import { messageIdOf } from '../schedules/input-keys.js'
 import { findComment, getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
+const TICKET_KEY_PREFIX = 'ticket:'
 const SECOND_MS = 1000
 const VIEW_TOO_BIG =
   'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'
@@ -53,7 +54,7 @@ export async function readTicketTrigger(userId, reference, messageId = null) {
 }
 
 function toItem(candidate, mode) {
-  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `ticket:${candidate.ref}`
+  const key = mode === FLOW_EACH_MESSAGE_MODE ? candidate.key : `${TICKET_KEY_PREFIX}${candidate.ref}`
 
   return { key, ref: candidate.ref, messageId: messageIdOf(candidate.key) }
 }

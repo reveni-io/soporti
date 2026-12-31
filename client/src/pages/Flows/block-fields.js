@@ -42,13 +42,17 @@ import {
 } from '../../constants.js'
 
 const TIME_NONE = 'none'
+
 const OPERATOR_IS_NOT = 'is_not'
 const OPERATOR_CONTAINS = 'contains'
+
 const EACH_MESSAGE_MODE = 'message'
 const GMAIL_DRAFT = 'draft'
+
 const SHORTCUT_BUG = 'bug'
 const SHORTCUT_FEATURE = 'feature'
 const SHORTCUT_COMMENT = 'comment'
+
 const ID_DATA = 'id'
 const URL_DATA = 'url'
 const SUBJECT_DATA = 'subject'
@@ -60,6 +64,7 @@ const ANSWER_DATA = 'answer'
 const WARNINGS_DATA = 'warnings'
 const TEXT_DATA = 'text'
 const LINK_DATA = 'link'
+
 const WAIT_LIMITS = [FLOW_TIME_DAY, FLOW_TIME_HOUR]
 const WAIT_OPTIONS = [
   ...WAIT_LIMITS.map(limit => FLOW_WAIT_TIMES.find(time => time.value === limit)),
@@ -87,19 +92,26 @@ const SHORTCUT_OPTIONS = [
   { value: SHORTCUT_FEATURE, name: 'New feature' },
   { value: SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
+
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
 const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
+
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
+
 const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FLOW_CUSTOMER_FIELD, BODY_DATA]
 const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FROM_DATA, BODY_DATA]
+
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
+
 const MAIN_FIELDS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: BODY_DATA,
   [FLOW_GMAIL_EMAILS_BLOCK]: BODY_DATA,
   [FLOW_SCHEDULE_BLOCK]: SINCE_DATA,
 }
+
 const REFERENCE_RE = /^@([a-z0-9_]+)\.([a-z0-9_]+)$/
+
 const DATA_ABOUT = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: {
     [ID_DATA]: 'the ticket number',
@@ -254,6 +266,7 @@ const BLOCK_FIELDS = {
     },
   ],
 }
+
 const GIVES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: () => TICKET_FIELDS,
   [FLOW_GMAIL_EMAILS_BLOCK]: () => EMAIL_FIELDS,
@@ -271,6 +284,7 @@ const GIVES = {
   [FLOW_GMAIL_REPLY_BLOCK]: () => [LINK_DATA],
   [FLOW_GMAIL_LABEL_BLOCK]: () => [LINK_DATA],
 }
+
 const INITIAL_VALUES = {
   [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [ANSWER_DATA] }),
   [FLOW_WAIT_BLOCK]: () => ({ time: FLOW_TIME_DAY }),

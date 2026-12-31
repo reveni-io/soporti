@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { FLOW_RUN_SLOT_MS } from '../constants.js'
+import { FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
 
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
@@ -276,7 +276,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).toHaveBeenLastCalledWith(14)
   })
 
-  it('counts a run that goes on after an answer given on the web or in Slack in the three of its flow', async () => {
+  it('counts a run that goes on after an answer given on the web or in a direct message in the three of its flow', async () => {
     continueFlowRun.mockReturnValue(new Promise(() => {}))
 
     await Promise.all([11, 12, 13, 14].map(id => continueAnsweredRun({ id, flowId: 3, graph: FLOW.graph })))
@@ -288,7 +288,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).not.toHaveBeenCalled()
   })
 
-  it('holds a run answered on the web or in Slack while its flow needs a model and there is none', async () => {
+  it('holds a run answered on the web or in a direct message while its flow needs a model and there is none', async () => {
     const withoutModel = { blocks: [START, { id: 'b', type: 'slack_message' }], lines: [] }
 
     isChannelConfigured.mockResolvedValue(false)
@@ -588,7 +588,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(isChannelConfigured).toHaveBeenCalledTimes(1)
-    expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+    expect(isChannelConfigured).toHaveBeenCalledWith(LLM_CHANNEL_BOTS)
     expect(continueFlowRun).toHaveBeenCalledTimes(1)
     expect(continueFlowRun).toHaveBeenCalledWith(12)
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)

@@ -341,6 +341,7 @@ describe('flow asks routes', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
       answerFlowAsk.mockRejectedValueOnce(new Error('DB down'))
+
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(500)
       consoleError.mockRestore()
     })

@@ -2,24 +2,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
-vi.mock('../db/flows.js', () => ({
-  listFlows: vi.fn(),
-  getFlow: vi.fn(),
-  createFlow: vi.fn(),
-  updateFlow: vi.fn(),
-  setFlowEnabled: vi.fn(),
-  deleteFlow: vi.fn(),
-}))
+vi.mock('../db/flows.js', () => {
+  return {
+    listFlows: vi.fn(),
+    getFlow: vi.fn(),
+    createFlow: vi.fn(),
+    updateFlow: vi.fn(),
+    setFlowEnabled: vi.fn(),
+    deleteFlow: vi.fn(),
+  }
+})
 
-vi.mock('../db/flow-runs.js', () => ({
-  getFlowRun: vi.fn(),
-  listFlowRuns: vi.fn(),
-  listLastFlowRuns: vi.fn(),
-  listWaitingFlowRunIds: vi.fn(),
-  clearFlowRunContinued: vi.fn(),
-  markFlowRunContinued: vi.fn(),
-  stopLiveFlowTests: vi.fn(),
-}))
+vi.mock('../db/flow-runs.js', () => {
+  return {
+    getFlowRun: vi.fn(),
+    listFlowRuns: vi.fn(),
+    listLastFlowRuns: vi.fn(),
+    listWaitingFlowRunIds: vi.fn(),
+    clearFlowRunContinued: vi.fn(),
+    markFlowRunContinued: vi.fn(),
+    stopLiveFlowTests: vi.fn(),
+  }
+})
 vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
@@ -47,6 +51,7 @@ const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
+const FLOW_BUSY_TESTING = 'This flow already has 3 runs at work. Test it again when one of them ends.'
 
 describe('flows routes', () => {
   let app
@@ -1145,6 +1150,54 @@ describe('flows routes', () => {
         },
         { userId: 1, trigger: { id: '', url: '', ...sample }, isTest: true }
       )
+    })
+
+    it('counts a test in the runs at work of its flow and refuses it, keeping the last test, while there are three', async () => {
+      startFlowRun.mockResolvedValue({
+        run: { id: 11, status: 'running', isTest: true },
+        finished: Promise.resolve('ended'),
+      })
+      hasRoomForRun.mockReturnValueOnce(false).mockReturnValueOnce(true)
+
+      const busy = await request(app)
+        .post('/3/tests')
+        .send({ sample: { body: 'The box was crushed.' } })
+      const started = await request(app)
+        .post('/3/tests')
+        .send({ sample: { body: 'The box was crushed.' } })
+
+      expect(busy.status).toBe(409)
+      expect(busy.body).toEqual({ error: FLOW_BUSY_TESTING })
+      expect(started.status).toBe(202)
+      expect(hasRoomForRun.mock.calls).toEqual([[3], [3]])
+      expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
+      expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
+      await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
+    })
+
+    it('takes its place among the runs at work before it stops the last test, so no other run can take it meanwhile', async () => {
+      let stopped
+
+      stopLiveFlowTests.mockReturnValue(new Promise(resolve => (stopped = resolve)))
+
+      const testing = request(app)
+        .post('/3/tests')
+        .send({ sample: { body: 'The box was crushed.' } })
+        .then(res => res)
+
+      await vi.waitFor(() => expect(stopLiveFlowTests).toHaveBeenCalledTimes(1))
+
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
+      expect(startFlowRun).not.toHaveBeenCalled()
+
+      stopped([9])
+
+      expect((await testing).status).toBe(202)
+      expect(startFlowRun).toHaveBeenCalledTimes(1)
     })
 
     it('tests a flow that does not start from a ticket without a sample', async () => {
