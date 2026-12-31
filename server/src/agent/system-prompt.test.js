@@ -1416,6 +1416,15 @@ describe('buildBotPrompt with skills', () => {
     expect(prompt).not.toContain('Step one')
   })
 
+  it('tells the chat to save a skill before any other tool and leaves that rule out of a run', () => {
+    const chat = buildBotPrompt(BOT, { ...CHAT, skills: [] })
+    const run = buildBotPrompt(BOT, { ...RUN, skills: SKILLS })
+
+    expect(chat).toContain('**Save first.** In the turn where you save a skill, call save_skill before any other tool')
+    expect(chat).toContain('Once another tool has run in a turn, save_skill refuses')
+    expect(run).not.toContain('Save first')
+  })
+
   it('uses the skill that fits even unnamed, loads it every time and loads none when nothing fits', () => {
     const prompt = buildBotPrompt(BOT, { ...CHAT, skills: SKILLS })
 

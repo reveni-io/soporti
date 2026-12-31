@@ -95,6 +95,7 @@ describe('the skills of a bot outside its chat with the user', () => {
   ])('can be loaded but not saved or forgotten by a routine run %s', async (_case, input) => {
     await runRoutine({ ...ROUTINE, input })
 
+    expect(run).toHaveBeenCalledTimes(1)
     const [agent] = run.mock.calls[0]
     expect(skillToolsOf(agent)).toEqual(['load_skill'])
     expect(agent.instructions).toContain('- **disputes-summary**: When asked for the weekly disputes summary.')
@@ -113,7 +114,7 @@ describe('the skills of a bot outside its chat with the user', () => {
     await runRoutine(ROUTINE)
 
     expect(run).toHaveBeenCalledTimes(2)
-    expect(listBotSkills).toHaveBeenCalledWith({ botId: 5, userId: 7 })
+    expect(listBotSkills.mock.calls).toEqual([[{ botId: 4, userId: 7 }], [{ botId: 5, userId: 7 }]])
     expect(skillToolsOf(run.mock.calls[1][0])).toEqual(['load_skill'])
   })
 
@@ -129,6 +130,7 @@ describe('the skills of a bot outside its chat with the user', () => {
 
     await runRoutine(ROUTINE)
 
+    expect(getBotSkill).toHaveBeenCalledTimes(1)
     expect(getBotSkill).toHaveBeenCalledWith('disputes-summary', { botId: 4, userId: 7 })
     expect(outputs.map(output => JSON.parse(output))).toEqual([
       { name: 'disputes-summary', instructions: '1. Search the disputes.\n2. Answer with a table.' },
@@ -140,6 +142,7 @@ describe('the skills of a bot outside its chat with the user', () => {
 
     await runRoutine(ROUTINE)
 
+    expect(run).toHaveBeenCalledTimes(1)
     const [agent] = run.mock.calls[0]
     expect(skillToolsOf(agent)).toEqual([])
     expect(agent.instructions).not.toContain('skill')

@@ -17,7 +17,7 @@ const { buildBotSkillTools } = await import('./bot-skill-tools.js')
 
 const SCOPE = { botId: 4, userId: 7 }
 const SKILLS = [{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }]
-const CHAT = { botId: 4, memoryBotId: 4, userId: 7, botSkills: SKILLS }
+const CHAT = { botId: 4, memoryBotId: 4, userId: 7, botSkills: SKILLS, turnToolNames: () => ['save_skill'] }
 const INPUT = {
   name: 'disputes-summary',
   whenToUse: '  When asked for the\n  weekly disputes summary.  ',
@@ -150,6 +150,35 @@ describe('save_skill', () => {
     expect((await execute('save_skill', { ...INPUT, instructions: ' ' })).error).toBe(
       'The text of the instructions is required.'
     )
+    expect(createBotSkill).not.toHaveBeenCalled()
+  })
+
+  it('refuses to save once a tool that reads outside content ran in this turn, and says how to save it later', async () => {
+    const context = { ...CHAT, turnToolNames: () => ['search_gmail_messages', 'save_skill'] }
+
+    const result = await execute('save_skill', INPUT, context)
+
+    expect(result.error).toContain('a skill can only be saved before any other tool runs in this turn')
+    expect(result.error).toContain('"save it as a skill"')
+    expect(createBotSkill).not.toHaveBeenCalled()
+    expect(updateBotSkill).not.toHaveBeenCalled()
+  })
+
+  it('saves after only skill and memory tools ran in this turn', async () => {
+    const context = { ...CHAT, turnToolNames: () => ['load_skill', 'save_memory', 'save_skill'] }
+
+    expect(await execute('save_skill', INPUT, context)).toEqual({
+      name: 'disputes-summary',
+      saved: true,
+      replaced: null,
+    })
+    expect(createBotSkill).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses to save when it cannot tell which tools ran in this turn', async () => {
+    const result = await execute('save_skill', INPUT, { ...CHAT, turnToolNames: null })
+
+    expect(result.error).toContain('a skill can only be saved before any other tool runs in this turn')
     expect(createBotSkill).not.toHaveBeenCalled()
   })
 

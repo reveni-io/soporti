@@ -306,6 +306,8 @@ const HUBSPOT_READ_ACCESS = Object.fromEntries(describeHubspotAreas().map(area =
 const HUBSPOT_WEB_RUN = { permissions: HUBSPOT_HIGHEST_ACCESS, attended: true, canReply: true }
 const ARCHIVED = 'https://mail.google.com/mail/#all'
 const REPLY = { threadId: 't1', to: null, cc: null, bcc: null, subject: null, body: 'Hi', replyAll: false }
+const SKILL_TOOL_NAMES = ['load_skill', 'save_skill', 'forget_skill']
+const BOT_SKILLS = [{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }]
 
 describe('tool definitions', () => {
   it('exports all core tools', () => {
@@ -975,12 +977,8 @@ describe('buildAgentTools', () => {
     expect(MEMORY_TOOL_NAMES.some(name => SELECTABLE_TOOL_NAMES.has(name))).toBe(false)
   })
 
-  const SKILL_TOOL_NAMES = ['load_skill', 'save_skill', 'forget_skill']
-  const BOT_SKILLS = [{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }]
-  const NO_REPOS = { unrestricted: false, repos: [], integrations: [] }
-
   it('registers every skill tool in the chat of a bot with skills, outside the selectable tools', () => {
-    const tools = buildAgentTools(NO_REPOS, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
+    const tools = buildAgentTools(RESTRICTED, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
     const restricted = restrictToolsByName(tools, ['search_code'])
 
     expect(names(restricted)).toEqual(expect.arrayContaining(SKILL_TOOL_NAMES))
@@ -988,14 +986,14 @@ describe('buildAgentTools', () => {
   })
 
   it('registers only load_skill in a routine run or a request of a bot with skills', () => {
-    const tools = buildAgentTools(NO_REPOS, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
+    const tools = buildAgentTools(RESTRICTED, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
 
     expect(names(tools)).toEqual([...TIME_TOOL_NAMES, ...MEMORY_TOOL_NAMES, 'load_skill'])
   })
 
   it('tells the chat of a bot in save_memory that a way of doing a task is a skill', () => {
-    const chat = buildAgentTools(NO_REPOS, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: [] })
-    const run = buildAgentTools(NO_REPOS, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: [] })
+    const chat = buildAgentTools(RESTRICTED, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: [] })
+    const run = buildAgentTools(RESTRICTED, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: [] })
     const describeSaveMemory = tools => tools.find(candidate => candidate.name === 'save_memory').description
 
     expect(names(chat)).toEqual([...TIME_TOOL_NAMES, ...ROUTINE_TOOL_NAMES, ...MEMORY_TOOL_NAMES, 'save_skill'])

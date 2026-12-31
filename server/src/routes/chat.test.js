@@ -271,6 +271,7 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -417,6 +418,7 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -454,6 +456,7 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -728,6 +731,7 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -827,6 +831,7 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -973,6 +978,30 @@ describe('POST /api/chat', () => {
     expect(parts).toEqual(expected)
     const [, { uiMessages }] = conversationStore.saveTurn.mock.calls.at(-1)
     expect(uiMessages.at(-1).parts).toEqual(expect.arrayContaining(expected))
+  })
+
+  it('tells the agent which tools ran so far in the turn, so a skill is never saved after reading outside content', async () => {
+    let turnToolNames
+    createAgent.mockImplementationOnce(async (_sources, _profile, options) => {
+      turnToolNames = options.turnToolNames
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: {
+            type: 'tool_call_item',
+            rawItem: { name: 'search_gmail_messages', arguments: '{"query":"label:disputes"}', callId: 'call-1' },
+          },
+        },
+      ])
+    )
+
+    expect(turnToolNames).toBeUndefined()
+    await request(app).post('/').send({ message: 'always answer disputes like this' })
+
+    expect(turnToolNames()).toEqual(['search_gmail_messages'])
   })
 
   it('streams no artifact event when the tool published nothing, so the chat shows no dead card', async () => {
