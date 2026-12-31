@@ -82,6 +82,25 @@ export const botMemories = pgTable(
   table => [index('bot_memories_bot_idx').on(table.botId)]
 )
 
+export const botSkills = pgTable(
+  'bot_skills',
+  {
+    id: serial('id').primaryKey(),
+    botId: integer('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    whenToUse: text('when_to_use').notNull(),
+    instructions: text('instructions').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('bot_skills_bot_name_idx').on(table.botId, table.name)]
+)
+
 export const schedules = pgTable(
   'schedules',
   {

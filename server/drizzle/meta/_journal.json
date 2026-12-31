@@ -463,6 +463,13 @@
       "when": 1798719123056,
       "tag": "0065_review_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798749625648,
+      "tag": "0066_bot_skills",
+      "breakpoints": true
     }
   ]
 }
