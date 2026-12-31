@@ -971,6 +971,15 @@ describe('videos', () => {
       [`/api/videos/${VIDEO_ID}/versions/1/export`, 'POST'],
       [`/api/videos/${VIDEO_ID}/versions/1/export/cancel`, 'POST'],
     ])
+    expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify({ subtitles: false }))
+  })
+
+  it('asks for the subtitles burned into the MP4', async () => {
+    await exportVideoVersion('tok', VIDEO_ID, 1, { subtitles: true })
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/1/export`)
+    expect(lastCall()[1].body).toBe(JSON.stringify({ subtitles: true }))
   })
 
   it('reads the preview bundle of a version', async () => {

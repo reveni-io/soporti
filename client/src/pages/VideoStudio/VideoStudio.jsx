@@ -101,6 +101,14 @@ function VersionActions({ video, selection, token, onLogout, busy, actions }) {
   if (version.status !== VERSION_STATUSES.READY) return null
 
   return (
-    <ExportActions video={video} version={version} token={token} onLogout={onLogout} busy={busy} actions={actions} />
+    <ExportActions
+      key={version.version}
+      video={video}
+      version={version}
+      token={token}
+      onLogout={onLogout}
+      busy={busy}
+      actions={actions}
+    />
   )
 }

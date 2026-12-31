@@ -101,6 +101,20 @@ describe('useVideoActions', () => {
     expect(onVideo).toHaveBeenCalledWith(queued)
   })
 
+  it('exports a version with the subtitles it is asked for', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ video: { id: VIDEO_ID, status: 'ready' } }, 202))
+
+    const { result } = renderHook(() =>
+      useVideoActions({ token: 'tok', id: VIDEO_ID, onLogout: vi.fn(), onVideo: vi.fn() })
+    )
+
+    await act(() => result.current.exportVersion(2, { subtitles: true }))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/export`)
+    expect(global.fetch.mock.calls[0][1].body).toBe(JSON.stringify({ subtitles: true }))
+  })
+
   it('creates a share link with the absolute api url and closes it', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ url: '/api/share/videos/abc123' }))
 
