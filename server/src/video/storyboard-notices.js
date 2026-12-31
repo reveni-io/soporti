@@ -2,18 +2,23 @@ import { z } from 'zod'
 
 const LONG_NARRATION = 'The voiceover of these scenes takes longer to say than the scene lasts'
 const LONG_NARRATION_HINT = 'Shorten their voiceover or give them more time, then generate the video.'
+const MISSING_IMAGES_NOTICE = 'Not in the repositories or the attachments, so the video will show the name as text'
+const MISSING_IMAGES_HINT = 'To show the real images, attach them to a message in this conversation.'
+const MISSING_LIBRARIES_NOTICE =
+  'Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them'
+const MISSING_LIBRARIES_HINT = 'To show them as they are, add their repositories in the brief.'
 
 const NOTICES = [
   {
     field: 'missingImages',
     describe: names => {
-      return `Not in the repositories or the attachments, so the video will show the name as text: ${names.join(', ')}. To show the real images, attach them to a message in this conversation.`
+      return `${MISSING_IMAGES_NOTICE}: ${names.join(', ')}. ${MISSING_IMAGES_HINT}`
     },
   },
   {
     field: 'missingLibraries',
     describe: names => {
-      return `Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: ${names.join(', ')}. To show them as they are, add their repositories in the brief.`
+      return `${MISSING_LIBRARIES_NOTICE}: ${names.join(', ')}. ${MISSING_LIBRARIES_HINT}`
     },
   },
 ]

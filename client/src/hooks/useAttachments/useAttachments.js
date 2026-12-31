@@ -60,5 +60,13 @@ export function useAttachments(token, onLogout, initialAttachments = NO_ATTACHME
     setAttachments([])
   }
 
-  return { attachments, isUploading, error, addFiles, removeAttachment, clearAttachments }
+  return {
+    attachments,
+    isUploading,
+    canAddMore: !isUploading && attachments.length < VIDEO_MAX_ATTACHMENTS,
+    error,
+    addFiles,
+    removeAttachment,
+    clearAttachments,
+  }
 }

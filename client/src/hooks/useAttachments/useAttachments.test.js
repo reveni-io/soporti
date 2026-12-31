@@ -72,6 +72,41 @@ describe('useAttachments', () => {
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
+  it('takes more files only while it is not uploading and holds fewer than five', async () => {
+    let finishUpload
+    global.fetch = vi.fn().mockReturnValue(
+      new Promise(resolve => {
+        finishUpload = () => resolve(respond({ attachment: { name: 'e.pdf', text: 'E' } }))
+      })
+    )
+    const saved = ['a', 'b', 'c', 'd'].map(name => ({ name: `${name}.pdf`, text: name }))
+
+    const { result } = renderHook(() => useAttachments('tok', vi.fn(), saved))
+
+    expect(result.current.canAddMore).toBe(true)
+
+    let upload
+    act(() => {
+      upload = result.current.addFiles([pdf('e.pdf')])
+    })
+
+    expect(result.current.canAddMore).toBe(false)
+
+    await act(async () => {
+      finishUpload()
+      await upload
+    })
+
+    expect(result.current.attachments).toHaveLength(5)
+    expect(result.current.canAddMore).toBe(false)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/attachments?name=e.pdf')
+
+    act(() => result.current.removeAttachment(0))
+
+    expect(result.current.canAddMore).toBe(true)
+  })
+
   it('refuses a file over the size limit', async () => {
     global.fetch = vi.fn()
 

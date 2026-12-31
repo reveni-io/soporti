@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from './__fixtures__/video.js'
-import { VIDEO_PREVIEW_MESSAGES, VIDEO_PREVIEW_SOURCE } from '../../constants.js'
+import { VIDEO_BRIEF_FOCUS, VIDEO_PREVIEW_MESSAGES, VIDEO_PREVIEW_SOURCE } from '../../constants.js'
 
 const VIDEO_ID = storyboardVideoFixture.id
 const VIDEO_URL = `/api/videos/${VIDEO_ID}`
@@ -405,7 +405,7 @@ describe('VideoStudio', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add the repo' }))
 
-    expect(await screen.findByText('Brief page, focus on repos')).toBeInTheDocument()
+    expect(await screen.findByText(`Brief page, focus on ${VIDEO_BRIEF_FOCUS.REPOS}`)).toBeInTheDocument()
   })
 
   it('opens the file picker of the conversation from the notice of a missing image', async () => {

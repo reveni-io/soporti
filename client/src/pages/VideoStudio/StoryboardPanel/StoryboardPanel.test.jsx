@@ -123,11 +123,13 @@ describe('StoryboardPanel', () => {
     await user.click(within(notices).getByRole('button', { name: 'Add the repo' }))
 
     expect(onAddRepo).toHaveBeenCalledTimes(1)
+    expect(onAddRepo).toHaveBeenCalledWith()
     expect(onAttachFiles).not.toHaveBeenCalled()
 
     await user.click(within(notices).getByRole('button', { name: 'Attach a logo' }))
 
     expect(onAttachFiles).toHaveBeenCalledTimes(1)
+    expect(onAttachFiles).toHaveBeenCalledWith()
     expect(within(notices).getAllByRole('button')).toHaveLength(2)
   })
 
