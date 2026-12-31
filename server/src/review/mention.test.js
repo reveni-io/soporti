@@ -243,7 +243,7 @@ describe('runMention', () => {
     mockRunMentionAgent.mockImplementation(async () => {
       controller.abort()
 
-      return 'Sí, cuadra.'
+      return 'Yes, it matches.'
     })
 
     await runMention(mention(), { logger: silentLogger, signal: controller.signal })

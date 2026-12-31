@@ -120,7 +120,7 @@ export class ReviewQueue {
     while (!this.#stopped && this.#running.size < this.concurrency) {
       const claimed = await claimNextReviewJob(this.#busySupersedeKeys())
 
-      if (!claimed) return
+      if (!claimed || this.#stopped) return
 
       this.#launch(claimed)
     }

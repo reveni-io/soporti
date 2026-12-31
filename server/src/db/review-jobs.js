@@ -5,6 +5,7 @@ import { reviewJobs } from './schema.js'
 const QUEUED = 'queued'
 const RUNNING = 'running'
 const IN_FLIGHT = 'in-flight'
+const REVIEW_JOB_LOCK_NAMESPACE = 72_043
 
 const MATCHED_COLUMNS = {
   id: reviewJobs.id,
@@ -41,6 +42,10 @@ export async function saveReviewJob(job) {
   const now = new Date()
 
   return getDb().transaction(async tx => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${REVIEW_JOB_LOCK_NAMESPACE}, hashtext(${job.supersedeKey ?? job.dedupeKey}))`
+    )
+
     const rows = await tx.select(MATCHED_COLUMNS).from(reviewJobs).where(matchesJob(job)).for('update')
     const duplicate = rows.find(row => row.dedupeKey === job.dedupeKey)
 

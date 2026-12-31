@@ -175,6 +175,9 @@ describe('POST /api/webhooks/github', () => {
     const res = await post(buildApp(queue, { logger }), commandPayload(), { event: 'issue_comment' })
 
     expect(res.body).toEqual({ queued: true })
+    expect(queue.enqueue).toHaveBeenCalledTimes(1)
+    expect(queue.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'mention_command' }))
+    expect(logger.log).toHaveBeenCalledTimes(1)
     expect(logger.log).toHaveBeenCalledWith(
       '[review] Queued mention_command for acme-io/app#7@HEAD (superseding an older review of this PR)'
     )

@@ -91,7 +91,10 @@ function untilAborted(signal) {
   return new Promise(resolve => signal.addEventListener('abort', resolve))
 }
 
-const tick = () => new Promise(res => setImmediate(res))
+function tick() {
+  return new Promise(res => setImmediate(res))
+}
+
 const silentLogger = { log: vi.fn(), error: vi.fn() }
 
 function storedStatuses() {
@@ -241,6 +244,7 @@ describe('ReviewQueue', () => {
     await tick()
 
     expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledTimes(2)
+    expect(mockRequeueInterruptedReviewJobs).toHaveBeenCalledWith(3)
     expect(startedKeys(processor)).toEqual(['repo#1@sha'])
   })
 
@@ -264,6 +268,31 @@ describe('ReviewQueue', () => {
     expect(mockClaimNextReviewJob).not.toHaveBeenCalled()
     expect(processor).not.toHaveBeenCalled()
     expect(storedStatuses()).toEqual(['repo#1@sha:queued'])
+  })
+
+  it('launches nothing it claimed after it stopped, and leaves that job running for the next task', async () => {
+    const claim = deferred()
+    const processor = vi.fn()
+    const queue = new ReviewQueue({ processor, logger: silentLogger })
+    await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
+    const claimFromTable = mockClaimNextReviewJob.getMockImplementation()
+    mockClaimNextReviewJob.mockImplementationOnce(async busySupersedeKeys => {
+      await claim.promise
+
+      return claimFromTable(busySupersedeKeys)
+    })
+
+    queue.start()
+    await tick()
+    queue.stop()
+    claim.resolve()
+    await tick()
+
+    expect(mockClaimNextReviewJob).toHaveBeenCalledTimes(1)
+    expect(mockClaimNextReviewJob).toHaveBeenCalledWith([])
+    expect(processor).not.toHaveBeenCalled()
+    expect(mockDeleteReviewJob).not.toHaveBeenCalled()
+    expect(storedStatuses()).toEqual(['repo#1@sha:running'])
   })
 
   it('leaves the queued and running jobs stored when it stops', async () => {

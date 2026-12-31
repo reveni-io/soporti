@@ -38,6 +38,11 @@ function makeChain(op) {
 }
 
 const handle = {
+  execute: statement => {
+    calls.push({ op: 'execute', steps: { statement } })
+
+    return Promise.resolve()
+  },
   select: () => makeChain('select'),
   insert: () => makeChain('insert'),
   update: () => makeChain('update'),
@@ -63,6 +68,10 @@ function boundValues(call) {
   return DIALECT.sqlToQuery(call.steps.where).params
 }
 
+function lockedKeys() {
+  return callsOf('execute').map(call => DIALECT.sqlToQuery(call.steps.statement).params)
+}
+
 beforeEach(() => {
   queue = []
   calls = []
@@ -80,6 +89,7 @@ describe('saveReviewJob', () => {
 
     expect(await db.saveReviewJob(PUSH)).toEqual({ accepted: true, superseded: false, replacedIds: [] })
     expect(callsOf('delete')).toHaveLength(0)
+    expect(callsOf('insert')).toHaveLength(1)
     expect(callsOf('insert')[0].steps.values).toEqual({
       dedupeKey: 'acme/app#7@b2',
       supersedeKey: 'acme/app#7',
@@ -94,8 +104,27 @@ describe('saveReviewJob', () => {
 
     await db.saveReviewJob(MENTION)
 
+    expect(callsOf('select')).toHaveLength(1)
     expect(boundValues(callsOf('select')[0])).toEqual(['acme/app#7@mention-5'])
+    expect(callsOf('insert')).toHaveLength(1)
     expect(callsOf('insert')[0].steps.values).toMatchObject({ supersedeKey: null, notBefore: NOW })
+  })
+
+  it('locks the PR before reading its jobs, so two pushes at once keep only the newer one', async () => {
+    queue = [[], [{ id: 9 }]]
+
+    await db.saveReviewJob(PUSH)
+
+    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'insert'])
+    expect(lockedKeys()).toEqual([[72_043, 'acme/app#7']])
+  })
+
+  it('locks on the job itself when it has no PR to supersede', async () => {
+    queue = [[], [{ id: 9 }]]
+
+    await db.saveReviewJob(MENTION)
+
+    expect(lockedKeys()).toEqual([[72_043, 'acme/app#7@mention-5']])
   })
 
   it.each([
@@ -153,6 +182,9 @@ describe('claimNextReviewJob', () => {
 
     expect(await db.claimNextReviewJob([])).toEqual({ id: 9, job: PUSH })
 
+    expect(callsOf('select')).toHaveLength(1)
+    expect(callsOf('update')).toHaveLength(1)
+
     const [select] = callsOf('select')
     const [update] = callsOf('update')
 
@@ -176,6 +208,9 @@ describe('requeueInterruptedReviewJobs', () => {
     queue = [[{ job: PUSH }], [{ id: 2 }, { id: 3 }]]
 
     expect(await db.requeueInterruptedReviewJobs(3)).toEqual({ abandoned: [PUSH], requeued: 2 })
+
+    expect(callsOf('delete')).toHaveLength(1)
+    expect(callsOf('update')).toHaveLength(1)
 
     const [dropped] = callsOf('delete')
     const [requeued] = callsOf('update')
