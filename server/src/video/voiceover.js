@@ -103,12 +103,12 @@ async function recordClip(video, { clip, voice, userId }) {
   return pcm
 }
 
-function recordClipOnce(video, { clip, voice, userId }) {
-  const id = `${video.id}:${clip.key}`
+export function recordClipOnce(videoId, key, record) {
+  const id = `${videoId}:${key}`
 
   if (RECORDINGS.has(id)) return RECORDINGS.get(id)
 
-  const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
+  const recording = record().finally(() => RECORDINGS.delete(id))
 
   RECORDINGS.set(id, recording)
 
@@ -127,5 +127,5 @@ export async function readSceneVoice(video, sceneId, { userId }) {
 
   if (stored) return stored
 
-  return recordClipOnce(video, { clip, voice, userId })
+  return recordClipOnce(video.id, clip.key, () => recordClip(video, { clip, voice, userId }))
 }

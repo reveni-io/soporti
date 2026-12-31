@@ -19,7 +19,7 @@ vi.mock('../db/video-versions.js', () => {
 const { getActiveVoice, isSpeechReady, recordSpeech } = await import('../voice/client.js')
 const { findVoiceClipDurations, readVoiceClips, saveVoiceClip } = await import('../db/video-voice-clips.js')
 const { findVersionVoiceover, getVersionVoiceover, saveVersionVoiceover } = await import('../db/video-versions.js')
-const { clipKey } = await import('./voiceover.js')
+const { clipKey, recordClipOnce } = await import('./voiceover.js')
 const { VideoProjectError } = await import('./project-error.js')
 const { SpeechProviderError } = await import('../voice/speech-error.js')
 const { loadVersionVoiceover, prepareVersionVoiceover } = await import('./version-voiceover.js')
@@ -108,8 +108,9 @@ describe('prepareVersionVoiceover', () => {
     ]
 
     expect(prepared).toEqual({ script, storyboard: item.video.storyboard, notes: [] })
-    expect(findVoiceClipDurations).toHaveBeenCalledTimes(1)
-    expect(findVoiceClipDurations).toHaveBeenCalledWith(VIDEO_ID, [HOOK_KEY, END_KEY])
+    expect(findVoiceClipDurations).toHaveBeenCalledTimes(2)
+    expect(findVoiceClipDurations).toHaveBeenNthCalledWith(1, VIDEO_ID, [HOOK_KEY, END_KEY])
+    expect(findVoiceClipDurations).toHaveBeenNthCalledWith(2, VIDEO_ID, [END_KEY])
     expect(recordSpeech).toHaveBeenCalledTimes(1)
     expect(recordSpeech).toHaveBeenCalledWith(END_TEXT, { voice: CLARA, language: 'es', userId: 7, signal })
     expect(saveVoiceClip).toHaveBeenCalledTimes(1)
@@ -123,6 +124,33 @@ describe('prepareVersionVoiceover', () => {
     })
     expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(saveVersionVoiceover).toHaveBeenCalledWith(41, script)
+  })
+
+  it('keeps the length of the audio stored first when another recording of the same line won', async () => {
+    findVoiceClipDurations.mockResolvedValueOnce(new Map()).mockResolvedValue(new Map([[HOOK_KEY, 1800]]))
+
+    const prepared = await prepare()
+
+    expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(prepared.script.map(line => line.durationMs)).toEqual([1800, 2 * MS_PER_SECOND])
+  })
+
+  it('joins a recording of the same line already in flight instead of calling the provider again', async () => {
+    let finish
+    const listening = recordClipOnce(VIDEO_ID, HOOK_KEY, () => new Promise(resolve => (finish = resolve)))
+    const preparing = prepare()
+
+    await vi.waitFor(() => expect(findVoiceClipDurations).toHaveBeenCalledTimes(1))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    finish(pcmOf(3))
+
+    const [, prepared] = await Promise.all([listening, preparing])
+
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith(END_TEXT, expect.objectContaining({ voice: CLARA }))
+    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
+    expect(saveVoiceClip).toHaveBeenCalledWith(expect.objectContaining({ key: END_KEY }))
+    expect(prepared.script.map(line => line.durationMs)).toEqual([3 * MS_PER_SECOND, 2 * MS_PER_SECOND])
   })
 
   it('keeps the script of the version a change starts from, recording it again with the current voice', async () => {
@@ -173,11 +201,21 @@ describe('prepareVersionVoiceover', () => {
   })
 
   it('names a generic reason when the provider gives none', async () => {
-    recordSpeech.mockRejectedValue(new Error('boom'))
+    recordSpeech.mockRejectedValue(new SpeechProviderError('boom'))
 
     await expect(prepare()).rejects.toThrow(
       'The voiceover of the scene "Hook" could not be recorded: the voice provider failed'
     )
+  })
+
+  it('fails with the storage error itself, not as a provider failure, when the audio cannot be saved', async () => {
+    const failure = new Error('connection reset')
+
+    saveVoiceClip.mockRejectedValueOnce(failure)
+
+    await expect(prepare()).rejects.toBe(failure)
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
 
   it('stops without trying again once the version is cancelled', async () => {
@@ -193,7 +231,7 @@ describe('prepareVersionVoiceover', () => {
     expect(recordSpeech).toHaveBeenCalledTimes(1)
   })
 
-  it('gives a scene the time its voice took and says so in the version message', async () => {
+  it('gives a scene the time its voice took and proposes shortening it in the version message', async () => {
     recordSpeech.mockResolvedValueOnce(pcmOf(4.25)).mockResolvedValueOnce(pcmOf(2))
 
     const prepared = await prepare()
@@ -204,7 +242,9 @@ describe('prepareVersionVoiceover', () => {
       [4.3, 8.3],
       [8.3, 12.3],
     ])
-    expect(prepared.notes).toEqual(['The voice took longer than planned, so "Hook" got more time (now 0:12).'])
+    expect(prepared.notes).toEqual([
+      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.3 s instead of 12 s. Shorten their voiceover in the storyboard to keep it at 12 s.',
+    ])
   })
 
   it('fails the version when the voice would make the video longer than allowed', async () => {
@@ -214,8 +254,9 @@ describe('prepareVersionVoiceover', () => {
     long.video.storyboard.scenes[2].end = MAX_VIDEO_DURATION_SECONDS
     recordSpeech.mockResolvedValueOnce(pcmOf(5)).mockResolvedValueOnce(pcmOf(2))
 
-    await expect(prepare(long)).rejects.toThrow(VideoProjectError)
-    await expect(prepare(long)).rejects.toThrow('shorten the voiceover of Hook')
+    await expect(prepare(long)).rejects.toEqual(
+      new VideoProjectError('The voiceover needs 1:31 but a video lasts at most 1:30: shorten the voiceover of Hook.')
+    )
   })
 })
 

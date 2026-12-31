@@ -1,10 +1,11 @@
 import { getActiveVoice, isSpeechReady, recordSpeech } from '../voice/client.js'
 import { findVoiceClipDurations, readVoiceClips, saveVoiceClip } from '../db/video-voice-clips.js'
 import { findVersionVoiceover, getVersionVoiceover, saveVersionVoiceover } from '../db/video-versions.js'
-import { clipKey, pcmDurationMs } from './voiceover.js'
+import { clipKey, pcmDurationMs, recordClipOnce } from './voiceover.js'
 import { fitScenesToVoice, isNarrated } from './narration.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { SpeechProviderError } from '../voice/speech-error.js'
 import { MAX_VIDEO_DURATION_SECONDS } from '../constants.js'
 
 const NO_VOICE_NOTE = 'It has no voiceover: no voice is set up in /admin → Voice.'
@@ -40,16 +41,26 @@ async function recordOnce(job, { line, voice, signal }) {
   }
 }
 
-async function recordLine(job, { line, voice, signal }) {
+async function recordAndSave(job, { line, voice, signal }) {
+  const pcm = await recordOnce(job, { line, voice, signal })
+
+  await saveVoiceClip({
+    videoId: job.videoId,
+    key: line.key,
+    text: line.text,
+    voice,
+    pcm,
+    durationMs: pcmDurationMs(pcm),
+  })
+
+  return pcm
+}
+
+async function recordShared(job, { line, voice, signal }) {
   try {
-    const pcm = await recordOnce(job, { line, voice, signal })
-    const durationMs = pcmDurationMs(pcm)
-
-    await saveVoiceClip({ videoId: job.videoId, key: line.key, text: line.text, voice, pcm, durationMs })
-
-    return durationMs
+    return await recordClipOnce(job.videoId, line.key, () => recordAndSave(job, { line, voice, signal }))
   } catch (error) {
-    if (signal.aborted) throw error
+    if (signal.aborted || !(error instanceof SpeechProviderError)) throw error
 
     const reason = error.userMessage ?? PROVIDER_FAILURE
 
@@ -59,27 +70,39 @@ async function recordLine(job, { line, voice, signal }) {
   }
 }
 
+async function recordLine(job, { line, voice, signal }) {
+  const pcm = await recordShared(job, { line, voice, signal })
+  const stored = await findVoiceClipDurations(job.videoId, [line.key])
+
+  return stored.get(line.key) ?? pcmDurationMs(pcm)
+}
+
 async function voiceLines(job, { voice, signal }) {
   const lines = (await scriptLines(job)).map(line => {
     return { ...line, key: clipKey(line.text, job.video.brief.language, voice) }
   })
-  const stored = await findVoiceClipDurations(job.videoId, [...new Set(lines.map(line => line.key))])
+  const known = new Map(await findVoiceClipDurations(job.videoId, [...new Set(lines.map(line => line.key))]))
   const script = []
 
   for (const line of lines) {
-    const durationMs = stored.get(line.key) ?? (await recordLine(job, { line, voice, signal }))
+    const durationMs = known.get(line.key) ?? (await recordLine(job, { line, voice, signal }))
 
-    stored.set(line.key, durationMs)
+    known.set(line.key, durationMs)
     script.push({ ...line, durationMs })
   }
 
   return script
 }
 
-function describeLengthened(lengthened, storyboard) {
-  const names = lengthened.map(title => `"${title}"`).join(', ')
+function formatSeconds(seconds) {
+  return `${Number(seconds.toFixed(1))} s`
+}
 
-  return `The voice took longer than planned, so ${names} got more time (now ${formatClock(storyboard.durationSeconds)}).`
+function describeLengthened(lengthened, { planned, fitted }) {
+  const names = lengthened.map(title => `"${title}"`).join(', ')
+  const asked = formatSeconds(planned.durationSeconds)
+
+  return `The voice took longer than planned, so ${names} got more time: the video lasts ${formatSeconds(fitted.durationSeconds)} instead of ${asked}. Shorten their voiceover in the storyboard to keep it at ${asked}.`
 }
 
 function fitToScript(job, script) {
@@ -94,7 +117,9 @@ function fitToScript(job, script) {
 
   if (fitted.lengthened.length === 0) return { storyboard: fitted.storyboard, notes: [] }
 
-  return { storyboard: fitted.storyboard, notes: [describeLengthened(fitted.lengthened, fitted.storyboard)] }
+  const note = describeLengthened(fitted.lengthened, { planned: job.video.storyboard, fitted: fitted.storyboard })
+
+  return { storyboard: fitted.storyboard, notes: [note] }
 }
 
 export async function prepareVersionVoiceover(job, { signal }) {
@@ -117,7 +142,5 @@ export async function loadVersionVoiceover(versionId, videoId) {
 
   const clips = await readVoiceClips(videoId, [...new Set(script.map(line => line.key))])
 
-  return script
-    .filter(line => clips.has(line.key))
-    .map(line => ({ sceneId: line.sceneId, pcm: clips.get(line.key) }))
+  return script.filter(line => clips.has(line.key)).map(line => ({ sceneId: line.sceneId, pcm: clips.get(line.key) }))
 }
