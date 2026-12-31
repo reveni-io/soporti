@@ -6,6 +6,7 @@ import VideoBrief from './VideoBrief.jsx'
 import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
 
 const STORY_ID = 1290
+const STORY_TOOLS_URL = '/api/videos/story-tools'
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
@@ -475,7 +476,7 @@ describe('VideoBrief', () => {
 
   it('offers a story when a task tool is connected and shows the story a pasted link points to', async () => {
     mockApi({
-      'GET /api/videos/story-tools': respond({ storyTools: ['Shortcut'] }),
+      [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: ['Shortcut'] }),
       'POST /api/videos/brief-suggestion': respond({
         suggestion: { fields: { repos: ['acme/api'] }, candidates: [] },
         source: { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' },
@@ -503,7 +504,7 @@ describe('VideoBrief', () => {
   })
 
   it('never offers a story when no task tool is connected', async () => {
-    mockApi({ 'GET /api/videos/story-tools': respond({ storyTools: [] }) })
+    mockApi({ [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: [] }) })
 
     render(
       <MemoryRouter initialEntries={['/videos/new']}>
@@ -514,10 +515,10 @@ describe('VideoBrief', () => {
     )
 
     await waitFor(() => {
-      expect(global.fetch.mock.calls.filter(([url]) => url === '/api/videos/story-tools')).toHaveLength(1)
+      expect(global.fetch.mock.calls.filter(([url]) => url === STORY_TOOLS_URL)).toHaveLength(1)
     })
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/videos/story-tools', expect.anything())
+    expect(global.fetch).toHaveBeenCalledWith(STORY_TOOLS_URL, expect.anything())
 
     await act(async () => {})
 

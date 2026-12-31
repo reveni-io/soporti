@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { truncateText } from './truncate.js'
 
+const TEXT = 'Repeat an order'
+const ROOMY_LIMIT = 20
+const CUT_LIMIT = 16
+
 describe('truncateText', () => {
   it('keeps a text that fits', () => {
-    expect(truncateText('Repeat an order', 20)).toBe('Repeat an order')
+    expect(truncateText(TEXT, ROOMY_LIMIT)).toBe(TEXT)
   })
 
   it('cuts a longer text to the limit and marks the cut', () => {
-    expect(truncateText('Repeat an order from the account', 16)).toBe('Repeat an order…')
+    expect(truncateText(`${TEXT} from the account`, CUT_LIMIT)).toBe(`${TEXT}…`)
   })
 })

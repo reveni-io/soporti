@@ -193,19 +193,44 @@ function unlistedAnswer(found) {
   return found ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
 }
 
+function withinTimeLimit(signal) {
+  return AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
+}
+
+function sourceBesideDeduction(found, { idea, repos, isConfigured, userId, signal, limited }) {
+  return Promise.all([
+    resolveSource(found, repos, { signal: limited, cancelSignal: signal }),
+    deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal, story: null }),
+  ])
+}
+
+async function storyThenDeduction(found, { idea, repos, isConfigured, userId, signal, limited }) {
+  const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
+  const suggestion = await deduce(idea, repos, {
+    isConfigured,
+    userId,
+    signal: withinTimeLimit(signal),
+    cancelSignal: signal,
+    story: source.story ?? null,
+  })
+
+  return [source, suggestion]
+}
+
 export async function suggestBrief(idea, { userId, signal }) {
   const [found, isConfigured] = await Promise.all([findIdeaSource(idea), isVideoConfigured()])
 
   if (!isConfigured && !found) return NO_ANSWER
 
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
+  const limited = withinTimeLimit(signal)
   const repos = await listReposWithin(limited, { found })
 
   if (!repos) return unlistedAnswer(found)
 
-  const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
-  const story = source?.story ?? null
-  const suggestion = await deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal, story })
+  const context = { idea, repos, isConfigured, userId, signal, limited }
+  const [source, suggestion] = isStorySource(found)
+    ? await storyThenDeduction(found, context)
+    : await sourceBesideDeduction(found, context)
 
   return toAnswer(suggestion, source)
 }

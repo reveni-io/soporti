@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import BentoSection from './BentoSection.jsx'
 
+const VIDEO_SOURCES_RE = /say what to show, or paste a pull request or a story/i
+
 describe('BentoSection', () => {
   it('presents what an answer can turn into', () => {
     const { container } = render(<BentoSection />)
@@ -59,7 +61,7 @@ describe('BentoSection', () => {
   it('says a video can start from a sentence, a pull request or a story', () => {
     render(<BentoSection />)
 
-    expect(screen.getByText(/say what to show, or paste a pull request or a story/i)).toBeInTheDocument()
+    expect(screen.getByText(VIDEO_SOURCES_RE)).toBeInTheDocument()
   })
 
   it('says a bot can hand work to another one', () => {
