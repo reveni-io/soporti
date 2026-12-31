@@ -9,6 +9,7 @@ const {
   getCartesiaVoice,
   getSpeechProviderId,
   isCartesiaConfigured,
+  setCartesiaVoice,
   getVoice,
   isVoiceEnabled,
   parseCartesiaApiKey,
@@ -201,6 +202,19 @@ describe('getCartesiaVoice', () => {
 
   it('returns null while no voice has been chosen', async () => {
     expect(await getCartesiaVoice()).toBeNull()
+  })
+
+  it('reads the new voice right after saving it', async () => {
+    await getCartesiaVoice()
+    await setCartesiaVoice({ id: 'voice-mateo', name: 'Mateo', language: 'es' })
+
+    expect(setConfigValue).toHaveBeenCalledTimes(1)
+    expect(setConfigValue).toHaveBeenCalledWith('voice_cartesia_voice', {
+      id: 'voice-mateo',
+      name: 'Mateo',
+      language: 'es',
+    })
+    expect(await getCartesiaVoice()).toEqual({ id: 'voice-mateo', name: 'Mateo', language: 'es' })
   })
 
   it('ignores a stored value that is not a voice', async () => {

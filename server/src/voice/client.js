@@ -4,11 +4,24 @@ import { getSpeechProvider } from './registry.js'
 import { getSpeechProviderId, isVoiceEnabled } from './settings.js'
 import { traceVoiceCall } from './tracing.js'
 import { transcriptionUsage } from './usage.js'
+import { pcmToWav } from './wav.js'
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TRANSCRIPTION_MODEL = 'gpt-transcribe'
 const TRANSCRIPTION_SPAN = 'Voice transcription'
 const SPEECH_SPAN = 'Voice speech'
+const PREVIEW_SPAN = 'Voice preview'
+const WAV_CONTENT_TYPE = 'audio/wav'
+const SAMPLES = {
+  es: 'Hola, así sueno cuando leo las respuestas en voz alta.',
+  en: 'Hi, this is how I sound when I read the answers aloud.',
+  fr: 'Bonjour, voici ma voix quand je lis les réponses à voix haute.',
+  de: 'Hallo, so klinge ich, wenn ich die Antworten vorlese.',
+  it: 'Ciao, ecco come suono quando leggo le risposte ad alta voce.',
+  pt: 'Olá, é assim que eu soo quando leio as respostas em voz alta.',
+}
+const SAMPLE_FALLBACK_LANGUAGE = 'en'
+const BASE_LANGUAGE_CHARS = 2
 const NOT_CONFIGURED_MESSAGE = 'Voice mode needs an OpenAI API key: configure it in /admin → LLM.'
 const ERROR_DETAIL_CHARS = 200
 const BYTES_PER_KB = 1024
@@ -73,9 +86,8 @@ async function activeSpeechProvider() {
   return getSpeechProvider(await getSpeechProviderId())
 }
 
-export async function synthesizeSpeech(text, { signal, onAudio, userId, language }) {
-  const provider = await activeSpeechProvider()
-  const span = { name: `${SPEECH_SPAN} (${provider.label})`, model: provider.model, userId, input: text }
+async function speakTraced(provider, { spanName, text, language, voice, signal, onAudio, userId }) {
+  const span = { name: `${spanName} (${provider.label})`, model: provider.model, userId, input: text }
   let bytes = 0
 
   function forward(chunk) {
@@ -84,10 +96,63 @@ export async function synthesizeSpeech(text, { signal, onAudio, userId, language
   }
 
   return traceVoiceCall(span, async () => {
-    const usage = await provider.speak({ text, language, signal, onAudio: forward })
+    const usage = await provider.speak({ text, language, voice, signal, onAudio: forward })
 
     return { result: undefined, output: describeSpeech(bytes), usage }
   })
+}
+
+export async function synthesizeSpeech(text, { signal, onAudio, userId, language }) {
+  const provider = await activeSpeechProvider()
+
+  return speakTraced(provider, { spanName: SPEECH_SPAN, text, language, signal, onAudio, userId })
+}
+
+export async function listVoices(providerId, filters) {
+  return getSpeechProvider(providerId).listVoices(filters)
+}
+
+export async function findVoice(providerId, voiceId, { signal } = {}) {
+  return getSpeechProvider(providerId).findVoice(voiceId, { signal })
+}
+
+function sampleFor(voice) {
+  const base = String(voice.language ?? '')
+    .slice(0, BASE_LANGUAGE_CHARS)
+    .toLowerCase()
+  const language = Object.hasOwn(SAMPLES, base) ? base : SAMPLE_FALLBACK_LANGUAGE
+
+  return { language, text: SAMPLES[language] }
+}
+
+async function speakSample(provider, voice, { signal, userId }) {
+  const sample = sampleFor(voice)
+  const chunks = []
+
+  await speakTraced(provider, {
+    spanName: PREVIEW_SPAN,
+    text: sample.text,
+    language: sample.language,
+    voice,
+    signal,
+    userId,
+    onAudio: chunk => chunks.push(chunk),
+  })
+
+  return { audio: pcmToWav(Buffer.concat(chunks), SPEECH_SAMPLE_RATE), contentType: WAV_CONTENT_TYPE }
+}
+
+export async function previewVoice(providerId, voiceId, { signal, userId }) {
+  const provider = getSpeechProvider(providerId)
+  const voice = await provider.findVoice(voiceId, { signal })
+
+  if (!voice) return null
+
+  const recorded = await provider.recordedPreview(voice, { signal })
+
+  if (recorded) return recorded
+
+  return speakSample(provider, voice, { signal, userId })
 }
 
 export async function prepareSpeech() {

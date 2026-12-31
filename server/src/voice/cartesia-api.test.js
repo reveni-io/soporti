@@ -134,6 +134,18 @@ describe('cartesiaRequest', () => {
       'Cartesia could not list the voices (HTTP 503): '
     )
   })
+
+  it('asks an admin to choose another voice when the chosen one no longer exists', async () => {
+    fetchMock.mockResolvedValue(errorResponse(400, { error_code: 'voice_not_found', title: 'Voice not found' }))
+
+    const failure = await cartesiaRequest('/tts/sse', { apiKey: API_KEY, action: 'speak', body: {} }).catch(e => e)
+
+    expect(failure.message).toBe('The Cartesia voice chosen in /admin → Voice no longer exists: choose another one.')
+    expect(failure.userMessage).toBe(
+      'Voice mode cannot speak right now: an admin has to choose another voice in /admin → Voice.'
+    )
+    expect(failure.upstreamStatus).toBe(400)
+  })
 })
 
 describe('cartesiaFailure', () => {
