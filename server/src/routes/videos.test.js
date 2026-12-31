@@ -728,7 +728,9 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(versions.startProduction).toHaveBeenCalledTimes(1)
+      expect(versions.startProduction).toHaveBeenCalledWith(VIDEO_ID, 7, expect.any(Function))
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
+      expect(wakeVideoRunner).toHaveBeenCalledWith()
     })
 
     it('returns 409 without an approved storyboard, and 404 for a missing video', async () => {

@@ -9,6 +9,8 @@ const TRAILING_HIGH_SURROGATE_RE = /[\uD800-\uDBFF]$/
 const MAX_SCENE_ID_LENGTH = 64
 const MIN_SCENE_STEPS = 1
 const MAX_SCENE_STEPS = MAX_VIDEO_DURATION_SECONDS * TIME_STEPS_PER_SECOND
+const NARRATION_NOT_TEXT_ERROR = 'The voiceover of every scene must be text.'
+const NARRATION_TOO_LONG_ERROR = `The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).`
 
 export function roundTime(seconds) {
   return Math.round(seconds * TIME_STEPS_PER_SECOND) / TIME_STEPS_PER_SECOND
@@ -89,10 +91,8 @@ function parseOnScreenText(value) {
 
 function parseNarration(value) {
   if (value === undefined) return { value }
-  if (typeof value !== 'string') return { error: 'The voiceover of every scene must be text.' }
-  if (value.length > MAX_NARRATION_LENGTH) {
-    return { error: `The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).` }
-  }
+  if (typeof value !== 'string') return { error: NARRATION_NOT_TEXT_ERROR }
+  if (value.length > MAX_NARRATION_LENGTH) return { error: NARRATION_TOO_LONG_ERROR }
 
   return { value }
 }

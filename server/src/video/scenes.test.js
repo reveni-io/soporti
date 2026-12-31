@@ -7,6 +7,7 @@ import {
   roundTime,
   withSceneIds,
 } from './scenes.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
@@ -107,11 +108,13 @@ describe('parseStoryboardEdit', () => {
     expect(parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: null }] }).error).toBe(
       'The voiceover of every scene must be text.'
     )
-    expect(parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(1001) }] }).error).toBe(
-      'The voiceover of a scene is too long (max 1000 characters).'
-    )
     expect(
-      parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(1000) }] }).value
+      parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(MAX_NARRATION_LENGTH + 1) }] })
+        .error
+    ).toBe(`The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).`)
+    expect(
+      parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(MAX_NARRATION_LENGTH) }] })
+        .value
     ).toHaveLength(1)
   })
 
