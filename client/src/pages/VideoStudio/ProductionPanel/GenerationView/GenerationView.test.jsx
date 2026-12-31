@@ -41,6 +41,17 @@ describe('GenerationView', () => {
     expect(screen.queryByText(/left$/)).toBeNull()
   })
 
+  it('shows the voice as the first step of a video with a voiceover', () => {
+    const voiced = { ...VIDEO, brief: { ...VIDEO.brief, voiceover: true } }
+    const version = { ...readyVersionFixture, status: 'running', phase: 'voice', step: 'Reading the script aloud' }
+
+    render(<GenerationView video={voiced} version={version} token="tok" onLogout={vi.fn()} />)
+
+    expect(screen.getByRole('list', { name: 'Generation steps' }).firstChild).toHaveTextContent('Voice and music')
+    expect(screen.getByText('Voice and music')).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('heading', { name: 'Reading the script aloud' })).toBeInTheDocument()
+  })
+
   it('lists the frames and the notes of the version being made', () => {
     const version = {
       ...readyVersionFixture,

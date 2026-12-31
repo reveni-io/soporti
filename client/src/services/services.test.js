@@ -46,6 +46,7 @@ import {
   getSubagents,
   getVideo,
   getVideoFile,
+  getVersionSubtitles,
   getVideoFrame,
   getVideoPreview,
   getVideoThumbnail,
@@ -992,6 +993,9 @@ describe('videos', () => {
 
     await expect(getVideoFrame('tok', VIDEO_ID, 42)).resolves.toBe(blob)
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/frames/42`)
+
+    await expect(getVersionSubtitles('tok', VIDEO_ID, 3)).resolves.toBe(blob)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/3/subtitles`)
   })
 
   it('rejects a binary request with the server reason', async () => {

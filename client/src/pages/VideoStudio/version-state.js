@@ -25,8 +25,16 @@ export function estimateQueueMinutes(queuePosition) {
   return queuePosition * MINUTES_PER_QUEUED_VIDEO
 }
 
-export function videoFileName(title, version) {
+function fileStem(title, version) {
   const slug = title.toLowerCase().replace(SLUG_SEPARATOR_RE, '-').replace(SLUG_EDGES_RE, '')
 
-  return `${slug || DEFAULT_FILE_NAME}-v${version}.mp4`
+  return `${slug || DEFAULT_FILE_NAME}-v${version}`
+}
+
+export function videoFileName(title, version) {
+  return `${fileStem(title, version)}.mp4`
+}
+
+export function subtitlesFileName(title, version) {
+  return `${fileStem(title, version)}.srt`
 }

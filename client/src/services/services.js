@@ -1533,6 +1533,13 @@ export function getVideoFile(token, id, version) {
   return requestBlob(`/api/videos/${id}/versions/${version}/video`, { token, errorMessage: 'Failed to load the video' })
 }
 
+export function getVersionSubtitles(token, id, version) {
+  return requestBlob(`/api/videos/${id}/versions/${version}/subtitles`, {
+    token,
+    errorMessage: 'Failed to load the subtitles',
+  })
+}
+
 export function getVideoThumbnail(token, id, version) {
   return requestBlob(`/api/videos/${id}/versions/${version}/thumbnail`, {
     token,

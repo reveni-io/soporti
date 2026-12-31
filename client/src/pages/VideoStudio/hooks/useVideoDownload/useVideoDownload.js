@@ -11,7 +11,7 @@ function saveFile(blob, fileName) {
   URL.revokeObjectURL(url)
 }
 
-export function useVideoDownload({ token, videoId, onLogout }) {
+export function useVideoDownload({ token, videoId, onLogout, load = getVideoFile }) {
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState(null)
 
@@ -20,7 +20,7 @@ export function useVideoDownload({ token, videoId, onLogout }) {
     setError(null)
 
     try {
-      saveFile(await getVideoFile(token, videoId, version), fileName)
+      saveFile(await load(token, videoId, version), fileName)
     } catch (err) {
       if (isUnauthorized(err)) {
         onLogout?.()

@@ -19,7 +19,7 @@ export default function GenerationView({ video, version, token, onLogout }) {
         {eta && <p className="generation-view__eta">{eta}</p>}
       </div>
       {version.progress != null && <ProgressBar value={version.progress} label="Video progress" />}
-      <PhaseStepper phase={version.phase} />
+      <PhaseStepper phase={version.phase} hasVoice={video.brief.voiceover === true} />
 
       <ContactSheets videoId={video.id} frames={version.frames} token={token} onLogout={onLogout} />
       <EventLog events={version.events} />

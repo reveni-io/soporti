@@ -3,8 +3,13 @@ import GenerationView from './GenerationView/GenerationView.jsx'
 import LivePreview from './LivePreview/LivePreview.jsx'
 import VariantModal from './VariantModal/VariantModal.jsx'
 import SegmentedControl from '../../../common/SegmentedControl/SegmentedControl.jsx'
-import { VERSION_STATUSES, estimateQueueMinutes } from '../version-state.js'
+import Icon from '../../../common/Icon/Icon.jsx'
+import { useVideoDownload } from '../hooks/useVideoDownload/useVideoDownload.js'
+import { getVersionSubtitles } from '../../../services/services.js'
+import { VERSION_STATUSES, estimateQueueMinutes, subtitlesFileName } from '../version-state.js'
 import './ProductionPanel.css'
+
+const ICON_SIZE = 16
 
 const FAILURE_FALLBACKS = {
   [VERSION_STATUSES.FAILED]: 'This version failed.',
@@ -108,7 +113,31 @@ function VideoView({ video, version, token, onLogout }) {
         format={video.brief.format}
         onLogout={onLogout}
       />
+      {version.hasSubtitles && <SubtitlesDownload video={video} version={version} token={token} onLogout={onLogout} />}
       {status === VERSION_STATUSES.FAILED && <p className="alert alert--error">The last MP4 export failed: {error}</p>}
+    </div>
+  )
+}
+
+function SubtitlesDownload({ video, version, token, onLogout }) {
+  const { download, downloading, error } = useVideoDownload({
+    token,
+    videoId: video.id,
+    onLogout,
+    load: getVersionSubtitles,
+  })
+
+  function handleDownload() {
+    download(version.version, subtitlesFileName(video.title, version.version))
+  }
+
+  return (
+    <div className="production-panel__files">
+      <button type="button" className="btn btn--secondary btn--sm" disabled={downloading} onClick={handleDownload}>
+        <Icon name="download" size={ICON_SIZE} />
+        Subtitles (.srt)
+      </button>
+      {error && <span className="production-panel__file-error">{error}</span>}
     </div>
   )
 }
