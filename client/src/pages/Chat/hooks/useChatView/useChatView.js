@@ -1,6 +1,6 @@
 import { generatePath, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { SKILL_NAME_RE } from '../../../../constants.js'
-import { BOT_SKILLS_ORIGIN, ROUTES } from '../../../../router/constants.js'
+import { BOT_SKILLS_ORIGIN, SKILL_NAME_RE } from '../../../../constants.js'
+import { ROUTES } from '../../../../router/constants.js'
 
 const ID_RE = /^\d{1,9}$/
 

@@ -39,7 +39,9 @@ export function useBotSkillEditor(token, { botId, skillName, onLogout, onSaved }
     async function load() {
       try {
         const { skill } = await getBotSkill(token, botId, skillName)
+
         if (!active) return
+
         setSaved(toDraft(skill))
         setDraft(toDraft(skill))
       } catch (err) {
@@ -60,6 +62,7 @@ export function useBotSkillEditor(token, { botId, skillName, onLogout, onSaved }
   }, [token, botId, skillName])
 
   function update(field, value) {
+    setSaveError(null)
     setDraft(current => ({ ...current, [field]: value }))
   }
 

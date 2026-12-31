@@ -150,7 +150,7 @@ describe('BotSkillEditor', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('says another skill of the bot already has the new name', async () => {
+  it('says another skill of the bot already has the new name, until the name changes again', async () => {
     serveSkill(respond({ error: 'This bot already has a skill named "urgent-tickets".' }, 409))
     const user = userEvent.setup()
 
@@ -166,6 +166,10 @@ describe('BotSkillEditor', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This bot already has a skill named "urgent-tickets".')
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('urgent-tickets')
+
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), '-2')
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says the bot deleted or renamed the skill meanwhile, without losing what was written', async () => {

@@ -1,6 +1,7 @@
 import { generatePath, Link } from 'react-router-dom'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
-import { BOT_SKILLS_ORIGIN, ROUTES } from '../../../router/constants.js'
+import { BOT_SKILLS_ORIGIN } from '../../../constants.js'
+import { ROUTES } from '../../../router/constants.js'
 import BotPage from '../BotPage/BotPage.jsx'
 import { useBotSkills } from '../hooks/useBotSkills/useBotSkills.js'
 import { formatRunTime } from '../describe-schedule.js'

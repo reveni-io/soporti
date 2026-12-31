@@ -128,6 +128,7 @@ export const PROFILE_OPTIONS = [
 
 export const BOT_NAME_MAX_LENGTH = 50
 export const BOT_SKILL_WHEN_TO_USE_MAX_LENGTH = 300
+export const BOT_SKILLS_ORIGIN = 'bot-skills'
 export const BOT_DESCRIPTION_MAX_LENGTH = 150_000
 
 export const BOT_AVATAR_SHAPES = [

@@ -31,5 +31,3 @@ export const ROUTES = {
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',
   WRAPPED: '/wrapped',
 }
-
-export const BOT_SKILLS_ORIGIN = 'bot-skills'

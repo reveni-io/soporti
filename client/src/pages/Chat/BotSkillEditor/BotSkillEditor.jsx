@@ -39,6 +39,7 @@ function SkillFields({ editor, botName, onCancel }) {
 
   function handleSubmit(event) {
     event.preventDefault()
+
     if (editor.canSave) editor.save()
   }
 

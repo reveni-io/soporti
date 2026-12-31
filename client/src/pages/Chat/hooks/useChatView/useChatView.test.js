@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
-import { BOT_SKILLS_ORIGIN } from '../../../../router/constants.js'
+import { BOT_SKILLS_ORIGIN } from '../../../../constants.js'
 import { useChatView } from './useChatView.js'
 
 function useViewWithLocation() {
