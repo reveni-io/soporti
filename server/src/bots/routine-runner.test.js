@@ -249,6 +249,7 @@ describe('runBotRoutine', () => {
 
       expect(getBotSkill).toHaveBeenCalledTimes(1)
       expect(getBotSkill).toHaveBeenCalledWith('ticket-triage', { botId: 4, userId: 7 })
+      expect(runUnattended).toHaveBeenCalledTimes(1)
       const [{ input }] = runUnattended.mock.calls[0]
       expect(input).toContain('The instruction names "/ticket-triage". Soporti loaded them for this run')
       expect(input).toContain('#### ticket-triage\n\nTag as urgent any refund of more than $50.')
@@ -267,6 +268,7 @@ describe('runBotRoutine', () => {
 
       await runBotRoutine(SKILL_ROUTINE, store)
 
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
       expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
         { type: 'routine', routineId: 9, title: 'Ticket triage' },
         used,
@@ -282,6 +284,7 @@ describe('runBotRoutine', () => {
 
       expect(runUnattended).toHaveBeenCalledTimes(1)
       expect(runUnattended.mock.calls[0][0].input).not.toContain('### Your skills that the instruction names')
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
       expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
         { type: 'routine', routineId: 9, title: 'Ticket triage' },
         {
@@ -313,6 +316,7 @@ describe('runBotRoutine', () => {
       expect(getBotSkill).not.toHaveBeenCalled()
       expect(runUnattended).toHaveBeenCalledTimes(1)
       expect(runUnattended.mock.calls[0][0].input).not.toContain('### Your skills that the instruction names')
+      expect(store.saveTurn).toHaveBeenCalledTimes(1)
       expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
         { type: 'routine', routineId: 9, title: 'Ticket triage' },
         { type: 'text', content: 'Three new tickets, one urgent.\n\n---\n_Sources consulted: Zendesk_' },
@@ -591,6 +595,7 @@ describe('runBotRoutine with an input', () => {
     expect(getBotSkill).toHaveBeenCalledTimes(2)
     expect(runInputItems).toHaveBeenCalledTimes(1)
     expect(runInputItems).toHaveBeenCalledWith(routine, COLLECTED, expect.any(Function), { skills: [TRIAGE_SKILL] })
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
       { type: 'routine', routineId: 9, title: 'Ticket triage' },
       used,

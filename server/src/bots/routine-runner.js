@@ -98,6 +98,7 @@ async function runRoutineOnInput(schedule, collected, { conversationId, task, na
 
     return run
   }
+
   const outcome = await runInputItems(schedule, collected, runAgent, { skills: named.skills })
   const loaded = runs.length > 0 ? named : { ...named, skills: [] }
 
