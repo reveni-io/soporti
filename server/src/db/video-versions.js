@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAssets } from './schema.js'
 import {
