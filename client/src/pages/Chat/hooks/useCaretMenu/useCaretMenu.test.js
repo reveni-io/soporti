@@ -8,18 +8,17 @@ const TAG_QUERY_RE = /(?:^|\s)#([a-z]*)$/
 const TAG_TAIL_RE = /^[a-z]*/
 const DETACHED_TEXTAREA = { current: null }
 
-function useTagField({ initialValue = '', onPick }) {
-  const [value, setValue] = useState(initialValue)
-  const menu = useCaretMenu({
-    value,
-    onChange: setValue,
-    textareaRef: DETACHED_TEXTAREA,
-    queryRe: TAG_QUERY_RE,
-    tailRe: TAG_TAIL_RE,
-    textFor: tag => `#${tag}`,
-    findCandidates: query => TAGS.filter(tag => tag.startsWith(query)),
-    onPick,
-  })
+function tagText(tag) {
+  return `#${tag}`
+}
+
+function tagsStartingWith(query) {
+  return TAGS.filter(tag => tag.startsWith(query))
+}
+
+function useField(syntax) {
+  const [value, setValue] = useState('')
+  const menu = useCaretMenu({ value, onChange: setValue, textareaRef: DETACHED_TEXTAREA, ...syntax })
 
   return { value, setValue, menu }
 }
@@ -43,7 +42,9 @@ function press(result, key) {
 
 describe('useCaretMenu', () => {
   it('offers the candidates for what follows the trigger before the caret', () => {
-    const { result } = renderHook(() => useTagField({}))
+    const { result } = renderHook(() =>
+      useField({ queryRe: TAG_QUERY_RE, tailRe: TAG_TAIL_RE, textFor: tagText, findCandidates: tagsStartingWith })
+    )
 
     type(result, 'Look at #u')
 
@@ -52,7 +53,9 @@ describe('useCaretMenu', () => {
   })
 
   it('stays closed when nothing matches', () => {
-    const { result } = renderHook(() => useTagField({}))
+    const { result } = renderHook(() =>
+      useField({ queryRe: TAG_QUERY_RE, tailRe: TAG_TAIL_RE, textFor: tagText, findCandidates: tagsStartingWith })
+    )
 
     type(result, 'Look at #z')
 
@@ -61,9 +64,17 @@ describe('useCaretMenu', () => {
 
   it('moves with the arrows, replaces the typed part with the picked one and reports the pick', () => {
     const onPick = vi.fn()
-    const { result } = renderHook(() => useTagField({ onPick }))
-    type(result, 'Look at #u')
+    const { result } = renderHook(() =>
+      useField({
+        queryRe: TAG_QUERY_RE,
+        tailRe: TAG_TAIL_RE,
+        textFor: tagText,
+        findCandidates: tagsStartingWith,
+        onPick,
+      })
+    )
 
+    type(result, 'Look at #u')
     press(result, 'ArrowDown')
     const { handled, event } = press(result, 'Enter')
 
@@ -75,12 +86,14 @@ describe('useCaretMenu', () => {
   })
 
   it('closes with Escape and leaves every other key to the field', () => {
-    const { result } = renderHook(() => useTagField({}))
+    const { result } = renderHook(() =>
+      useField({ queryRe: TAG_QUERY_RE, tailRe: TAG_TAIL_RE, textFor: tagText, findCandidates: tagsStartingWith })
+    )
+
     type(result, '#')
 
     expect(press(result, 'a').handled).toBe(false)
     press(result, 'Escape')
-
     expect(result.current.menu.isOpen).toBe(false)
     expect(press(result, 'Enter').handled).toBe(false)
   })

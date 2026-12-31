@@ -71,6 +71,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+function routineReads() {
+  return global.fetch.mock.calls.filter(([url, options]) => options.method === 'GET' && url.endsWith('/routines'))
+}
+
 describe('RoutinesView', () => {
   it('lists the routines of the bot and asks to pick one', async () => {
     serveRoutines([SWEEP])
@@ -169,8 +173,6 @@ describe('RoutinesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/bots\/3\/routines$/))
-    const routineReads = () =>
-      global.fetch.mock.calls.filter(([url, o]) => o.method === 'GET' && url.endsWith('/routines'))
     await waitFor(() => expect(routineReads()).toHaveLength(2))
     expect(global.fetch.mock.calls.filter(([, o]) => o.method === 'DELETE')).toHaveLength(1)
   })

@@ -10,10 +10,8 @@ import {
 } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
-import { useBotMentions } from '../../hooks/useBotMentions/useBotMentions.js'
-import { useBotSkillCommands } from '../../hooks/useBotSkillCommands/useBotSkillCommands.js'
+import { useInstructionMenus } from '../../hooks/useInstructionMenus/useInstructionMenus.js'
 import { useRoutineEditor } from '../../hooks/useRoutineEditor/useRoutineEditor.js'
-import { useSkillCompletion } from '../../hooks/useSkillCompletion/useSkillCompletion.js'
 import { ACTION_DELETE } from '../../hooks/useScheduleActions/useScheduleActions.js'
 import CadencePicker from '../../SchedulesView/CadencePicker/CadencePicker.jsx'
 import EditorSaveBar from '../../SchedulesView/EditorSaveBar/EditorSaveBar.jsx'
@@ -40,15 +38,14 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
   const editor = useRoutineEditor({ token, botId: bot.id, routine, drafts, onLogout, onChanged, onDeleted })
   const { draft, update } = editor
   const instructionRef = useRef(null)
-  const instructionField = {
-    value: draft.instruction,
-    onChange: instruction => update({ instruction }),
-    textareaRef: instructionRef,
-  }
-  const mentions = useBotMentions({ bots, ownBotId: bot.id, ...instructionField })
-  const botSkills = useBotSkillCommands(token, { botId: bot.id, onLogout })
-  const skillCommands = useSkillCompletion({ skills: botSkills.skills, ...instructionField })
-  const isSkillMenuOpen = skillCommands.isOpen && !mentions.isOpen
+  const menus = useInstructionMenus({
+    token,
+    onLogout,
+    bot,
+    bots,
+    field: { value: draft.instruction, onChange: instruction => update({ instruction }), textareaRef: instructionRef },
+  })
+  const { mentions, skillCommands } = menus
   const botPath = generatePath(ROUTES.BOT, { botId: String(bot.id) })
   const routinesPath = generatePath(ROUTES.BOT_ROUTINES, { botId: String(bot.id) })
   const hasFailed = routine.lastStatus === SCHEDULE_STATUS_ERROR && !routine.running
@@ -56,23 +53,7 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
 
   function handleInstructionChange(instruction) {
     update({ instruction })
-    mentions.track(instruction)
-    skillCommands.track(instruction)
-  }
-
-  function handleInstructionKeyDown(event) {
-    const menu = mentions.isOpen ? mentions : skillCommands
-    menu.onKeyDown(event)
-  }
-
-  function handleInstructionSelect(event) {
-    mentions.onSelectionChange(event)
-    skillCommands.onSelectionChange(event)
-  }
-
-  function handleInstructionBlur() {
-    mentions.dismiss()
-    skillCommands.dismiss()
+    menus.track(instruction)
   }
 
   return (
@@ -143,18 +124,18 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
               value={draft.instruction}
               onChange={handleInstructionChange}
               textareaRef={instructionRef}
-              onKeyDown={handleInstructionKeyDown}
-              onSelect={handleInstructionSelect}
-              onBlur={handleInstructionBlur}
+              onKeyDown={menus.onKeyDown}
+              onSelect={menus.onSelectionChange}
+              onBlur={menus.dismiss}
             >
-              {mentions.isOpen && (
+              {menus.isMentionMenuOpen && (
                 <BotMentionMenu
                   bots={mentions.candidates}
                   activeIndex={mentions.activeIndex}
                   onSelect={mentions.select}
                 />
               )}
-              {isSkillMenuOpen && (
+              {menus.isSkillMenuOpen && (
                 <SkillMenu
                   groups={skillCommands.groups}
                   activeIndex={skillCommands.activeIndex}

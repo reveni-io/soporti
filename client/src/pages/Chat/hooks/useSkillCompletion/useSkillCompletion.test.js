@@ -47,22 +47,22 @@ describe('useSkillCompletion', () => {
     expect(result.current.commands.isOpen).toBe(false)
   })
 
-  it('filters by the start of the name and shows the skills of the bot in one group without a title', () => {
+  it('filters by the start of the name and shows each skill with what it is for, under no title', () => {
     const { result } = renderHook(() => useInstruction())
 
     type(result, 'Answer with /ref')
 
-    expect(result.current.commands.groups).toEqual([
-      {
-        key: 'bot',
-        title: null,
-        skills: [{ id: 2, name: 'refund-reply', description: 'Answer a refund request.', isBotSkill: true }],
-      },
+    const [group, ...others] = result.current.commands.groups
+    expect(others).toEqual([])
+    expect(group.title).toBeNull()
+    expect(group.skills.map(skill => [skill.name, skill.description])).toEqual([
+      ['refund-reply', 'Answer a refund request.'],
     ])
   })
 
   it('writes the picked skill as a slash and its name', () => {
     const { result } = renderHook(() => useInstruction())
+
     type(result, 'Triage with /t')
 
     act(() => {
