@@ -89,12 +89,9 @@ describe('loadPullRequest', () => {
   })
 
   it('cuts a long description and a long list of files, and says a merged pull request is merged', async () => {
-    const files = Array.from({ length: 65 }, (_, index) => ({
-      filename: `src/file-${index}.ts`,
-      status: 'modified',
-      additions: 1,
-      deletions: 1,
-    }))
+    const files = Array.from({ length: 65 }, (_, index) => {
+      return { filename: `src/file-${index}.ts`, status: 'modified', additions: 1, deletions: 1 }
+    })
 
     getPullRequestDetails.mockResolvedValue(
       details({ body: 'word '.repeat(2000), state: 'closed', mergedAt: '2026-12-01T10:00:00Z', files })

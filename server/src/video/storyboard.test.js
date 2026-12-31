@@ -623,6 +623,7 @@ describe('startStoryboardDraft', () => {
   describe('from a pull request', () => {
     it('reads the branch of the pull request, hands its content over as information and releases the copy', async () => {
       const release = vi.fn()
+
       pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
       filterExistingFilesAt.mockImplementation(async (_path, paths) => paths)
       getPullRequestDetails.mockResolvedValue({
@@ -665,6 +666,7 @@ describe('startStoryboardDraft', () => {
     it('releases the copy of the branch when the agent fails', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const release = vi.fn()
+
       pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
       getPullRequestDetails.mockResolvedValue(null)
       getVideo.mockResolvedValue(pullRequestVideo())

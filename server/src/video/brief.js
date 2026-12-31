@@ -36,6 +36,7 @@ export function parseIdea(value) {
 }
 
 function parseRepos(value, { availableRepos, isRequired }) {
+  if (value === undefined && !isRequired) return { value: [] }
   if (!Array.isArray(value) || (isRequired && value.length === 0)) return { error: 'Pick at least one repo.' }
   if (value.length > MAX_VIDEO_REPOS) return { error: `Pick at most ${MAX_VIDEO_REPOS} repos.` }
 

@@ -269,6 +269,7 @@ describe('composeVideo', () => {
 
     it('composes from the branch of the pull request and releases the copy at the end', async () => {
       const release = vi.fn()
+
       pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
       filterExistingFilesAt.mockImplementation(async (_path, paths) => paths)
 
@@ -291,6 +292,7 @@ describe('composeVideo', () => {
 
     it('releases the copy of the branch when the composition fails', async () => {
       const release = vi.fn()
+
       pool.acquireWorktree.mockResolvedValue({ localPath: WORKTREE, release })
       filterExistingFilesAt.mockImplementation(async (_path, paths) => paths)
       runStreamed.mockRejectedValue(new Error('aborted'))
