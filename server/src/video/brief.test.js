@@ -34,7 +34,19 @@ describe('parseBrief', () => {
   it('returns the parsed brief', async () => {
     const result = await parseBrief(validBrief({ repos: [' acme/shop ', 'acme/api'] }), 7)
 
-    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'] }) })
+    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'], voiceover: false }) })
+  })
+
+  it('keeps the voiceover asked for and leaves it off when the brief does not say', async () => {
+    expect((await parseBrief(validBrief({ voiceover: true }), 7)).value.voiceover).toBe(true)
+    expect((await parseBrief(validBrief({ voiceover: false }), 7)).value.voiceover).toBe(false)
+    expect((await parseBrief(validBrief(), 7)).value.voiceover).toBe(false)
+  })
+
+  it('rejects a voiceover that is not true or false', async () => {
+    expect(await parseBrief(validBrief({ voiceover: 'yes' }), 7)).toEqual({
+      error: '"voiceover" must be true or false.',
+    })
   })
 
   it('requires a brief object', async () => {

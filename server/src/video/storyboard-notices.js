@@ -44,3 +44,7 @@ export function completeReply(output) {
 
   return [output.reply.trim(), ...lines].filter(Boolean).join('\n\n')
 }
+
+export function describeLongNarrations(names) {
+  return `The voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: ${names.join(', ')}. Shorten their voiceover, or give them more time, before you generate the video.`
+}

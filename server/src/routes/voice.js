@@ -1,5 +1,5 @@
 import { Router, raw } from 'express'
-import { isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
+import { isSpeechReady, isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
 import { getVoiceAvatar, getVoiceAvatarInfo } from '../db/voice-avatars.js'
 import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES, SPEECH_SAMPLE_RATE } from '../constants.js'
 
@@ -55,9 +55,13 @@ function abortOnDisconnect(res) {
 
 router.get('/', async (_req, res) => {
   try {
-    const [available, avatar] = await Promise.all([isVoiceAvailable(), getVoiceAvatarInfo()])
+    const [available, speechReady, avatar] = await Promise.all([
+      isVoiceAvailable(),
+      isSpeechReady(),
+      getVoiceAvatarInfo(),
+    ])
 
-    res.json({ voice: { available, avatarVersion: avatar?.sha256 ?? null } })
+    res.json({ voice: { available, speechReady, avatarVersion: avatar?.sha256 ?? null } })
   } catch (err) {
     console.error('Failed to load the voice settings:', err)
     res.status(500).json({ error: 'Failed to load the voice settings.' })

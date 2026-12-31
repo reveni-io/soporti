@@ -172,6 +172,12 @@ export async function getVoiceReadiness() {
   }
 }
 
+export async function isSpeechReady() {
+  const { speechConfigured, speechSupported } = await getVoiceReadiness()
+
+  return speechConfigured && speechSupported
+}
+
 export async function isVoiceAvailable() {
   const [enabled, readiness] = await Promise.all([isVoiceEnabled(), getVoiceReadiness()])
 

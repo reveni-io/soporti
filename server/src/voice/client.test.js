@@ -39,6 +39,7 @@ vi.mock('./tracing.js', () => ({ traceVoiceCall }))
 const {
   findVoice,
   getVoiceReadiness,
+  isSpeechReady,
   isVoiceAvailable,
   listVoices,
   prepareSpeech,
@@ -352,6 +353,26 @@ describe('isVoiceAvailable', () => {
     isReadAloudSupported.mockReturnValue(false)
 
     expect(await isVoiceAvailable()).toBe(false)
+  })
+})
+
+describe('isSpeechReady', () => {
+  it('can speak with Cartesia while voice mode is off and there is no OpenAI key to listen', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    isVoiceEnabled.mockResolvedValue(false)
+    getOpenAIApiKey.mockResolvedValue(null)
+
+    expect(await isSpeechReady()).toBe(true)
+  })
+
+  it('cannot speak while the active provider is not set up or cannot run on this server', async () => {
+    getSpeechProviderId.mockResolvedValue('cartesia')
+    getCartesiaVoice.mockResolvedValue(null)
+    expect(await isSpeechReady()).toBe(false)
+
+    getSpeechProviderId.mockResolvedValue('openai')
+    isReadAloudSupported.mockReturnValue(false)
+    expect(await isSpeechReady()).toBe(false)
   })
 })
 

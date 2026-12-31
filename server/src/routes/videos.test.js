@@ -36,6 +36,7 @@ vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
 vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
+vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
 
 const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
   await import('../db/videos.js')
@@ -45,6 +46,7 @@ const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
 const { parseBrief, briefTitle } = await import('../video/brief.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
+const { isSpeechReady } = await import('../voice/client.js')
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -148,6 +150,37 @@ describe('videos routes', () => {
       expect(createVideo).toHaveBeenCalledWith(7, { title: 'Share a report in one click', brief: BRIEF })
       expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
+    })
+
+    it('creates a video with a voiceover when there is a voice to read it', async () => {
+      const brief = { ...BRIEF, voiceover: true }
+      parseBrief.mockResolvedValue({ value: brief })
+      briefTitle.mockReturnValue('Share a report in one click')
+      isSpeechReady.mockResolvedValue(true)
+      createVideo.mockResolvedValue(VIDEO_ID)
+      getVideo.mockResolvedValue(videoRow({ stage: 'drafting', brief }))
+
+      const res = await request(app).post('/').send({ brief })
+
+      expect(res.status).toBe(201)
+      expect(createVideo).toHaveBeenCalledWith(7, { title: 'Share a report in one click', brief })
+    })
+
+    it('returns 422 for a voiceover without a voice to read it, creating nothing', async () => {
+      parseBrief.mockResolvedValue({ value: { ...BRIEF, voiceover: true } })
+      isSpeechReady.mockResolvedValue(false)
+
+      const res = await request(app)
+        .post('/')
+        .send({ brief: { ...BRIEF, voiceover: true } })
+
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({
+        error:
+          'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.',
+      })
+      expect(createVideo).not.toHaveBeenCalled()
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
     })
 
     it('returns 400 with the brief error', async () => {
@@ -383,6 +416,46 @@ describe('videos routes', () => {
       expect(startStoryboardDraft).not.toHaveBeenCalled()
     })
 
+    it('saves the voiceover of a scene and keeps the stored one of a scene that does not send it', async () => {
+      const narrated = {
+        ...STORYBOARD,
+        scenes: STORYBOARD.scenes.map(item => ({ ...item, narration: `Say ${item.title}` })),
+      }
+      editAgainst(narrated)
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/storyboard`)
+        .send({
+          scenes: [
+            { id: 'hook', onScreenText: 'Reports', narration: 'Every report, one click away.', durationSeconds: 10 },
+            { id: 'share', onScreenText: 'Share', durationSeconds: 20 },
+          ],
+        })
+
+      expect(res.status).toBe(200)
+      expect(res.body.video.storyboard.scenes.map(item => item.narration)).toEqual([
+        'Every report, one click away.',
+        'Say Share',
+      ])
+    })
+
+    it('returns 400 for a voiceover that is not text or too long', async () => {
+      const cases = [
+        [42, 'The voiceover of every scene must be text.'],
+        ['x'.repeat(1001), 'The voiceover of a scene is too long (max 1000 characters).'],
+      ]
+
+      for (const [narration, error] of cases) {
+        const res = await request(app)
+          .put(`/${VIDEO_ID}/storyboard`)
+          .send({ scenes: [{ id: 'hook', onScreenText: 'Hi', narration, durationSeconds: 10 }] })
+
+        expect(res.status).toBe(400)
+        expect(res.body).toEqual({ error })
+      }
+      expect(editStoryboard).not.toHaveBeenCalled()
+    })
+
     it('returns 400 for an invalid edit without touching the video', async () => {
       const res = await request(app)
         .put(`/${VIDEO_ID}/storyboard`)
@@ -613,6 +686,41 @@ describe('videos routes', () => {
       expect(res.body.video).toMatchObject({ stage: 'production', status: 'queued', queuePosition: 1 })
     })
 
+    it('returns 422 naming the scenes whose voiceover does not fit, starting nothing', async () => {
+      const storyboard = {
+        durationSeconds: 10,
+        scenes: [
+          { id: 'a1', title: 'Hook', start: 0, end: 2, narration: 'Some orders you place every single month.' },
+          { id: 'b2', title: 'End', start: 2, end: 10, narration: 'Set it up once.' },
+        ],
+      }
+      getVideo.mockResolvedValue(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
+
+      const res = await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({
+        error:
+          'The voiceover of these scenes takes longer to say than the scene lasts: 1. Hook. Shorten their voiceover or give them more time, then generate the video.',
+      })
+      expect(versions.startProduction).not.toHaveBeenCalled()
+      expect(wakeVideoRunner).not.toHaveBeenCalled()
+    })
+
+    it('starts a video whose voiceover fits every scene', async () => {
+      const storyboard = {
+        durationSeconds: 10,
+        scenes: [{ id: 'a1', title: 'Hook', start: 0, end: 10, narration: 'Set it up once.' }],
+      }
+      getVideo.mockResolvedValue(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
+      versions.startProduction.mockResolvedValue(true)
+
+      const res = await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(res.status).toBe(202)
+      expect(versions.startProduction).toHaveBeenCalledWith(VIDEO_ID, 7)
+    })
+
     it('returns 409 without an approved storyboard, and 404 for a missing video', async () => {
       versions.startProduction.mockResolvedValue(false)
       getVideo.mockResolvedValueOnce(videoRow({ stage: 'drafting' })).mockResolvedValueOnce(null)
@@ -626,6 +734,7 @@ describe('videos routes', () => {
     })
 
     it('returns 500 when the DB fails', async () => {
+      getVideo.mockResolvedValue(videoRow())
       versions.startProduction.mockRejectedValue(new Error('boom'))
 
       expect((await request(app).post(`/${VIDEO_ID}/generate`)).status).toBe(500)

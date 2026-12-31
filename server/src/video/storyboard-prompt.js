@@ -6,6 +6,8 @@ import {
   VIDEO_ROLE_ASSISTANT,
   VIDEO_ROLE_USER,
 } from '../constants.js'
+import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
+import { MAX_NARRATION_LENGTH } from './scenes.js'
 
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
@@ -57,6 +59,18 @@ When \`missingLibraries\` has entries, the reply names each package, says the vi
 
 When the user asks for changes, change what they ask for and keep the rest of the current storyboard as it is.`
 
+const VOICEOVER_INSTRUCTIONS = `## Voiceover
+
+The brief asks for a voiceover: a voice reads a script over the video, generated from what you write and played scene by scene. Every scene has a \`narration\`, what the voice says while that scene is on screen:
+
+- Write it in the brief's language, to be heard rather than read: plain spoken sentences, with no markdown, emojis, lists, links or symbols the voice would spell out. Write numbers, units and abbreviations the way they are said.
+- It goes with the screen instead of repeating it: never read the scene's \`onScreenText\` word for word. The viewer reads the headline and hears what it means for them.
+- It fits its scene: the voice says about ${NARRATION_WORDS_PER_SECOND} words per second, so give a scene no more words than its seconds times ${NARRATION_WORDS_PER_SECOND}, leave a breath before the next one and keep it under ${MAX_NARRATION_LENGTH} characters. A scene whose narration takes longer to say gets time from the scenes that have some to spare, and the user is told when the whole script does not fit.
+- One idea per scene, in the order the scenes show them, so the script sounds like one explanation from the first scene to the last.
+- Leave it empty for a scene with no voice, such as a short title card or the logo at the end.
+
+When the user asks for changes, keep the \`narration\` of every scene they did not ask to change exactly as it is, word for word.`
+
 const PACE_GUIDES = {
   relaxed:
     'relaxed: the viewer must read every text comfortably. Keep each on-screen text up for at least 1 second plus 0.5 seconds per word, give each scene at least 4 seconds, and show one new idea at a time.',
@@ -75,6 +89,18 @@ export const FORMAT_DESCRIPTIONS = {
 
 const SPEAKER_LABELS = { [VIDEO_ROLE_USER]: 'User', [VIDEO_ROLE_ASSISTANT]: 'You' }
 
+export function storyboardInstructions(brief) {
+  if (!isNarrated(brief)) return STORYBOARD_INSTRUCTIONS
+
+  return `${STORYBOARD_INSTRUCTIONS}\n\n${VOICEOVER_INSTRUCTIONS}`
+}
+
+function renderVoiceover(brief) {
+  if (!isNarrated(brief)) return ''
+
+  return '\n- Voiceover: yes, write the narration of every scene'
+}
+
 function renderBrief(brief) {
   return `## Brief
 
@@ -85,7 +111,7 @@ function renderBrief(brief) {
 - Language: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${FORMAT_DESCRIPTIONS[brief.format]}
 - Duration: ${brief.durationSeconds} seconds
-- Pace: ${PACE_GUIDES[brief.pace]}`
+- Pace: ${PACE_GUIDES[brief.pace]}${renderVoiceover(brief)}`
 }
 
 export function renderDocuments(attachments) {

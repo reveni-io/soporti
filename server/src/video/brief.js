@@ -70,6 +70,13 @@ function parsePath(value) {
   return { value: path }
 }
 
+function parseVoiceover(value) {
+  if (value === undefined) return { value: false }
+  if (typeof value !== 'boolean') return { error: '"voiceover" must be true or false.' }
+
+  return { value }
+}
+
 function parseChoices(brief) {
   const value = {}
   for (const [field, options] of Object.entries(CHOICE_FIELDS)) {
@@ -131,7 +138,10 @@ function parseSyncFields(brief) {
   const choices = parseChoices(brief)
   if (choices.error) return choices
 
-  return { value: { idea: idea.value, path: path.value, ...choices.value } }
+  const voiceover = parseVoiceover(brief.voiceover)
+  if (voiceover.error) return voiceover
+
+  return { value: { idea: idea.value, path: path.value, ...choices.value, voiceover: voiceover.value } }
 }
 
 export async function parseBrief(brief, userId) {
@@ -146,7 +156,7 @@ export async function parseBrief(brief, userId) {
   const repos = await parseRepos(brief.repos)
   if (repos.error) return repos
 
-  const { idea, path, audience, language, format, durationSeconds, pace } = fields.value
+  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
 
   return {
     value: {
@@ -159,6 +169,7 @@ export async function parseBrief(brief, userId) {
       durationSeconds,
       pace,
       attachments: attachments.value,
+      voiceover,
     },
   }
 }

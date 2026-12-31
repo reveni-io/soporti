@@ -9,9 +9,15 @@ import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } 
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
 import { verifySceneSources } from './sources.js'
-import { STORYBOARD_NOTICE_FIELDS, completeReply, storyboardNotices } from './storyboard-notices.js'
-import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
+import {
+  STORYBOARD_NOTICE_FIELDS,
+  completeReply,
+  describeLongNarrations,
+  storyboardNotices,
+} from './storyboard-notices.js'
+import { buildStoryboardPrompt, buildStoryboardTurnLimitMessage, storyboardInstructions } from './storyboard-prompt.js'
 import { assignSceneIds, capSceneTexts, roundTime } from './scenes.js'
+import { capNarrations, findLongNarrations, fitNarrations, isNarrated } from './narration.js'
 import {
   AGENT_CHANNEL_VIDEO_STORYBOARD,
   AGENT_RUN_TRACING,
@@ -46,17 +52,24 @@ const SCENE_SCHEMA = z.object({
   sources: z.array(SOURCE_SCHEMA),
 })
 
-const STORYBOARD_OUTPUT_SCHEMA = z.object({
-  reply: z.string(),
-  ...STORYBOARD_NOTICE_FIELDS,
-  storyboard: z.object({
-    title: z.string(),
-    summary: z.string(),
-    durationSeconds: z.number(),
-    scenes: z.array(SCENE_SCHEMA),
-    music: z.object({ style: z.string(), bpm: z.number().int(), mood: z.string() }),
-  }),
-})
+const NARRATED_SCENE_SCHEMA = SCENE_SCHEMA.extend({ narration: z.string() })
+
+function storyboardOutputSchema(sceneSchema) {
+  return z.object({
+    reply: z.string(),
+    ...STORYBOARD_NOTICE_FIELDS,
+    storyboard: z.object({
+      title: z.string(),
+      summary: z.string(),
+      durationSeconds: z.number(),
+      scenes: z.array(sceneSchema),
+      music: z.object({ style: z.string(), bpm: z.number().int(), mood: z.string() }),
+    }),
+  })
+}
+
+const STORYBOARD_OUTPUT_SCHEMA = storyboardOutputSchema(SCENE_SCHEMA)
+const NARRATED_STORYBOARD_OUTPUT_SCHEMA = storyboardOutputSchema(NARRATED_SCENE_SCHEMA)
 
 const activeDrafts = new Map()
 
@@ -91,9 +104,21 @@ async function normalizeStoryboard(storyboard, video) {
   const durationSeconds = targetDuration(storyboard, video)
   const knownIds = new Set(video.storyboard?.scenes.map(scene => scene.id))
   const timed = retimeScenes(storyboard.scenes, durationSeconds).filter(scene => scene.end > scene.start)
-  const scenes = assignSceneIds(capSceneTexts(timed), knownIds)
+  const capped = capSceneTexts(timed)
+  const fitted = isNarrated(video.brief) ? fitNarrations(capNarrations(capped)) : capped
+  const scenes = assignSceneIds(fitted, knownIds)
 
   return { ...storyboard, durationSeconds, scenes: await verifySceneSources(scenes, video.brief.repos) }
+}
+
+function draftReply(output, storyboard, brief) {
+  const reply = completeReply(output)
+
+  if (!isNarrated(brief)) return reply
+
+  const long = findLongNarrations(storyboard.scenes)
+
+  return long.length > 0 ? `${reply}\n\n${describeLongNarrations(long)}` : reply
 }
 
 async function buildStoryboardAgent(brief) {
@@ -102,9 +127,9 @@ async function buildStoryboardAgent(brief) {
   const agent = new Agent({
     name: AGENT_NAME,
     model,
-    instructions: STORYBOARD_INSTRUCTIONS,
+    instructions: storyboardInstructions(brief),
     tools: buildRepoTools(brief.repos),
-    outputType: STORYBOARD_OUTPUT_SCHEMA,
+    outputType: isNarrated(brief) ? NARRATED_STORYBOARD_OUTPUT_SCHEMA : STORYBOARD_OUTPUT_SCHEMA,
     modelSettings,
   })
 
@@ -177,7 +202,7 @@ async function draftStoryboard(videoId, userId, signal) {
     title: storyboard.title.trim() || video.title,
     storyboard,
     notices: storyboardNotices(output),
-    reply: completeReply(output),
+    reply: draftReply(output, storyboard, video.brief),
   }
 }
 
