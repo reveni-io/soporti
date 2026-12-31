@@ -21,6 +21,7 @@ import {
 } from './system-prompt.js'
 import { buildSubagentTools, claimedToolNames, parentConfiguredFlags, resolveActiveSubagents } from './subagents.js'
 import { listBotMemories } from '../db/bot-memories.js'
+import { listBotSkills } from '../db/bot-skills.js'
 import { listBots } from '../db/bots.js'
 import { getMainAgentTools } from './settings.js'
 import { describeInstant, resolveUserZone } from './clock.js'
@@ -64,6 +65,12 @@ async function loadBotMemories(memoryBotId, userId) {
   if (!memoryBotId) return null
 
   return listBotMemories({ botId: memoryBotId, userId })
+}
+
+async function loadBotSkills(memoryBotId, userId) {
+  if (!memoryBotId) return null
+
+  return listBotSkills({ botId: memoryBotId, userId })
 }
 
 async function loadOtherBots(askBot, { userId, bot }) {
@@ -116,6 +123,7 @@ export async function createAgent(
     botRoutines = null,
     handlingRequest = null,
     canWriteMemory = true,
+    turnToolNames = null,
     requestText = null,
     stopSignal = null,
     gmailWrites = [],
@@ -154,6 +162,7 @@ export async function createAgent(
     mainAgentTools,
     guards,
     memories,
+    botSkills,
     otherBots,
   ] = await Promise.all([
     isShortcutConfigured(),
@@ -184,9 +193,10 @@ export async function createAgent(
     getMainAgentTools(),
     listUsableGuards(),
     loadBotMemories(memoryBotId, userId),
+    loadBotSkills(memoryBotId, userId),
     loadOtherBots(askBot, { userId, bot }),
   ])
-  const botPrompt = composeBotPrompt(bot, { canManageRoutines, canWriteMemory, memories, zone })
+  const botPrompt = composeBotPrompt(bot, { canManageRoutines, canWriteMemory, memories, skills: botSkills, zone })
   const configured = {
     shortcutConfigured,
     sentryConfigured,
@@ -224,6 +234,8 @@ export async function createAgent(
     botId,
     memoryBotId,
     canWriteMemory,
+    botSkills,
+    turnToolNames,
     onRoutineChanged: handlingRequest?.onRoutineChanged ?? null,
     otherBots,
     askBot,

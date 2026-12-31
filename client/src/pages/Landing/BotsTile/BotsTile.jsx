@@ -32,6 +32,7 @@ const ROUTINE = { title: 'Daily ticket sweep', schedule: 'Weekdays · 17:00' }
 const REPORT = {
   summary: '2 urgent out of 14 new tickets',
   detail: '#4821 · refunds fail since 15:10',
+  skill: 'Followed your urgent-tickets skill',
   remembered: 'Skipped #4790, as you asked',
   handedOff: 'Sent #4821 to',
 }
@@ -124,6 +125,10 @@ function RoutineFeed({ stage }) {
           <span className="lp-bots-tile__unread" />
           <strong>{REPORT.summary}</strong>
           <span className="lp-bots-tile__detail">{REPORT.detail}</span>
+          <span className="lp-bots-tile__memory">
+            <Icon name="zap" size={ICON_SIZE} />
+            {REPORT.skill}
+          </span>
           <span className="lp-bots-tile__memory">
             <Icon name="bookmark" size={ICON_SIZE} />
             {REPORT.remembered}

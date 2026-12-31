@@ -87,6 +87,7 @@ import { buildWebTools } from './web-tools.js'
 import { buildRequestRoutineTools, buildRoutineTools } from './routine-tools.js'
 import { buildBotRequestTools } from './bot-request-tools.js'
 import { buildMemoryTools } from './memory-tools.js'
+import { buildBotSkillTools } from './bot-skill-tools.js'
 
 const GMAIL_ARCHIVE_FLAGS = ['archive', 'markRead']
 
@@ -2153,8 +2154,9 @@ export function buildAgentTools(policy, configured, context = {}) {
       : []
   const memoryTools =
     context.memoryBotId && canWriteMemory
-      ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId })
+      ? buildMemoryTools({ botId: context.memoryBotId, userId: context.userId, canWriteSkills: Boolean(context.botId) })
       : []
+  const botSkillTools = buildBotSkillTools(context)
   const guardTools = context.guards?.length > 0 ? buildGuardTools(context) : []
   const sharedTools = [
     ...integrationTools,
@@ -2164,6 +2166,7 @@ export function buildAgentTools(policy, configured, context = {}) {
     ...routineTools,
     ...botRequestTools,
     ...memoryTools,
+    ...botSkillTools,
     ...guardTools,
   ]
 

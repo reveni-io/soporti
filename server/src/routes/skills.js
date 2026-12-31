@@ -1,15 +1,14 @@
 import { Router } from 'express'
 import { listSkills, getSkillById, createSkill, updateSkill, deleteSkill } from '../db/skills.js'
-import { MAX_DESCRIPTION_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
+import { MAX_DESCRIPTION_LENGTH, MAX_INSTRUCTIONS_LENGTH, SKILL_NAME_RE } from '../constants.js'
 
 const router = Router()
 
-const NAME_RE = /^[a-z0-9-]{1,50}$/
 const ID_RE = /^\d{1,9}$/
 
 function parseSkillInput(body) {
   const { name, description, instructions } = body ?? {}
-  if (typeof name !== 'string' || !NAME_RE.test(name)) {
+  if (typeof name !== 'string' || !SKILL_NAME_RE.test(name)) {
     return { error: 'Name must be 1-50 characters using lowercase letters, numbers, and hyphens only.' }
   }
   if (description != null && typeof description !== 'string') {
