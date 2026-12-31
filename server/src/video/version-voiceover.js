@@ -10,6 +10,9 @@ import { MAX_VIDEO_DURATION_SECONDS, MS_PER_SECOND } from '../constants.js'
 
 const NO_VOICE_NOTE = 'It has no voiceover: no voice is set up in /admin → Voice.'
 const PROVIDER_FAILURE = 'the voice provider failed'
+const SCRIPT_WRITES = new Map()
+const LONGER_LINE_NOTE =
+  'The new line lasts longer than its scene: give the scene that time, and say in your final message that the video got longer than asked and that a shorter line would bring it back.'
 const VOICE_CHANGED_ERROR =
   'The voice set up in /admin changed since this version started, so a new line would not sound like the others. Tell the person to ask for the change once this version is done.'
 
@@ -195,6 +198,31 @@ function replaceLine(job, { script, sceneId, line }) {
   return lines.sort((first, second) => sceneOrder(job, first.sceneId) - sceneOrder(job, second.sceneId))
 }
 
+function updateScriptInTurn(versionId, update) {
+  const previous = SCRIPT_WRITES.get(versionId) ?? Promise.resolve()
+  const write = previous.then(async () => {
+    const script = (await getVersionVoiceover(versionId)) ?? []
+
+    await saveVersionVoiceover(versionId, update(script))
+  })
+  const settled = write.catch(() => {})
+
+  SCRIPT_WRITES.set(versionId, settled)
+  settled.then(() => {
+    if (SCRIPT_WRITES.get(versionId) === settled) SCRIPT_WRITES.delete(versionId)
+  })
+
+  return write
+}
+
+function describeChange({ sceneId, durationMs, sceneSeconds }) {
+  const seconds = durationMs / MS_PER_SECOND
+
+  if (seconds <= sceneSeconds) return { sceneId, seconds, sceneSeconds }
+
+  return { sceneId, seconds, sceneSeconds, note: LONGER_LINE_NOTE }
+}
+
 async function recordChangedLine(job, { line, voice, signal }) {
   const stored = await findVoiceClipDurations(job.videoId, [line.key])
 
@@ -217,7 +245,7 @@ export async function changeVoiceoverLine(job, { sceneId, text, signal }) {
   const sceneSeconds = scene.end - scene.start
 
   if (!text) {
-    await saveVersionVoiceover(job.id, replaceLine(job, { script, sceneId, line: null }))
+    await updateScriptInTurn(job.id, current => replaceLine(job, { script: current, sceneId, line: null }))
 
     return { sceneId, seconds: 0, sceneSeconds }
   }
@@ -225,7 +253,9 @@ export async function changeVoiceoverLine(job, { sceneId, text, signal }) {
   const line = { sceneId, text, key: clipKey(text, language, voice) }
   const durationMs = await recordChangedLine(job, { line, voice, signal })
 
-  await saveVersionVoiceover(job.id, replaceLine(job, { script, sceneId, line: { ...line, durationMs } }))
+  await updateScriptInTurn(job.id, current => {
+    return replaceLine(job, { script: current, sceneId, line: { ...line, durationMs } })
+  })
 
-  return { sceneId, seconds: durationMs / MS_PER_SECOND, sceneSeconds }
+  return describeChange({ sceneId, durationMs, sceneSeconds })
 }

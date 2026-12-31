@@ -423,6 +423,38 @@ describe('changeVoiceoverLine', () => {
     ])
   })
 
+  it('keeps every line when two scenes change at once', async () => {
+    let stored = script
+
+    async function store(_versionId, next) {
+      stored = next
+    }
+
+    getVersionVoiceover.mockImplementation(async () => stored)
+    saveVersionVoiceover.mockImplementationOnce(store).mockImplementationOnce(store)
+
+    await Promise.all([
+      changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal }),
+      changeVoiceoverLine(job(), { sceneId: 'cccc3333', text: 'Done in a minute.', signal }),
+    ])
+
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(2)
+    expect(stored.map(line => line.text)).toEqual([NEW_TEXT, 'Done in a minute.'])
+  })
+
+  it('tells the composer to report a new line that outgrew its scene', async () => {
+    recordSpeech.mockResolvedValue(pcmOf(4.5))
+
+    const changed = await changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    expect(changed).toEqual({
+      sceneId: 'aaaa1111',
+      seconds: 4.5,
+      sceneSeconds: 4,
+      note: 'The new line lasts longer than its scene: give the scene that time, and say in your final message that the video got longer than asked and that a shorter line would bring it back.',
+    })
+  })
+
   it('adds a line to a scene that had none, in the order of the scenes', async () => {
     await changeVoiceoverLine(job(), { sceneId: 'bbbb2222', text: NEW_TEXT, signal })
 

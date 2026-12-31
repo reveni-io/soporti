@@ -450,7 +450,7 @@ function buildVoiceoverTools(ctx) {
     defineTool({
       name: 'set_voiceover_line',
       description:
-        'Change what the voice says in one scene, only when the change request asks for it. It records that line alone, with the voice of the other lines, and returns how many seconds it lasts and how long its scene is. An empty text leaves the scene without a voice. Then place that voice again with R.voice (or remove its call when the text is empty), retime the scene around it if it got longer, and run check_video.',
+        'Change what the voice says in one scene, only when the change request asks for it. It records that line alone, with the voice of the other lines, and returns how many seconds it lasts and how long its scene is, with a note to follow when the line outgrew its scene. An empty text leaves the scene without a voice. Then place that voice again with R.voice (or remove its call when the text is empty), retime the scene around it if it got longer, and run check_video.',
       parameters: z.object({
         sceneId: z.string().min(1).describe('The id of the scene, as the voiceover section lists it.'),
         text: z
