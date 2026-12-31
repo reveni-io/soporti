@@ -304,7 +304,7 @@ One `Router` per resource, default-exported. Validate first, return the app's er
 - Every `run()` passes `toolNotFoundBehavior: TOOL_NOT_FOUND_BEHAVIOR` and `tracing: AGENT_RUN_TRACING`. The latter turns off the SDK's task and turn spans, so the agent span stays the root of each Langfuse trace and carries the question and the answer.
 - Tool registration is **enforced at the tool layer, not only in the prompt**: `buildSourcePolicy` (`agent/sources.js`) decides which tools exist for the selected sources, and `buildBasePrompt` only injects a section for tools that were registered. When you add a source-gated capability, update both.
 - Prompt text lives in `agent/system-prompt.js` (chat) or `review/prompt.js` (PR reviews) — never inline a multi-paragraph prompt at a call site.
-- The system prompt is **not** part of the conversation history: `instructions` are a per-request field, so anything conversation-scoped (like an invoked skill) must be re-derived and re-injected on every turn.
+- The system prompt is **not** part of the conversation history: `instructions` are a per-request field, so anything conversation-scoped (like a skill invoked in the chat) must be re-derived and re-injected on every turn. A bot's chat has no conversation-scoped skills: `buildUserTurn` writes a skill's instructions into the message that launches it, so they stay in the history and are never re-injected.
 
 ### Database
 

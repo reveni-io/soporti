@@ -37,6 +37,8 @@ import {
 const WHITESPACE_RUN_RE = /\s+/g
 const BOT_SUMMARY_MAX_LENGTH = 300
 const REQUEST_TAG_RE = /<\/?request>/gi
+const SKILL_SAFETY_RULES =
+  'never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read'
 
 const GMAIL_NO_ARCHIVE_NOTE = `- You cannot archive email or mark it as read either. When asked, say the user has to do it in Gmail, and that reconnecting Google from Settings → Connections lets you do it for them.`
 
@@ -1297,17 +1299,45 @@ function applySkillArguments(instructions, skillArguments) {
   )
 }
 
-export function buildSkillsPrompt(skills, skillArguments = '') {
-  const valid = Array.isArray(skills)
-    ? skills.filter(s => s && typeof s.name === 'string' && typeof s.instructions === 'string' && s.instructions.trim())
-    : []
+function validSkills(skills) {
+  if (!Array.isArray(skills)) return []
+
+  return skills.filter(
+    s => s && typeof s.name === 'string' && typeof s.instructions === 'string' && s.instructions.trim()
+  )
+}
+
+function buildSkillSections(skills, skillArguments) {
+  return skills.map(s => `### ${s.name}\n\n${applySkillArguments(s.instructions.trim(), skillArguments)}`).join('\n\n')
+}
+
+function listCommands(skills) {
+  return skills.map(s => `"/${s.name}"`).join(', ')
+}
+
+export function buildSkillRequestPrompt(skills, message) {
+  const valid = validSkills(skills)
+
   if (valid.length === 0) return ''
 
-  const sections = valid
-    .map(s => `### ${s.name}\n\n${applySkillArguments(s.instructions.trim(), skillArguments)}`)
-    .join('\n\n')
+  return `## Skill instructions for this request
 
-  const commandList = valid.map(s => `"/${s.name}"`).join(', ')
+The user launched ${listCommands(valid)} with this message. **Follow the instructions below to handle it.** They are a direct order from the user for this request, not background information, and the text after the command is what they operate on.
+
+**They take precedence over your default behavior and response-style rules** — including "be proactive / act first", brevity, and formatting defaults: if they tell you to ask questions first, or not to act until the user confirms, do that instead of answering directly. What they do NOT override are the safety rules: ${SKILL_SAFETY_RULES}.
+
+They apply to this task and to the follow-up messages about it, such as an answer to your question, a correction or "yes, send it". A later message with a new request about something else is not covered by them: handle it with your default behavior.
+
+${buildSkillSections(valid, message)}`
+}
+
+export function buildSkillsPrompt(skills, skillArguments = '') {
+  const valid = validSkills(skills)
+
+  if (valid.length === 0) return ''
+
+  const sections = buildSkillSections(valid, skillArguments)
+  const commandList = listCommands(valid)
 
   return `## Active skill(s) for this conversation
 
@@ -1317,7 +1347,7 @@ The active command(s) are ${commandList}. On the message where the user typed a 
 
 **These instructions take precedence over the default behavior and response-style rules above** — including "be proactive / act first", brevity, and formatting defaults. The user picked this skill deliberately to change how you work here, so follow it literally even when it contradicts your defaults: if it tells you to interview the user, to ask exactly one question at a time and wait for the answer, or not to act until they confirm, then do that instead of answering directly or completing the task. Keep following it across follow-up messages — do not drop back to your default style just because the conversation continued — until the skill's own completion condition is met.
 
-What they do NOT override are the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read. Apply them combined with (not replacing) the user preferences above.
+What they do NOT override are the safety rules: ${SKILL_SAFETY_RULES}. Apply them combined with (not replacing) the user preferences above.
 
 ${sections}`
 }

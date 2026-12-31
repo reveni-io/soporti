@@ -62,9 +62,10 @@ vi.mock('../schedules/manual-run.js', () => ({ launchRoutine: vi.fn() }))
 
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 
-import { run } from '@openai/agents'
+import { run, withTrace } from '@openai/agents'
 import { createAgent } from '../agent/assistant.js'
 import { isConfigured } from '../llm/model.js'
+import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
@@ -100,6 +101,7 @@ function createStreamMock(events, { history, lastResponseId, usage } = {}) {
 const ROUTINE_LAUNCHES = { list: vi.fn(), launch: vi.fn() }
 const TEST_CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 const TEST_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
+const REPORT_SKILL = { id: 5, name: 'report', instructions: 'Report on $ARGUMENTS, starting with item $2.' }
 
 function buildSession() {
   return { getItems: vi.fn(async () => []) }
@@ -1383,7 +1385,7 @@ describe('POST /api/chat', () => {
 
       const pending = request(app).post('/').send({ message: 'what did the routine find?', botId: 4 })
       const response = pending.then(res => res)
-      await vi.waitFor(() => expect(conversationStore.getInvokedSkillIds).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(getCustomInstructions).toHaveBeenCalledTimes(1))
       await new Promise(resolve => setTimeout(resolve, 20))
 
       expect(run).not.toHaveBeenCalled()
@@ -1434,6 +1436,125 @@ describe('POST /api/chat', () => {
       expect(bindRoutineLaunches).toHaveBeenCalledTimes(1)
       expect(bindRoutineLaunches).toHaveBeenCalledWith(launchRoutine, { conversationStore, userId: 1, from: BOT })
       expect(createAgent.mock.calls[0][2].botRoutines).toBe(ROUTINE_LAUNCHES)
+    })
+
+    describe('launching a skill', () => {
+      it('carries the instructions in the message that launches the skill, filled with that message', async () => {
+        const session = buildSession()
+        conversationStore.resolveBot.mockResolvedValue(
+          buildResolvedWeb({ conversationId: BOT_CONVERSATION_ID, session, isNewConversation: false })
+        )
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        const [, input, options] = run.mock.calls[0]
+        expect(input.startsWith('/report order 123\n\n---\n\n## Skill instructions for this request\n\n')).toBe(true)
+        expect(input.endsWith('### report\n\nReport on order 123, starting with item 123.')).toBe(true)
+        expect(options.session).toBe(session)
+        expect(createAgent).toHaveBeenCalledTimes(1)
+        expect(createAgent.mock.calls[0][2]).toMatchObject({ skills: [], requestText: 'order 123' })
+      })
+
+      it('shows the user and the trace the message and the skill label, never the instructions', async () => {
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+        expect(conversationStore.saveTurn).toHaveBeenCalledWith(
+          BOT_CONVERSATION_ID,
+          expect.objectContaining({
+            uiMessages: [
+              {
+                role: 'user',
+                parts: [
+                  { type: 'skill', skillId: 5, name: 'report' },
+                  { type: 'text', content: 'order 123' },
+                ],
+              },
+              { role: 'assistant', parts: [{ type: 'text', content: 'On it.' }] },
+            ],
+          })
+        )
+        expect(withTrace).toHaveBeenCalledWith('Agent workflow', expect.any(Function), {
+          metadata: { sessionId: BOT_CONVERSATION_ID, userId: '1', question: 'order 123' },
+        })
+      })
+
+      it('does not apply the skill of an earlier message to the next one', async () => {
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+        conversationStore.getInvokedSkillIds.mockResolvedValue([5])
+
+        await request(app).post('/').send({ message: 'thanks', botId: 4 })
+
+        expect(conversationStore.getInvokedSkillIds).not.toHaveBeenCalled()
+        expect(getSkillsByIds).toHaveBeenCalledTimes(1)
+        expect(getSkillsByIds).toHaveBeenCalledWith([5], 1)
+        expect(run.mock.calls[1][1]).toBe('thanks')
+        expect(createAgent.mock.calls[1][2]).toMatchObject({ skills: [], requestText: 'thanks' })
+      })
+
+      it('applies a new skill however many distinct skills the chat used before', async () => {
+        conversationStore.getInvokedSkillIds.mockResolvedValue([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        getSkillsByIds.mockResolvedValueOnce([{ id: 11, name: 'refund', instructions: 'Check the refund of $1.' }])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'R-42 today', botId: 4, skillIds: [11] })
+
+        expect(getSkillsByIds).toHaveBeenCalledTimes(1)
+        expect(getSkillsByIds).toHaveBeenCalledWith([11], 1)
+        expect(run.mock.calls[0][1].endsWith('### refund\n\nCheck the refund of R-42.')).toBe(true)
+      })
+
+      it('applies every skill launched in the same message, up to ten', async () => {
+        getSkillsByIds.mockResolvedValueOnce([
+          REPORT_SKILL,
+          { id: 6, name: 'formal', instructions: 'Answer formally.' },
+        ])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] })
+
+        const input = run.mock.calls[0][1]
+        expect(getSkillsByIds).toHaveBeenCalledWith([5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 1)
+        expect(input.startsWith('/report /formal order 123')).toBe(true)
+        expect(input).toContain('The user launched "/report", "/formal" with this message.')
+        expect(input).toContain(
+          '### report\n\nReport on order 123, starting with item 123.\n\n### formal\n\nAnswer formally.'
+        )
+      })
+
+      it('sends the message with the instructions again when it retries without the chained response', async () => {
+        conversationStore.resolveBot.mockResolvedValue(
+          buildResolvedWeb({
+            conversationId: BOT_CONVERSATION_ID,
+            previousResponseId: 'resp_expired',
+            isNewConversation: false,
+          })
+        )
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+        run.mockRejectedValueOnce(new Error('Previous response not found'))
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        expect(run).toHaveBeenCalledTimes(2)
+        expect(run.mock.calls[0][2].previousResponseId).toBe('resp_expired')
+        expect(run.mock.calls[1][2].previousResponseId).toBeUndefined()
+        expect(run.mock.calls[1][1]).toBe(run.mock.calls[0][1])
+        expect(run.mock.calls[1][1]).toContain('Report on order 123, starting with item 123.')
+      })
     })
 
     it('never treats the bot of the chat as mentioned', async () => {

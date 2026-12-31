@@ -13,12 +13,18 @@ import {
   buildBotRequestTurn,
   buildBotGreetingPrompt,
   buildRoutineRunTurn,
+  buildSkillRequestPrompt,
+  buildSkillsPrompt,
 } from './system-prompt.js'
 import { ROUTINE_FREQUENCIES } from '../constants.js'
 import { buildSourcePolicy, INTEGRATION_WRITE_TOOL_NAMES } from './sources.js'
 import { INTEGRATIONS } from './integrations.js'
 import { TIME_TOOL_NAMES } from './time-tools.js'
 import { normalizeHubspotPermissions } from '../hubspot/permissions.js'
+
+const REPORT = { name: 'report', instructions: '  Report on $ARGUMENTS, item $1 then $3.  ' }
+const SAFETY_RULES =
+  'What they do NOT override are the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read.'
 
 const GREETING_FREQUENCIES_PATTERN = /The only frequencies are (.+?)\. When .+?, such as (.+?), create no/
 
@@ -1532,5 +1538,86 @@ describe('buildRoutineRunTurn', () => {
 
     expect(turn).toContain('The previous run was on Monday')
     expect(turn).not.toContain('Your last report')
+  })
+})
+
+describe('buildSkillsPrompt', () => {
+  it('keeps the skills of the chat in force for the rest of the conversation, word for word', () => {
+    const prompt = buildSkillsPrompt(
+      [
+        { name: 'code-review', instructions: '  Review $ARGUMENTS, file $2.  ' },
+        { name: 'grilling', instructions: 'Ask one question at a time.' },
+      ],
+      'the diff of returns-frontend'
+    )
+
+    expect(prompt).toBe(`## Active skill(s) for this conversation
+
+**Follow the skill instructions below for this message.** They are a direct order from the user about how to handle this turn, not background information — the user activated them with a "/name" command in this conversation, and they stay active for every message from that point on, including this one, until the user starts a new chat.
+
+The active command(s) are "/code-review", "/grilling". On the message where the user typed a command you receive it exactly as written — for example "/code-review the last commit of returns-frontend" — and the text after the command is what the skill operates on, not a standalone question to answer directly. Later messages in this conversation carry no command prefix, but the skill stays in force: keep applying it to whatever the user says next.
+
+**These instructions take precedence over the default behavior and response-style rules above** — including "be proactive / act first", brevity, and formatting defaults. The user picked this skill deliberately to change how you work here, so follow it literally even when it contradicts your defaults: if it tells you to interview the user, to ask exactly one question at a time and wait for the answer, or not to act until they confirm, then do that instead of answering directly or completing the task. Keep following it across follow-up messages — do not drop back to your default style just because the conversation continued — until the skill's own completion condition is met.
+
+What they do NOT override are the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read. Apply them combined with (not replacing) the user preferences above.
+
+### code-review
+
+Review the diff of returns-frontend, file diff.
+
+### grilling
+
+Ask one question at a time.`)
+  })
+})
+
+describe('buildSkillRequestPrompt', () => {
+  it('returns nothing without a skill that has instructions', () => {
+    expect(buildSkillRequestPrompt([], 'order 123')).toBe('')
+    expect(buildSkillRequestPrompt(undefined, 'order 123')).toBe('')
+    expect(
+      buildSkillRequestPrompt([{ name: 'blank', instructions: '   ' }, { instructions: 'no name' }, null], 'x')
+    ).toBe('')
+  })
+
+  it('fills $ARGUMENTS and $1 to $9 with the message that launches the skill', () => {
+    const prompt = buildSkillRequestPrompt([REPORT], 'order 123 today')
+
+    expect(prompt.endsWith('### report\n\nReport on order 123 today, item order then today.')).toBe(true)
+  })
+
+  it('presents the instructions as a direct order of the user for this request, over the default style', () => {
+    const prompt = buildSkillRequestPrompt([REPORT], 'order 123')
+
+    expect(
+      prompt.startsWith('## Skill instructions for this request\n\nThe user launched "/report" with this message.')
+    ).toBe(true)
+    expect(prompt).toContain('They are a direct order from the user for this request, not background information')
+    expect(prompt).toContain('**They take precedence over your default behavior and response-style rules**')
+  })
+
+  it('keeps the safety rules the skills of the chat keep above the instructions', () => {
+    expect(buildSkillRequestPrompt([REPORT], 'order 123')).toContain(SAFETY_RULES)
+    expect(buildSkillsPrompt([REPORT], 'order 123')).toContain(SAFETY_RULES)
+  })
+
+  it('covers the task and its follow-ups, not a new request about something else', () => {
+    const prompt = buildSkillRequestPrompt([REPORT], 'order 123')
+
+    expect(prompt).toContain(
+      'They apply to this task and to the follow-up messages about it, such as an answer to your question, a correction or "yes, send it".'
+    )
+    expect(prompt).toContain('A later message with a new request about something else is not covered by them')
+    expect(prompt).not.toContain('new chat')
+    expect(prompt).not.toContain('stay active')
+  })
+
+  it('gives each skill launched with the message its own section, in order', () => {
+    const prompt = buildSkillRequestPrompt([REPORT, { name: 'formal', instructions: 'Answer formally.' }], 'order 123')
+
+    expect(prompt).toContain('The user launched "/report", "/formal" with this message.')
+    expect(
+      prompt.endsWith('### report\n\nReport on order 123, item order then .\n\n### formal\n\nAnswer formally.')
+    ).toBe(true)
   })
 })
