@@ -124,7 +124,9 @@ describe('toVideoSummary in production', () => {
 
 describe('toVideoDetail', () => {
   it('maps a row and its messages to a VideoDetail with no versions yet', () => {
-    const messages = [{ id: 1, role: 'assistant', content: 'Here it is.', version: null, createdAt: UPDATED_AT }]
+    const messages = [
+      { id: 1, role: 'assistant', content: 'Here it is.', attachments: [], version: null, createdAt: UPDATED_AT },
+    ]
     const storyboard = { title: 'Refunds', scenes: [] }
 
     const detail = toVideoDetail({

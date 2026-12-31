@@ -37,10 +37,11 @@ vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
 vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
+vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.fn(), getAttachmentImages: vi.fn() }))
 vi.mock('../video/brief.js', async importOriginal => {
-  const { briefImageIds } = await importOriginal()
+  const { briefImageIds, parseAttachments } = await importOriginal()
 
-  return { parseBrief: vi.fn(), briefTitle: vi.fn(), briefImageIds }
+  return { parseBrief: vi.fn(), briefTitle: vi.fn(), briefImageIds, parseAttachments }
 })
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
@@ -64,6 +65,7 @@ const versions = await import('../db/video-versions.js')
 const videoExports = await import('../db/video-exports.js')
 const files = await import('../db/video-files.js')
 const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
+const { findOwnedAttachmentImageIds } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle } = await import('../video/brief.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
@@ -252,7 +254,9 @@ describe('videos routes', () => {
 
   describe('GET /:id', () => {
     it('returns the detail of an owned video', async () => {
-      const messages = [{ id: 1, role: 'assistant', content: 'Here it is.', version: null, createdAt: TIMESTAMP }]
+      const messages = [
+        { id: 1, role: 'assistant', content: 'Here it is.', attachments: [], version: null, createdAt: TIMESTAMP },
+      ]
       const storyboardNotices = { missingImages: ['Acme Pay'], missingLibraries: ['@acme/kit'] }
       getVideo.mockResolvedValue(videoRow({ storyboardError: 'Try again.', storyboardNotices, messages }))
 
@@ -312,9 +316,60 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.video.stage).toBe('drafting')
-      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { request: 'Shorter intro' })
+      expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
+      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        message: { content: 'Shorter intro', attachments: [] },
+      })
       expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
+    })
+
+    it('stores the files of a message, even one with no text', async () => {
+      const attachments = [
+        { name: 'logo.png', imageId: IMAGE_ID },
+        { name: 'notes.txt', text: 'Show the export first.' },
+      ]
+      findOwnedAttachmentImageIds.mockResolvedValue(new Set([IMAGE_ID]))
+      getVideo.mockResolvedValueOnce(videoRow()).mockResolvedValueOnce(videoRow({ stage: 'drafting' }))
+      claimStoryboardDraft.mockResolvedValue(true)
+
+      const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: '  ', attachments })
+
+      expect(res.status).toBe(202)
+      expect(findOwnedAttachmentImageIds).toHaveBeenCalledTimes(1)
+      expect(findOwnedAttachmentImageIds).toHaveBeenCalledWith([IMAGE_ID], 7)
+      expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
+      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { message: { content: '', attachments } })
+    })
+
+    it('returns 400 for a text that is not a string, even with files', async () => {
+      getVideo.mockResolvedValue(videoRow())
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 42, attachments: [{ name: 'notes.txt', text: 'Notes' }] })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Write a message.' })
+      expect(claimStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 for an image of another user or more than five files', async () => {
+      findOwnedAttachmentImageIds.mockResolvedValue(new Set())
+      const file = { name: 'notes.txt', text: 'Notes' }
+
+      const foreign = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Use it', attachments: [{ name: 'logo.png', imageId: IMAGE_ID }] })
+      const tooMany = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 'Use them', attachments: Array(6).fill(file) })
+
+      expect(foreign.status).toBe(400)
+      expect(foreign.body).toEqual({ error: 'The image "logo.png" is no longer available. Attach it again.' })
+      expect(tooMany.status).toBe(400)
+      expect(tooMany.body).toEqual({ error: 'Attach at most 5 files.' })
+      expect(getVideo).not.toHaveBeenCalled()
     })
 
     it('returns 400 for an empty or too long message', async () => {
@@ -379,7 +434,8 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.video.status).toBe('drafting')
-      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { request: null })
+      expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
+      expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { message: null })
       expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
     })
 
@@ -896,7 +952,11 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: ' Make the title orange. ' })
 
       expect(res.status).toBe(202)
-      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, 'Make the title orange.')
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
+      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        content: 'Make the title orange.',
+        attachments: [],
+      })
       expect(cancelVideoVersion).not.toHaveBeenCalled()
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).not.toHaveBeenCalled()
@@ -910,7 +970,10 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
-      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, 'Make the title orange.')
+      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
+        content: 'Make the title orange.',
+        attachments: [],
+      })
       expect(res.body.video.pendingRequest).toBe('Make the title orange.')
     })
 

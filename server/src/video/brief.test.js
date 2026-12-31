@@ -5,7 +5,7 @@ vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.f
 
 const { listRepos } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
-const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
+const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
@@ -212,23 +212,46 @@ describe('briefTitle', () => {
   })
 })
 
-describe('loadBriefImages', () => {
-  it('loads the images of the brief that are still stored, in order', async () => {
+describe('loadAttachmentImages', () => {
+  it('loads the attached images that are still stored, in order', async () => {
     const other = '22222222-2222-4222-8222-222222222222'
     getAttachmentImages.mockResolvedValue(new Map([[IMAGE_ID, 'data:image/png;base64,AAAA']]))
 
-    const images = await loadBriefImages(
-      {
-        attachments: [
-          { name: 'a.png', imageId: IMAGE_ID },
-          { name: 'notes.pdf', text: 'x' },
-          { name: 'b.png', imageId: other },
-        ],
-      },
+    const images = await loadAttachmentImages(
+      [
+        { name: 'a.png', imageId: IMAGE_ID },
+        { name: 'notes.pdf', text: 'x' },
+        { name: 'b.png', imageId: other },
+      ],
       7
     )
 
     expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID, other], 7)
     expect(images).toEqual([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
+  })
+
+  it('loads an image attached more than once only once, where it first appears', async () => {
+    getAttachmentImages.mockResolvedValue(
+      new Map([
+        [IMAGE_ID, 'data:image/png;base64,AAAA'],
+        [NEW_IMAGE_ID, 'data:image/png;base64,BBBB'],
+      ])
+    )
+
+    const images = await loadAttachmentImages(
+      [
+        { name: 'logo.png', imageId: IMAGE_ID },
+        { name: 'shot.png', imageId: NEW_IMAGE_ID },
+        { name: 'logo-again.png', imageId: IMAGE_ID },
+      ],
+      7
+    )
+
+    expect(getAttachmentImages).toHaveBeenCalledTimes(1)
+    expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID, NEW_IMAGE_ID], 7)
+    expect(images).toEqual([
+      { id: IMAGE_ID, image: 'data:image/png;base64,AAAA' },
+      { id: NEW_IMAGE_ID, image: 'data:image/png;base64,BBBB' },
+    ])
   })
 })

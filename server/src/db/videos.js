@@ -39,12 +39,21 @@ const detailColumns = {
   createdAt: videos.createdAt,
 }
 
-const messageColumns = {
-  id: videoMessages.id,
-  role: videoMessages.role,
-  content: videoMessages.content,
-  version: videoMessages.version,
-  createdAt: videoMessages.createdAt,
+function attachmentsWithoutText() {
+  const files = sql`jsonb_array_elements(${videoMessages.attachments}) with ordinality as file(item, position)`
+
+  return sql`(select coalesce(jsonb_agg(file.item - 'text' order by file.position), '[]'::jsonb) from ${files})`
+}
+
+function messageColumns({ withDocumentText }) {
+  return {
+    id: videoMessages.id,
+    role: videoMessages.role,
+    content: videoMessages.content,
+    attachments: withDocumentText ? videoMessages.attachments : attachmentsWithoutText(),
+    version: videoMessages.version,
+    createdAt: videoMessages.createdAt,
+  }
 }
 
 function storyboardSeconds() {
@@ -77,12 +86,12 @@ export async function listVideoSummaries(userId) {
     .orderBy(desc(videos.createdAt))
 }
 
-export async function getVideo(id, userId) {
+export async function getVideo(id, userId, { withDocumentText = false } = {}) {
   const [video] = await getDb().select(detailColumns).from(videos).where(ownedVideo(id, userId)).limit(1)
   if (!video) return null
 
   const messages = await getDb()
-    .select(messageColumns)
+    .select(messageColumns({ withDocumentText }))
     .from(videoMessages)
     .where(eq(videoMessages.videoId, id))
     .orderBy(asc(videoMessages.id))
@@ -90,7 +99,7 @@ export async function getVideo(id, userId) {
   return { ...video, storyboard: withSceneIds(video.storyboard), messages }
 }
 
-export async function claimStoryboardDraft(id, userId, { request = null } = {}) {
+export async function claimStoryboardDraft(id, userId, { message = null } = {}) {
   return getDb().transaction(async tx => {
     const [claimed] = await tx
       .update(videos)
@@ -99,10 +108,18 @@ export async function claimStoryboardDraft(id, userId, { request = null } = {}) 
       .returning({ id: videos.id })
     if (!claimed) return false
 
-    if (request) await tx.insert(videoMessages).values({ videoId: id, role: VIDEO_ROLE_USER, content: request })
+    if (message) await tx.insert(videoMessages).values({ videoId: id, role: VIDEO_ROLE_USER, ...message })
 
     return true
   })
+}
+
+export async function listMessageAttachments(videoId) {
+  return getDb()
+    .select({ version: videoMessages.version, attachments: videoMessages.attachments })
+    .from(videoMessages)
+    .where(and(eq(videoMessages.videoId, videoId), sql`jsonb_array_length(${videoMessages.attachments}) > 0`))
+    .orderBy(asc(videoMessages.id))
 }
 
 export async function saveStoryboard(id, userId, { title, storyboard, notices, reply, brief }) {

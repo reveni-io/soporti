@@ -27,7 +27,7 @@ import { cancelExport, requestExport } from '../db/video-exports.js'
 import { getFrameImage, loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
-import { briefImageIds, briefTitle, parseBrief } from '../video/brief.js'
+import { briefImageIds, briefTitle, parseAttachments, parseBrief } from '../video/brief.js'
 import { listBriefChanges, listStoryboardBriefChanges, redraftsStoryboard } from '../video/brief-changes.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
@@ -154,12 +154,29 @@ async function sendDetail(res, status, id, userId) {
   res.status(status).json({ video })
 }
 
-async function redraftStoryboard(req, res, { video, action, request = null }) {
+function isBlankText(text) {
+  return text === undefined || text === null || (typeof text === 'string' && text.trim() === '')
+}
+
+async function parseMessage(body, userId) {
+  const attachments = await parseAttachments(body?.attachments, { userId })
+  if (attachments.error) return attachments
+  if (attachments.value.length > 0 && isBlankText(body?.text)) {
+    return { value: { content: '', attachments: attachments.value } }
+  }
+
+  const text = parseText(body?.text, 'message')
+  if (text.error) return text
+
+  return { value: { content: text.value, attachments: attachments.value } }
+}
+
+async function redraftStoryboard(req, res, { video, action, message = null }) {
   const userId = req.user.id
 
   const conflict = STAGE_CONFLICTS[action][video.stage]
   if (conflict) return res.status(409).json({ error: conflict })
-  if (!(await claimStoryboardDraft(video.id, userId, { request }))) {
+  if (!(await claimStoryboardDraft(video.id, userId, { message }))) {
     return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
   }
 
@@ -224,10 +241,10 @@ function longNarrationError(video, recorded) {
   return describeUnfitNarrations(long)
 }
 
-async function requestChange(req, res, request) {
+async function requestChange(req, res, message) {
   const { id } = req.params
 
-  const result = await createChangeRequest(id, req.user.id, request)
+  const result = await createChangeRequest(id, req.user.id, message)
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
   if (result.status === VIDEO_RESULT_TOO_LONG) return res.status(422).json({ error: KEPT_TOO_LONG_ERROR })
@@ -347,15 +364,15 @@ router.get('/:id', async (req, res) => {
 })
 
 router.post('/:id/messages', async (req, res) => {
-  const text = parseText(req.body?.text, 'message')
-  if (text.error) return res.status(400).json({ error: text.error })
-
   try {
+    const message = await parseMessage(req.body, req.user.id)
+    if (message.error) return res.status(400).json({ error: message.error })
+
     const video = await getVideo(req.params.id, req.user.id)
     if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
-    if (video.stage === VIDEO_STAGE_PRODUCTION) return await requestChange(req, res, text.value)
+    if (video.stage === VIDEO_STAGE_PRODUCTION) return await requestChange(req, res, message.value)
 
-    await redraftStoryboard(req, res, { video, action: 'messages', request: text.value })
+    await redraftStoryboard(req, res, { video, action: 'messages', message: message.value })
   } catch (err) {
     console.error('Failed to send a video message:', err)
     res.status(500).json({ error: 'Failed to send the message.' })

@@ -1,0 +1,1 @@
+ALTER TABLE "video_messages" ADD COLUMN "attachments" jsonb DEFAULT '[]'::jsonb NOT NULL;

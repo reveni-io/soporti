@@ -1,6 +1,6 @@
 {
-  "id": "a96f39ab-f1fb-40a6-abc3-0be7aa59f0ab",
-  "prevId": "c153ec7f-b094-4798-b2be-f7e8d1c40df7",
+  "id": "c153ec7f-b094-4798-b2be-f7e8d1c40df7",
+  "prevId": "e7519157-a5b9-422a-b389-8aba5f36b227",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1719,12 +1719,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "graph": {
-          "name": "graph",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "is_test": {
           "name": "is_test",
@@ -4525,6 +4519,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "attachments": {
+          "name": "attachments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "version": {
           "name": "version",

@@ -8,6 +8,7 @@ import {
   renderImages,
 } from './storyboard-prompt.js'
 import { listBriefChanges } from './brief-changes.js'
+import { renderMessageAttachments } from './message-attachments.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { toOneLine } from './ui-pieces.js'
@@ -104,7 +105,7 @@ They come from the product videos that worked. Hold every video to them.
 ### The real product, on brand
 - Recreate the actual UI from the repo's components and tokens: the same structure, labels, icons, colors, fonts, radii, borders and shadows. Never draw generic rectangles standing in for a screen, and never show a screen, field or capability the code does not have.
 - Fill the UI with realistic data in the brief's language: plausible names, amounts, dates and statuses, never lorem ipsum or placeholder names.
-- Never draw a logo, neither the company's own nor another company's (a payment provider, a social network, any other brand): no SVG paths from memory, no base64. A logo only appears from its file, copied from a repository with \`copy_repo_asset\` or added from the brief's attached images with \`use_attachment_image\`. When it is in neither, write the brand's name as text in the brand's font. Inline SVG is for the interface itself: the cursor, arrows and the product's own icons.
+- Never draw a logo, neither the company's own nor another company's (a payment provider, a social network, any other brand): no SVG paths from memory, no base64. A logo only appears from its file, copied from a repository with \`copy_repo_asset\` or added from the images attached to the brief or to a message with \`use_attachment_image\`. When it is in neither, write the brand's name as text in the brand's font. Inline SVG is for the interface itself: the cursor, arrows and the product's own icons.
 - Use the brand's fonts and colors everywhere, captions included. No generic "AI" look: no purple-to-blue gradients, glowing orbs, neon grids, lens flares, floating particles, emoji, sparkles or stock 3D tilts. A clean background in the brand's palette (a faint grid or a soft vignette at most), generous whitespace and one focal point at a time.
 
 ### A camera with intent
@@ -322,6 +323,7 @@ export function buildCompositionPrompt({
   version,
   previousSummary,
   baseBrief = null,
+  attachments,
   availableImageIds,
   hasFiles,
   sources,
@@ -339,6 +341,7 @@ export function buildCompositionPrompt({
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderBriefChangesSince({ basedOn: version.basedOn, baseBrief, brief: video.brief }),
     renderRequest(version.request),
+    renderMessageAttachments(attachments, availableImageIds),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles, uiPieces })}`,
   ]
 

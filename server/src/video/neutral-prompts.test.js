@@ -81,6 +81,7 @@ function compositionPrompts() {
           video: { brief, storyboard: STORYBOARD },
           version,
           previousSummary: 'A tour of the reports page.',
+          attachments: { current: [], earlier: [] },
           availableImageIds: AVAILABLE_IMAGE_IDS,
           hasFiles,
           sources: SOURCES,
@@ -91,7 +92,7 @@ function compositionPrompts() {
 }
 
 function videoTools() {
-  return buildVideoTools({ job: { id: 1, videoId: 'video-1', video: { brief: BRIEF } } })
+  return buildVideoTools({ job: { id: 1, videoId: 'video-1', video: { brief: BRIEF } }, attachmentImageIds: new Set() })
 }
 
 function constantTexts() {

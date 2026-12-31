@@ -33,7 +33,12 @@ vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
 vi.mock('../db/video-versions.js', () => ({ getBaseVersion: vi.fn(), listReadSources: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
-vi.mock('./brief.js', () => ({ loadBriefImages: vi.fn() }))
+vi.mock('../db/videos.js', () => ({ listMessageAttachments: vi.fn() }))
+vi.mock('./brief.js', async importOriginal => {
+  const { attachmentImageIds } = await importOriginal()
+
+  return { attachmentImageIds, loadAttachmentImages: vi.fn() }
+})
 vi.mock('./seed-ui-pieces.js', () => ({ seedUiPieces: vi.fn() }))
 vi.mock('./tools.js', () => {
   return {
@@ -51,7 +56,8 @@ const { listProjectFiles } = await import('../db/video-files.js')
 const { getBaseVersion, listReadSources } = await import('../db/video-versions.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
-const { loadBriefImages } = await import('./brief.js')
+const { listMessageAttachments } = await import('../db/videos.js')
+const { loadAttachmentImages } = await import('./brief.js')
 const { seedUiPieces } = await import('./seed-ui-pieces.js')
 const { buildVideoTools, runVideoCheck } = await import('./tools.js')
 const { VIDEO_INSTRUCTIONS } = await import('./prompt.js')
@@ -60,6 +66,9 @@ const { composeVideo } = await import('./agent.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const LOGO_ID = '22222222-2222-4222-8222-222222222222'
+const OLD_LOGO_ID = '33333333-3333-4333-8333-333333333333'
+const NEXT_LOGO_ID = '44444444-4444-4444-8444-444444444444'
 const CART = { repo: 'acme/web', path: 'screens/cart' }
 const CART_STYLES = { repo: 'acme/web', path: 'screens/cart.styles' }
 const ROW = { repo: 'acme/web', path: 'screens/row' }
@@ -117,7 +126,8 @@ beforeEach(() => {
     modelSettings: MODEL_SETTINGS,
     finalAnswerModelSettings: FINAL_SETTINGS,
   })
-  loadBriefImages.mockResolvedValue([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
+  loadAttachmentImages.mockResolvedValue([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
+  listMessageAttachments.mockResolvedValue([])
   listProjectFiles.mockResolvedValue([])
   getBaseVersion.mockResolvedValue(null)
   listReadSources.mockResolvedValue([])
@@ -129,6 +139,40 @@ beforeEach(() => {
 })
 
 describe('composeVideo', () => {
+  it('gives the files attached to this version in full, lists the earlier ones and lets the tools use all of them', async () => {
+    const logo = { name: 'logo.png', imageId: LOGO_ID }
+    listMessageAttachments.mockResolvedValue([
+      { version: null, attachments: [{ name: 'old-logo.png', imageId: OLD_LOGO_ID }] },
+      { version: 2, attachments: [logo] },
+      { version: 3, attachments: [{ name: 'next.png', imageId: NEXT_LOGO_ID }] },
+    ])
+    loadAttachmentImages.mockResolvedValue([
+      { id: IMAGE_ID, image: 'data:image/png;base64,AAAA' },
+      { id: LOGO_ID, image: 'data:image/png;base64,BBBB' },
+    ])
+
+    await composeVideo(job({ version: 2, basedOn: 1, request: 'Put the logo in the corner.' }), {
+      signal: new AbortController().signal,
+      reporter,
+    })
+
+    expect(listMessageAttachments).toHaveBeenCalledTimes(1)
+    expect(listMessageAttachments).toHaveBeenCalledWith(VIDEO_ID)
+    expect(loadAttachmentImages).toHaveBeenCalledTimes(1)
+    expect(loadAttachmentImages).toHaveBeenCalledWith([{ name: 'shot.png', imageId: IMAGE_ID }, logo], 7)
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+    expect(buildVideoTools).toHaveBeenCalledTimes(1)
+
+    const [, input] = runStreamed.mock.calls[0]
+    expect(input[0].content[0].text).toContain(`- logo.png (attached below, imageId \`${LOGO_ID}\`)`)
+    expect(input[0].content[0].text).toContain(`- old-logo.png (image, imageId \`${OLD_LOGO_ID}\`)`)
+    expect(input[0].content[0].text).not.toContain('next.png')
+    expect(input[0].content[2]).toEqual({ type: 'input_image', image: 'data:image/png;base64,BBBB' })
+
+    const [ctx] = buildVideoTools.mock.calls[0]
+    expect([...ctx.attachmentImageIds]).toEqual([IMAGE_ID, LOGO_ID, OLD_LOGO_ID])
+  })
+
   it('refuses to run when video generation is not configured', async () => {
     isVideoConfigured.mockResolvedValue(false)
 
