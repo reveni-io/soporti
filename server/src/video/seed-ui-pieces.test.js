@@ -114,6 +114,7 @@ describe('seedUiPieces', () => {
       { file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] },
       { file: 'ui/button.js', draws: 'Draws ui/button.js.', changed: [] },
     ])
+
     const copy = copied()
     expect(copy.versionId).toBe(41)
     expect(copy.videoId).toBe(VIDEO_ID)
@@ -254,6 +255,7 @@ describe('seedUiPieces', () => {
     )
 
     expect(pieces).toEqual([{ file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] }])
+
     const copy = copied()
     expect(copy.files['ui/tokens.css']).toBe('/* ui/tokens.css */')
     expect(JSON.parse(copy.files['ui/pieces.json'])).toEqual({
@@ -293,6 +295,7 @@ describe('seedUiPieces', () => {
     const { uiPieces } = await seedUiPieces(job())
 
     expect(uiPieces.map(item => item.file)).toEqual(['ui/button.js'])
+
     const copy = copied()
     expect(Object.keys(copy.files)).toEqual(['ui/button.js', 'ui/pieces.json'])
     expect(copy.readSources).toEqual([BUTTON])

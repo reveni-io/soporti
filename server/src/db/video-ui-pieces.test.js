@@ -189,6 +189,8 @@ describe('listUiPieces', () => {
       { id: 6, file: 'ui/button.js', draws: 'Buttons', sources, updatedAt, bytes: 0, assets: [] },
     ])
 
+    expect(calls).toHaveLength(2)
+
     const [query, assetQuery] = calls
 
     expect(query.fields).toEqual(['id', 'file', 'draws', 'sources', 'updatedAt', 'bytes'])
@@ -216,6 +218,8 @@ describe('readUiPieces', () => {
     const pieces = await readUiPieces([5])
 
     expect(pieces).toEqual([{ id: 5, content: ':root {}', updatedAt, assets: [FONT] }])
+
+    expect(calls).toHaveLength(2)
 
     const [query, assetQuery] = calls
 
@@ -268,6 +272,7 @@ describe('copyUiPiecesToVersion', () => {
         { versionId: 41, path: 'ui/pieces.json', content: '{}' },
       ],
     ])
+    expect(writes('insert', 'video_assets')).toHaveLength(1)
 
     const [asset] = writes('insert', 'video_assets')
 
@@ -278,6 +283,7 @@ describe('copyUiPiecesToVersion', () => {
       sha256: FONT.sha256,
       source: FONT.source,
     })
+    expect(writes('update', 'video_versions')).toHaveLength(1)
 
     const [update] = writes('update', 'video_versions')
 
