@@ -44,26 +44,17 @@ function answerOfSource(source) {
   return { suggestion: null, source: source.pullRequest, sourceError: source.error }
 }
 
-function tickSourceRepo(fields, card, unticked) {
-  if (!card?.repo || fields.repos.includes(card.repo) || unticked.has(card.repo)) return fields
+function tickSourceRepo(fields, card) {
+  if (!card?.repo || fields.repos.includes(card.repo)) return fields
   if (hasNoRoomForSourceRepo(fields, card)) return fields
 
   return { ...fields, repos: [card.repo, ...fields.repos] }
 }
 
-function applyAnswerToFields(fields, answer, { touched, unticked }) {
+function applyAnswerToFields(fields, answer, touched) {
   const filled = fillIn(fields, touched, answer.suggestion ?? NOTHING_DEDUCED)
 
-  return tickSourceRepo(filled, answer.source, unticked)
-}
-
-function rememberUntick(unticked, fullName, isTicked) {
-  if (isTicked) {
-    unticked.add(fullName)
-    return
-  }
-
-  unticked.delete(fullName)
+  return tickSourceRepo(filled, answer.source)
 }
 
 function toBriefAttachment({ name, text, imageId }) {
@@ -119,7 +110,6 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [isFilledIn, setIsFilledIn] = useState(false)
   const [source, setSource] = useState(NO_SOURCE)
   const touchedRef = useRef(new Set())
-  const untickedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
   const linksRef = useRef(null)
@@ -148,7 +138,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     const next = current.suggestion
 
     updateSource(toSource(current))
-    setFields(previous => applyAnswerToFields(previous, current, { touched, unticked: untickedRef.current }))
+    setFields(previous => applyAnswerToFields(previous, current, touched))
 
     if (!next) return
 
@@ -193,7 +183,6 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
   function toggleRepo(fullName) {
     touch('repos')
-    rememberUntick(untickedRef.current, fullName, fields.repos.includes(fullName))
     setFields(previous => ({ ...previous, repos: toggle(previous.repos, fullName) }))
   }
 
@@ -205,7 +194,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setIsSettling(false)
 
     const current = settled ?? answerOfSource(sourceRef.current)
-    const brief = applyAnswerToFields(fields, current, { touched: touchedRef.current, unticked: untickedRef.current })
+    const brief = applyAnswerToFields(fields, current, touchedRef.current)
 
     return { brief, settledSource: toSource(current) }
   }

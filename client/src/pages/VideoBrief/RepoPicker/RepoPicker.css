@@ -119,6 +119,11 @@
   color: var(--text-primary);
 }
 
+.repo-picker__locked {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
 .repo-picker__list {
   max-height: 16rem;
   overflow-y: auto;

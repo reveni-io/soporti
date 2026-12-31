@@ -329,24 +329,21 @@ describe('useBriefForm', () => {
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
   })
 
-  it('leaves the repo of the pull request unticked once the person unticks it', async () => {
-    global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] }, source: PULL_REQUEST })
-    const onCreated = vi.fn()
-    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+  it('ticks the repo of the pull request again with the next answer for its link', async () => {
+    global.fetch = serve({ suggestion: { fields: {}, candidates: [] }, source: PULL_REQUEST })
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.toggleRepo('acme/shop'))
-    act(() => result.current.pasteIdea(`${LINK} on the account page`))
-    await act(async () => result.current.setIdea(`${LINK} on the account page`))
 
     expect(result.current.fields.repos).toEqual([])
 
-    await act(() => result.current.submit([]))
+    act(() => result.current.pasteIdea(`${LINK} on the account page`))
+    await act(async () => result.current.setIdea(`${LINK} on the account page`))
 
-    expect(createdBrief()).toMatchObject({ idea: `${LINK} on the account page`, repos: [] })
-    expect(onCreated).toHaveBeenCalledTimes(1)
-    expect(onCreated).toHaveBeenCalledWith(VIDEO)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(result.current.fields.repos).toEqual(['acme/shop'])
   })
 
   it('forgets the pull request as soon as the idea holds no link', async () => {
@@ -453,7 +450,11 @@ describe('useBriefForm', () => {
 
     await act(() => result.current.submit([]))
 
-    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body).idea ?? null])).toEqual([
+      ['/api/videos/brief-suggestion', LINK],
+      ['/api/videos/brief-suggestion', `${LINK} as a clip`],
+      ['/api/videos', null],
+    ])
     expect(createdBrief()).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
   })
 

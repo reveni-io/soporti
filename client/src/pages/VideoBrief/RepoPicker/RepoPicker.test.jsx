@@ -144,6 +144,30 @@ describe('RepoPicker', () => {
     expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeDisabled()
   })
 
+  it('keeps the repo of the pull request ticked, without a way to remove it', () => {
+    render(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={['acme/shop', 'acme/api']}
+        lockedRepo="acme/shop"
+        path=""
+        candidates={[]}
+        isNoMatch={false}
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Remove acme/shop' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove acme/api' })).toBeInTheDocument()
+    expect(screen.getByText('read for the pull request')).toBeInTheDocument()
+  })
+
   it('reports the folder as it is typed', async () => {
     const onPathChange = vi.fn()
     const user = userEvent.setup()

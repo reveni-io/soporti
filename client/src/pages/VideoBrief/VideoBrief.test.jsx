@@ -462,6 +462,7 @@ describe('VideoBrief', () => {
     expect(await screen.findByText('Add recurring orders')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
 

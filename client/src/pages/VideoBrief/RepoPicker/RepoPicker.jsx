@@ -4,6 +4,7 @@ import './RepoPicker.css'
 
 const PATH_PLACEHOLDER = 'apps/dashboard'
 const ENTER_KEY = 'Enter'
+const LOCKED_REPO_NOTE = 'read for the pull request'
 
 function matchesRepo(repo, query) {
   return [repo.fullName, repo.description, repo.language].some(value => value?.toLowerCase().includes(query))
@@ -18,6 +19,7 @@ export default function RepoPicker({
   loading,
   error,
   selected,
+  lockedRepo,
   path,
   selectionError,
   candidates,
@@ -78,22 +80,19 @@ export default function RepoPicker({
       {selected.length > 0 && (
         <ul className="repo-picker__selected" aria-label="Selected repos">
           {selected.map(fullName => (
-            <li key={fullName} className="chip chip--pill">
-              {fullName}
-              <button
-                type="button"
-                className="repo-picker__remove"
-                aria-label={`Remove ${fullName}`}
-                onClick={() => onToggle(fullName)}
-              >
-                &times;
-              </button>
-            </li>
+            <SelectedRepo key={fullName} fullName={fullName} isLocked={fullName === lockedRepo} onToggle={onToggle} />
           ))}
         </ul>
       )}
 
-      <RepoOptions repos={visibleRepos} loading={loading} error={error} selected={selected} onToggle={onToggle} />
+      <RepoOptions
+        repos={visibleRepos}
+        loading={loading}
+        error={error}
+        selected={selected}
+        lockedRepo={lockedRepo}
+        onToggle={onToggle}
+      />
     </section>
   )
 }
@@ -133,7 +132,32 @@ function RepoQuestion({ candidates, selected, error, onToggle }) {
   )
 }
 
-function RepoOptions({ repos, loading, error, selected, onToggle }) {
+function SelectedRepo({ fullName, isLocked, onToggle }) {
+  if (isLocked) {
+    return (
+      <li className="chip chip--pill">
+        {fullName}
+        <span className="repo-picker__locked">{LOCKED_REPO_NOTE}</span>
+      </li>
+    )
+  }
+
+  return (
+    <li className="chip chip--pill">
+      {fullName}
+      <button
+        type="button"
+        className="repo-picker__remove"
+        aria-label={`Remove ${fullName}`}
+        onClick={() => onToggle(fullName)}
+      >
+        &times;
+      </button>
+    </li>
+  )
+}
+
+function RepoOptions({ repos, loading, error, selected, lockedRepo, onToggle }) {
   const isFull = selected.length >= VIDEO_MAX_REPOS
 
   if (loading) return <p className="repo-picker__status">Loading repos...</p>
@@ -144,6 +168,8 @@ function RepoOptions({ repos, loading, error, selected, onToggle }) {
     <ul className="repo-picker__list">
       {repos.map(repo => {
         const isSelected = selected.includes(repo.fullName)
+        const isLocked = isSelected && repo.fullName === lockedRepo
+
         return (
           <li key={repo.fullName} className="repo-picker__item">
             <label className="repo-picker__option">
@@ -151,7 +177,7 @@ function RepoOptions({ repos, loading, error, selected, onToggle }) {
                 type="checkbox"
                 className="repo-picker__checkbox"
                 checked={isSelected}
-                disabled={isFull && !isSelected}
+                disabled={isLocked || (isFull && !isSelected)}
                 onChange={() => onToggle(repo.fullName)}
               />
               <span className="repo-picker__name">{repo.fullName}</span>
