@@ -38,7 +38,11 @@ vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
 vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
-vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn() }))
+vi.mock('../video/brief.js', async importOriginal => {
+  const { briefImageIds } = await importOriginal()
+
+  return { parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn(), briefImageIds }
+})
 vi.mock('../video/brief-suggestion.js', () => ({ suggestBrief: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
