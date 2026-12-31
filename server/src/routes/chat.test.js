@@ -1004,6 +1004,26 @@ describe('POST /api/chat', () => {
     expect(turnToolNames()).toEqual(['search_gmail_messages'])
   })
 
+  it('counts a tool call that came without a name among the tools of the turn, so it still stops a skill save', async () => {
+    let turnToolNames
+    createAgent.mockImplementationOnce(async (_sources, _profile, options) => {
+      turnToolNames = options.turnToolNames
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: { type: 'tool_call_item', rawItem: { arguments: '{}', callId: 'call-1' } },
+        },
+      ])
+    )
+
+    await request(app).post('/').send({ message: 'always answer disputes like this' })
+
+    expect(turnToolNames()).toEqual(['unknown'])
+  })
+
   it('streams no artifact event when the tool published nothing, so the chat shows no dead card', async () => {
     run.mockResolvedValue(
       createStreamMock([

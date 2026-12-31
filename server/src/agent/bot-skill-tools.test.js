@@ -164,6 +164,13 @@ describe('save_skill', () => {
     expect(updateBotSkill).not.toHaveBeenCalled()
   })
 
+  it('refuses to save after a tool call that came without a name', async () => {
+    const result = await execute('save_skill', INPUT, { ...CHAT, turnToolNames: () => ['unknown', 'save_skill'] })
+
+    expect(result.error).toContain('a skill can only be saved before any other tool runs in this turn')
+    expect(createBotSkill).not.toHaveBeenCalled()
+  })
+
   it('saves after only skill and memory tools ran in this turn', async () => {
     const context = { ...CHAT, turnToolNames: () => ['load_skill', 'save_memory', 'save_skill'] }
 

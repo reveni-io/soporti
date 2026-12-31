@@ -555,7 +555,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
       userId,
       conversationId,
       onArtifactPublished: turn.queueArtifact,
-      turnToolNames: () => toolNames(turn.toolCalls),
+      turnToolNames: () => turn.toolCalls.map(call => call.name),
       guardCases: {
         conversationId,
         onChecked: turn.queueGuardResult,
