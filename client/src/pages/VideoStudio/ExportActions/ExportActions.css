@@ -29,11 +29,6 @@
   font-weight: 600;
 }
 
-.export-actions__error {
-  color: var(--warning-text);
-  font-size: var(--fs-md);
-}
-
 @media (max-width: 768px) {
   .export-actions {
     flex: 1;

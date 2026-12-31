@@ -76,54 +76,22 @@ describe('ExportActions', () => {
     expect(screen.getByText('0%')).toBeInTheDocument()
   })
 
-  it('copies a link and downloads the MP4, fetched with the token only when asked, once it is exported', async () => {
+  it('offers to copy a link and download the MP4 once it is exported', async () => {
     const user = userEvent.setup()
     const actions = idleActions()
-    const saved = []
-
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
-      saved.push(this.download)
-    })
     const version = { ...readyVersionFixture, version: 2, hasVideo: true }
 
     render(
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
 
+    expect(screen.queryByRole('button', { name: 'Export MP4' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
+
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
+
     expect(actions.share).toHaveBeenCalledTimes(1)
     expect(actions.share).toHaveBeenCalledWith(2)
-    expect(global.fetch).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
-
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO.id}/versions/2/video`)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(saved).toEqual(['email-templates-v2.mp4'])
-  })
-
-  it('says why the MP4 could not be downloaded', async () => {
-    const user = userEvent.setup()
-
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
-
-    const version = { ...readyVersionFixture, hasVideo: true }
-
-    render(
-      <ExportActions
-        video={VIDEO}
-        version={version}
-        token="tok"
-        onLogout={vi.fn()}
-        busy={false}
-        actions={idleActions()}
-      />
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Download MP4' }))
-
-    expect(await screen.findByText('Disk gone.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
   })
 
   it('drops the download error when another exported version is picked', async () => {
@@ -144,8 +112,11 @@ describe('ExportActions', () => {
         actions={idleActions()}
       />
     )
+
     await user.click(screen.getByRole('button', { name: 'Download MP4' }))
+
     expect(await screen.findByText('Disk gone.')).toBeInTheDocument()
+
     rerender(
       <ExportActions
         video={VIDEO}

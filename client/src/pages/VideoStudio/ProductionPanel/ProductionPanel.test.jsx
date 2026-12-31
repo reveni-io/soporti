@@ -110,6 +110,7 @@ describe('ProductionPanel', () => {
       hasVideo: false,
       export: { status: 'failed', progress: null, etaSeconds: null, error: 'ffmpeg ran out of memory.' },
     }
+
     render(
       <ProductionPanel
         video={productionVideo([failed])}

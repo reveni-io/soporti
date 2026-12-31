@@ -12,7 +12,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:video')
   URL.revokeObjectURL = vi.fn()
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
-    saved.push({ href: this.getAttribute('href'), download: this.download })
+    saved.push({ href: this.getAttribute('href'), download: this.download, attached: document.body.contains(this) })
   })
 })
 
@@ -28,7 +28,8 @@ describe('useVideoDownload', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/video`)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(saved).toEqual([{ href: 'blob:video', download: 'refunds-v2.mp4' }])
+    expect(saved).toEqual([{ href: 'blob:video', download: 'refunds-v2.mp4', attached: true }])
+    expect(document.querySelector('a[download]')).toBeNull()
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:video')
     expect(result.current.downloading).toBe(false)

@@ -5,7 +5,9 @@ function saveFile(blob, fileName) {
   const url = URL.createObjectURL(blob)
   const anchor = Object.assign(document.createElement('a'), { href: url, download: fileName })
 
+  document.body.appendChild(anchor)
   anchor.click()
+  anchor.remove()
   URL.revokeObjectURL(url)
 }
 

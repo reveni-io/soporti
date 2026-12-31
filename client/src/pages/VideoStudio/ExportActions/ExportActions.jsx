@@ -1,8 +1,8 @@
 import Icon from '../../../common/Icon/Icon.jsx'
 import ProgressBar from '../../../common/ProgressBar/ProgressBar.jsx'
-import { useVideoDownload } from '../hooks/useVideoDownload/useVideoDownload.js'
 import { describeEta } from '../../../common/VideoStatusBadge/describe-eta.js'
-import { isExporting, videoFileName } from '../version-state.js'
+import { isExporting } from '../version-state.js'
+import ExportedActions from './ExportedActions/ExportedActions.jsx'
 import './ExportActions.css'
 
 const ICON_SIZE = 16
@@ -13,15 +13,17 @@ export default function ExportActions({ video, version, token, onLogout, busy, a
   }
   if (version.hasVideo) {
     return (
-      <ExportedActions
-        key={version.version}
-        video={video}
-        version={version}
-        token={token}
-        onLogout={onLogout}
-        busy={busy}
-        actions={actions}
-      />
+      <div className="export-actions">
+        <ExportedActions
+          key={version.version}
+          video={video}
+          version={version}
+          token={token}
+          onLogout={onLogout}
+          busy={busy}
+          onShare={actions.share}
+        />
+      </div>
     )
   }
 
@@ -57,33 +59,6 @@ function ExportProgress({ version, busy, onCancel }) {
         onClick={onCancel}
       >
         Cancel
-      </button>
-    </div>
-  )
-}
-
-function ExportedActions({ video, version, token, onLogout, busy, actions }) {
-  const { download, downloading, error } = useVideoDownload({ token, videoId: video.id, onLogout })
-
-  function handleDownload() {
-    download(version.version, videoFileName(video.title, version.version))
-  }
-
-  return (
-    <div className="export-actions">
-      {error && <span className="export-actions__error">{error}</span>}
-      <button
-        type="button"
-        className="btn btn--secondary"
-        disabled={busy}
-        onClick={() => actions.share(version.version)}
-      >
-        <Icon name="copy" size={ICON_SIZE} />
-        Copy link
-      </button>
-      <button type="button" className="btn btn--primary" disabled={downloading} onClick={handleDownload}>
-        <Icon name="download" size={ICON_SIZE} />
-        Download MP4
       </button>
     </div>
   )
