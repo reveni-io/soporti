@@ -48,6 +48,12 @@ describe('BentoSection', () => {
     expect(screen.getByText(/a voiceover that reads a script for each scene/i)).toBeInTheDocument()
   })
 
+  it('says the storyboard of a video can be fixed by hand', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(/a storyboard you can fix by hand, scene by scene/i)).toBeInTheDocument()
+  })
+
   it('says a video can start from a sentence, a pull request or a story', () => {
     render(<BentoSection />)
 
