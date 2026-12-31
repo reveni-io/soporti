@@ -126,6 +126,9 @@ const TOOL_LABELS = {
   ask_bot: 'Asking another bot',
   list_bot_routines: "Listing another bot's routines",
   run_bot_routine: "Starting another bot's routine",
+  load_skill: 'Using skill',
+  save_skill: 'Saving skill',
+  forget_skill: 'Forgetting skill',
 }
 
 const FALLBACK_LABEL = 'Working'
@@ -154,13 +157,13 @@ function humanizeToolName(tool) {
 function formatDetail(input) {
   if (!input) return ''
 
-  const { repo, path, database } = input
+  const { repo, path, database, skill } = input
   const query = typeof input.query === 'string' ? input.query : ''
 
   if (query) return repo ? `"${query}" in ${repo}` : `"${query}"`
   if (repo) return path ? `${repo}/${path}` : `${repo}/`
 
-  return path || database || ''
+  return path || database || skill || ''
 }
 
 function formatDuration(durationMs) {

@@ -53,6 +53,7 @@ describe('runUnattended', () => {
       handlingRequest: null,
       botRoutines: null,
       gmailWrites: [],
+      onBotSkill: expect.any(Function),
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -78,6 +79,28 @@ describe('runUnattended', () => {
     expect(outcome.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
     expect(next.gmailWrites).toEqual([{ action: 'send', threadId: 't1', ok: false }])
     expect(next.gmailWrites).not.toBe(outcome.gmailWrites)
+  })
+
+  it('returns each skill the run used, saved, changed or forgot once, as parts in the order they happened', async () => {
+    createAgent.mockImplementation(async (_sources, _profile, { onBotSkill }) => {
+      onBotSkill({ name: 'ticket-triage', action: 'used' })
+      onBotSkill({ name: 'refund-reply', action: 'used' })
+      onBotSkill({ name: 'ticket-triage', action: 'used' })
+      return { name: 'agent', clone: vi.fn() }
+    })
+
+    const outcome = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+
+    expect(outcome.botSkills).toEqual([
+      { type: 'bot_skill', name: 'ticket-triage', action: 'used' },
+      { type: 'bot_skill', name: 'refund-reply', action: 'used' },
+    ])
+  })
+
+  it('returns no skill when the run used none', async () => {
+    const outcome = await runUnattended(TASK, { conversationId: 'bot-conversation' })
+
+    expect(outcome.botSkills).toEqual([])
   })
 
   it('hands the agent the way to ask other bots, to run their routines and the request it handles', async () => {

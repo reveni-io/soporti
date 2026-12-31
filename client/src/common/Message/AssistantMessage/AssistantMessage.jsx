@@ -9,6 +9,7 @@ import GuardReview from '../GuardReview/GuardReview.jsx'
 import LegalRun from '../LegalRun/LegalRun.jsx'
 import { useCitations } from '../../../hooks/useCitations/useCitations.js'
 import { groupParts } from './group-parts.js'
+import { botSkillLabels } from './bot-skill-labels.js'
 
 const PART_SEPARATOR = '\n\n'
 const ROUTINE_ICON_SIZE = 12
@@ -18,6 +19,7 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
   const groups = groupParts(message.parts)
   const routine = message.parts.find(part => part.type === 'routine')
   const request = message.parts.find(part => part.type === 'bot_request')
+  const skills = botSkillLabels(message.parts)
   const answer = answerMarkdown(message.parts)
   const { citations, isOpen, selectedUrl, select, toggle } = useCitations(answer)
   const canCopy = !isStreaming && answer.length > 0
@@ -27,6 +29,7 @@ export default function AssistantMessage({ message, isStreaming, token, onOpenAr
       <div className="message__bubble message__bubble--assistant">
         {routine && <RoutineLabel title={routine.title} launchedBy={routine.launchedBy} />}
         {request && <BotRequest fromName={request.fromName} text={request.message} />}
+        {skills.length > 0 && <BotSkills skills={skills} />}
 
         {groups.map((part, index) => (
           <MessagePart
@@ -117,6 +120,20 @@ function describeRoutine(title, launchedBy) {
   if (!launchedBy) return `Routine · ${title}`
 
   return `Routine · ${title} · started by ${launchedBy}`
+}
+
+function BotSkills({ skills }) {
+  return (
+    <ul className="message__skills" aria-label="Skills">
+      {skills.map(skill => (
+        <li key={skill.name} className="message__skill">
+          <Icon name="zap" size={ROUTINE_ICON_SIZE} />
+          <span>{skill.text}</span>
+          <span className="message__skill-name">{skill.name}</span>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function BotRequest({ fromName, text }) {

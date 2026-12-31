@@ -1,5 +1,6 @@
 import { NOTHING_TO_REPORT, ROUTINE_RESULT_MAX_LENGTH, SCHEDULE_ONCE } from '../constants.js'
 import { YOLO_SOURCE } from '../agent/sources.js'
+import { toBotSkillParts } from '../agent/bot-skill-parts.js'
 import { buildRoutineRunTurn } from '../agent/system-prompt.js'
 import { getBot, incrementBotUnread } from '../db/bots.js'
 import { storeRoutineResult } from '../db/routines.js'
@@ -79,14 +80,19 @@ async function runRoutineAgent(schedule, { conversationId, task }) {
 }
 
 async function runRoutineOnInput(schedule, collected, { conversationId, task }) {
-  const outcome = await runInputItems(schedule, collected, input =>
-    runUnattended({ ...task, input }, { conversationId })
-  )
+  const botSkills = []
+  const outcome = await runInputItems(schedule, collected, async input => {
+    const run = await runUnattended({ ...task, input }, { conversationId })
+    botSkills.push(...run.botSkills)
+
+    return run
+  })
 
   return {
     answer: outcome.isNothingToDo ? NOTHING_TO_REPORT : outcome.report,
     text: outcome.report,
     notification: outcome.summary,
+    botSkills: toBotSkillParts(botSkills),
   }
 }
 
@@ -123,7 +129,7 @@ async function postAnswer(conversationStore, conversation, { schedule, outcome, 
   const { launchedBy } = launch
 
   await appendToBotChat(conversationStore, conversation, {
-    parts: [routinePart(schedule, launchedBy), { type: 'text', content: outcome.text }],
+    parts: [routinePart(schedule, launchedBy), ...outcome.botSkills, { type: 'text', content: outcome.text }],
     items: buildBotTurnItems(buildRoutineNote(schedule, { startedAt, launchedBy }), report),
   })
   await Promise.all([incrementBotUnread(schedule.botId), storeRoutineResult(schedule.id, report)])

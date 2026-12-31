@@ -56,6 +56,18 @@ describe('describeToolCall', () => {
     )
   })
 
+  it('labels the skill tools of a bot and shows the skill it uses as the detail', () => {
+    expect(describeToolCall({ tool: 'load_skill', input: { skill: 'disputes-summary' } })).toMatchObject({
+      label: 'Using skill',
+      detail: 'disputes-summary',
+    })
+    expect(describeToolCall({ tool: 'save_skill', input: {} }).label).toBe('Saving skill')
+    expect(describeToolCall({ tool: 'forget_skill', input: { skill: 'old-format' } })).toMatchObject({
+      label: 'Forgetting skill',
+      detail: 'old-format',
+    })
+  })
+
   it('labels the AWS tools', () => {
     expect(describeToolCall({ tool: 'aws_list_alarms', input: {} }).label).toBe('Checking AWS alarms')
     expect(describeToolCall({ tool: 'aws_get_ecs_service', input: { service: 'api' } }).label).toBe(
