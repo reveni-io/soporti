@@ -23,6 +23,12 @@ function describeStoryTools(storyTools) {
   return `${TOOL_LIST_FORMAT.format(storyTools)} story`
 }
 
+function submitText(isSaving, saveLabel) {
+  if (saveLabel) return isSaving ? 'Saving…' : saveLabel
+
+  return isSaving ? 'Creating…' : 'Create storyboard'
+}
+
 function placeholderFor(kind, storyName) {
   if (kind === VIDEO_START_KINDS.STORY) {
     return `Paste the link of a ${storyName ?? UNNAMED_STORY}, and add what to focus on if you like.`
@@ -36,7 +42,10 @@ export default function IdeaPanel({
   source,
   storyTools,
   error,
-  isCreating,
+  isSaving,
+  saveLabel = null,
+  isSaveBlocked = false,
+  notice = null,
   uploads,
   token,
   onIdeaChange,
@@ -73,6 +82,8 @@ export default function IdeaPanel({
         </p>
       </div>
 
+      {notice}
+
       <div className={`card idea-panel__box${error ? ' idea-panel__box--invalid' : ''}`}>
         <textarea
           ref={ideaRef}
@@ -105,15 +116,17 @@ export default function IdeaPanel({
           <button
             type="submit"
             className="btn btn--primary idea-panel__submit"
-            disabled={isCreating || uploads.isUploading}
+            disabled={isSaving || uploads.isUploading || isSaveBlocked}
           >
-            {isCreating ? 'Creating…' : 'Create storyboard'}
-            <Icon name="arrow-right" />
+            {submitText(isSaving, saveLabel)}
+            {!saveLabel && <Icon name="arrow-right" />}
           </button>
         </AttachmentField>
       </div>
 
-      <StartFrom selected={startKind} isStoryAvailable={Boolean(storyName)} onSelect={handleStartSelect} />
+      {!saveLabel && (
+        <StartFrom selected={startKind} isStoryAvailable={Boolean(storyName)} onSelect={handleStartSelect} />
+      )}
     </section>
   )
 }

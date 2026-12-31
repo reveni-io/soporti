@@ -219,6 +219,7 @@ export const HUBSPOT_LEVEL_LABELS = { off: 'Off', read: 'Read', write: 'Write', 
 export const VIDEO_STAGES = { DRAFTING: 'drafting', STORYBOARD: 'storyboard', PRODUCTION: 'production' }
 export const ACTIVE_VIDEO_STATUSES = ['drafting', 'queued', 'running']
 export const GENERATING_VIDEO_STATUSES = ['queued', 'running']
+export const VIDEO_READY_STATUS = 'ready'
 export const VIDEO_FORMAT_NAMES = { '16:9': 'Wide', '1:1': 'Square', '9:16': 'Tall' }
 export const VIDEO_MAX_ATTACHMENTS = 5
 export const VIDEO_MAX_MESSAGE_INSTANTS = 5

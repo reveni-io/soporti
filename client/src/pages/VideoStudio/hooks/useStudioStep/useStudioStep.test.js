@@ -26,6 +26,16 @@ describe('useStudioStep', () => {
     expect(result.current.step).toBe(VIDEO_STEPS.VIDEO)
   })
 
+  it('opens a video in production on the step it is asked to open', () => {
+    const { result } = renderHook(() => useStudioStep({ stage: 'production' }, VIDEO_STEPS.STORYBOARD))
+
+    expect(result.current.step).toBe(VIDEO_STEPS.STORYBOARD)
+
+    act(() => result.current.resetStep())
+
+    expect(result.current.step).toBe(VIDEO_STEPS.VIDEO)
+  })
+
   it('shows the storyboard while the video is still loading', () => {
     const { result } = renderHook(() => useStudioStep(null))
 

@@ -73,6 +73,42 @@ describe('VideoBrief', () => {
     expect(screen.getByText('Videos page')).toBeInTheDocument()
   })
 
+  it('opens the saved brief of a video when it is given one', async () => {
+    mockApi({
+      [`GET /api/videos/${VIDEO.id}`]: respond({
+        video: {
+          ...VIDEO,
+          status: 'storyboard',
+          stage: 'storyboard',
+          brief: {
+            idea: 'Reports in one click',
+            repos: ['acme/shop'],
+            path: null,
+            audience: 'customers',
+            language: 'en',
+            format: '16:9',
+            durationSeconds: 30,
+            pace: 'relaxed',
+            attachments: [],
+            voiceover: false,
+          },
+          storyboard: null,
+          versions: [],
+        },
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <VideoBrief videoId={VIDEO.id} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument()
+    expect(ideaBox()).toHaveValue('Reports in one click')
+    expect(screen.getByRole('button', { name: 'Back to storyboard' })).toBeInTheDocument()
+  })
+
   it('shows inline errors and sends nothing when the brief is incomplete', async () => {
     mockApi()
     const user = userEvent.setup()

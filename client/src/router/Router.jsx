@@ -64,6 +64,18 @@ function VideoRoute() {
   )
 }
 
+function VideoBriefRoute() {
+  const { id } = useParams()
+  if (!UUID_RE.test(id)) {
+    return <Landing />
+  }
+  return (
+    <AuthGate>
+      <VideoBrief key={id} videoId={id} />
+    </AuthGate>
+  )
+}
+
 function AnalyticsRoute() {
   const { dashboardId } = useParams()
 
@@ -118,6 +130,7 @@ export default function Router() {
             }
           />
           <Route path={ROUTES.VIDEO} element={<VideoRoute />} />
+          <Route path={ROUTES.VIDEO_BRIEF} element={<VideoBriefRoute />} />
           <Route path={ROUTES.ANALYTICS} element={<AnalyticsRoute />} />
           <Route path={ROUTES.ANALYTICS_DASHBOARD} element={<AnalyticsRoute />} />
           <Route

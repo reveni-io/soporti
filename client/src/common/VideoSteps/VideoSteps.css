@@ -81,3 +81,9 @@
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+@media (max-width: 768px) {
+  .video-steps__link {
+    min-height: var(--touch-target);
+  }
+}

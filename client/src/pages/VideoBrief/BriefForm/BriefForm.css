@@ -1,11 +1,11 @@
-.video-brief {
+.brief-form {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   background: var(--bg-app);
 }
 
-.video-brief__bar {
+.brief-form__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -17,8 +17,8 @@
   background: var(--bg-surface);
 }
 
-.video-brief__start,
-.video-brief__end {
+.brief-form__start,
+.brief-form__end {
   display: flex;
   flex: 1 1 14rem;
   align-items: center;
@@ -26,24 +26,24 @@
   min-width: 0;
 }
 
-.video-brief__back {
+.brief-form__back {
   color: var(--text-secondary);
   font-size: var(--fs-base);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.video-brief__back:hover {
+.brief-form__back:hover {
   color: var(--text-primary);
 }
 
-.video-brief__rule {
+.brief-form__rule {
   width: 1px;
   height: var(--sp5);
   background: var(--border-strong);
 }
 
-.video-brief__title {
+.brief-form__title {
   overflow: hidden;
   color: var(--text-primary);
   font-family: var(--font-heading);
@@ -53,7 +53,7 @@
   white-space: nowrap;
 }
 
-.video-brief__body {
+.brief-form__body {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -66,7 +66,7 @@
   border: 0;
 }
 
-.video-brief__main {
+.brief-form__main {
   display: flex;
   flex: 999 1 35rem;
   flex-direction: column;
@@ -74,13 +74,26 @@
   min-width: 0;
 }
 
-.video-brief__options {
+.brief-form__options {
   flex: 1 1 23.75rem;
   min-width: 0;
 }
 
+.brief-form .brief-form__impact {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  padding: var(--sp3) var(--sp4);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.brief-form__impact svg {
+  flex: none;
+}
+
 @media (max-width: 768px) {
-  .video-brief__bar {
+  .brief-form__bar {
     position: sticky;
     top: 0;
     z-index: 10;
@@ -90,23 +103,34 @@
     padding: var(--safe-top) calc(var(--sp2) + var(--safe-right)) 0 calc(var(--sp2) + var(--safe-left));
   }
 
-  .video-brief__start {
+  .brief-form__start {
     gap: var(--sp1);
   }
 
-  .video-brief__rule,
-  .video-brief__steps,
-  .video-brief__end {
+  .brief-form__rule,
+  .brief-form__steps,
+  .brief-form__end {
     display: none;
   }
 
-  .video-brief__body {
+  .brief-form__bar--edit {
+    flex-wrap: wrap;
+  }
+
+  .brief-form__bar--edit .brief-form__steps {
+    display: block;
+    flex-basis: 100%;
+    padding: 0 var(--sp2) var(--sp2);
+    overflow-x: auto;
+  }
+
+  .brief-form__body {
     gap: var(--sp4);
     padding: var(--sp4) calc(var(--sp4) + var(--safe-right)) calc(var(--sp20) + var(--safe-bottom))
       calc(var(--sp4) + var(--safe-left));
   }
 
-  .video-brief__main {
+  .brief-form__main {
     gap: var(--sp4);
   }
 }

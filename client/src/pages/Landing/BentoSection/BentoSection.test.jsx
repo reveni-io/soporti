@@ -99,6 +99,16 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(/attach a logo, a screenshot or a document to any message in its conversation/i)
   })
 
+  it('says the brief of a video can be fixed later and what saving it redoes', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
+
+    expect(card).toHaveTextContent(
+      /fix its brief later, repos included, and it tells you first whether the storyboard is redone or only the next version changes/i
+    )
+  })
+
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {
     render(<BentoSection />)
 

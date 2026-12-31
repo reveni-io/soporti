@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { createVideo } from '../../../../services/services.js'
+import { createVideo, editVideoBrief } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
-import { VIDEO_MAX_REPOS, VIDEO_START_KINDS } from '../../../../constants.js'
+import { describeBriefEdit, listBriefChanges, toBriefFields } from '../../brief-edit.js'
+import {
+  ACTIVE_VIDEO_STATUSES,
+  VIDEO_MAX_REPOS,
+  VIDEO_STAGES,
+  VIDEO_START_KINDS,
+  VIDEO_STEPS,
+} from '../../../../constants.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
@@ -16,6 +23,16 @@ const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSecond
 const LINK_RE = /https?:\/\/\S+/
 const LINKS_RE = /https?:\/\/\S+/g
 const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
+const SLASH = '/'
+const NO_ATTACHMENTS = []
+const NO_STEPS = []
+const STORYBOARD_STEPS = [VIDEO_STEPS.STORYBOARD]
+const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
+const BUSY_WARNINGS = {
+  [VIDEO_STAGES.DRAFTING]: 'Soporti is drafting the storyboard. Save your changes once it is ready.',
+  [VIDEO_STAGES.PRODUCTION]:
+    'A version of the video is being made. Save your changes once it is ready, or stop it from the video.',
+}
 
 function hasNoRoomForSourceRepo(fields, card) {
   return Boolean(card?.repo) && !fields.repos.includes(card.repo) && fields.repos.length >= VIDEO_MAX_REPOS
@@ -38,6 +55,29 @@ function validateBrief(fields, source) {
 
 function linksOf(idea) {
   return idea.match(LINKS_RE)?.join(' ') ?? null
+}
+
+function savedSourceRepo(savedBrief, idea) {
+  if (!isPullRequest(savedBrief?.source)) return null
+  if (linksOf(idea) !== linksOf(savedBrief.idea)) return null
+
+  return savedBrief.source.repo
+}
+
+function reachableSteps(video) {
+  if (!video) return NO_STEPS
+
+  return video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : STORYBOARD_STEPS
+}
+
+function findBusyWarning(video) {
+  if (!video || !ACTIVE_VIDEO_STATUSES.includes(video.status)) return null
+
+  return BUSY_WARNINGS[video.stage]
+}
+
+function hasErrors(errors) {
+  return Object.keys(errors).length > 0
 }
 
 function toSource(answer) {
@@ -65,11 +105,21 @@ function toBriefAttachment({ name, text, imageId }) {
   return imageId ? { name, imageId } : { name, text }
 }
 
+function trimEdgeSlashes(path) {
+  let start = 0
+  let end = path.length
+
+  while (start < end && path[start] === SLASH) start++
+  while (end > start && path[end - 1] === SLASH) end--
+
+  return path.slice(start, end)
+}
+
 function buildBrief(fields, attachments) {
   return {
     idea: fields.idea.trim(),
     repos: fields.repos,
-    path: fields.path.trim() || null,
+    path: trimEdgeSlashes(fields.path.trim()) || null,
     audience: fields.audience,
     language: fields.language,
     format: fields.format,
@@ -106,14 +156,22 @@ function filledInOptions(touched, suggestion) {
   return Object.keys(suggestion.fields).filter(field => OPTION_FIELDS.has(field) && !touched.has(field))
 }
 
-export function useBriefForm({ token, onLogout, onCreated }) {
-  const [fields, setFields] = useState(DEFAULT_BRIEF)
+export function useBriefForm({
+  token,
+  onLogout,
+  onSaved,
+  video = null,
+  attachments = NO_ATTACHMENTS,
+  speechReady = null,
+}) {
+  const savedBrief = video?.brief ?? null
+  const [fields, setFields] = useState(() => (savedBrief ? toBriefFields(savedBrief) : DEFAULT_BRIEF))
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
   const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
   const [source, setSource] = useState(NO_SOURCE)
-  const fieldsRef = useRef(DEFAULT_BRIEF)
+  const fieldsRef = useRef(fields)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -178,7 +236,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setRepoMatch(NO_REPO_MATCH)
     setFilledOptions(NO_FIELDS)
     forgetSourceOfOtherLinks(linksOf(idea))
-    suggestion.request(idea, { isImmediate })
+
+    if (!savedBrief) suggestion.request(idea, { isImmediate })
   }
 
   function pasteIdea(text) {
@@ -210,26 +269,45 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     return { brief, settledSource: toSource(current) }
   }
 
-  async function submit(attachments) {
+  async function saveEdit(files) {
+    const brief = buildBrief(fields, files)
+
+    if (hasErrors(validateBrief(fields, NO_SOURCE))) return
+    if (listBriefChanges(savedBrief, brief).length === 0) return onSaved(video)
+
+    await save(async () => {
+      const { video: saved } = await editVideoBrief(token, video.id, brief)
+
+      onSaved(saved)
+    })
+  }
+
+  async function submit(files) {
     setIsAttempted(true)
+
+    if (savedBrief) return saveEdit(files)
 
     const { brief, settledSource } = await settleFields()
 
     if (!isMountedRef.current) return
-    if (Object.keys(validateBrief(brief, settledSource)).length > 0) return
+    if (hasErrors(validateBrief(brief, settledSource))) return
 
     await save(async () => {
-      const { video } = await createVideo(token, buildBrief(brief, attachments))
+      const { video: created } = await createVideo(token, buildBrief(brief, files))
 
-      onCreated(video)
+      onSaved(created)
     })
   }
+
+  const edit = video
+    ? describeBriefEdit(video, buildBrief(fields, attachments), { lacksVoice: speechReady === false })
+    : null
 
   return {
     fields,
     errors,
     submitting: saving || isSettling,
-    isCreating: saving,
+    isSaving: saving,
     error,
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,
@@ -237,7 +315,14 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isFilledIn: filledOptions.length > 0,
     source,
     ideaError: errors.idea ?? source.error,
-    lockedRepo: source.card?.repo ?? null,
+    lockedRepo: source.card?.repo ?? savedSourceRepo(savedBrief, fields.idea),
+    steps: reachableSteps(video),
+    busyWarning: findBusyWarning(video),
+    edit,
+    saveLabel: edit?.saveLabel ?? null,
+    isSaveBlocked: edit?.isBlocked === true,
+    canSpeak: speechReady === true || savedBrief?.voiceover === true,
+    savedStep: video ? VIDEO_STEPS.STORYBOARD : null,
     setIdea,
     pasteIdea,
     setField,
