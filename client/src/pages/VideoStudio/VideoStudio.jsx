@@ -97,6 +97,7 @@ function VersionActions({ video, selection, token, onLogout, busy, actions }) {
       </button>
     )
   }
+
   if (version.status !== VERSION_STATUSES.READY) return null
 
   return (

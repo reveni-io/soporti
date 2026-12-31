@@ -322,6 +322,7 @@ describe('VideoStudio in production', () => {
       pendingRequest: 'Slower outro',
       messages: [{ id: 9, role: 'user', content: 'Slower outro', version: null, createdAt: '2026-10-30T10:14:00Z' }],
     })
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([running], { pendingRequest: null }) }),
       [`POST ${VIDEO_URL}/messages`]: respond({ video: kept }, 202),
