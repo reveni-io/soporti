@@ -3,18 +3,19 @@ import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useVideo } from './hooks/useVideo/useVideo.js'
 import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
 import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
+import { useStoryboardEditor } from './hooks/useStoryboardEditor/useStoryboardEditor.js'
+import { useStudioStep } from './hooks/useStudioStep/useStudioStep.js'
 import { ROUTES } from '../../router/constants.js'
 import StudioHeader from './StudioHeader/StudioHeader.jsx'
 import VideoConversation from './VideoConversation/VideoConversation.jsx'
 import StudioPanel from './StudioPanel/StudioPanel.jsx'
 import ExportActions from './ExportActions/ExportActions.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
-import { VIDEO_STAGES } from '../../constants.js'
+import { VIDEO_STAGES, VIDEO_STEPS } from '../../constants.js'
 import { VERSION_STATUSES, isComposing } from './version-state.js'
 import './VideoStudio.css'
 
-const PANEL_LABELS = { [VIDEO_STAGES.PRODUCTION]: 'Video' }
-const DEFAULT_PANEL_LABEL = 'Storyboard'
+const PANEL_LABELS = { [VIDEO_STEPS.VIDEO]: 'Video', [VIDEO_STEPS.STORYBOARD]: 'Storyboard' }
 
 export default function VideoStudio({ id }) {
   const { token, logout } = useAuth()
@@ -22,9 +23,30 @@ export default function VideoStudio({ id }) {
   const { video, loading, error, replaceVideo } = useVideo(token, id, logout)
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
   const selection = useVersionSelection(video?.versions)
+  const editor = useStoryboardEditor({ token, video, onVideo: replaceVideo, onLogout: logout })
+  const { step, selectStep, resetStep } = useStudioStep(video)
+  const busy = actions.busy || editor.isBusy
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
+  }
+
+  function handleSend(text) {
+    return editor.saveThen(() => actions.sendMessage(text))
+  }
+
+  function handleRedraft() {
+    return editor.saveThen(actions.redraft)
+  }
+
+  function generateFromTheStoryboard() {
+    resetStep()
+
+    return actions.generate()
+  }
+
+  function handleGenerate() {
+    return editor.saveThen(generateFromTheStoryboard)
   }
 
   async function handleDelete() {
@@ -45,14 +67,21 @@ export default function VideoStudio({ id }) {
 
   return (
     <div className="video-studio">
-      <StudioHeader video={video} busy={actions.busy} onDelete={handleDelete}>
+      <StudioHeader
+        video={video}
+        durationSeconds={editor.durationSeconds}
+        step={step}
+        busy={busy}
+        onStep={selectStep}
+        onDelete={handleDelete}
+      >
         {isProduction && (
           <VersionActions
             video={video}
             selection={selection}
             token={token}
             onLogout={logout}
-            busy={actions.busy}
+            busy={busy}
             actions={actions}
           />
         )}
@@ -60,23 +89,20 @@ export default function VideoStudio({ id }) {
 
       {actions.error && <p className="alert alert--error video-studio__alert">{actions.error}</p>}
 
-      <div className={`video-studio__columns${isProduction ? ' video-studio__columns--video' : ''}`}>
-        <VideoConversation
-          video={video}
-          token={token}
-          busy={actions.busy}
-          onSend={actions.sendMessage}
-          onRetry={actions.redraft}
-        />
+      <div className={`video-studio__columns${step === VIDEO_STEPS.VIDEO ? ' video-studio__columns--video' : ''}`}>
+        <VideoConversation video={video} token={token} busy={busy} onSend={handleSend} onRetry={handleRedraft} />
 
-        <section className="video-studio__panel" aria-label={PANEL_LABELS[video.stage] ?? DEFAULT_PANEL_LABEL}>
+        <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
           <StudioPanel
             video={video}
+            step={step}
             selection={selection}
             token={token}
             onLogout={logout}
-            busy={actions.busy}
+            busy={busy}
             actions={actions}
+            editor={editor}
+            onGenerate={handleGenerate}
           />
         </section>
       </div>

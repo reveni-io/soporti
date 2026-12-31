@@ -64,6 +64,7 @@ import {
   saveHubspotPermissions,
   saveHubspotToken,
   saveSlackCredential,
+  saveStoryboard,
   saveUserInstructions,
   setBotRoutinePaused,
   runBotRoutine,
@@ -931,6 +932,17 @@ describe('videos', () => {
     expect(url).toBe(`/api/videos/${VIDEO_ID}/storyboard`)
     expect(options.method).toBe('POST')
     expect(options.body).toBeUndefined()
+  })
+
+  it('saves the scenes of a storyboard edited by hand', async () => {
+    const scenes = [{ id: 'hook', onScreenText: 'Refunds', durationSeconds: 4 }]
+
+    await saveStoryboard('tok', VIDEO_ID, scenes)
+
+    const [url, options] = lastCall()
+    expect(url).toBe(`/api/videos/${VIDEO_ID}/storyboard`)
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ scenes })
   })
 
   it('surfaces the reason generation was refused', async () => {

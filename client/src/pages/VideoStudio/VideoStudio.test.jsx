@@ -153,6 +153,113 @@ describe('VideoStudio', () => {
     expect(screen.getByRole('region', { name: 'Video' })).toBeInTheDocument()
   })
 
+  it('saves an edit still being typed before it generates the video', async () => {
+    const user = userEvent.setup()
+    const edited = {
+      ...storyboardVideoFixture,
+      storyboard: {
+        ...storyboardVideoFixture.storyboard,
+        scenes: [{ ...storyboardVideoFixture.storyboard.scenes[0], onScreenText: 'Sounds like you' }],
+      },
+    }
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: edited }),
+      [`POST ${VIDEO_URL}/generate`]: respond({ error: 'Video generation is not available yet.' }, 409),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const text = await screen.findByRole('textbox', { name: 'Text on screen' })
+    await user.clear(text)
+    await user.type(text, 'Sounds like you')
+    await user.click(screen.getByRole('button', { name: 'Generate video' }))
+
+    expect(await screen.findByText('Video generation is not available yet.')).toBeInTheDocument()
+    const requests = global.fetch.mock.calls.map(([url, options = {}]) => `${options.method ?? 'GET'} ${url}`)
+    expect(requests.filter(request => request !== `GET ${VIDEO_URL}`)).toEqual([
+      `PUT ${VIDEO_URL}/storyboard`,
+      `POST ${VIDEO_URL}/generate`,
+    ])
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0]).toEqual({
+      id: 'hook',
+      onScreenText: 'Sounds like you',
+      durationSeconds: 6,
+    })
+  })
+
+  it('keeps the edit and does not generate when it cannot be saved', async () => {
+    const user = userEvent.setup()
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ error: 'The video must last from 5 to 90 seconds in total.' }, 400),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'One second more' }))
+    await user.click(screen.getByRole('button', { name: 'Generate video' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The video must last from 5 to 90 seconds in total.')
+    expect(screen.getByText('7 s')).toBeInTheDocument()
+    expect(callsTo('POST', `${VIDEO_URL}/generate`)).toHaveLength(0)
+  })
+
+  it('saves an edit still being typed before it sends a message', async () => {
+    const user = userEvent.setup()
+    const revising = { ...storyboardVideoFixture, status: 'drafting', stage: 'drafting' }
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: storyboardVideoFixture }),
+      [`POST ${VIDEO_URL}/messages`]: respond({ video: revising }, 202),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Delete the scene' }))
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Add a closing scene')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() => expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1))
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Add a closing scene' })
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes).toEqual([
+      { id: 'send', onScreenText: 'Live in minutes', durationSeconds: 24 },
+    ])
+  })
+
+  it('opens the storyboard of a video in production and goes back to the video', async () => {
+    const user = userEvent.setup()
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }) })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Storyboard' }))
+
+    const storyboard = screen.getByRole('region', { name: 'Storyboard' })
+    expect(within(storyboard).getByText(/can no longer be changed here/)).toBeInTheDocument()
+    expect(within(storyboard).queryByRole('textbox')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Video' }))
+
+    expect(screen.getByRole('region', { name: 'Video' })).toBeInTheDocument()
+  })
+
   it('drafts the storyboard again after a failure', async () => {
     const user = userEvent.setup()
     const failed = { ...storyboardVideoFixture, storyboard: null, storyboardError: 'The storyboard agent timed out.' }

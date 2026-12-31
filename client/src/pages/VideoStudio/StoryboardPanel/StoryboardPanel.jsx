@@ -1,61 +1,154 @@
+import { useState } from 'react'
+import Icon from '../../../common/Icon/Icon.jsx'
+import SceneEditor from './SceneEditor/SceneEditor.jsx'
+import { sceneStarts, totalSeconds } from '../storyboard-edits.js'
 import { formatTimecode } from '../format-timecode.js'
+import { STORYBOARD_SAVE_STATUS, VIDEO_FORMAT_NAMES, VIDEO_STAGES } from '../../../constants.js'
 import './StoryboardPanel.css'
 
-function describeMusic({ style, bpm, mood }) {
-  return `${style} · ${bpm} bpm · ${mood}`
+const READ_ONLY_NOTES = {
+  [VIDEO_STAGES.DRAFTING]: 'Soporti is drafting the storyboard again. You can edit it once the new one is ready.',
+  [VIDEO_STAGES.PRODUCTION]: 'The video was made from this storyboard, so it can no longer be changed here.',
+}
+const NOTICE_TEXTS = {
+  missingImages: 'Not in the repos or the attachments, so the video shows the name as text:',
+  missingLibraries: 'Their code is not in the repos of the brief, so Soporti guessed how they look:',
+}
+const ALERT_ICON_SIZE = 16
+
+function describeLength(total, asked) {
+  if (total === asked) return `${total} s, as you asked`
+
+  return `${total} s of the ${asked} you asked for`
 }
 
-export default function StoryboardPanel({ storyboard, canGenerate, onGenerate }) {
+export default function StoryboardPanel({ video, editor, canGenerate, onGenerate }) {
+  const { scenes, isEditable } = editor
+  const [selectedId, setSelectedId] = useState(null)
+  const selected = scenes.find(scene => scene.id === selectedId) ?? scenes[0]
+  const total = totalSeconds(scenes)
+
   return (
     <div className="storyboard-panel">
-      <div className="storyboard-panel__intro">
-        <h2 className="storyboard-panel__title">{storyboard.title}</h2>
-        {storyboard.summary && <p className="storyboard-panel__summary">{storyboard.summary}</p>}
+      <div className="storyboard-panel__top">
+        <h2 className="storyboard-panel__title">Check every scene first</h2>
+        <p className="storyboard-panel__facts">
+          <span>{describeLength(total, video.brief.durationSeconds)}</span>
+          <span>{`${VIDEO_FORMAT_NAMES[video.brief.format]} ${video.brief.format}`}</span>
+          <span>{`♪ ${video.storyboard.music.style}, ${video.storyboard.music.bpm} bpm`}</span>
+        </p>
+        {isEditable && (
+          <button
+            type="button"
+            className="btn btn--primary storyboard-panel__generate"
+            disabled={!canGenerate}
+            onClick={() => onGenerate()}
+          >
+            Generate video
+          </button>
+        )}
       </div>
 
-      <ol className="storyboard-panel__scenes">
-        {storyboard.scenes.map((scene, index) => (
-          <SceneCard key={`${scene.start}-${index}`} scene={scene} number={index + 1} />
-        ))}
-      </ol>
+      {!isEditable && <p className="note">{READ_ONLY_NOTES[video.stage]}</p>}
+      {isEditable && <StoryboardNotices notices={video.storyboardNotices} />}
+      <SaveStatus status={editor.status} error={editor.error} onRetry={editor.flush} />
 
-      <dl className="storyboard-panel__summary-list">
-        <Detail label="Music" value={describeMusic(storyboard.music)} />
-        <Detail label="Total" value={formatTimecode(storyboard.durationSeconds)} />
-      </dl>
+      <section className="card storyboard-panel__scene" aria-label="Selected scene">
+        <SceneFrame scene={selected} format={video.brief.format} />
+        <SceneEditor
+          scenes={scenes}
+          scene={selected}
+          mainRepo={video.brief.repos[0]}
+          isEditable={isEditable}
+          isBusy={editor.isBusy}
+          onEdit={editor.edit}
+          onSelect={setSelectedId}
+        />
+      </section>
 
-      <button type="button" className="btn btn--primary btn--block" disabled={!canGenerate} onClick={onGenerate}>
-        Generate video
-      </button>
+      <SceneStrip scenes={scenes} selectedId={selected.id} format={video.brief.format} onSelect={setSelectedId} />
     </div>
   )
 }
 
-function SceneCard({ scene, number }) {
-  return (
-    <li className="card storyboard-panel__scene">
-      <div className="storyboard-panel__scene-header">
-        <span className="storyboard-panel__scene-number">{number}</span>
-        <span className="storyboard-panel__scene-time">
-          {formatTimecode(scene.start)}–{formatTimecode(scene.end)}
-        </span>
-        <h3 className="storyboard-panel__scene-title">{scene.title}</h3>
-      </div>
+function StoryboardNotices({ notices }) {
+  const rows = Object.entries(NOTICE_TEXTS)
+    .map(([field, text]) => ({ field, text, names: notices?.[field] ?? [] }))
+    .filter(row => row.names.length > 0)
 
-      <dl className="storyboard-panel__scene-details">
-        <Detail label="Shown" value={scene.visual} />
-        <Detail label="On screen" value={scene.onScreenText} />
-        <Detail label="Sound" value={scene.sound} />
-      </dl>
-    </li>
+  if (rows.length === 0) return null
+
+  return (
+    <section className="alert alert--warning storyboard-panel__notices" aria-label="Before you generate">
+      {rows.map(row => (
+        <p key={row.field} className="storyboard-panel__notice">
+          <Icon name="alert" size={ALERT_ICON_SIZE} />
+          <span>
+            {row.text} <span className="storyboard-panel__names">{row.names.join(', ')}</span>
+          </span>
+        </p>
+      ))}
+    </section>
   )
 }
 
-function Detail({ label, value }) {
+function SaveStatus({ status, error, onRetry }) {
+  if (status === STORYBOARD_SAVE_STATUS.FAILED) {
+    return (
+      <div className="alert alert--error storyboard-panel__save" role="alert">
+        <span>Your last change is not saved yet: {error}</span>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={() => onRetry()}>
+          Try again
+        </button>
+      </div>
+    )
+  }
+
   return (
-    <div className="storyboard-panel__detail">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+    <p className="storyboard-panel__saved" role="status">
+      {status === STORYBOARD_SAVE_STATUS.SAVING && 'Saving…'}
+      {status === STORYBOARD_SAVE_STATUS.SAVED && 'All changes saved'}
+    </p>
+  )
+}
+
+function SceneFrame({ scene, format, isSmall = false }) {
+  return (
+    <div
+      className={`storyboard-panel__frame${isSmall ? ' storyboard-panel__frame--small' : ''}`}
+      style={{ aspectRatio: format.replace(':', ' / ') }}
+    >
+      <p className="storyboard-panel__frame-text">{scene.onScreenText}</p>
+      {!isSmall && <p className="storyboard-panel__frame-visual">{scene.visual}</p>}
     </div>
+  )
+}
+
+function SceneStrip({ scenes, selectedId, format, onSelect }) {
+  const starts = sceneStarts(scenes)
+
+  return (
+    <ol className="storyboard-panel__strip" aria-label="Scenes">
+      {scenes.map((scene, index) => (
+        <li key={scene.id} className="storyboard-panel__pick-item">
+          <button
+            type="button"
+            className="storyboard-panel__pick"
+            aria-pressed={scene.id === selectedId}
+            aria-label={`${index + 1}. ${scene.title}, from ${formatTimecode(starts[index])}`}
+            onClick={() => onSelect(scene.id)}
+          >
+            <span aria-hidden="true" className="storyboard-panel__pick-frame">
+              <SceneFrame scene={scene} format={format} isSmall />
+            </span>
+            <span className="storyboard-panel__pick-label" aria-hidden="true">
+              <span className="storyboard-panel__pick-number">{index + 1}</span>
+              <span className="storyboard-panel__pick-title">{scene.title}</span>
+              <span className="storyboard-panel__pick-start">{formatTimecode(starts[index])}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
   )
 }

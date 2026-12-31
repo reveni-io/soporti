@@ -23,13 +23,14 @@
 .video-studio__columns {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
   gap: var(--sp4);
   min-height: 0;
   padding: var(--sp4);
 }
 
 .video-studio__panel {
+  order: -1;
   min-height: 0;
   overflow-y: auto;
 }
@@ -56,7 +57,10 @@
   }
 
   .video-studio__panel {
-    order: -1;
     overflow: visible;
+  }
+
+  .video-studio__columns:has(.storyboard-panel__generate) {
+    padding-bottom: calc(var(--touch-target) + var(--sp8) + var(--safe-bottom));
   }
 }
