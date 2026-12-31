@@ -17,6 +17,7 @@ import {
 import { pool } from './pool.js'
 import { resolveInsideClone, toFsToolError, withoutClonePath } from './resolve-inside-clone.js'
 
+const ABSENT_FILE_CODES = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
 const execFileAsync = promisify(execFile)
 
 const DEFAULT_LOG_LIMIT = 20
@@ -176,6 +177,12 @@ export function hashFiles(repoFullName, paths) {
   return withClone(repoFullName, localPath => hashFilesAt(localPath, paths))
 }
 
+function isAbsentFile(err) {
+  const code = err.code ?? err.cause?.code
+
+  return code === undefined || ABSENT_FILE_CODES.has(code)
+}
+
 async function hashFileAt(localPath, path) {
   try {
     const target = await resolveInsideClone(localPath, sanitizePath(path))
@@ -183,8 +190,10 @@ async function hashFileAt(localPath, path) {
     return createHash('sha256')
       .update(await readFile(target))
       .digest('hex')
-  } catch {
-    return null
+  } catch (err) {
+    if (isAbsentFile(err)) return null
+
+    throw err
   }
 }
 

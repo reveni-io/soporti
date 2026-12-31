@@ -1094,6 +1094,16 @@ describe('hashFiles', () => {
     expect(readFile).toHaveBeenCalledTimes(1)
   })
 
+  it('rejects when a file is there but cannot be read, instead of taking it for removed', async () => {
+    readFile.mockImplementation(async path => {
+      if (path.endsWith('/tokens')) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+      return Buffer.from('button')
+    })
+
+    await expect(hashFiles('acme/shop', ['src/button', 'src/tokens'])).rejects.toThrow('EACCES: permission denied')
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
   it('rejects when the repository cannot be read', async () => {
     pool.acquire.mockRejectedValue(new Error('clone failed'))
 

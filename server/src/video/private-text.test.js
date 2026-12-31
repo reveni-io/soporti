@@ -209,6 +209,14 @@ describe('holdsPrivateText', () => {
     expect(holdsPrivateText('[`faster`, `re`, `funds`].join("")', text)).toBe(false)
   })
 
+  it('does not take a phrase written as one identifier for spaced-out or split text', () => {
+    const text = privateTextOf({ storyboard: { scenes: [{ visual: 'Click the save button' }] } })
+
+    expect(holdsPrivateText('const theSaveButton = 1', text)).toBe(false)
+    expect(holdsPrivateText('const the_save_button = 1', text)).toBe(false)
+    expect(holdsPrivateText("R.setText(n, 'the sa' + 've button')", text)).toBe(true)
+  })
+
   it('finds a name that opens a sentence only as it is written', () => {
     const text = privateTextOf({ idea: 'Contoso helps agents', title: 'Demo' })
 

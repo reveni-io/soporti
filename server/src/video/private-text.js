@@ -247,13 +247,30 @@ function indexSqueezed(texts) {
   return index
 }
 
+function squeezeTokens(text) {
+  const tokens = text.toLowerCase().split(SQUEEZED_OUT_RE).filter(Boolean)
+  const squeezed = tokens.join('')
+  const tokenEnds = new Int32Array(squeezed.length)
+  let end = 0
+
+  for (const token of tokens) {
+    tokenEnds.fill(end + token.length, end, end + token.length)
+    end += token.length
+  }
+
+  return { squeezed, tokenEnds }
+}
+
 function holdsSqueezed(text, index) {
-  const squeezed = squeeze(text)
+  const { squeezed, tokenEnds } = squeezeTokens(text)
 
   for (let start = 0; start + SQUEEZED_KEY_LENGTH <= squeezed.length; start += 1) {
     const candidates = index.get(squeezed.slice(start, start + SQUEEZED_KEY_LENGTH))
+    const isHeld = candidates?.some(candidate => {
+      return tokenEnds[start] < start + candidate.length && squeezed.startsWith(candidate, start)
+    })
 
-    if (candidates?.some(candidate => squeezed.startsWith(candidate, start))) return true
+    if (isHeld) return true
   }
 
   return false

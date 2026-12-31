@@ -356,7 +356,9 @@ describe('seedUiPieces', () => {
     readProjectFiles.mockResolvedValue({ 'scenes.js': '' })
 
     expect(await seedUiPieces(job({ resume: true }))).toEqual({ uiPieces: [], isSeeded: false })
+
     readProjectFiles.mockResolvedValue({})
+
     expect(await seedUiPieces(job({ resume: true }))).toEqual({ uiPieces: [], isSeeded: false })
 
     expect(listUiPieces).not.toHaveBeenCalled()
@@ -370,7 +372,9 @@ describe('seedUiPieces', () => {
 
     expect(await seedUiPieces(job({ basedOn: 1 }))).toEqual(nothing)
     expect(await seedUiPieces(job({ video: { ...job().video, brief: { repos: [], path: null } } }))).toEqual(nothing)
+
     listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
+
     expect(await seedUiPieces(job())).toEqual(nothing)
 
     expect(listProjectFiles).toHaveBeenCalledTimes(1)
