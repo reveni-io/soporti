@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
-import { BOT_MEMORY_MAX_LENGTH, MAX_MEMORIES_PER_BOT } from '../constants.js'
+import {
+  BOT_MEMORY_MAX_LENGTH,
+  FORGET_MEMORY_TOOL_NAME,
+  MAX_MEMORIES_PER_BOT,
+  SAVE_MEMORY_TOOL_NAME,
+} from '../constants.js'
 import { deleteBotMemory, saveBotMemory } from '../db/bot-memories.js'
 import { parseRequiredText } from '../bots/input.js'
 
@@ -63,13 +68,13 @@ export function buildMemoryTools({ botId, userId, canWriteSkills = false }) {
 
   return [
     defineTool({
-      name: 'save_memory',
+      name: SAVE_MEMORY_TOOL_NAME,
       description: describeSaveMemory(canWriteSkills),
       parameters: z.object({ content: CONTENT_PARAM, replaces: REPLACES_PARAM }),
       execute: async input => saveMemoryFromInput(input, scope),
     }),
     defineTool({
-      name: 'forget_memory',
+      name: FORGET_MEMORY_TOOL_NAME,
       description: 'Forget one of your memories for good, when it no longer holds or the user asks you to.',
       parameters: z.object({ id: MEMORY_ID_PARAM }),
       execute: async input => {
