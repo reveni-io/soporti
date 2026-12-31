@@ -32,7 +32,7 @@ export default function IdeaPanel({
   source,
   storyTools,
   error,
-  submitting,
+  isCreating,
   uploads,
   token,
   onIdeaChange,
