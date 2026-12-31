@@ -1,7 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
-
-export const MAX_NARRATION_LENGTH = 1000
+import { MAX_NARRATION_LENGTH, MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
 
 const SCENE_ID_BYTES = 4
 const LEGACY_ID_PREFIX = 'scene-'

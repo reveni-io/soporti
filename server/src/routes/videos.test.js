@@ -163,6 +163,7 @@ describe('videos routes', () => {
       const res = await request(app).post('/').send({ brief })
 
       expect(res.status).toBe(201)
+      expect(createVideo).toHaveBeenCalledTimes(1)
       expect(createVideo).toHaveBeenCalledWith(7, { title: 'Share a report in one click', brief })
     })
 
@@ -672,8 +673,16 @@ describe('videos routes', () => {
   })
 
   describe('POST /:id/generate', () => {
+    function startAgainst(video) {
+      versions.startProduction.mockImplementation(async (_id, _userId, check) => {
+        const error = await check(video)
+
+        return error ? { status: 'invalid', error } : { status: 'ok' }
+      })
+    }
+
     it('starts production with version 1 and wakes the runner', async () => {
-      versions.startProduction.mockResolvedValue(true)
+      startAgainst(videoRow({ storyboard: { scenes: [] } }))
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
       versions.listVersions.mockResolvedValue([{ id: 41, version: 1, status: 'queued', events: [] }])
       versions.getQueuePosition.mockResolvedValue(1)
@@ -681,7 +690,8 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/generate`)
 
       expect(res.status).toBe(202)
-      expect(versions.startProduction).toHaveBeenCalledWith(VIDEO_ID, 7)
+      expect(versions.startProduction).toHaveBeenCalledTimes(1)
+      expect(versions.startProduction).toHaveBeenCalledWith(VIDEO_ID, 7, expect.any(Function))
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
       expect(res.body.video).toMatchObject({ stage: 'production', status: 'queued', queuePosition: 1 })
     })
@@ -694,7 +704,7 @@ describe('videos routes', () => {
           { id: 'b2', title: 'End', start: 2, end: 10, narration: 'Set it up once.' },
         ],
       }
-      getVideo.mockResolvedValue(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
+      startAgainst(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
 
       const res = await request(app).post(`/${VIDEO_ID}/generate`)
 
@@ -703,7 +713,6 @@ describe('videos routes', () => {
         error:
           'The voiceover of these scenes takes longer to say than the scene lasts: 1. Hook. Shorten their voiceover or give them more time, then generate the video.',
       })
-      expect(versions.startProduction).not.toHaveBeenCalled()
       expect(wakeVideoRunner).not.toHaveBeenCalled()
     })
 
@@ -712,29 +721,33 @@ describe('videos routes', () => {
         durationSeconds: 10,
         scenes: [{ id: 'a1', title: 'Hook', start: 0, end: 10, narration: 'Set it up once.' }],
       }
-      getVideo.mockResolvedValue(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
-      versions.startProduction.mockResolvedValue(true)
+      startAgainst(videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard }))
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
 
       const res = await request(app).post(`/${VIDEO_ID}/generate`)
 
       expect(res.status).toBe(202)
-      expect(versions.startProduction).toHaveBeenCalledWith(VIDEO_ID, 7)
+      expect(versions.startProduction).toHaveBeenCalledTimes(1)
+      expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
     })
 
     it('returns 409 without an approved storyboard, and 404 for a missing video', async () => {
-      versions.startProduction.mockResolvedValue(false)
-      getVideo.mockResolvedValueOnce(videoRow({ stage: 'drafting' })).mockResolvedValueOnce(null)
+      versions.startProduction
+        .mockResolvedValueOnce({ status: 'conflict' })
+        .mockResolvedValueOnce({ status: 'not_found' })
 
       const conflict = await request(app).post(`/${VIDEO_ID}/generate`)
       const missing = await request(app).post(`/${VIDEO_ID}/generate`)
 
       expect(conflict.status).toBe(409)
+      expect(conflict.body).toEqual({
+        error: 'Only a video with an approved storyboard that is not in production can be generated.',
+      })
       expect(missing.status).toBe(404)
       expect(wakeVideoRunner).not.toHaveBeenCalled()
     })
 
     it('returns 500 when the DB fails', async () => {
-      getVideo.mockResolvedValue(videoRow())
       versions.startProduction.mockRejectedValue(new Error('boom'))
 
       expect((await request(app).post(`/${VIDEO_ID}/generate`)).status).toBe(500)

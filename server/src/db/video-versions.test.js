@@ -70,10 +70,20 @@ beforeEach(() => {
 })
 
 describe('startProduction', () => {
-  it('moves an approved storyboard into production and queues version 1', async () => {
-    queue = [[{ id: VIDEO_ID }], []]
+  const storyboard = { title: 'Refunds', scenes: [{ title: 'Hook' }] }
+  const approved = { id: VIDEO_ID, stage: 'storyboard', brief: { voiceover: true }, storyboard }
 
-    expect(await db.startProduction(VIDEO_ID, 7)).toBe(true)
+  it('moves an approved storyboard that passes the check into production and queues version 1', async () => {
+    queue = [[approved], [], []]
+    const check = vi.fn().mockResolvedValue(null)
+
+    expect(await db.startProduction(VIDEO_ID, 7, check)).toEqual({ status: 'ok' })
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(check).toHaveBeenCalledWith({
+      ...approved,
+      storyboard: { ...storyboard, scenes: [{ title: 'Hook', id: 'scene-1' }] },
+    })
+    expect(calls[0].steps.for).toBe('update')
     expect(writes('update', 'videos')[0].steps.set.stage).toBe('production')
     expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
       videoId: VIDEO_ID,
@@ -83,11 +93,30 @@ describe('startProduction', () => {
     })
   })
 
+  it('starts nothing when the check of the locked storyboard fails, and says why', async () => {
+    queue = [[approved]]
+
+    const result = await db.startProduction(VIDEO_ID, 7, async () => 'Too long.')
+
+    expect(result).toEqual({ status: 'invalid', error: 'Too long.' })
+    expect(writes('update', 'videos')).toHaveLength(0)
+    expect(writes('insert', 'video_versions')).toHaveLength(0)
+  })
+
   it('does nothing when the video is not in the storyboard stage with a storyboard', async () => {
+    const check = vi.fn()
+    queue = [[{ ...approved, stage: 'drafting' }], [{ ...approved, storyboard: null }]]
+
+    expect(await db.startProduction(VIDEO_ID, 7, check)).toEqual({ status: 'conflict' })
+    expect(await db.startProduction(VIDEO_ID, 7, check)).toEqual({ status: 'conflict' })
+    expect(check).not.toHaveBeenCalled()
+    expect(writes('insert', 'video_versions')).toHaveLength(0)
+  })
+
+  it('reports a video that is missing or not owned', async () => {
     queue = [[]]
 
-    expect(await db.startProduction(VIDEO_ID, 7)).toBe(false)
-    expect(writes('insert', 'video_versions')).toHaveLength(0)
+    expect(await db.startProduction(VIDEO_ID, 7, vi.fn())).toEqual({ status: 'not_found' })
   })
 })
 

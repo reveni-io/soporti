@@ -352,6 +352,8 @@ describe('startStoryboardDraft', () => {
       startStoryboardDraft(VIDEO_ID, 7)
       await settle()
 
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       const { instructions, outputType } = Agent.mock.calls[0][0]
       expect(instructions).not.toContain('## Voiceover')
       expect(outputType.safeParse(agentOutput([scene(0, 30, 'Only')])).success).toBe(true)
@@ -365,6 +367,8 @@ describe('startStoryboardDraft', () => {
       startStoryboardDraft(VIDEO_ID, 7)
       await settle()
 
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
       const { instructions, outputType } = Agent.mock.calls[0][0]
       expect(instructions).toContain('## Voiceover')
       expect(runStreamed.mock.calls[0][1]).toContain('- Voiceover: yes')
@@ -388,6 +392,7 @@ describe('startStoryboardDraft', () => {
       startStoryboardDraft(VIDEO_ID, 7)
       await settle()
 
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
       expect(storyboard.scenes.map(({ title, start, end, narration }) => [title, start, end, narration])).toEqual([
         ['Hook', 0, 5, words(13)],
@@ -409,6 +414,7 @@ describe('startStoryboardDraft', () => {
       startStoryboardDraft(VIDEO_ID, 7)
       await settle()
 
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
       const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
       expect(storyboard.scenes.map(({ start, end }) => [start, end])).toEqual([
         [0, 6],

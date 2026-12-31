@@ -235,6 +235,7 @@ export const VIDEO_AUDIENCE_LABELS = {
 export const MAX_VIDEO_SCENE_SOURCES = 8
 export const MIN_VIDEO_DURATION_SECONDS = 5
 export const MAX_VIDEO_DURATION_SECONDS = 90
+export const MAX_NARRATION_LENGTH = 1000
 
 export const ANALYTICS_STATUS_GENERATING = 'generating'
 export const ANALYTICS_STATUS_READY = 'ready'

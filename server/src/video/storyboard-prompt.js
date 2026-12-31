@@ -1,4 +1,5 @@
 import {
+  MAX_NARRATION_LENGTH,
   MAX_VIDEO_DURATION_SECONDS,
   MAX_VIDEO_SCENE_SOURCES,
   MIN_VIDEO_DURATION_SECONDS,
@@ -7,7 +8,6 @@ import {
   VIDEO_ROLE_USER,
 } from '../constants.js'
 import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
-import { MAX_NARRATION_LENGTH } from './scenes.js'
 
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 

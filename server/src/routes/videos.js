@@ -62,6 +62,8 @@ const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that i
 const IDLE_ERROR = 'No version is queued or running.'
 const VOICEOVER_UNAVAILABLE_ERROR =
   'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
+const LONG_NARRATION_ERROR = 'The voiceover of these scenes takes longer to say than the scene lasts'
+const LONG_NARRATION_HINT = 'Shorten their voiceover or give them more time, then generate the video.'
 const REQUEUE_CONFLICTS = {
   retry: 'Only a failed or cancelled version can be retried.',
   render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
@@ -137,12 +139,12 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
 }
 
 function longNarrationError(video) {
-  if (video.stage !== VIDEO_STAGE_STORYBOARD || !video.storyboard || !isNarrated(video.brief)) return null
+  if (!isNarrated(video.brief)) return null
 
   const long = findLongNarrations(video.storyboard.scenes)
   if (long.length === 0) return null
 
-  return `The voiceover of these scenes takes longer to say than the scene lasts: ${long.join(', ')}. Shorten their voiceover or give them more time, then generate the video.`
+  return `${LONG_NARRATION_ERROR}: ${long.join(', ')}. ${LONG_NARRATION_HINT}`
 }
 
 async function requestChange(req, res, request) {
@@ -293,12 +295,10 @@ router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
-    const video = await getVideo(id, req.user.id)
-    if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
-
-    const narrationError = longNarrationError(video)
-    if (narrationError) return res.status(422).json({ error: narrationError })
-    if (!(await startProduction(id, req.user.id))) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
+    const result = await startProduction(id, req.user.id, longNarrationError)
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })
 
     wakeVideoRunner()
     await sendDetail(res, 202, id, req.user.id)

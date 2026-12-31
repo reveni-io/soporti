@@ -1,4 +1,5 @@
-import { MAX_NARRATION_LENGTH, capText, layOutScenes, roundTime, toTimeSteps } from './scenes.js'
+import { capText, layOutScenes, roundTime, toTimeSteps } from './scenes.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 export const NARRATION_WORDS_PER_SECOND = 2.6
 
