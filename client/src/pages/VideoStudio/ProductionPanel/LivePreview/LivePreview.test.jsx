@@ -96,6 +96,7 @@ describe('LivePreview', () => {
         onLogout={vi.fn()}
       />
     )
+
     const frame = await screen.findByTitle('Live preview of version 2')
     const postMessage = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
 
@@ -149,6 +150,7 @@ describe('LivePreview', () => {
         onLogout={vi.fn()}
       />
     )
+
     const frame = await screen.findByTitle('Live preview of version 2')
     const postMessage = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
 
