@@ -35,6 +35,8 @@ const {
 const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const API_ROOT = 'https://api.app.shortcut.com/api/v3'
+const SIGNALLED_STORY_ID = 5
+const SIGNALLED_STORY_PATH = `/stories/${SIGNALLED_STORY_ID}`
 
 const WORKFLOWS = [
   {
@@ -217,6 +219,24 @@ describe('getStory', () => {
     expect(story.estimate).toBe(3)
   })
 
+  it('hands the signal to the story request, so a caller can stop it', async () => {
+    const { signal } = new AbortController()
+
+    mockApi([
+      [
+        SIGNALLED_STORY_PATH,
+        { id: SIGNALLED_STORY_ID, name: 'Simple task', story_type: 'chore', workflow_state_id: 999 },
+      ],
+    ])
+
+    await getStory(SIGNALLED_STORY_ID, { signal })
+
+    const storyCalls = mockFetch.mock.calls.filter(([url]) => toPath(url) === SIGNALLED_STORY_PATH)
+
+    expect(storyCalls).toHaveLength(1)
+    expect(storyCalls[0][1].signal).toBe(signal)
+  })
+
   it('handles missing optional fields', async () => {
     mockApi([
       [
@@ -262,6 +282,7 @@ describe('getStory', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({}), text: async () => 'Not found' })
 
     await expect(getStory(9999)).rejects.toThrow('Shortcut API GET /stories/9999 failed (404): Not found')
+    await expect(getStory(9999)).rejects.toMatchObject({ status: 404 })
   })
 })
 

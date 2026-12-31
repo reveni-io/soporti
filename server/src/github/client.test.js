@@ -28,6 +28,8 @@ const mockReposGet = vi.fn()
 const mockGetCollaboratorPermissionLevel = vi.fn()
 const mockGetContent = vi.fn()
 
+const NO_SIGNAL = { signal: undefined }
+
 vi.mock('@octokit/rest', () => ({
   Octokit: class {
     constructor() {
@@ -239,8 +241,25 @@ describe('getPullRequest', () => {
 
     const pr = await getPullRequest('acme-io/app', 7)
 
-    expect(mockPullsGet).toHaveBeenCalledWith({ owner: 'acme-io', repo: 'app', pull_number: 7 })
+    expect(mockPullsGet).toHaveBeenCalledTimes(1)
+    expect(mockPullsGet).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      pull_number: 7,
+      request: NO_SIGNAL,
+    })
     expect(pr).toEqual({ number: 7, state: 'open', head: { sha: 'abc' } })
+  })
+
+  it('hands the signal to the request, so a caller can stop it', async () => {
+    const { signal } = new AbortController()
+
+    mockPullsGet.mockResolvedValue({ data: { number: 7 } })
+
+    await getPullRequest('acme-io/app', 7, { signal })
+
+    expect(mockPullsGet).toHaveBeenCalledTimes(1)
+    expect(mockPullsGet).toHaveBeenCalledWith({ owner: 'acme-io', repo: 'app', pull_number: 7, request: { signal } })
   })
 })
 
@@ -434,7 +453,13 @@ describe('getPullRequestDetails', () => {
 
     const result = await getPullRequestDetails('acme-io/app', 7, { pathPrefix: 'apps/api' })
 
-    expect(mockPullsGet).toHaveBeenCalledWith({ owner: 'acme-io', repo: 'app', pull_number: 7 })
+    expect(mockPullsGet).toHaveBeenCalledTimes(1)
+    expect(mockPullsGet).toHaveBeenCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      pull_number: 7,
+      request: NO_SIGNAL,
+    })
     expect(mockListFiles).toHaveBeenCalledWith(
       expect.objectContaining({ owner: 'acme-io', repo: 'app', pull_number: 7 })
     )

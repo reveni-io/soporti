@@ -285,6 +285,7 @@ const ICON_SHAPES = {
       <line x1="6" y1="9" x2="6" y2="21" />
     </>
   ),
+  story: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
   close: (
     <>
       <line x1="18" y1="6" x2="6" y2="18" />

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import { exampleProjectFixture } from '../video/__fixtures__/example-project.js'
-import { MAX_NARRATION_LENGTH } from '../constants.js'
+import { MAX_NARRATION_LENGTH, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 vi.mock('../db/videos.js', () => {
   return {
@@ -45,6 +45,7 @@ vi.mock('../video/brief.js', async importOriginal => {
   return { parseBrief: vi.fn(), briefTitle: vi.fn(), parseIdea: vi.fn(), briefImageIds, parseAttachments }
 })
 vi.mock('../video/brief-suggestion.js', () => ({ suggestBrief: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn() }))
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
@@ -70,6 +71,7 @@ const { createOrRefreshVideoShare } = await import('../db/video-shares.js')
 const { findOwnedAttachmentImageIds } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle, parseIdea } = await import('../video/brief.js')
 const { suggestBrief } = await import('../video/brief-suggestion.js')
+const shortcut = await import('../shortcut/client.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
@@ -84,6 +86,8 @@ const RECORDED = { voice: { provider: 'cartesia', id: 'voice-clara' }, stored: n
 const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const PULL_REQUEST_TITLE = 'Add recurring orders'
+const TASK_TOOL_NAME = 'Shortcut'
 const SAVED_BRIEF = {
   idea: 'Share a report in one click',
   repos: ['acme/shop'],
@@ -180,16 +184,26 @@ describe('videos routes', () => {
   })
 
   describe('POST /brief-suggestion', () => {
-    it('fills in the brief from the idea and returns what it deduced', async () => {
-      const suggestion = { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] }
+    it('fills in the brief from the idea and returns what it deduced and the pull request it links to', async () => {
+      const answered = {
+        suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
+        source: {
+          kind: VIDEO_SOURCE_PULL_REQUEST,
+          repo: 'acme/shop',
+          number: 4,
+          title: 'Reports',
+          branch: 'feat/reports',
+        },
+        sourceError: null,
+      }
 
       parseIdea.mockReturnValue({ value: 'A vertical tour of the reports page' })
-      suggestBrief.mockResolvedValue(suggestion)
+      suggestBrief.mockResolvedValue(answered)
 
       const res = await request(app).post('/brief-suggestion').send({ idea: '  A vertical tour of the reports page ' })
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ suggestion })
+      expect(res.body).toEqual(answered)
       expect(parseIdea).toHaveBeenCalledTimes(1)
       expect(parseIdea).toHaveBeenCalledWith('  A vertical tour of the reports page ')
       expect(suggestBrief).toHaveBeenCalledTimes(1)
@@ -197,16 +211,6 @@ describe('videos routes', () => {
         userId: 7,
         signal: expect.any(AbortSignal),
       })
-    })
-
-    it('returns a null suggestion when nothing could be deduced', async () => {
-      parseIdea.mockReturnValue({ value: 'A tour' })
-      suggestBrief.mockResolvedValue(null)
-
-      const res = await request(app).post('/brief-suggestion').send({ idea: 'A tour' })
-
-      expect(res.status).toBe(200)
-      expect(res.body).toEqual({ suggestion: null })
     })
 
     it('rejects an invalid idea with 400 without asking the model', async () => {
@@ -229,6 +233,36 @@ describe('videos routes', () => {
       expect(res.body).toEqual({ error: 'Failed to fill in the brief.' })
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('Failed to fill in a video brief:', expect.any(Error))
+    })
+  })
+
+  describe('GET /story-tools', () => {
+    it('names the task tools a video can start from', async () => {
+      shortcut.isConfigured.mockResolvedValue(true)
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ storyTools: [TASK_TOOL_NAME] })
+    })
+
+    it('names none when no task tool is connected', async () => {
+      shortcut.isConfigured.mockResolvedValue(false)
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.body).toEqual({ storyTools: [] })
+    })
+
+    it('returns a generic 500 when the check fails', async () => {
+      shortcut.isConfigured.mockRejectedValue(new Error('db down'))
+
+      const res = await request(app).get('/story-tools')
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to list the task tools.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to list the task tools for videos:', expect.any(Error))
     })
   })
 
@@ -285,6 +319,21 @@ describe('videos routes', () => {
       })
       expect(createVideo).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('names the video after the title of the pull request its idea links to', async () => {
+      parseBrief.mockResolvedValue({ value: BRIEF, sourceTitle: PULL_REQUEST_TITLE })
+      briefTitle.mockReturnValue(PULL_REQUEST_TITLE)
+      createVideo.mockResolvedValue(VIDEO_ID)
+      getVideo.mockResolvedValue(videoRow({ stage: 'drafting' }))
+
+      const res = await request(app).post('/').send({ brief: BRIEF })
+
+      expect(res.status).toBe(201)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
+      expect(briefTitle).toHaveBeenCalledWith(BRIEF, PULL_REQUEST_TITLE)
+      expect(createVideo).toHaveBeenCalledTimes(1)
+      expect(createVideo).toHaveBeenCalledWith(7, { title: PULL_REQUEST_TITLE, brief: BRIEF })
     })
 
     it('returns 400 with the brief error', async () => {
@@ -705,11 +754,30 @@ describe('videos routes', () => {
       expect(parseBrief).toHaveBeenCalledWith(brief, 7, {
         keptImageIds: new Set([IMAGE_ID]),
         keptRepos: new Set(['acme/shop']),
+        savedBrief: SAVED_BRIEF,
       })
       expect(editBrief).toHaveBeenCalledTimes(1)
       expect(editBrief.mock.calls[0][0]).toBe(VIDEO_ID)
       expect(editBrief.mock.calls[0][1]).toBe(7)
+      expect(editBrief.mock.calls[0][2](savedVideo()).title).toBeNull()
+      expect(briefTitle).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('names the video after the pull request a changed link points to when it saves the brief', async () => {
+      const brief = { ...SAVED_BRIEF, idea: 'https://github.com/acme/shop/pull/482' }
+
+      editTo(brief)
+      parseBrief.mockResolvedValue({ value: brief, sourceTitle: PULL_REQUEST_TITLE })
+      briefTitle.mockReturnValue(PULL_REQUEST_TITLE)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief })
+
+      expect(res.status).toBe(202)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
+      expect(briefTitle).toHaveBeenCalledWith(brief, PULL_REQUEST_TITLE)
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief.mock.calls[0][2](savedVideo())).toMatchObject({ brief, title: PULL_REQUEST_TITLE })
     })
 
     it.each([

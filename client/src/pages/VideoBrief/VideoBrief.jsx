@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useRepos } from '../../hooks/useRepos/useRepos.js'
 import { useAuthedResource } from '../../hooks/useAuthedResource/useAuthedResource.js'
-import { getVoiceConfig } from '../../services/services.js'
+import { getVideoStoryTools, getVoiceConfig } from '../../services/services.js'
 import { useBriefForm } from './hooks/useBriefForm/useBriefForm.js'
 import { useAttachments } from '../../hooks/useAttachments/useAttachments.js'
 import { ROUTES } from '../../router/constants.js'
@@ -15,6 +15,7 @@ import BriefOptions from './BriefOptions/BriefOptions.jsx'
 import './VideoBrief.css'
 
 const BACK_ICON_SIZE = 20
+const NO_STORY_TOOLS = []
 
 export default function VideoBrief() {
   const { token, logout } = useAuth()
@@ -23,6 +24,7 @@ export default function VideoBrief() {
   const form = useBriefForm({ token, onLogout: logout, onCreated: handleCreated })
   const { fields, errors } = form
   const uploads = useAttachments(token, logout)
+  const storyTools = useAuthedResource(getVideoStoryTools, { key: 'storyTools', token, initialValue: NO_STORY_TOOLS })
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
   function handleCreated(video) {
@@ -56,7 +58,9 @@ export default function VideoBrief() {
           <div className="video-brief__main">
             <IdeaPanel
               idea={fields.idea}
-              error={errors.idea}
+              source={form.source.card}
+              storyTools={storyTools}
+              error={form.ideaError}
               isCreating={form.isCreating}
               uploads={uploads}
               token={token}
@@ -69,6 +73,7 @@ export default function VideoBrief() {
               loading={reposLoading}
               error={reposError}
               selected={fields.repos}
+              lockedRepo={form.lockedRepo}
               path={fields.path}
               selectionError={errors.repos}
               candidates={form.candidates}

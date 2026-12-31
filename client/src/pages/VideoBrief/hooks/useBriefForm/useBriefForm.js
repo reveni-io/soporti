@@ -3,22 +3,62 @@ import { createVideo } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
+import { VIDEO_MAX_REPOS, VIDEO_START_KINDS } from '../../../../constants.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
 const NO_FIELDS = []
 const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
+const NO_SOURCE = { card: null, error: null }
 const NOTHING_DEDUCED = { fields: {}, candidates: NO_CANDIDATES }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
 const LINK_RE = /https?:\/\/\S+/
+const LINKS_RE = /https?:\/\/\S+/g
+const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
 
-function validateBrief(fields) {
+function hasNoRoomForSourceRepo(fields, card) {
+  return Boolean(card?.repo) && !fields.repos.includes(card.repo) && fields.repos.length >= VIDEO_MAX_REPOS
+}
+
+function isPullRequest(card) {
+  return card?.kind === VIDEO_START_KINDS.PULL_REQUEST
+}
+
+function validateBrief(fields, source) {
   const errors = {}
+
+  if (source.error) errors.idea = source.error
   if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
-  if (fields.repos.length === 0) errors.repos = 'Pick at least one repo.'
+  if (fields.repos.length === 0 && !isPullRequest(source.card)) errors.repos = 'Pick at least one repo.'
+  if (hasNoRoomForSourceRepo(fields, source.card)) errors.repos = TOO_MANY_REPOS_ERROR
 
   return errors
+}
+
+function linksOf(idea) {
+  return idea.match(LINKS_RE)?.join(' ') ?? null
+}
+
+function toSource(answer) {
+  return { card: answer.source, error: answer.sourceError }
+}
+
+function answerOfSource(source) {
+  return { suggestion: null, source: source.card, sourceError: source.error }
+}
+
+function tickSourceRepo(fields, card) {
+  if (!card?.repo || fields.repos.includes(card.repo)) return fields
+  if (hasNoRoomForSourceRepo(fields, card)) return fields
+
+  return { ...fields, repos: [card.repo, ...fields.repos] }
+}
+
+function applyAnswerToFields(fields, answer, touched) {
+  const filled = fillIn(fields, touched, answer.suggestion ?? NOTHING_DEDUCED)
+
+  return tickSourceRepo(filled, answer.source)
 }
 
 function toBriefAttachment({ name, text, imageId }) {
@@ -72,13 +112,21 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
   const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
+  const [source, setSource] = useState(NO_SOURCE)
+  const fieldsRef = useRef(DEFAULT_BRIEF)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
+  const linksRef = useRef(null)
+  const sourceRef = useRef(NO_SOURCE)
   const { saving, error, save } = useSaveField(onLogout)
-  const suggestion = useBriefSuggestion({ token, onLogout, onSuggestion: applySuggestion })
+  const suggestion = useBriefSuggestion({ token, onLogout, onAnswer: applyAnswer })
 
-  const errors = isAttempted ? validateBrief(fields) : NO_ERRORS
+  const errors = isAttempted ? validateBrief(fields, source) : NO_ERRORS
+
+  useEffect(() => {
+    fieldsRef.current = fields
+  }, [fields])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -88,15 +136,21 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     }
   }, [])
 
-  function applySuggestion(next) {
+  function updateSource(next) {
+    sourceRef.current = next
+    setSource(next)
+  }
+
+  function applyAnswer(answer) {
     const touched = touchedRef.current
+    const current = answer ?? answerOfSource(sourceRef.current)
+    const next = current.suggestion
 
-    if (!next) {
-      setFields(previous => fillIn(previous, touched, NOTHING_DEDUCED))
-      return
-    }
+    updateSource(toSource(current))
+    setFields(previous => applyAnswerToFields(previous, current, touched))
 
-    setFields(previous => fillIn(previous, touched, next))
+    if (!next) return
+
     setRepoMatch(describeRepoMatch(touched, next))
     setFilledOptions(filledInOptions(touched, next))
   }
@@ -108,6 +162,13 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     if (name === 'repos') setRepoMatch(previous => ({ ...previous, isNoRepoMatch: false }))
   }
 
+  function forgetSourceOfOtherLinks(links) {
+    if (links === linksRef.current) return
+
+    linksRef.current = links
+    updateSource(NO_SOURCE)
+  }
+
   function setIdea(idea) {
     const isImmediate = isLinkPastedRef.current
 
@@ -116,6 +177,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
     setFilledOptions(NO_FIELDS)
+    forgetSourceOfOtherLinks(linksOf(idea))
     suggestion.request(idea, { isImmediate })
   }
 
@@ -129,8 +191,10 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   }
 
   function toggleRepo(fullName) {
+    const card = sourceRef.current.card
+
     touch('repos')
-    setFields(previous => ({ ...previous, repos: toggle(previous.repos, fullName) }))
+    setFields(previous => tickSourceRepo({ ...previous, repos: toggle(previous.repos, fullName) }, card))
   }
 
   async function settleFields() {
@@ -140,16 +204,19 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setIsSettling(false)
 
-    return fillIn(fields, touchedRef.current, settled ?? NOTHING_DEDUCED)
+    const current = settled ?? answerOfSource(sourceRef.current)
+    const brief = applyAnswerToFields(fieldsRef.current, current, touchedRef.current)
+
+    return { brief, settledSource: toSource(current) }
   }
 
   async function submit(attachments) {
     setIsAttempted(true)
 
-    const brief = await settleFields()
+    const { brief, settledSource } = await settleFields()
 
     if (!isMountedRef.current) return
-    if (Object.keys(validateBrief(brief)).length > 0) return
+    if (Object.keys(validateBrief(brief, settledSource)).length > 0) return
 
     await save(async () => {
       const { video } = await createVideo(token, buildBrief(brief, attachments))
@@ -168,6 +235,9 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isNoRepoMatch: repoMatch.isNoRepoMatch,
     isFilling: suggestion.isPending,
     isFilledIn: filledOptions.length > 0,
+    source,
+    ideaError: errors.idea ?? source.error,
+    lockedRepo: source.card?.repo ?? null,
     setIdea,
     pasteIdea,
     setField,

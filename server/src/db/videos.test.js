@@ -85,6 +85,7 @@ const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 3
 const STORYBOARD = { title: 'Refunds', scenes: [] }
 const EDITED = { ...BRIEF, durationSeconds: 60 }
 const LOCKED = { stage: 'storyboard', brief: BRIEF, storyboard: STORYBOARD, storyboardBrief: null }
+const PULL_REQUEST_TITLE = 'Add recurring orders'
 const DIALECT = new PgDialect()
 
 function ownedInStage(stage) {
@@ -374,6 +375,20 @@ describe('editBrief', () => {
     expect(planEdit).toHaveBeenCalledTimes(1)
     expect(planEdit).toHaveBeenCalledWith({ ...LOCKED, storyboard: { ...STORYBOARD, scenes: [] } })
     expect(calls[2].steps.set).toEqual({ brief: EDITED, storyboardBrief: BRIEF, updatedAt: expect.any(Date) })
+  })
+
+  it('names the video after the pull request a changed link points to, with the brief', async () => {
+    queue = [[LOCKED], [], []]
+
+    const planEdit = vi.fn(() => ({ brief: EDITED, title: PULL_REQUEST_TITLE, redraft: false }))
+
+    expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'ok', redraft: false })
+    expect(calls[2].steps.set).toEqual({
+      brief: EDITED,
+      storyboardBrief: BRIEF,
+      title: PULL_REQUEST_TITLE,
+      updatedAt: expect.any(Date),
+    })
   })
 
   it('sends the video back to drafting when the change redoes the storyboard, even from production', async () => {

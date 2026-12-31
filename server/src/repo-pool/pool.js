@@ -147,11 +147,12 @@ export class RepoPool {
     try {
       await checkoutWorktree(base.localPath, { sourceRef: `refs/pull/${pr}/head`, localRef, worktreePath })
     } catch (err) {
+      await deleteLocalRef(base.localPath, localRef)
       base.release()
       throw new Error(`Worktree failed for ${repoFullName}#${pr}: ${withoutToken(err.message)}`, { cause: err })
     }
 
-    return { localPath: worktreePath, release: worktreeRelease(base, { worktreePath }) }
+    return { localPath: worktreePath, release: worktreeRelease(base, { worktreePath, localRef }) }
   }
 
   async acquireBranchWorktree(repoFullName, { branch = null } = {}) {

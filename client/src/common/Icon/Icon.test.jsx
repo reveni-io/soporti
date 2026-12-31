@@ -54,6 +54,12 @@ describe('Icon', () => {
     expect(container.querySelectorAll('[data-icon="pull-request"] circle')).toHaveLength(2)
   })
 
+  it('renders the story icon', () => {
+    const { container } = render(<Icon name="story" />)
+
+    expect(container.querySelector('[data-icon="story"] path')).toBeInTheDocument()
+  })
+
   it('renders nothing for an unknown icon name', () => {
     const { container } = render(<Icon name="not-an-icon" />)
 
