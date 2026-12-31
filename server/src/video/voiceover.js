@@ -87,11 +87,19 @@ function narrationTexts(storyboard) {
   return [...new Set(storyboard.scenes.map(scene => scene.narration.trim()).filter(Boolean))]
 }
 
+async function pruneUnusedClips(videoId) {
+  try {
+    await pruneVoiceClips(videoId, narrationTexts)
+  } catch (err) {
+    console.error('[videos] Failed to drop the voiceover clips the storyboard no longer says:', videoId, err)
+  }
+}
+
 async function recordClip(video, { clip, voice, userId }) {
   const pcm = await recordSpeech(clip.text, { voice, language: video.brief.language, userId })
 
   await saveVoiceClip({ videoId: video.id, key: clip.key, text: clip.text, voice, pcm, durationMs: pcmDurationMs(pcm) })
-  await pruneVoiceClips(video.id, narrationTexts)
+  await pruneUnusedClips(video.id)
 
   return pcm
 }
@@ -102,6 +110,7 @@ function recordClipOnce(video, { clip, voice, userId }) {
   if (RECORDINGS.has(id)) return RECORDINGS.get(id)
 
   const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
+
   RECORDINGS.set(id, recording)
 
   return recording

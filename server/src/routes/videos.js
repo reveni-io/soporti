@@ -344,6 +344,7 @@ router.post('/:id/generate', async (req, res) => {
   try {
     const recorded = await loadRecordedVoice(id)
     const result = await startProduction(id, req.user.id, video => longNarrationError(video, recorded))
+
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
     if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })

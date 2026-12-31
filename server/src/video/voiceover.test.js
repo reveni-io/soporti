@@ -95,6 +95,7 @@ describe('readSceneVoice', () => {
 
     const first = readSceneVoice(video(), 'aaaa1111', { userId: 7 })
     const second = readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+
     await vi.waitFor(() => expect(recordSpeech).toHaveBeenCalledTimes(1))
     finish(pcmOf(1))
 
@@ -113,18 +114,45 @@ describe('readSceneVoice', () => {
 
   it('records again when the text, the language or the voice changes', async () => {
     const changed = video()
-    changed.storyboard.scenes[0].narration = 'Some orders repeat every month.'
+    const mateo = { provider: 'cartesia', id: 'voice-mateo' }
 
+    changed.storyboard.scenes[0].narration = 'Some orders repeat every month.'
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
     await readSceneVoice(changed, 'aaaa1111', { userId: 7 })
     await readSceneVoice(video({ brief: { language: 'en', voiceover: true } }), 'aaaa1111', { userId: 7 })
-    getActiveVoice.mockResolvedValue({ provider: 'cartesia', id: 'voice-mateo' })
+    getActiveVoice.mockResolvedValue(mateo)
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
 
-    expect(saveVoiceClip).toHaveBeenCalledTimes(4)
     const keys = saveVoiceClip.mock.calls.map(([clip]) => clip.key)
 
+    expect(recordSpeech).toHaveBeenCalledTimes(4)
+    expect(recordSpeech.mock.calls).toEqual([
+      ['Some orders repeat.', { voice: CLARA, language: 'es', userId: 7 }],
+      ['Some orders repeat every month.', { voice: CLARA, language: 'es', userId: 7 }],
+      ['Some orders repeat.', { voice: CLARA, language: 'en', userId: 7 }],
+      ['Some orders repeat.', { voice: mateo, language: 'es', userId: 7 }],
+    ])
+    expect(saveVoiceClip).toHaveBeenCalledTimes(4)
     expect(new Set(keys).size).toBe(4)
+  })
+
+  it('still plays a recording when dropping the unused clips fails, and logs it', async () => {
+    const failure = new Error('connection reset')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    pruneVoiceClips.mockRejectedValueOnce(failure)
+
+    const pcm = await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+
+    expect(pcm).toEqual(pcmOf(2.5))
+    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledWith(
+      '[videos] Failed to drop the voiceover clips the storyboard no longer says:',
+      VIDEO_ID,
+      failure
+    )
+    logged.mockRestore()
   })
 
   it('needs no new recording for whitespace around the text', async () => {
@@ -144,15 +172,15 @@ describe('readSceneVoice', () => {
   })
 
   it('then drops the clips of the texts the saved storyboard no longer says, whatever their voice', async () => {
-    await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
-
-    expect(pruneVoiceClips).toHaveBeenCalledTimes(1)
-    const [videoId, keptTexts] = pruneVoiceClips.mock.calls[0]
     const edited = video().storyboard
 
     edited.scenes[2].narration = ' Set it up once, and forget it. '
     edited.scenes.push({ id: 'dddd4444', title: 'Again', start: 12, end: 14, narration: 'Some orders repeat.' })
+    await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
 
+    const [videoId, keptTexts] = pruneVoiceClips.mock.calls[0]
+
+    expect(pruneVoiceClips).toHaveBeenCalledTimes(1)
     expect(videoId).toBe(VIDEO_ID)
     expect(keptTexts(edited)).toEqual(['Some orders repeat.', 'Set it up once, and forget it.'])
   })
