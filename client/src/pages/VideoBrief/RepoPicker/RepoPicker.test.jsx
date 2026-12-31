@@ -34,6 +34,41 @@ describe('RepoPicker', () => {
     expect(screen.getByRole('checkbox', { name: 'acme/docs' })).toBeInTheDocument()
   })
 
+  it('puts the cursor in the repo search when it is opened to add a repo', () => {
+    const { rerender } = render(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={[]}
+        path=""
+        candidates={[]}
+        isNoMatch={false}
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('searchbox', { name: 'Find a repo' })).not.toHaveFocus()
+
+    rerender(
+      <RepoPicker
+        repos={REPOS}
+        loading={false}
+        error={null}
+        selected={[]}
+        path=""
+        candidates={[]}
+        isNoMatch={false}
+        onToggle={vi.fn()}
+        onPathChange={vi.fn()}
+        isFocused
+      />
+    )
+
+    expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toHaveFocus()
+  })
+
   it('filters the repos by name, description or language', async () => {
     const user = userEvent.setup()
     render(

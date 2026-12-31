@@ -58,7 +58,7 @@ describe('STORYBOARD_INSTRUCTIONS', () => {
     )
     expect(STORYBOARD_INSTRUCTIONS).toContain('Leave it empty when nothing is missing.')
     expect(STORYBOARD_INSTRUCTIONS).toContain(
-      'unless the user creates a new video with the file attached. Images can only be attached when a video is created, so never offer to take them in this conversation.'
+      'unless the user attaches the file to a message in this conversation. Never tell the user to create a new video to add an image.'
     )
   })
 })
@@ -466,7 +466,10 @@ describe('STORYBOARD_INSTRUCTIONS', () => {
       '**A public library** (installed from a public registry and made by someone else): nothing to list or report'
     )
     expect(STORYBOARD_INSTRUCTIONS).toContain(
-      "When `missingLibraries` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to create a new video that also picks the library's repository"
+      "When `missingLibraries` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to add the library's repository in the brief"
+    )
+    expect(STORYBOARD_INSTRUCTIONS).toContain(
+      'Repositories are only added in the brief, from the Brief step of the video, so never offer to add one in this conversation, and never tell the user to create a new video for it.'
     )
   })
 

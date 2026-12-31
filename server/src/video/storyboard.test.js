@@ -222,7 +222,7 @@ describe('startStoryboardDraft', () => {
 
     expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard.mock.calls[0][2].reply).toBe(
-      'Here is a first storyboard.\n\nNot in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, create a new video with them attached.'
+      'Here is a first storyboard.\n\nNot in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, attach them to a message in this conversation.'
     )
   })
 
@@ -597,7 +597,7 @@ describe('startStoryboardDraft', () => {
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(savedSources()).toEqual([SCREEN])
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
-        'Here is a first storyboard.\n\nComponent libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, create a new video that also picks their repositories.'
+        'Here is a first storyboard.\n\nComponent libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, add their repositories in the brief.'
       )
     })
   })

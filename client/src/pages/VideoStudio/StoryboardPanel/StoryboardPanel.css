@@ -55,6 +55,15 @@
   margin-top: var(--sp1);
 }
 
+.storyboard-panel__notice-text {
+  flex: 1;
+}
+
+.storyboard-panel__notice-action {
+  flex: none;
+  align-self: center;
+}
+
 .storyboard-panel__names {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
@@ -208,6 +217,19 @@
 @media (max-width: 768px) {
   .storyboard-panel__title {
     font-size: var(--fs-xl);
+  }
+
+  .storyboard-panel__notice {
+    flex-wrap: wrap;
+  }
+
+  .storyboard-panel__notice-text {
+    flex-basis: calc(100% - var(--sp4) - var(--sp3));
+  }
+
+  .storyboard-panel__notice-action {
+    min-height: var(--touch-target);
+    margin-left: calc(var(--sp4) + var(--sp3));
   }
 
   .storyboard-panel__scene {

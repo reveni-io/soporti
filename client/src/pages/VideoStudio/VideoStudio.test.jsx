@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from './__fixtures__/video.js'
-import { VIDEO_PREVIEW_MESSAGES, VIDEO_PREVIEW_SOURCE } from '../../constants.js'
+import {
+  VIDEO_BRIEF_FOCUS,
+  VIDEO_MAX_ATTACHMENTS,
+  VIDEO_PREVIEW_MESSAGES,
+  VIDEO_PREVIEW_SOURCE,
+} from '../../constants.js'
 
 const VIDEO_ID = storyboardVideoFixture.id
 const VIDEO_URL = `/api/videos/${VIDEO_ID}`
@@ -55,6 +60,12 @@ function callsTo(method, url) {
   return global.fetch.mock.calls.filter(([calledUrl, options = {}]) => {
     return calledUrl === url && (options.method ?? 'GET') === method
   })
+}
+
+function BriefProbe() {
+  const location = useLocation()
+
+  return <p>{`Brief page, focus on ${location.state?.focus}`}</p>
 }
 
 beforeEach(() => {
@@ -381,6 +392,80 @@ describe('VideoStudio', () => {
     expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].onScreenText).toBe(
       'Emails that sound like you!'
     )
+  })
+
+  it('opens the brief at its repos from the notice of a missing library', async () => {
+    const user = userEvent.setup()
+    const video = { ...storyboardVideoFixture, storyboardNotices: { missingLibraries: ['@acme/calendar'] } }
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }) })
+    render(
+      <MemoryRouter initialEntries={[`/videos/${VIDEO_ID}`]}>
+        <Routes>
+          <Route path="/videos/:id" element={<VideoStudio id={VIDEO_ID} />} />
+          <Route path="/videos/:id/brief" element={<BriefProbe />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Add the repo' }))
+
+    expect(await screen.findByText(`Brief page, focus on ${VIDEO_BRIEF_FOCUS.REPOS}`)).toBeInTheDocument()
+  })
+
+  it('opens the file picker of the conversation from the notice of a missing image', async () => {
+    const user = userEvent.setup()
+    const video = { ...storyboardVideoFixture, storyboardNotices: { missingImages: ['Acme logo'] } }
+    const onPickerOpened = vi.fn()
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }) })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const button = await screen.findByRole('button', { name: 'Attach a logo' })
+    const conversation = screen.getByRole('region', { name: 'Conversation' })
+    const fileInput = within(conversation).getByLabelText('Attach files')
+    fileInput.addEventListener('click', onPickerOpened)
+    await user.click(button)
+
+    expect(onPickerOpened).toHaveBeenCalledTimes(1)
+    expect(onPickerOpened.mock.calls[0][0].target).toBe(fileInput)
+  })
+
+  it('stops offering to attach a logo while the message already holds as many files as it can take', async () => {
+    const user = userEvent.setup()
+    const video = {
+      ...storyboardVideoFixture,
+      storyboardNotices: { missingImages: ['Acme logo'], missingLibraries: ['@acme/calendar'] },
+    }
+    const names = Array.from({ length: VIDEO_MAX_ATTACHMENTS }, (_, index) => `file-${index + 1}.pdf`)
+    const uploads = Object.fromEntries(
+      names.map(name => [`POST /api/attachments?name=${name}`, respond({ attachment: { name, text: 'Notes' } })])
+    )
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }), ...uploads })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const button = await screen.findByRole('button', { name: 'Attach a logo' })
+    const conversation = screen.getByRole('region', { name: 'Conversation' })
+
+    expect(button).toBeEnabled()
+
+    await user.upload(
+      within(conversation).getByLabelText('Attach files'),
+      names.map(name => new File(['%PDF'], name, { type: 'application/pdf' }))
+    )
+
+    expect(await within(conversation).findByText(names.at(-1))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Attach a logo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add the repo' })).toBeEnabled()
   })
 
   it('stays on the studio, keeping the edit, when the storyboard cannot be saved before the brief opens', async () => {

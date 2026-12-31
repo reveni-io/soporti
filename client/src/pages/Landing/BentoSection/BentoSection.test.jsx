@@ -107,6 +107,9 @@ describe('BentoSection', () => {
     expect(card).toHaveTextContent(
       /fix its brief later, repos included, and it tells you first whether the storyboard is redone or only the next version changes/i
     )
+    expect(card).toHaveTextContent(
+      /when the storyboard misses a logo or a library, one button attaches the file or adds its repo/i
+    )
   })
 
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {

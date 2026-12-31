@@ -1,11 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../../hooks/useRepos/useRepos.js'
 import { useAuthedResource } from '../../../hooks/useAuthedResource/useAuthedResource.js'
 import { getVideoStoryTools, getVoiceConfig } from '../../../services/services.js'
 import { useBriefForm } from '../hooks/useBriefForm/useBriefForm.js'
 import { useAttachments } from '../../../hooks/useAttachments/useAttachments.js'
 import { ROUTES } from '../../../router/constants.js'
-import { VIDEO_STEPS } from '../../../constants.js'
+import { VIDEO_BRIEF_FOCUS, VIDEO_STEPS } from '../../../constants.js'
 import Icon from '../../../common/Icon/Icon.jsx'
 import VideoSteps from '../../../common/VideoSteps/VideoSteps.jsx'
 import IdeaPanel from '../IdeaPanel/IdeaPanel.jsx'
@@ -19,6 +19,7 @@ const NO_STORY_TOOLS = []
 
 export default function BriefForm({ video = null, token, onLogout }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, onLogout)
   const uploads = useAttachments(token, onLogout, video?.brief.attachments)
   const storyTools = useAuthedResource(getVideoStoryTools, { key: 'storyTools', token, initialValue: NO_STORY_TOOLS })
@@ -97,6 +98,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
               isNoMatch={form.isNoRepoMatch}
               onToggle={form.toggleRepo}
               onPathChange={value => form.setField('path', value)}
+              isFocused={location.state?.focus === VIDEO_BRIEF_FOCUS.REPOS}
             />
           </div>
 

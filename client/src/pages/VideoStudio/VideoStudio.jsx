@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useVideo } from '../../hooks/useVideo/useVideo.js'
@@ -13,7 +14,7 @@ import VideoConversation from './VideoConversation/VideoConversation.jsx'
 import StudioPanel from './StudioPanel/StudioPanel.jsx'
 import ExportActions from './ExportActions/ExportActions.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
-import { VIDEO_STAGES, VIDEO_STEPS } from '../../constants.js'
+import { VIDEO_BRIEF_FOCUS, VIDEO_STAGES, VIDEO_STEPS } from '../../constants.js'
 import { VERSION_STATUSES, isComposing } from './version-state.js'
 import './VideoStudio.css'
 
@@ -31,6 +32,8 @@ export default function VideoStudio({ id }) {
   const { step, selectStep, resetStep } = useStudioStep(video, location.state?.step)
   const busy = actions.busy || editor.isBusy
   const draft = useInstantDraft()
+  const attachInputRef = useRef(null)
+  const [canAttach, setCanAttach] = useState(true)
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
@@ -40,14 +43,23 @@ export default function VideoStudio({ id }) {
     return editor.saveThen(() => draft.sendWith(message, actions.sendMessage))
   }
 
-  function openBrief() {
-    navigate(ROUTES.VIDEO_BRIEF.replace(':id', id))
+  function openBrief(focus = null) {
+    navigate(ROUTES.VIDEO_BRIEF.replace(':id', id), { state: { focus } })
   }
 
   function handleStep(next) {
     if (next === VIDEO_STEPS.BRIEF) return editor.saveThen(openBrief)
 
     selectStep(next)
+  }
+
+  function handleAddRepo() {
+    return editor.saveThen(() => openBrief(VIDEO_BRIEF_FOCUS.REPOS))
+  }
+
+  function handleAttachFiles() {
+    attachInputRef.current.scrollIntoView({ block: 'center' })
+    attachInputRef.current.click()
   }
 
   function handleRedraft() {
@@ -114,6 +126,8 @@ export default function VideoStudio({ id }) {
           busy={busy}
           onSend={handleSend}
           onRetry={handleRedraft}
+          attachInputRef={attachInputRef}
+          onAttachableChange={setCanAttach}
         />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
@@ -128,6 +142,9 @@ export default function VideoStudio({ id }) {
             editor={editor}
             voice={voice}
             onGenerate={handleGenerate}
+            onAddRepo={handleAddRepo}
+            onAttachFiles={handleAttachFiles}
+            canAttachFiles={canAttach}
             comments={draft}
           />
         </section>
