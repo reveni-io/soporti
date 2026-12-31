@@ -22,7 +22,8 @@ const { findVersionVoiceover, getVersionVoiceover, saveVersionVoiceover } = awai
 const { clipKey, recordClipOnce } = await import('./voiceover.js')
 const { VideoProjectError } = await import('./project-error.js')
 const { SpeechProviderError } = await import('../voice/speech-error.js')
-const { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } = await import('./version-voiceover.js')
+const { changeVoiceoverLine, loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } =
+  await import('./version-voiceover.js')
 const { MAX_VIDEO_DURATION_SECONDS, MS_PER_SECOND } = await import('../constants.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -187,6 +188,34 @@ describe('prepareVersionVoiceover', () => {
     expect(prepared.script.map(line => line.sceneId)).toEqual(['cccc3333'])
   })
 
+  it('keeps the lines changed by chat when the version resumes', async () => {
+    const changedText = 'A line changed by chat.'
+    const changedKey = clipKey(changedText, 'es', CLARA)
+
+    getVersionVoiceover.mockResolvedValueOnce([
+      { sceneId: 'aaaa1111', text: changedText, key: changedKey, durationMs: 1500, from: 0.3, to: 1.8 },
+      { sceneId: 'cccc3333', text: END_TEXT, key: END_KEY, durationMs: 2000 },
+    ])
+    findVoiceClipDurations.mockResolvedValue(
+      new Map([
+        [changedKey, 1500],
+        [END_KEY, 2000],
+      ])
+    )
+
+    const prepared = await prepare(job({ resume: true, basedOn: 3 }))
+
+    expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(getVersionVoiceover).toHaveBeenCalledWith(41)
+    expect(findVersionVoiceover).not.toHaveBeenCalled()
+    expect(recordSpeech).not.toHaveBeenCalled()
+    expect(prepared.script.map(line => [line.text, line.key])).toEqual([
+      [changedText, changedKey],
+      [END_TEXT, END_KEY],
+    ])
+    expect(saveVersionVoiceover).toHaveBeenLastCalledWith(41, prepared.script)
+  })
+
   it('writes the script from the storyboard when the version it starts from has none', async () => {
     await prepare(job({ basedOn: 3 }))
 
@@ -293,7 +322,7 @@ describe('prepareVersionVoiceover', () => {
     expect(recordSpeech.mock.calls.map(([text]) => text)).toEqual([HOOK_TEXT, END_TEXT])
   })
 
-  it('gives a scene the time its voice took and says the new length in the version message', async () => {
+  it('gives a scene the time its voice took and proposes asking for a shorter voiceover in the version message', async () => {
     recordSpeech.mockResolvedValueOnce(pcmOf(4.25)).mockResolvedValueOnce(pcmOf(2))
 
     const prepared = await prepare()
@@ -305,7 +334,7 @@ describe('prepareVersionVoiceover', () => {
       [8.6, 12.6],
     ])
     expect(prepared.notes).toEqual([
-      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.6 s instead of 12 s.',
+      'The voice took longer than planned, so "Hook" got more time: the video lasts 12.6 s instead of 12 s. Ask in the conversation for a shorter voiceover to bring it back to 12 s.',
     ])
   })
 
@@ -336,8 +365,11 @@ describe('saveVoicePlacements', () => {
       { sceneId: 'aaaa1111', from: 0.3, to: 1.3 },
     ]
 
-    await saveVoicePlacements(41, { script, voices })
+    getVersionVoiceover.mockResolvedValue(script)
 
+    await saveVoicePlacements(41, { voices })
+
+    expect(getVersionVoiceover).toHaveBeenCalledWith(41)
     expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [
       { ...script[0], from: 0.3, to: 1.3 },
@@ -346,14 +378,18 @@ describe('saveVoicePlacements', () => {
   })
 
   it('keeps a line the video never placed as it was', async () => {
-    await saveVoicePlacements(41, { script, voices: [{ sceneId: 'aaaa1111', from: 0.3, to: 1.3 }] })
+    getVersionVoiceover.mockResolvedValue(script)
+
+    await saveVoicePlacements(41, { voices: [{ sceneId: 'aaaa1111', from: 0.3, to: 1.3 }] })
 
     expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [{ ...script[0], from: 0.3, to: 1.3 }, script[1]])
   })
 
   it('stores nothing for a version without a voiceover', async () => {
-    await saveVoicePlacements(41, { script: null, voices: [] })
+    getVersionVoiceover.mockResolvedValue(null)
+
+    await saveVoicePlacements(41, { voices: [] })
 
     expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
@@ -381,5 +417,127 @@ describe('loadVersionVoiceover', () => {
     expect(await loadVersionVoiceover(41, VIDEO_ID)).toEqual([{ sceneId: 'aaaa1111', pcm }])
     expect(readVoiceClips).toHaveBeenCalledTimes(1)
     expect(readVoiceClips).toHaveBeenCalledWith(VIDEO_ID, [HOOK_KEY, END_KEY])
+  })
+})
+
+describe('changeVoiceoverLine', () => {
+  const NEW_TEXT = 'Most orders come back.'
+  const NEW_KEY = clipKey(NEW_TEXT, 'es', CLARA)
+  const script = [
+    { sceneId: 'aaaa1111', text: HOOK_TEXT, key: HOOK_KEY, durationMs: 1000, from: 0.3, to: 1.3 },
+    { sceneId: 'cccc3333', text: END_TEXT, key: END_KEY, durationMs: 2000, from: 8.4, to: 10.4 },
+  ]
+  const signal = new AbortController().signal
+
+  beforeEach(() => {
+    getActiveVoice.mockResolvedValue(CLARA)
+    getVersionVoiceover.mockResolvedValue(script)
+    findVoiceClipDurations.mockResolvedValue(new Map())
+    recordSpeech.mockResolvedValue(pcmOf(2.5))
+  })
+
+  it('records the new line of one scene alone and keeps the other lines', async () => {
+    const changed = await changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    expect(changed).toEqual({ sceneId: 'aaaa1111', seconds: 2.5, sceneSeconds: 4 })
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith(NEW_TEXT, { voice: CLARA, language: 'es', userId: 7, signal })
+    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
+    expect(saveVoiceClip.mock.calls[0][0]).toMatchObject({ videoId: VIDEO_ID, key: NEW_KEY, text: NEW_TEXT })
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [
+      { sceneId: 'aaaa1111', text: NEW_TEXT, key: NEW_KEY, durationMs: 2500 },
+      script[1],
+    ])
+  })
+
+  it('keeps every line when two scenes change at once', async () => {
+    let stored = script
+
+    async function store(_versionId, next) {
+      stored = next
+    }
+
+    getVersionVoiceover.mockImplementation(async () => stored)
+    saveVersionVoiceover.mockImplementationOnce(store).mockImplementationOnce(store)
+
+    await Promise.all([
+      changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal }),
+      changeVoiceoverLine(job(), { sceneId: 'cccc3333', text: 'Done in a minute.', signal }),
+    ])
+
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(2)
+    expect(stored.map(line => line.text)).toEqual([NEW_TEXT, 'Done in a minute.'])
+  })
+
+  it('tells the composer to report a new line that outgrew its scene', async () => {
+    recordSpeech.mockResolvedValue(pcmOf(4.5))
+
+    const changed = await changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    expect(changed).toEqual({
+      sceneId: 'aaaa1111',
+      seconds: 4.5,
+      sceneSeconds: 4,
+      note: 'The new line lasts longer than its scene: give the scene that time, and say in your final message that the video got longer than asked and that a shorter line would bring it back.',
+    })
+  })
+
+  it('adds a line to a scene that had none, in the order of the scenes', async () => {
+    await changeVoiceoverLine(job(), { sceneId: 'bbbb2222', text: NEW_TEXT, signal })
+
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [
+      script[0],
+      { sceneId: 'bbbb2222', text: NEW_TEXT, key: NEW_KEY, durationMs: 2500 },
+      script[1],
+    ])
+  })
+
+  it('reuses a clip already recorded with the same text and voice', async () => {
+    findVoiceClipDurations.mockResolvedValue(new Map([[NEW_KEY, 1800]]))
+
+    const changed = await changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    expect(changed.seconds).toBe(1.8)
+    expect(findVoiceClipDurations).toHaveBeenCalledWith(VIDEO_ID, [NEW_KEY])
+    expect(recordSpeech).not.toHaveBeenCalled()
+  })
+
+  it('leaves a scene without a voice when the new text is empty', async () => {
+    const changed = await changeVoiceoverLine(job(), { sceneId: 'cccc3333', text: '', signal })
+
+    expect(changed).toEqual({ sceneId: 'cccc3333', seconds: 0, sceneSeconds: 4 })
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [script[0]])
+    expect(recordSpeech).not.toHaveBeenCalled()
+  })
+
+  it('refuses a scene the video does not have', async () => {
+    const changing = changeVoiceoverLine(job(), { sceneId: 'ffff9999', text: NEW_TEXT, signal })
+
+    await expect(changing).rejects.toThrow(new VideoProjectError('This video has no scene ffff9999.'))
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
+  })
+
+  it('refuses to mix voices when the voice in /admin changed since the version started', async () => {
+    getActiveVoice.mockResolvedValue({ provider: 'openai', id: 'marin' })
+
+    const changing = changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    await expect(changing).rejects.toThrow(VideoProjectError)
+    await expect(changing).rejects.toThrow('The voice set up in /admin changed since this version started')
+    expect(recordSpeech).not.toHaveBeenCalled()
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
+  })
+
+  it('names the scene when the provider fails twice', async () => {
+    recordSpeech.mockRejectedValue(new SpeechProviderError('quota', { userMessage: 'The voice ran out of credit.' }))
+
+    const changing = changeVoiceoverLine(job(), { sceneId: 'aaaa1111', text: NEW_TEXT, signal })
+
+    await expect(changing).rejects.toThrow(
+      'The voiceover of the scene "Hook" could not be recorded: The voice ran out of credit.'
+    )
+    expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
 })

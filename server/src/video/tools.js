@@ -34,9 +34,10 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
-import { loadVersionVoiceover } from './version-voiceover.js'
+import { changeVoiceoverLine, loadVersionVoiceover } from './version-voiceover.js'
 import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
 import { findUiPieceProblems } from './ui-pieces.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -434,6 +435,37 @@ function buildReviewTools(ctx) {
   ]
 }
 
+async function setVoiceoverLine(ctx, { sceneId, text }) {
+  const changed = await changeVoiceoverLine(ctx.job, { sceneId, text, signal: ctx.signal })
+
+  invalidateCheck(ctx)
+
+  return json(changed)
+}
+
+function buildVoiceoverTools(ctx) {
+  if (!ctx.job.voiceover?.length) return []
+
+  return [
+    defineTool({
+      name: 'set_voiceover_line',
+      description:
+        'Change what the voice says in one scene, only when the change request asks for it. It records that line alone, with the voice of the other lines, and returns how many seconds it lasts and how long its scene is, with a note to follow when the line outgrew its scene. An empty text leaves the scene without a voice. Then place that voice again with R.voice (or remove its call when the text is empty), retime the scene around it if it got longer, and run check_video.',
+      parameters: z.object({
+        sceneId: z.string().min(1).describe('The id of the scene, as the voiceover section lists it.'),
+        text: z
+          .string()
+          .trim()
+          .max(MAX_NARRATION_LENGTH)
+          .describe(
+            'What the voice says, in the language of the brief: plain sentences, no markup or emojis, never the text on screen word for word.'
+          ),
+      }),
+      execute: input => guarded(() => setVoiceoverLine(ctx, input)),
+    }),
+  ]
+}
+
 async function hashSource({ repo, path }) {
   try {
     return (await hashFiles(repo, [path])).get(path) ?? null
@@ -466,6 +498,7 @@ export function buildVideoTools(ctx) {
     ...buildFileTools(ctx),
     ...buildAssetTools(ctx),
     ...buildReviewTools(ctx),
+    ...buildVoiceoverTools(ctx),
   ]
 }
 
@@ -480,6 +513,7 @@ const STEP_DESCRIPTIONS = {
   check_video: () => 'Checking the page',
   preview_frames: input => `Reviewing frames at ${input.times.map(formatClock).join(', ')}`,
   report_progress: input => input.note,
+  set_voiceover_line: () => 'Recording a new voiceover line',
   get_directory_contents: input => `Exploring ${input.repo}`,
   get_file_contents: input => `Reading ${input.path} in ${input.repo}`,
   search_code: input => `Searching ${input.repo} for "${input.query}"`,

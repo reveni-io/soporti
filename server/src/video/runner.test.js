@@ -223,7 +223,7 @@ describe('video runner', () => {
     expect(composeVideo.mock.calls[0][0].video.storyboard).toBe(STORYBOARD)
     expect(composeVideo.mock.calls[0][0].voiceover).toBeNull()
     expect(saveVoicePlacements).toHaveBeenCalledTimes(1)
-    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { script: null, voices: undefined })
+    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { voices: undefined })
   })
 
   it('reads the script aloud first, then composes on the scenes the voice needed and says what changed', async () => {
@@ -247,7 +247,7 @@ describe('video runner', () => {
     expect(composeVideo).toHaveBeenCalledTimes(1)
     expect(composeVideo.mock.calls[0][0]).toMatchObject({ id: 41, voiceover: SCRIPT, video: { storyboard: FITTED } })
     expect(saveVoicePlacements).toHaveBeenCalledTimes(1)
-    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { script: SCRIPT, voices: PLACED_VOICES })
+    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { voices: PLACED_VOICES })
     expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(loadVersionVoiceover).toHaveBeenCalledWith(41, 'video-1')
     expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ voiceover: VOICE_CLIPS }))

@@ -63,6 +63,7 @@ describe('BentoSection', () => {
 
     expect(card).toHaveTextContent(/that you can watch at once/i)
     expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
+    expect(card).toHaveTextContent(/even a new line for the voice/i)
   })
 
   it('says a voiced video offers its subtitles as an .srt file', () => {
