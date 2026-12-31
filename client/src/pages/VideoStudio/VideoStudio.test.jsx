@@ -252,7 +252,7 @@ describe('VideoStudio in production', () => {
     URL.revokeObjectURL = vi.fn()
   })
 
-  it('shows the wait in the queue and cancels it', async () => {
+  it('shows the wait in the queue and stops it from the header', async () => {
     const user = userEvent.setup()
     const queued = { ...readyVersionFixture, status: 'queued', previewReady: false, hasVideo: false }
     const cancelled = { ...queued, status: 'cancelled' }
@@ -269,9 +269,10 @@ describe('VideoStudio in production', () => {
     expect(
       await screen.findByText('Another video is being generated. Yours starts in about 30 min.')
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
 
     expect(await screen.findByText('This version was cancelled.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
     expect(callsTo('POST', `${VIDEO_URL}/cancel`)).toHaveLength(1)
   })
 
@@ -299,14 +300,46 @@ describe('VideoStudio in production', () => {
 
     const steps = await screen.findByRole('list', { name: 'Generation steps' })
     expect(within(steps).getByText('Composing')).toHaveAttribute('aria-current', 'step')
-    expect(screen.getByText('Checking the reading time of every caption')).toBeInTheDocument()
     expect(screen.getByText('Wrote the scenes of the intro')).toBeInTheDocument()
     expect(await screen.findByAltText('Contact sheet of 0:00–0:06 · 3 frames')).toHaveAttribute('src', 'blob:file-1')
-    expect(
-      screen.getByText('You can close this page: Soporti messages you on Slack when it is ready.')
-    ).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled()
+    expect(screen.getByRole('heading', { name: 'Checking the reading time of every caption' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Video progress' })).toHaveAttribute('aria-valuenow', '35')
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
     expect(callsTo('GET', `${VERSION_URL}/1/preview`)).toHaveLength(0)
+  })
+
+  it('adds a change written while a version is made to the next version', async () => {
+    const user = userEvent.setup()
+    const running = {
+      ...readyVersionFixture,
+      status: 'running',
+      phase: 'composing',
+      previewReady: false,
+      hasVideo: false,
+    }
+    const kept = productionVideo([running], {
+      pendingRequest: 'Slower outro',
+      messages: [{ id: 9, role: 'user', content: 'Slower outro', version: null, createdAt: '2026-10-30T10:14:00Z' }],
+    })
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([running], { pendingRequest: null }) }),
+      [`POST ${VIDEO_URL}/messages`]: respond({ video: kept }, 202),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Slower outro')
+    await user.click(screen.getByRole('button', { name: 'Add to the next version' }))
+
+    expect(await screen.findByText('Added to the next version: it starts as soon as version 1 is ready.')).toBeVisible()
+    expect(screen.getByText('Slower outro')).toBeInTheDocument()
+    expect(callsTo('POST', `${VIDEO_URL}/messages`)).toHaveLength(1)
+    expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({ text: 'Slower outro' })
   })
 
   it('plays the live preview of a ready version while its MP4 exports, and still takes a change', async () => {

@@ -38,18 +38,18 @@ import { sendMp4 } from '../video/mp4-response.js'
 import { VideoProjectError } from '../video/project-error.js'
 import {
   UUID_RE,
-  VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CONFLICT,
+  VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_RESULT_IDLE,
   VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
+  VIDEO_RESULT_TOO_LONG,
   VIDEO_STAGE_DRAFTING,
   VIDEO_STAGE_PRODUCTION,
   VIDEO_STAGE_STORYBOARD,
   VIDEO_STATUS_QUEUED,
 } from '../constants.js'
 
-const MAX_MESSAGE_LENGTH = 4000
 const POSITIVE_INT_RE = /^[1-9]\d{0,8}$/
 const UNSAFE_FILENAME_RE = /[\\/:*?"<>|\p{Cc}]+/gu
 const WHITESPACE_RE = /\s+/g
@@ -59,7 +59,6 @@ const NOT_FOUND_ERROR = 'Video not found.'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
-const BUSY_ERROR = 'The latest version is still being composed. Wait for it to finish or cancel it first.'
 const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that is not in production can be generated.'
 const IDLE_ERROR = 'No version is queued or running.'
 const VOICEOVER_UNAVAILABLE_ERROR =
@@ -67,6 +66,7 @@ const VOICEOVER_UNAVAILABLE_ERROR =
 const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version can be retried.'
 const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
 const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
+const KEPT_TOO_LONG_ERROR = `The changes kept for the next version would pass ${VIDEO_MESSAGE_MAX_LENGTH} characters. Shorten this one.`
 
 const EDIT_CONFLICTS = {
   [VIDEO_STAGE_DRAFTING]: DRAFTING_CONFLICT_ERROR,
@@ -87,8 +87,8 @@ const router = Router()
 function parseText(value, noun) {
   const text = typeof value === 'string' ? value.trim() : ''
   if (!text) return { error: `Write a ${noun}.` }
-  if (text.length > MAX_MESSAGE_LENGTH) {
-    return { error: `The ${noun} is too long (max ${MAX_MESSAGE_LENGTH} characters).` }
+  if (text.length > VIDEO_MESSAGE_MAX_LENGTH) {
+    return { error: `The ${noun} is too long (max ${VIDEO_MESSAGE_MAX_LENGTH} characters).` }
   }
 
   return { value: text }
@@ -151,8 +151,8 @@ async function requestChange(req, res, request) {
 
   const result = await createChangeRequest(id, req.user.id, request)
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
-  if (result.status === VIDEO_RESULT_BUSY) return res.status(409).json({ error: BUSY_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
+  if (result.status === VIDEO_RESULT_TOO_LONG) return res.status(422).json({ error: KEPT_TOO_LONG_ERROR })
 
   wakeVideoRunner()
   await sendDetail(res, 202, id, req.user.id)

@@ -116,6 +116,7 @@ export function toVideoDetail(video, { versions = [], frames = [], queuePosition
     brief: video.brief,
     ...toStoryboardView(video),
     storyboardError: video.storyboardError,
+    pendingRequest: video.pendingRequest,
     parentVideoId: video.parentVideoId,
     messages: video.messages,
     versions: versions.map(version => toVersionView(version, framesByVersion.get(version.id) ?? [])),

@@ -653,9 +653,21 @@ describe('videos routes', () => {
       expect(claimStoryboardDraft).not.toHaveBeenCalled()
     })
 
+    it('keeps a change sent while a version is composed for the next version and answers with the video', async () => {
+      getVideo.mockResolvedValue(videoRow({ stage: 'production', pendingRequest: 'Make the title orange.' }))
+      versions.createChangeRequest.mockResolvedValue({ status: 'pending' })
+
+      const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: 'Make the title orange.' })
+
+      expect(res.status).toBe(202)
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
+      expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, 'Make the title orange.')
+      expect(res.body.video.pendingRequest).toBe('Make the title orange.')
+    })
+
     it.each([
-      ['busy', 409, 'The latest version is still being composed. Wait for it to finish or cancel it first.'],
       ['conflict', 409, 'The storyboard is still being drafted. Wait for it to finish.'],
+      ['too_long', 422, 'The changes kept for the next version would pass 4000 characters. Shorten this one.'],
       ['not_found', 404, 'Video not found.'],
     ])('answers %s with %i', async (status, code, error) => {
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))

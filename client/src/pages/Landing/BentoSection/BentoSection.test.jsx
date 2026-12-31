@@ -50,6 +50,15 @@ describe('BentoSection', () => {
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
   })
 
+  it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+
+    expect(card).toHaveTextContent(/that you can watch at once/i)
+    expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
+  })
+
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {
     render(<BentoSection />)
 

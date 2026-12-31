@@ -53,19 +53,64 @@ describe('VideoConversation', () => {
     ['queued', null],
     ['running', 'preparing'],
     ['running', 'composing'],
-  ])('locks change requests while the latest version is %s %s', (status, phase) => {
+  ])('adds a change to the next version while the latest version is %s %s', async (status, phase) => {
+    const user = userEvent.setup()
+    const onSend = vi.fn().mockResolvedValue(true)
     const video = {
       ...storyboardVideoFixture,
       status,
       stage: 'production',
+      pendingRequest: null,
       versions: [{ version: 2, status, phase, previewReady: false }],
+    }
+
+    render(<VideoConversation video={video} token="tok" busy={false} onSend={onSend} onRetry={vi.fn()} />)
+
+    expect(
+      screen.getByText('Write here if something comes to mind: Soporti starts on it as soon as version 2 is ready.')
+    ).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('What should change in the next version?'), 'Slower outro')
+    await user.click(screen.getByRole('button', { name: 'Add to the next version' }))
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith('Slower outro')
+  })
+
+  it('says a change sent while composing waits for the version being made', () => {
+    const video = {
+      ...storyboardVideoFixture,
+      status: 'running',
+      stage: 'production',
+      pendingRequest: 'Slower outro',
+      versions: [{ version: 2, status: 'running', phase: 'composing', previewReady: false }],
     }
 
     render(<VideoConversation video={video} token="tok" busy={false} onSend={vi.fn()} onRetry={vi.fn()} />)
 
-    expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled()
-    expect(screen.getByPlaceholderText('Request a change…')).toBeInTheDocument()
-    expect(screen.getByText('You can request a change once Soporti has composed this version.')).toBeInTheDocument()
+    expect(screen.getByText('Added to the next version: it starts as soon as version 2 is ready.')).toBeInTheDocument()
+  })
+
+  it('keeps the changes for the next version when the version being made fails', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn().mockResolvedValue(true)
+    const video = {
+      ...storyboardVideoFixture,
+      status: 'failed',
+      stage: 'production',
+      pendingRequest: 'Slower outro',
+      versions: [{ version: 2, status: 'failed', phase: null, previewReady: false }],
+    }
+
+    render(<VideoConversation video={video} token="tok" busy={false} onSend={onSend} onRetry={vi.fn()} />)
+
+    expect(
+      screen.getByText('Your changes are kept for the next version: retry this one or send another change to start it.')
+    ).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Bigger logo')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(onSend).toHaveBeenCalledWith('Bigger logo')
   })
 
   it('takes a change request while the MP4 of the latest version is exporting', async () => {
@@ -84,7 +129,7 @@ describe('VideoConversation', () => {
 
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(onSend).toHaveBeenCalledWith('Slower outro')
-    expect(screen.queryByText(/once Soporti has composed/)).toBeNull()
+    expect(screen.queryByText(/next version/)).toBeNull()
   })
 
   it('takes change requests without a hint once the version is ready', () => {
@@ -98,6 +143,6 @@ describe('VideoConversation', () => {
     render(<VideoConversation video={video} token="tok" busy={false} onSend={vi.fn()} onRetry={vi.fn()} />)
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
-    expect(screen.queryByText(/once Soporti has composed/)).toBeNull()
+    expect(screen.queryByText(/next version/)).toBeNull()
   })
 })

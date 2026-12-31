@@ -59,12 +59,12 @@ describe('ProductionPanel', () => {
   })
 
   it('locks the actions while another one runs', () => {
-    const queued = { ...readyVersionFixture, status: 'queued', hasVideo: false }
+    const ready = { ...readyVersionFixture, hasVideo: false }
 
     render(
       <ProductionPanel
-        video={productionVideo([queued])}
-        version={queued}
+        video={productionVideo([ready])}
+        version={ready}
         onSelectVersion={vi.fn()}
         token="tok"
         onLogout={vi.fn()}
@@ -73,7 +73,7 @@ describe('ProductionPanel', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Make a variant' })).toBeDisabled()
   })
 
   it('plays every ready version live, the exported ones too, and offers a variant', async () => {

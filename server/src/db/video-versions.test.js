@@ -136,11 +136,47 @@ describe('createChangeRequest', () => {
   it.each([
     ['queued', { status: 'queued', previewReady: false }],
     ['composing', { status: 'running', previewReady: false }],
-  ])('refuses while the latest version is %s', async (_label, latest) => {
-    queue = [[{ id: VIDEO_ID, stage: 'production' }], [{ id: 5, version: 3, ...latest }]]
+  ])('keeps a change sent while the latest version is %s for the next version', async (_label, latest) => {
+    queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: null }], [{ id: 5, version: 3, ...latest }]]
 
-    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Orange.')).toEqual({ status: 'busy' })
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Orange.')).toEqual({ status: 'pending' })
     expect(writes('insert', 'video_versions')).toHaveLength(0)
+    expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Orange.' })
+    expect(writes('insert', 'video_messages')[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      role: 'user',
+      content: 'Orange.',
+      version: 4,
+    })
+  })
+
+  it('refuses a change that would make the kept changes longer than one message may be', async () => {
+    queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: 'a'.repeat(3990) }]]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it shorter.')).toEqual({ status: 'too_long' })
+    expect(calls.filter(call => call.op !== 'select')).toEqual([])
+  })
+
+  it('adds a change to the ones already kept for the next version', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Orange.' }],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Shorter.')).toEqual({ status: 'pending' })
+    expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: 'Orange.\n\nShorter.' })
+  })
+
+  it('starts the next version with the kept changes before the new one and clears them', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production', pendingRequest: 'Orange.' }],
+      [{ id: 5, version: 3, status: 'cancelled', previewReady: false }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Shorter.')).toEqual({ status: 'ok', version: 4 })
+    expect(writes('insert', 'video_versions')[0].steps.values.request).toBe('Orange.\n\nShorter.')
+    expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: null })
+    expect(writes('insert', 'video_messages')[0].steps.values).toMatchObject({ content: 'Shorter.', version: 4 })
   })
 
   it('queues a change while the latest version exports its MP4, and leaves that export alone', async () => {
@@ -384,6 +420,52 @@ describe('progress and outcomes', () => {
       { videoId: VIDEO_ID, role: 'assistant', content: 'A tour.', version: 2 },
       { videoId: VIDEO_ID, role: 'assistant', content: 'Version 2 is ready (0:07).', version: 2 },
     ])
+  })
+
+  it('starts the next version with the changes kept while this one was composed', async () => {
+    queue = [
+      [{ id: 41 }],
+      [],
+      [],
+      [{ id: VIDEO_ID, pendingRequest: 'Orange.\n\nShorter.' }],
+      [
+        { id: 41, version: 2, status: 'ready', previewReady: true },
+        { id: 40, version: 1, status: 'ready', previewReady: true },
+      ],
+      [],
+      [],
+      [],
+    ]
+
+    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
+      true
+    )
+    expect(writes('insert', 'video_versions')[0].steps.values).toEqual({
+      videoId: VIDEO_ID,
+      version: 3,
+      kind: 'compose',
+      status: 'queued',
+      request: 'Orange.\n\nShorter.',
+      basedOn: 2,
+    })
+    expect(writes('update', 'videos')[0].steps.set).toEqual({ pendingRequest: null })
+  })
+
+  it('keeps the changes for later when another version is already composing', async () => {
+    queue = [
+      [{ id: 41 }],
+      [],
+      [],
+      [{ id: VIDEO_ID, pendingRequest: 'Orange.' }],
+      [{ id: 42, version: 3, status: 'queued', previewReady: false }],
+      [],
+    ]
+
+    expect(await db.markPreviewReady(JOB, { summary: 'A tour.', durationMs: 1, thumbnail: null, message: 'x' })).toBe(
+      true
+    )
+    expect(writes('insert', 'video_versions')).toHaveLength(0)
+    expect(writes('update', 'videos').map(call => call.steps.set)).not.toContainEqual({ pendingRequest: null })
   })
 
   it('stores nothing more for a version that was cancelled or deleted meanwhile', async () => {

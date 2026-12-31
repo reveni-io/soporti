@@ -5,9 +5,9 @@ import { videoFiles, videoFrames, videoMessages, videoVersions, videos, videoAss
 import {
   VIDEO_ACTIVE_STATUSES,
   VIDEO_KIND_COMPOSE,
+  VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_PROJECT_FILE,
   VIDEO_PHASE_PREPARING,
-  VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CANCELLED,
   VIDEO_RESULT_CANCELLING,
   VIDEO_RESULT_CONFLICT,
@@ -15,6 +15,8 @@ import {
   VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_OK,
+  VIDEO_RESULT_PENDING,
+  VIDEO_RESULT_TOO_LONG,
   VIDEO_ROLE_ASSISTANT,
   VIDEO_ROLE_USER,
   VIDEO_STAGE_PRODUCTION,
@@ -28,6 +30,7 @@ import {
 import { withSceneIds } from '../video/scenes.js'
 
 const RETRYABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
+const REQUEST_SEPARATOR = '\n\n'
 const CLEARED_PROGRESS = { phase: null, progress: null, step: null, etaSeconds: null }
 
 const versionColumns = {
@@ -90,7 +93,7 @@ function insertMessage(tx, { videoId, role, content, version }) {
 
 function lockVideo(tx, videoId, userId) {
   return tx
-    .select({ id: videos.id, stage: videos.stage })
+    .select({ id: videos.id, stage: videos.stage, pendingRequest: videos.pendingRequest })
     .from(videos)
     .where(ownedVideo(videoId, userId))
     .for('update')
@@ -138,23 +141,74 @@ export async function createChangeRequest(videoId, userId, request) {
     const [video] = await lockVideo(tx, videoId, userId)
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
     if (video.stage !== VIDEO_STAGE_PRODUCTION) return { status: VIDEO_RESULT_CONFLICT }
+    if (joinRequests(video.pendingRequest, request).length > VIDEO_MESSAGE_MAX_LENGTH) {
+      return { status: VIDEO_RESULT_TOO_LONG }
+    }
 
     const versions = await listVersionStates(tx, videoId)
-    const [latest] = versions
 
-    if (latest && VIDEO_ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_BUSY }
+    if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request })
 
-    const version = (latest?.version ?? 0) + 1
-    const basedOn = versions.find(item => item.previewReady)?.version ?? null
+    const version = await queueNextVersion(tx, { video, versions, request })
 
-    await tx
-      .insert(videoVersions)
-      .values({ videoId, version, kind: VIDEO_KIND_COMPOSE, status: VIDEO_STATUS_QUEUED, request, basedOn })
     await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, content: request, version })
     await touchVideo(tx, videoId)
 
     return { status: VIDEO_RESULT_OK, version }
   })
+}
+
+function isComposing(version) {
+  return Boolean(version) && VIDEO_ACTIVE_STATUSES.includes(version.status)
+}
+
+function joinRequests(pendingRequest, request) {
+  return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
+}
+
+async function keepForNextVersion(tx, { video, latest, request }) {
+  await tx
+    .update(videos)
+    .set({ pendingRequest: joinRequests(video.pendingRequest, request) })
+    .where(eq(videos.id, video.id))
+  await insertMessage(tx, { videoId: video.id, role: VIDEO_ROLE_USER, content: request, version: latest.version + 1 })
+  await touchVideo(tx, video.id)
+
+  return { status: VIDEO_RESULT_PENDING }
+}
+
+async function queueNextVersion(tx, { video, versions, request = null }) {
+  const [latest] = versions
+  const version = (latest?.version ?? 0) + 1
+  const basedOn = versions.find(item => item.previewReady)?.version ?? null
+
+  await tx.insert(videoVersions).values({
+    videoId: video.id,
+    version,
+    kind: VIDEO_KIND_COMPOSE,
+    status: VIDEO_STATUS_QUEUED,
+    request: joinRequests(video.pendingRequest, request),
+    basedOn,
+  })
+  if (video.pendingRequest) await tx.update(videos).set({ pendingRequest: null }).where(eq(videos.id, video.id))
+
+  return version
+}
+
+async function startPendingRequest(tx, videoId) {
+  const [video] = await tx
+    .select({ id: videos.id, pendingRequest: videos.pendingRequest })
+    .from(videos)
+    .where(eq(videos.id, videoId))
+    .for('update')
+
+  if (!video?.pendingRequest) return
+
+  const versions = await listVersionStates(tx, videoId)
+
+  if (isComposing(versions[0])) return
+
+  await queueNextVersion(tx, { video, versions })
 }
 
 async function copyFiles(tx, { fromVersionId, toVersionId }) {
@@ -324,6 +378,7 @@ export async function markPreviewReady(job, { summary, durationMs, thumbnail, me
       await insertMessage(tx, { videoId: job.videoId, role: VIDEO_ROLE_ASSISTANT, content, version: job.version })
     }
 
+    await startPendingRequest(tx, job.videoId)
     await touchVideo(tx, job.videoId)
 
     return true
