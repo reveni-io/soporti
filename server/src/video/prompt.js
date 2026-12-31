@@ -7,8 +7,9 @@ import {
   renderDocuments,
   renderImages,
 } from './storyboard-prompt.js'
-import { groupPathsByRepo } from './sources.js'
+import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
+import { toOneLine } from './ui-pieces.js'
 import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
@@ -376,6 +377,7 @@ export function buildCompositionPrompt({
   availableImageIds,
   hasFiles,
   sources,
+  uiPieces = [],
   isBranchRead = true,
 }) {
   const sections = [

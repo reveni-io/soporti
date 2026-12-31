@@ -3,7 +3,7 @@ import { listProjectFiles, readProjectFiles } from '../db/video-files.js'
 import { listReadSources } from '../db/video-versions.js'
 import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, readUiPieces } from '../db/video-ui-pieces.js'
 import { groupPathsByRepo, normalizeSourcePath, sourceKey } from './sources.js'
-import { keepSelfContained, parseUiPieces } from './ui-pieces.js'
+import { keepSelfContained, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
 import { BYTES_PER_KB, BYTES_PER_MB, UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
 const MAX_SEEDED_PIECES = 12
@@ -194,6 +194,7 @@ async function describeResumedPieces(job) {
 export async function seedUiPieces(job) {
   if (job.basedOn !== null || job.video.brief.repos.length === 0) return { uiPieces: [], isSeeded: false }
   if (job.resume) return { uiPieces: await describeResumedPieces(job), isSeeded: false }
+  if (readsUnmergedCode(job.video.brief)) return { uiPieces: [], isSeeded: false }
   if ((await listProjectFiles(job.id)).length > 0) return { uiPieces: [], isSeeded: false }
 
   const uiPieces = await copyRepoPieces(job)

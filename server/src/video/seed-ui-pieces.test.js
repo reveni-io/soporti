@@ -427,6 +427,19 @@ describe('seedUiPieces', () => {
     expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
   })
 
+  it('never loads the pieces into a video made from a pull request, whose branch they were not drawn from', async () => {
+    keptAs([piece('ui/button.js')])
+
+    const brief = { repos: [REPO], path: null, source: { kind: 'pull-request', repo: REPO, number: 482 } }
+
+    const seeded = await seedUiPieces(job({ video: { ...job().video, brief } }))
+
+    expect(seeded).toEqual({ uiPieces: [], isSeeded: false })
+    expect(listUiPieces).not.toHaveBeenCalled()
+    expect(hashFiles).not.toHaveBeenCalled()
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
+  })
+
   it('never loads the pieces into an edit, a project that already has files, or a brief without repositories', async () => {
     keptAs([piece('ui/button.js')])
 

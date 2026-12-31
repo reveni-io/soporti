@@ -49,6 +49,15 @@ async function loadSources(job, workspaceFor) {
   return { pending, missing, read }
 }
 
+async function seedUiPiecesQuietly(job) {
+  try {
+    return await seedUiPieces(job)
+  } catch (err) {
+    console.error('[videos] Failed to start a video with the UI pieces of earlier videos:', job.id, err)
+    return { uiPieces: [], isSeeded: false }
+  }
+}
+
 async function loadPromptContext(job, workspace) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
@@ -63,7 +72,7 @@ async function loadPromptContext(job, workspace) {
   return { images, attachments, frames, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, previousSummary, sources, isBranchRead }) {
+function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces, isBranchRead }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -74,6 +83,7 @@ function buildInput(job, { images, hasFiles, previousSummary, sources, isBranchR
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
     sources,
+    uiPieces,
     isBranchRead,
   })
 

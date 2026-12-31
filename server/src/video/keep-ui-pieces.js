@@ -3,8 +3,8 @@ import { getVersionVoiceover, listReadSources, listVideoRequests } from '../db/v
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText } from './private-text.js'
 import { sourceKey } from './sources.js'
-import { listUiFiles, parseUiPieces } from './ui-pieces.js'
-import { CSS_ASSET_URL_RE, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
+import { keepSelfContained, listUiFiles, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
+import { CSS_ASSET_URL_RE } from '../constants.js'
 
 const JS_ASSET_RE = /R\.asset\(\s*(['"`])([^'"`]+)\1\s*\)/g
 const ASSET_MENTION_RE = /R\.asset\(|assets\//
@@ -90,17 +90,17 @@ function videoData(files) {
     .join('\n')
 }
 
-function readsUnmergedCode(brief) {
-  return brief.source?.kind === VIDEO_SOURCE_PULL_REQUEST
+function spokenLines(voiceover) {
+  return (voiceover ?? []).map(line => line.text)
 }
 
-export function collectUiPieces({ video, files, assets, readSources, requests }) {
+export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
 
   if (readsUnmergedCode(brief)) return { total: pieces.length, kept: [] }
 
-  const privateText = buildPrivateText({ video, requests, data: videoData(files) })
+  const privateText = buildPrivateText({ video, requests, spoken: spokenLines(voiceover), data: videoData(files) })
   const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
 
   if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }

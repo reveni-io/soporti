@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findUiPieceProblems, parseUiPieces } from './ui-pieces.js'
+import { findUiPieceProblems, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
 
 const REPOS = ['acme/shop', 'acme/ui']
 const BUTTON = { repo: 'acme/ui', path: 'src/button' }
@@ -162,5 +162,13 @@ describe('findUiPieceProblems', () => {
       '"ui/button.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
       '"ui/tokens.css" is drawn from files that were never opened for this project (acme/shop src/theme/tokens): open them with get_file_contents, or remove them from its sources.',
     ])
+  })
+})
+
+describe('readsUnmergedCode', () => {
+  it('tells a brief made from a pull request apart from any other', () => {
+    expect(readsUnmergedCode({ source: { kind: 'pull-request', repo: 'acme/shop', number: 482 } })).toBe(true)
+    expect(readsUnmergedCode({ source: null })).toBe(false)
+    expect(readsUnmergedCode({})).toBe(false)
   })
 })

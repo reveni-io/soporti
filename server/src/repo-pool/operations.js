@@ -195,7 +195,7 @@ async function hashEntryAt(localPath, path) {
 }
 
 export async function hashFilesAt(localPath, paths) {
-  const hashes = await Promise.all(paths.map(path => hashFileAt(localPath, path)))
+  const entries = await Promise.all(paths.map(path => hashEntryAt(localPath, path)))
 
   return new Map(entries.flat())
 }
