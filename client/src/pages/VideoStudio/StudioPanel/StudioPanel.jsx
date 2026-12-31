@@ -18,6 +18,7 @@ export default function StudioPanel({
   onGenerate,
   onAddRepo,
   onAttachFiles,
+  canAttachFiles,
   comments,
 }) {
   const { stage, storyboard } = video
@@ -47,6 +48,7 @@ export default function StudioPanel({
         onGenerate={onGenerate}
         onAddRepo={onAddRepo}
         onAttachFiles={onAttachFiles}
+        canAttachFiles={canAttachFiles}
       />
     )
   }

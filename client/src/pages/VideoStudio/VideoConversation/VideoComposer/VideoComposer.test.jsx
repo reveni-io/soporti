@@ -56,6 +56,34 @@ describe('VideoComposer', () => {
     expect(screen.queryByRole('list', { name: 'Attachments' })).not.toBeInTheDocument()
   })
 
+  it('tells whether it can take another file as it gets busy and free again', () => {
+    const onAttachableChange = vi.fn()
+    const { rerender } = render(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy={false}
+        onSend={vi.fn()}
+        onAttachableChange={onAttachableChange}
+      />
+    )
+
+    expect(onAttachableChange).toHaveBeenLastCalledWith(true)
+
+    rerender(
+      <VideoComposer
+        placeholder="Ask for changes"
+        disabled={false}
+        busy
+        onSend={vi.fn()}
+        onAttachableChange={onAttachableChange}
+      />
+    )
+
+    expect(onAttachableChange).toHaveBeenCalledTimes(2)
+    expect(onAttachableChange).toHaveBeenLastCalledWith(false)
+  })
+
   it('locks the file picker while a message is being sent', () => {
     render(
       <VideoComposer

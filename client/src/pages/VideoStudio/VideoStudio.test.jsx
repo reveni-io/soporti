@@ -422,10 +422,45 @@ describe('VideoStudio', () => {
 
     const button = await screen.findByRole('button', { name: 'Attach a logo' })
     const conversation = screen.getByRole('region', { name: 'Conversation' })
-    within(conversation).getByLabelText('Attach files').addEventListener('click', onPickerOpened)
+    const fileInput = within(conversation).getByLabelText('Attach files')
+    fileInput.addEventListener('click', onPickerOpened)
     await user.click(button)
 
     expect(onPickerOpened).toHaveBeenCalledTimes(1)
+    expect(onPickerOpened.mock.calls[0][0].target).toBe(fileInput)
+  })
+
+  it('stops offering to attach a logo while the message already holds five files', async () => {
+    const user = userEvent.setup()
+    const video = {
+      ...storyboardVideoFixture,
+      storyboardNotices: { missingImages: ['Acme logo'], missingLibraries: ['@acme/calendar'] },
+    }
+    const names = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf']
+    const uploads = Object.fromEntries(
+      names.map(name => [`POST /api/attachments?name=${name}`, respond({ attachment: { name, text: 'Notes' } })])
+    )
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }), ...uploads })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const button = await screen.findByRole('button', { name: 'Attach a logo' })
+    const conversation = screen.getByRole('region', { name: 'Conversation' })
+
+    expect(button).toBeEnabled()
+
+    await user.upload(
+      within(conversation).getByLabelText('Attach files'),
+      names.map(name => new File(['%PDF'], name, { type: 'application/pdf' }))
+    )
+
+    expect(await within(conversation).findByText('e.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Attach a logo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add the repo' })).toBeEnabled()
   })
 
   it('stays on the studio, keeping the edit, when the storyboard cannot be saved before the brief opens', async () => {

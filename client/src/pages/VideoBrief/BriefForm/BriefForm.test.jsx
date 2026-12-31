@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import BriefForm from './BriefForm.jsx'
+import { VIDEO_BRIEF_FOCUS } from '../../../constants.js'
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BRIEF_URL = `/api/videos/${VIDEO_ID}/brief`
@@ -278,7 +279,9 @@ describe('BriefForm', () => {
     mockApi()
 
     const { unmount } = render(
-      <MemoryRouter initialEntries={[{ pathname: `/videos/${VIDEO_ID}/brief`, state: { focus: 'repos' } }]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: `/videos/${VIDEO_ID}/brief`, state: { focus: VIDEO_BRIEF_FOCUS.REPOS } }]}
+      >
         <BriefForm video={VIDEO} token="tok" onLogout={logout} />
       </MemoryRouter>
     )

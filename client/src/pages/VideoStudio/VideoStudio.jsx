@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useVideo } from '../../hooks/useVideo/useVideo.js'
@@ -33,6 +33,7 @@ export default function VideoStudio({ id }) {
   const busy = actions.busy || editor.isBusy
   const draft = useInstantDraft()
   const attachInputRef = useRef(null)
+  const [canAttach, setCanAttach] = useState(true)
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
@@ -126,6 +127,7 @@ export default function VideoStudio({ id }) {
           onSend={handleSend}
           onRetry={handleRedraft}
           attachInputRef={attachInputRef}
+          onAttachableChange={setCanAttach}
         />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
@@ -142,6 +144,7 @@ export default function VideoStudio({ id }) {
             onGenerate={handleGenerate}
             onAddRepo={handleAddRepo}
             onAttachFiles={handleAttachFiles}
+            canAttachFiles={canAttach}
             comments={draft}
           />
         </section>

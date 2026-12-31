@@ -15,10 +15,7 @@ const NOTICE_TEXTS = {
   missingLibraries: 'Their code is not in the repos of the brief, so Soporti guessed how they look:',
   longNarrations: 'Their voiceover takes longer to say than the scene lasts. Shorten it or give them more time:',
 }
-const NOTICE_ACTIONS = {
-  missingImages: { label: 'Attach a logo', handler: 'onAttachFiles' },
-  missingLibraries: { label: 'Add the repo', handler: 'onAddRepo' },
-}
+const NOTICE_ACTION_LABELS = { missingImages: 'Attach a logo', missingLibraries: 'Add the repo' }
 const ALERT_ICON_SIZE = 16
 
 function describeLength(total, asked) {
@@ -27,11 +24,24 @@ function describeLength(total, asked) {
   return `${total} s of the ${asked} you asked for`
 }
 
-export default function StoryboardPanel({ video, editor, voice, canGenerate, onGenerate, onAddRepo, onAttachFiles }) {
+export default function StoryboardPanel({
+  video,
+  editor,
+  voice,
+  canGenerate,
+  onGenerate,
+  onAddRepo,
+  onAttachFiles,
+  canAttachFiles = true,
+}) {
   const { scenes, isEditable } = editor
   const [selectedId, setSelectedId] = useState(null)
   const selected = scenes.find(scene => scene.id === selectedId) ?? scenes[0]
   const total = totalSeconds(scenes)
+  const noticeActions = {
+    missingImages: { onClick: onAttachFiles, disabled: !canAttachFiles },
+    missingLibraries: { onClick: onAddRepo, disabled: false },
+  }
 
   return (
     <div className="storyboard-panel">
@@ -55,7 +65,7 @@ export default function StoryboardPanel({ video, editor, voice, canGenerate, onG
       </div>
 
       {!isEditable && <p className="note">{READ_ONLY_NOTES[video.stage]}</p>}
-      {isEditable && <StoryboardNotices notices={video.storyboardNotices} handlers={{ onAddRepo, onAttachFiles }} />}
+      {isEditable && <StoryboardNotices notices={video.storyboardNotices} actions={noticeActions} />}
       <SaveStatus status={editor.status} error={editor.error} onRetry={editor.flush} />
 
       <section className="card storyboard-panel__scene" aria-label="Selected scene">
@@ -77,9 +87,9 @@ export default function StoryboardPanel({ video, editor, voice, canGenerate, onG
   )
 }
 
-function StoryboardNotices({ notices, handlers }) {
+function StoryboardNotices({ notices, actions }) {
   const rows = Object.entries(NOTICE_TEXTS)
-    .map(([field, text]) => ({ field, text, names: notices?.[field] ?? [], action: NOTICE_ACTIONS[field] }))
+    .map(([field, text]) => ({ field, text, names: notices?.[field] ?? [], action: actions[field] }))
     .filter(row => row.names.length > 0)
 
   if (rows.length === 0) return null
@@ -96,9 +106,10 @@ function StoryboardNotices({ notices, handlers }) {
             <button
               type="button"
               className="btn btn--secondary btn--sm storyboard-panel__notice-action"
-              onClick={() => handlers[row.action.handler]()}
+              disabled={row.action.disabled}
+              onClick={() => row.action.onClick()}
             >
-              {row.action.label}
+              {NOTICE_ACTION_LABELS[row.field]}
             </button>
           )}
         </p>

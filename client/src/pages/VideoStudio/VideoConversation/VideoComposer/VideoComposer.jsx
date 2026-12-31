@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AttachmentField from '../../../../common/AttachmentField/AttachmentField.jsx'
 import InstantChips from '../InstantChips/InstantChips.jsx'
 import { useAttachments } from '../../../../hooks/useAttachments/useAttachments.js'
+import { VIDEO_MAX_ATTACHMENTS } from '../../../../constants.js'
 import './VideoComposer.css'
 
 const TEXTAREA_ROWS = 3
@@ -18,11 +19,17 @@ export default function VideoComposer({
   onLogout,
   onSend,
   attachInputRef = null,
+  onAttachableChange = null,
 }) {
   const [draft, setDraft] = useState('')
   const uploads = useAttachments(token, onLogout)
   const text = draft.trim()
   const isEmpty = !text && uploads.attachments.length === 0 && instants.length === 0
+  const canAttach = !disabled && !busy && !uploads.isUploading && uploads.attachments.length < VIDEO_MAX_ATTACHMENTS
+
+  useEffect(() => {
+    onAttachableChange?.(canAttach)
+  }, [canAttach, onAttachableChange])
 
   async function handleSubmit(event) {
     event.preventDefault()

@@ -131,6 +131,28 @@ describe('StoryboardPanel', () => {
     expect(within(notices).getAllByRole('button')).toHaveLength(2)
   })
 
+  it('disables attaching a logo when the conversation cannot take another file', () => {
+    const video = {
+      ...storyboardVideoFixture,
+      storyboardNotices: { missingImages: ['Acme logo'], missingLibraries: ['@acme/calendar'] },
+    }
+
+    render(
+      <StoryboardPanel
+        video={video}
+        editor={editor()}
+        canGenerate
+        onGenerate={vi.fn()}
+        onAddRepo={vi.fn()}
+        onAttachFiles={vi.fn()}
+        canAttachFiles={false}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Attach a logo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add the repo' })).toBeEnabled()
+  })
+
   it('names the scenes whose voiceover does not fit before generating', () => {
     const video = { ...storyboardVideoFixture, storyboardNotices: { longNarrations: ['2. Pick a template'] } }
 
