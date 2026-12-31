@@ -449,6 +449,7 @@ function reportFromFrame(frame, state) {
     source: { value: frame.contentWindow },
     data: { value: { source: VIDEO_PREVIEW_SOURCE, type: VIDEO_PREVIEW_MESSAGES.STATE, ...state } },
   })
+
   act(() => window.dispatchEvent(event))
 }
 

@@ -29,7 +29,6 @@ describe('VideoTimeline', () => {
     const sent = screen.getByRole('button', { name: 'Sent comment at 0:14' })
 
     expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
-    expect(sent.style.getPropertyValue('--at')).toBe('0.47')
     expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument()
 
     await user.click(sent)

@@ -156,6 +156,7 @@ describe('LivePreview', () => {
 
     expect(screen.getByRole('button', { name: 'Comment at 0:00' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Comment in this message at 0:03' })).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Comment in this message at 0:09' }))
     await user.click(screen.getByRole('button', { name: 'Sent comment at 0:14' }))
 
