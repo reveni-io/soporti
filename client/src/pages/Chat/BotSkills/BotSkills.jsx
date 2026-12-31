@@ -4,34 +4,11 @@ import { ROUTES } from '../../../router/constants.js'
 import BotPage from '../BotPage/BotPage.jsx'
 import { useBotSkills } from '../hooks/useBotSkills/useBotSkills.js'
 import { formatRunTime } from '../describe-schedule.js'
-import BotSkillEditor from './BotSkillEditor/BotSkillEditor.jsx'
 import './BotSkills.css'
 
-export default function BotSkills({ bot, skillName, token, onLogout, onClose }) {
-  const { skills, loading, error, reload, isBusy, actionError, remove } = useBotSkills(token, bot.id, onLogout)
+export default function BotSkills({ bot, token, onLogout }) {
+  const { skills, loading, error, isBusy, actionError, remove } = useBotSkills(token, bot.id, onLogout)
   const botId = String(bot.id)
-  const listPath = generatePath(ROUTES.BOT_SKILLS, { botId })
-
-  async function handleSaved() {
-    onClose()
-    await reload()
-  }
-
-  if (skillName) {
-    return (
-      <BotPage title={skillName} backTo={listPath} backLabel="Skills">
-        <BotSkillEditor
-          key={skillName}
-          bot={bot}
-          skillName={skillName}
-          token={token}
-          onLogout={onLogout}
-          onSaved={handleSaved}
-          onCancel={onClose}
-        />
-      </BotPage>
-    )
-  }
 
   return (
     <BotPage title="Skills" backTo={generatePath(ROUTES.BOT, { botId })} backLabel={bot.name}>

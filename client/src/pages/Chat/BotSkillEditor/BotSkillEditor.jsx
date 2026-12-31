@@ -1,17 +1,25 @@
-import {
-  BOT_SKILL_WHEN_TO_USE_MAX_LENGTH,
-  MAX_INSTRUCTIONS_LENGTH,
-  SKILL_NAME_MAX_LENGTH,
-} from '../../../../constants.js'
-import { useBotSkillEditor } from '../../hooks/useBotSkillEditor/useBotSkillEditor.js'
+import { generatePath } from 'react-router-dom'
+import { BOT_SKILL_WHEN_TO_USE_MAX_LENGTH, MAX_INSTRUCTIONS_LENGTH, SKILL_NAME_MAX_LENGTH } from '../../../constants.js'
+import { ROUTES } from '../../../router/constants.js'
+import BotPage from '../BotPage/BotPage.jsx'
+import { useBotSkillEditor } from '../hooks/useBotSkillEditor/useBotSkillEditor.js'
 import './BotSkillEditor.css'
 
 const WHEN_TO_USE_ROWS = 3
 const INSTRUCTIONS_ROWS = 16
 
-export default function BotSkillEditor({ bot, skillName, token, onLogout, onSaved, onCancel }) {
-  const editor = useBotSkillEditor(token, { botId: bot.id, skillName, onLogout, onSaved })
+export default function BotSkillEditor({ bot, skillName, token, onLogout, onClose }) {
+  const editor = useBotSkillEditor(token, { botId: bot.id, skillName, onLogout, onSaved: onClose })
+  const listPath = generatePath(ROUTES.BOT_SKILLS, { botId: String(bot.id) })
 
+  return (
+    <BotPage title={skillName} backTo={listPath} backLabel="Skills">
+      <SkillFields editor={editor} botName={bot.name} onCancel={onClose} />
+    </BotPage>
+  )
+}
+
+function SkillFields({ editor, botName, onCancel }) {
   if (editor.loading) return <p className="bot-skill-editor__hint">Loading…</p>
   if (editor.loadError) {
     return (
@@ -81,7 +89,7 @@ export default function BotSkillEditor({ bot, skillName, token, onLogout, onSave
         />
       </label>
       <span className="bot-skill-editor__hint">
-        A change applies the next time {bot.name} uses this skill, in its chat and in its routines.
+        A change applies the next time {botName} uses this skill, in its chat and in its routines.
       </span>
 
       {editor.saveError && (

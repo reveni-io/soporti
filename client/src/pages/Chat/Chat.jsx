@@ -31,6 +31,7 @@ import BotNotFound from './BotNotFound/BotNotFound.jsx'
 import BotFormModal from './BotFormModal/BotFormModal.jsx'
 import BotMemory from './BotMemory/BotMemory.jsx'
 import BotSkills from './BotSkills/BotSkills.jsx'
+import BotSkillEditor from './BotSkillEditor/BotSkillEditor.jsx'
 import RoutinesView from './RoutinesView/RoutinesView.jsx'
 import SourcesSheet from './SourcesSheet/SourcesSheet.jsx'
 import VoiceMode from './VoiceMode/VoiceMode.jsx'
@@ -343,9 +344,15 @@ export default function Chat({ initialQuestion = '' }) {
           <BotMemory bot={bot} token={token} onLogout={logout} />
         </ScreenTransition>
       )}
-      {view.isSkillsView && bot && (
+      {view.isSkillsView && bot && !view.skillName && (
         <ScreenTransition>
-          <BotSkills
+          <BotSkills bot={bot} token={token} onLogout={logout} />
+        </ScreenTransition>
+      )}
+      {view.skillName && bot && (
+        <ScreenTransition>
+          <BotSkillEditor
+            key={view.skillName}
             bot={bot}
             skillName={view.skillName}
             token={token}

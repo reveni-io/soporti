@@ -1390,6 +1390,43 @@ describe('Chat', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Skills' })).toBeInTheDocument()
     })
 
+    it('shows the skills as they are now after saving one and going back to them', async () => {
+      const skill = { id: 2, name: 'disputes-summary', whenToUse: 'Weekly.', instructions: 'Answer with a table.' }
+      let skills = [skill]
+      global.fetch = vi.fn().mockImplementation((url, options) => {
+        const path = String(url)
+        if (path === '/api/bots') return Promise.resolve(respond({ bots: [TRIAGER] }))
+        if (path === '/api/bots/3/skills') return Promise.resolve(respond({ skills }))
+        if (options.method === 'PUT') {
+          skills = [{ ...skill, ...JSON.parse(options.body) }]
+          return Promise.resolve(respond({ skill: skills[0] }))
+        }
+        if (path === '/api/bots/3/skills/disputes-summary') return Promise.resolve(respond({ skill }))
+        return Promise.resolve(respond({ ok: true }))
+      })
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/skills']}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+      await user.click(await screen.findByRole('link', { name: 'disputes-summary' }))
+      const name = await screen.findByRole('textbox', { name: 'Name' })
+      await user.clear(name)
+      await user.type(name, 'disputes-report')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(await screen.findByRole('link', { name: 'disputes-report' })).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(screen.queryByRole('link', { name: 'disputes-summary' })).not.toBeInTheDocument()
+      const listCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/bots/3/skills')
+      expect(listCalls).toHaveLength(2)
+    })
+
     it('says the bot is not found on the skills page of a bot that does not exist', async () => {
       serveBots([TRIAGER])
       useAuth.mockReturnValue(SIGNED_IN)

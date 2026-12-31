@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import BotSkillEditor from './BotSkillEditor.jsx'
 
 const BOT = { id: 3, name: 'Ticket triager', description: 'Reviews tickets.', avatarSeed: 'seed-3' }
@@ -35,15 +36,37 @@ describe('BotSkillEditor', () => {
   it('shows a loading line while the skill loads', () => {
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {}))
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
+  })
+
+  it('shows the skill under its name, with a link back to the skills of the bot', async () => {
+    serveSkill(respond({ skill: SKILL }))
+
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: 'disputes-summary' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Skills' })).toHaveAttribute('href', '/bots/3/skills')
+    expect(await screen.findByRole('textbox', { name: 'Instructions' })).toHaveValue(SKILL.instructions)
   })
 
   it('opens the skill with its whole instructions, ready to edit', async () => {
     serveSkill(respond({ skill: SKILL }))
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('textbox', { name: 'Instructions' })).toHaveValue(SKILL.instructions)
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('disputes-summary')
@@ -55,10 +78,14 @@ describe('BotSkillEditor', () => {
 
   it('saves the edited name, when to use it and instructions', async () => {
     serveSkill(respond({ skill: { ...SKILL, name: 'disputes-report' } }))
-    const onSaved = vi.fn()
+    const onClose = vi.fn()
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={onSaved} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={onClose} />
+      </MemoryRouter>
+    )
     const name = await screen.findByRole('textbox', { name: 'Name' })
     await user.clear(name)
     await user.type(name, 'Disputes-Report')
@@ -67,7 +94,7 @@ describe('BotSkillEditor', () => {
     await user.type(screen.getByRole('textbox', { name: 'Instructions' }), '\n3. Add the total.')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(saveCalls()).toHaveLength(1)
     expect(saveCalls()[0][0]).toBe('/api/bots/3/skills/disputes-summary')
     expect(JSON.parse(saveCalls()[0][1].body)).toEqual({
@@ -81,7 +108,11 @@ describe('BotSkillEditor', () => {
     serveSkill(respond({ skill: SKILL }))
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), ' report')
 
     expect(screen.getByText(/Use lowercase letters, numbers and hyphens only/)).toBeInTheDocument()
@@ -92,7 +123,11 @@ describe('BotSkillEditor', () => {
     serveSkill(respond({ skill: SKILL }))
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
     await user.clear(await screen.findByRole('textbox', { name: 'Instructions' }))
 
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
@@ -100,22 +135,30 @@ describe('BotSkillEditor', () => {
 
   it('shows the reason the server refused the skill and keeps it open', async () => {
     serveSkill(respond({ error: 'When to use is too long (max 300 characters).' }, 400))
-    const onSaved = vi.fn()
+    const onClose = vi.fn()
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={onSaved} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={onClose} />
+      </MemoryRouter>
+    )
     await user.type(await screen.findByRole('textbox', { name: 'When to use it' }), ' Also monthly.')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('When to use is too long (max 300 characters).')
-    expect(onSaved).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('says another skill of the bot already has the new name', async () => {
     serveSkill(respond({ error: 'This bot already has a skill named "urgent-tickets".' }, 409))
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
     const name = await screen.findByRole('textbox', { name: 'Name' })
     await user.clear(name)
     await user.type(name, 'urgent-tickets')
@@ -129,7 +172,11 @@ describe('BotSkillEditor', () => {
     serveSkill(respond({ error: 'Skill not found.' }, 404))
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
     await user.type(await screen.findByRole('textbox', { name: 'Instructions' }), '\n3. Add the total.')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
@@ -144,7 +191,11 @@ describe('BotSkillEditor', () => {
   it('shows why the skill could not be opened', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Skill not found.' }, 404))
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={vi.fn()} />
+      </MemoryRouter>
+    )
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Skill not found.')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -152,14 +203,18 @@ describe('BotSkillEditor', () => {
 
   it('goes back without saving on cancel', async () => {
     serveSkill(respond({ skill: SKILL }))
-    const onCancel = vi.fn()
+    const onClose = vi.fn()
     const user = userEvent.setup()
 
-    render(<BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onSaved={vi.fn()} onCancel={onCancel} />)
+    render(
+      <MemoryRouter>
+        <BotSkillEditor bot={BOT} skillName="disputes-summary" token="tok" onClose={onClose} />
+      </MemoryRouter>
+    )
     await user.type(await screen.findByRole('textbox', { name: 'Instructions' }), ' changed')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
     expect(saveCalls()).toHaveLength(0)
   })
 })
