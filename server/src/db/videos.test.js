@@ -215,11 +215,13 @@ describe('listMessageAttachments', () => {
 
 describe('claimStoryboardDraft', () => {
   it('moves a storyboard-stage video to drafting and stores the message with its files', async () => {
-    queue = [[{ id: VIDEO_ID }], []]
     const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+
+    queue = [[{ id: VIDEO_ID }], []]
 
     expect(await claimStoryboardDraft(VIDEO_ID, 7, { message: { content: 'Shorter intro', attachments } })).toBe(true)
 
+    expect(calls).toHaveLength(2)
     expect(calls[0].steps.where).toEqual(ownedInStage('storyboard'))
     expect(calls[0].steps.set).toMatchObject({ stage: 'drafting', storyboardError: null })
     expect(calls[1].target).toBe('video_messages')
