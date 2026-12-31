@@ -1,6 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
 import { useRepos } from '../../hooks/useRepos/useRepos.js'
+import { useAuthedResource } from '../../hooks/useAuthedResource/useAuthedResource.js'
+import { getVoiceConfig } from '../../services/services.js'
 import { useBriefForm } from './hooks/useBriefForm/useBriefForm.js'
 import { useBriefAttachments } from './hooks/useBriefAttachments/useBriefAttachments.js'
 import { ROUTES } from '../../router/constants.js'
@@ -24,6 +26,7 @@ export default function VideoBrief() {
     onCreated: handleCreated,
   })
   const uploads = useBriefAttachments(token, logout)
+  const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
   function handleCreated(video) {
     navigate(ROUTES.VIDEO.replace(':id', video.id))
@@ -75,7 +78,7 @@ export default function VideoBrief() {
         </div>
 
         <div className="video-brief__options">
-          <BriefOptions fields={fields} onChange={setField} />
+          <BriefOptions fields={fields} canSpeak={voice?.speechReady === true} onChange={setField} />
         </div>
       </form>
     </div>

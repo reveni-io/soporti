@@ -168,6 +168,7 @@ describe('VideoBrief', () => {
         durationSeconds: 72,
         pace: 'fast',
         attachments: [],
+        voiceover: false,
       },
     })
   })
@@ -205,7 +206,51 @@ describe('VideoBrief', () => {
       durationSeconds: 30,
       pace: 'relaxed',
       attachments: [],
+      voiceover: false,
     })
+  })
+
+  it('offers the voiceover when a voice can read it and sends it switched on', async () => {
+    mockApi({ 'GET /api/voice': respond({ voice: { available: false, speechReady: true, avatarVersion: null } }) })
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(ideaBox(), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
+    await user.click(await screen.findByRole('switch', { name: 'Voiceover' }))
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    await waitFor(() => expect(createCall()).toHaveLength(1))
+    expect(JSON.parse(createCall()[0][1].body).brief.voiceover).toBe(true)
+
+    const voiceCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/voice')
+
+    expect(voiceCalls).toHaveLength(1)
+    expect(voiceCalls[0][1].headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('leaves the voiceover out when no voice can read it', async () => {
+    mockApi({ 'GET /api/voice': respond({ voice: { available: true, speechReady: false, avatarVersion: null } }) })
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('checkbox', { name: /acme\/shop/ })
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url === '/api/voice')).toBe(true))
+
+    expect(screen.queryByRole('switch', { name: 'Voiceover' })).not.toBeInTheDocument()
   })
 
   it('uploads attachments and sends documents as text and images by id', async () => {

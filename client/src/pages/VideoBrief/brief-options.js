@@ -35,4 +35,5 @@ export const DEFAULT_BRIEF = {
   format: '16:9',
   durationSeconds: 30,
   pace: 'relaxed',
+  voiceover: false,
 }

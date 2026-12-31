@@ -3,7 +3,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BriefOptions from './BriefOptions.jsx'
 
-const FIELDS = { audience: 'customers', language: 'en', format: '16:9', durationSeconds: 45, pace: 'normal' }
+const FIELDS = {
+  audience: 'customers',
+  language: 'en',
+  format: '16:9',
+  durationSeconds: 45,
+  pace: 'normal',
+  voiceover: false,
+}
 
 describe('BriefOptions', () => {
   it('shows the values of the brief it is given', () => {
@@ -60,5 +67,40 @@ describe('BriefOptions', () => {
       ['language', 'es'],
       ['pace', 'fast'],
     ])
+  })
+
+  it('offers a voiceover, off by default, when a voice can read it', async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+
+    render(<BriefOptions fields={FIELDS} canSpeak onChange={onChange} />)
+
+    const toggle = screen.getByRole('switch', { name: 'Voiceover' })
+
+    expect(toggle).not.toBeChecked()
+    expect(toggle).toHaveAccessibleDescription('Soporti writes the script and reads it aloud. Subtitles included.')
+
+    await user.click(toggle)
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('voiceover', true)
+  })
+
+  it('shows a voiceover that is on and turns it off', async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+
+    render(<BriefOptions fields={{ ...FIELDS, voiceover: true }} canSpeak onChange={onChange} />)
+
+    await user.click(screen.getByRole('switch', { name: 'Voiceover' }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('voiceover', false)
+  })
+
+  it('hides the voiceover when no voice can read it', () => {
+    render(<BriefOptions fields={FIELDS} canSpeak={false} onChange={vi.fn()} />)
+
+    expect(screen.queryByRole('switch', { name: 'Voiceover' })).not.toBeInTheDocument()
   })
 })
