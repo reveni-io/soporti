@@ -91,6 +91,7 @@ describe('VideoComposer', () => {
     )
 
     expect(screen.getByRole('list', { name: 'Instants in this message' })).toHaveTextContent('0:22Send')
+
     await user.click(screen.getByRole('button', { name: 'Remove the instant at 0:22 of version 1' }))
     await user.click(screen.getByRole('button', { name: 'Send' }))
 

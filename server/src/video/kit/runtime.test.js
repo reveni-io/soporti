@@ -810,16 +810,20 @@ describe('runtime.js in preview mode', () => {
 
     dom.fire('message', { source: {}, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 3 } })
     dom.fire('message', { source: host, data: { type: PREVIEW_MESSAGES.SEEK, time: 3 } })
+
     expect(seen.at(-1)).toBe(0)
 
     dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 4.5 } })
+
     expect(seen.at(-1)).toBe(4.5)
     expect(root.find('kit-player__time').textContent).toBe('0:04 / 0:07')
 
     root.dispatch('click')
+
     expect(root.className).toBe('kit-player kit-player--playing')
 
     dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.PAUSE } })
+
     expect(root.className).toBe('kit-player')
     expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
       [0, false],

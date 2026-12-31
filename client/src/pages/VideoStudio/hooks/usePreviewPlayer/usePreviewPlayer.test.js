@@ -72,6 +72,7 @@ describe('usePreviewPlayer', () => {
     act(() => {
       paused = result.current.pause()
     })
+
     postFrom(frameWindow, {
       source: VIDEO_PREVIEW_SOURCE,
       type: VIDEO_PREVIEW_MESSAGES.STATE,
