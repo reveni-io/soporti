@@ -52,6 +52,7 @@ const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'ma
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
 const SCENE_ID_RE = /^[0-9a-f]{8}$/
+const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 const PULL_REQUEST_TITLE = 'Add recurring orders'
@@ -83,8 +84,8 @@ function video(overrides = {}) {
 function pullRequestVideo(title = PULL_REQUEST_TITLE) {
   const brief = {
     ...video().brief,
-    idea: `https://github.com/acme/shop/pull/${PULL_REQUEST_NUMBER}`,
-    source: { kind: 'pull-request', repo: 'acme/shop', number: PULL_REQUEST_NUMBER },
+    idea: `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`,
+    source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER },
   }
 
   return video({ title, brief })
@@ -674,7 +675,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
-      expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', PULL_REQUEST_NUMBER)
+      expect(pool.acquireWorktree).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
       expect(buildRepoTools).toHaveBeenCalledTimes(1)
 
       const [, { workspaceFor }] = buildRepoTools.mock.calls[0]
@@ -736,7 +737,7 @@ describe('startStoryboardDraft', () => {
       expect(prompt).toContain('could not be read: plan from the idea and the code')
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
-        `Here is a first storyboard.\n\nSoporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read acme/shop as it is on its default branch.`
+        `Here is a first storyboard.\n\nSoporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${REPO} as it is on its default branch.`
       )
       expect(saveStoryboard.mock.calls[0][2].title).toBe(EARLIER_TITLE)
     })

@@ -34,13 +34,18 @@ const { listRepos, getPullRequest } = await import('../github/client.js')
 const { getGithubToken } = await import('../github/settings.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { suggestBrief } = await import('./brief-suggestion.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app and customer account', language: 'TypeScript' },
   { fullName: 'acme/ui', description: 'Buttons, tables and forms', language: 'TypeScript' },
   { fullName: 'acme/api', description: 'Orders and payments', language: 'Python' },
 ]
-const LINK = 'https://github.com/Acme/Shop/pull/482 as a vertical clip'
+const PULL_REQUEST_REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const PULL_REQUEST_TITLE = 'Add recurring orders'
+const BRANCH = 'feat/recurring-orders'
+const LINK = `https://github.com/Acme/Shop/pull/${PULL_REQUEST_NUMBER} as a vertical clip`
 const SUGGESTION_TIMEOUT_MS = 20_000
 const NOTHING_SAID = {
   repos: [],
@@ -237,7 +242,7 @@ describe('suggestBrief', () => {
 
   describe('from a pull request link', () => {
     beforeEach(() => {
-      getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+      getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
     })
 
     it('returns the pull request and puts its repo first, without asking which repo', async () => {
@@ -246,15 +251,17 @@ describe('suggestBrief', () => {
       const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
 
       expect(getPullRequest).toHaveBeenCalledTimes(1)
-      expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal: expect.any(AbortSignal) })
+      expect(getPullRequest).toHaveBeenCalledWith(PULL_REQUEST_REPO, PULL_REQUEST_NUMBER, {
+        signal: expect.any(AbortSignal),
+      })
       expect(answered).toEqual({
-        suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
+        suggestion: { fields: { repos: [PULL_REQUEST_REPO], format: '9:16' }, candidates: [] },
         source: {
-          kind: 'pull-request',
-          repo: 'acme/shop',
-          number: 482,
-          title: 'Add recurring orders',
-          branch: 'feat/recurring-orders',
+          kind: VIDEO_SOURCE_PULL_REQUEST,
+          repo: PULL_REQUEST_REPO,
+          number: PULL_REQUEST_NUMBER,
+          title: PULL_REQUEST_TITLE,
+          branch: BRANCH,
         },
         sourceError: null,
       })
@@ -372,7 +379,7 @@ describe('suggestBrief', () => {
       const answered = await suggestBrief(LINK, { userId: 7, signal: controller.signal })
 
       expect(answered.suggestion).toBeNull()
-      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
+      expect(answered.source).toMatchObject({ repo: PULL_REQUEST_REPO, number: PULL_REQUEST_NUMBER, branch: BRANCH })
     })
 
     it('stops the model after its time limit, keeps the pull request, deduces nothing and logs nothing', async () => {
@@ -392,7 +399,7 @@ describe('suggestBrief', () => {
       expect(runStreamed).toHaveBeenCalledTimes(1)
       expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(true)
       expect(answered.suggestion).toBeNull()
-      expect(answered.source).toMatchObject({ repo: 'acme/shop', number: 482, branch: 'feat/recurring-orders' })
+      expect(answered.source).toMatchObject({ repo: PULL_REQUEST_REPO, number: PULL_REQUEST_NUMBER, branch: BRANCH })
       expect(consoleError).not.toHaveBeenCalled()
 
       timeout.mockRestore()

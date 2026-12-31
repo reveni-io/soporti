@@ -23,7 +23,7 @@ const READ_LIMIT = { maxBytes: 10 }
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
   repos: [REPO, OTHER_REPO],
-  source: { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER },
+  source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER },
 }
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 
