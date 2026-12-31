@@ -51,6 +51,9 @@ const BRANCH = 'feat/recurring-orders'
 const LINK = `https://github.com/Acme/Shop/pull/${PULL_REQUEST_NUMBER} as a vertical clip`
 const SUGGESTION_TIMEOUT_MS = 20_000
 const LOOKUP_FAILED = 'Soporti could not open that link right now. Try again in a moment.'
+const LINK_LOG = '[videos] Failed to open the link of an idea:'
+const DEDUCTION_LOG = '[videos] Failed to deduce a video brief:'
+const LIST_FAILURE = 'Bad credentials'
 const STORY_TITLE = 'Repeat an order from the account page'
 const STORY_API = {
   id: STORY_ID,
@@ -486,7 +489,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({ suggestion: null, source: null, sourceError: LOOKUP_FAILED })
       expect(runStreamed).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
+      expect(consoleError).toHaveBeenCalledWith(LINK_LOG, expect.any(String))
     })
 
     it('keeps one time limit for the story read and the model, and answers the story alone once it is used up', async () => {
@@ -512,7 +515,7 @@ describe('suggestBrief', () => {
     it('asks to try again, reading no story, when the repos cannot be listed for the link', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      listRepos.mockRejectedValue(new Error('Bad credentials'))
+      listRepos.mockRejectedValue(new Error(LIST_FAILURE))
 
       const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
 
@@ -526,7 +529,7 @@ describe('suggestBrief', () => {
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith(
         '[videos] Failed to list the repos to open the link of an idea:',
-        'Bad credentials'
+        LIST_FAILURE
       )
     })
 
