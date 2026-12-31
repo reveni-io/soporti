@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { buildPrivateText, holdsPrivateText } from './private-text.js'
 
+const SLOW_INPUT_BUDGET_MS = 1000
+
 function video({ idea = 'A short tour', attachments = [], storyboard = { scenes: [] }, title = 'Tour' } = {}) {
   return { title, brief: { idea, attachments }, storyboard }
 }
@@ -134,6 +136,17 @@ describe('buildPrivateText', () => {
     expect(division.isDataReadable).toBe(true)
   })
 
+  it('reads a regular expression after a keyword such as return, and a division after a name ending like one', () => {
+    const data =
+      "function isQuoted(s) {\n  return /'/.test(s)\n}\nR.DATA = { name: 'Lucía Gómez', ratio: total / 2, of: 'Northwind' }"
+
+    const text = privateTextOf({ data })
+
+    expect(text.phrases.has('lucía gómez')).toBe(true)
+    expect(text.phrases.has('northwind')).toBe(true)
+    expect(text.isDataReadable).toBe(true)
+  })
+
   it('calls the data unreadable when a string of its code never closes, and readable when only a comment holds a stray quote', () => {
     const strayInCode = privateTextOf({ data: "R.DATA = { name: `Lucía Gómez, team: 'Support' }" })
     const strayInComment = privateTextOf({ data: "// the user's ` list\nR.DATA = { name: 'Fabrikam' }" })
@@ -203,7 +216,7 @@ describe('reading text made to be slow', () => {
     const text = buildPrivateText({ video: video(), requests: [], data: unclosed })
     const holds = holdsPrivateText(glued, text)
 
-    expect(performance.now() - start).toBeLessThan(1000)
+    expect(performance.now() - start).toBeLessThan(SLOW_INPUT_BUDGET_MS)
     expect(holds).toBe(false)
   })
 
@@ -213,7 +226,7 @@ describe('reading text made to be slow', () => {
 
     const text = buildPrivateText({ video: video(), requests: [], data })
 
-    expect(performance.now() - start).toBeLessThan(1000)
+    expect(performance.now() - start).toBeLessThan(SLOW_INPUT_BUDGET_MS)
     expect(text.phrases.size).toBeGreaterThan(0)
   })
 })

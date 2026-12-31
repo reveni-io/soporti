@@ -266,6 +266,20 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files: withoutTokens }))).toEqual([])
   })
 
+  it('keeps a piece that reads the data when the manifest also names data.js, which is no piece', () => {
+    const files = withPiece('ui/badge.js', 'R.UI.badge = n => R.setText(n, R.DATA.status)', {
+      draws: 'A status badge',
+      sources: [BUTTON],
+    })
+    const declared = JSON.parse(files['ui/pieces.json'])
+    const withData = {
+      ...files,
+      'ui/pieces.json': manifest({ ...declared, 'data.js': { draws: 'Data', sources: [BUTTON] } }),
+    }
+
+    expect(keptFiles(collect({ files: withData }))).toEqual(['ui/button.js', 'ui/tokens.css', 'ui/badge.js'])
+  })
+
   it('keeps nothing when a string of the data never closes, since its strings cannot be told apart from its code', () => {
     const files = project({ 'data.js': "R.DATA = { agent: `Lucía Gómez, team: 'Support' }" })
 

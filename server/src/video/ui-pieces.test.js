@@ -49,6 +49,12 @@ describe('parseUiPieces', () => {
     })
   })
 
+  it('counts as declared only the files under ui/ that the manifest names', () => {
+    const files = projectWith({ 'ui/button.js': BUTTON_ENTRY, 'data.js': BUTTON_ENTRY, 'ui/pieces.json': BUTTON_ENTRY })
+
+    expect(parseUiPieces(files, REPOS).declared).toEqual(['ui/button.js'])
+  })
+
   it('reports a manifest that is not JSON or not an object', () => {
     expect(parseUiPieces(projectWith('{ nope'), REPOS).problems[0]).toMatch(/^ui\/pieces\.json is not valid JSON: /)
     expect(parseUiPieces(projectWith([BUTTON_ENTRY]), REPOS)).toEqual({

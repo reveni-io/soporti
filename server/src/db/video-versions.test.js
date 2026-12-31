@@ -42,6 +42,7 @@ function makeChain(op, target) {
 const handle = {
   execute: query => {
     calls.push({ op: 'execute', query })
+
     return Promise.resolve(queue.shift() ?? { rows: [] })
   },
   select: fields => {

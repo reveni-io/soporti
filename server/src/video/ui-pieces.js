@@ -69,8 +69,12 @@ function parsePiece(file, entry, { files, repos }) {
   return { value: { file, draws, sources: sources.value } }
 }
 
+function isUiFile(path) {
+  return path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST
+}
+
 export function listUiFiles(files) {
-  return Object.keys(files).filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST)
+  return Object.keys(files).filter(isUiFile)
 }
 
 function findUndeclaredFiles(files, manifest) {
@@ -91,7 +95,7 @@ export function parseUiPieces(files, repos) {
 
   return {
     pieces: parsed.filter(item => item.value).map(item => item.value),
-    declared: Object.keys(manifest.value),
+    declared: Object.keys(manifest.value).filter(isUiFile),
     problems: [
       ...parsed.filter(item => item.error).map(item => item.error),
       ...findUndeclaredFiles(files, manifest.value),

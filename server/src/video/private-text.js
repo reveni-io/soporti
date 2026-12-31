@@ -14,11 +14,14 @@ const CLASS_END = ']'
 const NOT_REGEX_SECOND = new Set([SLASH, '*'])
 const REGEX_PRECEDERS = new Set([...'(,=:[!&|?{};+-*%<>~^'])
 const INLINE_SPACES = new Set([' ', '\t'])
+const KEYWORD_BEFORE_REGEX_RE = /(?:^|[^\w$.])(?:return|typeof|case|in|of|void|throw|yield|await|delete|instanceof)$/
+const LONGEST_KEYWORD_BEFORE_REGEX = 'instanceof'.length
 const LINE_BREAK = '\n'
 const LINE_COMMENT = '//'
 const BLOCK_COMMENT_START = '/*'
 const BLOCK_COMMENT_END = '*/'
 const COLOR_PREFIX = '#'
+const SINGLE_WORD = 1
 const PHRASE_WORDS = 3
 const MIN_PHRASE_WORDS = 2
 const MIN_WORD_LETTERS = 3
@@ -129,7 +132,9 @@ function followsRegexPreceder(code, index) {
 
   while (before >= 0 && INLINE_SPACES.has(code[before])) before -= 1
 
-  return before < 0 || code[before] === LINE_BREAK || REGEX_PRECEDERS.has(code[before])
+  if (before < 0 || code[before] === LINE_BREAK || REGEX_PRECEDERS.has(code[before])) return true
+
+  return KEYWORD_BEFORE_REGEX_RE.test(code.slice(Math.max(0, before - LONGEST_KEYWORD_BEFORE_REGEX), before + 1))
 }
 
 function opensRegex(code, index, blockedUntil) {
@@ -243,7 +248,7 @@ function unglue(word) {
 
 export function holdsPrivateText(text, { phrases, names }) {
   const words = toWords(text)
-  const holdsGroup = [1, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => {
+  const holdsGroup = [SINGLE_WORD, MIN_PHRASE_WORDS, PHRASE_WORDS].some(size => {
     return groupsOf(words, size).some(group => phrases.has(group))
   })
 
