@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { bundleProject, escapeInlineScript, escapeInlineStyle, inlineAssetUrls, readBundleProject } from './bundle.js'
 import { VideoProjectError } from './project-error.js'
-import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
+import { MAX_CSS_ASSET_NAME_LENGTH, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const KIT = {
   scripts: [
@@ -256,6 +256,31 @@ describe('inlineAssetUrls', () => {
     expect(run).toThrow(
       'style.css uses assets/missing.png, but the video has no asset with that name. Available assets: logo.svg.'
     )
+  })
+
+  it('names an asset whose name holds a parenthesis', () => {
+    const run = () => inlineAssetUrls('a { src: url(assets/a(b.woff2) }', { path: 'a.css', assetUrls: {} })
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow('a.css uses assets/a(b.woff2, but the video has no asset with that name.')
+  })
+
+  it('refuses an asset name longer than any asset can have, however long it runs', () => {
+    const name = 'a'.repeat(MAX_CSS_ASSET_NAME_LENGTH + 1)
+    const run = () => inlineAssetUrls(`a { src: url(assets/${name}) }`, { path: 'a.css', assetUrls: {} })
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow(`a.css uses assets/${name}…, but the video has no asset with that name.`)
+  })
+
+  it('reads long chains of references in well under a second', () => {
+    const unclosed = 'url(assets/x '.repeat(100_000)
+    const glued = 'url(assets/'.repeat(100_000)
+    const start = performance.now()
+
+    expect(inlineAssetUrls(unclosed, { path: 'a.css', assetUrls: {} })).toBe(unclosed)
+    expect(() => inlineAssetUrls(glued, { path: 'a.css', assetUrls: {} })).toThrow(VideoProjectError)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 
   it('says when the video has no assets at all', () => {

@@ -290,6 +290,11 @@ export const MCP_JOB_RETENTION_MS = 15 * 60_000
 export const MCP_MAX_JOBS_PER_USER = 5
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const MAX_CSS_ASSET_NAME_LENGTH = 200
+export const CSS_ASSET_URL_RE = new RegExp(
+  String.raw`url\(\s*(['"]?)assets\/([^'")\s]{0,${MAX_CSS_ASSET_NAME_LENGTH}})\1\s*\)`,
+  'g'
+)
 export const MAX_EMAIL_LENGTH = 254
 
 export const REVIEW_TURN_LIMIT_ERROR = 'REVIEW_TURN_LIMIT'

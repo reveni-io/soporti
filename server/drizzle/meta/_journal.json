@@ -414,6 +414,13 @@
       "when": 1798688702468,
       "tag": "0058_video_voice_clips",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798690831183,
+      "tag": "0059_video_ui_pieces",
+      "breakpoints": true
     }
   ]
 }

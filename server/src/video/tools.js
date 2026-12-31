@@ -234,7 +234,7 @@ function buildFileTools(ctx) {
   ]
 }
 
-async function storeAsset(ctx, { name, data }) {
+async function storeAsset(ctx, { name, data, source = null }) {
   validateAsset(name, { data })
 
   const others = (await listVideoAssets(ctx.job.videoId)).filter(asset => asset.name !== name)
@@ -246,7 +246,7 @@ async function storeAsset(ctx, { name, data }) {
   }
 
   const mimeType = ASSET_MIME_TYPES[extname(name)]
-  await saveVideoAsset(ctx.job.videoId, { name, mimeType, data })
+  await saveVideoAsset(ctx.job.videoId, { name, mimeType, data, source })
   invalidateCheck(ctx)
 
   return json({ name, mimeType, bytes: data.length, css: `url("assets/${name}")`, js: `R.asset('${name}')` })
@@ -263,7 +263,7 @@ async function copyRepoAsset(ctx, { repo, path, name }) {
     return errorResult(error.message)
   }
 
-  return storeAsset(ctx, { name, data })
+  return storeAsset(ctx, { name, data, source: { repo, path: normalizeSourcePath(path) } })
 }
 
 function decodeDataUri(uri) {

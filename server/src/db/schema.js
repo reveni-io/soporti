@@ -613,6 +613,7 @@ export const videoAssets = pgTable(
     mimeType: text('mime_type').notNull(),
     data: bytea('data').notNull(),
     sha256: text('sha256').notNull(),
+    source: jsonb('source'),
   },
   table => [uniqueIndex('video_assets_video_name_idx').on(table.videoId, table.name)]
 )
@@ -633,6 +634,37 @@ export const videoVoiceClips = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [uniqueIndex('video_voice_clips_video_key_idx').on(table.videoId, table.key)]
+)
+
+export const videoUiPieces = pgTable(
+  'video_ui_pieces',
+  {
+    id: serial('id').primaryKey(),
+    repo: text('repo').notNull(),
+    folder: text('folder').notNull(),
+    file: text('file').notNull(),
+    draws: text('draws').notNull(),
+    content: text('content').notNull(),
+    sources: jsonb('sources').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('video_ui_pieces_repo_folder_file_idx').on(table.repo, table.folder, table.file)]
+)
+
+export const videoUiPieceAssets = pgTable(
+  'video_ui_piece_assets',
+  {
+    id: serial('id').primaryKey(),
+    pieceId: integer('piece_id')
+      .notNull()
+      .references(() => videoUiPieces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    data: bytea('data').notNull(),
+    sha256: text('sha256').notNull(),
+    source: jsonb('source').notNull(),
+  },
+  table => [uniqueIndex('video_ui_piece_assets_piece_name_idx').on(table.pieceId, table.name)]
 )
 
 export const videoFrames = pgTable(

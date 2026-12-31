@@ -69,9 +69,17 @@ function parsePiece(file, entry, { files, repos }) {
   return { value: { file, draws, sources: sources.value } }
 }
 
+function isUiFile(path) {
+  return path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST
+}
+
+export function listUiFiles(files) {
+  return Object.keys(files).filter(isUiFile)
+}
+
 function findUndeclaredFiles(files, manifest) {
-  return Object.keys(files)
-    .filter(path => path.startsWith(UI_PIECES_FOLDER) && path !== UI_PIECES_MANIFEST && !Object.hasOwn(manifest, path))
+  return listUiFiles(files)
+    .filter(path => !Object.hasOwn(manifest, path))
     .map(path => {
       return `"${path}" is under ${UI_PIECES_FOLDER} but ${UI_PIECES_MANIFEST} does not declare it: declare what it draws and its sources, or move it out of ${UI_PIECES_FOLDER}.`
     })
@@ -81,12 +89,13 @@ export function parseUiPieces(files, repos) {
   const content = files[UI_PIECES_MANIFEST]
   const manifest = content === undefined ? { value: {} } : parseManifest(content)
 
-  if (manifest.error) return { pieces: [], problems: [manifest.error] }
+  if (manifest.error) return { pieces: [], declared: [], problems: [manifest.error] }
 
   const parsed = Object.entries(manifest.value).map(([file, entry]) => parsePiece(file, entry, { files, repos }))
 
   return {
     pieces: parsed.filter(item => item.value).map(item => item.value),
+    declared: Object.keys(manifest.value).filter(isUiFile),
     problems: [
       ...parsed.filter(item => item.error).map(item => item.error),
       ...findUndeclaredFiles(files, manifest.value),

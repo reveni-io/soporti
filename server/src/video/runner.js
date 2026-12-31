@@ -25,6 +25,7 @@ import { renderVideo } from './render.js'
 import { captureFrame } from './contact-sheet.js'
 import { encodeThumbnail } from './thumbnail.js'
 import { composeVideo } from './agent.js'
+import { keepUiPieces } from './keep-ui-pieces.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
@@ -146,7 +147,16 @@ async function recordSuccess(job, preview) {
 
   if (!(await markPreviewReady(job, { ...preview, message }))) return
 
+  await keepUiPiecesQuietly(job)
   await notifyVersionOutcome({ job, status: VIDEO_STATUS_READY, durationMs: preview.durationMs })
+}
+
+async function keepUiPiecesQuietly(job) {
+  try {
+    await keepUiPieces(job)
+  } catch (err) {
+    console.error('[videos] Failed to keep the UI pieces of a video version:', job.id, err)
+  }
 }
 
 async function recordExportSuccess(job, media) {

@@ -122,6 +122,8 @@ describe('VIDEO_INSTRUCTIONS', () => {
       '`ui/tokens.css` holds the `@font-face` rules and the brand tokens',
       "A piece takes every text, number, name and image it shows as parameters and never holds the video's copy or data",
       'it names the assets it uses literally',
+      'Soporti keeps the pieces of a repository for its next videos, whoever makes them',
+      'stays in this video only, and so does every piece that builds on it',
       '`ui/pieces.json` declares every piece of `ui/`, `ui/tokens.css` included: what it draws and the repository files it is drawn from, its main component first',
       'Name only files opened with `get_file_contents` for this project (an edit keeps what was opened for the version it starts from)',
       "`screens.js`: this video's screens, put together from the pieces with the copy and the data of `data.js`",
