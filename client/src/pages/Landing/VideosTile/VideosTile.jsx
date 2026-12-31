@@ -79,7 +79,7 @@ export default function VideosTile() {
         {current === READY_PHASE ? (
           <span className="lp-videos-tile__file">
             <Icon name="download" size={ICON_SIZE} />
-            MP4 · 1080p · 0:45
+            MP4 · SRT · 1080p · 0:45
           </span>
         ) : (
           <span className="lp-videos-tile__progress">
