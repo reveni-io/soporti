@@ -10,6 +10,8 @@ vi.mock('drizzle-orm', async importOriginal => {
   }
 })
 
+const WRITES = ['insert', 'update', 'delete']
+
 let queue = []
 let calls = []
 
@@ -72,8 +74,6 @@ const SKILL = {
 function ownedNamed(name) {
   return { op: 'and', preds: [{ op: 'eq', col: botSkills.name, val: name }, OWNED] }
 }
-
-const WRITES = ['insert', 'update', 'delete']
 
 function writes() {
   return calls.filter(call => WRITES.includes(call.op))
