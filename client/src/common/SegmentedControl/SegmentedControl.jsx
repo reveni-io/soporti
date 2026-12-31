@@ -1,4 +1,4 @@
-import Icon from '../../../../common/Icon/Icon.jsx'
+import Icon from '../Icon/Icon.jsx'
 import './SegmentedControl.css'
 
 const OPTION_ICON_SIZE = 14

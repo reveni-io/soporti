@@ -5,6 +5,7 @@ import { staggerStyle } from '../stagger.js'
 import './VideosTile.css'
 
 const PHASES = ['Storyboard', 'Composing', 'Preview', 'Export', 'Ready']
+const PREVIEW_PHASE = PHASES.indexOf('Preview')
 const READY_PHASE = PHASES.length - 1
 const VIEW_THRESHOLD = 0.4
 
@@ -47,6 +48,7 @@ export default function VideosTile() {
             </span>
           ))}
           <span className="lp-videos-tile__brand">Soporti</span>
+          {current >= PREVIEW_PHASE && <span className="lp-videos-tile__live">Live preview</span>}
         </div>
         <div className="lp-videos-tile__wave">
           {WAVEFORM.map((height, index) => (

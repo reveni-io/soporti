@@ -66,7 +66,16 @@ describe('StudioPanel', () => {
       queuePosition: 2,
     }
 
-    render(<StudioPanel video={video} token="tok" onLogout={vi.fn()} busy={false} actions={{ generate: vi.fn() }} />)
+    render(
+      <StudioPanel
+        video={video}
+        selection={{ version: video.versions[0], select: vi.fn() }}
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={{ generate: vi.fn() }}
+      />
+    )
 
     expect(screen.getByText('Another video is being generated. Yours starts in about 30 min.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Generate video' })).toBeNull()

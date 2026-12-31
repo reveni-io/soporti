@@ -5,7 +5,7 @@ import './StudioPanel.css'
 
 const SKELETON_ROWS = ['first', 'second', 'third']
 
-export default function StudioPanel({ video, token, onLogout, busy, actions }) {
+export default function StudioPanel({ video, selection, token, onLogout, busy, actions }) {
   const { stage, storyboard } = video
 
   if (stage === VIDEO_STAGES.PRODUCTION) {
@@ -13,6 +13,8 @@ export default function StudioPanel({ video, token, onLogout, busy, actions }) {
       <ProductionPanel
         key={video.versions[0]?.version}
         video={video}
+        version={selection.version}
+        onSelectVersion={selection.select}
         token={token}
         onLogout={onLogout}
         busy={busy}

@@ -7,7 +7,7 @@ import './StudioHeader.css'
 
 const BACK_ICON_SIZE = 20
 
-export default function StudioHeader({ video, busy, onDelete }) {
+export default function StudioHeader({ video, busy, onDelete, children }) {
   return (
     <header className="studio-header">
       <Link className="studio-header__back page-back" to={ROUTES.VIDEOS} aria-label="Back to videos">
@@ -20,6 +20,7 @@ export default function StudioHeader({ video, busy, onDelete }) {
         <VideoMeta format={video.brief.format} durationSeconds={video.brief.durationSeconds} />
       </div>
 
+      {children && <div className="studio-header__actions">{children}</div>}
       <DeleteControl busy={busy} onDelete={onDelete} />
     </header>
   )

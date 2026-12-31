@@ -1,0 +1,4 @@
+.exported-actions__error {
+  color: var(--warning-text);
+  font-size: var(--fs-md);
+}

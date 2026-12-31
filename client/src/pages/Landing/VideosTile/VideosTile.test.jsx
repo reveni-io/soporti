@@ -12,6 +12,7 @@ describe('VideosTile', () => {
 
     expect(screen.getByText('Emails that sound like you')).toBeInTheDocument()
     expect(screen.getByText('MP4 · 1080p · 0:45')).toBeInTheDocument()
+    expect(screen.getByText('Live preview')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__phase--done')).toHaveLength(5)
     expect(screen.getByText('Wide 16:9')).toBeInTheDocument()
     expect(screen.getByText('45 s')).toBeInTheDocument()
@@ -67,9 +68,11 @@ describe('VideosTile', () => {
       expect(phase('Storyboard')).toHaveClass('lp-videos-tile__phase--done')
       expect(phase('Composing')).toHaveClass('lp-videos-tile__phase--current')
       expect(phase('Ready')).toHaveClass('lp-videos-tile__phase--pending')
+      expect(screen.queryByText('Live preview')).not.toBeInTheDocument()
 
       await advance(1500)
       expect(phase('Preview')).toHaveClass('lp-videos-tile__phase--current')
+      expect(screen.getByText('Live preview')).toBeInTheDocument()
 
       await advance(1500)
       expect(phase('Export')).toHaveClass('lp-videos-tile__phase--current')
