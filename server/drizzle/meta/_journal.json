@@ -428,6 +428,13 @@
       "when": 1798692486952,
       "tag": "0060_video_version_voiceover",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798692703807,
+      "tag": "0061_video_export_subtitles",
+      "breakpoints": true
     }
   ]
 }

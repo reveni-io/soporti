@@ -1,5 +1,6 @@
 const DEFAULT_PROJECT = { title: 'Test video', width: 1920, height: 1080, fps: 60 }
 const DATA_URL_PREFIX = 'data:'
+const EMPTY_RECT = { left: 0, top: 0, right: 0, bottom: 0 }
 
 function classNames(element) {
   return new Set(element.className.split(' ').filter(Boolean))
@@ -20,6 +21,11 @@ class FakeElement {
     this.src = ''
     this.value = ''
     this.blurred = false
+    this.rect = EMPTY_RECT
+  }
+
+  get childNodes() {
+    return this.children
   }
 
   get classList() {
@@ -41,6 +47,10 @@ class FakeElement {
     child.parentNode = this
     this.children.push(child)
     return child
+  }
+
+  getBoundingClientRect() {
+    return this.rect
   }
 
   setAttribute(name, value) {
@@ -191,7 +201,7 @@ function createDocument(registry, fonts) {
 }
 
 export function installFakeDom(options = {}) {
-  const { project = DEFAULT_PROJECT, assets = {}, mode = 'render', fonts = [], voice } = options
+  const { project = DEFAULT_PROJECT, assets = {}, mode = 'render', fonts = [], voice, subtitles } = options
   const before = new Set(Reflect.ownKeys(globalThis))
   const registry = { images: [] }
   const listeners = {}
@@ -229,6 +239,7 @@ export function installFakeDom(options = {}) {
     },
   })
   if (voice) globalThis.__VOICE__ = voice
+  if (subtitles) globalThis.__SUBTITLES__ = subtitles
   const installed = new Set(Reflect.ownKeys(globalThis))
 
   return {

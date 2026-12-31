@@ -8,6 +8,7 @@ import {
   VIDEO_RESULT_CANCELLING,
   VIDEO_RESULT_CONFLICT,
   VIDEO_RESULT_IDLE,
+  VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_OK,
   VIDEO_STATUS_CANCELLED,
@@ -20,18 +21,30 @@ import {
 const KEPT_VIDEOS_PER_VIDEO = 2
 const RESTARTABLE_STATUSES = [VIDEO_STATUS_FAILED, VIDEO_STATUS_CANCELLED]
 const CLEARED_PROGRESS = { exportProgress: null, exportEtaSeconds: null }
+const CLEARED_VIDEO = { mp4: null, sizeBytes: null, exportedAt: null }
 
-const jobColumns = { id: videoVersions.id, videoId: videoVersions.videoId, version: videoVersions.version }
+const jobColumns = {
+  id: videoVersions.id,
+  videoId: videoVersions.videoId,
+  version: videoVersions.version,
+  subtitles: videoVersions.exportSubtitles,
+}
 const jobVideoColumns = { id: videos.id, userId: videos.userId, title: videos.title }
 const exportStateColumns = {
   id: videoVersions.id,
   status: videoVersions.status,
   hasVideo: sql`${videoVersions.mp4} is not null`.mapWith(Boolean),
+  hasPlacedVoiceover: sql`${videoVersions.voiceover} @? '$[*].from'`.mapWith(Boolean),
   exportStatus: videoVersions.exportStatus,
+  exportSubtitles: videoVersions.exportSubtitles,
 }
 
-function canStartExport(version) {
-  if (version.hasVideo) return false
+function changesSubtitles(version, subtitles) {
+  return subtitles !== undefined && subtitles !== version.exportSubtitles
+}
+
+function canStartExport(version, subtitles) {
+  if (version.hasVideo) return changesSubtitles(version, subtitles)
 
   return version.exportStatus === null || RESTARTABLE_STATUSES.includes(version.exportStatus)
 }
@@ -50,7 +63,7 @@ async function findOwnedVersion(db, owned) {
   return row ?? null
 }
 
-export async function requestExport(target) {
+export async function requestExport(target, { subtitles } = {}) {
   return getDb().transaction(async tx => {
     const [version] = await tx
       .select(exportStateColumns)
@@ -60,12 +73,15 @@ export async function requestExport(target) {
 
     if (!version) return VIDEO_RESULT_NOT_FOUND
     if (version.status !== VIDEO_STATUS_READY) return VIDEO_RESULT_CONFLICT
-    if (!canStartExport(version)) return VIDEO_RESULT_OK
+    if (subtitles && !version.hasPlacedVoiceover) return VIDEO_RESULT_INVALID
+    if (!canStartExport(version, subtitles)) return VIDEO_RESULT_OK
 
     await tx
       .update(videoVersions)
       .set({
+        ...CLEARED_VIDEO,
         exportStatus: VIDEO_STATUS_QUEUED,
+        exportSubtitles: subtitles ?? version.exportSubtitles,
         ...CLEARED_PROGRESS,
         exportError: null,
         exportCancelRequested: false,

@@ -1008,6 +1008,7 @@ describe('videos routes', () => {
           exportProgress: null,
           exportEtaSeconds: null,
           exportError: null,
+          exportSubtitles: false,
         },
       ])
 
@@ -1015,7 +1016,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(videoExports.requestExport).toHaveBeenCalledTimes(1)
-      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 }, {})
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
       expect(res.body.video.status).toBe('ready')
       expect(res.body.video.versions[0].export).toEqual({
@@ -1023,7 +1024,45 @@ describe('videos routes', () => {
         progress: null,
         etaSeconds: null,
         error: null,
+        subtitles: false,
       })
+    })
+
+    it('asks for the subtitles burned in, or left out, when the request says so', async () => {
+      videoExports.requestExport.mockResolvedValue('ok')
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+      versions.listVersions.mockResolvedValue([])
+
+      const burned = await request(app).post(`/${VIDEO_ID}/versions/2/export`).send({ subtitles: true })
+      const plain = await request(app).post(`/${VIDEO_ID}/versions/2/export`).send({ subtitles: false })
+
+      expect(burned.status).toBe(202)
+      expect(plain.status).toBe(202)
+      expect(videoExports.requestExport).toHaveBeenCalledTimes(2)
+      expect(videoExports.requestExport).toHaveBeenNthCalledWith(
+        1,
+        { videoId: VIDEO_ID, userId: 7, version: 2 },
+        { subtitles: true }
+      )
+      expect(videoExports.requestExport).toHaveBeenNthCalledWith(
+        2,
+        { videoId: VIDEO_ID, userId: 7, version: 2 },
+        { subtitles: false }
+      )
+    })
+
+    it('returns 400 when subtitles is not true or false and 422 for a version with no voiceover to subtitle', async () => {
+      videoExports.requestExport.mockResolvedValueOnce('invalid')
+
+      const invalid = await request(app).post(`/${VIDEO_ID}/versions/2/export`).send({ subtitles: 'yes' })
+      const unvoiced = await request(app).post(`/${VIDEO_ID}/versions/2/export`).send({ subtitles: true })
+
+      expect(invalid.status).toBe(400)
+      expect(invalid.body).toEqual({ error: 'subtitles must be true or false.' })
+      expect(unvoiced.status).toBe(422)
+      expect(unvoiced.body).toEqual({ error: 'This version has no voiceover to subtitle.' })
+      expect(videoExports.requestExport).toHaveBeenCalledTimes(1)
+      expect(wakeVideoRunner).not.toHaveBeenCalled()
     })
 
     it('returns 404 when the video is deleted before its detail is read', async () => {
@@ -1307,7 +1346,7 @@ describe('videos routes', () => {
       expect(res.status).toBe(202)
       expect(res.body).toMatchObject({ url: null, exporting: true, video: { id: VIDEO_ID } })
       expect(videoExports.requestExport).toHaveBeenCalledTimes(1)
-      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 })
+      expect(videoExports.requestExport).toHaveBeenCalledWith({ videoId: VIDEO_ID, userId: 7, version: 2 }, {})
       expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
     })
 

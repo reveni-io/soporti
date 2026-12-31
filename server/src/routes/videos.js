@@ -84,6 +84,7 @@ const VOICEOVER_UNAVAILABLE_ERROR =
   'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
 const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version can be retried.'
 const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
+const SUBTITLES_FLAG_ERROR = 'subtitles must be true or false.'
 const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
 const KEPT_TOO_LONG_ERROR = `The changes kept for the next version would pass ${VIDEO_MESSAGE_MAX_LENGTH} characters. Shorten this one.`
 
@@ -179,11 +180,21 @@ async function requestChange(req, res, request) {
   await sendDetail(res, 202, id, req.user.id)
 }
 
-async function queueExport(req, res, body = {}) {
-  const status = await requestExport(versionTarget(req))
+function parseExportOptions(body) {
+  const subtitles = body?.subtitles
+
+  if (subtitles === undefined) return { value: {} }
+  if (typeof subtitles !== 'boolean') return { error: SUBTITLES_FLAG_ERROR }
+
+  return { value: { subtitles } }
+}
+
+async function queueExport(req, res, { options = {}, body = {} } = {}) {
+  const status = await requestExport(versionTarget(req), options)
 
   if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
   if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EXPORT_CONFLICT_ERROR })
+  if (status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: NO_SUBTITLES_ERROR })
 
   wakeVideoRunner()
 
@@ -402,8 +413,12 @@ router.post('/:id/versions/:version/retry', async (req, res) => {
 })
 
 router.post('/:id/versions/:version/export', async (req, res) => {
+  const { error, value } = parseExportOptions(req.body)
+
+  if (error) return res.status(400).json({ error })
+
   try {
-    await queueExport(req, res)
+    await queueExport(req, res, { options: value })
   } catch (err) {
     console.error('Failed to export a video version:', err)
     res.status(500).json({ error: 'Failed to export the MP4.' })
@@ -495,7 +510,7 @@ router.post('/:id/versions/:version/share', async (req, res) => {
 
     const shareId = await createOrRefreshVideoShare(target)
 
-    if (!shareId) return await queueExport(req, res, { url: null, exporting: true })
+    if (!shareId) return await queueExport(req, res, { body: { url: null, exporting: true } })
 
     res.json({ url: `/api/share/videos/${shareId}` })
   } catch (err) {

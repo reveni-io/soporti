@@ -76,13 +76,15 @@ export function hasSubtitles(script) {
   return Array.isArray(script) && script.some(isPlaced)
 }
 
-export function buildSubtitles(script) {
-  const cues = script
+export function subtitleCues(script) {
+  return script
     .filter(isPlaced)
     .toSorted((a, b) => a.from - b.from)
     .flatMap(timeCues)
+}
 
-  return cues
+export function buildSubtitles(script) {
+  return subtitleCues(script)
     .map((cue, index) => `${index + 1}\n${formatTimestamp(cue.start)} --> ${formatTimestamp(cue.end)}\n${cue.text}\n`)
     .join('\n')
 }

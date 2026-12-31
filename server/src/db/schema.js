@@ -576,6 +576,7 @@ export const videoVersions = pgTable(
     exportEtaSeconds: integer('export_eta_seconds'),
     exportError: text('export_error'),
     exportCancelRequested: boolean('export_cancel_requested').notNull().default(false),
+    exportSubtitles: boolean('export_subtitles').notNull().default(false),
     exportQueuedAt: timestamp('export_queued_at', { withTimezone: true }),
     exportedAt: timestamp('exported_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

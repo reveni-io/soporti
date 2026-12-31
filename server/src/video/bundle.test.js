@@ -85,6 +85,18 @@ describe('bundleProject', () => {
     expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover: [] }).html).toBe(silent)
   })
 
+  it('hands the page the subtitles to burn in, and nothing when there are none', () => {
+    const subtitles = [{ text: 'Set it up\nonce.', start: 1.25, end: 2.5 }]
+
+    const burned = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', subtitles }).html
+    const plain = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render' }).html
+
+    expect(burned).toContain('window.__SUBTITLES__ = [{"text":"Set it up\\nonce.","start":1.25,"end":2.5}]')
+    expect(burned.replace(/\nwindow\.__SUBTITLES__ = [^\n]*/, '')).toBe(plain)
+    expect(plain).not.toContain('__SUBTITLES__')
+    expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', subtitles: [] }).html).toBe(plain)
+  })
+
   it.each([
     ['empty audio', [{ sceneId: 'a1', pcm: Buffer.alloc(0) }], 'The voiceover of scene a1 is not 16-bit PCM audio.'],
     [

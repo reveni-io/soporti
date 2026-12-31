@@ -1,0 +1,1 @@
+ALTER TABLE "video_versions" ADD COLUMN "export_subtitles" boolean DEFAULT false NOT NULL;

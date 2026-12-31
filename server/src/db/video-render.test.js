@@ -237,6 +237,7 @@ describe('toVideoDetail in production', () => {
       exportProgress: null,
       exportEtaSeconds: null,
       exportError: null,
+      exportSubtitles: false,
       createdAt: CREATED_AT,
       startedAt: null,
       finishedAt: null,
@@ -251,6 +252,7 @@ describe('toVideoDetail in production', () => {
       exportStatus: 'running',
       exportProgress: 40,
       exportEtaSeconds: 95,
+      exportSubtitles: true,
     }
     const frames = [
       { id: 5, versionId: 10, times: [1, 2], createdAt: CREATED_AT },
@@ -285,12 +287,18 @@ describe('toVideoDetail in production', () => {
       hasSubtitles: false,
       durationMs: null,
       sizeBytes: null,
-      export: { status: null, progress: null, etaSeconds: null, error: null },
+      export: { status: null, progress: null, etaSeconds: null, error: null, subtitles: false },
       createdAt: CREATED_AT,
       startedAt: null,
       finishedAt: null,
     })
-    expect(detail.versions[1].export).toEqual({ status: 'running', progress: 40, etaSeconds: 95, error: null })
+    expect(detail.versions[1].export).toEqual({
+      status: 'running',
+      progress: 40,
+      etaSeconds: 95,
+      error: null,
+      subtitles: true,
+    })
     expect(detail.versions[1].frames).toEqual([
       { id: 5, times: [1, 2], createdAt: CREATED_AT },
       { id: 6, times: [3], createdAt: UPDATED_AT },
