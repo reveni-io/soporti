@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useAttachments } from './useAttachments.js'
+import { VIDEO_MAX_ATTACHMENTS } from '../../constants.js'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -72,14 +73,17 @@ describe('useAttachments', () => {
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
-  it('takes more files only while it is not uploading and holds fewer than five', async () => {
+  it('takes more files only while it is not uploading and holds fewer than it can take', async () => {
     let finishUpload
     global.fetch = vi.fn().mockReturnValue(
       new Promise(resolve => {
-        finishUpload = () => resolve(respond({ attachment: { name: 'e.pdf', text: 'E' } }))
+        finishUpload = () => resolve(respond({ attachment: { name: 'last.pdf', text: 'Last' } }))
       })
     )
-    const saved = ['a', 'b', 'c', 'd'].map(name => ({ name: `${name}.pdf`, text: name }))
+    const saved = Array.from({ length: VIDEO_MAX_ATTACHMENTS - 1 }, (_, index) => ({
+      name: `file-${index + 1}.pdf`,
+      text: 'Notes',
+    }))
 
     const { result } = renderHook(() => useAttachments('tok', vi.fn(), saved))
 
@@ -87,7 +91,7 @@ describe('useAttachments', () => {
 
     let upload
     act(() => {
-      upload = result.current.addFiles([pdf('e.pdf')])
+      upload = result.current.addFiles([pdf('last.pdf')])
     })
 
     expect(result.current.canAddMore).toBe(false)
@@ -97,10 +101,10 @@ describe('useAttachments', () => {
       await upload
     })
 
-    expect(result.current.attachments).toHaveLength(5)
+    expect(result.current.attachments).toHaveLength(VIDEO_MAX_ATTACHMENTS)
     expect(result.current.canAddMore).toBe(false)
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe('/api/attachments?name=e.pdf')
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/attachments?name=last.pdf')
 
     act(() => result.current.removeAttachment(0))
 

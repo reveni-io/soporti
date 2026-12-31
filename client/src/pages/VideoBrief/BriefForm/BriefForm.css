@@ -79,10 +79,13 @@
   min-width: 0;
 }
 
-.brief-form__impact {
+.brief-form .brief-form__impact {
   display: flex;
   align-items: center;
   gap: var(--sp3);
+  padding: var(--sp3) var(--sp4);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
 }
 
 .brief-form__impact svg {
