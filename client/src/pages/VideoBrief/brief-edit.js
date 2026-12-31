@@ -27,6 +27,9 @@ const REDRAFT_LABEL = 'Save and redo storyboard'
 const KEEP_LABEL = 'Save'
 const NO_VOICE_OUTCOME =
   'No voice is set up to read the voiceover now: turn the voiceover off to save, or ask an admin to set one up in /admin → Voice.'
+const REDRAFT_OUTCOME = 'Saving redoes the storyboard.'
+const KEEP_FOR_NEXT_VERSION_OUTCOME = 'The storyboard stays, and the next version uses it.'
+const KEEP_FOR_VIDEO_OUTCOME = 'The storyboard stays, and the video uses it.'
 
 const COMPARED_VALUES = {
   repos: brief => [...brief.repos].sort(),
@@ -59,14 +62,20 @@ export function redraftsStoryboard(changes, { brief, storyboard }) {
   return changes.includes('voiceover') && brief.voiceover === true && !hasNarration(storyboard)
 }
 
-function describeOutcome(isRedraft, readyVersion) {
-  if (isRedraft && readyVersion) {
-    return `Saving redoes the storyboard; version ${readyVersion.version} of the video stays as it is.`
-  }
-  if (isRedraft) return 'Saving redoes the storyboard.'
-  if (readyVersion) return 'The storyboard stays, and the next version uses it.'
+function redraftKeepingVersion(version) {
+  return `Saving redoes the storyboard; version ${version} of the video stays as it is.`
+}
 
-  return 'The storyboard stays, and the video uses it.'
+function changedNotice(names, outcome) {
+  return `You changed ${names}. ${outcome}`
+}
+
+function describeOutcome(isRedraft, readyVersion) {
+  if (isRedraft && readyVersion) return redraftKeepingVersion(readyVersion.version)
+  if (isRedraft) return REDRAFT_OUTCOME
+  if (readyVersion) return KEEP_FOR_NEXT_VERSION_OUTCOME
+
+  return KEEP_FOR_VIDEO_OUTCOME
 }
 
 export function describeBriefEdit(video, brief, { lacksVoice = false } = {}) {
@@ -81,7 +90,7 @@ export function describeBriefEdit(video, brief, { lacksVoice = false } = {}) {
       changes,
       isRedraft: false,
       isBlocked: true,
-      notice: `You changed ${names}. ${NO_VOICE_OUTCOME}`,
+      notice: changedNotice(names, NO_VOICE_OUTCOME),
       saveLabel: KEEP_LABEL,
     }
   }
@@ -93,7 +102,7 @@ export function describeBriefEdit(video, brief, { lacksVoice = false } = {}) {
     changes,
     isRedraft,
     isBlocked: false,
-    notice: `You changed ${names}. ${describeOutcome(isRedraft, readyVersion)}`,
+    notice: changedNotice(names, describeOutcome(isRedraft, readyVersion)),
     saveLabel: isRedraft ? REDRAFT_LABEL : KEEP_LABEL,
   }
 }
