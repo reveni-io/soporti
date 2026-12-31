@@ -77,7 +77,7 @@ function isOnDefaultBranch(piece, defaultBranch) {
   return pieceRepoFiles(piece).every(file => hashOf(file, defaultBranch) === file.sha)
 }
 
-function toKeptPiece(piece, { files, assets, read, privateText, folder, defaultBranch }) {
+function toCandidate(piece, { files, assets, read, privateText, folder }) {
   const content = files[piece.file]
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
@@ -85,25 +85,7 @@ function toKeptPiece(piece, { files, assets, read, privateText, folder, defaultB
   if (!sources || !pieceAssets || looksEncoded(`${piece.draws}\n${content}`)) return null
   if (holdsPrivateNames({ piece, content, pieceAssets }, privateText)) return null
 
-  const kept = {
-    repo: sources[0].repo,
-    folder,
-    file: piece.file,
-    draws: piece.draws,
-    content,
-    sources,
-    assets: pieceAssets,
-  }
-
-  return isOnDefaultBranch(kept, defaultBranch) ? kept : null
-}
-
-function readRepoFiles(readSources, assets) {
-  const assetSources = Object.values(assets)
-    .map(asset => asset.source)
-    .filter(Boolean)
-
-  return [...readSources, ...assetSources]
+  return { repo: sources[0].repo, folder, file: piece.file, draws: piece.draws, content, sources, assets: pieceAssets }
 }
 
 function videoData(files) {
@@ -117,21 +99,31 @@ function spokenLines(voiceover) {
   return (voiceover ?? []).map(line => line.text)
 }
 
-export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null, defaultBranch }) {
+function collectCandidates({ video, files, assets, readSources, requests, voiceover = null }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
+  const found = { total: pieces.length, uiFiles: [...listUiFiles(files), ...declared], candidates: [] }
 
-  if (readsUnmergedCode(brief)) return { total: pieces.length, kept: [] }
+  if (readsUnmergedCode(brief)) return found
 
   const privateText = buildPrivateText({ video, requests, spoken: spokenLines(voiceover), data: videoData(files) })
-  const read = mapSteadyReads(readSources)
-  const context = { files, assets, read, privateText, folder: brief.path ?? '', defaultBranch }
+  const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
 
-  if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
+  if (!privateText.isDataReadable) return found
 
-  const candidates = pieces.map(piece => toKeptPiece(piece, context)).filter(Boolean)
+  return { ...found, candidates: pieces.map(piece => toCandidate(piece, context)).filter(Boolean) }
+}
 
-  return { total: pieces.length, kept: keepSelfContained([...listUiFiles(files), ...declared], candidates) }
+function keepOnDefaultBranch({ uiFiles, candidates }, defaultBranch) {
+  const onDefaultBranch = candidates.filter(piece => isOnDefaultBranch(piece, defaultBranch))
+
+  return keepSelfContained(uiFiles, onDefaultBranch)
+}
+
+export function collectUiPieces({ defaultBranch, ...version }) {
+  const found = collectCandidates(version)
+
+  return { total: found.total, kept: keepOnDefaultBranch(found, defaultBranch) }
 }
 
 export async function keepUiPieces(job) {
@@ -142,11 +134,11 @@ export async function keepUiPieces(job) {
     listVideoRequests(job.videoId),
     getVersionVoiceover(job.id),
   ])
+  const found = collectCandidates({ video: job.video, files, assets, readSources, requests, voiceover })
 
-  if (readsUnmergedCode(job.video.brief)) return
+  if (found.candidates.length === 0) return
 
-  const defaultBranch = await hashRepoFiles(readRepoFiles(readSources, assets))
-  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover, defaultBranch })
+  const kept = keepOnDefaultBranch(found, await hashRepoFiles(found.candidates.flatMap(pieceRepoFiles)))
 
   if (kept.length === 0) return
 

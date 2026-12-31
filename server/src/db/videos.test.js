@@ -376,6 +376,20 @@ describe('editBrief', () => {
     expect(calls[2].steps.set).toEqual({ brief: EDITED, storyboardBrief: BRIEF, updatedAt: expect.any(Date) })
   })
 
+  it('names the video after the pull request a changed link points to, with the brief', async () => {
+    queue = [[LOCKED], [], []]
+
+    const planEdit = vi.fn(() => ({ brief: EDITED, title: 'Add recurring orders', redraft: false }))
+
+    expect(await editBrief(VIDEO_ID, 7, planEdit)).toEqual({ status: 'ok', redraft: false })
+    expect(calls[2].steps.set).toEqual({
+      brief: EDITED,
+      storyboardBrief: BRIEF,
+      title: 'Add recurring orders',
+      updatedAt: expect.any(Date),
+    })
+  })
+
   it('sends the video back to drafting when the change redoes the storyboard, even from production', async () => {
     const drafted = { ...BRIEF, pace: 'fast' }
     queue = [[{ ...LOCKED, stage: 'production', storyboardBrief: drafted }], [], []]

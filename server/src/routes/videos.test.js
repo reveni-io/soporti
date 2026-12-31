@@ -726,7 +726,25 @@ describe('videos routes', () => {
       expect(editBrief).toHaveBeenCalledTimes(1)
       expect(editBrief.mock.calls[0][0]).toBe(VIDEO_ID)
       expect(editBrief.mock.calls[0][1]).toBe(7)
+      expect(editBrief.mock.calls[0][2](savedVideo()).title).toBeNull()
+      expect(briefTitle).not.toHaveBeenCalled()
       expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('names the video after the pull request a changed link points to when it saves the brief', async () => {
+      const brief = { ...SAVED_BRIEF, idea: 'https://github.com/acme/shop/pull/482' }
+
+      editTo(brief)
+      parseBrief.mockResolvedValue({ value: brief, sourceTitle: PULL_REQUEST_TITLE })
+      briefTitle.mockReturnValue(PULL_REQUEST_TITLE)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief })
+
+      expect(res.status).toBe(202)
+      expect(briefTitle).toHaveBeenCalledTimes(1)
+      expect(briefTitle).toHaveBeenCalledWith(brief, PULL_REQUEST_TITLE)
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief.mock.calls[0][2](savedVideo())).toMatchObject({ brief, title: PULL_REQUEST_TITLE })
     })
 
     it.each([

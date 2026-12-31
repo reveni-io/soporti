@@ -557,9 +557,8 @@ describe('keepUiPieces', () => {
     expect(listVideoRequests).toHaveBeenCalledWith('video-1')
     expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(getVersionVoiceover).toHaveBeenCalledWith(41)
-    expect(hashFiles).toHaveBeenCalledTimes(2)
+    expect(hashFiles).toHaveBeenCalledTimes(1)
     expect(hashFiles).toHaveBeenCalledWith(BUTTON.repo, [BUTTON.path, TOKENS.path, FONT_SOURCE.path])
-    expect(hashFiles).toHaveBeenCalledWith(TABLE.repo, [TABLE.path])
     expect(saveUiPieces).toHaveBeenCalledTimes(1)
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
@@ -574,7 +573,7 @@ describe('keepUiPieces', () => {
 
     await keepUiPieces(JOB)
 
-    expect(hashFiles).toHaveBeenCalledTimes(2)
+    expect(hashFiles).toHaveBeenCalledTimes(1)
     expect(saveUiPieces).not.toHaveBeenCalled()
   })
 
@@ -599,7 +598,7 @@ describe('keepUiPieces', () => {
     await keepUiPieces(JOB)
 
     expect(saveUiPieces).not.toHaveBeenCalled()
-    expect(consoleError).toHaveBeenCalledTimes(2)
+    expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(
       '[videos] Failed to compare the UI pieces of a repository with its files:',
       BUTTON.repo,
@@ -624,11 +623,12 @@ describe('keepUiPieces', () => {
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
-  it('saves nothing for a version without UI pieces that may be shared', async () => {
+  it('saves nothing and compares nothing with the default branch for a version without UI pieces', async () => {
     readProjectFiles.mockResolvedValue({ 'project.json': '{}' })
 
     await keepUiPieces(JOB)
 
+    expect(hashFiles).not.toHaveBeenCalled()
     expect(saveUiPieces).not.toHaveBeenCalled()
   })
 })

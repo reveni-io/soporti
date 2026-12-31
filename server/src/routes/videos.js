@@ -197,13 +197,17 @@ async function redraftStoryboard(req, res, { video, action, message = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
-function planBriefEdit(brief) {
+function editedTitle({ value, sourceTitle }) {
+  return sourceTitle ? briefTitle(value, sourceTitle) : null
+}
+
+function planBriefEdit(brief, title) {
   return video => {
     const changes = listBriefChanges(video.brief, brief)
 
     if (changes.length === 0) return null
 
-    return { brief, redraft: redraftsStoryboard(changes, { brief, storyboard: video.storyboard }) }
+    return { brief, title, redraft: redraftsStoryboard(changes, { brief, storyboard: video.storyboard }) }
   }
 }
 
@@ -225,7 +229,7 @@ async function saveEditedBrief(req, res, video) {
   if (await lacksVoiceForEdit(video.brief, brief.value))
     return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
 
-  const result = await editBrief(video.id, userId, planBriefEdit(brief.value))
+  const result = await editBrief(video.id, userId, planBriefEdit(brief.value, editedTitle(brief)))
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
   if (result.status === VIDEO_RESULT_COMPOSING) return res.status(409).json({ error: BRIEF_COMPOSING_ERROR })
