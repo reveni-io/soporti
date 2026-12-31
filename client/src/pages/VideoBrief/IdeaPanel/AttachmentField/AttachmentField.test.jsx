@@ -65,6 +65,24 @@ describe('AttachmentField', () => {
     expect(screen.getByText('Failed to read the file')).toBeInTheDocument()
   })
 
+  it('shows the actions it is given next to the picker', () => {
+    render(
+      <AttachmentField
+        attachments={[]}
+        isUploading={false}
+        error={null}
+        token="tok"
+        onAddFiles={vi.fn()}
+        onRemove={vi.fn()}
+      >
+        <button type="submit">Create storyboard</button>
+      </AttachmentField>
+    )
+
+    expect(screen.getByText('Logos, screenshots or documents, up to 5')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create storyboard' })).toBeInTheDocument()
+  })
+
   it('locks the picker once five files are attached', () => {
     const attachments = ['a', 'b', 'c', 'd', 'e'].map(name => ({ name: `${name}.pdf`, text: name }))
 

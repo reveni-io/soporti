@@ -95,6 +95,16 @@ describe('buildStoryboardPrompt', () => {
     expect(prompt).toContain('"narration": "Share any report in one click."')
   })
 
+  it('plans a single product scene and the outro for a video of 10 seconds or less', () => {
+    const short = buildStoryboardPrompt(video({ brief: { ...video().brief, durationSeconds: 5 } }), new Set())
+    const long = buildStoryboardPrompt(video({ brief: { ...video().brief, durationSeconds: 11 } }), new Set())
+
+    expect(short).toContain(
+      '- Duration: 5 seconds. A video this short has no room for the scene lengths of the pace: plan a single product scene and an outro in its last 1.5 seconds'
+    )
+    expect(long).toContain('- Duration: 11 seconds\n')
+  })
+
   it('describes the brief and asks for a first draft', () => {
     const prompt = buildStoryboardPrompt(video(), new Set())
 

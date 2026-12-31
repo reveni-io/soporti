@@ -39,6 +39,10 @@
   min-width: 0;
 }
 
+.videos__new {
+  text-decoration: none;
+}
+
 .videos__body {
   width: 100%;
   max-width: 77.5rem;

@@ -12,7 +12,7 @@ const SCENES = ['Emails that sound like you', 'Drafted from your own sent mail',
 const WAVEFORM = [
   0.35, 0.6, 0.9, 0.5, 0.75, 1, 0.65, 0.4, 0.8, 0.55, 0.95, 0.7, 0.45, 0.85, 0.6, 0.3, 0.7, 0.9, 0.5, 0.65,
 ]
-const BRIEF = { format: '16:9', length: '30 s', pace: 'Upbeat' }
+const BRIEF = { format: 'Wide 16:9', length: '45 s', pace: 'Upbeat' }
 const ICON_SIZE = 12
 
 const playRender = frameLoop([
@@ -77,7 +77,7 @@ export default function VideosTile() {
         {current === READY_PHASE ? (
           <span className="lp-videos-tile__file">
             <Icon name="download" size={ICON_SIZE} />
-            MP4 · 1080p · 0:30
+            MP4 · 1080p · 0:45
           </span>
         ) : (
           <span className="lp-videos-tile__progress">

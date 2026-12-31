@@ -256,6 +256,20 @@ describe('buildCompositionPrompt', () => {
     expect(text).toContain('- Folder: none, the whole repositories')
   })
 
+  it.each([
+    [5, 60],
+    [30, 60],
+    [31, 30],
+    [72, 30],
+  ])('gives a %i-second video %i fps and its exact length', (durationSeconds, fps) => {
+    const text = prompt({ brief: { durationSeconds }, storyboard: { ...STORYBOARD, durationSeconds } })
+
+    expect(text).toContain(`and fps ${fps}.`)
+    expect(text).toContain(
+      `- Duration: ${durationSeconds} seconds, the length of the approved storyboard: \`R.video({ duration: ${durationSeconds} })\`.`
+    )
+  })
+
   it('frames an edit of a previous version with its summary and the request', () => {
     const text = prompt({
       version: { basedOn: 2, request: 'Make it orange.' },

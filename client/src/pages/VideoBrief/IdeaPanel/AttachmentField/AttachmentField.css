@@ -1,0 +1,55 @@
+.attachment-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.attachment-field__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp2);
+  padding: 0 var(--sp5) var(--sp4);
+  list-style: none;
+}
+
+.attachment-field__error {
+  margin: 0 var(--sp5) var(--sp3);
+}
+
+.attachment-field__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp3);
+  padding: var(--sp3) var(--sp3) var(--sp3) var(--sp4);
+  border-top: 1px solid var(--border-default);
+}
+
+.attachment-field__button--locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.attachment-field__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.attachment-field__hint {
+  flex: 1;
+  min-width: var(--sp32);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+@media (max-width: 768px) {
+  .attachment-field__list {
+    padding: 0 var(--sp4) var(--sp3);
+  }
+
+  .attachment-field__bar .btn {
+    min-height: var(--touch-target);
+  }
+}

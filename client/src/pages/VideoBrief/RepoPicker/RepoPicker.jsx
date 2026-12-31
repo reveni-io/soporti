@@ -1,28 +1,65 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import './RepoPicker.css'
 
 const MAX_REPOS = 5
+const PATH_PLACEHOLDER = 'apps/dashboard'
+const ENTER_KEY = 'Enter'
 
 function matchesRepo(repo, query) {
   return [repo.fullName, repo.description, repo.language].some(value => value?.toLowerCase().includes(query))
 }
 
-export default function RepoPicker({ repos, loading, error, selected, onToggle }) {
+function handleEnterKey(event) {
+  if (event.key === ENTER_KEY) event.preventDefault()
+}
+
+export default function RepoPicker({ repos, loading, error, selected, path, selectionError, onToggle, onPathChange }) {
   const [search, setSearch] = useState('')
+  const headingId = useId()
   const query = search.trim().toLowerCase()
   const visibleRepos = query ? repos.filter(repo => matchesRepo(repo, query)) : repos
 
   return (
-    <fieldset className="repo-picker">
-      <legend className="repo-picker__legend">
-        Repos{' '}
+    <section className="card repo-picker" aria-labelledby={headingId}>
+      <div className="repo-picker__header">
+        <h2 id={headingId} className="repo-picker__title">
+          Repos to read
+        </h2>
         <span className="repo-picker__count">
-          {selected.length}/{MAX_REPOS}
+          {selected.length} of {MAX_REPOS}
         </span>
-      </legend>
+      </div>
+
+      <div className="repo-picker__fields">
+        <label className="repo-picker__field repo-picker__field--search">
+          <span className="repo-picker__label">Find a repo</span>
+          <input
+            type="search"
+            className="input"
+            placeholder="Name, language or description"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            onKeyDown={handleEnterKey}
+          />
+        </label>
+        <label className="repo-picker__field">
+          <span className="repo-picker__label">
+            Folder <span className="repo-picker__optional">optional</span>
+          </span>
+          <input
+            className="input"
+            placeholder={PATH_PLACEHOLDER}
+            value={path}
+            onChange={event => onPathChange(event.target.value)}
+            onKeyDown={handleEnterKey}
+          />
+        </label>
+      </div>
+
+      {selectionError && <p className="repo-picker__error">{selectionError}</p>}
 
       {selected.length > 0 && (
-        <ul className="repo-picker__selected">
+        <ul className="repo-picker__selected" aria-label="Selected repos">
           {selected.map(fullName => (
             <li key={fullName} className="chip chip--pill">
               {fullName}
@@ -39,17 +76,8 @@ export default function RepoPicker({ repos, loading, error, selected, onToggle }
         </ul>
       )}
 
-      <input
-        type="search"
-        className="input repo-picker__search"
-        placeholder="Search repos..."
-        aria-label="Search repos"
-        value={search}
-        onChange={event => setSearch(event.target.value)}
-      />
-
       <RepoOptions repos={visibleRepos} loading={loading} error={error} selected={selected} onToggle={onToggle} />
-    </fieldset>
+    </section>
   )
 }
 
@@ -65,16 +93,17 @@ function RepoOptions({ repos, loading, error, selected, onToggle }) {
       {repos.map(repo => {
         const isSelected = selected.includes(repo.fullName)
         return (
-          <li key={repo.fullName}>
+          <li key={repo.fullName} className="repo-picker__item">
             <label className="repo-picker__option">
               <input
                 type="checkbox"
+                className="repo-picker__checkbox"
                 checked={isSelected}
                 disabled={isFull && !isSelected}
                 onChange={() => onToggle(repo.fullName)}
               />
               <span className="repo-picker__name">{repo.fullName}</span>
-              {repo.language && <span className="repo-picker__language">{repo.language}</span>}
+              {repo.description && <span className="repo-picker__about">{repo.description}</span>}
             </label>
           </li>
         )

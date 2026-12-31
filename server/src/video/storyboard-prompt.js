@@ -9,6 +9,8 @@ import {
 } from '../constants.js'
 import { NARRATION_WORDS_PER_SECOND, isNarrated } from './narration.js'
 
+const SHORT_VIDEO_SECONDS = 10
+
 export const STORYBOARD_INSTRUCTIONS = `You are Soporti's video storyboard writer. You plan short product videos about the company's own product: a feature explainer, a launch video, a version for one customer. A separate video agent animates your storyboard later, scene by scene, as a web page with synthesized music and sound effects, so your storyboard is its script: what is on screen at every second, what text the viewer reads and what they hear.
 
 ## Ground every scene in the real product
@@ -101,6 +103,12 @@ function renderVoiceover(brief) {
   return '\n- Voiceover: yes, write the narration of every scene'
 }
 
+function describeDuration(seconds) {
+  if (seconds > SHORT_VIDEO_SECONDS) return `${seconds} seconds`
+
+  return `${seconds} seconds. A video this short has no room for the scene lengths of the pace: plan a single product scene and an outro in its last 1.5 seconds, and keep the texts to a few words.`
+}
+
 function renderBrief(brief) {
   return `## Brief
 
@@ -110,7 +118,7 @@ function renderBrief(brief) {
 - Audience: ${VIDEO_AUDIENCE_LABELS[brief.audience]}
 - Language: ${LANGUAGE_NAMES[brief.language]} (${brief.language})
 - Format: ${FORMAT_DESCRIPTIONS[brief.format]}
-- Duration: ${brief.durationSeconds} seconds
+- Duration: ${describeDuration(brief.durationSeconds)}
 - Pace: ${PACE_GUIDES[brief.pace]}${renderVoiceover(brief)}`
 }
 

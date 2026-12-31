@@ -155,44 +155,20 @@ describe('Videos', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
   })
 
-  it('opens the brief and closes it again', async () => {
+  it('links to the page of a new video', async () => {
     const user = userEvent.setup()
-    mockApi({ 'GET /api/videos': respond({ videos: [] }), 'GET /api/repos': respond({ repos: [] }) })
-
-    render(
-      <MemoryRouter>
-        <Videos />
-      </MemoryRouter>
-    )
-    await user.click(screen.getByRole('button', { name: 'New video' }))
-    expect(screen.getByRole('heading', { name: 'New video' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(screen.queryByRole('heading', { name: 'New video' })).toBeNull()
-  })
-
-  it('opens the studio of the video it creates', async () => {
-    const user = userEvent.setup()
-    mockApi({
-      'GET /api/videos': respond({ videos: [] }),
-      'GET /api/repos': respond({ repos: [{ fullName: 'acme/shop' }] }),
-      'POST /api/videos': respond({ video: { id: VIDEO_ID, title: 'Reports', stage: 'drafting' } }, 201),
-    })
+    mockApi({ 'GET /api/videos': respond({ videos: [] }) })
 
     render(
       <MemoryRouter initialEntries={['/videos']}>
         <Routes>
           <Route path="/videos" element={<Videos />} />
-          <Route path="/videos/:id" element={<p>Studio page</p>} />
+          <Route path="/videos/new" element={<p>New video page</p>} />
         </Routes>
       </MemoryRouter>
     )
-    await user.click(screen.getByRole('button', { name: 'New video' }))
-    await user.type(screen.getByRole('textbox', { name: 'What should the video tell?' }), 'How sharing works')
-    await user.click(await screen.findByRole('checkbox', { name: 'acme/shop' }))
-    await user.click(screen.getByRole('button', { name: 'Create video' }))
+    await user.click(screen.getByRole('link', { name: 'New video' }))
 
-    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(screen.getByText('New video page')).toBeInTheDocument()
   })
 })

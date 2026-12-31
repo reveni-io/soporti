@@ -11,9 +11,10 @@ describe('VideosTile', () => {
     const { container } = render(<VideosTile />)
 
     expect(screen.getByText('Emails that sound like you')).toBeInTheDocument()
-    expect(screen.getByText('MP4 · 1080p · 0:30')).toBeInTheDocument()
+    expect(screen.getByText('MP4 · 1080p · 0:45')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__phase--done')).toHaveLength(5)
-    expect(screen.getByText('16:9')).toBeInTheDocument()
+    expect(screen.getByText('Wide 16:9')).toBeInTheDocument()
+    expect(screen.getByText('45 s')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__wave span').length).toBeGreaterThan(0)
   })
 
@@ -72,10 +73,10 @@ describe('VideosTile', () => {
 
       await advance(1500)
       expect(phase('Rendering')).toHaveClass('lp-videos-tile__phase--current')
-      expect(screen.queryByText('MP4 · 1080p · 0:30')).not.toBeInTheDocument()
+      expect(screen.queryByText('MP4 · 1080p · 0:45')).not.toBeInTheDocument()
 
       await advance(2600)
-      expect(screen.getByText('MP4 · 1080p · 0:30')).toBeInTheDocument()
+      expect(screen.getByText('MP4 · 1080p · 0:45')).toBeInTheDocument()
       expect(phase('Ready')).toHaveClass('lp-videos-tile__phase--done')
 
       await advance(4400)
