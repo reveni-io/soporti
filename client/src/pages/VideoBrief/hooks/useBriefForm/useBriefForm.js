@@ -6,6 +6,7 @@ import { DEFAULT_BRIEF } from '../../brief-options.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
+const NO_FIELDS = []
 const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
 const NOTHING_DEDUCED = { fields: {}, candidates: NO_CANDIDATES }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
@@ -61,8 +62,8 @@ function describeRepoMatch(touched, suggestion) {
   return { candidates: suggestion.candidates, isNoRepoMatch }
 }
 
-function isOptionFilledIn(touched, suggestion) {
-  return Object.keys(suggestion.fields).some(field => OPTION_FIELDS.has(field) && !touched.has(field))
+function filledInOptions(touched, suggestion) {
+  return Object.keys(suggestion.fields).filter(field => OPTION_FIELDS.has(field) && !touched.has(field))
 }
 
 export function useBriefForm({ token, onLogout, onCreated }) {
@@ -70,7 +71,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
-  const [isFilledIn, setIsFilledIn] = useState(false)
+  const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -97,11 +98,12 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setFields(previous => fillIn(previous, touched, next))
     setRepoMatch(describeRepoMatch(touched, next))
-    setIsFilledIn(isOptionFilledIn(touched, next))
+    setFilledOptions(filledInOptions(touched, next))
   }
 
   function touch(name) {
     touchedRef.current.add(name)
+    setFilledOptions(previous => previous.filter(field => field !== name))
 
     if (name === 'repos') setRepoMatch(previous => ({ ...previous, isNoRepoMatch: false }))
   }
@@ -113,7 +115,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
-    setIsFilledIn(false)
+    setFilledOptions(NO_FIELDS)
     suggestion.request(idea, { isImmediate })
   }
 
@@ -165,7 +167,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,
     isFilling: suggestion.isPending,
-    isFilledIn,
+    isFilledIn: filledOptions.length > 0,
     setIdea,
     pasteIdea,
     setField,

@@ -45,6 +45,7 @@ export async function trackAgentRun(
     result = await runAgent()
   } catch (err) {
     if (!signal?.aborted) await recordAgentRun({ channel, status: RUN_STATUS_ERROR, subject, userId })
+
     throw err
   }
 

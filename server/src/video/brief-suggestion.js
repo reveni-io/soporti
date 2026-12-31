@@ -4,6 +4,7 @@ import { resolveModelForAgent } from '../llm/model.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { listRepos } from '../github/client.js'
+import { getGithubToken } from '../github/settings.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { parseDuration, parsePath } from './brief.js'
 import { BRIEF_SUGGESTION_INSTRUCTIONS, buildBriefSuggestionPrompt } from './brief-suggestion-prompt.js'
@@ -119,12 +120,17 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
 }
 
 export async function suggestBrief(idea, { userId, signal }) {
-  if (!(await isVideoConfigured())) return null
+  const [isConfigured, githubToken] = await Promise.all([isVideoConfigured(), getGithubToken()])
+
+  if (!isConfigured || !githubToken) return null
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
 
   try {
     const repos = await listRepos({ signal: limited })
+
+    if (repos.length === 0) return null
+
     const output = await runSuggestionAgent(idea, repos, { userId, signal: limited, cancelSignal: signal })
 
     return output ? parseSuggestion(output, repos) : null

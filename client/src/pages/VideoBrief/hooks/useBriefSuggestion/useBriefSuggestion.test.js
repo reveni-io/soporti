@@ -120,5 +120,6 @@ describe('useBriefSuggestion', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(onLogout).toHaveBeenCalledWith()
   })
 })

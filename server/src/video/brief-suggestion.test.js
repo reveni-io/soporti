@@ -23,6 +23,7 @@ vi.mock('../agent/run-tracking.js', () => {
   }
 })
 vi.mock('../github/client.js', () => ({ listRepos: vi.fn() }))
+vi.mock('../github/settings.js', () => ({ getGithubToken: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')
@@ -30,6 +31,7 @@ const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { traceAgentRun, trackAgentRun } = await import('../agent/run-tracking.js')
 const { listRepos } = await import('../github/client.js')
+const { getGithubToken } = await import('../github/settings.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { suggestBrief } = await import('./brief-suggestion.js')
 
@@ -60,6 +62,7 @@ beforeEach(() => {
   getVideoModelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-test', effort: 'max' })
   resolveModelForAgent.mockResolvedValue({ model: 'model', modelSettings: { reasoning: { effort: 'low' } } })
   listRepos.mockResolvedValue(REPOS)
+  getGithubToken.mockResolvedValue('ghp_test')
   answer({})
 })
 
@@ -171,6 +174,28 @@ describe('suggestBrief', () => {
     expect(suggestion).toBeNull()
     expect(listRepos).not.toHaveBeenCalled()
     expect(runStreamed).not.toHaveBeenCalled()
+  })
+
+  it('returns no suggestion without listing repos or asking the model when no GitHub token is set', async () => {
+    getGithubToken.mockResolvedValue(null)
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(getGithubToken).toHaveBeenCalledTimes(1)
+    expect(listRepos).not.toHaveBeenCalled()
+    expect(runStreamed).not.toHaveBeenCalled()
+  })
+
+  it('asks the model nothing when there is no repo to choose from', async () => {
+    listRepos.mockResolvedValue([])
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(listRepos).toHaveBeenCalledTimes(1)
+    expect(runStreamed).not.toHaveBeenCalled()
+    expect(trackAgentRun).not.toHaveBeenCalled()
   })
 
   it('returns no suggestion when the request is cancelled', async () => {

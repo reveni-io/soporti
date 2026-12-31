@@ -184,6 +184,27 @@ describe('useBriefForm', () => {
     expect(result.current.fields).toMatchObject({ repos: ['acme/api'], format: '1:1', durationSeconds: 45 })
   })
 
+  it('keeps the filled-in note while one filled-in option is left and drops it once the person set them all', async () => {
+    vi.useFakeTimers()
+    global.fetch = serve({ suggestion: { fields: { format: '9:16', durationSeconds: 45 }, candidates: [] } })
+
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setIdea('A 45 s vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(result.current.isFilledIn).toBe(true)
+
+    act(() => result.current.setField('format', '1:1'))
+
+    expect(result.current.isFilledIn).toBe(true)
+
+    act(() => result.current.setField('durationSeconds', 30))
+
+    expect(result.current.isFilledIn).toBe(false)
+    expect(result.current.fields).toMatchObject({ format: '1:1', durationSeconds: 30 })
+  })
+
   it('asks right away when a link is pasted', async () => {
     global.fetch = serve({ suggestion: { fields: {}, candidates: [] } })
 
@@ -343,5 +364,6 @@ describe('useBriefForm', () => {
     expect(creationCalls()).toHaveLength(1)
     expect(createdBrief()).toMatchObject({ idea: 'Reports', repos: ['acme/shop'], format: '16:9' })
     expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
 })
