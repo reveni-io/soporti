@@ -2,15 +2,23 @@ import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { videoVoiceClips, videos } from './schema.js'
 
-export async function findVoiceClipDurations(videoId, keys) {
-  if (keys.length === 0) return new Map()
-
+async function selectDurations(where) {
   const rows = await getDb()
     .select({ key: videoVoiceClips.key, durationMs: videoVoiceClips.durationMs })
     .from(videoVoiceClips)
-    .where(and(eq(videoVoiceClips.videoId, videoId), inArray(videoVoiceClips.key, keys)))
+    .where(where)
 
   return new Map(rows.map(row => [row.key, row.durationMs]))
+}
+
+export async function findVoiceClipDurations(videoId, keys) {
+  if (keys.length === 0) return new Map()
+
+  return selectDurations(and(eq(videoVoiceClips.videoId, videoId), inArray(videoVoiceClips.key, keys)))
+}
+
+export async function listVoiceClipDurations(videoId) {
+  return selectDurations(eq(videoVoiceClips.videoId, videoId))
 }
 
 export async function readVoiceClip(videoId, key) {

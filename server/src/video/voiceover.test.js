@@ -4,13 +4,20 @@ vi.mock('../voice/client.js', () => {
   return { getActiveVoice: vi.fn(), isSpeechReady: vi.fn(), recordSpeech: vi.fn() }
 })
 vi.mock('../db/video-voice-clips.js', () => {
-  return { findVoiceClipDurations: vi.fn(), pruneVoiceClips: vi.fn(), readVoiceClip: vi.fn(), saveVoiceClip: vi.fn() }
+  return {
+    findVoiceClipDurations: vi.fn(),
+    listVoiceClipDurations: vi.fn(),
+    pruneVoiceClips: vi.fn(),
+    readVoiceClip: vi.fn(),
+    saveVoiceClip: vi.fn(),
+  }
 })
 
 const { getActiveVoice, isSpeechReady, recordSpeech } = await import('../voice/client.js')
-const { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
+const { findVoiceClipDurations, listVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
   await import('../db/video-voice-clips.js')
-const { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } = await import('./voiceover.js')
+const { VoiceoverUnavailableError, loadNarrationDurations, loadRecordedVoice, narrationDurations, readSceneVoice } =
+  await import('./voiceover.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const KEY_RE = /^[0-9a-f]{64}$/
@@ -165,6 +172,38 @@ describe('readSceneVoice', () => {
     await expect(readSceneVoice(video(), 'aaaa1111', { userId: 7 })).rejects.toThrow('Cartesia is down')
     expect(saveVoiceClip).not.toHaveBeenCalled()
     expect(pruneVoiceClips).not.toHaveBeenCalled()
+  })
+})
+
+describe('loadRecordedVoice and narrationDurations', () => {
+  it('reads the active voice and every clip of the video, then matches the scenes to them without reading again', async () => {
+    getActiveVoice.mockResolvedValueOnce({ provider: 'cartesia', id: 'voice-mateo' })
+    await readSceneVoice(video(), 'cccc3333', { userId: 7 })
+    await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+    const [mateo, clara] = [savedKey(0), savedKey(1)]
+    getActiveVoice.mockClear()
+
+    listVoiceClipDurations.mockResolvedValue(
+      new Map([
+        [clara, 2100],
+        [mateo, 900],
+      ])
+    )
+
+    const recorded = await loadRecordedVoice(VIDEO_ID)
+
+    expect(recorded).toEqual({
+      voice: CLARA,
+      stored: new Map([
+        [clara, 2100],
+        [mateo, 900],
+      ]),
+    })
+    expect(listVoiceClipDurations).toHaveBeenCalledTimes(1)
+    expect(listVoiceClipDurations).toHaveBeenCalledWith(VIDEO_ID)
+    expect(narrationDurations(video(), recorded)).toEqual(new Map([['aaaa1111', 2100]]))
+    expect(narrationDurations(video({ brief: { language: 'es' } }), recorded)).toEqual(new Map())
+    expect(getActiveVoice).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -30,7 +30,13 @@ import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
 import { describeUnfitNarrations } from '../video/storyboard-notices.js'
-import { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } from '../video/voiceover.js'
+import {
+  VoiceoverUnavailableError,
+  loadNarrationDurations,
+  loadRecordedVoice,
+  narrationDurations,
+  readSceneVoice,
+} from '../video/voiceover.js'
 import { isSpeechReady } from '../voice/client.js'
 import { pcmToWav } from '../voice/wav.js'
 import { SpeechProviderError } from '../voice/speech-error.js'
@@ -144,10 +150,10 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
-async function longNarrationError(video) {
+function longNarrationError(video, recorded) {
   if (!isNarrated(video.brief)) return null
 
-  const long = findLongNarrations(video.storyboard.scenes, await loadNarrationDurations(video))
+  const long = findLongNarrations(video.storyboard.scenes, narrationDurations(video, recorded))
 
   if (long.length === 0) return null
 
@@ -323,7 +329,7 @@ router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
   } catch (err) {
     if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
     if (err instanceof SpeechProviderError) {
-      console.error('The voice provider failed to read the voiceover of a scene:', err)
+      console.error('Failed to read the voiceover of a scene with the voice provider:', err)
       return res.status(502).json({ error: err.userMessage ?? VOICE_PROVIDER_FAILED_ERROR })
     }
 
@@ -336,7 +342,8 @@ router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
-    const result = await startProduction(id, req.user.id, longNarrationError)
+    const recorded = await loadRecordedVoice(id)
+    const result = await startProduction(id, req.user.id, video => longNarrationError(video, recorded))
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
     if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })

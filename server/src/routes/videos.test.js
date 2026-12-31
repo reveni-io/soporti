@@ -42,7 +42,13 @@ vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
 vi.mock('../video/voiceover.js', async () => {
   const { VoiceoverUnavailableError } = await vi.importActual('../video/voiceover.js')
 
-  return { VoiceoverUnavailableError, loadNarrationDurations: vi.fn(), readSceneVoice: vi.fn() }
+  return {
+    VoiceoverUnavailableError,
+    loadNarrationDurations: vi.fn(),
+    loadRecordedVoice: vi.fn(),
+    narrationDurations: vi.fn(),
+    readSceneVoice: vi.fn(),
+  }
 })
 
 const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
@@ -55,11 +61,13 @@ const { parseBrief, briefTitle } = await import('../video/brief.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
-const { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } = await import('../video/voiceover.js')
+const { VoiceoverUnavailableError, loadNarrationDurations, loadRecordedVoice, narrationDurations, readSceneVoice } =
+  await import('../video/voiceover.js')
 const { SpeechProviderError } = await import('../voice/speech-error.js')
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+const RECORDED = { voice: { provider: 'cartesia', id: 'voice-clara' }, stored: new Map() }
 const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 
@@ -92,6 +100,8 @@ describe('videos routes', () => {
     versions.listVersionSummaries.mockResolvedValue([])
     versions.listActiveVersionIds.mockResolvedValue([])
     loadNarrationDurations.mockResolvedValue(new Map())
+    loadRecordedVoice.mockResolvedValue(RECORDED)
+    narrationDurations.mockReturnValue(new Map())
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -692,7 +702,7 @@ describe('videos routes', () => {
   describe('POST /:id/generate', () => {
     function startAgainst(video) {
       versions.startProduction.mockImplementation(async (_id, _userId, check) => {
-        const error = await check(video)
+        const error = check(video)
 
         return error ? { status: 'invalid', error } : { status: 'ok' }
       })
@@ -741,13 +751,31 @@ describe('videos routes', () => {
       const video = videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard })
       startAgainst(video)
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
-      loadNarrationDurations.mockResolvedValue(new Map([['a1', 1950]]))
+      narrationDurations.mockReturnValue(new Map([['a1', 1950]]))
 
       const res = await request(app).post(`/${VIDEO_ID}/generate`)
 
       expect(res.status).toBe(202)
-      expect(loadNarrationDurations).toHaveBeenCalledTimes(2)
-      expect(loadNarrationDurations).toHaveBeenNthCalledWith(1, video)
+      expect(loadRecordedVoice).toHaveBeenCalledTimes(1)
+      expect(loadRecordedVoice).toHaveBeenCalledWith(VIDEO_ID)
+      expect(narrationDurations).toHaveBeenCalledTimes(1)
+      expect(narrationDurations).toHaveBeenCalledWith(video, RECORDED)
+    })
+
+    it('reads the recorded audio before production locks the video, never from inside the lock', async () => {
+      const order = []
+      loadRecordedVoice.mockImplementation(async () => {
+        order.push('read')
+        return RECORDED
+      })
+      versions.startProduction.mockImplementation(async () => {
+        order.push('lock')
+        return { status: 'conflict' }
+      })
+
+      await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(order).toEqual(['read', 'lock'])
     })
 
     it('starts a video whose voiceover fits every scene', async () => {
@@ -850,6 +878,7 @@ describe('videos routes', () => {
       getVideo.mockResolvedValue(narrated)
       const rejectedKey = new SpeechProviderError('401', { userMessage: 'Cartesia rejected the API key.' })
       const timedOut = new SpeechProviderError('Cartesia did not answer within 30 seconds.')
+
       readSceneVoice.mockRejectedValueOnce(rejectedKey).mockRejectedValueOnce(timedOut)
 
       const rejected = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
@@ -862,12 +891,12 @@ describe('videos routes', () => {
       expect(consoleError).toHaveBeenCalledTimes(2)
       expect(consoleError).toHaveBeenNthCalledWith(
         1,
-        'The voice provider failed to read the voiceover of a scene:',
+        'Failed to read the voiceover of a scene with the voice provider:',
         rejectedKey
       )
       expect(consoleError).toHaveBeenNthCalledWith(
         2,
-        'The voice provider failed to read the voiceover of a scene:',
+        'Failed to read the voiceover of a scene with the voice provider:',
         timedOut
       )
     })
@@ -875,6 +904,7 @@ describe('videos routes', () => {
     it('returns a generic 500 for anything else', async () => {
       getVideo.mockResolvedValue(narrated)
       const error = new Error('boom')
+
       readSceneVoice.mockRejectedValueOnce(error)
 
       const failed = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)

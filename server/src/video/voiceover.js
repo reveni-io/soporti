@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import { getActiveVoice, isSpeechReady, recordSpeech } from '../voice/client.js'
-import { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } from '../db/video-voice-clips.js'
+import {
+  findVoiceClipDurations,
+  listVoiceClipDurations,
+  pruneVoiceClips,
+  readVoiceClip,
+  saveVoiceClip,
+} from '../db/video-voice-clips.js'
 import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
 
@@ -40,20 +46,41 @@ function sceneClipKeys(video, voice) {
   return sceneClips(video, voice).map(clip => clip.key)
 }
 
+function hasScript(video) {
+  return Boolean(video.storyboard) && isNarrated(video.brief)
+}
+
 function findNarratedScene(video, sceneId) {
-  if (!video.storyboard || !isNarrated(video.brief)) return null
+  if (!hasScript(video)) return null
 
   return video.storyboard.scenes.find(scene => scene.id === sceneId && scene.narration.trim()) ?? null
 }
 
-export async function loadNarrationDurations(video) {
-  if (!video.storyboard || !isNarrated(video.brief)) return new Map()
-
-  const voice = await getActiveVoice()
+function matchDurations(video, { voice, stored }) {
   const clips = sceneClips(video, voice)
-  const stored = await findVoiceClipDurations(video.id, [...new Set(sceneClipKeys(video, voice))])
 
   return new Map(clips.filter(clip => stored.has(clip.key)).map(clip => [clip.sceneId, stored.get(clip.key)]))
+}
+
+export async function loadNarrationDurations(video) {
+  if (!hasScript(video)) return new Map()
+
+  const voice = await getActiveVoice()
+  const stored = await findVoiceClipDurations(video.id, [...new Set(sceneClipKeys(video, voice))])
+
+  return matchDurations(video, { voice, stored })
+}
+
+export async function loadRecordedVoice(videoId) {
+  const [voice, stored] = await Promise.all([getActiveVoice(), listVoiceClipDurations(videoId)])
+
+  return { voice, stored }
+}
+
+export function narrationDurations(video, recorded) {
+  if (!hasScript(video)) return new Map()
+
+  return matchDurations(video, recorded)
 }
 
 function narrationTexts(storyboard) {

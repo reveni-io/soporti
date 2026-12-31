@@ -45,7 +45,8 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { findVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } = await import('./video-voice-clips.js')
+const { findVoiceClipDurations, listVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
+  await import('./video-voice-clips.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const DIALECT = new PgDialect()
@@ -82,9 +83,32 @@ describe('findVoiceClipDurations', () => {
   })
 })
 
+describe('listVoiceClipDurations', () => {
+  it('maps every stored clip of the video to its duration', async () => {
+    queue = [
+      [
+        { key: 'k1', durationMs: 2100 },
+        { key: 'k2', durationMs: 900 },
+      ],
+    ]
+
+    const durations = await listVoiceClipDurations(VIDEO_ID)
+
+    expect(durations).toEqual(
+      new Map([
+        ['k1', 2100],
+        ['k2', 900],
+      ])
+    )
+    expect(calls).toHaveLength(1)
+    expect(render(calls[0].steps.where)).toEqual({ sql: '"video_voice_clips"."video_id" = $1', params: [VIDEO_ID] })
+  })
+})
+
 describe('readVoiceClip', () => {
   it('reads the audio of a clip of the video, or null', async () => {
     const pcm = Buffer.from([1, 2, 3, 4])
+
     queue = [[{ pcm }], []]
 
     expect(await readVoiceClip(VIDEO_ID, 'k1')).toBe(pcm)
@@ -127,6 +151,7 @@ describe('pruneVoiceClips', () => {
 
   it('locks the video, reads its storyboard and deletes the clips of texts it no longer says', async () => {
     const keptTexts = vi.fn().mockReturnValue(['Hello.', 'Bye.'])
+
     queue = [[{ storyboard }], []]
 
     await pruneVoiceClips(VIDEO_ID, keptTexts)
@@ -157,6 +182,7 @@ describe('pruneVoiceClips', () => {
 
   it('deletes nothing when the video or its storyboard is gone', async () => {
     const keptTexts = vi.fn()
+
     queue = [[], [{ storyboard: null }]]
 
     await pruneVoiceClips(VIDEO_ID, keptTexts)
