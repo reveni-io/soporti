@@ -152,7 +152,12 @@ describe('StoryboardPanel', () => {
   })
 
   it('shows the storyboard of a video in production read-only and says so', () => {
-    const video = { ...storyboardVideoFixture, stage: 'production', status: 'ready' }
+    const video = {
+      ...storyboardVideoFixture,
+      stage: 'production',
+      status: 'ready',
+      storyboardNotices: { missingImages: ['Acme logo'], missingLibraries: [] },
+    }
 
     render(
       <StoryboardPanel video={video} editor={editor({ isEditable: false })} canGenerate={false} onGenerate={vi.fn()} />
@@ -163,6 +168,7 @@ describe('StoryboardPanel', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Generate video' })).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Before you generate' })).toBeNull()
 
     const selected = screen.getByRole('region', { name: 'Selected scene' })
 

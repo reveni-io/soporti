@@ -50,7 +50,7 @@ export default function StoryboardPanel({ video, editor, canGenerate, onGenerate
       </div>
 
       {!isEditable && <p className="note">{READ_ONLY_NOTES[video.stage]}</p>}
-      <StoryboardNotices notices={video.storyboardNotices} />
+      {isEditable && <StoryboardNotices notices={video.storyboardNotices} />}
       <SaveStatus status={editor.status} error={editor.error} onRetry={editor.flush} />
 
       <section className="card storyboard-panel__scene" aria-label="Selected scene">

@@ -76,9 +76,9 @@ describe('useStoryboardEditor', () => {
     expect(result.current.durationSeconds).toBe(30)
 
     act(() => {
-      result.current.edit(scenes =>
-        scenes.map(scene => (scene.id === 'hook' ? { ...scene, durationSeconds: 4 } : scene))
-      )
+      result.current.edit(scenes => {
+        return scenes.map(scene => (scene.id === 'hook' ? { ...scene, durationSeconds: 4 } : scene))
+      })
     })
 
     expect(result.current.durationSeconds).toBe(28)
@@ -109,6 +109,7 @@ describe('useStoryboardEditor', () => {
     })
 
     act(() => result.current.edit(retitle('Now')))
+
     let saved
 
     await act(async () => {
@@ -132,6 +133,7 @@ describe('useStoryboardEditor', () => {
     })
 
     act(() => result.current.edit(retitle('Then')))
+
     let outcome
 
     await act(async () => {
@@ -167,6 +169,7 @@ describe('useStoryboardEditor', () => {
     })
 
     act(() => result.current.edit(retitle('Approved')))
+
     let first
     let second
 
@@ -353,6 +356,7 @@ describe('useStoryboardEditor', () => {
     expect(result.current.status).toBe(STORYBOARD_SAVE_STATUS.IDLE)
 
     rerender({ video: redrafted })
+
     let saved
 
     await act(async () => {
@@ -391,6 +395,7 @@ describe('useStoryboardEditor', () => {
     expect(result.current.error).toBeNull()
 
     rerender({ video: storyboardVideoFixture })
+
     let saved
 
     await act(async () => {

@@ -162,6 +162,7 @@ describe('VideoStudio', () => {
         scenes: [{ ...storyboardVideoFixture.storyboard.scenes[0], onScreenText: 'Sounds like you' }],
       },
     }
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
       [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: edited }),
@@ -193,6 +194,7 @@ describe('VideoStudio', () => {
 
   it('keeps the edit and does not generate when it cannot be saved', async () => {
     const user = userEvent.setup()
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
       [`PUT ${VIDEO_URL}/storyboard`]: respond({ error: 'The video must last from 5 to 90 seconds in total.' }, 400),
@@ -214,6 +216,7 @@ describe('VideoStudio', () => {
   it('saves an edit still being typed before it sends a message', async () => {
     const user = userEvent.setup()
     const revising = { ...storyboardVideoFixture, status: 'drafting', stage: 'drafting' }
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
       [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: storyboardVideoFixture }),
@@ -238,6 +241,7 @@ describe('VideoStudio', () => {
 
   it('opens the storyboard of a video in production and goes back to the video', async () => {
     const user = userEvent.setup()
+
     mockApi({ [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }) })
     render(
       <MemoryRouter>
