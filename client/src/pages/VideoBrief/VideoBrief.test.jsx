@@ -139,6 +139,7 @@ describe('VideoBrief', () => {
         answerSuggestion = resolve
       }),
     })
+
     const user = userEvent.setup()
 
     render(
@@ -395,6 +396,7 @@ describe('VideoBrief', () => {
         suggestion: { fields: { format: '9:16', durationSeconds: 20 }, candidates: ['acme/shop', 'acme/api'] },
       }),
     })
+
     const user = userEvent.setup()
 
     render(

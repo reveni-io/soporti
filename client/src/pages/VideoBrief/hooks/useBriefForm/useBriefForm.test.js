@@ -16,6 +16,10 @@ function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
   })
 }
 
+function suggestionRequests() {
+  return global.fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body).idea])
+}
+
 function creationCalls() {
   return global.fetch.mock.calls.filter(([url]) => url === '/api/videos')
 }
@@ -77,6 +81,7 @@ describe('useBriefForm', () => {
 
   it('posts the brief with the attachments in the contract shape', async () => {
     global.fetch = serve()
+
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
@@ -123,6 +128,7 @@ describe('useBriefForm', () => {
       if (url === '/api/videos/brief-suggestion') return respond({ suggestion: null })
       return respond({ error: 'Invalid brief.' }, 400)
     })
+
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
@@ -140,6 +146,7 @@ describe('useBriefForm', () => {
     global.fetch = serve({
       suggestion: { fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45 }, candidates: [] },
     })
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.setIdea('A 45 s vertical tour of the shop'))
@@ -164,6 +171,7 @@ describe('useBriefForm', () => {
     global.fetch = serve({
       suggestion: { fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45 }, candidates: [] },
     })
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.setField('format', '1:1'))
@@ -176,6 +184,7 @@ describe('useBriefForm', () => {
 
   it('asks right away when a link is pasted', async () => {
     global.fetch = serve({ suggestion: { fields: {}, candidates: [] } })
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/7'))
@@ -187,6 +196,7 @@ describe('useBriefForm', () => {
 
   it('waits for the deduction before it creates the video', async () => {
     global.fetch = serve({ suggestion: { fields: { repos: ['acme/shop'], pace: 'fast' }, candidates: [] } })
+
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
@@ -201,6 +211,7 @@ describe('useBriefForm', () => {
 
   it('asks which repo it is about instead of picking one when it hesitates', async () => {
     global.fetch = serve({ suggestion: { fields: {}, candidates: ['acme/shop', 'acme/ui'] } })
+
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
@@ -215,6 +226,7 @@ describe('useBriefForm', () => {
 
   it('drops the repo question and the filled-in note of a sentence as soon as the sentence changes', async () => {
     global.fetch = serve({ suggestion: { fields: { format: '9:16' }, candidates: ['acme/shop', 'acme/ui'] } })
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.pasteIdea('https://example.com/buttons'))
@@ -232,6 +244,7 @@ describe('useBriefForm', () => {
 
   it('says when no repo fits until the person picks one', async () => {
     global.fetch = serve({ suggestion: { fields: {}, candidates: [] } })
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.pasteIdea('https://example.com'))
@@ -253,6 +266,7 @@ describe('useBriefForm', () => {
       .mockResolvedValueOnce(respond(vertical))
       .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
       .mockResolvedValueOnce(respond(vertical))
+
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
 
     act(() => result.current.setField('pace', 'fast'))
@@ -265,12 +279,17 @@ describe('useBriefForm', () => {
     await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(suggestionRequests()).toEqual([
+      ['/api/videos/brief-suggestion', 'A vertical tour of the shop'],
+      ['/api/videos/brief-suggestion', 'A wide tour of the reports'],
+    ])
     expect(result.current.fields).toMatchObject({ repos: [], format: '16:9', pace: 'fast' })
 
     act(() => result.current.setIdea('A vertical tour of the shop'))
     await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(suggestionRequests()[2]).toEqual(['/api/videos/brief-suggestion', 'A vertical tour of the shop'])
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
 
     act(() => result.current.setIdea(''))
@@ -310,6 +329,7 @@ describe('useBriefForm', () => {
 
   it('creates the video by hand when the deduction fails', async () => {
     global.fetch = serve({ suggestionStatus: 500 })
+
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 

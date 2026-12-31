@@ -118,6 +118,7 @@ describe('suggestBrief', () => {
     await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
 
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
+
     const [{ failureReason }] = trackAgentRun.mock.calls[0]
 
     expect(failureReason({ finalOutput: null })).toBe('The video model returned no brief.')
@@ -192,6 +193,7 @@ describe('suggestBrief', () => {
 
     expect(suggestion).toBeNull()
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
+
     const [{ signal }] = trackAgentRun.mock.calls[0]
 
     expect(signal).toBe(controller.signal)

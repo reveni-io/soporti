@@ -176,6 +176,7 @@ describe('videos routes', () => {
   describe('POST /brief-suggestion', () => {
     it('fills in the brief from the idea and returns what it deduced', async () => {
       const suggestion = { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] }
+
       parseIdea.mockReturnValue({ value: 'A vertical tour of the reports page' })
       suggestBrief.mockResolvedValue(suggestion)
 

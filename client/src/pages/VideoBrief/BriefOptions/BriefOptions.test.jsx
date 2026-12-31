@@ -28,6 +28,7 @@ describe('BriefOptions', () => {
   it('names the formats and reports the one picked', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()
+
     render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
 
     expect(screen.getByRole('radio', { name: 'Square 1:1' })).not.toBeChecked()
@@ -40,7 +41,9 @@ describe('BriefOptions', () => {
 
   it('takes any whole number of seconds from 5 to 90', () => {
     const onChange = vi.fn()
+
     render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
+
     const slider = screen.getByRole('slider', { name: 'Length' })
 
     fireEvent.change(slider, { target: { value: '72' } })
@@ -55,6 +58,7 @@ describe('BriefOptions', () => {
   it('reports the audience, the language and the pace', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()
+
     render(<BriefOptions fields={FIELDS} isFilling={false} isFilledIn={false} onChange={onChange} />)
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Who is it for?' }), 'developers')

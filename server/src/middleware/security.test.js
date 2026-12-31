@@ -161,6 +161,7 @@ describe('setupSecurity', () => {
 
   it('gives the video brief deduction its own rate limiter with 20 req/min, as it runs a model', () => {
     setupSecurity(app)
+
     const suggestionCall = mockRateLimit.mock.calls[6][0]
 
     expect(mockRateLimit).toHaveBeenCalledTimes(9)
@@ -195,6 +196,7 @@ describe('setupSecurity', () => {
 
   it('calls app.use the expected number of times', () => {
     setupSecurity(app)
+
     expect(app.use).toHaveBeenCalledTimes(13)
   })
 })
