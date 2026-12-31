@@ -113,6 +113,7 @@ export const MAX_ATTACHMENT_NAME_LENGTH = 200
 export const VOICE_OPTIONS = ['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse']
 export const DEFAULT_VOICE = 'ash'
 export const SPEECH_SAMPLE_RATE = 24_000
+export const SPEECH_BYTES_PER_SAMPLE = 2
 export const MAX_SPEECH_CHARS = 1_000
 const MAX_VOICE_AUDIO_MB = 10
 export const MAX_VOICE_AUDIO_BYTES = MAX_VOICE_AUDIO_MB * 1024 * 1024

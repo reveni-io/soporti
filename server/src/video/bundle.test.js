@@ -1,9 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { bundleProject, escapeInlineScript, escapeInlineStyle, inlineAssetUrls, readBundleProject } from './bundle.js'
 import { VideoProjectError } from './project-error.js'
-import { SPEECH_SAMPLE_RATE } from '../constants.js'
-
-const PCM_BYTES_PER_SAMPLE = 2
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const KIT = {
   scripts: [
@@ -73,7 +71,7 @@ describe('bundleProject', () => {
 
   it('hands the page each scene voiceover with the length of its audio, and nothing when the video has none', () => {
     const samples = SPEECH_SAMPLE_RATE * 2.35
-    const pcm = Buffer.alloc(samples * PCM_BYTES_PER_SAMPLE, 1)
+    const pcm = Buffer.alloc(samples * SPEECH_BYTES_PER_SAMPLE, 1)
     const voiceover = [{ sceneId: 'a1', pcm }]
 
     const voiced = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover }).html

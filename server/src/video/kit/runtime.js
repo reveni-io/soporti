@@ -12,6 +12,7 @@
   const PCM_SIGN_BIT = 0x8000
   const PCM_WRAP = 0x10000
   const PCM_BYTES_PER_SAMPLE = 2
+  const BITS_PER_BYTE = 8
   const VOICE_DUCK_RAMP = 0.35
   const OUTPUT_CEILING = 0.95
   const SEEK_KEYS = { ArrowRight: 1, ArrowLeft: -1 }
@@ -147,7 +148,7 @@
 
     for (let i = 0; i < samples.length; i++) {
       const offset = PCM_BYTES_PER_SAMPLE * i
-      const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << 8)
+      const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << BITS_PER_BYTE)
       samples[i] = (value & PCM_SIGN_BIT ? value - PCM_WRAP : value) / PCM_FULL_SCALE
     }
 
@@ -205,7 +206,7 @@
   function playMusic(duration, speech) {
     if (!KIT.music) return silence(Math.round(duration * SAMPLE_RATE))
 
-    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE })
+    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE, voiced: speech !== null })
     KIT.music(SYNTH, { cues: window.__CUES__.map(c => ({ ...c })), duration, sampleRate: SAMPLE_RATE })
     return SYNTH.master({ speech: speech?.levels })
   }

@@ -1,6 +1,6 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
-import { SPEECH_SAMPLE_RATE, VIDEO_PROJECT_FILE } from '../constants.js'
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE, VIDEO_PROJECT_FILE } from '../constants.js'
 
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
@@ -36,7 +36,6 @@ export const FORMATS = [
 ]
 const FRAME_RATES = [30, 60]
 const FORMAT_LIST = FORMATS.map(({ width, height, label }) => `${width}×${height} (${label})`).join(', ')
-const PCM_BYTES_PER_SAMPLE = 2
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 
 export function formatSize(bytes) {
@@ -225,11 +224,11 @@ function scriptTag(code, sourceUrl) {
 }
 
 function toVoiceClip({ sceneId, pcm }) {
-  if (!Buffer.isBuffer(pcm) || pcm.length === 0 || pcm.length % PCM_BYTES_PER_SAMPLE !== 0) {
+  if (!Buffer.isBuffer(pcm) || pcm.length === 0 || pcm.length % SPEECH_BYTES_PER_SAMPLE !== 0) {
     throw new TypeError(`The voiceover of scene ${sceneId} is not 16-bit PCM audio.`)
   }
 
-  return { duration: pcm.length / PCM_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE, pcm: pcm.toString('base64') }
+  return { duration: pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE, pcm: pcm.toString('base64') }
 }
 
 function voiceLines(voiceover) {

@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeDom } from '../../__tests__/fake-dom.js'
 import { exampleProjectFixture } from '../__fixtures__/example-project.js'
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../../constants.js'
 
 const SAMPLE_RATE = 48000
-const VOICE_RATE = 24000
+const VOICE_RATE = SPEECH_SAMPLE_RATE
+const PCM_MAX = 0x7fff
 const SILENT_SOUNDTRACK_SHA256 = 'de13fe0b44e5db484222e4db5b7790c158301171f22b914533ac0f0273749cba'
 const PROJECT = { title: 'Test video', width: 1920, height: 1080, fps: 30 }
 
@@ -37,8 +39,13 @@ function rms(samples, from, to) {
 }
 
 function pcmClip(seconds, sample) {
-  const pcm = Buffer.alloc(Math.round(seconds * VOICE_RATE) * 2)
-  for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(sample(i / VOICE_RATE) * 32767), i * 2)
+  const samples = Math.round(seconds * VOICE_RATE)
+  const pcm = Buffer.alloc(samples * SPEECH_BYTES_PER_SAMPLE)
+
+  for (let i = 0; i < samples; i++) {
+    pcm.writeInt16LE(Math.round(sample(i / VOICE_RATE) * PCM_MAX), i * SPEECH_BYTES_PER_SAMPLE)
+  }
+
   return { duration: seconds, pcm: pcm.toString('base64') }
 }
 
@@ -408,6 +415,18 @@ describe('runtime.js with a voiceover', () => {
     expect(ratio(padUnderVoice, padAlone, 3, 3.5)).toBeCloseTo(1, 3)
     expect(ratio(effectUnderVoice, effectAlone, 1.7, 2.3)).toBeGreaterThan(0.5)
     expect(ratio(effectUnderVoice, effectAlone, 1.7, 2.3)).toBeLessThan(0.75)
+  }, 30000)
+
+  it('lowers the reverb and echo of an effect as much as the effect, not as much as the music', async () => {
+    const silence = voiceOf({ a1: pcmClip(1, () => 0) })
+    const tail = S => S.put(S.air(1.2, 0.5), 0, 'sfx', { gain: 0.3, verb: 1, dly: 1 })
+
+    const tailAlone = await renderMusic(tail)
+    const tailUnderVoice = await renderMusic(tail, silence)
+
+    const ratio = rms(tailUnderVoice, 1.7, 2.3) / rms(tailAlone, 1.7, 2.3)
+    expect(ratio).toBeGreaterThan(0.5)
+    expect(ratio).toBeLessThan(0.75)
   }, 30000)
 
   it('keeps a loud voice over loud music under full scale', async () => {

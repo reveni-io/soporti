@@ -1,7 +1,8 @@
 const TIME_EPSILON = 1e-3
+const SHOWN_STEPS_PER_SECOND = 100
 
 function seconds(value) {
-  return `${Math.round(value * 100) / 100} s`
+  return `${Math.round(value * SHOWN_STEPS_PER_SECOND) / SHOWN_STEPS_PER_SECOND} s`
 }
 
 function countPlacements(voices) {

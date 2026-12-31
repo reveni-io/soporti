@@ -437,14 +437,26 @@
     }
   }
 
+  function effectSends() {
+    if (!session.effectSends) session.effectSends = { verb: stereo(session.frames), dly: stereo(session.frames) }
+
+    return session.effectSends
+  }
+
+  function send(voice, name, gains) {
+    mixVoice(voice, session.buses[name], gains.L, gains.R)
+    if (gains.isEffect && session.voiced) mixVoice(voice, effectSends()[name], gains.L, gains.R)
+  }
+
   function put(buffer, t, busName, options = {}) {
     const target = busNamed(busName)
     const { gain = 1, pan = 0, verb = 0, dly = 0, duck = buffer.kick === true } = options
     const [gl, gr] = panGains(pan)
     const voice = { left: buffer.L || buffer, right: buffer.R || buffer, start: Math.round(t * sampleRate) }
+    const isEffect = busName === 'sfx'
     mixVoice(voice, target, gain * gl, gain * gr)
-    if (verb) mixVoice(voice, session.buses.verb, gain * gl * verb, gain * gr * verb)
-    if (dly) mixVoice(voice, session.buses.dly, gain * gl * dly, gain * gr * dly)
+    if (verb) send(voice, 'verb', { L: gain * gl * verb, R: gain * gr * verb, isEffect })
+    if (dly) send(voice, 'dly', { L: gain * gl * dly, R: gain * gr * dly, isEffect })
     if (duck) session.kicks.push(t)
   }
 
@@ -564,6 +576,14 @@
     return sidechain.last
   }
 
+  function roomOf(returns, i, gains) {
+    return (
+      returns.reverb[i] * RETURN_GAINS.reverb * gains.pad +
+      returns.echo[i] * RETURN_GAINS.echo * gains.lead +
+      returns.echoReverb[i] * RETURN_GAINS.echoReverb
+    )
+  }
+
   function mixSample(tracks, i, gains) {
     const music =
       tracks.drums[i] * BUS_GAINS.drums +
@@ -571,11 +591,11 @@
       tracks.pad[i] * BUS_GAINS.pad * gains.pad +
       tracks.lead[i] * BUS_GAINS.lead * gains.lead
     const dry = music * gains.music + tracks.sfx[i] * BUS_GAINS.sfx * gains.sfx
-    const room =
-      tracks.reverb[i] * RETURN_GAINS.reverb * gains.pad +
-      tracks.echo[i] * RETURN_GAINS.echo * gains.lead +
-      tracks.echoReverb[i] * RETURN_GAINS.echoReverb
-    return dry * gains.cut + room * gains.music * gains.room
+    const room = roomOf(tracks, i, gains)
+    if (!tracks.effectRoom) return dry * gains.cut + room * gains.music * gains.room
+
+    const effectRoom = roomOf(tracks.effectRoom, i, gains)
+    return dry * gains.cut + ((room - effectRoom) * gains.music + effectRoom * gains.sfx) * gains.room
   }
 
   function duckUnderVoice(gains, speaking) {
@@ -608,7 +628,22 @@
     tracks.reverb = sources.reverb[channel]
     tracks.echo = sources.echo[channel]
     tracks.echoReverb = sources.echoReverb[channel]
+    if (sources.effectRoom) tracks.effectRoom = returnsOf(sources.effectRoom, channel)
     return tracks
+  }
+
+  function returnsOf(room, channel) {
+    return { reverb: room.reverb[channel], echo: room.echo[channel], echoReverb: room.echoReverb[channel] }
+  }
+
+  function roomReturns(sends) {
+    const echo = pingpong(sends.dly)
+    return { echo, reverb: freeverb(sends.verb, REVERB), echoReverb: freeverb(echo, ECHO_REVERB) }
+  }
+
+  function duckedSources(sources, effectSends) {
+    if (!effectSends) return sources
+    return { ...sources, effectRoom: roomReturns(effectSends) }
   }
 
   function compress(mix) {
@@ -647,7 +682,7 @@
     for (const name of [...BUS_NAMES, ...SEND_NAMES]) buses[name] = stereo(frames)
     sampleRate = options.sampleRate
     random = rng(RANDOM_SEED)
-    session = { duration: options.duration, frames, buses, kicks: [], gaps: [] }
+    session = { duration: options.duration, frames, buses, kicks: [], gaps: [], voiced: options.voiced === true }
   }
 
   function finishMix(sources, frames, sidechain) {
@@ -660,12 +695,13 @@
   }
 
   function master(options = {}) {
-    const { buses, frames, duration, kicks, gaps } = requireSession('SYNTH.master()')
-    const echo = pingpong(buses.dly)
-    const sources = { buses, echo, reverb: freeverb(buses.verb, REVERB), echoReverb: freeverb(echo, ECHO_REVERB) }
+    const { buses, frames, duration, kicks, gaps, effectSends } = requireSession('SYNTH.master()')
+    const sources = { buses, ...roomReturns(buses) }
     const sidechain = { kicks: kicks.slice().sort((a, b) => a - b), gaps }
     const mix = finishMix(sources, frames, sidechain)
-    const ducked = options.speech ? finishMix(sources, frames, { ...sidechain, speech: options.speech }) : mix
+    const ducked = options.speech
+      ? finishMix(duckedSources(sources, effectSends), frames, { ...sidechain, speech: options.speech })
+      : mix
     session = null
 
     const level = peakOf(mix.L, mix.R)
