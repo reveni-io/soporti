@@ -73,7 +73,7 @@ export function createGithubWebhookRouter({
       return res.status(202).json({ queued: false })
     }
 
-    const result = queue.enqueue(job)
+    const result = await queue.enqueue(job)
     if (result.accepted) {
       if (job.kind === REVIEW_KIND_MENTION_COMMAND) acknowledgeCommand(job, logger)
 

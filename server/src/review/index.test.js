@@ -7,12 +7,37 @@ const mockRunReview = vi.fn()
 const mockRunMention = vi.fn()
 const mockGetAuthenticatedLogin = vi.fn()
 
+const mockPostReviewFailure = vi.fn()
+const mockPostMentionFailure = vi.fn()
+
 vi.mock('./reviewer.js', () => ({
   runReview: mockRunReview,
+  postReviewFailure: mockPostReviewFailure,
 }))
 
 vi.mock('./mention.js', () => ({
   runMention: mockRunMention,
+  postMentionFailure: mockPostMentionFailure,
+}))
+
+const storedJobs = []
+const mockSaveReviewJob = vi.fn(async job => {
+  storedJobs.push(job)
+
+  return { accepted: true, superseded: false, replacedIds: [] }
+})
+const mockRequeueInterruptedReviewJobs = vi.fn(async () => ({ abandoned: [], requeued: 0 }))
+
+vi.mock('../db/review-jobs.js', () => ({
+  saveReviewJob: mockSaveReviewJob,
+  claimNextReviewJob: vi.fn(async () => {
+    const job = storedJobs.shift()
+
+    return job ? { id: job.dedupeKey, job } : null
+  }),
+  requeueInterruptedReviewJobs: mockRequeueInterruptedReviewJobs,
+  findReviewJobIds: vi.fn(async ids => new Set(ids)),
+  deleteReviewJob: vi.fn(async () => {}),
 }))
 
 vi.mock('../github/client.js', () => ({
@@ -73,6 +98,8 @@ function reviewRequestedPayload(login) {
 describe('setupReviewWebhook', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    storedJobs.length = 0
     mockGetWebhookSecret.mockResolvedValue('hook-secret')
   })
 
@@ -100,6 +127,7 @@ describe('setupReviewWebhook', () => {
 
     const app = express()
     const queue = setupReviewWebhook(app, { logger: silentLogger })
+    queue.start()
     expect(queue).not.toBeNull()
     await tick()
 
@@ -119,7 +147,8 @@ describe('setupReviewWebhook', () => {
     mockRunMention.mockResolvedValue(undefined)
 
     const app = express()
-    setupReviewWebhook(app, { logger: silentLogger })
+    const queue = setupReviewWebhook(app, { logger: silentLogger })
+    queue.start()
     await tick()
 
     const payload = {
@@ -148,6 +177,7 @@ describe('setupReviewWebhook', () => {
     expect(mockRunMention).toHaveBeenCalledTimes(1)
     expect(mockRunMention.mock.calls[0][0]).toMatchObject({ kind: 'mention', dedupeKey: 'acme-io/app#3@mention-42' })
     expect(mockRunMention.mock.calls[0][1]).toMatchObject({ reviewerLogin: 'soporti-bot' })
+    expect(mockRunMention.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
     expect(mockRunReview).not.toHaveBeenCalled()
   })
 
@@ -156,7 +186,8 @@ describe('setupReviewWebhook', () => {
     mockRunReview.mockResolvedValue(undefined)
 
     const app = express()
-    setupReviewWebhook(app, { logger: silentLogger })
+    const queue = setupReviewWebhook(app, { logger: silentLogger })
+    queue.start()
     await tick()
 
     const first = await signedPost(app, reviewRequestedPayload('soporti-bot'))
@@ -201,10 +232,8 @@ describe('setupReviewWebhook', () => {
     expect(res.body).toEqual({ queued: true })
   })
 
-  it('re-reviews a labeled PR after the configured debounce when new commits are pushed', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  it('stores a push to a labeled PR with the configured debounce', async () => {
     mockGetAuthenticatedLogin.mockResolvedValue('soporti-bot')
-    mockRunReview.mockResolvedValue(undefined)
 
     const app = express()
     setupReviewWebhook(app, { logger: silentLogger })
@@ -218,14 +247,35 @@ describe('setupReviewWebhook', () => {
       pull_request: { ...base.pull_request, labels: [{ name: 'soporti-review' }] },
     }
     const res = await signedPost(app, payload)
-    await vi.advanceTimersByTimeAsync(999)
 
     expect(res.body).toEqual({ queued: true })
-    expect(mockRunReview).not.toHaveBeenCalled()
+    expect(mockSaveReviewJob).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewJob).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'synchronize', dedupeKey: 'acme-io/app#3@cafe123', delayMs: 1000 })
+    )
+  })
 
-    await vi.advanceTimersByTimeAsync(1)
+  it('posts the failure comment on a PR whose review restarts kept cutting short', async () => {
+    const job = { kind: 'review_requested', dedupeKey: 'acme-io/app#3@cafe123', supersedeKey: 'acme-io/app#3' }
+    mockRequeueInterruptedReviewJobs.mockResolvedValueOnce({ abandoned: [job], requeued: 0 })
 
-    expect(mockRunReview).toHaveBeenCalledTimes(1)
-    expect(mockRunReview.mock.calls[0][0]).toMatchObject({ kind: 'synchronize', dedupeKey: 'acme-io/app#3@cafe123' })
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    await tick()
+
+    expect(mockPostReviewFailure).toHaveBeenCalledTimes(1)
+    expect(mockPostReviewFailure).toHaveBeenCalledWith(job, { logger: silentLogger })
+    expect(mockPostMentionFailure).not.toHaveBeenCalled()
+  })
+
+  it('posts the mention failure notice when restarts kept cutting the reply short', async () => {
+    const job = { kind: 'mention', dedupeKey: 'acme-io/app#3@mention-42', commentId: 42 }
+    mockRequeueInterruptedReviewJobs.mockResolvedValueOnce({ abandoned: [job], requeued: 0 })
+
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    await tick()
+
+    expect(mockPostMentionFailure).toHaveBeenCalledTimes(1)
+    expect(mockPostMentionFailure).toHaveBeenCalledWith(job, silentLogger)
+    expect(mockPostReviewFailure).not.toHaveBeenCalled()
   })
 })

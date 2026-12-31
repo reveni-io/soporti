@@ -146,11 +146,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const logCause = turnLimit ? ` hit the turn limit (${turnLimit} turns)` : ''
     logger.error(`[review] Failed ${dedupeKey}:${logCause}`, err)
 
-    try {
-      await createIssueComment(repoFullName, prNumber, buildFailureComment(reviewedSha, turnLimit))
-    } catch (commentErr) {
-      logger.error(`[review] Could not post the failure comment for ${dedupeKey}:`, commentErr)
-    }
+    await postReviewFailure({ ...trigger, headSha: reviewedSha }, { logger, turnLimit })
   } finally {
     await removeEyes(repoFullName, prNumber, eyesId, logger)
     await workspace?.release()
@@ -173,6 +169,14 @@ async function postReview({ repoFullName, prNumber, dedupeKey }, { review, revie
       body: renderReviewBody({ ...review, isInlineInBody: true }),
       event: review.event,
     })
+  }
+}
+
+export async function postReviewFailure({ repoFullName, prNumber, headSha, dedupeKey }, { logger, turnLimit = null }) {
+  try {
+    await createIssueComment(repoFullName, prNumber, buildFailureComment(headSha, turnLimit))
+  } catch (commentErr) {
+    logger.error(`[review] Could not post the failure comment for ${dedupeKey}:`, commentErr)
   }
 }
 

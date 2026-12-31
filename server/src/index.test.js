@@ -100,7 +100,7 @@ vi.mock('./slack/bot.js', () => ({
 }))
 
 vi.mock('./review/index.js', () => ({
-  setupReviewWebhook: vi.fn(() => null),
+  setupReviewWebhook: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
   isReviewConfigured: vi.fn(() => false),
 }))
 
@@ -219,6 +219,14 @@ describe('index.js app setup', () => {
 
       await vi.waitFor(() => expect(runAsLeader).toHaveBeenCalledTimes(1))
       expect(runAsLeader).toHaveBeenCalledWith({ onAcquired: expect.any(Function), onLost: expect.any(Function) })
+    })
+
+    it('resumes the review jobs a restart interrupted', async () => {
+      const { setupReviewWebhook } = await import('./review/index.js')
+      const reviewQueue = setupReviewWebhook.mock.results[0].value
+
+      await vi.waitFor(() => expect(reviewQueue.start).toHaveBeenCalledTimes(1))
+      expect(reviewQueue.start).toHaveBeenCalledWith()
     })
 
     it('fails the storyboard drafts a restart interrupted', async () => {
