@@ -1084,23 +1084,37 @@ describe('hashFiles', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves out traversal, blocked paths and paths that point outside the clone', async () => {
+  it('hashes neither traversal, blocked paths nor paths that point outside the clone, and does not take them for removed', async () => {
     readFile.mockResolvedValue(Buffer.from('button'))
     realpath.mockImplementation(async path => (path.endsWith('/link') ? '/etc/passwd' : path))
 
     const result = await hashFiles('acme/shop', ['../etc/passwd', '.env', 'src/link', 'src/button'])
 
-    expect(result).toEqual(new Map([['src/button', BUTTON_SHA256]]))
+    expect(result).toEqual(
+      new Map([
+        ['../etc/passwd', null],
+        ['.env', null],
+        ['src/link', null],
+        ['src/button', BUTTON_SHA256],
+      ])
+    )
     expect(readFile).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects when a file is there but cannot be read, instead of taking it for removed', async () => {
+  it('gives no hash to a file that is there but cannot be read, instead of taking it for removed', async () => {
     readFile.mockImplementation(async path => {
       if (path.endsWith('/tokens')) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
       return Buffer.from('button')
     })
 
-    await expect(hashFiles('acme/shop', ['src/button', 'src/tokens'])).rejects.toThrow('EACCES: permission denied')
+    const result = await hashFiles('acme/shop', ['src/button', 'src/tokens'])
+
+    expect(result).toEqual(
+      new Map([
+        ['src/button', BUTTON_SHA256],
+        ['src/tokens', null],
+      ])
+    )
     expect(release).toHaveBeenCalledTimes(1)
   })
 

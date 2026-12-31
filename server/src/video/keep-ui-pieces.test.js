@@ -439,14 +439,18 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
-  it('leaves out a piece holding a run of single characters spaced apart, which could be spelled-out text', () => {
+  it('leaves out a piece holding a run of single letters or digits spaced apart, which could be spelled-out text or figures', () => {
     const spelled = withPiece('ui/name.js', "R.setText(n, 'L u c í a  G ó m e z')", {
       draws: 'A name',
       sources: [BUTTON],
     })
     const described = withPiece('ui/card.js', BUTTON_JS, { draws: 'A card for L-u-c-í-a G-ó-m-e-z', sources: [BUTTON] })
+    const digits = withPiece('ui/chart.js', 'const values = [6, 1, 2, 3, 4, 5, 6, 7, 8, 9]', {
+      draws: 'A chart',
+      sources: [BUTTON],
+    })
 
-    for (const files of [spelled, described]) {
+    for (const files of [spelled, described, digits]) {
       expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css'])
     }
   })

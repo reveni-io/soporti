@@ -178,29 +178,26 @@ export function hashFiles(repoFullName, paths) {
 }
 
 function isAbsentFile(err) {
-  const code = err.code ?? err.cause?.code
-
-  return code === undefined || ABSENT_FILE_CODES.has(code)
+  return ABSENT_FILE_CODES.has(err.code ?? err.cause?.code)
 }
 
-async function hashFileAt(localPath, path) {
+async function hashEntryAt(localPath, path) {
   try {
     const target = await resolveInsideClone(localPath, sanitizePath(path))
-
-    return createHash('sha256')
+    const sha = createHash('sha256')
       .update(await readFile(target))
       .digest('hex')
-  } catch (err) {
-    if (isAbsentFile(err)) return null
 
-    throw err
+    return [[path, sha]]
+  } catch (err) {
+    return isAbsentFile(err) ? [] : [[path, null]]
   }
 }
 
 async function hashFilesAt(localPath, paths) {
-  const hashes = await Promise.all(paths.map(path => hashFileAt(localPath, path)))
+  const entries = await Promise.all(paths.map(path => hashEntryAt(localPath, path)))
 
-  return new Map(paths.flatMap((path, index) => (hashes[index] ? [[path, hashes[index]]] : [])))
+  return new Map(entries.flat())
 }
 
 export function pageLines(allLines, range, label) {

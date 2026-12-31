@@ -3,7 +3,7 @@ import { listProjectFiles, readProjectFiles } from '../db/video-files.js'
 import { listReadSources } from '../db/video-versions.js'
 import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, readUiPieces } from '../db/video-ui-pieces.js'
 import { groupPathsByRepo, normalizeSourcePath, sourceKey } from './sources.js'
-import { parseUiPieces } from './ui-pieces.js'
+import { keepSelfContained, parseUiPieces } from './ui-pieces.js'
 import { BYTES_PER_KB, BYTES_PER_MB, UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
 const MAX_SEEDED_PIECES = 12
@@ -34,14 +34,18 @@ async function hashRepoFiles(pieces) {
   return new Map(groups.map(([repo], index) => [repo, hashes[index]]))
 }
 
+function hashOf(file, hashes) {
+  const repoHashes = hashes.get(file.repo)
+
+  return repoHashes ? repoHashes.get(file.path) : null
+}
+
 function comparePiece(piece, hashes) {
   const files = repoFilesOf(piece)
+  const current = files.map(file => hashOf(file, hashes))
 
-  if (files.some(file => !hashes.get(file.repo))) return { piece, isUsable: false, isGone: false }
-
-  const current = files.map(file => hashes.get(file.repo).get(file.path))
-
-  if (current.some(sha => !sha)) return { piece, isUsable: false, isGone: true }
+  if (current.includes(null)) return { piece, isUsable: false, isGone: false }
+  if (current.includes(undefined)) return { piece, isUsable: false, isGone: true }
 
   const changed = files.filter((file, index) => current[index] !== file.sha)
 
@@ -129,7 +133,16 @@ async function compareRepoPieces(brief) {
   const pieces = kept.filter(piece => isFromRepos(piece, brief.repos))
   const hashes = await hashRepoFiles(pieces)
 
-  return pieces.map(piece => comparePiece(piece, hashes))
+  return { compared: pieces.map(piece => comparePiece(piece, hashes)), kitFiles: kept.map(piece => piece.file) }
+}
+
+function selfContained(copied, kitFiles) {
+  const kept = keepSelfContained(
+    kitFiles,
+    copied.map(item => item.piece)
+  )
+
+  return copied.filter(item => kept.includes(item.piece))
 }
 
 function withContent(item, read) {
@@ -148,7 +161,7 @@ async function readChosen(chosen) {
 }
 
 async function copyRepoPieces(job) {
-  const compared = await compareRepoPieces(job.video.brief)
+  const { compared, kitFiles } = await compareRepoPieces(job.video.brief)
 
   await deleteUiPieces(compared.filter(item => item.isGone).map(item => item.piece))
 
@@ -156,7 +169,7 @@ async function copyRepoPieces(job) {
     compared.filter(item => item.isUsable),
     job.video.storyboard
   )
-  const copied = chosen.length === 0 ? [] : await readChosen(chosen)
+  const copied = chosen.length === 0 ? [] : selfContained(await readChosen(chosen), kitFiles)
 
   if (copied.length === 0) return []
 

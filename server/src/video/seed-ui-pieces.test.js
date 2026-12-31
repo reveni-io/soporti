@@ -26,8 +26,13 @@ const LOGO = {
   source: { repo: 'acme/shop', path: 'public/logo.svg' },
 }
 const SAVED_AT = new Date('2026-12-31T05:00:00Z')
+const MAX_SEEDED_PIECES = 12
 
 let nextId = 1
+
+function tokens(overrides = {}) {
+  return piece('ui/tokens.css', { sources: [THEME], ...overrides })
+}
 
 function piece(file, overrides = {}) {
   nextId += 1
@@ -116,6 +121,7 @@ describe('seedUiPieces', () => {
     ])
 
     const copy = copied()
+
     expect(copy.versionId).toBe(41)
     expect(copy.videoId).toBe(VIDEO_ID)
     expect(copy.files).toEqual({
@@ -135,12 +141,18 @@ describe('seedUiPieces', () => {
   })
 
   it('marks a piece out of date when one of its files or assets changed, and counts only the unchanged files as read', async () => {
-    repoAt({ [BUTTON.path]: '1'.repeat(64), [TABLE.path]: TABLE.sha, [LOGO.source.path]: '2'.repeat(64) })
-    keptAs([piece('ui/table.js', { sources: [TABLE, BUTTON], assets: [LOGO] })])
+    repoAt({
+      [THEME.path]: THEME.sha,
+      [BUTTON.path]: '1'.repeat(64),
+      [TABLE.path]: TABLE.sha,
+      [LOGO.source.path]: '2'.repeat(64),
+    })
+    keptAs([tokens(), piece('ui/table.js', { sources: [TABLE, BUTTON], assets: [LOGO] })])
 
     const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(pieces).toEqual([
+      { file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] },
       {
         file: 'ui/table.js',
         draws: 'Draws ui/table.js.',
@@ -150,7 +162,7 @@ describe('seedUiPieces', () => {
         ],
       },
     ])
-    expect(copied().readSources).toEqual([TABLE])
+    expect(copied().readSources).toEqual([THEME, TABLE])
   })
 
   it('counts as read no file that is out of date for any copied piece, even one another piece holds as it is now', async () => {
@@ -169,14 +181,50 @@ describe('seedUiPieces', () => {
   it('removes from the kept pieces one drawn from a file that is no longer in the repository', async () => {
     const gone = piece('ui/table.js', { sources: [TABLE] })
     const goneAsset = piece('ui/header.js', { assets: [LOGO] })
-    repoAt({ [BUTTON.path]: BUTTON.sha })
-    keptAs([gone, piece('ui/button.js'), goneAsset])
+    repoAt({ [THEME.path]: THEME.sha, [BUTTON.path]: BUTTON.sha })
+    keptAs([tokens(), gone, piece('ui/button.js'), goneAsset])
 
     const { uiPieces: pieces } = await seedUiPieces(job())
 
     expect(deleteUiPieces).toHaveBeenCalledTimes(1)
     expect(deleteUiPieces).toHaveBeenCalledWith([summaryOf(gone), summaryOf(goneAsset)])
-    expect(pieces.map(item => item.file)).toEqual(['ui/button.js'])
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/button.js'])
+  })
+
+  it('neither uses nor removes a piece drawn from a file that is there but cannot be read', async () => {
+    hashFiles.mockResolvedValue(
+      new Map([
+        [THEME.path, THEME.sha],
+        [BUTTON.path, BUTTON.sha],
+        [TABLE.path, null],
+      ])
+    )
+    keptAs([tokens(), piece('ui/button.js'), piece('ui/table.js', { sources: [TABLE] })])
+
+    const { uiPieces: pieces } = await seedUiPieces(job())
+
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/button.js'])
+    expect(deleteUiPieces).toHaveBeenCalledTimes(1)
+    expect(deleteUiPieces).toHaveBeenCalledWith([])
+  })
+
+  it('copies no piece that names a piece left out of the copy, and nothing without the tokens', async () => {
+    const table = piece('ui/table.js', { sources: [TABLE], content: "R.use('status-badge')" })
+    const badge = piece('ui/status-badge.js', { sources: [{ ...BUTTON, path: 'src/components/badge' }] })
+    keptAs([tokens(), table, badge, piece('ui/button.js')])
+
+    const { uiPieces: pieces } = await seedUiPieces(job())
+
+    expect(deleteUiPieces).toHaveBeenCalledTimes(1)
+    expect(deleteUiPieces).toHaveBeenCalledWith([summaryOf(badge)])
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/button.js'])
+    expect(Object.keys(copied().files)).toEqual(['ui/tokens.css', 'ui/button.js', 'ui/pieces.json'])
+
+    vi.clearAllMocks()
+    keptAs([piece('ui/button.js')])
+
+    expect(await seedUiPieces(job())).toEqual({ uiPieces: [], isSeeded: false })
+    expect(copyUiPiecesToVersion).not.toHaveBeenCalled()
   })
 
   it('neither uses nor removes the pieces of a repository it cannot read', async () => {
@@ -199,17 +247,17 @@ describe('seedUiPieces', () => {
 
   it('leaves out a piece drawn partly from a repository the brief does not include', async () => {
     const other = { repo: 'acme/admin', path: 'src/button', sha: BUTTON.sha }
-    keptAs([piece('ui/button.js', { sources: [BUTTON, other] }), piece('ui/table.js')])
+    keptAs([piece('ui/tokens.css'), piece('ui/button.js', { sources: [BUTTON, other] }), piece('ui/table.js')])
 
     const { uiPieces: pieces } = await seedUiPieces(job())
 
-    expect(pieces.map(item => item.file)).toEqual(['ui/table.js'])
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/table.js'])
     expect(hashFiles).toHaveBeenCalledTimes(1)
     expect(hashFiles).toHaveBeenCalledWith('acme/shop', [BUTTON.path])
   })
 
   it('starts with the tokens, then the pieces of the screens of the storyboard, then the newest, up to twelve', async () => {
-    const newest = Array.from({ length: 12 }, (_item, index) => piece(`ui/piece-${index}.js`))
+    const newest = Array.from({ length: MAX_SEEDED_PIECES }, (_item, index) => piece(`ui/piece-${index}.js`))
     keptAs([...newest, piece('ui/table.js', { sources: [TABLE] }), piece('ui/tokens.css')])
 
     const { uiPieces: pieces } = await seedUiPieces(job())
@@ -217,7 +265,7 @@ describe('seedUiPieces', () => {
     expect(pieces.map(item => item.file)).toEqual([
       'ui/tokens.css',
       'ui/table.js',
-      ...newest.slice(0, 10).map(item => item.file),
+      ...newest.slice(0, MAX_SEEDED_PIECES - 2).map(item => item.file),
     ])
   })
 
@@ -230,6 +278,7 @@ describe('seedUiPieces', () => {
 
     repoAt({ [BUTTON.path]: BUTTON.sha, 'a.woff2': LOGO.sha256, 'b.woff2': LOGO.sha256, 'c.woff2': LOGO.sha256 })
     keptAs([
+      piece('ui/tokens.css'),
       big,
       tooBig,
       piece('ui/a.js', { assets: [font('a.woff2'), font('b.woff2')] }),
@@ -239,17 +288,21 @@ describe('seedUiPieces', () => {
 
     const { uiPieces: pieces } = await seedUiPieces(job())
 
-    expect(pieces.map(item => item.file)).toEqual(['ui/big.js', 'ui/a.js', 'ui/small.js'])
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/big.js', 'ui/a.js', 'ui/small.js'])
   })
 
   it('leaves out a piece whose asset has the name of a different asset of a piece already in', async () => {
     const oldLogo = { ...LOGO, data: Buffer.from('<svg old/>'), sha256: '9'.repeat(64) }
     repoAt({ [BUTTON.path]: BUTTON.sha, [LOGO.source.path]: LOGO.sha256 })
-    keptAs([piece('ui/header.js', { assets: [LOGO] }), piece('ui/footer.js', { assets: [oldLogo] })])
+    keptAs([
+      piece('ui/tokens.css'),
+      piece('ui/header.js', { assets: [LOGO] }),
+      piece('ui/footer.js', { assets: [oldLogo] }),
+    ])
 
     const { uiPieces: pieces } = await seedUiPieces(job())
 
-    expect(pieces.map(item => item.file)).toEqual(['ui/header.js'])
+    expect(pieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/header.js'])
     expect(copied().assets).toEqual([LOGO])
   })
 
@@ -268,6 +321,7 @@ describe('seedUiPieces', () => {
     expect(pieces).toEqual([{ file: 'ui/tokens.css', draws: 'Draws ui/tokens.css.', changed: [] }])
 
     const copy = copied()
+
     expect(copy.files['ui/tokens.css']).toBe('/* ui/tokens.css */')
     expect(JSON.parse(copy.files['ui/pieces.json'])).toEqual({
       'ui/tokens.css': { draws: 'Draws ui/tokens.css.', sources: [{ repo: 'acme/shop', path: THEME.path }] },
@@ -283,33 +337,39 @@ describe('seedUiPieces', () => {
   })
 
   it('reads the content and the asset bytes of the chosen pieces only', async () => {
-    const newest = Array.from({ length: 14 }, (_item, index) => piece(`ui/piece-${index}.js`))
-    keptAs(newest)
+    const kept = [
+      tokens(),
+      ...Array.from({ length: MAX_SEEDED_PIECES + 1 }, (_item, index) => piece(`ui/piece-${index}.js`)),
+    ]
+    keptAs(kept)
 
     const { uiPieces } = await seedUiPieces(job())
 
-    expect(uiPieces).toHaveLength(12)
+    expect(uiPieces).toHaveLength(MAX_SEEDED_PIECES)
     expect(readUiPieces).toHaveBeenCalledTimes(1)
-    expect(readUiPieces).toHaveBeenCalledWith(newest.slice(0, 12).map(item => item.id))
-    expect(Object.keys(copied().files)).toHaveLength(13)
+    expect(readUiPieces).toHaveBeenCalledWith(kept.slice(0, MAX_SEEDED_PIECES).map(item => item.id))
+    expect(Object.keys(copied().files)).toHaveLength(MAX_SEEDED_PIECES + 1)
   })
 
   it('leaves out of the copy a piece another video saved again after it was compared', async () => {
+    const theme = tokens()
     const button = piece('ui/button.js')
     const table = piece('ui/table.js', { sources: [TABLE] })
-    keptAs([button, table])
+    keptAs([theme, button, table])
     readUiPieces.mockResolvedValue([
+      { id: theme.id, content: theme.content, assets: [], updatedAt: SAVED_AT },
       { id: button.id, content: button.content, assets: [], updatedAt: SAVED_AT },
       { id: table.id, content: '/* newer */', assets: [], updatedAt: new Date('2026-12-31T05:01:00Z') },
     ])
 
     const { uiPieces } = await seedUiPieces(job())
 
-    expect(uiPieces.map(item => item.file)).toEqual(['ui/button.js'])
+    expect(uiPieces.map(item => item.file)).toEqual(['ui/tokens.css', 'ui/button.js'])
 
     const copy = copied()
-    expect(Object.keys(copy.files)).toEqual(['ui/button.js', 'ui/pieces.json'])
-    expect(copy.readSources).toEqual([BUTTON])
+
+    expect(Object.keys(copy.files)).toEqual(['ui/tokens.css', 'ui/button.js', 'ui/pieces.json'])
+    expect(copy.readSources).toEqual([THEME, BUTTON])
   })
 
   it('names again, without copying anything, the pieces a resumed new video holds, out of date for each of their sources it has not read', async () => {

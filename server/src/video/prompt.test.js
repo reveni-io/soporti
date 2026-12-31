@@ -9,6 +9,7 @@ import {
 
 const RUNTIME_ONLY_SYNTH = ['begin', 'master']
 const VOICEOVER_ONLY_HELPERS = ['voice']
+const TASK_HEADING_RE = /^## Your task/gm
 
 let dom
 
@@ -65,7 +66,6 @@ const BRIEF = {
 const STORYBOARD = { title: 'Reports', durationSeconds: 30, scenes: [{ start: 0, end: 30, title: 'All' }] }
 
 const NO_SOURCES = { pending: [], missing: [] }
-const TASK_HEADING_RE = /^## Your task/gm
 
 function prompt({
   version = {},

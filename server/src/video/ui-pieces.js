@@ -1,10 +1,14 @@
 import { normalizeSourcePath, sourceKey } from './sources.js'
-import { UI_PIECES_MANIFEST } from '../constants.js'
+import { toWords } from './private-text.js'
+import { UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
 const UI_PIECES_FOLDER = 'ui/'
 const MAX_DRAWS_LENGTH = 200
 const MAX_PIECE_SOURCES = 12
 const BREAKS_RE = /[\s\p{Cc}]+/gu
+const FILE_NAME_GLUE_RE = /[-_]/g
+const FOLDER_RE = /^.*\//
+const EXTENSION_RE = /\.[^.]*$/
 
 export function toOneLine(text) {
   return text.replace(BREAKS_RE, ' ').trim()
@@ -122,4 +126,34 @@ export function findUiPieceProblems({ files, repos, readSources }) {
   const unread = pieces.map(piece => describeUnopenedSources(piece, readSources)).filter(Boolean)
 
   return [...problems, ...unread]
+}
+
+function pieceName(file) {
+  return file.replace(FOLDER_RE, '').replace(EXTENSION_RE, '').replace(FILE_NAME_GLUE_RE, '').toLowerCase()
+}
+
+function namesIn(content) {
+  return new Set(toWords(content).map(word => word.replace(FILE_NAME_GLUE_RE, '')))
+}
+
+function withoutDependents(kept, leftOut) {
+  const dependents = kept.filter(item => [...leftOut].some(name => item.names.has(name)))
+
+  if (dependents.length === 0) return kept
+
+  const names = dependents.map(item => pieceName(item.piece.file))
+
+  return withoutDependents(
+    kept.filter(item => !dependents.includes(item)),
+    new Set([...leftOut, ...names])
+  )
+}
+
+export function keepSelfContained(uiFiles, candidates) {
+  const candidateFiles = new Set(candidates.map(piece => piece.file))
+  const leftOut = [...new Set(uiFiles)].filter(file => !candidateFiles.has(file))
+  const withNames = candidates.map(piece => ({ piece, names: namesIn(piece.content) }))
+  const kept = withoutDependents(withNames, new Set(leftOut.map(pieceName))).map(item => item.piece)
+
+  return kept.some(piece => piece.file === UI_TOKENS_FILE) ? kept : []
 }
