@@ -56,16 +56,11 @@ describe('resolveIdeaSource', () => {
 
   it('opens the story of a story link with the signal of the caller', async () => {
     const { signal } = new AbortController()
+    const found = { kind: VIDEO_SOURCE_STORY, link: { tool: TOOL_ID, id: STORY_ID } }
 
     shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
 
-    const resolved = await resolveIdeaSource(
-      { kind: VIDEO_SOURCE_STORY, link: { tool: TOOL_ID, id: STORY_ID } },
-      [REPO],
-      {
-        signal,
-      }
-    )
+    const resolved = await resolveIdeaSource(found, [REPO], { signal })
 
     expect(resolved.title).toBe('Repeat an order')
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)

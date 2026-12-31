@@ -7,6 +7,7 @@ const { describeUnreadStory, isStorySource, loadStory, resolveStory } = await im
 const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH } = await import('../constants.js')
 
 const STORY_ID = 1290
+const STORY_TITLE = 'Repeat an order'
 const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
 const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
@@ -18,7 +19,7 @@ const LONG_TITLE_LENGTH = 500
 const LONG_TASK_LENGTH = 1000
 
 function storyFromApi(overrides = {}) {
-  return { name: 'Repeat an order', description: '  From the account page.  ', tasks: [], ...overrides }
+  return { name: STORY_TITLE, description: '  From the account page.  ', tasks: [], ...overrides }
 }
 
 beforeEach(() => {
@@ -41,9 +42,9 @@ describe('resolveStory', () => {
 
     expect(result).toEqual({
       value: SOURCE,
-      title: 'Repeat an order',
+      title: STORY_TITLE,
       toolName: 'Shortcut',
-      story: { title: 'Repeat an order', description: 'From the account page.', tasks: [], moreTasks: 0 },
+      story: { title: STORY_TITLE, description: 'From the account page.', tasks: [], moreTasks: 0 },
     })
   })
 
@@ -142,7 +143,7 @@ describe('describeUnreadStory', () => {
     expect(describeUnreadStory(BRIEF, { story: null })).toBe(
       'Soporti could not read the story the idea links to, so it planned from the idea and the code.'
     )
-    expect(describeUnreadStory(BRIEF, { story: { title: 'Repeat an order' } })).toBeNull()
+    expect(describeUnreadStory(BRIEF, { story: { title: STORY_TITLE } })).toBeNull()
     expect(describeUnreadStory({ idea: 'The cart', source: null }, null)).toBeNull()
   })
 })

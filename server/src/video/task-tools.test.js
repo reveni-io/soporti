@@ -6,8 +6,10 @@ const shortcut = await import('../shortcut/client.js')
 const { findStoryLink, isStoryNotFound, listStoryToolNames, readStory, storyToolName } = await import('./task-tools.js')
 
 const STORY_ID = 1290
+const TOOL_ID = 'shortcut'
+const TOOL_NAME = 'Shortcut'
 const STORY_TITLE = 'Repeat an order'
-const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
+const SOURCE = { kind: 'story', tool: TOOL_ID, id: STORY_ID }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -17,7 +19,7 @@ beforeEach(() => {
 
 describe('listStoryToolNames', () => {
   it('names the task tools that are connected', async () => {
-    expect(await listStoryToolNames()).toEqual(['Shortcut'])
+    expect(await listStoryToolNames()).toEqual([TOOL_NAME])
   })
 
   it('names none when no task tool is connected', async () => {
@@ -31,7 +33,7 @@ describe('findStoryLink', () => {
   it('recognises the link of a story in the text', async () => {
     const link = await findStoryLink(`Show https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order on phones`)
 
-    expect(link).toEqual({ tool: 'shortcut', id: STORY_ID })
+    expect(link).toEqual({ tool: TOOL_ID, id: STORY_ID })
   })
 
   it('finds nothing in a text without a story link', async () => {
@@ -82,7 +84,7 @@ describe('readStory', () => {
 
 describe('storyToolName', () => {
   it('names the task tool of a source', () => {
-    expect(storyToolName(SOURCE)).toBe('Shortcut')
+    expect(storyToolName(SOURCE)).toBe(TOOL_NAME)
   })
 })
 
