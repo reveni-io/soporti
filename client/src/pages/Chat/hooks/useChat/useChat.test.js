@@ -869,6 +869,57 @@ describe('useChat', () => {
       expect(result.current.messages).toHaveLength(3)
     })
 
+    it('sends a skill of the bot by name apart from the skills of the user and labels the message with it', async () => {
+      global.fetch = vi.fn().mockImplementation(url => {
+        if (String(url).includes('/api/bots/')) return Promise.resolve(botMessagesResponse())
+        return Promise.resolve(createSSEResponse([{ type: 'session_id', sessionId: 'bot-conv' }, { type: 'done' }]))
+      })
+
+      const { result } = renderHook(() => useChat('token', vi.fn(), undefined, 5))
+      await act(async () => {
+        await result.current.openBot(5)
+      })
+      await act(async () => {
+        await result.current.sendMessage('order 123', {
+          selectedSources: ['yolo'],
+          profile: 'tech',
+          skills: [{ name: 'refund-reply', isBotSkill: true }],
+        })
+      })
+
+      const chatCall = global.fetch.mock.calls.find(([url]) => url === '/api/chat')
+      const body = JSON.parse(chatCall[1].body)
+      expect(body).toMatchObject({ botId: 5, message: 'order 123', skillIds: [], botSkill: 'refund-reply' })
+      expect(result.current.messages.at(-2)).toEqual({
+        role: 'user',
+        content: 'order 123',
+        skills: [{ name: 'refund-reply', isBotSkill: true }],
+      })
+    })
+
+    it('sends no skill of a bot when the message launches none', async () => {
+      global.fetch = vi.fn().mockImplementation(url => {
+        if (String(url).includes('/api/bots/')) return Promise.resolve(botMessagesResponse())
+        return Promise.resolve(createSSEResponse([{ type: 'session_id', sessionId: 'bot-conv' }, { type: 'done' }]))
+      })
+
+      const { result } = renderHook(() => useChat('token', vi.fn(), undefined, 5))
+      await act(async () => {
+        await result.current.openBot(5)
+      })
+      await act(async () => {
+        await result.current.sendMessage('order 123', {
+          selectedSources: ['yolo'],
+          profile: 'tech',
+          skills: [{ id: 9, name: 'report' }],
+        })
+      })
+
+      const body = JSON.parse(global.fetch.mock.calls.find(([url]) => url === '/api/chat')[1].body)
+      expect(body.skillIds).toEqual([9])
+      expect(body).not.toHaveProperty('botSkill')
+    })
+
     it('never sends a bot id from a normal chat', async () => {
       global.fetch = vi
         .fn()

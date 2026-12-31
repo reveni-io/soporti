@@ -13,7 +13,7 @@ const BASE_PROPS = {
   commandPrefix: '',
   canSend: false,
   menuOpen: false,
-  matchingSkills: [],
+  skillGroups: [],
   menuIndex: 0,
   mentionMenu: { isOpen: false, bots: [], activeIndex: 0, onSelect: vi.fn() },
   onChange: vi.fn(),
@@ -309,11 +309,11 @@ describe('ChatComposer', () => {
   })
 
   it('shows the skill menu only while it is open', () => {
-    const skills = [{ id: 1, name: 'trace-order' }]
-    const { rerender } = render(<ChatComposer {...BASE_PROPS} matchingSkills={skills} />)
+    const skillGroups = [{ key: 'user', title: null, skills: [{ id: 1, name: 'trace-order' }] }]
+    const { rerender } = render(<ChatComposer {...BASE_PROPS} skillGroups={skillGroups} />)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
 
-    rerender(<ChatComposer {...BASE_PROPS} menuOpen matchingSkills={skills} />)
+    rerender(<ChatComposer {...BASE_PROPS} menuOpen skillGroups={skillGroups} />)
 
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     expect(screen.getByText('/trace-order')).toBeInTheDocument()

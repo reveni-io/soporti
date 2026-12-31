@@ -33,7 +33,7 @@ export default function ChatComposer({
   commandPrefix,
   canSend,
   menuOpen,
-  matchingSkills,
+  skillGroups,
   menuIndex,
   mentionMenu,
   onChange,
@@ -81,7 +81,7 @@ export default function ChatComposer({
 
       <div className={`composer__card${isInputLocked ? ' composer__card--locked' : ''}`}>
         {isSnowing && <Snowfall draftLength={input.length} />}
-        {menuOpen && <SkillMenu skills={matchingSkills} activeIndex={menuIndex} onSelect={onSelectSkill} />}
+        {menuOpen && <SkillMenu groups={skillGroups} activeIndex={menuIndex} onSelect={onSelectSkill} />}
         {mentionMenu.isOpen && (
           <BotMentionMenu
             className="composer__mention-menu"

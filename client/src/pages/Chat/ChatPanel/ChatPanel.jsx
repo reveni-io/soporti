@@ -6,6 +6,7 @@ import { useAuthedResource } from '../../../hooks/useAuthedResource/useAuthedRes
 import { getStats } from '../../../services/services.js'
 import { useAttachments } from '../hooks/useAttachments/useAttachments.js'
 import { useAutoScroll } from '../hooks/useAutoScroll/useAutoScroll.js'
+import { useBotSkillCommands } from '../hooks/useBotSkillCommands/useBotSkillCommands.js'
 import { useComposer } from '../hooks/useComposer/useComposer.js'
 import { useMessageRail } from '../hooks/useMessageRail/useMessageRail.js'
 import { useSharedContent } from '../hooks/useSharedContent/useSharedContent.js'
@@ -67,8 +68,10 @@ export default function ChatPanel({
     clearAttachments,
   } = useAttachments(token, onLogout, conversationKey)
   const isEmpty = messages.length === 0
+  const botSkills = useBotSkillCommands(token, { botId: bot?.id ?? null, isAnswering: isLoading, onLogout })
   const { fill, ...composer } = useComposer({
     skills,
+    botSkills: botSkills.skills,
     bots,
     ownBotId: bot?.id ?? null,
     isLoading,
