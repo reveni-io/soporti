@@ -328,6 +328,7 @@ describe('VideoStudio', () => {
     expect(JSON.parse(callsTo('POST', `${VIDEO_URL}/messages`)[0][1].body)).toEqual({
       text: 'Add a closing scene',
       attachments: [],
+      instants: [],
     })
     expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes).toEqual([
       { id: 'send', onScreenText: 'Live in minutes', durationSeconds: 24 },

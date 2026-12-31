@@ -17,6 +17,7 @@ const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
 const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
 const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
 const PREVIEW_SOURCE = 'soporti-preview'
+const PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
 
 let dom
 
@@ -791,7 +792,7 @@ describe('runtime.js in preview mode', () => {
       [1.5, true],
     ])
     expect(host.postMessage).toHaveBeenCalledWith(
-      { source: PREVIEW_SOURCE, type: 'state', time: 1.5, playing: true, duration: 7 },
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 1.5, playing: true, duration: 7 },
       '*'
     )
   })
@@ -807,18 +808,18 @@ describe('runtime.js in preview mode', () => {
     await startRuntime()
     const root = dom.document.body.find('kit-player')
 
-    dom.fire('message', { source: {}, data: { source: PREVIEW_SOURCE, type: 'seek', time: 3 } })
-    dom.fire('message', { source: host, data: { type: 'seek', time: 3 } })
+    dom.fire('message', { source: {}, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 3 } })
+    dom.fire('message', { source: host, data: { type: PREVIEW_MESSAGES.SEEK, time: 3 } })
     expect(seen.at(-1)).toBe(0)
 
-    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: 'seek', time: 4.5 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 4.5 } })
     expect(seen.at(-1)).toBe(4.5)
     expect(root.find('kit-player__time').textContent).toBe('0:04 / 0:07')
 
     root.dispatch('click')
     expect(root.className).toBe('kit-player kit-player--playing')
 
-    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: 'pause' } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.PAUSE } })
     expect(root.className).toBe('kit-player')
     expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
       [0, false],
@@ -827,7 +828,7 @@ describe('runtime.js in preview mode', () => {
       [4.5, false],
     ])
     expect(host.postMessage).toHaveBeenLastCalledWith(
-      { source: PREVIEW_SOURCE, type: 'state', time: 4.5, playing: false, duration: 7 },
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 4.5, playing: false, duration: 7 },
       '*'
     )
   })
@@ -841,9 +842,9 @@ describe('runtime.js in preview mode', () => {
     R.video({ duration: 7, init() {}, update() {} })
     await startRuntime()
 
-    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: 'seek', time: 4.96 } })
-    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: 'seek', time: 5 } })
-    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: 'seek', time: 5 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 4.96 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 5 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 5 } })
 
     expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
       [0, false],
@@ -851,7 +852,7 @@ describe('runtime.js in preview mode', () => {
       [5, false],
     ])
     expect(host.postMessage).toHaveBeenLastCalledWith(
-      { source: PREVIEW_SOURCE, type: 'state', time: 5, playing: false, duration: 7 },
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 5, playing: false, duration: 7 },
       '*'
     )
   })

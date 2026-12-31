@@ -42,6 +42,7 @@
   }
   const HOST_SOURCE = 'soporti-preview'
   const HOST_STEPS_PER_SECOND = 10
+  const HOST_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
   const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
   const SOUND_ON_ICON =
@@ -387,7 +388,7 @@
 
     host.announced = { time: t, playing: player.playing }
     host.window.postMessage(
-      { source: HOST_SOURCE, type: 'state', time: t, playing: player.playing, duration: player.duration },
+      { source: HOST_SOURCE, type: HOST_MESSAGES.STATE, time: t, playing: player.playing, duration: player.duration },
       '*'
     )
   }
@@ -397,8 +398,8 @@
 
     if (!host.window || event.source !== host.window || data?.source !== HOST_SOURCE) return
 
-    if (data.type === 'seek' && Number.isFinite(data.time)) seekTo(data.time)
-    if (data.type === 'pause' && player.playing) pause()
+    if (data.type === HOST_MESSAGES.SEEK && Number.isFinite(data.time)) seekTo(data.time)
+    if (data.type === HOST_MESSAGES.PAUSE && player.playing) pause()
   }
 
   function renderState() {
