@@ -203,7 +203,7 @@ describe('parseBrief', () => {
       number: KEPT_REPO_PULL_REQUEST_NUMBER,
     })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(KEPT_REPO, KEPT_REPO_PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, { signal: undefined })
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {

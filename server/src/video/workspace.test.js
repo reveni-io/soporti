@@ -17,9 +17,12 @@ const { describeUnreadBranch, filterExistingFilesIn, readBinaryFileIn, withBrief
 const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const REPO = 'acme/shop'
+const OTHER_REPO = 'acme/ui'
+const LOGO = 'logo.svg'
+const READ_LIMIT = { maxBytes: 10 }
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
-  repos: [REPO, 'acme/ui'],
+  repos: [REPO, OTHER_REPO],
   source: { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER },
 }
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
