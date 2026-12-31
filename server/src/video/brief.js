@@ -161,20 +161,20 @@ function withSourceRepo(repos, { value, title }) {
   return { value, repos: withRepo, title }
 }
 
-async function parseSource(found, { repos, availableRepos }) {
+async function parseSource(found, { repos, readableRepos }) {
   if (!found) return { value: null, repos, title: null }
 
-  const resolved = await resolveIdeaSource(found, availableRepos)
+  const resolved = await resolveIdeaSource(found, readableRepos)
 
   if (resolved.error) return resolved
 
   return withSourceRepo(repos, resolved)
 }
 
-function sourceOf(idea, found, { repos, availableRepos, savedBrief }) {
+function sourceOf(idea, found, { repos, readableRepos, savedBrief }) {
   if (savedBrief?.idea === idea) return withSourceRepo(repos, { value: savedBrief.source ?? null, title: null })
 
-  return parseSource(found, { repos, availableRepos })
+  return parseSource(found, { repos, readableRepos })
 }
 
 function parseSyncFields(brief) {
@@ -228,7 +228,8 @@ export async function parseBrief(
 
   if (repos.error) return repos
 
-  const source = await sourceOf(idea, found, { repos: repos.value, availableRepos, savedBrief })
+  const readableRepos = [...availableRepos, ...keptRepos]
+  const source = await sourceOf(idea, found, { repos: repos.value, readableRepos, savedBrief })
 
   if (source.error) return source
 

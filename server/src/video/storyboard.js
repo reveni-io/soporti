@@ -207,7 +207,10 @@ async function runStoryboardAgent(video, { userId, signal, workspace, source }) 
   return result.finalOutput
 }
 
-function draftTitle(video, storyboard) {
+function draftTitle(video, storyboard, source) {
+  const sourceTitle = source?.pullRequest?.title ?? source?.story?.title
+
+  if (sourceTitle) return briefTitle(video.brief, sourceTitle)
   if (video.brief.source) return video.title
 
   return storyboard.title.trim() || video.title

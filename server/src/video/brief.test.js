@@ -217,14 +217,28 @@ describe('parseBrief', () => {
   })
 
   it('reads the source again once the idea of a saved video changes', async () => {
-    const savedBrief = {
-      ...validBrief({ idea: STORY_LINK }),
-      source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
-    }
+    const savedBrief = { ...validBrief({ idea: PULL_REQUEST_LINK, repos: [REPO] }), source: PULL_REQUEST_SOURCE }
 
     const result = await parseBrief(validBrief({ idea: 'Show the cart' }), 7, { savedBrief })
 
     expect(result.value.source).toBeNull()
+    expect(getPullRequest).not.toHaveBeenCalled()
+  })
+
+  it('opens a new link of a repo the video keeps, even when the catalog no longer lists it', async () => {
+    const keptRepos = new Set(['acme/legacy'])
+
+    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+
+    const result = await parseBrief(
+      validBrief({ idea: 'https://github.com/acme/legacy/pull/7', repos: ['acme/legacy'] }),
+      7,
+      { keptRepos }
+    )
+
+    expect(result.value.source).toEqual({ kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/legacy', number: 7 })
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, { signal: undefined })
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {

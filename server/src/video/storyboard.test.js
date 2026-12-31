@@ -59,6 +59,7 @@ const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 const PULL_REQUEST_TITLE = 'Add recurring orders'
+const EARLIER_TITLE = 'Fix the old checkout'
 const STORY_TITLE = 'Repeat an order'
 
 function video(overrides = {}) {
@@ -92,14 +93,14 @@ function pullRequestVideo(title = PULL_REQUEST_TITLE) {
   return video({ title, brief })
 }
 
-function storyVideo() {
+function storyVideo(title = STORY_TITLE) {
   const brief = {
     ...video().brief,
     idea: `https://app.shortcut.com/acme/story/${STORY_ID}`,
     source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
   }
 
-  return video({ title: STORY_TITLE, brief })
+  return video({ title, brief })
 }
 
 function scene(start, end, title, sources = []) {
@@ -843,7 +844,7 @@ describe('startStoryboardDraft', () => {
     it('drafts from the idea and says so when the story cannot be read', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       shortcut.getStory.mockRejectedValue(new Error('Shortcut is not configured'))
-      getVideo.mockResolvedValue(storyVideo())
+      getVideo.mockResolvedValue(storyVideo(EARLIER_TITLE))
       runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Repeat')]) })
 
       startStoryboardDraft(VIDEO_ID, 7)
@@ -855,6 +856,20 @@ describe('startStoryboardDraft', () => {
       expect(saveStoryboard.mock.calls[0][2].reply).toBe(
         'Here is a first storyboard.\n\nSoporti could not read the story the idea links to, so it planned from the idea and the code.'
       )
+      expect(saveStoryboard.mock.calls[0][2].title).toBe(EARLIER_TITLE)
+    })
+
+    it('names the video after the story it links to now, even when it was named after another one', async () => {
+      shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
+      getVideo.mockResolvedValue(storyVideo(EARLIER_TITLE))
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Repeat')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard.mock.calls[0][2].title).toBe(STORY_TITLE)
     })
   })
 
