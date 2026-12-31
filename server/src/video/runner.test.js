@@ -6,6 +6,7 @@ vi.mock('../db/video-versions.js', () => {
   return {
     claimNextVersion: vi.fn(),
     failVersion: vi.fn(),
+    getVersionVoiceover: vi.fn(),
     markPreviewReady: vi.fn(),
     markVersionCancelled: vi.fn(),
     materializeVersionFiles: vi.fn(),
@@ -289,6 +290,7 @@ describe('video runner', () => {
       kit: { scripts: [], runtime: '' },
       mode: 'render',
       voiceover: [],
+      subtitles: [],
     })
     expect(captureFrame).toHaveBeenCalledTimes(1)
     expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7, signal: expect.any(AbortSignal) })
@@ -433,6 +435,35 @@ describe('video runner', () => {
       durationMs: 62_000,
       sizeBytes: MP4.length,
     })
+  })
+
+  it('burns in the subtitles of the voiceover when the export asks for them', async () => {
+    versions.getVersionVoiceover.mockResolvedValue([
+      { sceneId: 'b2', text: 'Set it up once.', from: 61.25, to: 62.5 },
+      { sceneId: 'c3', text: 'Never placed.' },
+    ])
+    queueExports(exportJob({ subtitles: true }))
+
+    await startVideoRunner()
+    await settle()
+
+    expect(versions.getVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(versions.getVersionVoiceover).toHaveBeenCalledWith(51)
+    expect(bundleProject).toHaveBeenCalledTimes(1)
+    expect(bundleProject).toHaveBeenCalledWith(
+      expect.objectContaining({ subtitles: [{ text: 'Set it up once.', start: 61.25, end: 62.5 }] })
+    )
+  })
+
+  it('leaves the subtitles out of an export that does not ask for them', async () => {
+    queueExports(exportJob({ subtitles: false }))
+
+    await startVideoRunner()
+    await settle()
+
+    expect(versions.getVersionVoiceover).not.toHaveBeenCalled()
+    expect(bundleProject).toHaveBeenCalledTimes(1)
+    expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ subtitles: [] }))
   })
 
   it('reports the export as one percentage across its phases, with the time left', async () => {

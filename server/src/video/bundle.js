@@ -258,13 +258,20 @@ function voiceLines(voiceover) {
   return [`window.__VOICE__ = ${serializeForScript({ sampleRate: SPEECH_SAMPLE_RATE, clips })}`]
 }
 
-function bootScript({ mode, project, assetUrls, voiceover }) {
+function subtitleLines(subtitles) {
+  if (subtitles.length === 0) return []
+
+  return [`window.__SUBTITLES__ = ${serializeForScript(subtitles)}`]
+}
+
+function bootScript({ mode, project, assetUrls, voiceover, subtitles }) {
   const { title, width, height, fps } = project
   return [
     `<script>window.__MODE__ = ${serializeForScript(mode)}`,
     `window.__PROJECT__ = ${serializeForScript({ title, width, height, fps })}`,
     `window.__ASSETS__ = ${serializeForScript(assetUrls)}`,
     ...voiceLines(voiceover),
+    ...subtitleLines(subtitles),
     '</script>',
   ].join('\n')
 }
@@ -273,12 +280,12 @@ function renderStyles({ project, files, assetUrls }) {
   return project.styles.map(path => escapeInlineStyle(inlineAssetUrls(files[path], { path, assetUrls }))).join('\n')
 }
 
-function renderHtml({ project, files, assetUrls, kit, mode, voiceover }) {
+function renderHtml({ project, files, assetUrls, kit, mode, voiceover, subtitles }) {
   return [
     `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(project.title)}</title>`,
     `<style>${renderStyles({ project, files, assetUrls })}</style>`,
     '</head><body><div id="stage"></div>',
-    bootScript({ mode, project, assetUrls, voiceover }),
+    bootScript({ mode, project, assetUrls, voiceover, subtitles }),
     ...kit.scripts.map(({ name, content }) => scriptTag(content, `kit/${name}`)),
     ...project.scripts.map(path => scriptTag(files[path], path)),
     scriptTag(kit.runtime, 'kit/runtime.js'),
@@ -286,13 +293,13 @@ function renderHtml({ project, files, assetUrls, kit, mode, voiceover }) {
   ].join('\n')
 }
 
-export function bundleProject({ files, assets = {}, kit, mode, voiceover = [] }) {
+export function bundleProject({ files, assets = {}, kit, mode, voiceover = [], subtitles = [] }) {
   validateFiles(files)
   validateAssets(assets)
 
   const project = parseProject(files)
   const assetUrls = buildAssetUrls(assets)
-  const html = renderHtml({ project, files, assetUrls, kit, mode, voiceover })
+  const html = renderHtml({ project, files, assetUrls, kit, mode, voiceover, subtitles })
 
   return { html, project }
 }

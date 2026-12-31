@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSubtitles, hasSubtitles } from './subtitles.js'
+import { buildSubtitles, hasSubtitles, subtitleCues } from './subtitles.js'
 import { MS_PER_SECOND } from '../constants.js'
 
 const MAX_LINE_LENGTH = 42
@@ -25,6 +25,22 @@ function toSeconds(timestamp) {
 
   return hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE + seconds + ms / MS_PER_SECOND
 }
+
+describe('subtitleCues', () => {
+  it('times each cue of the placed lines in the order the video says them, leaving out lines never placed', () => {
+    const script = [
+      { sceneId: 'b2', text: 'Set it up once.', from: 6, to: 7 },
+      { sceneId: 'a1', text: 'Some orders repeat. Fix them.', from: 1, to: 3 },
+      { sceneId: 'c3', text: 'Never placed.' },
+    ]
+
+    expect(subtitleCues(script)).toEqual([
+      { text: 'Some orders repeat.', start: 1, end: 1 + 2 * (19 / 28) },
+      { text: 'Fix them.', start: 1 + 2 * (19 / 28), end: 3 },
+      { text: 'Set it up once.', start: 6, end: 7 },
+    ])
+  })
+})
 
 describe('buildSubtitles', () => {
   it('writes one numbered cue per short sentence, in SubRip time format, at the time the voice says it', () => {

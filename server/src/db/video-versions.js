@@ -60,6 +60,7 @@ const versionColumns = {
   exportProgress: videoVersions.exportProgress,
   exportEtaSeconds: videoVersions.exportEtaSeconds,
   exportError: videoVersions.exportError,
+  exportSubtitles: videoVersions.exportSubtitles,
   createdAt: videoVersions.createdAt,
   startedAt: videoVersions.startedAt,
   finishedAt: videoVersions.finishedAt,

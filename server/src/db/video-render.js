@@ -41,6 +41,7 @@ function toVersionView(version, frames) {
       progress: version.exportProgress,
       etaSeconds: version.exportEtaSeconds,
       error: version.exportError,
+      subtitles: version.exportSubtitles,
     },
     createdAt: version.createdAt,
     startedAt: version.startedAt,

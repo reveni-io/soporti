@@ -495,6 +495,121 @@ describe('runtime.js with a voiceover', () => {
   })
 })
 
+const SUBTITLE_CUES = [
+  { text: 'Some orders repeat.', start: 0.5, end: 2 },
+  { text: 'Set it up\nonce.', start: 2.5, end: 3.5 },
+]
+const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
+const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
+const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
+
+describe('runtime.js with burned-in subtitles', () => {
+  it('draws the line of the moment at the bottom of the frame and hides it between lines', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const R = await loadKit()
+
+    R.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const layer = dom.stage.find('kit-subtitle')
+
+    expect(layer.textContent).toBe('Some orders repeat.')
+    expect(layer.style).toMatchObject({ display: 'block', bottom: '65px', top: '' })
+
+    globalThis.__seek(3)
+
+    expect(layer.textContent).toBe('Set it up\nonce.')
+    expect(layer.style.whiteSpace).toBe('pre-line')
+
+    globalThis.__seek(2.2)
+
+    expect(layer.style.display).toBe('none')
+  })
+
+  it('sizes the lines from the shorter side of the frame and narrows them for a tall video', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const wideKit = await loadKit()
+
+    wideKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const wide = dom.stage.find('kit-subtitle').style
+
+    dom.uninstall()
+    vi.resetModules()
+    dom = installFakeDom({ project: { ...PROJECT, width: 1080, height: 1920 }, subtitles: SUBTITLE_CUES })
+
+    const tallKit = await loadKit()
+
+    tallKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const tall = dom.stage.find('kit-subtitle').style
+
+    expect(wide.font).toMatch(/^600 49px\/1\.3 /)
+    expect(wide.maxWidth).toBe('1651px')
+    expect(tall.font).toMatch(/^600 39px\/1\.3 /)
+    expect(tall.maxWidth).toBe('929px')
+    expect(tall.bottom).toBe('115px')
+  })
+
+  it('moves the line to the top while on-screen text sits where it would be drawn', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const R = await loadKit()
+    let title
+
+    R.video({
+      duration: 4,
+      init(stage) {
+        title = R.el('p', null, stage)
+        title.textContent = 'On screen'
+      },
+      update(t) {
+        title.rect = t < 1.5 ? LOW_TEXT : HIGH_TEXT
+      },
+    })
+    await startRuntime()
+    globalThis.__seek(0.6)
+
+    const layer = dom.stage.find('kit-subtitle')
+
+    layer.rect = BOTTOM_BAND
+    globalThis.__seek(1)
+
+    expect(layer.style).toMatchObject({ top: '65px', bottom: '' })
+
+    globalThis.__seek(1.8)
+
+    expect(layer.style).toMatchObject({ top: '', bottom: '65px' })
+  })
+
+  it('draws nothing without subtitles or in the live preview', async () => {
+    dom = installFakeDom({ project: PROJECT })
+    const renderKit = await loadKit()
+
+    renderKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    expect(dom.stage.find('kit-subtitle')).toBeNull()
+
+    dom.uninstall()
+    vi.resetModules()
+    dom = installFakeDom({ project: PROJECT, mode: 'preview', subtitles: SUBTITLE_CUES })
+
+    const previewKit = await loadKit()
+
+    previewKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    expect(dom.stage.find('kit-subtitle')).toBeNull()
+  })
+})
+
 describe('runtime.js in preview mode', () => {
   it('fits the stage to the window and refits it on resize', async () => {
     dom = installFakeDom({ project: PROJECT, mode: 'preview' })

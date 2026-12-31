@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   claimNextVersion,
   failVersion,
+  getVersionVoiceover,
   markPreviewReady,
   markVersionCancelled,
   materializeVersionFiles,
@@ -29,6 +30,7 @@ import { keepUiPieces } from './keep-ui-pieces.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { subtitleCues } from './subtitles.js'
 import { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } from './version-voiceover.js'
 import { isNarrated } from './narration.js'
 import config from '../config.js'
@@ -87,14 +89,21 @@ function toExportProgress({ phase, done, total, etaSeconds }) {
   return { progress: Math.round(from + (to - from) * fraction), etaSeconds: etaSeconds ?? null }
 }
 
+async function loadSubtitles(job) {
+  if (!job.subtitles) return []
+
+  return subtitleCues((await getVersionVoiceover(job.id)) ?? [])
+}
+
 async function bundleForRender(job) {
-  const [files, assets, voiceover] = await Promise.all([
+  const [files, assets, voiceover, subtitles] = await Promise.all([
     readProjectFiles(job.id),
     loadVideoAssets(job.videoId),
     loadVersionVoiceover(job.id, job.videoId),
+    loadSubtitles(job),
   ])
 
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover }).html
+  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover, subtitles }).html
 }
 
 async function drawThumbnail(job, { durationMs, signal }) {

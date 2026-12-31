@@ -94,6 +94,7 @@ describe('requestExport', () => {
       exportEtaSeconds: null,
       exportError: null,
       exportCancelRequested: false,
+      exportSubtitles: false,
     })
     expect(update.steps.set.exportQueuedAt).toBeInstanceOf(Date)
     expect(update.steps.set).not.toHaveProperty('status')
@@ -109,6 +110,37 @@ describe('requestExport', () => {
     queue = [[{ id: 41, status: 'ready', ...state }]]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
+    expect(updates()).toHaveLength(0)
+  })
+
+  it('exports a version again, without its MP4 meanwhile, when the subtitles asked for change', async () => {
+    queue = [[{ id: 41, status: 'ready', hasVideo: true, hasPlacedVoiceover: true, exportSubtitles: false }], []]
+
+    expect(await db.requestExport(TARGET, { subtitles: true })).toBe('ok')
+    expect(updates()).toHaveLength(1)
+    expect(updates()[0].steps.set).toMatchObject({
+      mp4: null,
+      sizeBytes: null,
+      exportedAt: null,
+      exportStatus: 'queued',
+      exportSubtitles: true,
+    })
+  })
+
+  it.each([
+    ['the subtitles it already has', { subtitles: true }],
+    ['no word on subtitles', {}],
+  ])('keeps the MP4 of a version asked for %s', async (_label, options) => {
+    queue = [[{ id: 41, status: 'ready', hasVideo: true, hasPlacedVoiceover: true, exportSubtitles: true }]]
+
+    expect(await db.requestExport(TARGET, options)).toBe('ok')
+    expect(updates()).toHaveLength(0)
+  })
+
+  it('refuses subtitles for a version whose voiceover was never placed', async () => {
+    queue = [[{ id: 41, status: 'ready', hasVideo: false, hasPlacedVoiceover: false, exportStatus: null }]]
+
+    expect(await db.requestExport(TARGET, { subtitles: true })).toBe('invalid')
     expect(updates()).toHaveLength(0)
   })
 

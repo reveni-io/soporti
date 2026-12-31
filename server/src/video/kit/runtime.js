@@ -16,6 +16,27 @@
   const VOICE_DUCK_RAMP = 0.35
   const OUTPUT_CEILING = 0.95
   const SEEK_KEYS = { ArrowRight: 1, ArrowLeft: -1 }
+  const TEXT_NODE = 3
+  const SUBTITLE_CLASS = 'kit-subtitle'
+  const SUBTITLE_FONT_SHARE = 0.045
+  const SUBTITLE_MARGIN_SHARE = 0.06
+  const SUBTITLE_WIDTH_SHARE = 0.86
+  const SUBTITLE_LINE_CHARS = 42
+  const SUBTITLE_CHAR_EM = 0.56
+  const SUBTITLE_STYLE = {
+    position: 'absolute',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    boxSizing: 'border-box',
+    padding: '0.18em 0.4em',
+    borderRadius: '0.2em',
+    background: 'rgba(0, 0, 0, 0.72)',
+    color: '#fff',
+    textAlign: 'center',
+    whiteSpace: 'pre-line',
+    zIndex: '2147483646',
+    display: 'none',
+  }
   const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
   const SOUND_ON_ICON =
@@ -552,6 +573,85 @@
     requestAnimationFrame(primeSound)
   }
 
+  function subtitleFontSize() {
+    const byShortSide = Math.min(PROJECT.width, PROJECT.height) * SUBTITLE_FONT_SHARE
+    const byWidth = (PROJECT.width * SUBTITLE_WIDTH_SHARE) / (SUBTITLE_LINE_CHARS * SUBTITLE_CHAR_EM)
+
+    return Math.round(Math.min(byShortSide, byWidth))
+  }
+
+  function createSubtitleLayer() {
+    const layer = document.createElement('div')
+
+    layer.className = SUBTITLE_CLASS
+    Object.assign(layer.style, SUBTITLE_STYLE, {
+      maxWidth: `${Math.round(PROJECT.width * SUBTITLE_WIDTH_SHARE)}px`,
+      font: `600 ${subtitleFontSize()}px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif`,
+    })
+
+    return layer
+  }
+
+  function hasOwnText(element) {
+    if (element.children.length === 0) return element.textContent.trim() !== ''
+
+    return Array.from(element.childNodes).some(node => node.nodeType === TEXT_NODE && node.textContent.trim() !== '')
+  }
+
+  function collectTextBoxes(element, layer, boxes) {
+    for (const child of Array.from(element.children)) {
+      if (child === layer) continue
+      if (hasOwnText(child)) boxes.push(child.getBoundingClientRect())
+
+      collectTextBoxes(child, layer, boxes)
+    }
+
+    return boxes
+  }
+
+  function overlaps(a, b) {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  }
+
+  function placeSubtitle(layer) {
+    const margin = `${Math.round(PROJECT.height * SUBTITLE_MARGIN_SHARE)}px`
+
+    Object.assign(layer.style, { top: '', bottom: margin })
+
+    const box = layer.getBoundingClientRect()
+
+    if (!collectTextBoxes(stage, layer, []).some(text => overlaps(text, box))) return
+
+    Object.assign(layer.style, { top: margin, bottom: '' })
+  }
+
+  function drawSubtitle(layer, cues, t) {
+    const cue = cues.find(item => t >= item.start && t < item.end)
+
+    if (!cue) {
+      layer.style.display = 'none'
+      return
+    }
+
+    if (layer.parentNode !== stage) stage.appendChild(layer)
+
+    layer.textContent = cue.text
+    layer.style.display = 'block'
+    placeSubtitle(layer)
+  }
+
+  function showSubtitles(cues) {
+    if (window.__MODE__ !== 'render' || !Array.isArray(cues) || cues.length === 0) return
+
+    const layer = createSubtitleLayer()
+    const seek = window.__seek
+
+    window.__seek = t => {
+      seek(t)
+      drawSubtitle(layer, cues, t)
+    }
+  }
+
   async function boot() {
     prepareStage()
     if (window.__MODE__ === 'preview') fitStage()
@@ -564,6 +664,7 @@
     KIT.sealed = true
     await waitForImages()
     publish(KIT.video)
+    showSubtitles(window.__SUBTITLES__)
     window.__seek(0)
     window.__ready = true
     if (window.__MODE__ === 'preview') startPreview(KIT.video.duration)
