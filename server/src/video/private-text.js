@@ -228,11 +228,11 @@ function openersOf(prose) {
   return openers.filter(word => word && isNameWord(word) && !lowercase.has(word.toLowerCase()))
 }
 
-export function buildPrivateText({ video, requests, data }) {
+export function buildPrivateText({ video, requests, spoken = [], data }) {
   const documents = video.brief.attachments.flatMap(attachment => {
     return [(attachment.name ?? '').replace(FILE_NAME_PUNCTUATION_RE, ' '), attachment.text ?? '']
   })
-  const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests]
+  const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests, ...spoken]
   const { literals, isReadable } = readData(data ?? '')
 
   return {

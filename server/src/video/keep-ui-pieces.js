@@ -1,5 +1,5 @@
 import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
-import { listReadSources, listVideoRequests } from '../db/video-versions.js'
+import { getVersionVoiceover, listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText, toWords } from './private-text.js'
 import { sourceKey } from './sources.js'
@@ -117,10 +117,14 @@ function videoData(files) {
     .join('\n')
 }
 
-export function collectUiPieces({ video, files, assets, readSources, requests }) {
+function spokenLines(voiceover) {
+  return (voiceover ?? []).map(line => line.text)
+}
+
+export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
-  const privateText = buildPrivateText({ video, requests, data: videoData(files) })
+  const privateText = buildPrivateText({ video, requests, spoken: spokenLines(voiceover), data: videoData(files) })
   const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
 
   if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
@@ -131,13 +135,14 @@ export function collectUiPieces({ video, files, assets, readSources, requests })
 }
 
 export async function keepUiPieces(job) {
-  const [files, assets, readSources, requests] = await Promise.all([
+  const [files, assets, readSources, requests, voiceover] = await Promise.all([
     readProjectFiles(job.id),
     loadVideoAssets(job.videoId),
     listReadSources(job.id),
     listVideoRequests(job.videoId),
+    getVersionVoiceover(job.id),
   ])
-  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests })
+  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover })
 
   if (kept.length === 0) return
 

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../db/video-files.js', () => ({ loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }))
-vi.mock('../db/video-versions.js', () => ({ listReadSources: vi.fn(), listVideoRequests: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({
+  getVersionVoiceover: vi.fn(),
+  listReadSources: vi.fn(),
+  listVideoRequests: vi.fn(),
+}))
 vi.mock('../db/video-ui-pieces.js', () => ({ saveUiPieces: vi.fn() }))
 
 const { loadVideoAssets, readProjectFiles } = await import('../db/video-files.js')
-const { listReadSources, listVideoRequests } = await import('../db/video-versions.js')
+const { getVersionVoiceover, listReadSources, listVideoRequests } = await import('../db/video-versions.js')
 const { saveUiPieces } = await import('../db/video-ui-pieces.js')
 const { collectUiPieces, keepUiPieces } = await import('./keep-ui-pieces.js')
 
@@ -95,7 +99,9 @@ function assets(extra = {}) {
 }
 
 function collect({ files = project(), videoAssets = assets(), readSources = reads(), requests = [], ...rest } = {}) {
-  return collectUiPieces({ video: video(rest.video), files, assets: videoAssets, readSources, requests })
+  const { voiceover = null } = rest
+
+  return collectUiPieces({ video: video(rest.video), files, assets: videoAssets, readSources, requests, voiceover })
 }
 
 function keptFiles(result) {
@@ -413,6 +419,17 @@ describe('collectUiPieces', () => {
     expect(keptFiles(result)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
 
+  it('leaves out a piece holding a line of the voiceover the version was read with, even one the storyboard no longer says', () => {
+    const files = withPiece('ui/subtitle.js', "R.setText(n, 'Every refund lands in under a minute')", {
+      draws: 'A subtitle',
+      sources: [BUTTON],
+    })
+    const voiceover = [{ sceneId: 'scene-1', text: 'Every refund lands in under a minute.', durationMs: 2400 }]
+
+    expect(keptFiles(collect({ files }))).toEqual(['ui/button.js', 'ui/tokens.css', 'ui/subtitle.js'])
+    expect(keptFiles(collect({ files, voiceover }))).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
   it('leaves out a piece whose description or file name holds private text', () => {
     const files = withPiece('ui/card.js', BUTTON_JS, { draws: 'Card for Lucía Gómez', sources: [BUTTON] })
     const named = withPiece('ui/refunds-in-two-clicks.js', BUTTON_JS, { draws: 'A card', sources: [BUTTON] })
@@ -442,6 +459,7 @@ describe('keepUiPieces', () => {
     loadVideoAssets.mockResolvedValue(assets())
     listReadSources.mockResolvedValue(reads())
     listVideoRequests.mockResolvedValue(['Make the button bigger.'])
+    getVersionVoiceover.mockResolvedValue(null)
     saveUiPieces.mockResolvedValue()
   })
 
@@ -460,6 +478,23 @@ describe('keepUiPieces', () => {
     expect(listReadSources).toHaveBeenCalledWith(41)
     expect(listVideoRequests).toHaveBeenCalledTimes(1)
     expect(listVideoRequests).toHaveBeenCalledWith('video-1')
+    expect(getVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(getVersionVoiceover).toHaveBeenCalledWith(41)
+    expect(saveUiPieces).toHaveBeenCalledTimes(1)
+    expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
+  it('saves no piece holding a line of the voiceover of the version', async () => {
+    readProjectFiles.mockResolvedValue(
+      withPiece('ui/subtitle.js', "R.setText(node, 'Every refund lands in under a minute')", {
+        draws: 'A subtitle',
+        sources: [BUTTON],
+      })
+    )
+    getVersionVoiceover.mockResolvedValue([{ sceneId: 'scene-1', text: 'Every refund lands in under a minute.' }])
+
+    await keepUiPieces(JOB)
+
     expect(saveUiPieces).toHaveBeenCalledTimes(1)
     expect(saveUiPieces.mock.calls[0][0].map(piece => piece.file)).toEqual(['ui/button.js', 'ui/tokens.css'])
   })
