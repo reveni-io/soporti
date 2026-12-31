@@ -6,7 +6,9 @@ function seconds(value) {
 
 function countPlacements(voices) {
   const counts = new Map()
+
   for (const voice of voices) counts.set(voice.sceneId, (counts.get(voice.sceneId) ?? 0) + 1)
+
   return counts
 }
 
@@ -23,11 +25,15 @@ function describeOverlap(previous, voice) {
 
 function findOverlaps(voices) {
   const sorted = voices.toSorted((a, b) => a.from - b.from)
+  const overlaps = []
+  let longest = sorted[0]
 
-  return sorted.slice(1).flatMap((voice, index) => {
-    const previous = sorted[index]
-    return voice.from < previous.to - TIME_EPSILON ? [describeOverlap(previous, voice)] : []
-  })
+  for (const voice of sorted.slice(1)) {
+    if (voice.from < longest.to - TIME_EPSILON) overlaps.push(describeOverlap(longest, voice))
+    if (voice.to > longest.to) longest = voice
+  }
+
+  return overlaps
 }
 
 function findLateEndings(voices, duration) {

@@ -54,9 +54,12 @@ async function renderedLeft() {
 async function bootExample(voice) {
   const { files, assets } = exampleProjectFixture
   const project = JSON.parse(files['project.json'])
+
   dom = installFakeDom({ project, assets: dataUrls(assets), voice })
   await loadKit()
+
   for (const path of project.scripts) new Function(files[path])()
+
   return project
 }
 

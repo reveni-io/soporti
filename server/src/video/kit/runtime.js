@@ -11,6 +11,7 @@
   const PCM_FULL_SCALE = 0x8000
   const PCM_SIGN_BIT = 0x8000
   const PCM_WRAP = 0x10000
+  const PCM_BYTES_PER_SAMPLE = 2
   const VOICE_DUCK_RAMP = 0.35
   const OUTPUT_CEILING = 0.95
   const SEEK_KEYS = { ArrowRight: 1, ArrowLeft: -1 }
@@ -142,10 +143,11 @@
 
   function decodePcm(base64) {
     const bytes = atob(base64)
-    const samples = new Float32Array(bytes.length >> 1)
+    const samples = new Float32Array(Math.floor(bytes.length / PCM_BYTES_PER_SAMPLE))
 
     for (let i = 0; i < samples.length; i++) {
-      const value = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8)
+      const offset = PCM_BYTES_PER_SAMPLE * i
+      const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << 8)
       samples[i] = (value & PCM_SIGN_BIT ? value - PCM_WRAP : value) / PCM_FULL_SCALE
     }
 

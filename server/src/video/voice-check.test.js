@@ -33,6 +33,15 @@ describe('checkVoices', () => {
     ])
   })
 
+  it('names every voiceover a long one runs over, not only its neighbour', () => {
+    const voices = [placed('a1', 0, 10), placed('b2', 1, 2), placed('c3', 3, 4), placed('d4', 10, 12)]
+
+    expect(checkVoices({ voices, clipIds: ['a1', 'b2', 'c3', 'd4'] }, 12)).toEqual([
+      'The voiceover of scene b2 starts at 1 s, before the one of scene a1 ends at 10 s: two voices never speak at once.',
+      'The voiceover of scene c3 starts at 3 s, before the one of scene a1 ends at 10 s: two voices never speak at once.',
+    ])
+  })
+
   it('fails a voiceover that ends after the video', () => {
     const voices = [placed('a1', 6, 8.4)]
 
