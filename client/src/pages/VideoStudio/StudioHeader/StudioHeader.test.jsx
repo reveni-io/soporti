@@ -15,7 +15,7 @@ describe('StudioHeader', () => {
 
     expect(screen.getByRole('link', { name: 'Back to videos' })).toHaveAttribute('href', '/videos')
     expect(screen.getByRole('heading', { name: 'Email templates' })).toBeInTheDocument()
-    expect(screen.getByText('16:9 · ~30s')).toBeInTheDocument()
+    expect(screen.getByText('Wide, 30 s')).toBeInTheDocument()
   })
 
   it('deletes only after the confirmation', async () => {

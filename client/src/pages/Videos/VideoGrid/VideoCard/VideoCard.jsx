@@ -6,38 +6,35 @@ import ProgressBar from '../../../../common/ProgressBar/ProgressBar.jsx'
 import { getVideoThumbnail } from '../../../../services/services.js'
 import { useBlobUrl } from '../../../../hooks/useBlobUrl/useBlobUrl.js'
 import { ROUTES } from '../../../../router/constants.js'
+import { describeVideoDate } from '../../video-date.js'
 import './VideoCard.css'
 
-const DATE_OPTIONS = { dateStyle: 'medium' }
 const RUNNING_STATUS = 'running'
 
-export default function VideoCard({ video, token, onLogout }) {
+export default function VideoCard({ video, alsoFormats, token, onLogout }) {
   const { id, thumbnailVersion } = video
   const loadThumbnail = useCallback(() => getVideoThumbnail(token, id, thumbnailVersion), [token, id, thumbnailVersion])
   const { url } = useBlobUrl(thumbnailVersion == null ? null : loadThumbnail, onLogout)
-  const showsProgress = video.status === RUNNING_STATUS && video.progress != null
+  const date = describeVideoDate(video, new Date())
 
   return (
-    <li className="card video-card">
+    <li className="video-card">
       <Link className="video-card__link" to={ROUTES.VIDEO.replace(':id', id)}>
-        <div className="video-card__media">
-          <div className="video-card__thumbnail" aria-hidden="true">
-            {url && <img className="video-card__image" src={url} alt="" />}
-          </div>
-          {showsProgress && <ProgressBar value={video.progress} label={`Progress of ${video.title}`} />}
+        <div className="video-card__thumbnail" aria-hidden="true">
+          {url && <img className="video-card__image" src={url} alt="" />}
         </div>
+        {video.status === RUNNING_STATUS && <ProgressBar value={video.progress} label={`Progress of ${video.title}`} />}
 
-        <div className="video-card__body">
-          <h2 className="video-card__title">{video.title}</h2>
-          <VideoMeta format={video.format} durationSeconds={video.durationSeconds} />
-
-          <div className="video-card__footer">
-            <VideoStatusBadge status={video.status} phase={video.phase} progress={video.progress} />
-            <time className="video-card__date" dateTime={video.updatedAt}>
-              {new Date(video.updatedAt).toLocaleDateString([], DATE_OPTIONS)}
-            </time>
-          </div>
+        <div className="video-card__heading">
+          <h3 className="video-card__title">{video.title}</h3>
+          <VideoStatusBadge status={video.status} etaSeconds={video.etaSeconds} />
         </div>
+        <p className="video-card__meta">
+          <VideoMeta format={video.format} durationSeconds={video.durationSeconds} alsoFormats={alsoFormats} />
+          <time className="video-card__date" dateTime={date.dateTime}>
+            {date.text}
+          </time>
+        </p>
       </Link>
     </li>
   )

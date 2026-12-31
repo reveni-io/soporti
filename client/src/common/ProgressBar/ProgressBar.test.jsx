@@ -16,4 +16,12 @@ describe('ProgressBar', () => {
 
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   })
+
+  it('shows work going on without a value when the progress is unknown', () => {
+    render(<ProgressBar value={null} label="Progress of Launch video" />)
+
+    const bar = screen.getByRole('progressbar', { name: 'Progress of Launch video' })
+    expect(bar).not.toHaveAttribute('aria-valuenow')
+    expect(bar).toHaveClass('progress-bar--indeterminate')
+  })
 })

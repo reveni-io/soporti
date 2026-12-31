@@ -2,7 +2,7 @@ import ProgressBar from '../../../../common/ProgressBar/ProgressBar.jsx'
 import PhaseStepper from '../PhaseStepper/PhaseStepper.jsx'
 import ContactSheets from '../ContactSheets/ContactSheets.jsx'
 import LivePreview from '../LivePreview/LivePreview.jsx'
-import { describeEta } from '../../version-state.js'
+import { describeEta } from '../../../../common/VideoStatusBadge/describe-eta.js'
 import './GenerationView.css'
 
 const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit' }

@@ -1,7 +1,26 @@
 .video-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+}
+
+.video-grid__group {
+  display: flex;
+  flex-direction: column;
   gap: var(--sp4);
+}
+
+.video-grid__title {
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+}
+
+.video-grid__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.25rem), 1fr));
+  gap: var(--sp8) var(--sp6);
   list-style: none;
 }
 

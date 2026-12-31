@@ -1,39 +1,33 @@
+import { describeEta } from './describe-eta.js'
 import './VideoStatusBadge.css'
 
 const STATUS_LABELS = {
-  drafting: 'Drafting',
-  storyboard: 'Storyboard',
-  queued: 'Queued',
-  running: 'Generating',
+  drafting: 'Writing the storyboard',
+  storyboard: 'Storyboard to check',
+  queued: 'Waiting to start',
+  running: 'Making',
   ready: 'Ready',
-  failed: 'Failed',
+  failed: "Couldn't finish",
   cancelled: 'Cancelled',
 }
 
-const PHASE_LABELS = {
-  preparing: 'Preparing',
-  composing: 'Composing',
-  music: 'Music',
-  rendering: 'Rendering',
-  finalizing: 'Finalizing',
+const STATUS_MODIFIERS = {
+  storyboard: 'badge--warning',
+  ready: 'badge--success',
+  failed: 'badge--warning',
 }
 
 const RUNNING_STATUS = 'running'
 
-const STATUS_MODIFIERS = {
-  ready: 'badge--success',
-  failed: 'video-status-badge--failed',
+function describeStatus(status, etaSeconds) {
+  const label = STATUS_LABELS[status] ?? status
+  const eta = status === RUNNING_STATUS ? describeEta(etaSeconds) : null
+
+  return eta ? `${label}, ${eta.toLowerCase()}` : label
 }
 
-function describeStatus({ status, phase, progress }) {
-  const parts = [STATUS_LABELS[status] ?? status, PHASE_LABELS[phase]]
-  if (status === RUNNING_STATUS && progress != null) parts.push(`${progress}%`)
-
-  return parts.filter(Boolean).join(' · ')
-}
-
-export default function VideoStatusBadge({ status, phase, progress }) {
+export default function VideoStatusBadge({ status, etaSeconds }) {
   const classes = ['badge', 'video-status-badge', STATUS_MODIFIERS[status]].filter(Boolean).join(' ')
 
-  return <span className={classes}>{describeStatus({ status, phase, progress })}</span>
+  return <span className={classes}>{describeStatus(status, etaSeconds)}</span>
 }
