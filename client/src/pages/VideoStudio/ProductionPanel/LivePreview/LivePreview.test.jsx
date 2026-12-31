@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LivePreview from './LivePreview.jsx'
+import { VIDEO_PREVIEW_SOURCE } from '../../../../constants.js'
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BUNDLE = '<!doctype html><html><body><div id="stage"></div></body></html>'
@@ -98,11 +99,11 @@ describe('LivePreview', () => {
     const frame = await screen.findByTitle('Live preview of version 2')
     const postMessage = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
 
-    postFrom(frame.contentWindow, { source: 'soporti-preview', type: 'state', time: 22.04, playing: true })
+    postFrom(frame.contentWindow, { source: VIDEO_PREVIEW_SOURCE, type: 'state', time: 22.04, playing: true })
     await user.click(screen.getByRole('button', { name: 'Comment at 0:22' }))
 
     expect(postMessage).toHaveBeenCalledTimes(1)
-    expect(postMessage).toHaveBeenCalledWith({ source: 'soporti-preview', type: 'pause' }, '*')
+    expect(postMessage).toHaveBeenCalledWith({ source: VIDEO_PREVIEW_SOURCE, type: 'pause' }, '*')
     expect(comments.add).toHaveBeenCalledTimes(1)
     expect(comments.add).toHaveBeenCalledWith({ version: 2, second: 22, scene: { id: 'send', title: 'Send' } })
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-pressed', 'true')
@@ -142,7 +143,7 @@ describe('LivePreview', () => {
     await user.click(screen.getByRole('button', { name: 'Sent comment at 0:14' }))
 
     expect(postMessage).toHaveBeenCalledTimes(2)
-    expect(postMessage).toHaveBeenNthCalledWith(1, { source: 'soporti-preview', type: 'seek', time: 9 }, '*')
-    expect(postMessage).toHaveBeenNthCalledWith(2, { source: 'soporti-preview', type: 'seek', time: 14 }, '*')
+    expect(postMessage).toHaveBeenNthCalledWith(1, { source: VIDEO_PREVIEW_SOURCE, type: 'seek', time: 9 }, '*')
+    expect(postMessage).toHaveBeenNthCalledWith(2, { source: VIDEO_PREVIEW_SOURCE, type: 'seek', time: 14 }, '*')
   })
 })

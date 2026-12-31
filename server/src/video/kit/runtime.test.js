@@ -831,6 +831,30 @@ describe('runtime.js in preview mode', () => {
     )
   })
 
+  it('tells the page every second it is moved to while paused, even one in the same tenth', async () => {
+    dom = installFakeDom({ project: PROJECT, mode: 'preview' })
+    const host = { postMessage: vi.fn() }
+    globalThis.parent = host
+    vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    const R = await loadKit()
+    R.video({ duration: 7, init() {}, update() {} })
+    await startRuntime()
+
+    dom.fire('message', { source: host, data: { source: 'soporti-preview', type: 'seek', time: 4.96 } })
+    dom.fire('message', { source: host, data: { source: 'soporti-preview', type: 'seek', time: 5 } })
+    dom.fire('message', { source: host, data: { source: 'soporti-preview', type: 'seek', time: 5 } })
+
+    expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
+      [0, false],
+      [4.96, false],
+      [5, false],
+    ])
+    expect(host.postMessage).toHaveBeenLastCalledWith(
+      { source: 'soporti-preview', type: 'state', time: 5, playing: false, duration: 7 },
+      '*'
+    )
+  })
+
   it('masters the soundtrack in the background once the preview is up', async () => {
     dom = installFakeDom({ project: PROJECT, mode: 'preview' })
     const R = await loadKit()

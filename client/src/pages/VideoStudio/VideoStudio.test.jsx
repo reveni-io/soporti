@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from './__fixtures__/video.js'
+import { VIDEO_PREVIEW_SOURCE } from '../../constants.js'
 
 const VIDEO_ID = storyboardVideoFixture.id
 const VIDEO_URL = `/api/videos/${VIDEO_ID}`
@@ -589,7 +590,7 @@ describe('VideoStudio in production', () => {
 
     Object.defineProperties(event, {
       source: { value: frame.contentWindow },
-      data: { value: { source: 'soporti-preview', type: 'state', time: 22.04, playing: true } },
+      data: { value: { source: VIDEO_PREVIEW_SOURCE, type: 'state', time: 22.04, playing: true } },
     })
     act(() => window.dispatchEvent(event))
     await user.click(screen.getByRole('button', { name: 'Comment at 0:22' }))
@@ -598,6 +599,7 @@ describe('VideoStudio in production', () => {
     expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
 
     const conversation = screen.getByRole('region', { name: 'Conversation' })
+
     await user.type(within(conversation).getByRole('textbox', { name: 'Message' }), 'Bigger title here')
     await user.click(within(conversation).getByRole('button', { name: 'Send' }))
 

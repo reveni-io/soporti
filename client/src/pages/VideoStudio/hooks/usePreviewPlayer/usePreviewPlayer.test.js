@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { usePreviewPlayer } from './usePreviewPlayer.js'
+import { VIDEO_PREVIEW_SOURCE } from '../../../../constants.js'
 
 function postFrom(source, data) {
   const event = new Event('message')
@@ -13,15 +14,16 @@ describe('usePreviewPlayer', () => {
   it('follows the second and the playing state the preview reports, and only from its own frame', () => {
     const frameWindow = { postMessage: vi.fn() }
     const { result } = renderHook(() => usePreviewPlayer())
+
     result.current.frameRef.current = { contentWindow: frameWindow }
 
-    postFrom({}, { source: 'soporti-preview', type: 'state', time: 9, playing: true })
+    postFrom({}, { source: VIDEO_PREVIEW_SOURCE, type: 'state', time: 9, playing: true })
     postFrom(frameWindow, { source: 'other', type: 'state', time: 9, playing: true })
-    postFrom(frameWindow, { source: 'soporti-preview', type: 'state', time: 'late', playing: true })
+    postFrom(frameWindow, { source: VIDEO_PREVIEW_SOURCE, type: 'state', time: 'late', playing: true })
     expect(result.current.time).toBe(0)
     expect(result.current.playing).toBe(false)
 
-    postFrom(frameWindow, { source: 'soporti-preview', type: 'state', time: 22.04, playing: true })
+    postFrom(frameWindow, { source: VIDEO_PREVIEW_SOURCE, type: 'state', time: 22.04, playing: true })
     expect(result.current.time).toBe(22.04)
     expect(result.current.playing).toBe(true)
   })
@@ -29,6 +31,7 @@ describe('usePreviewPlayer', () => {
   it('asks the preview to seek and to pause', () => {
     const frameWindow = { postMessage: vi.fn() }
     const { result } = renderHook(() => usePreviewPlayer())
+
     result.current.frameRef.current = { contentWindow: frameWindow }
 
     result.current.seek(14)
@@ -37,9 +40,9 @@ describe('usePreviewPlayer', () => {
     expect(frameWindow.postMessage).toHaveBeenCalledTimes(2)
     expect(frameWindow.postMessage).toHaveBeenNthCalledWith(
       1,
-      { source: 'soporti-preview', type: 'seek', time: 14 },
+      { source: VIDEO_PREVIEW_SOURCE, type: 'seek', time: 14 },
       '*'
     )
-    expect(frameWindow.postMessage).toHaveBeenNthCalledWith(2, { source: 'soporti-preview', type: 'pause' }, '*')
+    expect(frameWindow.postMessage).toHaveBeenNthCalledWith(2, { source: VIDEO_PREVIEW_SOURCE, type: 'pause' }, '*')
   })
 })

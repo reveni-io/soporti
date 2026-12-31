@@ -38,9 +38,11 @@ describe('useInstantDraft', () => {
     let accept
     const sendMessage = vi.fn(() => new Promise(resolve => (accept = resolve)))
     const { result } = renderHook(() => useInstantDraft())
+
     act(() => result.current.add({ version: 2, second: 4, scene: { id: 'hook', title: 'Hook' } }))
 
     let sending
+
     act(() => {
       sending = result.current.sendWith({ text: 'Bigger', attachments: [] }, sendMessage)
     })
@@ -58,6 +60,7 @@ describe('useInstantDraft', () => {
   it('keeps its instants when the message is refused', async () => {
     const sendMessage = vi.fn().mockResolvedValue(false)
     const { result } = renderHook(() => useInstantDraft())
+
     act(() => result.current.add({ version: 1, second: 3, scene: null }))
 
     await act(async () => {

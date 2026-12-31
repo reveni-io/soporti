@@ -194,6 +194,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
     global.fetch.mockClear()
@@ -223,6 +224,7 @@ describe('ProductionPanel', () => {
         onLogout={vi.fn()}
         busy={false}
         actions={idleActions()}
+        comments={emptyDraft()}
       />
     )
 

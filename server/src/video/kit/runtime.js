@@ -373,13 +373,19 @@
     return heard
   }
 
+  function isAnnounced(t) {
+    const last = host.announced
+
+    if (!last || last.playing !== player.playing) return false
+    if (!player.playing) return last.time === t
+
+    return Math.abs(t - last.time) < 1 / HOST_STEPS_PER_SECOND
+  }
+
   function announce(t) {
-    if (!host.window) return
+    if (!host.window || isAnnounced(t)) return
 
-    const key = `${Math.round(t * HOST_STEPS_PER_SECOND)}:${player.playing}`
-    if (key === host.announced) return
-
-    host.announced = key
+    host.announced = { time: t, playing: player.playing }
     host.window.postMessage(
       { source: HOST_SOURCE, type: 'state', time: t, playing: player.playing, duration: player.duration },
       '*'
@@ -388,6 +394,7 @@
 
   function handleHostMessage(event) {
     const data = event.data
+
     if (!host.window || event.source !== host.window || data?.source !== HOST_SOURCE) return
 
     if (data.type === 'seek' && Number.isFinite(data.time)) seekTo(data.time)
