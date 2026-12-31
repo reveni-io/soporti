@@ -108,6 +108,10 @@ const TEST_CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 const TEST_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 const REPORT_SKILL = { id: 5, name: 'report', instructions: 'Report on $ARGUMENTS, starting with item $2.' }
 const REFUND_BOT_SKILL = { id: 3, name: 'refund-reply', instructions: 'Refund orders of more than $50 when $1 asks.' }
+const MISSING_NOTICE =
+  'This bot has no skill named "refund-reply" anymore: it may have been forgotten or renamed. Your message was sent without it.'
+const UNREADABLE_NOTICE =
+  'The skill "refund-reply" of this bot could not be read just now: your message was sent without it. Try sending it again.'
 
 function buildSession() {
   return { getItems: vi.fn(async () => []) }
@@ -1669,9 +1673,6 @@ describe('POST /api/chat', () => {
     })
 
     describe('launching a skill of the bot', () => {
-      const MISSING_NOTICE =
-        'This bot has no skill named "refund-reply" anymore: it may have been forgotten or renamed. Your message was sent without it.'
-
       it('reads the skill by name from the bot of the chat and carries it as written in the message', async () => {
         getBotSkill.mockResolvedValue(REFUND_BOT_SKILL)
 
@@ -1765,24 +1766,29 @@ describe('POST /api/chat', () => {
         ])
       })
 
-      it('sends the message without the skill and tells the user when the skill cannot be read', async () => {
+      it('sends the message without the skill and tells the user it could not be read, not that it is gone', async () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
         getBotSkill.mockRejectedValue(new Error('db down'))
 
         const res = await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
 
+        const notices = streamEvents(res).filter(event => event.type === 'part' && event.part.type === 'error')
         expect(run.mock.calls[0][1]).toBe('order 123')
-        expect(streamEvents(res)).toContainEqual({ type: 'part', part: { type: 'error', content: MISSING_NOTICE } })
+        expect(notices).toEqual([{ type: 'part', part: { type: 'error', content: UNREADABLE_NOTICE } }])
         expect(consoleError).toHaveBeenCalledWith('Failed to load the bot skill:', expect.any(Error))
         consoleError.mockRestore()
       })
 
-      it('ignores a skill of a bot outside the chat of a bot', async () => {
-        await request(app).post('/').send({ message: 'order 123', botSkill: 'refund-reply' })
+      it.each([['refund-reply'], ['Refund'], [5]])(
+        'ignores the skill of a bot %s outside the chat of a bot',
+        async botSkill => {
+          const res = await request(app).post('/').send({ message: 'order 123', botSkill })
 
-        expect(getBotSkill).not.toHaveBeenCalled()
-        expect(run.mock.calls[0][1]).toBe('order 123')
-      })
+          expect(res.status).toBe(200)
+          expect(getBotSkill).not.toHaveBeenCalled()
+          expect(run.mock.calls[0][1]).toBe('order 123')
+        }
+      )
 
       it.each([['Refund'], ['refund/reply'], [5], ['x'.repeat(51)], ['']])(
         'rejects the skill name %s',

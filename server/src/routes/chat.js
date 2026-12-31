@@ -160,8 +160,8 @@ function parseSkillIds(skillIds) {
     .slice(0, MAX_SKILLS_PER_REQUEST)
 }
 
-function parseBotSkill(value) {
-  if (value === undefined || value === null) return { value: null }
+function parseBotSkill(value, botId) {
+  if (!botId || value === undefined || value === null) return { value: null }
   if (typeof value !== 'string' || !SKILL_NAME_RE.test(value)) return { error: 'Invalid bot skill name.' }
 
   return { value }
@@ -196,7 +196,7 @@ function parseChatRequest(body) {
   const parsedMentions = parseMentionedBotIds(body.mentionedBotIds)
   if (parsedMentions.error) return parsedMentions
 
-  const parsedBotSkill = parseBotSkill(body.botSkill)
+  const parsedBotSkill = parseBotSkill(body.botSkill, parsedBotId.value)
   if (parsedBotSkill.error) return parsedBotSkill
 
   return {
@@ -288,9 +288,8 @@ function describeMissingBotSkill(name) {
   return `This bot has no skill named "${name}" anymore: it may have been forgotten or renamed. Your message was sent without it.`
 }
 
-function logBotSkill({ botSkill, missingBotSkill }) {
-  if (botSkill) log('⚡', `Bot skill applied: ${botSkill.name}`)
-  if (missingBotSkill) log('⚠️', `Bot skill not found: ${missingBotSkill}`)
+function describeUnreadableBotSkill(name) {
+  return `The skill "${name}" of this bot could not be read just now: your message was sent without it. Try sending it again.`
 }
 
 function logIncomingMessage(request, { conversationId, customInstructions, promptSkills, messageSkills, newSkills }) {
@@ -560,14 +559,15 @@ function loadCarriedSkillIds(conversationStore, { bot, conversationId }) {
 }
 
 async function loadLaunchedBotSkill(request, { bot, userId }) {
-  if (!bot || !request.botSkill) return { botSkill: null, missingBotSkill: null }
+  if (!request.botSkill) return { botSkill: null, botSkillNotice: null }
 
-  const botSkill = await getBotSkill(request.botSkill, { botId: bot.id, userId }).catch(err => {
+  try {
+    const botSkill = await getBotSkill(request.botSkill, { botId: bot.id, userId })
+    return { botSkill, botSkillNotice: botSkill ? null : describeMissingBotSkill(request.botSkill) }
+  } catch (err) {
     console.error('Failed to load the bot skill:', err)
-    return null
-  })
-
-  return { botSkill, missingBotSkill: botSkill ? null : request.botSkill }
+    return { botSkill: null, botSkillNotice: describeUnreadableBotSkill(request.botSkill) }
+  }
 }
 
 async function loadTurnContext(conversationStore, request, { bot, conversationId, userId }) {
@@ -737,7 +737,6 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
   const context = await loadTurnContext(conversationStore, request, { bot, conversationId, userId })
 
   logIncomingMessage(request, { conversationId, ...context })
-  logBotSkill(context)
 
   const botSkills = launchedBotSkills(context)
   const agentInput = buildAgentInput(
@@ -765,9 +764,7 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
     turnKey,
     sender,
   }
-  if (context.missingBotSkill) {
-    turnContext.turn.sendPart({ type: 'error', content: describeMissingBotSkill(context.missingBotSkill) })
-  }
+  if (context.botSkillNotice) turnContext.turn.sendPart({ type: 'error', content: context.botSkillNotice })
 
   await withHeartbeat(res, () => {
     return inConversation(conversationStore, { bot, userId, resolved, res }, conversation => {
