@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { flows } from './schema.js'
 
@@ -46,12 +46,22 @@ export async function updateFlow(id, userId, saved) {
   return row ?? null
 }
 
+function setWhenSwitched(column, { enabled, value }) {
+  return sql`case when ${flows.enabled} = ${enabled} then ${column} else ${value} end`
+}
+
 export async function setFlowEnabled(id, userId, enabled) {
   const now = new Date()
+  const switched = { enabled, value: now }
 
   const [row] = await getDb()
     .update(flows)
-    .set({ enabled, triggerCheckedAt: enabled ? now : null, watchedSince: now, updatedAt: now })
+    .set({
+      enabled,
+      triggerCheckedAt: enabled ? setWhenSwitched(flows.triggerCheckedAt, switched) : null,
+      watchedSince: setWhenSwitched(flows.watchedSince, switched),
+      updatedAt: now,
+    })
     .where(ownedFlow(id, userId))
     .returning(flowColumns)
 

@@ -21,6 +21,9 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
+const CHARGED_TWICE_RE = /Charged twice/
+const URGENT_STEP_RE = /Is it urgent\?/
+
 describe('RunBody', () => {
   it('lists the runs with the one shown pressed, and opens another when it is picked', async () => {
     const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
@@ -51,8 +54,8 @@ describe('RunBody', () => {
 
     const list = screen.getByRole('navigation', { name: 'Runs' })
 
-    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveTextContent(
+    expect(within(list).getByRole('button', { name: CHARGED_TWICE_RE })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('button', { name: CHARGED_TWICE_RE })).toHaveTextContent(
       'Failed: Slack said not_in_channel.'
     )
     expect(within(list).getByRole('button', { name: /My order arrived broken/ })).toHaveAttribute(
@@ -103,10 +106,10 @@ describe('RunBody', () => {
     const steps = screen.getByRole('region', { name: 'Steps' })
 
     expect(within(steps).getByRole('button', { name: /New tickets/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to YesWaited 34 s')
-    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(steps).getByRole('button', { name: URGENT_STEP_RE })).toHaveTextContent('Went to YesWaited 34 s')
+    expect(within(steps).getByRole('button', { name: URGENT_STEP_RE })).toHaveAttribute('aria-pressed', 'false')
 
-    await userEvent.click(within(steps).getByRole('button', { name: /Is it urgent\?/ }))
+    await userEvent.click(within(steps).getByRole('button', { name: URGENT_STEP_RE }))
 
     expect(onPickStep).toHaveBeenCalledTimes(1)
     expect(onPickStep).toHaveBeenCalledWith(1)

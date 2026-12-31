@@ -18,6 +18,7 @@ const SENDER_TYPES = new Set([
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
 ])
+
 const IDLE = 'A test uses sample data and sends nothing.'
 const REACHED_END = 'The test reached the end. Pick a block to see what it gave.'
 const TESTING = 'Testing…'

@@ -8,6 +8,7 @@ import { ROUTES } from '../../../router/constants.js'
 
 const SPACES_RE = /\s+/g
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
+const ANSWER_BUTTON_RE = /answer/i
 const CREATED = '2026-12-18T17:20:00.000Z'
 const EXPIRES = '2026-12-19T17:20:00.000Z'
 
@@ -258,7 +259,7 @@ describe('FlowAsk', () => {
     )
 
     expect(await screen.findByRole('status')).toHaveTextContent('The run ended before anyone answered.')
-    expect(screen.queryByRole('button', { name: /answer/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: ANSWER_BUTTON_RE })).toBeNull()
   })
 
   it('says when the question cannot be loaded', async () => {

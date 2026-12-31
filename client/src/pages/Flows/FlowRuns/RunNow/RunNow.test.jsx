@@ -48,6 +48,12 @@ describe('RunNow', () => {
 
     expect(screen.queryByRole('textbox', { name: 'Zendesk ticket' })).toBeNull()
     expect(await screen.findByText('Fill in "At" in "Every Friday".')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(SCHEDULED_RUNS_URL_RE), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket: '' }),
+    })
   })
 
   it('logs out when the session is gone, without an error or a run', async () => {

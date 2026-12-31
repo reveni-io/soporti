@@ -151,7 +151,7 @@ describe('updateFlow', () => {
 })
 
 describe('setFlowEnabled', () => {
-  it('turns the flow on and starts looking for what starts it from now', async () => {
+  it('turns the flow on and starts looking for what starts it from now, unless it was on already', async () => {
     queue = [[{ ...ROW, enabled: true }]]
 
     expect(await setFlowEnabled(3, 7, true)).toEqual({ ...ROW, enabled: true })
@@ -159,12 +159,36 @@ describe('setFlowEnabled', () => {
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
 
-    expect(calls[0].steps.set).toEqual({ enabled: true, triggerCheckedAt, watchedSince, updatedAt })
-    expect(triggerCheckedAt).toBeInstanceOf(Date)
-    expect(watchedSince).toBe(triggerCheckedAt)
+    expect(Object.keys(calls[0].steps.set)).toEqual(['enabled', 'triggerCheckedAt', 'watchedSince', 'updatedAt'])
+    expect(calls[0].steps.set.enabled).toBe(true)
+    expect(updatedAt).toBeInstanceOf(Date)
+    expect(new PgDialect().sqlToQuery(triggerCheckedAt)).toEqual({
+      sql: 'case when "flows"."enabled" = $1 then "flows"."trigger_checked_at" else $2 end',
+      params: [true, updatedAt],
+      typings: expect.anything(),
+    })
+    expect(new PgDialect().sqlToQuery(watchedSince)).toEqual({
+      sql: 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end',
+      params: [true, updatedAt],
+      typings: expect.anything(),
+    })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
+    })
+  })
+
+  it('forgets where the checks were when turning off, and moves the watch mark only when the flow was on', async () => {
+    queue = [[ROW]]
+
+    await setFlowEnabled(3, 7, false)
+
+    const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
+
+    expect(triggerCheckedAt).toBeNull()
+    expect(new PgDialect().sqlToQuery(watchedSince)).toMatchObject({
+      sql: 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end',
+      params: [false, updatedAt],
     })
   })
 })

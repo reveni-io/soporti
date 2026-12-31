@@ -7,6 +7,7 @@ import { flowRunsPath } from '../../block-catalog.js'
 import FlowSwitcher from './FlowSwitcher.jsx'
 
 const FLOWS_URL_RE = /\/api\/flows$/
+const RELEASE_NOTES_RE = /Release notes/
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -34,17 +35,17 @@ describe('FlowSwitcher', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
 
-    expect(screen.getByRole('link', { name: /Release notes/ })).toHaveAttribute('href', flowRunsPath(4))
+    expect(screen.getByRole('link', { name: RELEASE_NOTES_RE })).toHaveAttribute('href', flowRunsPath(4))
     expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull()
 
     await userEvent.keyboard('{Escape}')
 
-    expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: RELEASE_NOTES_RE })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Other flows' }))
-    await userEvent.click(screen.getByRole('link', { name: /Release notes/ }))
+    await userEvent.click(screen.getByRole('link', { name: RELEASE_NOTES_RE }))
 
-    expect(screen.queryByRole('link', { name: /Release notes/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: RELEASE_NOTES_RE })).toBeNull()
   })
 
   it('keeps its place in the header but offers nothing while loading or when there is no other flow', async () => {

@@ -18,7 +18,7 @@
   flex: none;
   flex-direction: column;
   gap: var(--sp1);
-  width: 20rem;
+  width: var(--schedules-panel-width);
   padding: var(--sp3) var(--sp2);
   overflow-y: auto;
   border-right: 1px solid var(--border-default);
@@ -113,7 +113,7 @@
   flex: none;
   flex-direction: column;
   gap: var(--sp3);
-  width: 25rem;
+  width: var(--run-values-panel-width);
   padding: var(--sp6);
   overflow-y: auto;
   border-left: 1px solid var(--border-default);

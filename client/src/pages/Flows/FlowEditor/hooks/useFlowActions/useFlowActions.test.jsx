@@ -72,6 +72,17 @@ describe('useFlowActions', () => {
 
     await act(() => result.current.toggle(flush))
 
+    const turnOn = {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    }
+
+    expect(flush).toHaveBeenCalledTimes(2)
+    expect(flush).toHaveBeenCalledWith()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(FLOW_URL_RE), turnOn)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(FLOW_URL_RE), turnOn)
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
     expect(result.current.enabled).toBe(false)

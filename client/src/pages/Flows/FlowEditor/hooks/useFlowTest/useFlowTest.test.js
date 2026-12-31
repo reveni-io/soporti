@@ -3,7 +3,11 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useFlowTest } from './useFlowTest.js'
 
 const TWO_POLLS_MS = 3000
-const TESTS_URL_RE = /\/api\/flows\/3\/tests$/
+const TESTS_PATH = '/api/flows/3/tests'
+const TEST_RUN_PATH = `${TESTS_PATH}/11`
+const START_TEST_ROUTE = `POST ${TESTS_PATH}`
+const STOP_TEST_ROUTE = `DELETE ${TESTS_PATH}`
+const CHECK_TEST_ROUTE = `GET ${TEST_RUN_PATH}`
 const onLogout = vi.fn()
 const flush = vi.fn()
 
@@ -37,8 +41,8 @@ describe('useFlowTest', () => {
     const polls = [respond({ run, ask: null }), respond({ run: { ...run, status: 'waiting' }, ask })]
 
     mockApi({
-      'POST /api/flows/3/tests': respond({ run }),
-      'GET /api/flows/3/tests/11': () => polls.shift() ?? respond({ run: { ...run, status: 'waiting' }, ask }),
+      [START_TEST_ROUTE]: respond({ run }),
+      [CHECK_TEST_ROUTE]: () => polls.shift() ?? respond({ run: { ...run, status: 'waiting' }, ask }),
     })
 
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
@@ -50,7 +54,7 @@ describe('useFlowTest', () => {
     const starts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
 
     expect(starts).toHaveLength(1)
-    expect(starts[0][0]).toMatch(TESTS_URL_RE)
+    expect(starts[0][0]).toBe(TESTS_PATH)
     expect(starts[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
     expect(JSON.parse(starts[0][1].body)).toEqual({ sample })
 
@@ -72,8 +76,8 @@ describe('useFlowTest', () => {
     const polls = [() => respond(waiting), () => new Promise(resolve => (answerCheck = resolve))]
 
     mockApi({
-      'POST /api/flows/3/tests': respond({ run: { ...run, status: 'waiting' } }),
-      'GET /api/flows/3/tests/11': () => polls.shift()(),
+      [START_TEST_ROUTE]: respond({ run: { ...run, status: 'waiting' } }),
+      [CHECK_TEST_ROUTE]: () => polls.shift()(),
     })
 
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
@@ -92,7 +96,7 @@ describe('useFlowTest', () => {
 
     expect(result.current.test).toEqual({ run: { ...run, status: 'running' }, ask: null })
 
-    const checks = global.fetch.mock.calls.filter(([url]) => url.endsWith('/api/flows/3/tests/11'))
+    const checks = global.fetch.mock.calls.filter(([url]) => url.endsWith(TEST_RUN_PATH))
 
     expect(checks).toHaveLength(2)
     expect(checks[1][1]).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
@@ -103,7 +107,7 @@ describe('useFlowTest', () => {
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
     const steps = [{ blockId: 'n', values: { text: 'Thanks, Alex.' } }]
 
-    mockApi({ 'POST /api/flows/3/tests': respond({ run: { ...run, status: 'waiting', steps } }) })
+    mockApi({ [START_TEST_ROUTE]: respond({ run: { ...run, status: 'waiting', steps } }) })
 
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
@@ -131,9 +135,9 @@ describe('useFlowTest', () => {
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
 
     mockApi({
-      'POST /api/flows/3/tests': respond({ run: { ...run, status: 'waiting' } }),
-      'DELETE /api/flows/3/tests': respond({ ok: true }),
-      'GET /api/flows/3/tests/11': respond({
+      [START_TEST_ROUTE]: respond({ run: { ...run, status: 'waiting' } }),
+      [STOP_TEST_ROUTE]: respond({ ok: true }),
+      [CHECK_TEST_ROUTE]: respond({
         run: { ...run, status: 'stopped', error: 'You stopped the test.' },
         ask: null,
       }),
@@ -147,7 +151,7 @@ describe('useFlowTest', () => {
     const stops = global.fetch.mock.calls.filter(([, o]) => o?.method === 'DELETE')
 
     expect(stops).toHaveLength(1)
-    expect(stops[0][0]).toBe('/api/flows/3/tests')
+    expect(stops[0][0]).toBe(TESTS_PATH)
     expect(stops[0][1]).toMatchObject({ method: 'DELETE', headers: { Authorization: 'Bearer tok' } })
     expect(result.current.test.run.error).toBe('You stopped the test.')
     expect(result.current.isBusy).toBe(false)
@@ -160,7 +164,7 @@ describe('useFlowTest', () => {
     const saving = vi.fn().mockImplementation(async () => order.push('save'))
 
     mockApi({
-      'POST /api/flows/3/tests': () => {
+      [START_TEST_ROUTE]: () => {
         order.push('test')
 
         return respond({ run })
@@ -186,7 +190,7 @@ describe('useFlowTest', () => {
   it('says why the test could not start, and logs out when the session is gone', async () => {
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
 
-    mockApi({ 'POST /api/flows/3/tests': respond({ error: 'Add a block that starts the flow.' }, 422) })
+    mockApi({ [START_TEST_ROUTE]: respond({ error: 'Add a block that starts the flow.' }, 422) })
 
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
@@ -194,7 +198,7 @@ describe('useFlowTest', () => {
 
     expect(result.current.error).toBe('Add a block that starts the flow.')
 
-    mockApi({ 'POST /api/flows/3/tests': respond({}, 401) })
+    mockApi({ [START_TEST_ROUTE]: respond({}, 401) })
 
     await act(() => result.current.start(sample))
 

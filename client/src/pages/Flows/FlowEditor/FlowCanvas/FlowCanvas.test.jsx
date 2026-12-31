@@ -52,6 +52,8 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
+const ZENDESK_TICKETS_RE = /Zendesk tickets/
+
 describe('FlowCanvas', () => {
   it('shows the blocks with the way out after the tries of the picked one', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
@@ -106,7 +108,7 @@ describe('FlowCanvas', () => {
 
     rerender(<FlowCanvas nodes={[]} edges={[]} palette={{}} onPalette={onPalette} onAdd={onAdd} />)
 
-    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+    await userEvent.click(screen.getByRole('button', { name: ZENDESK_TICKETS_RE }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(onAdd).toHaveBeenCalledTimes(1)

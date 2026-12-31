@@ -284,9 +284,10 @@ const INITIAL_VALUES = {
 }
 
 function pickRepeats(values, repeats) {
+  const changesWhatDayMeans = DAY_REPEATS.has(values.repeats) && DAY_REPEATS.has(repeats) && values.repeats !== repeats
   const isOutOfRange = DAY_OUT_OF_RANGE[repeats]?.(values.day) ?? false
 
-  return isOutOfRange ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
+  return changesWhatDayMeans || isOutOfRange ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
 }
 
 function pauseFields(textLabel, lateHelp) {

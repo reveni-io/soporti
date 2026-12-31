@@ -8,6 +8,7 @@ const {
   getLatestComment,
   getNewestComments,
   getCommentsSince,
+  findComment,
   getTicket,
   listViews,
   listViewTickets,
@@ -147,6 +148,37 @@ describe('getCommentsSince', () => {
       `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`,
       `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100&page[after]=older`,
     ])
+  })
+})
+
+describe('findComment', () => {
+  it('looks for a comment newest first, page after page, and stops at the page holding it', async () => {
+    routeFetch({
+      '/tickets/123/comments.json': path => {
+        if (!path.includes('page[after]')) {
+          return jsonResponse({
+            comments: [comment(9, 11, 'Newest')],
+            users: [REQUESTER],
+            meta: { has_more: true, after_cursor: 'older' },
+          })
+        }
+        return jsonResponse({
+          comments: [comment(5, 11, 'Older')],
+          users: [REQUESTER],
+          meta: { has_more: true, after_cursor: 'oldest' },
+        })
+      },
+    })
+
+    expect(await findComment(7, 123, '5')).toMatchObject({ id: 5, author: 'Carla Customer', body: 'Older' })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives null when the ticket no longer holds the comment', async () => {
+    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [comment(9, 11, 'Newest')], users: [] }) })
+
+    expect(await findComment(7, 123, '5')).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })
 

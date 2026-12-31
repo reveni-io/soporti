@@ -148,6 +148,25 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 3 })
   })
 
+  it('moves the day to the first one when it switches between a day of the week and a day of the month', async () => {
+    const onChange = vi.fn()
+    const field = fieldOf('schedule', 'repeats')
+
+    const { rerender } = render(
+      <BlockField field={field} values={{ repeats: 'monthly', day: 5 }} data={[]} onChange={onChange} />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+
+    rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 3 }} data={[]} onChange={onChange} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: 'weekly', day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
+  })
+
   it('keeps the day when the new cadence has none, so it is still there when the day comes back', async () => {
     const onChange = vi.fn()
     const field = fieldOf('schedule', 'repeats')

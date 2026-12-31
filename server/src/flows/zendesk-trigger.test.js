@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../zendesk/client.js', () => ({ getNewestComments: vi.fn(), getTicket: vi.fn() }))
+vi.mock('../zendesk/client.js', () => ({ findComment: vi.fn(), getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', async importOriginal => ({
   ...(await importOriginal()),
   findCustomerMessages: vi.fn(),
 }))
 
-const { getNewestComments, getTicket } = await import('../zendesk/client.js')
+const { findComment, getNewestComments, getTicket } = await import('../zendesk/client.js')
 const { findCustomerMessages } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
@@ -71,6 +71,7 @@ describe('readTicketTrigger', () => {
     await expect(readTicketTrigger(7, '48213', '901')).rejects.toThrow(
       'Message 901 is no longer among the comments of ticket 48213.'
     )
+    expect(findComment).not.toHaveBeenCalled()
   })
 
   it('finds the message an item names among the newest comments of a ticket too long to read in order', async () => {
@@ -87,6 +88,23 @@ describe('readTicketTrigger', () => {
     expect(await readTicketTrigger(7, '48213', '902')).toMatchObject({ body: 'I wrote before.' })
     expect(getNewestComments).toHaveBeenCalledTimes(1)
     expect(getNewestComments).toHaveBeenCalledWith(7, 48213)
+    expect(findComment).not.toHaveBeenCalled()
+  })
+
+  it('looks further back for the message an item names when a long ticket lists it neither first nor among the newest', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [{ id: 1, public: true, authorRole: 'end-user', body: 'The box was open.' }],
+      notice: 'Only the first 500 comments are included.',
+    })
+    getNewestComments.mockResolvedValue([
+      { id: 903, public: true, authorRole: 'end-user', body: 'Where is my refund?' },
+    ])
+    findComment.mockResolvedValue({ id: 702, public: true, authorRole: 'end-user', body: 'Still broken.' })
+
+    expect(await readTicketTrigger(7, '48213', '702')).toMatchObject({ body: 'Still broken.' })
+    expect(findComment).toHaveBeenCalledTimes(1)
+    expect(findComment).toHaveBeenCalledWith(7, 48213, '702')
   })
 
   it('falls back to the first message when the customer wrote none', async () => {

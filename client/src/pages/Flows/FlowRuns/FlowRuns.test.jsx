@@ -41,6 +41,7 @@ vi.mock('@xyflow/react', async () => {
 const RUNS_POLL_MS = 3000
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+const TRIAGE_RE = /Triage/
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
@@ -175,7 +176,7 @@ describe('FlowRuns', () => {
     const list = await screen.findByRole('navigation', { name: 'Runs' })
 
     await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Triage/ }))
+    await userEvent.click(screen.getByRole('button', { name: TRIAGE_RE }))
 
     const steps = screen.getByRole('region', { name: 'Steps' })
 
@@ -257,10 +258,10 @@ describe('FlowRuns', () => {
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(screen.getByText('Off, it runs only when you run it')).toBeInTheDocument()
-    expect(within(steps).getByRole('button', { name: /Triage/ })).toHaveTextContent('Took 1 min')
+    expect(within(steps).getByRole('button', { name: TRIAGE_RE })).toHaveTextContent('Took 1 min')
     expect(steps).toHaveTextContent('Not reached: “Is it urgent?”.')
 
-    await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
+    await userEvent.click(within(steps).getByRole('button', { name: TRIAGE_RE }))
 
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
 
@@ -379,7 +380,7 @@ describe('FlowRuns', () => {
 
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
-    await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
+    await userEvent.click(within(steps).getByRole('button', { name: TRIAGE_RE }))
 
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
 

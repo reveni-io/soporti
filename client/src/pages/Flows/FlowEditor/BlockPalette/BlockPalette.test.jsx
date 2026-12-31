@@ -3,6 +3,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockPalette from './BlockPalette.jsx'
 
+const APPROVAL_RE = /Ask for a yes/
+const SCHEDULE_RE = /Schedule/
+const AGENT_RE = /Agent/
+
 describe('BlockPalette', () => {
   it('hands back the block picked, and asks to be closed when Close is pressed', async () => {
     const onAdd = vi.fn()
@@ -10,7 +14,7 @@ describe('BlockPalette', () => {
 
     render(<BlockPalette hasStart={false} onAdd={onAdd} onClose={onClose} />)
 
-    await userEvent.click(screen.getByRole('button', { name: /Ask for a yes/ }))
+    await userEvent.click(screen.getByRole('button', { name: APPROVAL_RE }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(onAdd).toHaveBeenCalledTimes(1)
@@ -23,7 +27,7 @@ describe('BlockPalette', () => {
     render(<BlockPalette hasStart onAdd={vi.fn()} onClose={vi.fn()} />)
 
     expect(screen.getByText('Starts: this flow already has one')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Schedule/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Agent/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: SCHEDULE_RE })).toBeDisabled()
+    expect(screen.getByRole('button', { name: AGENT_RE })).toBeEnabled()
   })
 })

@@ -5,7 +5,7 @@ import { getZendeskConnection, isZendeskConfigured } from './settings.js'
 const REQUEST_TIMEOUT_MS = 15_000
 const PAGE_SIZE = 100
 const MAX_COMMENT_PAGES = 5
-const MAX_NEW_COMMENT_PAGES = 50
+const TICKET_COMMENT_LIMIT = 5000
 const MAX_VIEW_PAGES = 5
 const MAX_SEARCH_PAGE = 10
 const SEARCH_PAGE_LIMIT_ERROR =
@@ -191,14 +191,31 @@ export function getNewestComments(userId, ticketId, count = PAGE_SIZE) {
   return fetchNewestComments(userId, ticketId, count)
 }
 
-export async function getCommentsSince(userId, ticketId, since) {
+async function* newestCommentPages(userId, ticketId) {
   const connection = await requireConnection(userId)
   const path = `/tickets/${ticketId}/comments.json?include=users&sort=-created_at`
+
+  for await (const page of paginate(connection, path, TICKET_COMMENT_LIMIT / PAGE_SIZE)) {
+    const users = indexUsers(page.data.users)
+
+    yield (page.data.comments || []).map(comment => toComment(comment, users))
+  }
+}
+
+export async function findComment(userId, ticketId, commentId) {
+  for await (const comments of newestCommentPages(userId, ticketId)) {
+    const comment = comments.find(candidate => String(candidate.id) === String(commentId))
+
+    if (comment) return comment
+  }
+
+  return null
+}
+
+export async function getCommentsSince(userId, ticketId, since) {
   const found = []
 
-  for await (const page of paginate(connection, path, MAX_NEW_COMMENT_PAGES)) {
-    const users = indexUsers(page.data.users)
-    const comments = (page.data.comments || []).map(comment => toComment(comment, users))
+  for await (const comments of newestCommentPages(userId, ticketId)) {
     const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
 
     found.push(...fresh)

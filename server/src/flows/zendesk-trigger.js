@@ -1,7 +1,7 @@
 import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
 import { findCustomerMessages, isCustomerComment } from '../schedules/zendesk-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
-import { getNewestComments, getTicket } from '../zendesk/client.js'
+import { findComment, getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 const SECOND_MS = 1000
@@ -20,8 +20,9 @@ async function listComments(userId, ticket) {
   return [...ticket.comments, ...[...newest].reverse()]
 }
 
-function findNamedMessage(comments, { ticket, messageId }) {
-  const message = comments.find(comment => String(comment.id) === messageId)
+async function findNamedMessage(userId, comments, { ticket, messageId }) {
+  const listed = comments.find(comment => String(comment.id) === messageId)
+  const message = listed ?? (ticket.notice ? await findComment(userId, ticket.id, messageId) : null)
 
   if (!message) throw new Error(`Message ${messageId} is no longer among the comments of ticket ${ticket.id}.`)
 
@@ -33,7 +34,7 @@ async function readCustomerMessage(userId, ticket, messageId) {
 
   if (!messageId) return findCustomerMessage(comments)
 
-  return findNamedMessage(comments, { ticket, messageId })
+  return findNamedMessage(userId, comments, { ticket, messageId })
 }
 
 export async function readTicketTrigger(userId, reference, messageId = null) {

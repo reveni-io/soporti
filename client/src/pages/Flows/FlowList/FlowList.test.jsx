@@ -9,6 +9,8 @@ import { FLOW_TEMPLATES } from './flow-templates.js'
 
 const GET_FLOWS_ROUTE = 'GET /api/flows'
 const POST_FLOWS_ROUTE = 'POST /api/flows'
+const GET_ASKS_ROUTE = 'GET /api/flow-asks'
+const GET_TEMPLATES_ROUTE = 'GET /api/flows/templates'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -17,7 +19,7 @@ function respond(body, status = 200) {
 function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
     const path = new URL(url, 'http://localhost').pathname
-    const all = { 'GET /api/flow-asks': respond({ asks: [] }), ...routes }
+    const all = { [GET_ASKS_ROUTE]: respond({ asks: [] }), ...routes }
     const response = all[`${options.method ?? 'GET'} ${path}`]
 
     return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
@@ -107,7 +109,7 @@ describe('FlowList', () => {
 
     mockApi({
       [GET_FLOWS_ROUTE]: respond({ flows: [flow] }),
-      'GET /api/flow-asks': respond({
+      [GET_ASKS_ROUTE]: respond({
         asks: [
           { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
           { id: 6, kind: 'question', title: 'Ask the team', text: 'Do we refund?', flowName: 'Refunds', createdAt },
@@ -129,7 +131,7 @@ describe('FlowList', () => {
 
     mockApi({
       [GET_FLOWS_ROUTE]: respond({ flows: [] }),
-      'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500),
+      [GET_ASKS_ROUTE]: respond({ error: 'Failed asks.' }, 500),
     })
 
     render(
@@ -176,7 +178,7 @@ describe('FlowList', () => {
 
     mockApi({
       [GET_FLOWS_ROUTE]: respond({ flows: [flow] }),
-      'GET /api/flows/templates': () => {
+      [GET_TEMPLATES_ROUTE]: () => {
         return new Promise(resolve => {
           answerTemplates = resolve
         })
@@ -340,7 +342,7 @@ describe('FlowList', () => {
 
     mockApi({
       [GET_FLOWS_ROUTE]: respond({ flows: [] }),
-      'GET /api/flows/templates': respond({
+      [GET_TEMPLATES_ROUTE]: respond({
         templates: [{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }],
       }),
       [POST_FLOWS_ROUTE]: respond({ flow: { ...flow, id: 9 } }, 201),
