@@ -6,6 +6,7 @@ import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 import { VIDEO_START_KINDS } from '../../../constants.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
+const PULL_REQUEST_START = 'A pull request'
 const LINK_HINT_RE = /paste the link of a pull request or a Shortcut story\./
 const STORY_WORD_RE = /\bstory\b/i
 const PULL_REQUEST_REPO = 'acme/shop'
@@ -130,7 +131,7 @@ describe('IdeaPanel', () => {
     await user.click(screen.getByRole('button', { name: 'A sentence' }))
 
     expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: PULL_REQUEST_START })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('offers a story only when a task tool is connected, and names the tool', async () => {

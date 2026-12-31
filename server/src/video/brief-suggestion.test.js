@@ -50,8 +50,8 @@ const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
 const LINK = `https://github.com/Acme/Shop/pull/${PULL_REQUEST_NUMBER} as a vertical clip`
 const SUGGESTION_TIMEOUT_MS = 20_000
+const LOOKUP_FAILED = 'Soporti could not open that link right now. Try again in a moment.'
 const STORY_TITLE = 'Repeat an order from the account page'
-const SOURCE_LOOKUP_ERROR = 'Soporti could not open that link right now. Try again in a moment.'
 const STORY_API = {
   id: STORY_ID,
   name: STORY_TITLE,
@@ -334,7 +334,7 @@ describe('suggestBrief', () => {
       expect(getPullRequest).toHaveBeenCalledTimes(1)
       expect(getPullRequest.mock.calls[0][2].signal.aborted).toBe(true)
       expect(answered.source).toBeNull()
-      expect(answered.sourceError).toBe(SOURCE_LOOKUP_ERROR)
+      expect(answered.sourceError).toBe(LOOKUP_FAILED)
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith(LINK_LOG, expect.any(String))
     })
@@ -348,7 +348,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: null,
         source: null,
-        sourceError: SOURCE_LOOKUP_ERROR,
+        sourceError: LOOKUP_FAILED,
       })
       expect(listRepos).toHaveBeenCalledTimes(1)
       expect(listRepos.mock.calls[0][0].signal.aborted).toBe(true)
@@ -366,7 +366,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: null,
         source: null,
-        sourceError: SOURCE_LOOKUP_ERROR,
+        sourceError: LOOKUP_FAILED,
       })
       expect(getPullRequest).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
@@ -401,7 +401,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: { fields: { format: '9:16' }, candidates: [] },
         source: null,
-        sourceError: SOURCE_LOOKUP_ERROR,
+        sourceError: LOOKUP_FAILED,
       })
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith(LINK_LOG, 'API rate limit exceeded')
@@ -471,38 +471,30 @@ describe('suggestBrief', () => {
       shortcut.getStory.mockResolvedValue(STORY_API)
     })
 
-    it('stops a story read that outlasts its time limit, asks to try again and deduces with a limit of its own', async () => {
+    it('stops a story read that outlasts the time limit, asks to try again and asks the model nothing', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      const lookupLimit = new AbortController()
-      const modelLimit = new AbortController()
+      const timeLimit = new AbortController()
 
-      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(lookupLimit.signal).mockReturnValueOnce(modelLimit.signal)
-      shortcut.getStory.mockImplementation((id, { signal }) => stallUntilAborted(signal, lookupLimit))
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeLimit.signal)
+      shortcut.getStory.mockImplementation((id, { signal }) => stallUntilAborted(signal, timeLimit))
       answer({ format: '9:16' })
 
       const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
 
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
       expect(shortcut.getStory.mock.calls[0][1].signal.aborted).toBe(true)
-      expect(answered).toEqual({
-        suggestion: { fields: { format: '9:16' }, candidates: [] },
-        source: null,
-        sourceError: SOURCE_LOOKUP_ERROR,
-      })
-      expect(runStreamed).toHaveBeenCalledTimes(1)
-      expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(false)
-      expect(runStreamed.mock.calls[0][1]).not.toContain('<story>')
+      expect(answered).toEqual({ suggestion: null, source: null, sourceError: LOOKUP_FAILED })
+      expect(runStreamed).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
     })
 
-    it('gives the model a time limit of its own when the story read used up the first one', async () => {
-      const lookupLimit = new AbortController()
-      const modelLimit = new AbortController()
+    it('keeps one time limit for the story read and the model, and answers the story alone once it is used up', async () => {
+      const timeLimit = new AbortController()
 
-      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(lookupLimit.signal).mockReturnValueOnce(modelLimit.signal)
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeLimit.signal)
       shortcut.getStory.mockImplementation(async () => {
-        lookupLimit.abort()
+        timeLimit.abort()
 
         return STORY_API
       })
@@ -510,12 +502,10 @@ describe('suggestBrief', () => {
 
       const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
 
-      expect(AbortSignal.timeout).toHaveBeenCalledTimes(2)
-      expect(AbortSignal.timeout).toHaveBeenNthCalledWith(2, SUGGESTION_TIMEOUT_MS)
-      expect(runStreamed).toHaveBeenCalledTimes(1)
-      expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(false)
-      expect(runStreamed.mock.calls[0][1]).toContain(`<story>\n{"title":"${STORY_TITLE}"`)
-      expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+      expect(AbortSignal.timeout).toHaveBeenCalledTimes(1)
+      expect(AbortSignal.timeout).toHaveBeenCalledWith(SUGGESTION_TIMEOUT_MS)
+      expect(runStreamed).not.toHaveBeenCalled()
+      expect(answered.suggestion).toBeNull()
       expect(answered.source).toMatchObject({ kind: VIDEO_SOURCE_STORY, id: STORY_ID, title: STORY_TITLE })
     })
 
@@ -529,7 +519,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: null,
         source: null,
-        sourceError: SOURCE_LOOKUP_ERROR,
+        sourceError: LOOKUP_FAILED,
       })
       expect(shortcut.getStory).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()

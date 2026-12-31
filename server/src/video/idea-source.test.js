@@ -14,6 +14,7 @@ const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}`
+const STORY_TITLE = 'Repeat an order'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -58,11 +59,11 @@ describe('resolveIdeaSource', () => {
     const { signal } = new AbortController()
     const found = { kind: VIDEO_SOURCE_STORY, link: { tool: TOOL_ID, id: STORY_ID } }
 
-    shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
+    shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
 
     const resolved = await resolveIdeaSource(found, [REPO], { signal })
 
-    expect(resolved.title).toBe('Repeat an order')
+    expect(resolved.title).toBe(STORY_TITLE)
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
     expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal })
   })

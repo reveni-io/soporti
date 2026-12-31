@@ -9,7 +9,11 @@ const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH, VIDEO_SOURCE_PULL_REQUEST, VIDEO_SO
 
 const STORY_ID = 1290
 const STORY_TITLE = 'Repeat an order'
-const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: 'shortcut', id: STORY_ID }
+const TOOL_ID = 'shortcut'
+const TOOL_NAME = 'Shortcut'
+const NOT_FOUND_STATUS = 404
+const RATE_LIMITED_STATUS = 429
+const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: TOOL_ID, id: STORY_ID }
 const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
 const TASK_COUNT = 35
@@ -39,12 +43,12 @@ describe('resolveStory', () => {
   it('keeps the reference and returns the title, the tool name and the story', async () => {
     shortcut.getStory.mockResolvedValue(storyFromApi())
 
-    const result = await resolveStory({ tool: 'shortcut', id: STORY_ID })
+    const result = await resolveStory({ tool: TOOL_ID, id: STORY_ID })
 
     expect(result).toEqual({
       value: SOURCE,
       title: STORY_TITLE,
-      toolName: 'Shortcut',
+      toolName: TOOL_NAME,
       story: { title: STORY_TITLE, description: 'From the account page.', tasks: [], moreTasks: 0 },
     })
   })
@@ -54,24 +58,26 @@ describe('resolveStory', () => {
 
     shortcut.getStory.mockResolvedValue(storyFromApi())
 
-    await resolveStory({ tool: 'shortcut', id: STORY_ID }, { signal })
+    await resolveStory({ tool: TOOL_ID, id: STORY_ID }, { signal })
 
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
     expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal })
   })
 
   it('says it cannot open a story that does not exist, without the reason', async () => {
-    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Shortcut API failed (404)'), { status: 404 }))
+    shortcut.getStory.mockRejectedValue(
+      Object.assign(new Error(`Shortcut API failed (${NOT_FOUND_STATUS})`), { status: NOT_FOUND_STATUS })
+    )
 
-    expect(await resolveStory({ tool: 'shortcut', id: STORY_ID })).toEqual({
+    expect(await resolveStory({ tool: TOOL_ID, id: STORY_ID })).toEqual({
       error: 'Soporti cannot open that story. Check the link.',
     })
   })
 
   it('lets any other failure reach the caller', async () => {
-    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Too many requests'), { status: 429 }))
+    shortcut.getStory.mockRejectedValue(Object.assign(new Error('Too many requests'), { status: RATE_LIMITED_STATUS }))
 
-    await expect(resolveStory({ tool: 'shortcut', id: STORY_ID })).rejects.toThrow('Too many requests')
+    await expect(resolveStory({ tool: TOOL_ID, id: STORY_ID })).rejects.toThrow('Too many requests')
   })
 })
 

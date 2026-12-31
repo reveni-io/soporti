@@ -87,6 +87,7 @@ const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], forma
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const PULL_REQUEST_TITLE = 'Add recurring orders'
+const TASK_TOOL_NAME = 'Shortcut'
 const SAVED_BRIEF = {
   idea: 'Share a report in one click',
   repos: ['acme/shop'],
@@ -242,7 +243,7 @@ describe('videos routes', () => {
       const res = await request(app).get('/story-tools')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ storyTools: ['Shortcut'] })
+      expect(res.body).toEqual({ storyTools: [TASK_TOOL_NAME] })
     })
 
     it('names none when no task tool is connected', async () => {

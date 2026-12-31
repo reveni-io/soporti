@@ -11,6 +11,8 @@ const TOOL_ID = 'shortcut'
 const TOOL_NAME = 'Shortcut'
 const STORY_TITLE = 'Repeat an order'
 const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: TOOL_ID, id: STORY_ID }
+const STORY_URL_PREFIX = 'https://app.shortcut.com/acme/story/'
+const UNKNOWN_TOOL_ID = 'nowhere'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -32,7 +34,7 @@ describe('listStoryToolNames', () => {
 
 describe('findStoryLink', () => {
   it('recognises the link of a story in the text', async () => {
-    const link = await findStoryLink(`Show https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order on phones`)
+    const link = await findStoryLink(`Show ${STORY_URL_PREFIX}${STORY_ID}/repeat-an-order on phones`)
 
     expect(link).toEqual({ tool: TOOL_ID, id: STORY_ID })
   })
@@ -44,7 +46,7 @@ describe('findStoryLink', () => {
   it('ignores the links of a task tool that is not connected', async () => {
     shortcut.isConfigured.mockResolvedValue(false)
 
-    expect(await findStoryLink(`https://app.shortcut.com/acme/story/${STORY_ID}`)).toBeNull()
+    expect(await findStoryLink(`${STORY_URL_PREFIX}${STORY_ID}`)).toBeNull()
   })
 })
 
@@ -79,7 +81,7 @@ describe('readStory', () => {
   })
 
   it('refuses a source of a task tool it does not know', () => {
-    expect(() => readStory({ kind: VIDEO_SOURCE_STORY, tool: 'nowhere', id: 1 })).toThrow(
+    expect(() => readStory({ kind: VIDEO_SOURCE_STORY, tool: UNKNOWN_TOOL_ID, id: 1 })).toThrow(
       'No task tool is called "nowhere".'
     )
   })

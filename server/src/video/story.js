@@ -6,6 +6,8 @@ const MAX_TITLE_LENGTH = 200
 const MAX_TASKS = 30
 const MAX_TASK_LENGTH = 300
 const STORY_UNAVAILABLE_ERROR = 'Soporti cannot open that story. Check the link.'
+const UNREAD_STORY_NOTE =
+  'Soporti could not read the story the idea links to, so it planned from the idea and the code.'
 
 function trimTask(task) {
   return { ...task, text: truncateText(task.text.trim(), MAX_TASK_LENGTH) }
@@ -41,7 +43,7 @@ export async function resolveStory(link, { signal } = {}) {
 export function describeUnreadStory(brief, context) {
   if (!isStorySource(brief.source) || context.story) return null
 
-  return 'Soporti could not read the story the idea links to, so it planned from the idea and the code.'
+  return UNREAD_STORY_NOTE
 }
 
 export async function loadStory(source, { signal } = {}) {

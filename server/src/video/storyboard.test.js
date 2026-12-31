@@ -60,6 +60,7 @@ const PULL_REQUEST_NUMBER = 482
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 const PULL_REQUEST_TITLE = 'Add recurring orders'
 const PULL_REQUEST_BRANCH = 'feat/recurring-orders'
+const PULL_REQUEST_FILE = 'src/Repeat.tsx'
 const EARLIER_TITLE = 'Fix the old checkout'
 const STORY_TITLE = 'Repeat an order'
 
@@ -869,6 +870,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: expect.any(AbortSignal) })
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].title).toBe(STORY_TITLE)
     })

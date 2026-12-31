@@ -21,7 +21,10 @@ const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
+const MISSING_PULL_REQUEST_NUMBER = 999999
+const NO_SIGNAL = { signal: undefined }
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
+const STORY_TITLE = 'Repeat an order'
 
 function validBrief(overrides = {}) {
   return {
@@ -89,15 +92,15 @@ describe('parseBrief', () => {
   describe('from a story link', () => {
     beforeEach(() => {
       shortcut.isConfigured.mockResolvedValue(true)
-      shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
+      shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
     })
 
     it('keeps only the reference to the story and names the video after it', async () => {
       const result = await parseBrief(validBrief({ idea: STORY_LINK }), 7)
 
       expect(result.value.source).toEqual(STORY_SOURCE)
-      expect(result.value.repos).toEqual(['acme/shop'])
-      expect(result.sourceTitle).toBe('Repeat an order')
+      expect(result.value.repos).toEqual([REPO])
+      expect(result.sourceTitle).toBe(STORY_TITLE)
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
       expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: undefined })
     })
@@ -238,7 +241,7 @@ describe('parseBrief', () => {
 
     expect(result.value.source).toEqual({ kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/legacy', number: 7 })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, NO_SIGNAL)
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {

@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
 import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
+import { VIDEO_START_KINDS } from '../../constants.js'
 
 const STORY_ID = 1290
 const STORY_TITLE = 'Repeat an order'
 const STORY_TOOLS_URL = '/api/videos/story-tools'
+const TOOL_ID = 'shortcut'
+const TOOL_NAME = 'Shortcut'
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
@@ -477,10 +480,10 @@ describe('VideoBrief', () => {
 
   it('offers a story when a task tool is connected and shows the story a pasted link points to', async () => {
     mockApi({
-      [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: ['Shortcut'] }),
+      [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: [TOOL_NAME] }),
       'POST /api/videos/brief-suggestion': respond({
         suggestion: { fields: { repos: ['acme/api'] }, candidates: [] },
-        source: { kind: 'story', tool: 'shortcut', id: STORY_ID, title: STORY_TITLE, toolName: 'Shortcut' },
+        source: { kind: VIDEO_START_KINDS.STORY, tool: TOOL_ID, id: STORY_ID, title: STORY_TITLE, toolName: TOOL_NAME },
         sourceError: null,
       }),
     })
@@ -521,7 +524,7 @@ describe('VideoBrief', () => {
 
     expect(global.fetch).toHaveBeenCalledWith(STORY_TOOLS_URL, expect.anything())
 
-    await act(async () => {})
+    await act(() => new Promise(resolve => setTimeout(resolve)))
 
     expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
   })

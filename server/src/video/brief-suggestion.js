@@ -208,7 +208,7 @@ async function storyThenDeduction(found, { idea, repos, userId, signal, limited 
   const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
   const suggestion = await deduce(idea, repos, {
     userId,
-    signal: withinTimeLimit(signal),
+    signal: limited,
     cancelSignal: signal,
     story: source.story ?? null,
   })
