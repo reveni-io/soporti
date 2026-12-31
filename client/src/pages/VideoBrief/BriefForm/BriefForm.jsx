@@ -6,7 +6,7 @@ import { useBriefForm } from '../hooks/useBriefForm/useBriefForm.js'
 import { useAttachments } from '../../../hooks/useAttachments/useAttachments.js'
 import { describeBriefEdit } from '../brief-edit.js'
 import { ROUTES } from '../../../router/constants.js'
-import { ACTIVE_VIDEO_STATUSES, VIDEO_STAGES, VIDEO_STEPS } from '../../../constants.js'
+import { VIDEO_STEPS } from '../../../constants.js'
 import Icon from '../../../common/Icon/Icon.jsx'
 import VideoSteps from '../../../common/VideoSteps/VideoSteps.jsx'
 import IdeaPanel from '../IdeaPanel/IdeaPanel.jsx'
@@ -17,26 +17,6 @@ import './BriefForm.css'
 const BACK_ICON_SIZE = 20
 const NOTICE_ICON_SIZE = 18
 const NO_STORY_TOOLS = []
-const NO_STEPS = []
-const STORYBOARD_STEPS = [VIDEO_STEPS.STORYBOARD]
-const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
-const BUSY_WARNINGS = {
-  [VIDEO_STAGES.DRAFTING]: 'Soporti is drafting the storyboard. Save your changes once it is ready.',
-  [VIDEO_STAGES.PRODUCTION]:
-    'A version of the video is being made. Save your changes once it is ready, or stop it from the video.',
-}
-
-function reachableSteps(video) {
-  if (!video) return NO_STEPS
-
-  return video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : STORYBOARD_STEPS
-}
-
-function busyWarning(video) {
-  if (!ACTIVE_VIDEO_STATUSES.includes(video.status)) return null
-
-  return BUSY_WARNINGS[video.stage]
-}
 
 export default function BriefForm({ video = null, token, onLogout }) {
   const navigate = useNavigate()
@@ -77,7 +57,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
           <h1 className="brief-form__title">{video ? video.title : 'New video'}</h1>
         </div>
         <div className="brief-form__steps">
-          <VideoSteps current={VIDEO_STEPS.BRIEF} reachable={reachableSteps(video)} onSelect={handleStep} />
+          <VideoSteps current={VIDEO_STEPS.BRIEF} reachable={form.steps} onSelect={handleStep} />
         </div>
         <div className="brief-form__end" />
       </header>
@@ -92,7 +72,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
               error={form.ideaError}
               isSaving={form.isSaving}
               saveLabel={edit?.saveLabel ?? null}
-              notice={video && <EditNotices notice={edit.notice} warning={busyWarning(video)} />}
+              notice={video && <EditNotices notice={edit.notice} warning={form.busyWarning} />}
               uploads={uploads}
               token={token}
               onIdeaChange={form.setIdea}
@@ -117,7 +97,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
           <div className="brief-form__options">
             <BriefOptions
               fields={fields}
-              canSpeak={voice?.speechReady === true || video?.brief.voiceover === true}
+              canSpeak={voice?.speechReady === true || form.hasSavedVoiceover}
               isFilling={form.isFilling}
               isFilledIn={form.isFilledIn}
               onChange={form.setField}

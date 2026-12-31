@@ -720,6 +720,38 @@ describe('useBriefForm on a saved brief', () => {
     expect(result.current.lockedRepo).toBeNull()
   })
 
+  it('tells the page which steps it reaches, why saving should wait and whether the brief has a voiceover', () => {
+    const storyboard = { ...SAVED_VIDEO, stage: 'storyboard', status: 'storyboard' }
+    const making = { ...SAVED_VIDEO, stage: 'production', status: 'running' }
+    const { result, rerender } = renderHook(
+      ({ video }) => useBriefForm({ token: 'tok', onLogout: vi.fn(), onSaved: vi.fn(), video }),
+      { initialProps: { video: storyboard } }
+    )
+
+    expect(result.current.steps).toEqual(['storyboard'])
+    expect(result.current.busyWarning).toBeNull()
+    expect(result.current.hasSavedVoiceover).toBe(true)
+
+    rerender({ video: making })
+
+    expect(result.current.steps).toEqual(['storyboard', 'video'])
+    expect(result.current.busyWarning).toBe(
+      'A version of the video is being made. Save your changes once it is ready, or stop it from the video.'
+    )
+
+    rerender({ video: { ...SAVED_VIDEO, stage: 'drafting', status: 'drafting' } })
+
+    expect(result.current.busyWarning).toBe('Soporti is drafting the storyboard. Save your changes once it is ready.')
+  })
+
+  it('offers no steps, no warning and no saved voiceover for a new video', () => {
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onSaved: vi.fn() }))
+
+    expect(result.current.steps).toEqual([])
+    expect(result.current.busyWarning).toBeNull()
+    expect(result.current.hasSavedVoiceover).toBe(false)
+  })
+
   it('saves the whole edited brief and hands over the video the server returns', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ video: EDITED_VIDEO }, 202))
 

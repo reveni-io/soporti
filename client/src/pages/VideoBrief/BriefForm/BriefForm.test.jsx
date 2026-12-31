@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import BriefForm from './BriefForm.jsx'
@@ -211,14 +211,27 @@ describe('BriefForm', () => {
     expect(JSON.parse(saveCalls()[0][1].body)).toEqual({ brief: BRIEF })
   })
 
-  it('hides the voiceover switch of a silent brief while speech is not ready', () => {
-    mockApi({ 'GET /api/voice': respond({ voice: { available: false, speechReady: false } }) })
+  it('offers the voiceover switch of a silent brief only once speech is ready', async () => {
+    mockApi({ 'GET /api/voice': respond({ voice: { available: true, speechReady: true } }) })
 
+    const { unmount } = render(
+      <MemoryRouter>
+        <BriefForm video={VIDEO} token="tok" onLogout={logout} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('switch', { name: 'Voiceover' })).not.toBeChecked()
+
+    unmount()
+    mockApi({ 'GET /api/voice': respond({ voice: { available: false, speechReady: false } }) })
     render(
       <MemoryRouter>
         <BriefForm video={VIDEO} token="tok" onLogout={logout} />
       </MemoryRouter>
     )
+
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url.endsWith('/api/voice'))).toBe(true))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
     expect(screen.queryByRole('switch', { name: 'Voiceover' })).toBeNull()
   })

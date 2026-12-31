@@ -4,7 +4,13 @@ import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
 import { listBriefChanges, toBriefFields } from '../../brief-edit.js'
-import { VIDEO_MAX_REPOS, VIDEO_START_KINDS } from '../../../../constants.js'
+import {
+  ACTIVE_VIDEO_STATUSES,
+  VIDEO_MAX_REPOS,
+  VIDEO_STAGES,
+  VIDEO_START_KINDS,
+  VIDEO_STEPS,
+} from '../../../../constants.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
@@ -17,6 +23,14 @@ const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSecond
 const LINK_RE = /https?:\/\/\S+/
 const LINKS_RE = /https?:\/\/\S+/g
 const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
+const NO_STEPS = []
+const STORYBOARD_STEPS = [VIDEO_STEPS.STORYBOARD]
+const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
+const BUSY_WARNINGS = {
+  [VIDEO_STAGES.DRAFTING]: 'Soporti is drafting the storyboard. Save your changes once it is ready.',
+  [VIDEO_STAGES.PRODUCTION]:
+    'A version of the video is being made. Save your changes once it is ready, or stop it from the video.',
+}
 
 function hasNoRoomForSourceRepo(fields, card) {
   return Boolean(card?.repo) && !fields.repos.includes(card.repo) && fields.repos.length >= VIDEO_MAX_REPOS
@@ -46,6 +60,18 @@ function savedSourceRepo(savedBrief, idea) {
   if (linksOf(idea) !== linksOf(savedBrief.idea)) return null
 
   return savedBrief.source.repo
+}
+
+function reachableSteps(video) {
+  if (!video) return NO_STEPS
+
+  return video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : STORYBOARD_STEPS
+}
+
+function findBusyWarning(video) {
+  if (!video || !ACTIVE_VIDEO_STATUSES.includes(video.status)) return null
+
+  return BUSY_WARNINGS[video.stage]
 }
 
 function hasErrors(errors) {
@@ -271,6 +297,9 @@ export function useBriefForm({ token, onLogout, onSaved, video = null }) {
     source,
     ideaError: errors.idea ?? source.error,
     lockedRepo: source.card?.repo ?? savedSourceRepo(savedBrief, fields.idea),
+    steps: reachableSteps(video),
+    busyWarning: findBusyWarning(video),
+    hasSavedVoiceover: savedBrief?.voiceover === true,
     setIdea,
     pasteIdea,
     setField,
