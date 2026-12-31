@@ -56,6 +56,7 @@ const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/s
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
 const { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } = await import('../video/voiceover.js')
+const { SpeechProviderError } = await import('../voice/speech-error.js')
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -845,20 +846,43 @@ describe('videos routes', () => {
       expect(res.body.error).toMatch(/No voice is set up to read the voiceover/)
     })
 
-    it('returns 502 with the reason of the provider, and a generic 500 for anything else', async () => {
+    it('returns 502 with the reason of the provider, or a generic one when it gives none', async () => {
       getVideo.mockResolvedValue(narrated)
-      const providerError = Object.assign(new Error('401'), { userMessage: 'Cartesia rejected the API key.' })
-      readSceneVoice.mockRejectedValueOnce(providerError).mockRejectedValueOnce(new Error('boom'))
+      const rejectedKey = new SpeechProviderError('401', { userMessage: 'Cartesia rejected the API key.' })
+      const timedOut = new SpeechProviderError('Cartesia did not answer within 30 seconds.')
+      readSceneVoice.mockRejectedValueOnce(rejectedKey).mockRejectedValueOnce(timedOut)
 
       const rejected = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
-      const failed = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+      const late = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
 
       expect(rejected.status).toBe(502)
       expect(rejected.body).toEqual({ error: 'Cartesia rejected the API key.' })
+      expect(late.status).toBe(502)
+      expect(late.body).toEqual({ error: 'The voice provider could not read the voiceover. Try again in a moment.' })
+      expect(consoleError).toHaveBeenCalledTimes(2)
+      expect(consoleError).toHaveBeenNthCalledWith(
+        1,
+        'The voice provider failed to read the voiceover of a scene:',
+        rejectedKey
+      )
+      expect(consoleError).toHaveBeenNthCalledWith(
+        2,
+        'The voice provider failed to read the voiceover of a scene:',
+        timedOut
+      )
+    })
+
+    it('returns a generic 500 for anything else', async () => {
+      getVideo.mockResolvedValue(narrated)
+      const error = new Error('boom')
+      readSceneVoice.mockRejectedValueOnce(error)
+
+      const failed = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
       expect(failed.status).toBe(500)
       expect(failed.body).toEqual({ error: 'Failed to read the voiceover aloud.' })
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith('Failed to read the voiceover of a scene:', expect.any(Error))
+      expect(consoleError).toHaveBeenCalledWith('Failed to read the voiceover of a scene:', error)
     })
   })
 

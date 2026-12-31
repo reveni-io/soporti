@@ -11,9 +11,11 @@ function tableName(ref) {
 function makeChain(op, target) {
   const call = { op, target: tableName(target), steps: {} }
   calls.push(call)
-  const record = name => value => {
-    call.steps[name] = value
-    return chain
+  const record = name => {
+    return value => {
+      call.steps[name] = value
+      return chain
+    }
   }
   const chain = {
     from: table => {

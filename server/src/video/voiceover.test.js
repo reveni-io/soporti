@@ -80,6 +80,26 @@ describe('readSceneVoice', () => {
     expect(recordSpeech).toHaveBeenCalledTimes(1)
   })
 
+  it('calls the provider once when two listens of the same script overlap, and again once that one is done', async () => {
+    let finish
+    recordSpeech.mockImplementationOnce(() => new Promise(resolve => (finish = resolve)))
+
+    const first = readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+    const second = readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+    await vi.waitFor(() => expect(recordSpeech).toHaveBeenCalledTimes(1))
+    finish(pcmOf(1))
+
+    expect(await first).toEqual(pcmOf(1))
+    expect(await second).toEqual(pcmOf(1))
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(recordSpeech).toHaveBeenCalledWith('Some orders repeat.', { voice: CLARA, language: 'es', userId: 7 })
+    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
+
+    await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
+
+    expect(recordSpeech).toHaveBeenCalledTimes(2)
+  })
+
   it('records again when the text, the language or the voice changes', async () => {
     const changed = video()
     changed.storyboard.scenes[0].narration = 'Some orders repeat every month.'

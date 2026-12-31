@@ -293,11 +293,17 @@ describe('recordSpeech', () => {
 
     expect(error.userMessage).toBe('The voice provider sent no audio. Try again in a moment.')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      transcript: 'Pick the day.',
+      voice: { id: 'voice-mateo' },
+      language: 'en',
+    })
   })
 
   it('records the whole text with the voice it is given, in its language, under its own span', async () => {
     const first = Buffer.alloc(2_400, 1)
     const second = Buffer.alloc(2_400, 2)
+
     fetchMock.mockResolvedValue(
       cartesiaStream(
         { type: 'chunk', data: first.toString('base64') },

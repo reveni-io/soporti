@@ -33,6 +33,7 @@ import { describeUnfitNarrations } from '../video/storyboard-notices.js'
 import { VoiceoverUnavailableError, loadNarrationDurations, readSceneVoice } from '../video/voiceover.js'
 import { isSpeechReady } from '../voice/client.js'
 import { pcmToWav } from '../voice/wav.js'
+import { SpeechProviderError } from '../voice/speech-error.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
@@ -60,6 +61,7 @@ const WHITESPACE_RE = /\s+/g
 const DEFAULT_FILENAME = 'video'
 
 const NOT_FOUND_ERROR = 'Video not found.'
+const VOICE_PROVIDER_FAILED_ERROR = 'The voice provider could not read the voiceover. Try again in a moment.'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
@@ -146,6 +148,7 @@ async function longNarrationError(video) {
   if (!isNarrated(video.brief)) return null
 
   const long = findLongNarrations(video.storyboard.scenes, await loadNarrationDurations(video))
+
   if (long.length === 0) return null
 
   return describeUnfitNarrations(long)
@@ -319,7 +322,10 @@ router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
     res.set('Cache-Control', 'no-store').type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
   } catch (err) {
     if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
-    if (err.userMessage) return res.status(502).json({ error: err.userMessage })
+    if (err instanceof SpeechProviderError) {
+      console.error('The voice provider failed to read the voiceover of a scene:', err)
+      return res.status(502).json({ error: err.userMessage ?? VOICE_PROVIDER_FAILED_ERROR })
+    }
 
     console.error('Failed to read the voiceover of a scene:', err)
     res.status(500).json({ error: 'Failed to read the voiceover aloud.' })

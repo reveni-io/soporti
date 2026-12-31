@@ -5,6 +5,7 @@ import { isNarrated } from './narration.js'
 import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const PCM_BYTES_PER_SAMPLE = 2
+const RECORDINGS = new Map()
 const UNAVAILABLE_ERROR =
   'No voice is set up to read the voiceover. Ask an admin to set up a voice provider in /admin → Voice.'
 
@@ -68,6 +69,17 @@ async function recordClip(video, { clip, voice, userId }) {
   return pcm
 }
 
+function recordClipOnce(video, { clip, voice, userId }) {
+  const id = `${video.id}:${clip.key}`
+
+  if (!RECORDINGS.has(id)) {
+    const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
+    RECORDINGS.set(id, recording)
+  }
+
+  return RECORDINGS.get(id)
+}
+
 export async function readSceneVoice(video, sceneId, { userId }) {
   const scene = findNarratedScene(video, sceneId)
 
@@ -80,5 +92,5 @@ export async function readSceneVoice(video, sceneId, { userId }) {
 
   if (stored) return stored
 
-  return recordClip(video, { clip, voice, userId })
+  return recordClipOnce(video, { clip, voice, userId })
 }
