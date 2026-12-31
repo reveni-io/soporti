@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useInstantDraft } from './useInstantDraft.js'
 
@@ -25,16 +25,45 @@ describe('useInstantDraft', () => {
     expect(result.current.isFull).toBe(true)
   })
 
-  it('removes one instant, and drops only the ones sent so a later one stays', () => {
+  it('removes one instant', () => {
     const { result } = renderHook(() => useInstantDraft())
 
-    for (const second of [1, 2, 3]) act(() => result.current.add({ version: 1, second, scene: null }))
+    for (const second of [1, 2]) act(() => result.current.add({ version: 1, second, scene: null }))
     act(() => result.current.remove({ version: 1, second: 2 }))
-    const sent = result.current.instants
-    act(() => result.current.add({ version: 1, second: 8, scene: null }))
-    act(() => result.current.discard(sent))
 
-    expect(result.current.instants).toEqual([{ version: 1, second: 8, scene: null }])
-    expect(result.current.isFull).toBe(false)
+    expect(result.current.instants).toEqual([{ version: 1, second: 1, scene: null }])
+  })
+
+  it('sends its instants with the message and drops only those once it is accepted, so a later one stays', async () => {
+    let accept
+    const sendMessage = vi.fn(() => new Promise(resolve => (accept = resolve)))
+    const { result } = renderHook(() => useInstantDraft())
+    act(() => result.current.add({ version: 2, second: 4, scene: { id: 'hook', title: 'Hook' } }))
+
+    let sending
+    act(() => {
+      sending = result.current.sendWith({ text: 'Bigger', attachments: [] }, sendMessage)
+    })
+    act(() => result.current.add({ version: 2, second: 9, scene: null }))
+    await act(async () => {
+      accept(true)
+      expect(await sending).toBe(true)
+    })
+
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(sendMessage).toHaveBeenCalledWith({ text: 'Bigger', attachments: [], instants: [{ version: 2, second: 4 }] })
+    expect(result.current.instants).toEqual([{ version: 2, second: 9, scene: null }])
+  })
+
+  it('keeps its instants when the message is refused', async () => {
+    const sendMessage = vi.fn().mockResolvedValue(false)
+    const { result } = renderHook(() => useInstantDraft())
+    act(() => result.current.add({ version: 1, second: 3, scene: null }))
+
+    await act(async () => {
+      expect(await result.current.sendWith({ text: '', attachments: [] }, sendMessage)).toBe(false)
+    })
+
+    expect(result.current.instants).toEqual([{ version: 1, second: 3, scene: null }])
   })
 })

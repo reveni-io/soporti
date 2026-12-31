@@ -7,9 +7,10 @@ const SCENES = [
 ]
 
 describe('instants', () => {
-  it('rounds a time to a tenth of a second', () => {
+  it('cuts a time down to its tenth of a second, so the end of a video never rounds past it', () => {
     expect(toInstantSecond(22.04)).toBe(22)
-    expect(toInstantSecond(4.56)).toBe(4.6)
+    expect(toInstantSecond(4.56)).toBe(4.5)
+    expect(toInstantSecond(7.967)).toBe(7.9)
   })
 
   it('tells two instants apart by version and second', () => {

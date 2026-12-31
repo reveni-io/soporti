@@ -1,7 +1,7 @@
 const STEPS_PER_SECOND = 10
 
 export function toInstantSecond(time) {
-  return Math.round(time * STEPS_PER_SECOND) / STEPS_PER_SECOND
+  return Math.floor(time * STEPS_PER_SECOND) / STEPS_PER_SECOND
 }
 
 export function isSameInstant(first, second) {

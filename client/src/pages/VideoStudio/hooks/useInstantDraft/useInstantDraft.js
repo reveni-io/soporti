@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { VIDEO_MAX_MESSAGE_INSTANTS } from '../../../../constants.js'
 import { isSameInstant, sortInstants } from '../../instants.js'
 
+function toInstantRef({ version, second }) {
+  return { version, second }
+}
+
 export function useInstantDraft() {
   const [instants, setInstants] = useState([])
 
@@ -18,11 +22,20 @@ export function useInstantDraft() {
     setInstants(previous => previous.filter(item => !sent.some(instant => isSameInstant(item, instant))))
   }
 
+  async function sendWith(message, sendMessage) {
+    const sent = instants
+    const isAccepted = await sendMessage({ ...message, instants: sent.map(toInstantRef) })
+
+    if (isAccepted) discard(sent)
+
+    return isAccepted
+  }
+
   return {
     instants,
     isFull: instants.length >= VIDEO_MAX_MESSAGE_INSTANTS,
     add,
     remove: instant => discard([instant]),
-    discard,
+    sendWith,
   }
 }

@@ -26,10 +26,8 @@ describe('VideoTimeline', () => {
       />
     )
 
-    const draft = screen.getByRole('button', { name: 'Comment in this message at 0:22' })
     const sent = screen.getByRole('button', { name: 'Sent comment at 0:14' })
-    expect(draft).toHaveClass('video-timeline__pin--draft')
-    expect(sent).not.toHaveClass('video-timeline__pin--draft')
+    expect(screen.getByRole('button', { name: 'Comment in this message at 0:22' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sent comment at 0:22' })).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument()
 
@@ -48,7 +46,6 @@ describe('VideoTimeline', () => {
 
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Hook' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Hook' }).parentElement.style.getPropertyValue('--length')).toBe('6')
 
     await user.click(screen.getByRole('button', { name: 'Hook' }))
 

@@ -19,6 +19,7 @@ export function usePreviewPlayer() {
   useEffect(() => {
     function handleMessage(event) {
       const next = readState(event, frameRef.current)
+
       if (next) setState(next)
     }
 

@@ -36,7 +36,7 @@ export default function VideoStudio({ id }) {
   }
 
   function handleSend(message) {
-    return editor.saveThen(() => sendWithInstants(message))
+    return editor.saveThen(() => draft.sendWith(message, actions.sendMessage))
   }
 
   function handleRedraft() {
@@ -51,18 +51,6 @@ export default function VideoStudio({ id }) {
 
   function handleGenerate() {
     return editor.saveThen(generateFromTheStoryboard)
-  }
-
-  async function sendWithInstants(message) {
-    const sent = draft.instants
-    const isAccepted = await actions.sendMessage({
-      ...message,
-      instants: sent.map(({ version, second }) => ({ version, second })),
-    })
-
-    if (isAccepted) draft.discard(sent)
-
-    return isAccepted
   }
 
   async function handleDelete() {
