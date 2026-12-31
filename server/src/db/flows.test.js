@@ -153,6 +153,7 @@ describe('setFlowEnabled', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
+
     expect(calls[0].steps.set).toEqual({ enabled: true, triggerCheckedAt, watchedSince, updatedAt })
     expect(triggerCheckedAt).toBeInstanceOf(Date)
     expect(watchedSince).toBe(triggerCheckedAt)

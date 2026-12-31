@@ -41,5 +41,9 @@ describe('useFlows', () => {
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok' },
+    })
   })
 })

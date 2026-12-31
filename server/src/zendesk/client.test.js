@@ -262,6 +262,25 @@ describe('getTicket', () => {
     await expect(getTicket(7, '123')).rejects.toThrow(/failed \(404\)/)
   })
 
+  it('keeps the status Zendesk answered with on the error', async () => {
+    const comments = jsonResponse({ comments: [], users: [], meta: { has_more: false } })
+
+    routeFetch({ '/tickets/123.json': jsonResponse({ error: 'Down' }, 503), '/tickets/123/comments.json': comments })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503 })
+
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ error: 'Slow down' }, 429),
+      '/tickets/123/comments.json': comments,
+    })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 429 })
+
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ error: 'RecordNotFound' }, 404),
+      '/tickets/123/comments.json': comments,
+    })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 404 })
+  })
+
   it('fails clearly when the user has not connected Zendesk', async () => {
     getZendeskConnection.mockResolvedValue(null)
 

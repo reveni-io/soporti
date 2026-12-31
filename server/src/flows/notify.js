@@ -11,6 +11,7 @@ import { buildAskMessage } from './slack-asks.js'
 const RUNS_VIEW = 'runs'
 const TURNED_OFF = 'is off'
 const MAY_HAVE_MISSED = 'may have missed messages'
+const CANNOT_CHECK = 'cannot check what starts it'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -68,6 +69,10 @@ function tellAboutFlow(flow, { status, reason, tag }) {
 
 export async function notifyFlowTurnedOff(flow, reason) {
   await tellAboutFlow(flow, { status: TURNED_OFF, reason, tag: 'flow-off' })
+}
+
+export async function notifyFlowCannotCheck(flow, reason) {
+  await tellAboutFlow(flow, { status: CANNOT_CHECK, reason, tag: 'flow-check' })
 }
 
 export async function notifyFlowMissed(flow, reason) {

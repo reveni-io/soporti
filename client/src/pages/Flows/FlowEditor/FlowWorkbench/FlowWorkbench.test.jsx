@@ -58,6 +58,7 @@ vi.mock('@xyflow/react', async importOriginal => {
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const BOTS_URL_RE = /\/api\/bots$/
+const DELETE_LINE_RE = /^Delete line/
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
 
@@ -285,6 +286,7 @@ describe('FlowWorkbench', () => {
     expect(await screen.findByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.queryByText(/this change left it incomplete/)).not.toBeInTheDocument()
     expect(callsTo('PUT')).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
   })
 
   it('saves the last change before turning the flow on', async () => {
@@ -555,13 +557,13 @@ describe('FlowWorkbench', () => {
     )
 
     await userEvent.click(await screen.findByRole('button', { name: 'Move Triage' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Delete line/ }))
+    await userEvent.click(screen.getByRole('button', { name: DELETE_LINE_RE }))
 
-    expect(screen.queryByRole('button', { name: /^Delete line/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: DELETE_LINE_RE })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
 
-    expect(screen.getByRole('button', { name: /^Delete line/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: DELETE_LINE_RE })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
 

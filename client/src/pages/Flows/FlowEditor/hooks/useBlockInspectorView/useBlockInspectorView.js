@@ -7,6 +7,7 @@ const SPENT_ENDING = 'the run stops and tells you'
 const ENDING = 'the flow ends here'
 const ANOTHER = 'another at the same time'
 const BACK_UP_TO = 'back, up to'
+const CONNECT = 'Connect'
 const TO_ANOTHER_BLOCK = 'to another block'
 
 function describeLeaving(prefix, { line, title }) {
@@ -25,7 +26,7 @@ function describePort(port) {
     ...port,
     leaving: port.leaving.map(leaving => describeLeaving(prefix, leaving)),
     rest: `${prefix}${port.leaving.length > 0 ? ANOTHER : ending}`,
-    connectLabel: port.label ? `Connect ${port.label} ${TO_ANOTHER_BLOCK}` : `Connect ${TO_ANOTHER_BLOCK}`,
+    connectLabel: port.label ? `${CONNECT} ${port.label} ${TO_ANOTHER_BLOCK}` : `${CONNECT} ${TO_ANOTHER_BLOCK}`,
   }
 }
 

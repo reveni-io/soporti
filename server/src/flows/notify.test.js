@@ -12,7 +12,8 @@ const { notifyUser } = await import('../push/notify.js')
 const { postDirectBlocks, postDirectMessage } = await import('../slack/client.js')
 const { buildAskMessage } = await import('./slack-asks.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
-const { notifyFlowAsk, notifyFlowEnded, notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
+const { notifyFlowAsk, notifyFlowCannotCheck, notifyFlowEnded, notifyFlowMissed, notifyFlowTurnedOff } =
+  await import('./notify.js')
 
 const FLOW = { id: 3, name: 'Urgent tickets' }
 const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
@@ -90,6 +91,7 @@ describe('notifyFlowAsk', () => {
       url: '/flows/asks/21',
       tag: 'flow-ask-21',
     })
+
     consoleLog.mockRestore()
   })
 })
@@ -186,6 +188,7 @@ describe('notifyFlowEnded', () => {
       url: '/flows/3/runs',
       tag: 'flow-run-11',
     })
+
     consoleLog.mockRestore()
   })
 })
@@ -240,6 +243,33 @@ describe('notifyFlowMissed', () => {
       body: reason,
       url: '/flows/3',
       tag: 'flow-missed-3',
+    })
+  })
+})
+
+describe('notifyFlowCannotCheck', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    isSlackConfigured.mockResolvedValue(true)
+    findUserById.mockResolvedValue({ id: 7, slackId: 'U7', email: 'owner@example.com' })
+  })
+
+  it('tells the owner the flow cannot check what starts it and why, with a link to the flow', async () => {
+    const reason = 'Soporti failed to check it 3 times in a row. The last error was: Zendesk is not connected.'
+
+    await notifyFlowCannotCheck({ ...FLOW, userId: 7 }, reason)
+
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      `*Urgent tickets* cannot check what starts it. ${reason}\nhttps://soporti.example.com/flows/3`
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets cannot check what starts it',
+      body: reason,
+      url: '/flows/3',
+      tag: 'flow-check-3',
     })
   })
 })

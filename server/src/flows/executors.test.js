@@ -87,6 +87,7 @@ describe('createExecutor', () => {
     expect(runUnattended).toHaveBeenCalledTimes(1)
 
     const [task] = runUnattended.mock.calls[0]
+
     expect(task).toMatchObject({
       sources: ['zendesk'],
       profile: 'support',
@@ -102,6 +103,7 @@ describe('createExecutor', () => {
     await createExecutor(RUN)({ ...block, ref: 'triage' }, noted)
 
     const withNote = `${FILLED}\n\nA person read an earlier draft and sent it back with this note, which still applies: Shorter, please.`
+
     expect(runUnattended).toHaveBeenCalledTimes(3)
     expect(runUnattended.mock.calls[1][0].input).toBe(withNote)
     expect(runUnattended.mock.calls[2][0].input).toBe(withNote)
@@ -364,6 +366,7 @@ describe('createExecutor', () => {
     expect(sent).toEqual({ values: { link: 'https://mail.google.com/mail/#all/t1' }, port: 'out' })
 
     const reply = { threadId: 't1', body: 'Hello, Two items missing.', replyAll: false }
+
     expect(createDraft).toHaveBeenCalledTimes(1)
     expect(createDraft).toHaveBeenCalledWith(7, reply)
     expect(sendEmail).toHaveBeenCalledTimes(1)

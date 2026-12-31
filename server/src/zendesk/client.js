@@ -38,6 +38,10 @@ async function describeFailure(res, path) {
   return `Zendesk API ${path} failed (${res.status}): ${text}`
 }
 
+async function requestFailure(res, path) {
+  return Object.assign(new Error(await describeFailure(res, path)), { status: res.status })
+}
+
 async function request(connection, path, { method = 'GET', body } = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -54,7 +58,7 @@ async function request(connection, path, { method = 'GET', body } = {}) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
 
-    if (!res.ok) throw new Error(await describeFailure(res, path))
+    if (!res.ok) throw await requestFailure(res, path)
 
     return res.json()
   } finally {

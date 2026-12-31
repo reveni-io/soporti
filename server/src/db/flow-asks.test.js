@@ -7,6 +7,7 @@ let calls = []
 function makeChain(op, columns) {
   const call = { op, columns, steps: {} }
   calls.push(call)
+
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
@@ -31,6 +32,7 @@ function makeChain(op, columns) {
     returning: () => chain,
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
+
   return chain
 }
 

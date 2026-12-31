@@ -9,15 +9,15 @@ describe('useOutputName', () => {
 
     const { result } = renderHook(() => useOutputName({ name: 'answer', isTaken, onRename }))
 
-    act(() => result.current.change('Summary'))
+    act(() => result.current.handleChange('Summary'))
 
     expect(result.current).toMatchObject({ text: 'summary', isInvalid: true })
 
-    act(() => result.current.change('2nd'))
+    act(() => result.current.handleChange('2nd'))
 
     expect(result.current).toMatchObject({ text: '2nd', isInvalid: true })
 
-    act(() => result.current.change('Reply Text'))
+    act(() => result.current.handleChange('Reply Text'))
 
     expect(onRename).toHaveBeenCalledTimes(1)
     expect(onRename).toHaveBeenCalledWith('reply_text')
@@ -29,10 +29,10 @@ describe('useOutputName', () => {
       { initialProps: { name: 'answer' } }
     )
 
-    act(() => result.current.change('2nd'))
+    act(() => result.current.handleChange('2nd'))
 
     rerender({ name: 'reply' })
 
-    expect(result.current).toEqual({ text: 'reply', isInvalid: false, change: expect.any(Function) })
+    expect(result.current).toEqual({ text: 'reply', isInvalid: false, handleChange: expect.any(Function) })
   })
 })

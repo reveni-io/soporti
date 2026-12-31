@@ -7,7 +7,11 @@ vi.mock('../db/flow-runs.js', () => ({ listAnsweredFlowRuns: vi.fn() }))
 vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn(), turnFlowOff: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
-vi.mock('./notify.js', () => ({ notifyFlowMissed: vi.fn(), notifyFlowTurnedOff: vi.fn() }))
+vi.mock('./notify.js', () => ({
+  notifyFlowCannotCheck: vi.fn(),
+  notifyFlowMissed: vi.fn(),
+  notifyFlowTurnedOff: vi.fn(),
+}))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem, releaseFlowItem } = await import('../db/flow-items.js')
@@ -16,7 +20,7 @@ const { listAnsweredFlowRuns } = await import('../db/flow-runs.js')
 const { listEnabledFlows, setFlowCheckedAt, turnFlowOff } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
-const { notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
+const { notifyFlowCannotCheck, notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { _resetFlowPollerForTests, continueAnsweredRun, runFlowPollOnce, startFlowPoller, stopFlowPoller } =
   await import('./poller.js')
@@ -431,6 +435,49 @@ describe('runFlowPollOnce', () => {
     expect(findItems).toHaveBeenCalledWith(7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince })
   })
 
+  it('tells the owner once when a flow fails three checks in a row, and again only after a check worked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = new Error('Zendesk is not connected.')
+
+    findItems
+      .mockRejectedValueOnce(broken)
+      .mockRejectedValueOnce(broken)
+      .mockRejectedValueOnce(broken)
+      .mockRejectedValueOnce(broken)
+      .mockResolvedValueOnce({ items: [], checkedUntil: null })
+      .mockRejectedValueOnce(broken)
+      .mockRejectedValueOnce(broken)
+      .mockRejectedValueOnce(broken)
+
+    for (let check = 0; check < 8; check++) await runFlowPollOnce()
+
+    expect(notifyFlowCannotCheck).toHaveBeenCalledTimes(2)
+    expect(notifyFlowCannotCheck).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: 3 }),
+      'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is not connected.'
+    )
+    expect(consoleError).toHaveBeenCalledTimes(7)
+    consoleError.mockRestore()
+  })
+
+  it('starts counting the failed checks again for a flow turned off and on in between', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    findItems.mockRejectedValue(new Error('Zendesk is not connected.'))
+    listEnabledFlows
+      .mockResolvedValueOnce([FLOW])
+      .mockResolvedValueOnce([FLOW])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([FLOW])
+
+    for (let check = 0; check < 4; check++) await runFlowPollOnce()
+
+    expect(findItems).toHaveBeenCalledTimes(3)
+    expect(notifyFlowCannotCheck).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
   it('logs when what starts a flow cannot be checked', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     findItems.mockRejectedValue(new Error('Could not read the Zendesk view "Inbox"'))
@@ -487,7 +534,10 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
     await startFlowPoller()
 
+    const [[canResume]] = resumeInterruptedFlowRuns.mock.calls
+
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
+    expect(canResume({ id: 11, flowId: 3, graph: FLOW.graph })).toBe(true)
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
   })
 

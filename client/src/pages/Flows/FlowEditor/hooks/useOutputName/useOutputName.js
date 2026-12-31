@@ -20,7 +20,7 @@ export function useOutputName({ name, isTaken, onRename }) {
     onRename(text)
   }, [isFreedAgain, text, onRename])
 
-  function change(value) {
+  function handleChange(value) {
     const next = value.toLowerCase().replace(OUTPUT_NAME_RE, '_')
 
     setText(next)
@@ -31,5 +31,5 @@ export function useOutputName({ name, isTaken, onRename }) {
     onRename(next)
   }
 
-  return { text, isInvalid: text !== name, change }
+  return { text, isInvalid: text !== name, handleChange }
 }

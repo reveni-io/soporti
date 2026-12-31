@@ -12,7 +12,6 @@ vi.mock('../db/flows.js', () => ({
 }))
 
 vi.mock('../db/flow-runs.js', () => ({
-  countRunningFlowRuns: vi.fn(),
   getFlowRun: vi.fn(),
   listFlowRuns: vi.fn(),
   listLastFlowRuns: vi.fn(),
@@ -24,13 +23,13 @@ vi.mock('../db/flow-runs.js', () => ({
 vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
+vi.mock('../flows/poller.js', () => ({ hasRoomForRun: vi.fn(), trackRun: vi.fn() }))
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 
 const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
 const {
   clearFlowRunContinued,
-  countRunningFlowRuns,
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
@@ -41,6 +40,7 @@ const {
 const { isChannelConfigured } = await import('../llm/model.js')
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
 const { forgetFlowRuns, startFlowRun } = await import('../flows/run.js')
+const { hasRoomForRun, trackRun } = await import('../flows/poller.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
 const { listFlowTemplates } = await import('../flows/templates.js')
 const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
@@ -55,7 +55,7 @@ describe('flows routes', () => {
     vi.clearAllMocks()
     isChannelConfigured.mockResolvedValue(true)
     markFlowRunContinued.mockResolvedValue(true)
-    countRunningFlowRuns.mockResolvedValue(0)
+    hasRoomForRun.mockReturnValue(true)
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -568,23 +568,23 @@ describe('flows routes', () => {
 
       getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
       readManual.mockResolvedValue({ id: '48213' })
-      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve() })
-      countRunningFlowRuns.mockResolvedValueOnce(3).mockResolvedValueOnce(2)
-      vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-31T17:30:00Z').getTime())
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve('ended') })
+      hasRoomForRun.mockReturnValueOnce(false).mockReturnValueOnce(true)
 
       const busy = await request(app).post('/3/runs').send({ ticket: 48213 })
       const started = await request(app).post('/3/runs').send({ ticket: 48213 })
 
-      vi.mocked(Date.now).mockRestore()
-
       expect(busy.status).toBe(409)
       expect(busy.body).toEqual({ error: FLOW_BUSY })
       expect(started.status).toBe(202)
-      expect(countRunningFlowRuns.mock.calls).toEqual([
-        [3, { since: new Date('2026-12-31T17:00:00Z') }],
-        [3, { since: new Date('2026-12-31T17:00:00Z') }],
+      expect(hasRoomForRun.mock.calls).toEqual([[3], [3]])
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
+      await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
+      expect(readManual.mock.calls).toEqual([
+        [1, '48213', readyGraph.blocks[0]],
+        [1, '48213', readyGraph.blocks[0]],
       ])
-      expect(readManual).toHaveBeenCalledTimes(1)
       expect(startFlowRun).toHaveBeenCalledTimes(1)
     })
 
@@ -739,12 +739,47 @@ describe('flows routes', () => {
           lines: [],
         },
       })
-      readManual.mockRejectedValue(new Error('Zendesk API failed (404)'))
+      readManual.mockRejectedValue(Object.assign(new Error('Zendesk API failed (404)'), { status: 404 }))
 
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
       expect(res.status).toBe(422)
       expect(res.body.error).toBe('Could not read that Zendesk ticket.')
+      expect(startFlowRun).not.toHaveBeenCalled()
+      consoleError.mockRestore()
+    })
+
+    it('fails with a server error, not a bad ticket, when Zendesk is down or cannot be reached', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: 'zendesk_tickets',
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          },
+        ],
+        lines: [],
+      }
+
+      getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
+      readManual
+        .mockRejectedValueOnce(Object.assign(new Error('Zendesk API failed (503)'), { status: 503 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Zendesk API failed (429)'), { status: 429 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Gmail request failed (500).'), { isTemporary: true }))
+        .mockRejectedValueOnce(new TypeError('fetch failed'))
+
+      const answers = []
+
+      for (let attempt = 0; attempt < 4; attempt++)
+        answers.push(await request(app).post('/3/runs').send({ ticket: '48213' }))
+
+      expect(answers.map(res => res.status)).toEqual([500, 500, 500, 500])
+      expect(answers.map(res => res.body)).toEqual(Array(4).fill({ error: 'Failed to run the flow.' }))
       expect(startFlowRun).not.toHaveBeenCalled()
       consoleError.mockRestore()
     })
@@ -835,14 +870,15 @@ describe('flows routes', () => {
           { blockId: 'a', error: 'Down.' },
         ],
       })
-      countRunningFlowRuns.mockResolvedValue(3)
+      hasRoomForRun.mockReturnValue(false)
 
       const res = await request(app).post('/3/runs/11/go-on')
 
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: FLOW_BUSY })
-      expect(countRunningFlowRuns).toHaveBeenCalledTimes(1)
-      expect(countRunningFlowRuns).toHaveBeenCalledWith(3, { since: expect.any(Date) })
+      expect(hasRoomForRun).toHaveBeenCalledTimes(1)
+      expect(hasRoomForRun).toHaveBeenCalledWith(3)
+      expect(trackRun).not.toHaveBeenCalled()
       expect(markFlowRunContinued).not.toHaveBeenCalled()
       expect(startFlowRun).not.toHaveBeenCalled()
     })
@@ -875,12 +911,15 @@ describe('flows routes', () => {
           { blockId: 'a', error: 'Down.' },
         ],
       })
-      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
+      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve('ended') })
 
       const res = await request(app).post('/3/runs/11/go-on')
 
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 12, status: 'running' })
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
+      await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
       expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: false })
       expect(markFlowRunContinued).toHaveBeenCalledTimes(1)
@@ -979,6 +1018,8 @@ describe('flows routes', () => {
       expect(res.status).toBe(409)
       expect(res.body.error).toBe('This run already went on from that block: open the newer run.')
       expect(startFlowRun).not.toHaveBeenCalled()
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      await expect(trackRun.mock.calls[0][1]).resolves.toBeUndefined()
     })
 
     it('lets the run go on again when the newer run could not start', async () => {
@@ -1017,6 +1058,8 @@ describe('flows routes', () => {
       expect(res.status).toBe(500)
       expect(clearFlowRunContinued).toHaveBeenCalledTimes(1)
       expect(clearFlowRunContinued).toHaveBeenCalledWith(11, 1)
+      expect(trackRun).toHaveBeenCalledTimes(1)
+      await expect(trackRun.mock.calls[0][1]).resolves.toBeNull()
       consoleError.mockRestore()
     })
 

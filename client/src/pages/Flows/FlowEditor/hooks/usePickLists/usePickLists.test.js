@@ -54,6 +54,7 @@ describe('usePickLists', () => {
 
     expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 5, name: 'Billing' }] }, error: null })
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
   })
 

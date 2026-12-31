@@ -6,12 +6,13 @@ import { FLOW_MAX_RUNNING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constan
 import { isChannelConfigured } from '../llm/model.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
-import { notifyFlowMissed, notifyFlowTurnedOff } from './notify.js'
+import { notifyFlowCannotCheck, notifyFlowMissed, notifyFlowTurnedOff } from './notify.js'
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
+const MAX_FAILED_CHECKS = 3
 const MAX_LISTED_ITEMS = 5
 const HELD_MINUTES = (MAX_HELD_CHECKS * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
@@ -21,6 +22,7 @@ const itemFailures = new Map()
 const heldChecks = new Map()
 const gaveUpByFlow = new Map()
 const heldResumes = new Set()
+const failedChecks = new Map()
 const runningByFlow = new Map()
 let intervalHandle = null
 
@@ -72,7 +74,7 @@ async function countFailure(flow, item, err) {
   return true
 }
 
-function hasRoom(flowId) {
+export function hasRoomForRun(flowId) {
   return (runningByFlow.get(flowId) ?? 0) < FLOW_MAX_RUNNING
 }
 
@@ -95,7 +97,7 @@ function slotFreed(finished) {
   })
 }
 
-function trackRun(flowId, finished) {
+export function trackRun(flowId, finished) {
   countRunning(flowId, 1)
   slotFreed(finished).then(() => countRunning(flowId, -1))
 }
@@ -120,7 +122,7 @@ async function startItem(flow, source, item) {
 }
 
 async function runItem(flow, source, item) {
-  if (!hasRoom(flow.id)) return false
+  if (!hasRoomForRun(flow.id)) return false
 
   try {
     return await startItem(flow, source, item)
@@ -182,6 +184,25 @@ async function pollFlow(flow) {
   await setFlowCheckedAt(flow.id, next, flow.triggerCheckedAt)
 }
 
+function cannotCheckReason(err) {
+  return `Soporti failed to check it ${MAX_FAILED_CHECKS} times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: ${err.message}`
+}
+
+function forgetUncheckedStreaks(flows) {
+  const checked = new Set(flows.map(flow => flow.id))
+
+  for (const flowId of failedChecks.keys()) {
+    if (!checked.has(flowId)) failedChecks.delete(flowId)
+  }
+}
+
+async function countFailedCheck(flow, err) {
+  const failed = (failedChecks.get(flow.id) ?? 0) + 1
+
+  failedChecks.set(flow.id, failed)
+  if (failed === MAX_FAILED_CHECKS) await notifyFlowCannotCheck(flow, cannotCheckReason(err))
+}
+
 async function pollFlowOnce(flow) {
   if (pollingFlows.has(flow.id)) return
 
@@ -189,8 +210,10 @@ async function pollFlowOnce(flow) {
 
   try {
     await pollFlow(flow)
+    failedChecks.delete(flow.id)
   } catch (err) {
     console.error(`[flows] Failed to check what starts flow ${flow.id}:`, err.message)
+    await countFailedCheck(flow, err)
   } finally {
     pollingFlows.delete(flow.id)
   }
@@ -202,7 +225,7 @@ function logGoOnFailure(run, err) {
 
 function goOnUnlessHeld(run, isModelReady) {
   if (!isModelReady && needsModel(run.graph)) return
-  if (!hasRoom(run.flowId)) return
+  if (!hasRoomForRun(run.flowId)) return
 
   const finished = continueFlowRun(run.id).catch(err => logGoOnFailure(run, err))
 
@@ -240,6 +263,8 @@ export async function runFlowPollOnce() {
   await continueAnsweredRuns(isModelReady)
 
   const flows = await listFlowsToCheck(isModelReady)
+
+  forgetUncheckedStreaks(flows)
 
   await Promise.all(flows.map(pollFlowOnce))
 }
@@ -309,6 +334,7 @@ export function _resetFlowPollerForTests() {
   heldChecks.clear()
   gaveUpByFlow.clear()
   heldResumes.clear()
+  failedChecks.clear()
   runningByFlow.clear()
 }
 

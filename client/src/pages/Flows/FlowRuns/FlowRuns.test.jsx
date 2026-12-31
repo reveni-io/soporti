@@ -241,6 +241,7 @@ describe('FlowRuns', () => {
       [GET_INTEGRATIONS]: respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
       'POST /api/flows/3/runs/7/go-on': () => {
         runs = [started, failed]
+
         return respond({ run: started }, 202)
       },
     })
@@ -306,6 +307,7 @@ describe('FlowRuns', () => {
       [GET_RUNS]: () => respond({ graph: flow.graph, runs }),
       'POST /api/flows/3/runs': () => {
         runs = [started, done]
+
         return respond({ run: started }, 202)
       },
     })
@@ -424,15 +426,20 @@ describe('FlowRuns', () => {
     const diagram = await screen.findByRole('region', { name: 'Flow' })
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
 
-    await userEvent.click(within(diagram).getByRole('button', { name: 'Open c' }))
-
-    expect(within(detail).getByRole('heading', { name: 'New tickets' })).toBeInTheDocument()
+    expect(within(diagram).getAllByText('Done')).toHaveLength(2)
+    expect(within(diagram).getByText('Waiting')).toBeInTheDocument()
 
     await userEvent.click(within(diagram).getByRole('button', { name: 'Open b' }))
 
-    expect(within(diagram).getAllByText('Done')).toHaveLength(2)
-    expect(within(diagram).getByText('Waiting')).toBeInTheDocument()
     expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
+
+    await userEvent.click(within(diagram).getByRole('button', { name: 'Open c' }))
+
+    expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
+
+    await userEvent.click(within(diagram).getByRole('button', { name: 'Open a' }))
+
+    expect(within(detail).getByRole('heading', { name: 'New tickets' })).toBeInTheDocument()
   })
 
   it('says why its runs cannot be loaded, without saying it never ran', async () => {

@@ -1,15 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
-import {
-  FLOW_MAX_RUNNING,
-  FLOW_NAME_MAX_LENGTH,
-  FLOW_RUN_SLOT_MS,
-  FLOW_RUN_WAITING,
-  LLM_CHANNEL_BOTS,
-} from '../constants.js'
+import { FLOW_MAX_RUNNING, FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, LLM_CHANNEL_BOTS } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
-  countRunningFlowRuns,
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
@@ -22,6 +15,7 @@ import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow 
 import { NoEmailMatchError } from '../flows/gmail-trigger.js'
 import { findFlowProblem, isStart, needsModel, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
+import { hasRoomForRun, trackRun } from '../flows/poller.js'
 import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
@@ -35,15 +29,12 @@ const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
+const TOO_MANY_REQUESTS_STATUS = 429
+const SERVER_ERROR_STATUS = 500
+const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
-
-async function isFlowBusy(flowId) {
-  const running = await countRunningFlowRuns(flowId, { since: new Date(Date.now() - FLOW_RUN_SLOT_MS) })
-
-  return running >= FLOW_MAX_RUNNING
-}
 
 function parseFlowInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
@@ -100,11 +91,38 @@ async function startGoOnRun(flow, { failed, start, userId }) {
   }
 }
 
+async function goOnOnce(flow, { failed, start, userId }) {
+  const isFirstGoOn = await markFlowRunContinued(failed.id, { flowId: flow.id, userId })
+
+  if (!isFirstGoOn) return null
+
+  return startGoOnRun(flow, { failed, start, userId })
+}
+
+function startCounted(flowId, starting) {
+  trackRun(
+    flowId,
+    starting.then(
+      started => started?.finished,
+      () => null
+    )
+  )
+
+  return starting
+}
+
+function isOutage(err) {
+  const isServerDown = err.status === TOO_MANY_REQUESTS_STATUS || err.status >= SERVER_ERROR_STATUS
+
+  return isServerDown || err.isTemporary === true || err.name === 'AbortError' || err instanceof TypeError
+}
+
 async function readManualTrigger(source, { userId, ticket, start }) {
   try {
     return { trigger: await source.readManual(userId, ticket, start) }
   } catch (err) {
     if (err instanceof NoEmailMatchError) return { unreadable: err.message }
+    if (isOutage(err)) throw err
 
     console.error('Failed to read what starts a flow run:', err)
     return { unreadable: source.unreadable }
@@ -277,14 +295,14 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-    if (await isFlowBusy(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
 
     const start = flow.graph.blocks.find(isStart)
     const { trigger, unreadable } = await readManualTrigger(source, { userId: req.user.id, ticket, start })
 
     if (unreadable) return res.status(422).json({ error: unreadable })
+    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
 
-    const { run } = await startFlowRun(flow, { userId: req.user.id, trigger })
+    const { run } = await startCounted(flow.id, startFlowRun(flow, { userId: req.user.id, trigger }))
 
     res.status(202).json({ run })
   } catch (err) {
@@ -314,16 +332,13 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
     const start = findGoOnStart(flow.graph, failed)
 
     if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
-    if (await isFlowBusy(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
+    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
 
-    const isFirstGoOn = await markFlowRunContinued(failed.id, { flowId: req.flowId, userId: req.user.id })
+    const started = await startCounted(flow.id, goOnOnce(flow, { failed, start, userId: req.user.id }))
 
-    if (!isFirstGoOn)
-      return res.status(409).json({ error: 'This run already went on from that block: open the newer run.' })
+    if (!started) return res.status(409).json({ error: ALREADY_WENT_ON })
 
-    const { run } = await startGoOnRun(flow, { failed, start, userId: req.user.id })
-
-    res.status(202).json({ run })
+    res.status(202).json({ run: started.run })
   } catch (err) {
     console.error('Failed to go on with a flow run:', err)
     res.status(500).json({ error: 'Failed to go on with the run.' })
