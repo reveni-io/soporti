@@ -14,6 +14,7 @@ export function useChatView() {
   const location = useLocation()
   const botMatch = useMatch(ROUTES.BOT)
   const memoryMatch = useMatch(ROUTES.BOT_MEMORY)
+  const skillsMatch = useMatch(ROUTES.BOT_SKILLS)
   const routinesMatch = useMatch(ROUTES.BOT_ROUTINES)
   const routineMatch = useMatch(ROUTES.BOT_ROUTINE)
   const botsMatch = useMatch(ROUTES.BOTS)
@@ -23,12 +24,14 @@ export function useChatView() {
 
   const isBotView = Boolean(botMatch)
   const isMemoryView = Boolean(memoryMatch)
+  const isSkillsView = Boolean(skillsMatch)
   const isBotsView = Boolean(botsMatch)
   const isNewSchedule = Boolean(newScheduleMatch)
   const isSchedulesView = Boolean(schedulesMatch || scheduleMatch)
   const isRoutinesView = Boolean(routinesMatch || routineMatch)
-  const isChatView = !isBotView && !isMemoryView && !isBotsView && !isSchedulesView && !isRoutinesView
-  const botId = parseId(botMatch ?? memoryMatch ?? routineMatch ?? routinesMatch, 'botId')
+  const isBotPageView = isBotView || isMemoryView || isSkillsView
+  const isChatView = !isBotPageView && !isBotsView && !isSchedulesView && !isRoutinesView
+  const botId = parseId(botMatch ?? memoryMatch ?? skillsMatch ?? routineMatch ?? routinesMatch, 'botId')
 
   function showChat() {
     if (!isChatView) navigate(ROUTES.CHAT)
@@ -44,6 +47,10 @@ export function useChatView() {
 
   function showBotMemory(id) {
     navigate(generatePath(ROUTES.BOT_MEMORY, { botId: String(id) }))
+  }
+
+  function showBotSkills(id) {
+    navigate(generatePath(ROUTES.BOT_SKILLS, { botId: String(id) }))
   }
 
   function showRoutines(id, options) {
@@ -69,11 +76,13 @@ export function useChatView() {
     isBotsView,
     isBotView,
     isMemoryView,
+    isSkillsView,
+    isBotPageView,
     isSchedulesView,
     isRoutinesView,
     isNewSchedule,
     botId,
-    chatBotId: isBotView || isMemoryView ? botId : null,
+    chatBotId: isBotPageView ? botId : null,
     openBotId: parseId(botMatch, 'botId'),
     routineId: parseId(routineMatch, 'routineId'),
     scheduleId: isNewSchedule ? null : parseId(scheduleMatch, 'scheduleId'),
@@ -82,6 +91,7 @@ export function useChatView() {
     showBots,
     showBot,
     showBotMemory,
+    showBotSkills,
     showRoutines,
     showSchedules,
     showSchedule,

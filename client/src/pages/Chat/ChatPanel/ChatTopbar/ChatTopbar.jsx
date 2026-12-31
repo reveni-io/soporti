@@ -26,6 +26,7 @@ export default function ChatTopbar({
   onNewChat,
   onOpenRoutines,
   onOpenMemory,
+  onOpenSkills,
   onEditBot,
   onBackToBots,
 }) {
@@ -55,7 +56,12 @@ export default function ChatTopbar({
 
       <div className="chat-topbar__actions">
         {bot ? (
-          <BotActions onOpenRoutines={onOpenRoutines} onOpenMemory={onOpenMemory} onEditBot={onEditBot} />
+          <BotActions
+            onOpenRoutines={onOpenRoutines}
+            onOpenMemory={onOpenMemory}
+            onOpenSkills={onOpenSkills}
+            onEditBot={onEditBot}
+          />
         ) : (
           <ChatActions
             canShare={canShare}
@@ -100,7 +106,7 @@ function BotHeading({ bot, isThinking }) {
   )
 }
 
-function BotActions({ onOpenRoutines, onOpenMemory, onEditBot }) {
+function BotActions({ onOpenRoutines, onOpenMemory, onOpenSkills, onEditBot }) {
   return (
     <>
       <button type="button" className="chat-topbar__action" onClick={onOpenRoutines} aria-label="Routines">
@@ -110,6 +116,10 @@ function BotActions({ onOpenRoutines, onOpenMemory, onEditBot }) {
       <button type="button" className="chat-topbar__action" onClick={onOpenMemory} aria-label="Memory">
         <Icon name="bookmark" size={ACTION_ICON_SIZE} />
         <span className="chat-topbar__label">Memory</span>
+      </button>
+      <button type="button" className="chat-topbar__action" onClick={onOpenSkills} aria-label="Skills">
+        <Icon name="zap" size={ACTION_ICON_SIZE} />
+        <span className="chat-topbar__label">Skills</span>
       </button>
       <button type="button" className="chat-topbar__action" onClick={onEditBot} aria-label="Edit bot">
         <Icon name="edit" size={ACTION_ICON_SIZE} />

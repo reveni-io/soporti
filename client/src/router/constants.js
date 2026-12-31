@@ -5,6 +5,7 @@ export const ROUTES = {
   BOTS: '/bots',
   BOT: '/bots/:botId',
   BOT_MEMORY: '/bots/:botId/memory',
+  BOT_SKILLS: '/bots/:botId/skills',
   BOT_ROUTINES: '/bots/:botId/routines',
   BOT_ROUTINE: '/bots/:botId/routines/:routineId',
   SCHEDULES: '/schedules',

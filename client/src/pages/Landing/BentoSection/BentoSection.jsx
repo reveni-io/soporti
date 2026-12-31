@@ -43,7 +43,7 @@ export default function BentoSection() {
           icon="bot"
           kicker="Bots"
           title="Describe a job once"
-          description="Give a bot a name and a purpose, tell it “every weekday at 17:00” and its report lands in its own chat. Correct it once and it saves how you want it done as a skill of its own. Mention another bot with @ to hand it the work or run one of its routines."
+          description="Give a bot a name and a purpose, tell it “every weekday at 17:00” and its report lands in its own chat. Correct it once and it saves how you want it done as a skill of its own, listed on its Skills page. Mention another bot with @ to hand it the work or run one of its routines."
           index={1}
         >
           <BotsTile />

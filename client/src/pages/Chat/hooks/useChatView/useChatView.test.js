@@ -58,6 +58,27 @@ describe('useChatView', () => {
     expect(result.current.location.pathname).toBe('/bots/42/memory')
   })
 
+  it('reads the skills page of a bot, which keeps the chat of the bot but is not the chat view', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/skills') })
+
+    expect(result.current.isSkillsView).toBe(true)
+    expect(result.current.isBotPageView).toBe(true)
+    expect(result.current.isBotView).toBe(false)
+    expect(result.current.isMemoryView).toBe(false)
+    expect(result.current.isChatView).toBe(false)
+    expect(result.current.botId).toBe(42)
+    expect(result.current.chatBotId).toBe(42)
+    expect(result.current.openBotId).toBeNull()
+  })
+
+  it('navigates to the skills page of a bot', () => {
+    const { result } = renderHook(() => useViewWithLocation(), { wrapper: routerAt('/bots/42') })
+
+    act(() => result.current.view.showBotSkills(42))
+
+    expect(result.current.location.pathname).toBe('/bots/42/skills')
+  })
+
   it('reads no bot from an id that is not a number', () => {
     const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/nope') })
 
