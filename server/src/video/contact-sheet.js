@@ -115,6 +115,7 @@ async function captureWithBrowser(browser, { html, times, columns }) {
 
 export async function captureFrame({ html, t }) {
   const browser = await launchBrowser()
+
   try {
     const session = await openProjectPage(browser, html)
 

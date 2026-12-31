@@ -150,6 +150,7 @@ describe('video runner', () => {
 
     expect(versions.requeueInterruptedVersions).toHaveBeenCalledTimes(1)
     expect(exportsDb.requeueInterruptedExports).toHaveBeenCalledTimes(1)
+    expect(console.log).toHaveBeenCalledTimes(2)
     expect(console.log).toHaveBeenCalledWith('[videos] Re-queued 2 video version(s) interrupted by the restart.')
     expect(console.log).toHaveBeenCalledWith('[videos] Re-queued 1 MP4 export(s) interrupted by the restart.')
     expect(rm).toHaveBeenCalledWith(expect.stringMatching(/soporti-videos$/), { recursive: true, force: true })
@@ -215,6 +216,7 @@ describe('video runner', () => {
       expect.objectContaining({ id: 41 }),
       expect.objectContaining({ thumbnail: null })
     )
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to draw the thumbnail of a video version:',
       41,
@@ -229,6 +231,7 @@ describe('video runner', () => {
     await settle()
 
     const phases = reporter.update.mock.calls.map(([fields]) => fields.phase).filter(Boolean)
+
     expect(phases).toEqual(['preparing', 'composing'])
     expect(createProgressReporter).toHaveBeenCalledTimes(1)
     expect(createProgressReporter).toHaveBeenCalledWith(expect.objectContaining({ id: 41 }), {
@@ -307,6 +310,7 @@ describe('video runner', () => {
       status: 'failed',
       error: 'Something went wrong while exporting the MP4. Try again.',
     })
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith('[videos] Failed to process a video version:', 51, expect.any(Error))
   })
 
@@ -350,6 +354,7 @@ describe('video runner', () => {
 
   it('runs one job at a time, compositions before exports, and claims the next when one ends', async () => {
     let finishExport
+
     renderVideo.mockImplementationOnce(() => new Promise(resolve => (finishExport = resolve)))
     queueExports(exportJob({ id: 1 }), exportJob({ id: 2 }))
 
@@ -399,6 +404,7 @@ describe('video runner', () => {
       error: 'Something went wrong while making this version. Try again.',
       message: 'Version 2 failed: Something went wrong while making this version. Try again.',
     })
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith('[videos] Failed to process a video version:', 41, expect.any(Error))
   })
 
@@ -446,6 +452,7 @@ describe('video runner', () => {
 
     await startVideoRunner()
     await vi.waitFor(() => {
+      expect(console.error).toHaveBeenCalledTimes(1)
       expect(console.error).toHaveBeenCalledWith('[videos] Failed to claim a queued video job:', expect.any(Error))
     })
   })
@@ -457,6 +464,7 @@ describe('video runner', () => {
 
     await startVideoRunner()
     await vi.waitFor(() => {
+      expect(console.error).toHaveBeenCalledTimes(1)
       expect(console.error).toHaveBeenCalledWith(
         '[videos] Failed to record the outcome of a video job:',
         41,

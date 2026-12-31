@@ -150,6 +150,7 @@ describe('captureFrame', () => {
   it('seeks to the instant and returns one screenshot of the page', async () => {
     const seen = []
     const session = createSession({ seek: t => seen.push(t) })
+
     openProjectPage.mockResolvedValue(session)
 
     const png = await captureFrame({ html: '<html>', t: 1.4 })

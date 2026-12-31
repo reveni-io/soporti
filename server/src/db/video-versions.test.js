@@ -143,7 +143,19 @@ describe('createChangeRequest', () => {
     expect(writes('insert', 'video_versions')).toHaveLength(0)
   })
 
-  it('queues the next version on the newest preview without touching the export of the latest one', async () => {
+  it('queues a change while the latest version exports its MP4, and leaves that export alone', async () => {
+    queue = [
+      [{ id: VIDEO_ID, stage: 'production' }],
+      [{ id: 5, version: 3, status: 'ready', previewReady: true, exportStatus: 'running' }],
+    ]
+
+    expect(await db.createChangeRequest(VIDEO_ID, 7, 'Make it orange.')).toEqual({ status: 'ok', version: 4 })
+    expect(writes('update', 'video_versions')).toHaveLength(0)
+    expect(writes('insert', 'video_versions')).toHaveLength(1)
+    expect(writes('insert', 'video_versions')[0].steps.values).toMatchObject({ version: 4, basedOn: 3 })
+  })
+
+  it('queues the next version on the newest preview, skipping a failed latest one', async () => {
     queue = [
       [{ id: VIDEO_ID, stage: 'production' }],
       [
@@ -313,6 +325,7 @@ describe('claimNextVersion', () => {
 
   it('locks the oldest queued version, marks it running and returns it with its video', async () => {
     const video = { id: VIDEO_ID, userId: 7, title: 'Refunds', brief: {}, storyboard: {} }
+
     queue = [[{ id: 41 }], [{ id: 41, videoId: VIDEO_ID, version: 2 }], [video]]
 
     const job = await db.claimNextVersion()
@@ -340,6 +353,7 @@ describe('progress and outcomes', () => {
 
   it('makes a composed version ready without an MP4, with its duration, thumbnail, summary and message', async () => {
     const thumbnail = Buffer.from('jpg')
+
     queue = [[{ id: 41 }], [], [], []]
 
     const marked = await db.markPreviewReady(JOB, {
@@ -350,7 +364,9 @@ describe('progress and outcomes', () => {
     })
 
     expect(marked).toBe(true)
+
     const [update] = writes('update', 'video_versions')
+
     expect(update.steps.set).toMatchObject({
       status: 'ready',
       previewReady: true,

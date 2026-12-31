@@ -120,9 +120,11 @@ describe('useVideoActions', () => {
     const exporting = { id: VIDEO_ID, status: 'ready', stage: 'production' }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ url: null, exporting: true, video: exporting }, 202))
+
     const onVideo = vi.fn()
 
     const { result } = renderHook(() => useVideoActions({ token: 'tok', id: VIDEO_ID, onLogout: vi.fn(), onVideo }))
+
     await act(() => result.current.share(2))
 
     expect(onVideo).toHaveBeenCalledTimes(1)

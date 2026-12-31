@@ -10,14 +10,20 @@ function tableName(ref) {
 
 function makeChain(op, target) {
   const call = { op, target: tableName(target), steps: {} }
+
   calls.push(call)
-  const record = name => value => {
-    call.steps[name] = value
-    return chain
+
+  const record = name => {
+    return value => {
+      call.steps[name] = value
+
+      return chain
+    }
   }
   const chain = {
     from: table => {
       call.target = tableName(table)
+
       return chain
     },
     where: record('where'),
@@ -25,6 +31,7 @@ function makeChain(op, target) {
     for: record('for'),
     orderBy: (...order) => {
       call.steps.orderBy = order
+
       return chain
     },
     limit: () => chain,
@@ -32,6 +39,7 @@ function makeChain(op, target) {
     then: (resolve, reject) => {
       const next = queue.shift()
       const promise = next instanceof Error ? Promise.reject(next) : Promise.resolve(next ?? [])
+
       return promise.then(resolve, reject)
     },
   }
@@ -71,7 +79,9 @@ describe('requestExport', () => {
     queue = [[{ id: 41 }]]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
+
     const [update] = updates()
+
     expect(update.steps.set).toMatchObject({
       exportStatus: 'queued',
       exportProgress: null,
@@ -130,6 +140,7 @@ describe('claimNextExport', () => {
 
   it('locks the oldest queued export, marks it running and returns it with its video', async () => {
     const video = { id: VIDEO_ID, userId: 7, title: 'Refunds' }
+
     queue = [[{ id: 41 }], [{ id: 41, videoId: VIDEO_ID, version: 2 }], [video]]
 
     expect(await db.claimNextExport()).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
@@ -144,7 +155,7 @@ describe('claimNextExport', () => {
   })
 })
 
-describe('export progress and outcomes', () => {
+describe('saveExportProgress', () => {
   it('saves the progress and the time left, returns the cancel flag, and null once the export no longer runs', async () => {
     queue = [[{ cancelRequested: false }], []]
 
@@ -157,13 +168,18 @@ describe('export progress and outcomes', () => {
       { exportProgress: 50, exportEtaSeconds: 60 },
     ])
   })
+})
 
+describe('completeExport', () => {
   it('stores the MP4 and keeps the two most recently exported ones', async () => {
     const mp4 = Buffer.from('mp4')
+
     queue = [[{ id: 41 }], [{ id: 41 }, { id: 30 }, { id: 20 }, { id: 10 }], []]
 
     expect(await db.completeExport(JOB, { mp4, sizeBytes: 3, durationMs: 7000 })).toBe(true)
+
     const [stored, dropped] = updates()
+
     expect(stored.steps.set).toMatchObject({ exportStatus: null, exportProgress: null, mp4, sizeBytes: 3 })
     expect(stored.steps.set.exportedAt).toBeInstanceOf(Date)
     expect(stored.steps.set).not.toHaveProperty('status')
@@ -185,7 +201,9 @@ describe('export progress and outcomes', () => {
     expect(await db.completeExport(JOB, { mp4: Buffer.from('x'), sizeBytes: 1, durationMs: 1 })).toBe(false)
     expect(updates()).toHaveLength(1)
   })
+})
 
+describe('failExport', () => {
   it('fails a running export with its error, and nothing else', async () => {
     queue = [[{ id: 41 }], []]
 
@@ -200,7 +218,9 @@ describe('export progress and outcomes', () => {
     })
     expect(updates()[1].steps.set).toEqual(updates()[0].steps.set)
   })
+})
 
+describe('markExportCancelled', () => {
   it('marks an export cancelled', async () => {
     queue = [[{ id: 41 }], []]
 
@@ -208,12 +228,16 @@ describe('export progress and outcomes', () => {
     expect(await db.markExportCancelled(41)).toBe(false)
     expect(updates()[0].steps.set).toMatchObject({ exportStatus: 'cancelled' })
   })
+})
 
+describe('requeueInterruptedExports', () => {
   it('cancels the interrupted exports whose cancel was requested and queues the rest again', async () => {
     queue = [[], [{ id: 1 }, { id: 2 }]]
 
     expect(await db.requeueInterruptedExports()).toBe(2)
+
     const [cancelled, requeued] = updates()
+
     expect(cancelled.steps.set).toEqual({ exportStatus: 'cancelled', exportProgress: null, exportEtaSeconds: null })
     expect(requeued.steps.set).toEqual({ exportStatus: 'queued', exportProgress: null, exportEtaSeconds: null })
   })

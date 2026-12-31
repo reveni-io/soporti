@@ -166,6 +166,7 @@ export async function completeExport(job, { mp4, sizeBytes, durationMs }) {
     if (!completed) return false
 
     await dropOlderVideos(tx, job.videoId)
+
     return true
   })
 }
@@ -196,6 +197,7 @@ export async function requeueInterruptedExports() {
       .update(videoVersions)
       .set({ exportStatus: VIDEO_STATUS_CANCELLED, ...CLEARED_PROGRESS })
       .where(and(eq(videoVersions.exportStatus, VIDEO_STATUS_RUNNING), eq(videoVersions.exportCancelRequested, true)))
+
     const requeued = await tx
       .update(videoVersions)
       .set({ exportStatus: VIDEO_STATUS_QUEUED, ...CLEARED_PROGRESS })

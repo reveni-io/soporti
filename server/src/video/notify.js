@@ -70,6 +70,7 @@ async function messageOwnerOnSlack(job, text) {
     }
 
     await postDirectMessage({ slackId: user.slackId, email: user.email }, text)
+
     return true
   } catch (err) {
     console.log(`[videos] Could not DM the owner of video ${job.videoId} on Slack: ${err.message}`)

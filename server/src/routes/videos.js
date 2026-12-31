@@ -165,6 +165,7 @@ async function queueExport(req, res, body = {}) {
   if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EXPORT_CONFLICT_ERROR })
 
   wakeVideoRunner()
+
   const video = await loadDetail(req.params.id, req.user.id)
 
   res.status(202).json({ ...body, video })
@@ -419,6 +420,7 @@ router.post('/:id/versions/:version/share', async (req, res) => {
     if (!(await getOwnedVersion(target))) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
 
     const shareId = await createOrRefreshVideoShare(target)
+
     if (!shareId) return await queueExport(req, res, { url: null, exporting: true })
 
     res.json({ url: `/api/share/videos/${shareId}` })

@@ -141,6 +141,7 @@ export async function createChangeRequest(videoId, userId, request) {
 
     const versions = await listVersionStates(tx, videoId)
     const [latest] = versions
+
     if (latest && VIDEO_ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_BUSY }
 
     const version = (latest?.version ?? 0) + 1
@@ -395,6 +396,7 @@ export async function cancelLatestVersion(videoId, userId) {
     if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
 
     const [latest] = await listVersionStates(tx, videoId)
+
     if (!latest || !VIDEO_ACTIVE_STATUSES.includes(latest.status)) return { status: VIDEO_RESULT_IDLE }
 
     return cancelVersionRow(tx, latest)

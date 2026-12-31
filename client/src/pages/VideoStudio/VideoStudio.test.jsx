@@ -315,6 +315,7 @@ describe('VideoStudio in production', () => {
       hasVideo: false,
       export: { status: 'running', progress: 60, etaSeconds: 120, error: null },
     }
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([exporting]) }),
       [`GET ${VERSION_URL}/1/preview`]: respond({ html: BUNDLE }),
@@ -362,6 +363,7 @@ describe('VideoStudio in production', () => {
     const second = { ...readyVersionFixture, version: 2 }
     const first = { ...readyVersionFixture, hasVideo: false }
     const exporting = { ...first, export: { ...first.export, status: 'queued' } }
+
     mockApi({
       [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([latest, second, first]) }),
       [`GET ${VERSION_URL}/3/video`]: respondBlob('v3'),

@@ -76,6 +76,7 @@ describe('ProductionPanel', () => {
     const user = userEvent.setup()
     const actions = idleActions()
     const ready = { ...readyVersionFixture, version: 2, hasVideo: false }
+
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ html: '<!doctype html>' }) })
     render(
       <ProductionPanel video={productionVideo([ready])} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
@@ -95,6 +96,7 @@ describe('ProductionPanel', () => {
       hasVideo: false,
       export: { status: 'running', progress: 40, etaSeconds: 150, error: null },
     }
+
     render(
       <ProductionPanel
         video={productionVideo([exporting])}
@@ -112,6 +114,7 @@ describe('ProductionPanel', () => {
 
   it('starts a queued export at 0% with no time left yet', () => {
     const queued = { ...readyVersionFixture, hasVideo: false, export: { status: 'queued', progress: null } }
+
     render(
       <ProductionPanel
         video={productionVideo([queued])}
@@ -131,6 +134,7 @@ describe('ProductionPanel', () => {
       hasVideo: false,
       export: { status: 'failed', progress: null, etaSeconds: null, error: 'ffmpeg ran out of memory.' },
     }
+
     render(
       <ProductionPanel
         video={productionVideo([failed])}

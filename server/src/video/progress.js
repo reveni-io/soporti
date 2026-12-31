@@ -35,6 +35,7 @@ export function createProgressReporter(version, { save = saveVersionProgress, on
 
     try {
       const saved = await save(version.id, fields)
+
       if (saved?.cancelRequested) onCancelRequested()
     } catch (err) {
       console.error('[videos] Failed to save the progress of a video version:', version.id, err)

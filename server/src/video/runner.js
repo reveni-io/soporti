@@ -84,6 +84,7 @@ function toExportProgress({ phase, done, total, etaSeconds }) {
 
 async function bundleForRender(job) {
   const [files, assets] = await Promise.all([readProjectFiles(job.id), loadVideoAssets(job.videoId)])
+
   return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
 }
 
@@ -95,6 +96,7 @@ async function drawThumbnail(job, durationMs) {
     return await encodeThumbnail(png)
   } catch (error) {
     console.error('[videos] Failed to draw the thumbnail of a video version:', job.id, error)
+
     return null
   }
 }
@@ -105,10 +107,13 @@ async function composePhases(job, { signal, reporter }) {
   signal.throwIfAborted()
 
   reporter.update({ phase: VIDEO_PHASE_COMPOSING, step: 'Reading the brief and the storyboard' })
+
   const { summary, durationMs } = await composeVideo(job, { signal, reporter })
+
   signal.throwIfAborted()
 
   reporter.step('Drawing the thumbnail')
+
   const thumbnail = await drawThumbnail(job, durationMs)
 
   return { summary, durationMs, thumbnail }
@@ -151,6 +156,7 @@ function describeFailure(job, error, fallback) {
   if (error instanceof VideoProjectError) return error.message
 
   console.error('[videos] Failed to process a video version:', job.id, error)
+
   return fallback
 }
 
@@ -176,6 +182,7 @@ async function processJob(type, job, controller) {
 
   try {
     const outcome = await type.run(job, { signal, reporter })
+
     await reporter.close()
     signal.throwIfAborted()
     await type.succeed(job, outcome)
@@ -187,6 +194,7 @@ async function processJob(type, job, controller) {
 
 function launch(type, job) {
   const controller = new AbortController()
+
   type.running.set(job.id, controller)
 
   processJob(type, job, controller)
@@ -204,6 +212,7 @@ function countRunningJobs() {
 async function claimNextJob() {
   for (const type of JOB_TYPES) {
     const job = await type.claim()
+
     if (job) return { type, job }
   }
 
