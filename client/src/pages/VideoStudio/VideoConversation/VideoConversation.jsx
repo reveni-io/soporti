@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import Message from '../../../common/Message/Message.jsx'
 import VideoComposer from './VideoComposer/VideoComposer.jsx'
+import InstantChips from './InstantChips/InstantChips.jsx'
 import { VIDEO_STAGES } from '../../../constants.js'
 import { isComposing } from '../version-state.js'
 import './VideoConversation.css'
@@ -41,7 +42,16 @@ function toChatMessage(message) {
   return { role: 'assistant', parts: [{ type: 'text', content: message.content }] }
 }
 
-export default function VideoConversation({ video, token, busy, onSend, onRetry }) {
+export default function VideoConversation({
+  video,
+  token,
+  instants,
+  onRemoveInstant,
+  onLogout,
+  busy,
+  onSend,
+  onRetry,
+}) {
   const messagesRef = useRef(null)
   const isDrafting = video.stage === VIDEO_STAGES.DRAFTING
   const messageCount = video.messages.length
@@ -56,7 +66,12 @@ export default function VideoConversation({ video, token, busy, onSend, onRetry 
     <section className="card video-conversation" aria-label="Conversation">
       <div className="video-conversation__messages" ref={messagesRef}>
         {video.messages.map(message => (
-          <Message key={message.id} message={toChatMessage(message)} token={token} />
+          <Fragment key={message.id}>
+            {message.instants?.length > 0 && (
+              <InstantChips instants={message.instants} label="Instants this message comments on" />
+            )}
+            <Message message={toChatMessage(message)} token={token} />
+          </Fragment>
         ))}
       </div>
 
@@ -76,6 +91,10 @@ export default function VideoConversation({ video, token, busy, onSend, onRetry 
         submitLabel={composer.submitLabel}
         disabled={composer.disabled}
         busy={busy}
+        token={token}
+        instants={instants}
+        onRemoveInstant={onRemoveInstant}
+        onLogout={onLogout}
         onSend={onSend}
       />
     </section>

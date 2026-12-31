@@ -15,6 +15,38 @@ describe('VideoConversation', () => {
     expect(screen.getByText('storyboard').closest('.message')).toHaveClass('message--assistant')
   })
 
+  it('shows the instants a sent message comments on, and the ones the next message carries', () => {
+    const video = {
+      ...storyboardVideoFixture,
+      messages: [
+        {
+          id: 3,
+          role: 'user',
+          content: 'Bigger title here',
+          version: 2,
+          attachments: [],
+          instants: [{ version: 1, second: 4.5, scene: { id: 'hook', title: 'Hook' } }],
+        },
+      ],
+    }
+
+    render(
+      <VideoConversation
+        video={video}
+        token="tok"
+        instants={[{ version: 1, second: 9, scene: null }]}
+        onRemoveInstant={vi.fn()}
+        busy={false}
+        onSend={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('list', { name: 'Instants this message comments on' })).toHaveTextContent('0:04Hook')
+    expect(screen.getByText('Bigger title here')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Instants in this message' })).toHaveTextContent('0:09')
+  })
+
   it('locks the composer while the storyboard is drafted', () => {
     const video = { ...storyboardVideoFixture, status: 'drafting', stage: 'drafting' }
 
@@ -73,7 +105,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Add to the next version' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Slower outro')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Slower outro', attachments: [] })
   })
 
   it('says a change sent while composing waits for the version being made', () => {
@@ -110,7 +142,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Bigger logo')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Bigger logo', attachments: [] })
   })
 
   it('takes a change request while the MP4 of the latest version is exporting', async () => {
@@ -128,7 +160,7 @@ describe('VideoConversation', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(onSend).toHaveBeenCalledWith('Slower outro')
+    expect(onSend).toHaveBeenCalledWith({ text: 'Slower outro', attachments: [] })
     expect(screen.queryByText(/next version/)).toBeNull()
   })
 

@@ -5,6 +5,7 @@ import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
 import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
 import { useStoryboardEditor } from './hooks/useStoryboardEditor/useStoryboardEditor.js'
 import { useStudioStep } from './hooks/useStudioStep/useStudioStep.js'
+import { useInstantDraft } from './hooks/useInstantDraft/useInstantDraft.js'
 import { useSceneVoice } from './hooks/useSceneVoice/useSceneVoice.js'
 import { ROUTES } from '../../router/constants.js'
 import StudioHeader from './StudioHeader/StudioHeader.jsx'
@@ -28,13 +29,14 @@ export default function VideoStudio({ id }) {
   const voice = useSceneVoice({ token, videoId: id, editor, reloadVideo: reload, onLogout: logout })
   const { step, selectStep, resetStep } = useStudioStep(video)
   const busy = actions.busy || editor.isBusy
+  const draft = useInstantDraft()
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
   }
 
-  function handleSend(text) {
-    return editor.saveThen(() => actions.sendMessage(text))
+  function handleSend(message) {
+    return editor.saveThen(() => draft.sendWith(message, actions.sendMessage))
   }
 
   function handleRedraft() {
@@ -92,7 +94,16 @@ export default function VideoStudio({ id }) {
       {actions.error && <p className="alert alert--error video-studio__alert">{actions.error}</p>}
 
       <div className={`video-studio__columns${step === VIDEO_STEPS.VIDEO ? ' video-studio__columns--video' : ''}`}>
-        <VideoConversation video={video} token={token} busy={busy} onSend={handleSend} onRetry={handleRedraft} />
+        <VideoConversation
+          video={video}
+          token={token}
+          instants={draft.instants}
+          onRemoveInstant={draft.remove}
+          onLogout={logout}
+          busy={busy}
+          onSend={handleSend}
+          onRetry={handleRedraft}
+        />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
           <StudioPanel
@@ -106,6 +117,7 @@ export default function VideoStudio({ id }) {
             editor={editor}
             voice={voice}
             onGenerate={handleGenerate}
+            comments={draft}
           />
         </section>
       </div>

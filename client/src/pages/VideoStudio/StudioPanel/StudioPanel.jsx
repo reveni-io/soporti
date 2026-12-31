@@ -16,6 +16,7 @@ export default function StudioPanel({
   editor,
   voice,
   onGenerate,
+  comments,
 }) {
   const { stage, storyboard } = video
 
@@ -30,6 +31,7 @@ export default function StudioPanel({
         onLogout={onLogout}
         busy={busy}
         actions={actions}
+        comments={comments}
       />
     )
   }

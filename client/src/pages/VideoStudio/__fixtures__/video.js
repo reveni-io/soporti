@@ -69,6 +69,7 @@ export const readyVersionFixture = {
   hasThumbnail: true,
   durationMs: 30000,
   sizeBytes: 4200000,
+  scenes: [],
   export: { status: null, progress: null, etaSeconds: null, error: null },
   createdAt: '2026-10-30T10:10:00Z',
   startedAt: '2026-10-30T10:10:05Z',

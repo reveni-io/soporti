@@ -1,10 +1,19 @@
-import AttachmentChip from '../../../../common/AttachmentChip/AttachmentChip.jsx'
-import Icon from '../../../../common/Icon/Icon.jsx'
-import { ATTACHMENT_ACCEPT, VIDEO_MAX_ATTACHMENTS } from '../../../../constants.js'
+import AttachmentChip from '../AttachmentChip/AttachmentChip.jsx'
+import Icon from '../Icon/Icon.jsx'
+import { ATTACHMENT_ACCEPT, VIDEO_MAX_ATTACHMENTS } from '../../constants.js'
 import './AttachmentField.css'
 
-export default function AttachmentField({ attachments, isUploading, error, token, onAddFiles, onRemove, children }) {
-  const isLocked = isUploading || attachments.length >= VIDEO_MAX_ATTACHMENTS
+export default function AttachmentField({
+  attachments,
+  isUploading,
+  disabled = false,
+  error,
+  token,
+  onAddFiles,
+  onRemove,
+  children,
+}) {
+  const isLocked = disabled || isUploading || attachments.length >= VIDEO_MAX_ATTACHMENTS
 
   function handleFilesSelected(event) {
     onAddFiles(event.target.files)

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { uploadAttachment } from '../../../../services/services.js'
-import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
+import { uploadAttachment } from '../../services/services.js'
+import { useSaveField } from '../useSaveField/useSaveField.js'
 import {
   ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENT_MB,
   VIDEO_MAX_ATTACHMENTS,
-} from '../../../../constants.js'
+} from '../../constants.js'
 
 const SUPPORTED_FILES = 'a PDF, Word, Excel or CSV file, or an image'
 
@@ -30,7 +30,7 @@ function findProblem(files, attachedCount) {
   return null
 }
 
-export function useBriefAttachments(token, onLogout) {
+export function useAttachments(token, onLogout) {
   const [attachments, setAttachments] = useState([])
   const { saving: isUploading, error, save, clearError } = useSaveField(onLogout)
 
@@ -54,5 +54,10 @@ export function useBriefAttachments(token, onLogout) {
     setAttachments(previous => previous.filter((_, position) => position !== index))
   }
 
-  return { attachments, isUploading, error, addFiles, removeAttachment }
+  function clearAttachments() {
+    clearError()
+    setAttachments([])
+  }
+
+  return { attachments, isUploading, error, addFiles, removeAttachment, clearAttachments }
 }

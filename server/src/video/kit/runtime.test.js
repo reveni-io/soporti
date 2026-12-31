@@ -16,6 +16,8 @@ const SUBTITLE_CUES = [
 const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
 const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
 const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
+const PREVIEW_SOURCE = 'soporti-preview'
+const PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
 
 let dom
 
@@ -766,6 +768,97 @@ describe('runtime.js in preview mode', () => {
     expect(scrubber.blurred).toBe(true)
     expect(root.className).toBe('kit-player kit-player--playing')
     expect(seen.at(-1)).toBeCloseTo(5.25, 6)
+  })
+
+  it('tells the page around it the second it shows and whether it plays, at most once a tenth of a second', async () => {
+    dom = installFakeDom({ project: PROJECT, mode: 'preview' })
+    const host = { postMessage: vi.fn() }
+    globalThis.parent = host
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    const R = await loadKit()
+    R.video({ duration: 7, init() {}, update() {} })
+    await startRuntime()
+    const root = dom.document.body.find('kit-player')
+
+    root.dispatch('click')
+    now.mockReturnValue(11_500)
+    dom.runFrame()
+    now.mockReturnValue(11_520)
+    dom.runFrame()
+
+    expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
+      [0, false],
+      [0, true],
+      [1.5, true],
+    ])
+    expect(host.postMessage).toHaveBeenCalledWith(
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 1.5, playing: true, duration: 7 },
+      '*'
+    )
+  })
+
+  it('seeks and pauses when the page around it asks, and ignores messages from anyone else', async () => {
+    dom = installFakeDom({ project: PROJECT, mode: 'preview' })
+    const host = { postMessage: vi.fn() }
+    globalThis.parent = host
+    vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    const R = await loadKit()
+    const seen = []
+    R.video({ duration: 7, init() {}, update: t => seen.push(t) })
+    await startRuntime()
+    const root = dom.document.body.find('kit-player')
+
+    dom.fire('message', { source: {}, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 3 } })
+    dom.fire('message', { source: host, data: { type: PREVIEW_MESSAGES.SEEK, time: 3 } })
+
+    expect(seen.at(-1)).toBe(0)
+
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 4.5 } })
+
+    expect(seen.at(-1)).toBe(4.5)
+    expect(root.find('kit-player__time').textContent).toBe('0:04 / 0:07')
+
+    root.dispatch('click')
+
+    expect(root.className).toBe('kit-player kit-player--playing')
+
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.PAUSE } })
+
+    expect(root.className).toBe('kit-player')
+    expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
+      [0, false],
+      [4.5, false],
+      [4.5, true],
+      [4.5, false],
+    ])
+    expect(host.postMessage).toHaveBeenLastCalledWith(
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 4.5, playing: false, duration: 7 },
+      '*'
+    )
+  })
+
+  it('tells the page every second it is moved to while paused, even one in the same tenth', async () => {
+    dom = installFakeDom({ project: PROJECT, mode: 'preview' })
+    const host = { postMessage: vi.fn() }
+    globalThis.parent = host
+    vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    const R = await loadKit()
+    R.video({ duration: 7, init() {}, update() {} })
+    await startRuntime()
+
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 4.96 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 5 } })
+    dom.fire('message', { source: host, data: { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.SEEK, time: 5 } })
+
+    expect(host.postMessage.mock.calls.map(([data]) => [data.time, data.playing])).toEqual([
+      [0, false],
+      [4.96, false],
+      [5, false],
+    ])
+    expect(host.postMessage).toHaveBeenLastCalledWith(
+      { source: PREVIEW_SOURCE, type: PREVIEW_MESSAGES.STATE, time: 5, playing: false, duration: 7 },
+      '*'
+    )
   })
 
   it('masters the soundtrack in the background once the preview is up', async () => {

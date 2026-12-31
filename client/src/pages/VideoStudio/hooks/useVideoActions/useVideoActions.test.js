@@ -21,14 +21,14 @@ describe('useVideoActions', () => {
     const { result } = renderHook(() => useVideoActions({ token: 'tok', id: VIDEO_ID, onLogout: vi.fn(), onVideo }))
     let accepted
     await act(async () => {
-      accepted = await result.current.sendMessage('Shorter intro')
+      accepted = await result.current.sendMessage({ text: 'Shorter intro', attachments: [] })
     })
 
     expect(accepted).toBe(true)
     expect(onVideo).toHaveBeenCalledTimes(1)
     expect(onVideo).toHaveBeenCalledWith(DRAFTING)
     expect(global.fetch.mock.calls[0][0]).toBe(`/api/videos/${VIDEO_ID}/messages`)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ text: 'Shorter intro' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ text: 'Shorter intro', attachments: [] })
   })
 
   it('asks for a new draft of the storyboard', async () => {

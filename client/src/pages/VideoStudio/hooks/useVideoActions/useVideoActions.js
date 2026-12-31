@@ -45,7 +45,7 @@ export function useVideoActions({ token, id, onLogout, onVideo, onVariant }) {
     busy,
     error,
     shareUrl,
-    sendMessage: text => run(() => sendVideoMessage(token, id, text)),
+    sendMessage: message => run(() => sendVideoMessage(token, id, message)),
     redraft: () => run(() => redraftStoryboard(token, id)),
     generate: () => run(() => generateVideo(token, id)),
     cancel: () => run(() => cancelVideo(token, id)),
