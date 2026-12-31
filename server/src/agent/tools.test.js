@@ -975,6 +975,37 @@ describe('buildAgentTools', () => {
     expect(MEMORY_TOOL_NAMES.some(name => SELECTABLE_TOOL_NAMES.has(name))).toBe(false)
   })
 
+  const SKILL_TOOL_NAMES = ['load_skill', 'save_skill', 'forget_skill']
+  const BOT_SKILLS = [{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }]
+  const NO_REPOS = { unrestricted: false, repos: [], integrations: [] }
+
+  it('registers every skill tool in the chat of a bot with skills, outside the selectable tools', () => {
+    const tools = buildAgentTools(NO_REPOS, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
+    const restricted = restrictToolsByName(tools, ['search_code'])
+
+    expect(names(restricted)).toEqual(expect.arrayContaining(SKILL_TOOL_NAMES))
+    expect(SKILL_TOOL_NAMES.some(name => SELECTABLE_TOOL_NAMES.has(name))).toBe(false)
+  })
+
+  it('registers only load_skill in a routine run or a request of a bot with skills', () => {
+    const tools = buildAgentTools(NO_REPOS, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: BOT_SKILLS })
+
+    expect(names(tools)).toEqual([...TIME_TOOL_NAMES, ...MEMORY_TOOL_NAMES, 'load_skill'])
+  })
+
+  it('tells the chat of a bot in save_memory that a way of doing a task is a skill', () => {
+    const chat = buildAgentTools(NO_REPOS, {}, { botId: 4, memoryBotId: 4, userId: 7, botSkills: [] })
+    const run = buildAgentTools(NO_REPOS, {}, { botId: null, memoryBotId: 4, userId: 7, botSkills: [] })
+    const describeSaveMemory = tools => tools.find(candidate => candidate.name === 'save_memory').description
+
+    expect(names(chat)).toEqual([...TIME_TOOL_NAMES, ...ROUTINE_TOOL_NAMES, ...MEMORY_TOOL_NAMES, 'save_skill'])
+    expect(describeSaveMemory(chat)).toContain(
+      'How to do a task is not a memory but a skill: save that with save_skill.'
+    )
+    expect(names(run)).toEqual([...TIME_TOOL_NAMES, ...MEMORY_TOOL_NAMES])
+    expect(describeSaveMemory(run)).not.toContain('skill')
+  })
+
   const RESTRICTED = { unrestricted: false, repos: [], integrations: [] }
   const OTHER_BOTS = [{ id: 5, name: 'Legal', description: 'Answer the disputes.' }]
 

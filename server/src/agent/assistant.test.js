@@ -61,6 +61,8 @@ vi.mock('../llm/model.js', () => ({
 const listEnabledSubagents = vi.fn(async () => [])
 const listBotMemories = vi.fn()
 vi.mock('../db/bot-memories.js', () => ({ listBotMemories: (...args) => listBotMemories(...args) }))
+const listBotSkills = vi.fn()
+vi.mock('../db/bot-skills.js', () => ({ listBotSkills: (...args) => listBotSkills(...args) }))
 const listBots = vi.fn()
 vi.mock('../db/bots.js', () => ({ listBots: (...args) => listBots(...args) }))
 vi.mock('../db/subagents.js', () => ({ listEnabledSubagents }))
@@ -770,6 +772,7 @@ describe('createAgent', () => {
         botId: null,
         memoryBotId: null,
         canWriteMemory: true,
+        botSkills: null,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -810,6 +813,7 @@ describe('createAgent', () => {
         botId: null,
         memoryBotId: null,
         canWriteMemory: true,
+        botSkills: null,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -850,6 +854,7 @@ describe('createAgent', () => {
         botId: null,
         memoryBotId: null,
         canWriteMemory: true,
+        botSkills: null,
         onRoutineChanged: null,
         otherBots: [],
         askBot: null,
@@ -1451,6 +1456,7 @@ describe('createAgent for a bot', () => {
     listEnabledSubagents.mockReset().mockResolvedValue([])
     getMainAgentTools.mockReset().mockResolvedValue(null)
     listBotMemories.mockReset().mockResolvedValue([])
+    listBotSkills.mockReset().mockResolvedValue([])
     listBots.mockReset().mockResolvedValue([])
   })
 
@@ -1507,6 +1513,57 @@ describe('createAgent for a bot', () => {
     expect(agent.instructions).toContain('You have no memories yet.')
     expect(agent.instructions).not.toContain('## Routines')
     expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: 4 })
+  })
+
+  it('lists the skills of a bot chat by name and when to use them, and hands them to the tools', async () => {
+    const skills = [{ id: 3, name: 'disputes-summary', whenToUse: 'When asked for the weekly disputes summary.' }]
+    listBotSkills.mockResolvedValue(skills)
+
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, conversationId: 'c-1' })
+
+    expect(listBotSkills).toHaveBeenCalledWith({ botId: 4, userId: 7 })
+    expect(agent.instructions).toContain('- **disputes-summary**: When asked for the weekly disputes summary.')
+    expect(agent.instructions).toContain('### Saving a skill')
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: 4, memoryBotId: 4, botSkills: skills })
+  })
+
+  it('tells a bot chat without skills only when to save one', async () => {
+    const agent = await createAgent(['yolo'], 'tech', { bot: BOT, userId: 7, conversationId: 'c-1' })
+
+    expect(agent.instructions).toContain('## Your skills\n\nYou have no skills yet.')
+    expect(agent.instructions).toContain('### Saving a skill')
+    expect(agent.instructions).not.toContain('### Using your skills')
+    expect(buildAgentTools.mock.calls[0][2].botSkills).toEqual([])
+  })
+
+  it('lets an unattended run use the skills of its bot without saving any', async () => {
+    listBotSkills.mockResolvedValue([{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }])
+
+    const agent = await createAgent(['yolo'], 'support', { bot: BOT, userId: 7, unattended: true })
+
+    expect(agent.instructions).toContain('In this run you can load your skills but not save, change or forget any.')
+    expect(agent.instructions).toContain('- **disputes-summary**: Weekly disputes summary.')
+    expect(agent.instructions).not.toContain('### Saving a skill')
+    expect(buildAgentTools.mock.calls[0][2]).toMatchObject({ botId: null, memoryBotId: 4 })
+  })
+
+  it('adds nothing about skills to an unattended run of a bot without skills', async () => {
+    const agent = await createAgent(['yolo'], 'support', { bot: BOT, userId: 7, unattended: true })
+
+    expect(agent.instructions).not.toContain('skill')
+    expect(agent.instructions).toContain(
+      "Nothing you do or learn reaches your later routine runs or chats except a routine's last report and the memories you keep here."
+    )
+  })
+
+  it('never looks for skills outside a bot, so the chat, Slack and the MCP keep their prompt', async () => {
+    listBotSkills.mockResolvedValue([{ id: 3, name: 'disputes-summary', whenToUse: 'Weekly disputes summary.' }])
+
+    const agent = await createAgent(['yolo'], 'support', { userId: 7, conversationId: 'c-1' })
+
+    expect(listBotSkills).not.toHaveBeenCalled()
+    expect(agent.instructions).not.toContain('skill')
+    expect(buildAgentTools.mock.calls[0][2].botSkills).toBeNull()
   })
 
   it('has no memory when the bot has no id', async () => {

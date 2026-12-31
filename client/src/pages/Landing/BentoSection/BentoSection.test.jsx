@@ -72,6 +72,14 @@ describe('BentoSection', () => {
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
   })
 
+  it('says a bot saves how you want a task done as a skill of its own and follows it', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(/correct it once and it saves how you want it done as a skill of its own/i)
+    expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Followed your urgent-tickets skill')
+  })
+
   it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
     render(<BentoSection />)
 

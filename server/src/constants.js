@@ -1,6 +1,7 @@
 export const DEFAULT_TIMEZONE = 'UTC'
 export const MAX_INSTRUCTIONS_LENGTH = 50_000
 export const MAX_DESCRIPTION_LENGTH = 200
+export const SKILL_NAME_RE = /^[a-z0-9-]{1,50}$/
 
 export const SCHEDULE_EVERY_15_MINUTES = 'every_15_minutes'
 export const SCHEDULE_EVERY_30_MINUTES = 'every_30_minutes'
@@ -53,6 +54,8 @@ export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10
 export const MAX_MEMORIES_PER_BOT = 50
 export const BOT_MEMORY_MAX_LENGTH = 500
+export const MAX_SKILLS_PER_BOT = 20
+export const BOT_SKILL_WHEN_TO_USE_MAX_LENGTH = 300
 export const BOT_NAME_MAX_LENGTH = 50
 export const BOT_DESCRIPTION_MAX_LENGTH = 150_000
 export const ROUTINE_TITLE_MAX_LENGTH = 80
