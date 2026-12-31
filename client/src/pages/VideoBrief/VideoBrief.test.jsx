@@ -3,12 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
+import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
 
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
   { fullName: 'acme/api', description: 'Backend', language: 'Python' },
 ]
+const PULL_REQUEST_LINK = 'https://example.com/acme/shop/pull/482'
 const logout = vi.fn()
 
 vi.mock('../../hooks/useAuth/useAuth.js', () => ({
@@ -429,6 +431,44 @@ describe('VideoBrief', () => {
       repos: ['acme/api'],
       format: '9:16',
       durationSeconds: 20,
+    })
+  })
+
+  it('shows the pull request a pasted link points to and creates the video from it', async () => {
+    mockApi({
+      'POST /api/videos/brief-suggestion': respond({
+        suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
+        source: pullRequestSourceFixture,
+        sourceError: null,
+      }),
+    })
+
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(ideaBox())
+    await user.paste(PULL_REQUEST_LINK)
+
+    expect(await screen.findByText('Add recurring orders')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(1)
+    expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({
+      idea: PULL_REQUEST_LINK,
+      repos: ['acme/shop'],
     })
   })
 })

@@ -18,16 +18,16 @@ export function findPullRequestLink(text) {
   return { repo: `${match[1]}/${match[2]}`, number: Number(match[3]) }
 }
 
-export async function resolvePullRequest(link, availableRepos) {
+export async function resolvePullRequest(link, availableRepos, { signal } = {}) {
   const repo = availableRepos.find(name => name.toLowerCase() === link.repo.toLowerCase())
 
   if (!repo) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
 
   try {
-    const pullRequest = await getPullRequest(repo, link.number)
+    const pullRequest = await getPullRequest(repo, link.number, { signal })
     const source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo, number: link.number }
 
-    return { value: source, title: pullRequest.title }
+    return { value: source, title: pullRequest.title, branch: pullRequest.head.ref }
   } catch (err) {
     if (err.status === NOT_FOUND_STATUS) return { error: PULL_REQUEST_UNAVAILABLE_ERROR }
 

@@ -56,7 +56,8 @@ export default function VideoBrief() {
           <div className="video-brief__main">
             <IdeaPanel
               idea={fields.idea}
-              error={errors.idea}
+              source={form.source.pullRequest}
+              error={errors.idea ?? form.source.error}
               isCreating={form.isCreating}
               uploads={uploads}
               token={token}
@@ -69,6 +70,7 @@ export default function VideoBrief() {
               loading={reposLoading}
               error={reposError}
               selected={fields.repos}
+              lockedRepo={form.source.pullRequest?.repo ?? null}
               path={fields.path}
               selectionError={errors.repos}
               candidates={form.candidates}

@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe('findPullRequestLink', () => {
   it.each([
-    ['https://github.com/acme/shop/pull/482', { repo: 'acme/shop', number: 482 }],
+    [`https://github.com/${REPO}/pull/482`, { repo: REPO, number: 482 }],
     ['See https://www.github.com/acme/shop.web/pull/7/files please', { repo: 'acme/shop.web', number: 7 }],
     ['http://github.com/acme/my-app/pull/12#discussion', { repo: 'acme/my-app', number: 12 }],
   ])('finds the pull request in %s', (text, link) => {
@@ -56,9 +56,20 @@ describe('resolvePullRequest', () => {
 
     const result = await resolvePullRequest({ repo: 'Acme/Shop', number: PULL_REQUEST_NUMBER }, ['acme/api', REPO])
 
-    expect(result).toEqual({ value: SOURCE, title: TITLE })
+    expect(result).toEqual({ value: SOURCE, title: TITLE, branch: BRANCH })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal: undefined })
+  })
+
+  it('hands the signal to GitHub, so the caller can stop the lookup', async () => {
+    const { signal } = new AbortController()
+
+    getPullRequest.mockResolvedValue({ title: TITLE, head: { ref: BRANCH } })
+
+    await resolvePullRequest({ repo: REPO, number: PULL_REQUEST_NUMBER }, [REPO], { signal })
+
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal })
   })
 
   it('lets a refusal that is not about the link, such as a rate limit, reach the caller', async () => {
@@ -70,7 +81,7 @@ describe('resolvePullRequest', () => {
   })
 
   it('does not ask GitHub about a repo Soporti cannot read', async () => {
-    const result = await resolvePullRequest({ repo: 'other/secret', number: 1 }, ['acme/shop'])
+    const result = await resolvePullRequest({ repo: 'other/secret', number: 1 }, [REPO])
 
     expect(result.error).toMatch(/cannot open that pull request/)
     expect(getPullRequest).not.toHaveBeenCalled()

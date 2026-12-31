@@ -12,6 +12,8 @@ const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
+const FIVE_REPOS = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5']
+const SIX_REPOS = [...FIVE_REPOS, 'a/6']
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
 const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER}`
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
@@ -20,6 +22,7 @@ const BRANCH = 'feat/recurring-orders'
 const MISSING_PULL_REQUEST_NUMBER = 999999
 const KEPT_REPO = 'acme/legacy'
 const KEPT_REPO_PULL_REQUEST_NUMBER = 7
+const NO_SIGNAL = { signal: undefined }
 
 function validBrief(overrides = {}) {
   return {
@@ -74,7 +77,7 @@ describe('parseBrief', () => {
     )
 
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, NO_SIGNAL)
     expect(result.value).toMatchObject({
       idea: `${MIXED_CASE_LINK} focus on the account page`,
       repos: [REPO, 'acme/api'],
@@ -103,7 +106,7 @@ describe('parseBrief', () => {
 
     expect(result.value.repos).toEqual([REPO])
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
@@ -120,25 +123,22 @@ describe('parseBrief', () => {
     expect(hidden).toEqual({ error: message })
     expect(missing).toEqual({ error: message })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('lets any other failure to read the pull request reach the caller', async () => {
     getPullRequest.mockRejectedValue(Object.assign(new Error('Bad gateway'), { status: 502 }))
 
-    await expect(parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/2' }), 7)).rejects.toThrow(
+    await expect(parseBrief(validBrief({ idea: `https://github.com/${REPO}/pull/2` }), 7)).rejects.toThrow(
       'Bad gateway'
     )
   })
 
   it('counts the repo of the pull request towards the five repos', async () => {
-    listRepos.mockResolvedValue(['a/1', 'a/2', 'a/3', 'a/4', 'a/5', REPO].map(fullName => ({ fullName })))
+    listRepos.mockResolvedValue([...FIVE_REPOS, REPO].map(fullName => ({ fullName })))
     getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
-    const result = await parseBrief(
-      validBrief({ idea: PULL_REQUEST_LINK, repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5'] }),
-      7
-    )
+    const result = await parseBrief(validBrief({ idea: PULL_REQUEST_LINK, repos: FIVE_REPOS }), 7)
 
     expect(result).toEqual({ error: "Pick at most 5 repos, counting the pull request's." })
   })
@@ -156,9 +156,7 @@ describe('parseBrief', () => {
   it('requires between one and five repos', async () => {
     expect((await parseBrief(validBrief({ repos: [] }), 7)).error).toBe('Pick at least one repo.')
     expect((await parseBrief(validBrief({ repos: 'acme/api' }), 7)).error).toBe('Pick at least one repo.')
-    expect((await parseBrief(validBrief({ repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6'] }), 7)).error).toBe(
-      'Pick at most 5 repos.'
-    )
+    expect((await parseBrief(validBrief({ repos: SIX_REPOS }), 7)).error).toBe('Pick at most 5 repos.')
   })
 
   it('rejects a repo that is not in the catalog', async () => {
@@ -203,7 +201,7 @@ describe('parseBrief', () => {
       number: KEPT_REPO_PULL_REQUEST_NUMBER,
     })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(KEPT_REPO, KEPT_REPO_PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith(KEPT_REPO, KEPT_REPO_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {
@@ -333,7 +331,7 @@ describe('parseBrief', () => {
   it('does not call GitHub when the repo list is empty, missing or too long', async () => {
     listRepos.mockRejectedValue(new Error('GitHub is not configured'))
 
-    const tooMany = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+    const tooMany = SIX_REPOS
 
     expect((await parseBrief(validBrief({ repos: [] }), 7)).error).toBe('Pick at least one repo.')
     expect((await parseBrief(validBrief({ repos: undefined }), 7)).error).toBe('Pick at least one repo.')
