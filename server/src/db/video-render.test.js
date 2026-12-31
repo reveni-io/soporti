@@ -123,8 +123,39 @@ describe('toVideoSummary in production', () => {
 })
 
 describe('toVideoDetail', () => {
+  it('sends the name of each file of a message and the imageId of an image, never the text of a document', () => {
+    const messages = [
+      {
+        id: 1,
+        role: 'user',
+        content: '',
+        attachments: [
+          { name: 'notes.txt', text: 'Show the export first.' },
+          { name: 'logo.png', imageId: 'img-1' },
+        ],
+        version: null,
+        createdAt: UPDATED_AT,
+      },
+    ]
+
+    const detail = toVideoDetail({ id: 'v1', title: 'Refunds', stage: 'storyboard', brief: BRIEF, messages })
+
+    expect(detail.messages).toEqual([
+      {
+        id: 1,
+        role: 'user',
+        content: '',
+        attachments: [{ name: 'notes.txt' }, { name: 'logo.png', imageId: 'img-1' }],
+        version: null,
+        createdAt: UPDATED_AT,
+      },
+    ])
+  })
+
   it('maps a row and its messages to a VideoDetail with no versions yet', () => {
-    const messages = [{ id: 1, role: 'assistant', content: 'Here it is.', version: null, createdAt: UPDATED_AT }]
+    const messages = [
+      { id: 1, role: 'assistant', content: 'Here it is.', attachments: [], version: null, createdAt: UPDATED_AT },
+    ]
     const storyboard = { title: 'Refunds', scenes: [] }
 
     const detail = toVideoDetail({

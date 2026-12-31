@@ -111,6 +111,14 @@ function toStoryboardView(video, narrationDurations) {
   }
 }
 
+function toAttachmentName({ name, imageId }) {
+  return imageId ? { name, imageId } : { name }
+}
+
+function toMessageView(message) {
+  return { ...message, attachments: message.attachments.map(toAttachmentName) }
+}
+
 export function toVideoDetail(
   video,
   { versions = [], frames = [], queuePosition = null, narrationDurations = new Map() } = {}
@@ -127,7 +135,7 @@ export function toVideoDetail(
     storyboardError: video.storyboardError,
     pendingRequest: video.pendingRequest,
     parentVideoId: video.parentVideoId,
-    messages: video.messages,
+    messages: video.messages.map(toMessageView),
     versions: versions.map(version => toVersionView(version, framesByVersion.get(version.id) ?? [])),
     queuePosition,
     createdAt: video.createdAt,

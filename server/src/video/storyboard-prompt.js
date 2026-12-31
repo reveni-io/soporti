@@ -262,10 +262,7 @@ export function buildStoryboardPrompt(video, availableImageIds) {
     renderStoryboard(video.storyboard, { brief: video.brief, changes }),
     renderBriefChanges(video, changes),
     renderConversation(video.messages),
-    renderMessageAttachments(
-      { current: splitStoryboardAttachments(video.messages).current, earlier: [] },
-      availableImageIds
-    ),
+    renderMessageAttachments(splitStoryboardAttachments(video.messages), availableImageIds),
     `## Your task\n\n${describeTask(video, changes)}`,
   ]
 

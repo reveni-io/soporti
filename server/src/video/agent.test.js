@@ -156,7 +156,9 @@ describe('composeVideo', () => {
       reporter,
     })
 
+    expect(listMessageAttachments).toHaveBeenCalledTimes(1)
     expect(listMessageAttachments).toHaveBeenCalledWith(VIDEO_ID)
+    expect(loadAttachmentImages).toHaveBeenCalledTimes(1)
     expect(loadAttachmentImages).toHaveBeenCalledWith([{ name: 'shot.png', imageId: IMAGE_ID }, logo], 7)
     const [, input] = runStreamed.mock.calls[0]
     expect(input[0].content[0].text).toContain(`- logo.png (attached below, imageId \`${LOGO_ID}\`)`)

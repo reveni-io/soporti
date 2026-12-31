@@ -181,6 +181,7 @@ describe('listMessageAttachments', () => {
 
     expect(await listMessageAttachments(VIDEO_ID)).toEqual(rows)
 
+    expect(calls).toHaveLength(1)
     expect(calls[0].target).toBe('video_messages')
     const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
     expect(sql).toBe('("video_messages"."video_id" = $1 and jsonb_array_length("video_messages"."attachments") > 0)')

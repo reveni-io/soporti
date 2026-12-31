@@ -521,6 +521,7 @@ describe('asset tools', () => {
 
     const result = await invokeJson('use_attachment_image', { imageId: MESSAGE_IMAGE_ID, name: 'logo.png' })
 
+    expect(getAttachmentImages).toHaveBeenCalledTimes(1)
     expect(getAttachmentImages).toHaveBeenCalledWith([MESSAGE_IMAGE_ID], 7)
     expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {

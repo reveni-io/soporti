@@ -28,9 +28,30 @@ describe('splitStoryboardAttachments', () => {
       earlier: [],
     })
   })
+
+  it('keeps the five newest files sent since the last reply in full and names the older ones with the earlier', () => {
+    const notes = Array.from({ length: 7 }, (_, index) => ({ name: `notes-${index}.txt`, text: `Note ${index}.` }))
+    const messages = [
+      { role: 'user', content: '', attachments: notes.slice(0, 4) },
+      { role: 'user', content: '', attachments: notes.slice(4) },
+    ]
+
+    expect(splitStoryboardAttachments(messages)).toEqual({ current: notes.slice(2), earlier: notes.slice(0, 2) })
+  })
 })
 
 describe('splitVersionAttachments', () => {
+  it('keeps the five newest files of the version in full and names the older ones with the earlier', () => {
+    const notes = Array.from({ length: 6 }, (_, index) => ({ name: `notes-${index}.txt`, text: `Note ${index}.` }))
+    const rows = [
+      { version: null, attachments: [LOGO] },
+      { version: 2, attachments: notes.slice(0, 3) },
+      { version: 2, attachments: notes.slice(3) },
+    ]
+
+    expect(splitVersionAttachments(rows, 2)).toEqual({ current: notes.slice(1), earlier: [LOGO, notes[0]] })
+  })
+
   it('keeps the files of the version as current, earlier ones apart and later ones out', () => {
     const rows = [
       { version: null, attachments: [LOGO] },

@@ -254,7 +254,9 @@ describe('videos routes', () => {
 
   describe('GET /:id', () => {
     it('returns the detail of an owned video', async () => {
-      const messages = [{ id: 1, role: 'assistant', content: 'Here it is.', version: null, createdAt: TIMESTAMP }]
+      const messages = [
+        { id: 1, role: 'assistant', content: 'Here it is.', attachments: [], version: null, createdAt: TIMESTAMP },
+      ]
       const storyboardNotices = { missingImages: ['Acme Pay'], missingLibraries: ['@acme/kit'] }
       getVideo.mockResolvedValue(videoRow({ storyboardError: 'Try again.', storyboardNotices, messages }))
 
@@ -333,9 +335,22 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: '  ', attachments })
 
       expect(res.status).toBe(202)
+      expect(findOwnedAttachmentImageIds).toHaveBeenCalledTimes(1)
       expect(findOwnedAttachmentImageIds).toHaveBeenCalledWith([IMAGE_ID], 7)
       expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, { message: { content: '', attachments } })
+    })
+
+    it('returns 400 for a text that is not a string, even with files', async () => {
+      getVideo.mockResolvedValue(videoRow())
+
+      const res = await request(app)
+        .post(`/${VIDEO_ID}/messages`)
+        .send({ text: 42, attachments: [{ name: 'notes.txt', text: 'Notes' }] })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Write a message.' })
+      expect(claimStoryboardDraft).not.toHaveBeenCalled()
     })
 
     it('returns 400 for an image of another user or more than five files', async () => {
@@ -935,6 +950,7 @@ describe('videos routes', () => {
       const res = await request(app).post(`/${VIDEO_ID}/messages`).send({ text: ' Make the title orange. ' })
 
       expect(res.status).toBe(202)
+      expect(versions.createChangeRequest).toHaveBeenCalledTimes(1)
       expect(versions.createChangeRequest).toHaveBeenCalledWith(VIDEO_ID, 7, {
         content: 'Make the title orange.',
         attachments: [],

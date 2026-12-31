@@ -154,12 +154,16 @@ async function sendDetail(res, status, id, userId) {
   res.status(status).json({ video })
 }
 
+function isBlankText(text) {
+  return text === undefined || text === null || (typeof text === 'string' && text.trim() === '')
+}
+
 async function parseMessage(body, userId) {
   const attachments = await parseAttachments(body?.attachments, { userId })
   if (attachments.error) return attachments
-
-  const hasText = typeof body?.text === 'string' && body.text.trim() !== ''
-  if (!hasText && attachments.value.length > 0) return { value: { content: '', attachments: attachments.value } }
+  if (attachments.value.length > 0 && isBlankText(body?.text)) {
+    return { value: { content: '', attachments: attachments.value } }
+  }
 
   const text = parseText(body?.text, 'message')
   if (text.error) return text
