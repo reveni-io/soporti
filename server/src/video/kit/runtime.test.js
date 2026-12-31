@@ -407,7 +407,10 @@ describe('runtime.js with a voiceover', () => {
     const effectAlone = await renderMusic(effect)
     const effectUnderVoice = await renderMusic(effect, silence)
 
-    const ratio = (under, alone, from, to) => rms(under, from, to) / rms(alone, from, to)
+    function ratio(under, alone, from, to) {
+      return rms(under, from, to) / rms(alone, from, to)
+    }
+
     expect(ratio(padUnderVoice, padAlone, 0.5, 1)).toBeCloseTo(1, 3)
     expect(ratio(padUnderVoice, padAlone, 1.7, 2.3)).toBeLessThan(0.4)
     expect(ratio(padUnderVoice, padAlone, 1.25, 1.35)).toBeGreaterThan(0.4)
@@ -425,6 +428,7 @@ describe('runtime.js with a voiceover', () => {
     const tailUnderVoice = await renderMusic(tail, silence)
 
     const ratio = rms(tailUnderVoice, 1.7, 2.3) / rms(tailAlone, 1.7, 2.3)
+
     expect(ratio).toBeGreaterThan(0.5)
     expect(ratio).toBeLessThan(0.75)
   }, 30000)
