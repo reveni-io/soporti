@@ -54,6 +54,7 @@ describe('BentoSection', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+
     expect(card).toHaveTextContent(/makes a video you can watch at once/i)
     expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
   })

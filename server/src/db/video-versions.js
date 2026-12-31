@@ -150,6 +150,7 @@ export async function createChangeRequest(videoId, userId, request) {
     if (isComposing(versions[0])) return keepForNextVersion(tx, { video, latest: versions[0], request })
 
     const version = await queueNextVersion(tx, { video, versions, request })
+
     await insertMessage(tx, { videoId, role: VIDEO_ROLE_USER, content: request, version })
     await touchVideo(tx, videoId)
 
