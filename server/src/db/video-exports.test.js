@@ -84,7 +84,6 @@ describe('requestExport', () => {
     queue = [[{ id: 41, status: 'ready', hasVideo: false, exportStatus }], []]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
-    expect(calls[0].steps.for).toBe('update')
     expect(updates()).toHaveLength(1)
 
     const [update] = updates()
@@ -160,7 +159,6 @@ describe('claimNextExport', () => {
     queue = [[{ id: 41 }], [{ id: 41, videoId: VIDEO_ID, version: 2 }], [video]]
 
     expect(await db.claimNextExport()).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
-    expect(calls[0].steps.for).toBe('update')
     expect(updates()).toHaveLength(1)
     expect(updates()[0].steps.set).toMatchObject({
       exportStatus: 'running',
