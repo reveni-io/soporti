@@ -13,13 +13,14 @@ function makeChain(op, target) {
 
   calls.push(call)
 
-  const record = name => {
+  function record(name) {
     return value => {
       call.steps[name] = value
 
       return chain
     }
   }
+
   const chain = {
     from: table => {
       call.target = tableName(table)

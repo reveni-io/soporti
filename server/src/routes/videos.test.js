@@ -877,10 +877,10 @@ describe('videos routes', () => {
     })
 
     it('returns 502 with the reason of the provider, or a generic one when it gives none', async () => {
-      getVideo.mockResolvedValue(narrated)
       const rejectedKey = new SpeechProviderError('401', { userMessage: 'Cartesia rejected the API key.' })
       const timedOut = new SpeechProviderError('Cartesia did not answer within 30 seconds.')
 
+      getVideo.mockResolvedValue(narrated)
       readSceneVoice.mockRejectedValueOnce(rejectedKey).mockRejectedValueOnce(timedOut)
 
       const rejected = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
@@ -904,9 +904,9 @@ describe('videos routes', () => {
     })
 
     it('returns a generic 500 for anything else', async () => {
-      getVideo.mockResolvedValue(narrated)
       const error = new Error('boom')
 
+      getVideo.mockResolvedValue(narrated)
       readSceneVoice.mockRejectedValueOnce(error)
 
       const failed = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)

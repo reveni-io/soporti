@@ -442,6 +442,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+
       expect(loadNarrationDurations).toHaveBeenCalledTimes(1)
       expect(loadNarrationDurations).toHaveBeenCalledWith({ ...narratedVideo, storyboard })
       expect(reply).toMatch(/the time the other scenes had to spare: 2\. End\. Shorten/)

@@ -107,6 +107,8 @@ describe('readSceneVoice', () => {
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
 
     expect(recordSpeech).toHaveBeenCalledTimes(2)
+    expect(recordSpeech).toHaveBeenLastCalledWith('Some orders repeat.', { voice: CLARA, language: 'es', userId: 7 })
+    expect(saveVoiceClip).toHaveBeenCalledTimes(2)
   })
 
   it('records again when the text, the language or the voice changes', async () => {
@@ -121,6 +123,7 @@ describe('readSceneVoice', () => {
 
     expect(saveVoiceClip).toHaveBeenCalledTimes(4)
     const keys = saveVoiceClip.mock.calls.map(([clip]) => clip.key)
+
     expect(new Set(keys).size).toBe(4)
   })
 
