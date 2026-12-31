@@ -18,6 +18,7 @@ function serve({ suggestion = null, suggestionStatus = 200 } = {}) {
 
 function createdBrief() {
   const call = global.fetch.mock.calls.find(([url]) => url === '/api/videos')
+
   return JSON.parse(call[1].body).brief
 }
 
@@ -235,6 +236,62 @@ describe('useBriefForm', () => {
     act(() => result.current.toggleRepo('acme/shop'))
 
     expect(result.current.isNoRepoMatch).toBe(false)
+  })
+
+  it('puts back the defaults deduced from an earlier sentence when the new one deduces nothing', async () => {
+    vi.useFakeTimers()
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        respond({ suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] } })
+      )
+      .mockResolvedValueOnce(respond({ error: 'Failed to fill in the brief.' }, 500))
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.setField('pace', 'fast'))
+    act(() => result.current.setIdea('A vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '9:16', pace: 'fast' })
+
+    act(() => result.current.setIdea('A wide tour of the reports'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(result.current.fields).toMatchObject({ repos: [], format: '16:9', pace: 'fast' })
+
+    act(() => result.current.setIdea('A vertical tour of the shop'))
+    await act(() => vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS))
+    act(() => result.current.setIdea(''))
+
+    expect(result.current.fields).toMatchObject({ idea: '', repos: [], format: '16:9', pace: 'fast' })
+  })
+
+  it('creates no video when the page is left while it waits for the deduction', async () => {
+    let answerSuggestion
+    global.fetch = vi.fn(url => {
+      if (url !== '/api/videos/brief-suggestion') return Promise.resolve(respond({ video: VIDEO }, 201))
+
+      return new Promise(resolve => {
+        answerSuggestion = resolve
+      })
+    })
+    const onCreated = vi.fn()
+    const { result, unmount } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
+
+    act(() => result.current.setIdea('Reports'))
+    act(() => result.current.toggleRepo('acme/shop'))
+    let submitted
+    act(() => {
+      submitted = result.current.submit([])
+    })
+    unmount()
+    answerSuggestion(respond({ suggestion: null }))
+    await act(() => submitted)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/videos/brief-suggestion')
+    expect(onCreated).not.toHaveBeenCalled()
   })
 
   it('creates the video by hand when the deduction fails', async () => {
