@@ -22,8 +22,15 @@ const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { notifyFlowCannotCheck, notifyFlowMissed, notifyFlowTurnedOff } = await import('./notify.js')
 const { findTriggerSource } = await import('./triggers.js')
-const { _resetFlowPollerForTests, continueAnsweredRun, runFlowPollOnce, startFlowPoller, stopFlowPoller } =
-  await import('./poller.js')
+const {
+  _resetFlowPollerForTests,
+  continueAnsweredRun,
+  hasRoomForRun,
+  runFlowPollOnce,
+  startFlowPoller,
+  stopFlowPoller,
+  trackRun,
+} = await import('./poller.js')
 
 const START = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
 const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
@@ -139,6 +146,68 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenLastCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
+  })
+
+  it('takes the place of a run before reading its ticket, so a run started meanwhile from the page has to wait', async () => {
+    let readTicket
+
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    findItems.mockResolvedValue({ items: [ITEMS[0]], checkedUntil: null })
+    readItem.mockImplementation(() => new Promise(resolve => (readTicket = resolve)))
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
+
+    const polling = runFlowPollOnce()
+
+    await vi.waitFor(() => expect(readItem).toHaveBeenCalledTimes(1))
+
+    expect(hasRoomForRun(3)).toBe(false)
+
+    readTicket({ id: '48213' })
+    await polling
+
+    expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(hasRoomForRun(3)).toBe(false)
+  })
+
+  it('frees at once the place of a ticket already claimed, so the next ticket of the check can start', async () => {
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    findItems.mockResolvedValue({ items: [ITEMS[0], ITEMS[1]], checkedUntil: null })
+    claimFlowItem.mockResolvedValueOnce(false).mockResolvedValue(true)
+    startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
+      userId: 7,
+      trigger: { id: ITEMS[1].ref },
+    })
+  })
+
+  it('frees the place of a start that never became a run', async () => {
+    trackRun(3, Promise.resolve(undefined))
+    trackRun(3, Promise.resolve(null))
+    trackRun(3, new Promise(() => {}))
+
+    expect(hasRoomForRun(3)).toBe(false)
+    await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
+  })
+
+  it('frees the place of a ticket that could not be read', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    findItems.mockResolvedValue({ items: [ITEMS[0]], checkedUntil: null })
+    readItem.mockRejectedValue(new Error('Ticket deleted'))
+
+    await runFlowPollOnce()
+
+    await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
+    expect(startFlowRun).not.toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 
   it('starts at most three runs of a flow at once, each counted until it ends or stops to wait for someone', async () => {
@@ -474,6 +543,7 @@ describe('runFlowPollOnce', () => {
     for (let check = 0; check < 4; check++) await runFlowPollOnce()
 
     expect(findItems).toHaveBeenCalledTimes(3)
+    expect(findItems.mock.calls).toEqual(Array(3).fill([7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince }]))
     expect(notifyFlowCannotCheck).not.toHaveBeenCalled()
     consoleError.mockRestore()
   })

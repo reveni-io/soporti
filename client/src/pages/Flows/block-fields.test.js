@@ -59,6 +59,35 @@ describe('dataFor', () => {
     expect(dataFor(side, graph)).toHaveLength(5)
   })
 
+  it('offers what comes back along a line that goes back to a block only another such line brings in', () => {
+    const holds = { id: 'x', type: 'condition', ref: 'holds', values: {} }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'agent', ref: 'first', values: { outputs: ['topic'] } },
+        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
+        holds,
+        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
+        { id: 'd', type: 'agent', ref: 'check', values: { outputs: ['note'] } },
+        { id: 'e', type: 'agent', ref: 'retry', values: { outputs: ['reason'] } },
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'x', max: null },
+        { from: 'c', port: 'out', to: 'a', max: 2 },
+        { from: 'd', port: 'out', to: 'c', max: null },
+        { from: 'e', port: 'out', to: 'd', max: 2 },
+      ],
+    }
+
+    expect(dataFor(holds, graph)).toEqual([
+      '@first.topic',
+      '@draft.reply',
+      '@review.verdict',
+      '@check.note',
+      '@retry.reason',
+    ])
+  })
+
   it('names what each kind of block gives', () => {
     const types = [
       'gmail_emails',

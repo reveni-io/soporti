@@ -29,14 +29,18 @@ function makeChain(op, columns) {
   return chain
 }
 
-vi.mock('./index.js', () => ({
-  getDb: () => ({
-    select: columns => makeChain('select', columns),
-    insert: () => makeChain('insert'),
-    update: () => makeChain('update'),
-    delete: () => makeChain('delete'),
-  }),
-}))
+vi.mock('./index.js', () => {
+  return {
+    getDb: () => {
+      return {
+        select: columns => makeChain('select', columns),
+        insert: () => makeChain('insert'),
+        update: () => makeChain('update'),
+        delete: () => makeChain('delete'),
+      }
+    },
+  }
+})
 
 const {
   listFlows,
@@ -261,6 +265,15 @@ describe('findFlowToRun', () => {
     queue = [[{ id: 3, userId: 7, graph: GRAPH }], []]
 
     expect(await findFlowToRun(3)).toEqual({ id: 3, userId: 7, graph: GRAPH })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '"flows"."id" = $1',
+      params: [3],
+    })
     expect(await findFlowToRun(4)).toBeNull()
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
+      sql: '"flows"."id" = $1',
+      params: [4],
+    })
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
   })
 })

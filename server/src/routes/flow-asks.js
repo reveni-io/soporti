@@ -5,6 +5,7 @@ import {
   FLOW_APPROVAL_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_NO_PORT,
+  FLOW_NOTE_MAX_LENGTH,
   FLOW_YES_PORT,
 } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
@@ -13,7 +14,6 @@ import { continueAnsweredRun } from '../flows/poller.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
-const NOTE_MAX_LENGTH = 1000
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 const ALREADY_ANSWERED = 'This question already has an answer.'
 
@@ -40,7 +40,8 @@ function parseSendBack(ask, body) {
 
   if (!canDraftAgain(ask)) return { error: 'Only a draft written by an agent can go back to it.' }
   if (!note) return { error: 'Write what to change.' }
-  if (note.length > NOTE_MAX_LENGTH) return { error: `The note is too long (max ${NOTE_MAX_LENGTH} characters).` }
+  if (note.length > FLOW_NOTE_MAX_LENGTH)
+    return { error: `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).` }
 
   return { value: { port: FLOW_AGAIN_PORT, note } }
 }

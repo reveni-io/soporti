@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
-vi.mock('../db/flow-asks.js', async importOriginal => ({
-  ...(await importOriginal()),
-  answerFlowAsk: vi.fn(),
-  getFlowAsk: vi.fn(),
-}))
+vi.mock('../db/flow-asks.js', async importOriginal => {
+  return {
+    ...(await importOriginal()),
+    answerFlowAsk: vi.fn(),
+    getFlowAsk: vi.fn(),
+  }
+})
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
 vi.mock('./poller.js', () => ({ continueAnsweredRun: vi.fn() }))
 

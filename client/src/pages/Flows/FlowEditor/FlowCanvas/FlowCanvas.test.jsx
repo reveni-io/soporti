@@ -9,9 +9,9 @@ vi.mock('@xyflow/react', () => {
     ReactFlow: function ReactFlow({ nodes, edges, nodeTypes, isValidConnection, onConnect, onConnectEnd }) {
       return (
         <div data-testid="flow">
-          {edges.map(edge => (
-            <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
-          ))}
+          {edges.map(edge => {
+            return <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+          })}
           {nodes.map(node => {
             const NodeComponent = nodeTypes[node.type]
 

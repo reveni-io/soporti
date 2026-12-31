@@ -54,6 +54,10 @@
   font-size: var(--fs-base);
 }
 
+.block-inspector__action {
+  cursor: pointer;
+}
+
 .block-inspector__remove {
   align-self: flex-start;
 }

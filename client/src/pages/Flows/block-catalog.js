@@ -36,6 +36,7 @@ const NO_VIEW = 'no view yet'
 const NO_SEARCH = 'no search yet'
 const NO_TIME = '--:--'
 const NO_START = 'Nothing yet'
+const FLOW_ID_PARAM = ':flowId'
 const START_DESCRIPTIONS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: describeZendeskStart,
   [FLOW_GMAIL_EMAILS_BLOCK]: describeGmailStart,
@@ -196,7 +197,7 @@ export const BLOCK_TYPES = {
 }
 
 export function flowPath(id) {
-  return ROUTES.FLOW.replace(':flowId', id)
+  return ROUTES.FLOW.replace(FLOW_ID_PARAM, id)
 }
 
 export function flowAskPath(id) {
@@ -212,7 +213,7 @@ export function askHeadline(ask) {
 }
 
 export function flowRunsPath(id) {
-  return ROUTES.FLOW_RUNS.replace(':flowId', id)
+  return ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, id)
 }
 
 export function flowRunPath(flowId, runId) {

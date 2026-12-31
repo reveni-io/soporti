@@ -379,11 +379,20 @@ function reachedFrom(lines, id) {
   return found
 }
 
+function nextLoopIn(lines, blockId, earlier) {
+  return lines.find(line => line.max && !earlier.has(line.from) && (line.to === blockId || earlier.has(line.to)))
+}
+
 export function dataFor(block, graph) {
   const earlier = reachedFrom(graph.lines, block.id)
-  const loopsIn = graph.lines.filter(line => line.max && (line.to === block.id || earlier.has(line.to)))
+  let loopIn = nextLoopIn(graph.lines, block.id, earlier)
 
-  loopsIn.forEach(line => [line.from, ...reachedFrom(graph.lines, line.from)].forEach(id => earlier.add(id)))
+  while (loopIn) {
+    earlier.add(loopIn.from)
+    reachedFrom(graph.lines, loopIn.from).forEach(id => earlier.add(id))
+    loopIn = nextLoopIn(graph.lines, block.id, earlier)
+  }
+
   earlier.delete(block.id)
 
   return graph.blocks

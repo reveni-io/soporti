@@ -51,6 +51,7 @@ const WAIT = { id: 'w', type: 'wait', title: 'Wait a bit', ref: 'wait', values: 
 const ASK = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 const RUN_BROKE =
   'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
+const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 const checkpointer = { deleteThread: vi.fn() }
 
 describe('flow runs', () => {
@@ -127,7 +128,6 @@ describe('flow runs', () => {
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
     await finished
 
-    const reason = 'The run was stopped, or its flow deleted, before this block.'
     expect(executor).toHaveBeenCalledTimes(1)
     expect(executor).toHaveBeenCalledWith(APPROVAL, { ticket: TRIGGER })
     expect(isFlowRunLive).toHaveBeenCalledTimes(2)
@@ -137,9 +137,9 @@ describe('flow runs', () => {
       status: 'stopped',
       steps: [
         { values: {}, port: 'out' },
-        { values: {}, stop: reason },
+        { values: {}, stop: RUN_GONE },
       ],
-      error: reason,
+      error: RUN_GONE,
     })
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
@@ -472,6 +472,7 @@ describe('flow runs', () => {
     claimAnsweredFlowRun.mockResolvedValueOnce(TEST_RUN)
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
     readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+
     await continueFlowRun(11)
 
     expect(createFlowRun).toHaveBeenCalledTimes(1)

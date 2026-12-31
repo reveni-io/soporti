@@ -120,7 +120,11 @@ const FLOW_BLOCKS = {
     fields: {
       field: { label: 'Look at', parse: parseReference, required: true },
       operator: { label: 'Check', parse: parseChoice(CONDITION_OPERATORS) },
-      value: { label: 'Value', parse: parseText(SHORT_TEXT_MAX_LENGTH) },
+      value: {
+        label: 'Value',
+        parse: parseText(SHORT_TEXT_MAX_LENGTH),
+        required: values => values.operator === FLOW_OPERATOR_CONTAINS,
+      },
     },
   },
   [FLOW_GUARD_BLOCK]: {

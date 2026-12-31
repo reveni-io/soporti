@@ -5,6 +5,7 @@ vi.mock('../db/app-config.js', () => ({ getConfigValue: vi.fn(), setConfigValue:
 const { getConfigValue, setConfigValue } = await import('../db/app-config.js')
 const { addFlowTemplate, listFlowTemplates, removeFlowTemplate } = await import('./templates.js')
 
+const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
 const GRAPH = { blocks: [], lines: [] }
 const STORED = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }
 
@@ -28,7 +29,7 @@ describe('flow templates', () => {
     const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph: GRAPH })
 
     expect(added).toEqual({
-      id: expect.stringMatching(/^[a-f0-9]{8}$/),
+      id: expect.stringMatching(TEMPLATE_ID_RE),
       name: 'Ops digest',
       about: 'Sums up the day.',
       graph: GRAPH,

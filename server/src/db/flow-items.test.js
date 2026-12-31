@@ -16,6 +16,7 @@ vi.mock('./index.js', () => ({
         return {
           values: values => {
             inserted.push(values)
+
             return { onConflictDoNothing: () => ({ returning: async () => returned }) }
           },
         }

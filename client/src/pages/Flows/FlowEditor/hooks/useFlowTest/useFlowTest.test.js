@@ -162,6 +162,7 @@ describe('useFlowTest', () => {
     mockApi({
       'POST /api/flows/3/tests': () => {
         order.push('test')
+
         return respond({ run })
       },
     })

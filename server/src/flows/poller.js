@@ -97,40 +97,48 @@ function slotFreed(finished) {
   })
 }
 
-export function trackRun(flowId, finished) {
-  countRunning(flowId, 1)
+function holdPlace(flowId, finished) {
   slotFreed(finished).then(() => countRunning(flowId, -1))
 }
 
+export function trackRun(flowId, finished) {
+  countRunning(flowId, 1)
+  holdPlace(flowId, finished)
+}
+
 async function startItem(flow, source, item) {
-  if (!(await claimFlowItem(flow.id, item.key))) return true
+  if (!(await claimFlowItem(flow.id, item.key))) return { keepsGoing: true, finished: null }
 
   try {
     const trigger = await source.readItem(flow.userId, item)
 
     const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
 
-    trackRun(flow.id, finished)
     itemFailures.delete(failureKey(flow, item))
 
-    return true
+    return { keepsGoing: true, finished }
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
 
-    return countFailure(flow, item, err)
+    return { keepsGoing: await countFailure(flow, item, err), finished: null }
   }
 }
 
 async function runItem(flow, source, item) {
   if (!hasRoomForRun(flow.id)) return false
 
-  try {
-    return await startItem(flow, source, item)
-  } catch (err) {
+  countRunning(flow.id, 1)
+
+  const { keepsGoing, finished } = await startItem(flow, source, item).catch(err => {
     console.error(`[flows] Failed to check ${item.key} of flow ${flow.id}:`, err.message)
 
-    return false
-  }
+    return { keepsGoing: false, finished: null }
+  })
+
+  if (finished) holdPlace(flow.id, finished)
+  else countRunning(flow.id, -1)
+
+  return keepsGoing
 }
 
 function countHeld(flowId, retryFrom) {
@@ -176,6 +184,7 @@ async function pollFlow(flow) {
   if (found.tooBig) return turnOff(flow, found.tooBig)
 
   const results = []
+
   for (const item of found.items) results.push(await runItem(flow, source, item))
   await tellGaveUp(flow)
 

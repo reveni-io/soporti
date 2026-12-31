@@ -2,13 +2,14 @@ import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import AnswerForm from '../../AnswerForm/AnswerForm.jsx'
 import { askHeadline, BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import BlockField from '../BlockField/BlockField.jsx'
+import ChipGroup from '../BlockField/ChipGroup/ChipGroup.jsx'
 import { countTimes } from '../../flow-graph.js'
 import { useBlockInspectorView } from '../hooks/useBlockInspectorView/useBlockInspectorView.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
 const TITLE_MAX_LENGTH = 80
-const TRIES = [1, 2, 3, 5]
+const TRY_OPTIONS = [1, 2, 3, 5].map(tries => ({ value: tries, name: countTimes(tries) }))
 const ABOUT = Object.fromEntries(BLOCK_KINDS.map(group => [group.kind, group.about]))
 
 export default function BlockInspector({
@@ -146,19 +147,12 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
       {back && (
         <section className="block-inspector__section" aria-label="It can go back">
           <span className="block-field__label">It can go back</span>
-          <div className="block-field__row">
-            {TRIES.map(tries => (
-              <button
-                key={tries}
-                type="button"
-                className="chip chip--pill block-field__chip"
-                aria-pressed={back.max === tries}
-                onClick={() => onSetTries(block.id, tries)}
-              >
-                {countTimes(tries)}
-              </button>
-            ))}
-          </div>
+          <ChipGroup
+            label="Times it can go back"
+            options={TRY_OPTIONS}
+            isOn={tries => tries === back.max}
+            onPick={tries => onSetTries(block.id, tries)}
+          />
           <PortLines port={spent} onRemoveLine={onRemoveLine} onConnect={onConnect} />
           <p className="block-field__help">
             Drag from “After {back.max}” on the block to choose what happens then: a Slack message, a Zendesk note,
@@ -180,7 +174,7 @@ function PortLines({ port, onRemoveLine, onConnect }) {
         <span>{port.rest}</span>
         <button
           type="button"
-          className="chip chip--pill block-field__chip"
+          className="chip chip--pill block-inspector__action"
           aria-label={port.connectLabel}
           onClick={() => onConnect(port.id)}
         >
@@ -197,7 +191,7 @@ function LeavingLine({ leaving, onRemoveLine }) {
       <span>{leaving.text}</span>
       <button
         type="button"
-        className="chip chip--pill block-field__chip"
+        className="chip chip--pill block-inspector__action"
         aria-label={`Remove the line to ${leaving.title}`}
         onClick={() => onRemoveLine(leaving.line)}
       >

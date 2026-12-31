@@ -138,6 +138,17 @@ describe('findMissingValue', () => {
     expect(findMissingValue(block)).toBe('Fill in "Label" in "Label it".')
   })
 
+  it('asks for the value of an If / else that checks what a text contains, and lets "is" compare with nothing', () => {
+    const condition = { type: 'condition', title: 'Urgent?' }
+
+    expect(
+      findMissingValue({ ...condition, values: { field: '@ticket.subject', operator: 'contains', value: '' } })
+    ).toBe('Fill in "Value" in "Urgent?".')
+    expect(
+      findMissingValue({ ...condition, values: { field: '@ticket.subject', operator: 'is', value: '' } })
+    ).toBeNull()
+  })
+
   it('asks for the team of a new story, and for the story of a comment', () => {
     const story = { type: 'shortcut_story', title: 'File it' }
     const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }

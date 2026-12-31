@@ -22,16 +22,6 @@
   gap: var(--sp1);
 }
 
-.block-field__chip {
-  cursor: pointer;
-}
-
-.block-field__chip[aria-pressed='true'] {
-  color: var(--text-on-emphasis);
-  background-color: var(--bg-emphasis);
-  border-color: var(--bg-emphasis);
-}
-
 .block-field__data {
   padding: var(--sp1) var(--sp2);
   border: 1px dashed var(--border-strong);

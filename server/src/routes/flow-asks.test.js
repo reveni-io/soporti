@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
+import { FLOW_LONG_TEXT_MAX_LENGTH, FLOW_NOTE_MAX_LENGTH } from '../constants.js'
 
 vi.mock('../db/flow-asks.js', async importOriginal => {
   const actual = await importOriginal()
@@ -253,13 +254,21 @@ describe('flow asks routes', () => {
       [APPROVAL, { answer: 'maybe' }, 'Answer yes or no.'],
       [APPROVAL, { answer: 'yes', text: '' }, 'Write an answer.'],
       [APPROVAL, { answer: 'again', note: ' ' }, 'Write what to change.'],
-      [APPROVAL, { answer: 'again', note: 'x'.repeat(1001) }, 'The note is too long (max 1000 characters).'],
+      [
+        APPROVAL,
+        { answer: 'again', note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
+        `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).`,
+      ],
       [
         { ...APPROVAL, isEditable: false },
         { answer: 'again', note: 'Shorter.' },
         'Only a draft written by an agent can go back to it.',
       ],
-      [QUESTION, { text: 'x'.repeat(4001) }, 'The answer is too long (max 4000 characters).'],
+      [
+        QUESTION,
+        { text: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) },
+        `The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`,
+      ],
     ])('rejects an answer that does not fit (%#)', async (ask, body, error) => {
       getFlowAsk.mockResolvedValue({ ...ask, ...STORED })
 

@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OutputsInput from './OutputsInput.jsx'
 
+const IT_KEEPS_RE = /It keeps/
+
 describe('OutputsInput', () => {
   it('names up to three fields the agent gives back', async () => {
     const onChange = vi.fn()
@@ -74,7 +76,7 @@ describe('OutputsInput', () => {
 
     expect(first).toHaveValue('b')
     expect(first).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.queryByText(/It keeps/)).not.toBeInTheDocument()
+    expect(screen.queryByText(IT_KEEPS_RE)).not.toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
   })
 
@@ -100,7 +102,7 @@ describe('OutputsInput', () => {
     expect(first).toHaveValue('b')
     expect(second).toHaveValue('c')
     expect(first).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.queryByText(/It keeps/)).not.toBeInTheDocument()
+    expect(screen.queryByText(IT_KEEPS_RE)).not.toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
   })
 })

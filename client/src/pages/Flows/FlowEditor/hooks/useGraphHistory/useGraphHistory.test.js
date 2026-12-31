@@ -44,7 +44,9 @@ describe('useGraphHistory', () => {
     act(() => result.current.undo())
 
     expect(setNodes).toHaveBeenCalledTimes(2)
+    expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
     expect(setEdges).toHaveBeenCalledTimes(2)
+    expect(setEdges).toHaveBeenLastCalledWith([])
   })
 
   it('takes several changes of the same kind in a row as one', () => {

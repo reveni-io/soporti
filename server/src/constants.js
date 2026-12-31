@@ -64,6 +64,7 @@ export const FLOW_THINK_KIND = 'think'
 export const FLOW_DECIDE_KIND = 'decide'
 export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
+export const FLOW_NOTE_MAX_LENGTH = 1000
 export const FLOW_AGAIN_PORT = 'again'
 export const FLOW_OUT_PORT = 'out'
 export const FLOW_YES_PORT = 'yes'

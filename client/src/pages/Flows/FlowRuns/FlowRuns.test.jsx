@@ -45,6 +45,8 @@ const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
 const GET_INTEGRATIONS = 'GET /api/integrations'
+const POST_RUN = 'POST /api/flows/3/runs'
+const POST_GO_ON = 'POST /api/flows/3/runs/7/go-on'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -239,7 +241,7 @@ describe('FlowRuns', () => {
       [GET_FLOW]: respond({ flow: { ...flow, graph } }),
       [GET_RUNS]: () => respond({ graph, runs }),
       [GET_INTEGRATIONS]: respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
-      'POST /api/flows/3/runs/7/go-on': () => {
+      [POST_GO_ON]: () => {
         runs = [started, failed]
 
         return respond({ run: started }, 202)
@@ -305,7 +307,7 @@ describe('FlowRuns', () => {
     mockApi({
       [GET_FLOW]: respond({ flow }),
       [GET_RUNS]: () => respond({ graph: flow.graph, runs }),
-      'POST /api/flows/3/runs': () => {
+      [POST_RUN]: () => {
         runs = [started, done]
 
         return respond({ run: started }, 202)
