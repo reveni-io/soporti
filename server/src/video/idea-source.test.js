@@ -6,8 +6,10 @@ vi.mock('../github/client.js', () => ({ getPullRequest: vi.fn(), getPullRequestD
 const shortcut = await import('../shortcut/client.js')
 const { getPullRequest } = await import('../github/client.js')
 const { findIdeaSource, resolveIdeaSource } = await import('./idea-source.js')
+const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
+const TOOL_ID = 'shortcut'
 const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
@@ -23,13 +25,13 @@ describe('findIdeaSource', () => {
   it('finds a pull request link first', async () => {
     const found = await findIdeaSource(`${PULL_REQUEST_LINK} for ${STORY_LINK}`)
 
-    expect(found).toEqual({ kind: 'pull-request', link: { repo: REPO, number: PULL_REQUEST_NUMBER } })
+    expect(found).toEqual({ kind: VIDEO_SOURCE_PULL_REQUEST, link: { repo: REPO, number: PULL_REQUEST_NUMBER } })
   })
 
   it('finds a story link', async () => {
     expect(await findIdeaSource(`Show ${STORY_LINK}`)).toEqual({
-      kind: 'story',
-      link: { tool: 'shortcut', id: STORY_ID },
+      kind: VIDEO_SOURCE_STORY,
+      link: { tool: TOOL_ID, id: STORY_ID },
     })
   })
 
@@ -41,7 +43,7 @@ describe('findIdeaSource', () => {
 describe('resolveIdeaSource', () => {
   it('opens the pull request of a pull request link with the signal of the caller', async () => {
     const { signal } = new AbortController()
-    const found = { kind: 'pull-request', link: { repo: REPO, number: PULL_REQUEST_NUMBER } }
+    const found = { kind: VIDEO_SOURCE_PULL_REQUEST, link: { repo: REPO, number: PULL_REQUEST_NUMBER } }
 
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring' } })
 
@@ -57,9 +59,13 @@ describe('resolveIdeaSource', () => {
 
     shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
 
-    const resolved = await resolveIdeaSource({ kind: 'story', link: { tool: 'shortcut', id: STORY_ID } }, [REPO], {
-      signal,
-    })
+    const resolved = await resolveIdeaSource(
+      { kind: VIDEO_SOURCE_STORY, link: { tool: TOOL_ID, id: STORY_ID } },
+      [REPO],
+      {
+        signal,
+      }
+    )
 
     expect(resolved.title).toBe('Repeat an order')
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)

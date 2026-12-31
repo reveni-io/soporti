@@ -919,9 +919,9 @@ describe('videos', () => {
   })
 
   it('lists the task tools a video can start from', async () => {
-    const tools = [{ id: 'shortcut', name: 'Shortcut' }]
+    const storyTools = ['Shortcut']
 
-    global.fetch = vi.fn().mockResolvedValue(ok({ tools }))
+    global.fetch = vi.fn().mockResolvedValue(ok({ storyTools }))
 
     const data = await getVideoStoryTools('tok')
     const [url, options] = lastCall()
@@ -930,7 +930,7 @@ describe('videos', () => {
     expect(url).toBe('/api/videos/story-tools')
     expect(options.method).toBe('GET')
     expect(options.headers).toEqual({ Authorization: 'Bearer tok' })
-    expect(data).toEqual({ tools })
+    expect(data).toEqual({ storyTools })
   })
 
   it('says the task tools could not be loaded when the list fails without a reason', async () => {

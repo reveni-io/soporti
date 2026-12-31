@@ -14,6 +14,7 @@ import { diffAttachments, diffRepos, listStoryboardBriefChanges } from './brief-
 import { describeAttachmentNames, renderMessageAttachments, splitStoryboardAttachments } from './message-attachments.js'
 
 const SHORT_VIDEO_SECONDS = 10
+const NO_TEXT = '(none)'
 const BRIEF_CHANGE_LINES = {
   idea: before => `Idea: it was "${before.idea}"`,
   durationSeconds: (before, after) => `Duration: ${before.durationSeconds} → ${after.durationSeconds} seconds`,
@@ -217,7 +218,7 @@ function renderPullRequestContent(pullRequest) {
     `Branch: ${pullRequest.branch}`,
     '',
     'Description:',
-    pullRequest.description || '(none)',
+    pullRequest.description || NO_TEXT,
     '',
     'Changed files:',
     ...pullRequest.files.map(describeChangedFile),
@@ -251,9 +252,9 @@ function describeStoryTask(task) {
 }
 
 function renderStoryContent(story) {
-  const lines = [`Title: ${story.title}`, '', 'Description:', story.description || '(none)', '', 'Tasks:']
+  const lines = [`Title: ${story.title}`, '', 'Description:', story.description || NO_TEXT, '', 'Tasks:']
 
-  lines.push(...(story.tasks.length > 0 ? story.tasks.map(describeStoryTask) : ['(none)']))
+  lines.push(...(story.tasks.length > 0 ? story.tasks.map(describeStoryTask) : [NO_TEXT]))
   if (story.moreTasks > 0) lines.push(`- and ${story.moreTasks} more`)
 
   return fenced(lines.join('\n'))

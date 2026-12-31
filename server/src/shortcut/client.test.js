@@ -35,6 +35,8 @@ const {
 const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const API_ROOT = 'https://api.app.shortcut.com/api/v3'
+const SIGNALLED_STORY_ID = 5
+const SIGNALLED_STORY_PATH = `/stories/${SIGNALLED_STORY_ID}`
 
 const WORKFLOWS = [
   {
@@ -220,11 +222,16 @@ describe('getStory', () => {
   it('hands the signal to the story request, so a caller can stop it', async () => {
     const { signal } = new AbortController()
 
-    mockApi([['/stories/5', { id: 5, name: 'Simple task', story_type: 'chore', workflow_state_id: 999 }]])
+    mockApi([
+      [
+        SIGNALLED_STORY_PATH,
+        { id: SIGNALLED_STORY_ID, name: 'Simple task', story_type: 'chore', workflow_state_id: 999 },
+      ],
+    ])
 
-    await getStory(5, { signal })
+    await getStory(SIGNALLED_STORY_ID, { signal })
 
-    const storyCalls = mockFetch.mock.calls.filter(([url]) => toPath(url) === '/stories/5')
+    const storyCalls = mockFetch.mock.calls.filter(([url]) => toPath(url) === SIGNALLED_STORY_PATH)
 
     expect(storyCalls).toHaveLength(1)
     expect(storyCalls[0][1].signal).toBe(signal)

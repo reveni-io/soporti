@@ -6,6 +6,7 @@ const shortcut = await import('../shortcut/client.js')
 const { findStoryLink, isStoryNotFound, listStoryToolNames, readStory, storyToolName } = await import('./task-tools.js')
 
 const STORY_ID = 1290
+const STORY_TITLE = 'Repeat an order'
 const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
 
 beforeEach(() => {
@@ -47,7 +48,7 @@ describe('findStoryLink', () => {
 describe('readStory', () => {
   it('reads the title, description and tasks of the story', async () => {
     shortcut.getStory.mockResolvedValue({
-      name: 'Repeat an order',
+      name: STORY_TITLE,
       description: 'From the account page.',
       tasks: [{ description: 'Add a button', complete: true }],
     })
@@ -55,7 +56,7 @@ describe('readStory', () => {
     const story = await readStory(SOURCE)
 
     expect(story).toEqual({
-      title: 'Repeat an order',
+      title: STORY_TITLE,
       description: 'From the account page.',
       tasks: [{ text: 'Add a button', isDone: true }],
     })
@@ -66,7 +67,7 @@ describe('readStory', () => {
   it('hands the signal to the task tool, so the caller can stop the read', async () => {
     const { signal } = new AbortController()
 
-    shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
+    shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
 
     await readStory(SOURCE, { signal })
 

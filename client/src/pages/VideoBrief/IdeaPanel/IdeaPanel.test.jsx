@@ -7,6 +7,9 @@ import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
 const LINK_HINT_RE = /paste the link of a pull request or a Shortcut story\./
 const STORY_WORD_RE = /\bstory\b/i
+const PULL_REQUEST_REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const PULL_REQUEST_LINK = `https://example.com/${PULL_REQUEST_REPO}/pull/${PULL_REQUEST_NUMBER}`
 const STORY_ID = 1290
 const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
 const STORY_SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' }
@@ -40,7 +43,7 @@ describe('IdeaPanel', () => {
   it('shows the pull request of the idea with the branch Soporti reads, and marks it as the start', () => {
     render(
       <IdeaPanel
-        idea="https://example.com/acme/shop/pull/482"
+        idea={PULL_REQUEST_LINK}
         storyTools={[]}
         source={pullRequestSourceFixture}
         error={null}
@@ -54,7 +57,7 @@ describe('IdeaPanel', () => {
 
     const card = screen.getByRole('status')
 
-    expect(card).toHaveTextContent('Add recurring orders acme/shop #482')
+    expect(card).toHaveTextContent(`Add recurring orders ${PULL_REQUEST_REPO} #${PULL_REQUEST_NUMBER}`)
     expect(card).toHaveTextContent(
       'Soporti reads the branch feat/recurring-orders, so the video shows what is not merged yet.'
     )
@@ -99,9 +102,15 @@ describe('IdeaPanel', () => {
 
     render(
       <IdeaPanel
-        idea="https://example.com/acme/shop/pull/482"
+        idea={PULL_REQUEST_LINK}
         storyTools={[]}
-        source={{ kind: 'pull-request', repo: 'acme/shop', number: 482, title: 'Add recurring orders', branch: 'main' }}
+        source={{
+          kind: 'pull-request',
+          repo: PULL_REQUEST_REPO,
+          number: PULL_REQUEST_NUMBER,
+          title: 'Add recurring orders',
+          branch: 'main',
+        }}
         error={null}
         isCreating={false}
         uploads={UPLOADS}
