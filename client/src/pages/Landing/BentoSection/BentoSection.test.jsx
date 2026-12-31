@@ -85,7 +85,7 @@ describe('BentoSection', () => {
   it('says files can be attached to any message of a video conversation', () => {
     render(<BentoSection />)
 
-    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
 
     expect(card).toHaveTextContent(/attach a logo, a screenshot or a document to any message in its conversation/i)
   })
