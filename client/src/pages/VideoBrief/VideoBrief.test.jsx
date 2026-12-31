@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
 import { pullRequestSourceFixture } from './__fixtures__/pull-request.js'
+import { VIDEO_START_KINDS } from '../../constants.js'
 
+const STORY_ID = 1290
+const STORY_TITLE = 'Repeat an order'
+const STORY_TOOLS_URL = '/api/videos/story-tools'
+const TOOL_ID = 'shortcut'
+const TOOL_NAME = 'Shortcut'
 const VIDEO = { id: '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601', title: 'Reports', stage: 'drafting' }
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
@@ -470,5 +476,56 @@ describe('VideoBrief', () => {
       idea: PULL_REQUEST_LINK,
       repos: ['acme/shop'],
     })
+  })
+
+  it('offers a story when a task tool is connected and shows the story a pasted link points to', async () => {
+    mockApi({
+      [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: [TOOL_NAME] }),
+      'POST /api/videos/brief-suggestion': respond({
+        suggestion: { fields: { repos: ['acme/api'] }, candidates: [] },
+        source: { kind: VIDEO_START_KINDS.STORY, tool: TOOL_ID, id: STORY_ID, title: STORY_TITLE, toolName: TOOL_NAME },
+        sourceError: null,
+      }),
+    })
+
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'A story' }))
+    await user.paste(`https://app.example.com/acme/story/${STORY_ID}`)
+
+    expect(await screen.findByText(STORY_TITLE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeChecked()
+  })
+
+  it('never offers a story when no task tool is connected', async () => {
+    mockApi({ [`GET ${STORY_TOOLS_URL}`]: respond({ storyTools: [] }) })
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(global.fetch.mock.calls.filter(([url]) => url === STORY_TOOLS_URL)).toHaveLength(1)
+    })
+
+    expect(global.fetch).toHaveBeenCalledWith(STORY_TOOLS_URL, expect.anything())
+
+    await act(() => new Promise(resolve => setTimeout(resolve)))
+
+    expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
   })
 })

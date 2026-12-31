@@ -3,9 +3,26 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IdeaPanel from './IdeaPanel.jsx'
 import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
+import { VIDEO_START_KINDS } from '../../../constants.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
 const PULL_REQUEST_START = 'A pull request'
+const LINK_HINT_RE = /paste the link of a pull request or a Shortcut story\./
+const STORY_WORD_RE = /\bstory\b/i
+const PULL_REQUEST_REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const PULL_REQUEST_LINK = `https://example.com/${PULL_REQUEST_REPO}/pull/${PULL_REQUEST_NUMBER}`
+const STORY_ID = 1290
+const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
+const TOOL_NAME = 'Shortcut'
+const STORY_TITLE = 'Repeat an order'
+const STORY_SOURCE = {
+  kind: VIDEO_START_KINDS.STORY,
+  tool: 'shortcut',
+  id: STORY_ID,
+  title: STORY_TITLE,
+  toolName: TOOL_NAME,
+}
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -16,6 +33,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={UPLOADS}
@@ -35,7 +53,8 @@ describe('IdeaPanel', () => {
   it('shows the pull request of the idea with the branch Soporti reads, and marks it as the start', () => {
     render(
       <IdeaPanel
-        idea="https://example.com/acme/shop/pull/482"
+        idea={PULL_REQUEST_LINK}
+        storyTools={[]}
         source={pullRequestSourceFixture}
         error={null}
         isCreating={false}
@@ -48,7 +67,7 @@ describe('IdeaPanel', () => {
 
     const card = screen.getByRole('status')
 
-    expect(card).toHaveTextContent('Add recurring orders acme/shop #482')
+    expect(card).toHaveTextContent(`Add recurring orders ${PULL_REQUEST_REPO} #${PULL_REQUEST_NUMBER}`)
     expect(card).toHaveTextContent(
       'Soporti reads the branch feat/recurring-orders, so the video shows what is not merged yet.'
     )
@@ -62,6 +81,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         source={null}
         error={null}
         isCreating={false}
@@ -87,10 +107,144 @@ describe('IdeaPanel', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('presses the start the person picks even while a card is shown', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <IdeaPanel
+        idea={PULL_REQUEST_LINK}
+        storyTools={[]}
+        source={{
+          kind: VIDEO_START_KINDS.PULL_REQUEST,
+          repo: PULL_REQUEST_REPO,
+          number: PULL_REQUEST_NUMBER,
+          title: 'Add recurring orders',
+          branch: 'main',
+        }}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'A sentence' }))
+
+    expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: PULL_REQUEST_START })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('offers a story only when a task tool is connected, and names the tool', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <IdeaPanel
+        idea=""
+        storyTools={[TOOL_NAME]}
+        source={null}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'A story' }))
+
+    expect(screen.getByText(LINK_HINT_RE)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'What do you want to show?' })).toHaveAttribute(
+      'placeholder',
+      `Paste the link of a ${TOOL_NAME} story, and add what to focus on if you like.`
+    )
+  })
+
+  it('never mentions a story when no task tool is connected', () => {
+    render(
+      <IdeaPanel
+        idea=""
+        storyTools={[]}
+        source={null}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'A story' })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(STORY_WORD_RE)
+  })
+
+  it('shows the story of the idea and marks it as the start', () => {
+    render(
+      <IdeaPanel
+        idea={STORY_LINK}
+        storyTools={[TOOL_NAME]}
+        source={STORY_SOURCE}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    const card = screen.getByRole('status')
+
+    expect(card).toHaveTextContent(STORY_TITLE)
+    expect(card).toHaveTextContent(`Soporti uses the title, the description and the tasks of the ${TOOL_NAME} story.`)
+    expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('asks for the link of a story without a tool name when the tool list did not load, then goes back to a sentence', () => {
+    const { rerender } = render(
+      <IdeaPanel
+        idea={STORY_LINK}
+        storyTools={[]}
+        source={STORY_SOURCE}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    const box = screen.getByRole('textbox', { name: 'What do you want to show?' })
+
+    expect(box).toHaveAttribute('placeholder', 'Paste the link of a story, and add what to focus on if you like.')
+
+    rerender(
+      <IdeaPanel
+        idea=""
+        storyTools={[]}
+        source={null}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(box.placeholder).toMatch(SENTENCE_PLACEHOLDER_RE)
+    expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('ties the error to the idea box', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error="Say what you want to show."
         isCreating={false}
         uploads={UPLOADS}
@@ -107,7 +261,15 @@ describe('IdeaPanel', () => {
 
   it('locks the submit button while the video is created or a file uploads', () => {
     const { rerender } = render(
-      <IdeaPanel idea="Reports" error={null} isCreating={true} uploads={UPLOADS} token="tok" onIdeaChange={vi.fn()} />
+      <IdeaPanel
+        idea="Reports"
+        storyTools={[]}
+        error={null}
+        isCreating={true}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+      />
     )
 
     expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
@@ -115,6 +277,7 @@ describe('IdeaPanel', () => {
     rerender(
       <IdeaPanel
         idea="Reports"
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={{ ...UPLOADS, isUploading: true }}
@@ -134,6 +297,7 @@ describe('IdeaPanel', () => {
     render(
       <IdeaPanel
         idea=""
+        storyTools={[]}
         error={null}
         isCreating={false}
         uploads={UPLOADS}

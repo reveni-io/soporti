@@ -1,11 +1,10 @@
 import { getPullRequest, getPullRequestDetails } from '../github/client.js'
-import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
+import { truncateText } from './truncate.js'
+import { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const PULL_REQUEST_LINK_RE = /https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d{1,9})(?!\d)/i
 const NOT_FOUND_STATUS = 404
-const MAX_DESCRIPTION_LENGTH = 4000
 const MAX_LISTED_FILES = 60
-const ELLIPSIS = '…'
 
 const PULL_REQUEST_UNAVAILABLE_ERROR =
   'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
@@ -35,12 +34,6 @@ export async function resolvePullRequest(link, availableRepos, { signal } = {}) 
   }
 }
 
-function truncate(text, limit) {
-  if (text.length <= limit) return text
-
-  return `${text.slice(0, limit - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`
-}
-
 function describeState(details) {
   if (details.mergedAt) return 'merged'
 
@@ -57,7 +50,7 @@ export async function loadPullRequest(source) {
 
     return {
       title: details.title,
-      description: truncate(details.body.trim(), MAX_DESCRIPTION_LENGTH),
+      description: truncateText(details.body.trim(), VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH),
       state: describeState(details),
       branch: details.headRef,
       files: details.files.slice(0, MAX_LISTED_FILES).map(toChangedFile),

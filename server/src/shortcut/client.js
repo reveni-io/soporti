@@ -38,7 +38,7 @@ async function requireToken() {
   return token
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, { signal } = {}) {
   const token = await requireToken()
 
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -48,11 +48,14 @@ async function request(method, path, body) {
       'Shortcut-Token': token,
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
+    signal,
   })
 
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(`Shortcut API ${method} ${path} failed (${res.status}): ${text.slice(0, MAX_ERROR_CHARS)}`)
+    const message = `Shortcut API ${method} ${path} failed (${res.status}): ${text.slice(0, MAX_ERROR_CHARS)}`
+
+    throw Object.assign(new Error(message), { status: res.status })
   }
 
   return res.json()
@@ -191,8 +194,8 @@ function countByState(stories) {
   return counts
 }
 
-export async function getStory(id) {
-  const [story, lookups] = await Promise.all([request('GET', `/stories/${id}`), getLookups()])
+export async function getStory(id, { signal } = {}) {
+  const [story, lookups] = await Promise.all([request('GET', `/stories/${id}`, null, { signal }), getLookups()])
 
   return {
     ...toStorySummary(story, lookups),

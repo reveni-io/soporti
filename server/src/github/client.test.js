@@ -28,6 +28,8 @@ const mockReposGet = vi.fn()
 const mockGetCollaboratorPermissionLevel = vi.fn()
 const mockGetContent = vi.fn()
 
+const NO_SIGNAL = { signal: undefined }
+
 vi.mock('@octokit/rest', () => ({
   Octokit: class {
     constructor() {
@@ -107,8 +109,6 @@ const {
   listCollaborators,
   getFileText,
 } = await import('./client.js')
-
-const NO_SIGNAL = { signal: undefined }
 
 describe('listRepos', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -453,6 +453,7 @@ describe('getPullRequestDetails', () => {
 
     const result = await getPullRequestDetails('acme-io/app', 7, { pathPrefix: 'apps/api' })
 
+    expect(mockPullsGet).toHaveBeenCalledTimes(1)
     expect(mockPullsGet).toHaveBeenCalledWith({
       owner: 'acme-io',
       repo: 'app',

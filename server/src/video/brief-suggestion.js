@@ -8,7 +8,8 @@ import { getGithubToken } from '../github/settings.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { parseDuration, parsePath } from './brief.js'
 import { BRIEF_SUGGESTION_INSTRUCTIONS, buildBriefSuggestionPrompt } from './brief-suggestion-prompt.js'
-import { findPullRequestLink, resolvePullRequest } from './pull-request.js'
+import { findIdeaSource, resolveIdeaSource } from './idea-source.js'
+import { isStorySource } from './story.js'
 import {
   AGENT_CHANNEL_VIDEO_BRIEF,
   AGENT_RUN_TRACING,
@@ -88,7 +89,7 @@ function describeMissingOutput(runResult) {
   return runResult?.finalOutput ? null : NO_OUTPUT_ERROR
 }
 
-async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal }) {
+async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, story }) {
   const selection = await getVideoModelSelection()
   const { model, modelSettings } = await resolveModelForAgent({ ...selection, effort: SUGGESTION_EFFORT })
   const agent = new Agent({
@@ -98,7 +99,7 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
     outputType: SUGGESTION_SCHEMA,
     modelSettings,
   })
-  const input = buildBriefSuggestionPrompt(idea, repos.slice(0, MAX_PROMPT_REPOS).map(toPromptRepo))
+  const input = buildBriefSuggestionPrompt(idea, repos.slice(0, MAX_PROMPT_REPOS).map(toPromptRepo), { story })
 
   const tracking = {
     channel: AGENT_CHANNEL_VIDEO_BRIEF,
@@ -122,11 +123,11 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
   return result.finalOutput
 }
 
-async function deduce(idea, repos, { userId, signal, cancelSignal }) {
-  if (repos.length === 0) return null
+async function deduce(idea, repos, { userId, signal, cancelSignal, story }) {
+  if (repos.length === 0 || signal.aborted) return null
 
   try {
-    const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal })
+    const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, story })
 
     return output ? parseSuggestion(output, repos) : null
   } catch (err) {
@@ -136,18 +137,24 @@ async function deduce(idea, repos, { userId, signal, cancelSignal }) {
   }
 }
 
-async function resolveSource(link, repos, { signal, cancelSignal }) {
-  if (!link) return null
+async function resolveSource(found, repos, { signal, cancelSignal }) {
+  if (!found) return null
 
   const names = repos.map(repo => repo.fullName)
 
   try {
-    return await resolvePullRequest(link, names, { signal })
+    return await resolveIdeaSource(found, names, { signal })
   } catch (err) {
     if (!cancelSignal.aborted) console.error('[videos] Failed to open the link of an idea:', err.message)
 
     return { error: SOURCE_LOOKUP_ERROR }
   }
+}
+
+function toCard({ value, title, branch, toolName }) {
+  if (isStorySource(value)) return { ...value, title, toolName }
+
+  return { ...value, title, branch }
 }
 
 function withSourceRepo(suggestion, repo) {
@@ -160,21 +167,21 @@ function toAnswer(suggestion, source) {
   if (!source) return { ...NO_ANSWER, suggestion }
   if (source.error) return { ...NO_ANSWER, suggestion, sourceError: source.error }
 
-  const { value, title, branch } = source
+  const { repo } = source.value
 
   return {
     ...NO_ANSWER,
-    suggestion: suggestion && withSourceRepo(suggestion, value.repo),
-    source: { ...value, title, branch },
+    suggestion: suggestion && repo ? withSourceRepo(suggestion, repo) : suggestion,
+    source: toCard(source),
   }
 }
 
-async function listReposWithin(signal, { link }) {
+async function listReposWithin(signal, { found }) {
   try {
     return await listRepos({ signal })
   } catch (err) {
     if (signal.aborted) return null
-    if (!link) throw err
+    if (!found) throw err
 
     console.error('[videos] Failed to list the repos to open the link of an idea:', err.message)
 
@@ -182,25 +189,51 @@ async function listReposWithin(signal, { link }) {
   }
 }
 
-function unlistedAnswer(link) {
-  return link ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
+function unlistedAnswer(found) {
+  return found ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
+}
+
+function withinTimeLimit(signal) {
+  return AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
+}
+
+function sourceBesideDeduction(found, { idea, repos, userId, signal, limited }) {
+  return Promise.all([
+    resolveSource(found, repos, { signal: limited, cancelSignal: signal }),
+    deduce(idea, repos, { userId, signal: limited, cancelSignal: signal, story: null }),
+  ])
+}
+
+async function storyThenDeduction(found, { idea, repos, userId, signal, limited }) {
+  const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
+  const suggestion = await deduce(idea, repos, {
+    userId,
+    signal: limited,
+    cancelSignal: signal,
+    story: source.story ?? null,
+  })
+
+  return [source, suggestion]
 }
 
 export async function suggestBrief(idea, { userId, signal }) {
-  const link = findPullRequestLink(idea)
-  const [isConfigured, githubToken] = await Promise.all([isVideoConfigured(), getGithubToken()])
+  const [found, isConfigured, githubToken] = await Promise.all([
+    findIdeaSource(idea),
+    isVideoConfigured(),
+    getGithubToken(),
+  ])
 
   if (!isConfigured || !githubToken) return NO_ANSWER
 
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
-  const repos = await listReposWithin(limited, { link })
+  const limited = withinTimeLimit(signal)
+  const repos = await listReposWithin(limited, { found })
 
-  if (!repos) return unlistedAnswer(link)
+  if (!repos) return unlistedAnswer(found)
 
-  const [suggestion, source] = await Promise.all([
-    deduce(idea, repos, { userId, signal: limited, cancelSignal: signal }),
-    resolveSource(link, repos, { signal: limited, cancelSignal: signal }),
-  ])
+  const context = { idea, repos, userId, signal, limited }
+  const [source, suggestion] = isStorySource(found)
+    ? await storyThenDeduction(found, context)
+    : await sourceBesideDeduction(found, context)
 
   return toAnswer(suggestion, source)
 }

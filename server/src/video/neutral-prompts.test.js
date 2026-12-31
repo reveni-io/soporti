@@ -3,11 +3,12 @@ import * as compositionPrompt from './prompt.js'
 import * as storyboardPrompt from './storyboard-prompt.js'
 import * as briefSuggestionPrompt from './brief-suggestion-prompt.js'
 import { buildVideoTools } from './tools.js'
-import { VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
+import { VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } from '../constants.js'
 
 const SECTOR_TERM_RE =
   /\b(merchants?|shoppers?|retail(ers?)?|e-?commerce|refund(s|ed|ing)?|the returns|storefronts?|parcels?|reveni|shopify|sendcloud)\b/gi
 
+const STORY_ID = 1290
 const BRIEF = {
   idea: 'Share a report with the team in one click',
   repos: ['acme/shop', 'acme/ui'],
@@ -28,6 +29,8 @@ const MESSAGES = [
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
 const PULL_REQUEST = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
 const PULL_REQUEST_BRIEF = { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST }
+const TOOL_ID = 'shortcut'
+const STORY = { kind: VIDEO_SOURCE_STORY, tool: TOOL_ID, id: STORY_ID }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },
@@ -107,6 +110,14 @@ function constantTexts() {
     ['storyboardInstructions', storyboardPrompt.storyboardInstructions({ voiceover: true })],
     ['buildCompositionTurnLimitMessage', compositionPrompt.buildCompositionTurnLimitMessage(80)],
     ['buildBriefSuggestionPrompt', briefSuggestionPrompt.buildBriefSuggestionPrompt(BRIEF.idea, [])],
+    [
+      'buildStoryboardPrompt from a story',
+      storyboardPrompt.buildStoryboardPrompt(
+        { brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: STORY }, messages: [] },
+        AVAILABLE_IMAGE_IDS,
+        { source: { story: null } }
+      ),
+    ],
     [
       'buildStoryboardPrompt from a pull request',
       storyboardPrompt.buildStoryboardPrompt(

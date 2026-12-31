@@ -12,6 +12,7 @@ import { splitStoryboardAttachments } from './message-attachments.js'
 import { listStoryboardBriefChanges } from './brief-changes.js'
 import { verifySceneSources } from './sources.js'
 import { loadPullRequest } from './pull-request.js'
+import { describeUnreadStory, isStorySource, loadStory } from './story.js'
 import { describeUnreadBranch, isPullRequestSource, withBriefWorkspace } from './workspace.js'
 import {
   STORYBOARD_NOTICE_FIELDS,
@@ -143,7 +144,8 @@ async function buildStoryboardAgent(brief, workspaceFor) {
   return { agent, finalAnswerModelSettings, effort: selection.effort }
 }
 
-async function loadSourceContext(brief, workspace) {
+async function loadSourceContext(brief, { workspace, signal }) {
+  if (isStorySource(brief.source)) return { story: await loadStory(brief.source, { signal }) }
   if (!isPullRequestSource(brief.source)) return null
 
   const pullRequest = await loadPullRequest(brief.source)
@@ -206,19 +208,23 @@ async function runStoryboardAgent(video, { userId, signal, workspace, source }) 
 }
 
 function draftTitle(video, storyboard, source) {
-  if (source?.pullRequest) return briefTitle(video.brief, source.pullRequest.title)
-  if (isPullRequestSource(video.brief.source)) return video.title
+  const sourceTitle = source?.pullRequest?.title ?? source?.story?.title
+
+  if (sourceTitle) return briefTitle(video.brief, sourceTitle)
+  if (video.brief.source) return video.title
 
   return storyboard.title.trim() || video.title
 }
 
 async function draftWithWorkspace(video, { userId, signal, workspace }) {
-  const source = await loadSourceContext(video.brief, workspace)
+  const source = await loadSourceContext(video.brief, { workspace, signal })
+
+  signal.throwIfAborted()
+
   const output = await runStoryboardAgent(video, { userId, signal, workspace, source })
   const storyboard = await normalizeStoryboard(output.storyboard, video, workspace.workspaceFor)
-  const reply = [await draftReply(output, storyboard, video), describeUnreadBranch(video.brief, workspace)]
-    .filter(Boolean)
-    .join('\n\n')
+  const notes = [describeUnreadBranch(video.brief, workspace), describeUnreadStory(video.brief, source)]
+  const reply = [await draftReply(output, storyboard, video), ...notes].filter(Boolean).join('\n\n')
 
   return {
     title: draftTitle(video, storyboard, source),

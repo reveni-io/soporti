@@ -2,12 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../github/client.js', () => ({ listRepos: vi.fn(), getPullRequest: vi.fn() }))
 vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.fn(), getAttachmentImages: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn() }))
 
 const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
+const shortcut = await import('../shortcut/client.js')
 const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
-const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
+const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
+const STORY_ID = 1290
+const STORY_SOURCE = { kind: VIDEO_SOURCE_STORY, tool: 'shortcut', id: STORY_ID }
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 const REPO = 'acme/shop'
@@ -23,6 +27,10 @@ const MISSING_PULL_REQUEST_NUMBER = 999999
 const KEPT_REPO = 'acme/legacy'
 const KEPT_REPO_PULL_REQUEST_NUMBER = 7
 const NO_SIGNAL = { signal: undefined }
+const PULL_REQUEST_UNAVAILABLE =
+  'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
+const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
+const STORY_TITLE = 'Repeat an order'
 
 function validBrief(overrides = {}) {
   return {
@@ -43,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   listRepos.mockResolvedValue([{ fullName: 'acme/shop' }, { fullName: 'acme/api' }])
   findOwnedAttachmentImageIds.mockResolvedValue(new Set())
+  shortcut.isConfigured.mockResolvedValue(false)
 })
 
 describe('parseBrief', () => {
@@ -86,6 +95,37 @@ describe('parseBrief', () => {
     expect(result.sourceTitle).toBe(PULL_REQUEST_TITLE)
   })
 
+  describe('from a story link', () => {
+    beforeEach(() => {
+      shortcut.isConfigured.mockResolvedValue(true)
+      shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
+    })
+
+    it('keeps only the reference to the story and names the video after it', async () => {
+      const result = await parseBrief(validBrief({ idea: STORY_LINK }), 7)
+
+      expect(result.value.source).toEqual(STORY_SOURCE)
+      expect(result.value.repos).toEqual([REPO])
+      expect(result.sourceTitle).toBe(STORY_TITLE)
+      expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, NO_SIGNAL)
+    })
+
+    it('still asks for a repo, since a story names none', async () => {
+      const result = await parseBrief(validBrief({ idea: STORY_LINK, repos: [] }), 7)
+
+      expect(result).toEqual({ error: 'Pick at least one repo.' })
+    })
+
+    it('says it cannot open a story that does not exist', async () => {
+      shortcut.getStory.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+
+      const result = await parseBrief(validBrief({ idea: STORY_LINK }), 7)
+
+      expect(result).toEqual({ error: 'Soporti cannot open that story. Check the link.' })
+    })
+  })
+
   it('reads the repo of the pull request when no repo is picked', async () => {
     getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
@@ -110,8 +150,6 @@ describe('parseBrief', () => {
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
-    const message = 'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
-
     getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))
 
     const hidden = await parseBrief(validBrief({ idea: 'https://github.com/acme/secret/pull/1' }), 7)
@@ -120,8 +158,8 @@ describe('parseBrief', () => {
       7
     )
 
-    expect(hidden).toEqual({ error: message })
-    expect(missing).toEqual({ error: message })
+    expect(hidden).toEqual({ error: PULL_REQUEST_UNAVAILABLE })
+    expect(missing).toEqual({ error: PULL_REQUEST_UNAVAILABLE })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
@@ -163,6 +201,16 @@ describe('parseBrief', () => {
     const result = await parseBrief(validBrief({ repos: ['acme/shop', 'acme/secret'] }), 7)
 
     expect(result).toEqual({ error: 'The repo acme/secret is not available.' })
+  })
+
+  it('keeps the story of a saved video while its idea is unchanged, even once the task tool is disconnected', async () => {
+    const savedBrief = { ...validBrief({ idea: STORY_LINK }), source: STORY_SOURCE }
+
+    const result = await parseBrief(validBrief({ idea: STORY_LINK, durationSeconds: 60 }), 7, { savedBrief })
+
+    expect(result.value.source).toEqual(STORY_SOURCE)
+    expect(result.value.durationSeconds).toBe(60)
+    expect(shortcut.getStory).not.toHaveBeenCalled()
   })
 
   it('keeps the pull request of a saved video while its idea is unchanged, without opening it again', async () => {

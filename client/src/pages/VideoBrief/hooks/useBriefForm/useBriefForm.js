@@ -3,13 +3,13 @@ import { createVideo } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
-import { VIDEO_MAX_REPOS } from '../../../../constants.js'
+import { VIDEO_MAX_REPOS, VIDEO_START_KINDS } from '../../../../constants.js'
 
 const NO_ERRORS = {}
 const NO_CANDIDATES = []
 const NO_FIELDS = []
 const NO_REPO_MATCH = { candidates: NO_CANDIDATES, isNoRepoMatch: false }
-const NO_SOURCE = { pullRequest: null, error: null }
+const NO_SOURCE = { card: null, error: null }
 const NOTHING_DEDUCED = { fields: {}, candidates: NO_CANDIDATES }
 const FILLABLE_FIELDS = ['repos', 'path', 'audience', 'language', 'format', 'durationSeconds', 'pace']
 const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSeconds', 'pace'])
@@ -21,13 +21,17 @@ function hasNoRoomForSourceRepo(fields, card) {
   return Boolean(card?.repo) && !fields.repos.includes(card.repo) && fields.repos.length >= VIDEO_MAX_REPOS
 }
 
+function isPullRequest(card) {
+  return card?.kind === VIDEO_START_KINDS.PULL_REQUEST
+}
+
 function validateBrief(fields, source) {
   const errors = {}
 
   if (source.error) errors.idea = source.error
   if (!fields.idea.trim()) errors.idea = 'Say what you want to show.'
-  if (fields.repos.length === 0 && !source.pullRequest) errors.repos = 'Pick at least one repo.'
-  if (hasNoRoomForSourceRepo(fields, source.pullRequest)) errors.repos = TOO_MANY_REPOS_ERROR
+  if (fields.repos.length === 0 && !isPullRequest(source.card)) errors.repos = 'Pick at least one repo.'
+  if (hasNoRoomForSourceRepo(fields, source.card)) errors.repos = TOO_MANY_REPOS_ERROR
 
   return errors
 }
@@ -37,11 +41,11 @@ function linksOf(idea) {
 }
 
 function toSource(answer) {
-  return { pullRequest: answer.source, error: answer.sourceError }
+  return { card: answer.source, error: answer.sourceError }
 }
 
 function answerOfSource(source) {
-  return { suggestion: null, source: source.pullRequest, sourceError: source.error }
+  return { suggestion: null, source: source.card, sourceError: source.error }
 }
 
 function tickSourceRepo(fields, card) {
@@ -187,7 +191,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   }
 
   function toggleRepo(fullName) {
-    const card = sourceRef.current.pullRequest
+    const card = sourceRef.current.card
 
     touch('repos')
     setFields(previous => tickSourceRepo({ ...previous, repos: toggle(previous.repos, fullName) }, card))
@@ -232,6 +236,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isFilling: suggestion.isPending,
     isFilledIn: filledOptions.length > 0,
     source,
+    ideaError: errors.idea ?? source.error,
+    lockedRepo: source.card?.repo ?? null,
     setIdea,
     pasteIdea,
     setField,
