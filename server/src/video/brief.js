@@ -207,8 +207,12 @@ export async function parseBrief(
 
   const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
   const found = await findIdeaSource(idea)
+  const repoList = parseRepoList(brief.repos, { isRequired: found?.kind !== VIDEO_SOURCE_PULL_REQUEST })
+
+  if (repoList.error) return repoList
+
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = parseRepos(brief.repos, { availableRepos, isRequired: found?.kind !== VIDEO_SOURCE_PULL_REQUEST })
+  const repos = checkReposAvailable(repoList.value, availableRepos)
 
   if (repos.error) return repos
 
