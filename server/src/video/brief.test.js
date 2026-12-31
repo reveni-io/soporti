@@ -8,6 +8,7 @@ const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db
 const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 
 function validBrief(overrides = {}) {
   return {
@@ -71,6 +72,16 @@ describe('parseBrief', () => {
     const result = await parseBrief(validBrief({ repos: ['acme/shop', 'acme/secret'] }), 7)
 
     expect(result).toEqual({ error: 'The repo acme/secret is not available.' })
+  })
+
+  it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {
+    const keptRepos = new Set(['acme/legacy'])
+
+    const kept = await parseBrief(validBrief({ repos: ['acme/shop', 'acme/legacy'] }), 7, { keptRepos })
+    const added = await parseBrief(validBrief({ repos: ['acme/legacy', 'acme/secret'] }), 7, { keptRepos })
+
+    expect(kept.value.repos).toEqual(['acme/shop', 'acme/legacy'])
+    expect(added).toEqual({ error: 'The repo acme/secret is not available.' })
   })
 
   it('rejects a repo entry that is not a string', async () => {
@@ -145,6 +156,20 @@ describe('parseBrief', () => {
     const result = await parseBrief(validBrief({ attachments: [{ name: 'screen.png', imageId: IMAGE_ID }] }), 7)
 
     expect(result).toEqual({ error: 'The image "screen.png" is no longer available. Attach it again.' })
+  })
+
+  it('keeps an image the brief already had without checking it again, and checks the new ones', async () => {
+    const attachments = [
+      { name: 'logo.png', imageId: IMAGE_ID },
+      { name: 'screen.png', imageId: NEW_IMAGE_ID },
+    ]
+    findOwnedAttachmentImageIds.mockResolvedValue(new Set([NEW_IMAGE_ID]))
+
+    const result = await parseBrief(validBrief({ attachments }), 7, { keptImageIds: new Set([IMAGE_ID]) })
+
+    expect(result.value.attachments).toEqual(attachments)
+    expect(findOwnedAttachmentImageIds).toHaveBeenCalledTimes(1)
+    expect(findOwnedAttachmentImageIds).toHaveBeenCalledWith([NEW_IMAGE_ID], 7)
   })
 
   it('rejects malformed attachments', async () => {

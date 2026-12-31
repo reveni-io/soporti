@@ -1,6 +1,6 @@
 {
-  "id": "7b63f601-0934-49cf-8344-80b9f25ec21f",
-  "prevId": "a96f39ab-f1fb-40a6-abc3-0be7aa59f0ab",
+  "id": "a96f39ab-f1fb-40a6-abc3-0be7aa59f0ab",
+  "prevId": "c153ec7f-b094-4798-b2be-f7e8d1c40df7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1532,12 +1532,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "notified_at": {
-          "name": "notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1760,12 +1754,6 @@
         },
         "finished_at": {
           "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "continued_at": {
-          "name": "continued_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -4981,6 +4969,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "brief": {
+          "name": "brief",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "duration_ms": {
           "name": "duration_ms",
           "type": "integer",
@@ -5308,6 +5302,12 @@
         },
         "storyboard_notices": {
           "name": "storyboard_notices",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "storyboard_brief": {
+          "name": "storyboard_brief",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

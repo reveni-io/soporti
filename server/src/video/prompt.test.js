@@ -72,6 +72,7 @@ function prompt({
   brief = {},
   storyboard = STORYBOARD,
   previousSummary = null,
+  baseBrief = null,
   hasFiles = false,
   sources = NO_SOURCES,
   uiPieces = [],
@@ -80,6 +81,7 @@ function prompt({
     video: { brief: { ...BRIEF, ...brief }, storyboard },
     version: { basedOn: null, request: null, resume: false, ...version },
     previousSummary,
+    baseBrief,
     availableImageIds: new Set(['img-1']),
     hasFiles,
     sources,
@@ -333,6 +335,26 @@ describe('buildCompositionPrompt', () => {
     )
     expect(text).toContain('## Change request\n\nMake it orange.')
     expect(text).toContain('Edit the project to answer the change request.')
+  })
+
+  it('lists what changed in the brief since the version the project starts from', () => {
+    const text = prompt({
+      version: { basedOn: 2, request: 'Make it orange.' },
+      brief: { voiceover: true },
+      baseBrief: { ...BRIEF, pace: 'fast' },
+      hasFiles: true,
+    })
+
+    expect(text).toContain(
+      '## Changes to the brief since version 2\n\nThe user changed the brief after version 2 was made. The brief above is the new one; this is what changed:\n\n- Pace: fast → relaxed\n- Voiceover: off → on\n\nAdapt the project to these changes and keep everything they do not touch exactly as it is.'
+    )
+  })
+
+  it('lists no changes to the brief when it is the same or the version did not keep it', () => {
+    const edit = { basedOn: 2, request: 'Make it orange.' }
+
+    expect(prompt({ version: edit, baseBrief: BRIEF, hasFiles: true })).not.toContain('## Changes to the brief')
+    expect(prompt({ version: edit, hasFiles: true })).not.toContain('## Changes to the brief')
   })
 
   it('composes from scratch with the request when there is nothing to edit', () => {

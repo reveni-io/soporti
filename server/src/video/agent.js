@@ -5,7 +5,7 @@ import { buildAgentInput } from '../agent/agent-input.js'
 import { traceAgentRun, trackAgentRun } from '../agent/run-tracking.js'
 import { runStreamed } from '../agent/run-streamed.js'
 import { listProjectFiles } from '../db/video-files.js'
-import { getVersionSummary, listReadSources } from '../db/video-versions.js'
+import { getBaseVersion, listReadSources } from '../db/video-versions.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
 import { buildCompositionPrompt, buildCompositionTurnLimitMessage, VIDEO_INSTRUCTIONS } from './prompt.js'
@@ -52,21 +52,22 @@ async function seedUiPiecesQuietly(job) {
 async function loadPromptContext(job) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
-  const [images, files, previousSummary, sources] = await Promise.all([
+  const [images, files, base, sources] = await Promise.all([
     loadBriefImages(video.brief, video.userId),
     listProjectFiles(job.id),
-    job.basedOn === null ? null : getVersionSummary(job.videoId, job.basedOn),
+    job.basedOn === null ? null : getBaseVersion(job.videoId, job.basedOn),
     loadSources(job),
   ])
 
-  return { images, hasFiles: !isSeeded && files.length > 0, previousSummary, sources, uiPieces }
+  return { images, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, previousSummary, sources, uiPieces }) {
+function buildInput(job, { images, hasFiles, base, sources, uiPieces }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
-    previousSummary,
+    previousSummary: base?.summary ?? null,
+    baseBrief: base?.brief ?? null,
     availableImageIds: new Set(images.map(image => image.id)),
     hasFiles,
     sources,

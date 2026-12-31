@@ -1,6 +1,6 @@
 {
-  "id": "a96f39ab-f1fb-40a6-abc3-0be7aa59f0ab",
-  "prevId": "c153ec7f-b094-4798-b2be-f7e8d1c40df7",
+  "id": "c153ec7f-b094-4798-b2be-f7e8d1c40df7",
+  "prevId": "37646992-aaec-4ff0-ac1b-21fb2fcb61c5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1719,12 +1719,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "graph": {
-          "name": "graph",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "is_test": {
           "name": "is_test",
@@ -4969,6 +4963,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "brief": {
+          "name": "brief",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "duration_ms": {
           "name": "duration_ms",
           "type": "integer",
@@ -5296,6 +5296,12 @@
         },
         "storyboard_notices": {
           "name": "storyboard_notices",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "storyboard_brief": {
+          "name": "storyboard_brief",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

@@ -10,6 +10,7 @@ vi.mock('../db/videos.js', () => {
     createVideo: vi.fn(),
     getVideo: vi.fn(),
     claimStoryboardDraft: vi.fn(),
+    editBrief: vi.fn(),
     editStoryboard: vi.fn(),
     deleteVideo: vi.fn(),
   }
@@ -36,7 +37,11 @@ vi.mock('../db/video-files.js', () => {
   return { getFrameImage: vi.fn(), loadVideoAssets: vi.fn(), readProjectFiles: vi.fn() }
 })
 vi.mock('../db/video-shares.js', () => ({ createOrRefreshVideoShare: vi.fn() }))
-vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn() }))
+vi.mock('../video/brief.js', async importOriginal => {
+  const { briefImageIds } = await importOriginal()
+
+  return { parseBrief: vi.fn(), briefTitle: vi.fn(), briefImageIds }
+})
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
@@ -53,7 +58,7 @@ vi.mock('../video/voiceover.js', async () => {
 })
 vi.mock('../video/version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn() }))
 
-const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
+const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editBrief, editStoryboard, deleteVideo } =
   await import('../db/videos.js')
 const versions = await import('../db/video-versions.js')
 const videoExports = await import('../db/video-exports.js')
@@ -73,6 +78,21 @@ const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const RECORDED = { voice: { provider: 'cartesia', id: 'voice-clara' }, stored: new Map() }
 const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
+const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
+const SAVED_BRIEF = {
+  idea: 'Share a report in one click',
+  repos: ['acme/shop'],
+  path: null,
+  audience: 'customers',
+  language: 'en',
+  format: '16:9',
+  durationSeconds: 30,
+  pace: 'relaxed',
+  attachments: [{ name: 'logo.png', imageId: IMAGE_ID }],
+  voiceover: false,
+}
+const SCENES = [{ id: 'hook', start: 0, end: 30, title: 'Hook', sources: [] }]
+const VOICE_REQUIRED_RE = /needs a voice to read it/
 
 function videoRow(overrides = {}) {
   return {
@@ -544,6 +564,213 @@ describe('videos routes', () => {
     })
   })
 
+  describe('PUT /:id/brief', () => {
+    function savedVideo(overrides = {}) {
+      return videoRow({ brief: SAVED_BRIEF, storyboard: { durationSeconds: 30, scenes: SCENES }, ...overrides })
+    }
+
+    function editTo(brief, video = savedVideo()) {
+      getVideo.mockResolvedValue(video)
+      parseBrief.mockResolvedValue({ value: brief })
+      editBrief.mockImplementation(async (_id, _userId, planEdit) => {
+        const plan = planEdit(video)
+
+        return plan ? { status: 'ok', redraft: plan.redraft } : { status: 'idle' }
+      })
+    }
+
+    it('saves a new pace for the next version and keeps the storyboard', async () => {
+      const brief = { ...SAVED_BRIEF, pace: 'fast' }
+      editTo(brief)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief })
+
+      expect(res.status).toBe(200)
+      expect(res.body.video.id).toBe(VIDEO_ID)
+      expect(parseBrief).toHaveBeenCalledTimes(1)
+      expect(parseBrief).toHaveBeenCalledWith(brief, 7, {
+        keptImageIds: new Set([IMAGE_ID]),
+        keptRepos: new Set(['acme/shop']),
+      })
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief.mock.calls[0][0]).toBe(VIDEO_ID)
+      expect(editBrief.mock.calls[0][1]).toBe(7)
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['the audience', { audience: 'sales' }],
+      ['the language', { language: 'es' }],
+      ['the length', { durationSeconds: 60 }],
+      ['the repos', { repos: ['acme/shop', 'acme/ui'] }],
+    ])('drafts the storyboard again after a change to %s and returns 202', async (_name, change) => {
+      editTo({ ...SAVED_BRIEF, ...change })
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { ...SAVED_BRIEF, ...change } })
+
+      expect(res.status).toBe(202)
+      expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
+      expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
+    })
+
+    it('drafts the storyboard again when the voiceover is turned on and no scene has a script', async () => {
+      isSpeechReady.mockResolvedValue(true)
+      editTo({ ...SAVED_BRIEF, voiceover: true })
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { ...SAVED_BRIEF, voiceover: true } })
+
+      expect(res.status).toBe(202)
+      expect(startStoryboardDraft).toHaveBeenCalledTimes(1)
+      expect(startStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7)
+    })
+
+    it('keeps the storyboard when the voiceover is turned on and the script is written', async () => {
+      const scripted = savedVideo({ storyboard: { scenes: [{ ...SCENES[0], narration: 'Share it.' }] } })
+      isSpeechReady.mockResolvedValue(true)
+      editTo({ ...SAVED_BRIEF, voiceover: true }, scripted)
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { ...SAVED_BRIEF, voiceover: true } })
+
+      expect(res.status).toBe(200)
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing and returns the video when nothing changed', async () => {
+      editTo(SAVED_BRIEF)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(res.status).toBe(200)
+      expect(res.body.video.id).toBe(VIDEO_ID)
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief).toHaveBeenCalledWith(VIDEO_ID, 7, expect.any(Function))
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 with the brief error, saving nothing', async () => {
+      getVideo.mockResolvedValue(savedVideo())
+      parseBrief.mockResolvedValue({ error: 'The repo acme/secret is not available.' })
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { repos: ['acme/secret'] } })
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'The repo acme/secret is not available.' })
+      expect(editBrief).not.toHaveBeenCalled()
+    })
+
+    it('returns 422 for a voiceover without a voice to read it, saving nothing', async () => {
+      isSpeechReady.mockResolvedValue(false)
+      editTo({ ...SAVED_BRIEF, voiceover: true })
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { ...SAVED_BRIEF, voiceover: true } })
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toMatch(VOICE_REQUIRED_RE)
+      expect(editBrief).not.toHaveBeenCalled()
+    })
+
+    it('returns 422 for a change to a narrated brief while no voice can read it', async () => {
+      const narrated = { ...SAVED_BRIEF, voiceover: true }
+      isSpeechReady.mockResolvedValue(false)
+      editTo({ ...narrated, audience: 'sales' }, savedVideo({ brief: narrated }))
+
+      const res = await request(app)
+        .put(`/${VIDEO_ID}/brief`)
+        .send({ brief: { ...narrated, audience: 'sales' } })
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toMatch(VOICE_REQUIRED_RE)
+      expect(editBrief).not.toHaveBeenCalled()
+    })
+
+    it('saves an untouched narrated brief without asking for a voice', async () => {
+      const narrated = { ...SAVED_BRIEF, voiceover: true }
+      const scripted = savedVideo({
+        brief: narrated,
+        storyboard: { scenes: [{ ...SCENES[0], narration: 'Share it.' }] },
+      })
+      isSpeechReady.mockResolvedValue(false)
+      editTo(narrated, scripted)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: narrated })
+
+      expect(res.status).toBe(200)
+      expect(isSpeechReady).not.toHaveBeenCalled()
+      expect(editBrief).toHaveBeenCalledTimes(1)
+      expect(editBrief).toHaveBeenCalledWith(VIDEO_ID, 7, expect.any(Function))
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 for a video that is missing or owned by someone else', async () => {
+      getVideo.mockResolvedValueOnce(null)
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(res.status).toBe(404)
+      expect(getVideo).toHaveBeenCalledTimes(1)
+      expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
+      expect(parseBrief).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the video is deleted before the brief is saved', async () => {
+      getVideo.mockResolvedValue(savedVideo())
+      parseBrief.mockResolvedValue({ value: SAVED_BRIEF })
+      editBrief.mockResolvedValue({ status: 'not_found' })
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 409 while the storyboard is drafted', async () => {
+      getVideo.mockResolvedValue(savedVideo({ stage: 'drafting' }))
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ error: 'The storyboard is still being drafted. Wait for it to finish.' })
+      expect(parseBrief).not.toHaveBeenCalled()
+    })
+
+    it('returns 409 when a draft or a version started before the brief was saved', async () => {
+      getVideo.mockResolvedValue(savedVideo({ stage: 'production' }))
+      parseBrief.mockResolvedValue({ value: SAVED_BRIEF })
+      editBrief.mockResolvedValueOnce({ status: 'conflict' }).mockResolvedValueOnce({ status: 'composing' })
+
+      const drafting = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+      const busy = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(drafting.status).toBe(409)
+      expect(drafting.body).toEqual({ error: 'The storyboard is still being drafted. Wait for it to finish.' })
+      expect(busy.status).toBe(409)
+      expect(busy.body).toEqual({
+        error: 'A version of the video is being made. Wait for it to finish or cancel it, then change the brief.',
+      })
+      expect(startStoryboardDraft).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 when the DB fails', async () => {
+      getVideo.mockRejectedValue(new Error('boom'))
+
+      const res = await request(app).put(`/${VIDEO_ID}/brief`).send({ brief: SAVED_BRIEF })
+
+      expect(res.status).toBe(500)
+      expect(res.body).toEqual({ error: 'Failed to save the brief.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to save an edited video brief:', expect.any(Error))
+    })
+  })
+
   describe('DELETE /:id', () => {
     it('deletes the video, cancels its draft and returns 204', async () => {
       deleteVideo.mockResolvedValue(true)
@@ -784,6 +1011,35 @@ describe('videos routes', () => {
       expect(order).toEqual(['read', 'lock'])
     })
 
+    it('returns 422 when the brief changed after the storyboard was drafted, starting nothing', async () => {
+      const storyboard = { durationSeconds: 30, scenes: SCENES }
+      startAgainst(
+        videoRow({ brief: { ...SAVED_BRIEF, durationSeconds: 60 }, storyboardBrief: SAVED_BRIEF, storyboard })
+      )
+
+      const res = await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({
+        error:
+          'The brief changed after this storyboard was drafted. Retry the storyboard so it follows the brief, then generate the video.',
+      })
+      expect(wakeVideoRunner).not.toHaveBeenCalled()
+    })
+
+    it('starts a video whose brief only changed its pace since the storyboard', async () => {
+      const storyboard = { durationSeconds: 30, scenes: SCENES }
+      startAgainst(videoRow({ brief: { ...SAVED_BRIEF, pace: 'fast' }, storyboardBrief: SAVED_BRIEF, storyboard }))
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+      versions.listVersions.mockResolvedValue([])
+
+      const res = await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(res.status).toBe(202)
+      expect(wakeVideoRunner).toHaveBeenCalledTimes(1)
+      expect(wakeVideoRunner).toHaveBeenCalledWith()
+    })
+
     it('starts a video whose voiceover fits every scene', async () => {
       const storyboard = {
         durationSeconds: 10,
@@ -976,7 +1232,9 @@ describe('videos routes', () => {
       const missing = await request(app).post(`/${VIDEO_ID}/versions/9/retry`)
 
       expect(conflict.status).toBe(409)
-      expect(conflict.body).toEqual({ error: 'Only a failed or cancelled version can be retried.' })
+      expect(conflict.body).toEqual({
+        error: 'Only a failed or cancelled version of a video in production can be retried.',
+      })
       expect(missing.status).toBe(404)
       expect(missing.body).toEqual({ error: 'Version not found.' })
     })
@@ -1385,6 +1643,19 @@ describe('videos routes', () => {
       expect(res.status).toBe(400)
       expect(res.body).toEqual({ error: 'Write a request.' })
       expect(versions.createVariant).not.toHaveBeenCalled()
+    })
+
+    it('returns 409 for a source back at its storyboard after a change to the brief', async () => {
+      versions.createVariant.mockResolvedValue({ status: 'invalid' })
+
+      const res = await request(app).post(`/${VIDEO_ID}/variants`).send({ request: 'For Lounge.' })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({
+        error:
+          'The video is back at its storyboard after a change to the brief. Generate it again, then start a variant from it.',
+      })
+      expect(wakeVideoRunner).not.toHaveBeenCalled()
     })
 
     it('returns 409 without a previewed version, 404 for a missing video and 500 when the DB fails', async () => {

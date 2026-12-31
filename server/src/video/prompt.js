@@ -1,6 +1,13 @@
 import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
-import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
+import {
+  FORMAT_DESCRIPTIONS,
+  LANGUAGE_NAMES,
+  renderBriefChangeLines,
+  renderDocuments,
+  renderImages,
+} from './storyboard-prompt.js'
+import { listBriefChanges } from './brief-changes.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { toOneLine } from './ui-pieces.js'
@@ -270,6 +277,22 @@ ${script.map(describeVoiceLine).join('\n')}
 - Only when the change request asks to change what the voice says, call \`set_voiceover_line\` for each scene it names and place the new line with the length it returns. Never change a line the request does not ask about.`
 }
 
+function renderBriefChangesSince({ basedOn, baseBrief, brief }) {
+  if (basedOn === null || !baseBrief) return null
+
+  const changes = listBriefChanges(baseBrief, brief)
+
+  if (changes.length === 0) return null
+
+  return `## Changes to the brief since version ${basedOn}
+
+The user changed the brief after version ${basedOn} was made. The brief above is the new one; this is what changed:
+
+${renderBriefChangeLines(baseBrief, brief, changes)}
+
+Adapt the project to these changes and keep everything they do not touch exactly as it is.`
+}
+
 function renderRequest(request) {
   if (!request) return null
 
@@ -298,6 +321,7 @@ export function buildCompositionPrompt({
   video,
   version,
   previousSummary,
+  baseBrief = null,
   availableImageIds,
   hasFiles,
   sources,
@@ -313,6 +337,7 @@ export function buildCompositionPrompt({
     renderVoiceover(version.voiceover, video.brief),
     renderUiPieces(uiPieces),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
+    renderBriefChangesSince({ basedOn: version.basedOn, baseBrief, brief: video.brief }),
     renderRequest(version.request),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles, uiPieces })}`,
   ]
