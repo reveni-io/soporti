@@ -1,6 +1,6 @@
 .run-diagram {
   flex: none;
-  height: 20rem;
+  height: var(--run-diagram-height);
   overflow: hidden;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);

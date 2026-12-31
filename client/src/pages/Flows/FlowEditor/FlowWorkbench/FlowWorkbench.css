@@ -6,7 +6,7 @@
 }
 
 .input.flow-workbench__name {
-  flex: 0 1 24rem;
+  flex: 0 1 var(--flow-name-input-width);
   font-family: var(--font-heading);
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -46,6 +46,6 @@
 
   .flow-workbench__body .flow-canvas {
     flex: none;
-    height: 35rem;
+    height: var(--flow-canvas-stacked-height);
   }
 }

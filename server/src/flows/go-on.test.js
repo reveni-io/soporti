@@ -66,6 +66,36 @@ describe('findGoOnStart', () => {
     expect(findGoOnStart(replaced, { status: 'failed', steps: STEPS, graph: GRAPH }).outputs).toEqual(given)
   })
 
+  it('applies an edit only where the approval of the run showed an agent field, under the name that agent has now', () => {
+    const fixedText = {
+      ...GRAPH,
+      blocks: GRAPH.blocks.map(block => (block.id === 'q' ? { ...block, values: { text: 'Please confirm' } } : block)),
+    }
+    const shownFixed = [STEPS[0], STEPS[1], { blockId: 'q', port: 'yes', values: { text: 'Please confirm' } }, STEPS[3]]
+    const renamed = {
+      ...GRAPH,
+      blocks: GRAPH.blocks.map(block => {
+        if (block.id === 'b') return { ...block, ref: 'answer' }
+        if (block.id === 'q') return { ...block, values: { text: '@answer.reply' } }
+
+        return block
+      }),
+    }
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps: shownFixed, graph: fixedText }).outputs).toMatchObject({
+      draft: { reply: 'Hi', tone: 'warm' },
+    })
+    expect(findGoOnStart(renamed, { status: 'failed', steps: STEPS, graph: GRAPH }).outputs).toMatchObject({
+      answer: { reply: 'Hello there', tone: 'warm' },
+    })
+    expect(
+      findGoOnStart(
+        { ...renamed, blocks: renamed.blocks.filter(block => block.id !== 'q') },
+        { status: 'failed', steps: STEPS, graph: GRAPH }
+      ).outputs
+    ).toMatchObject({ answer: { reply: 'Hello there', tone: 'warm' }, yes: { text: 'Hello there' } })
+  })
+
   it('also starts the blocks the failure left to run that are still in the flow, wherever its step was saved', () => {
     const steps = [STEPS[0], { blockId: 's', error: 'not_in_channel', pending: ['q', 'gone'] }, STEPS[1]]
 

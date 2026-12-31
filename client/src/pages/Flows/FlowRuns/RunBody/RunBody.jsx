@@ -99,6 +99,8 @@ function StepDetail({ step, blocks, describeSources }) {
   if (!step) return <aside className="run-body__values run-body__values--empty" aria-label={STEP_DETAIL_LABEL} />
 
   const agent = findAgentOfStep(step, blocks)
+  const outcomeLabel = step.error ? 'Error' : 'Gave'
+  const outcome = step.error ?? formatValues(step.values)
 
   return (
     <aside className="run-body__values" aria-label={STEP_DETAIL_LABEL}>
@@ -107,8 +109,8 @@ function StepDetail({ step, blocks, describeSources }) {
       {step.got && <pre className="flow-values">{step.got}</pre>}
       {agent && <p className="run-body__label">Looked at</p>}
       {agent && <p>{describeSources(agent.values?.sources ?? [])}</p>}
-      <p className="run-body__label">{step.error ? 'Error' : 'Gave'}</p>
-      <pre className="flow-values">{step.error ?? formatValues(step.values)}</pre>
+      <p className="run-body__label">{outcomeLabel}</p>
+      <pre className="flow-values">{outcome}</pre>
     </aside>
   )
 }

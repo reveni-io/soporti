@@ -694,13 +694,18 @@ describe('startFlowPoller', () => {
 
   it('lists the interrupted runs again at the next check when listing them failed at start, and only until it works', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const interrupted = { id: 11, flowId: 3, graph: FLOW.graph }
+    const interrupted = [{ id: 11, flowId: 3, graph: FLOW.graph }]
+    const resumedIds = []
 
     resumeInterruptedFlowRuns
       .mockRejectedValueOnce(new Error('Connection lost'))
-      .mockImplementation(async canResume =>
-        [interrupted].filter(canResume).map(run => ({ run, finished: Promise.resolve() }))
-      )
+      .mockImplementation(async canResume => {
+        const runs = interrupted.filter(run => canResume(run))
+
+        resumedIds.push(runs.map(run => run.id))
+
+        return runs.map(run => ({ run, finished: Promise.resolve() }))
+      })
 
     await startFlowPoller()
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
@@ -708,6 +713,7 @@ describe('startFlowPoller', () => {
     await runFlowPollOnce()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(resumedIds).toEqual([[11]])
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'Connection lost')
     consoleError.mockRestore()

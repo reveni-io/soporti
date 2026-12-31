@@ -142,7 +142,7 @@ describe('SidebarNav', () => {
     expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull()
   })
 
-  it('counts what the flows are waiting for next to Flows', () => {
+  it('counts what the flows are waiting for next to the flows link', () => {
     const { rerender } = render(
       <MemoryRouter>
         <SidebarNav isVideoGenerating={false} flowAsksWaiting={2} onOpenArtifacts={vi.fn()} />

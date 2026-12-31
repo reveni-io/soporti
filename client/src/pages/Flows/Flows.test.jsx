@@ -6,7 +6,8 @@ import Flows from './Flows.jsx'
 
 vi.mock('../../hooks/useAuth/useAuth.js', () => ({ useAuth: () => ({ token: 'tok', logout: vi.fn() }) }))
 
-const RUNS_PATH = '/api/flows/3/runs'
+const FLOW_PATH = '/api/flows/3'
+const RUNS_PATH = `${FLOW_PATH}/runs`
 
 function respond(body) {
   return { ok: true, status: 200, json: async () => body }
@@ -16,7 +17,7 @@ describe('Flows', () => {
   it('shows the list without a flow, and the editor of the flow it is given', async () => {
     global.fetch = vi.fn().mockImplementation(url => {
       if (url.endsWith(RUNS_PATH)) return Promise.resolve(respond({ runs: [] }))
-      if (url.endsWith('/api/flows/3'))
+      if (url.endsWith(FLOW_PATH))
         return Promise.resolve(respond({ flow: { id: 3, name: 'Triage', graph: { blocks: [], lines: [] } } }))
       return Promise.resolve(respond({ flows: [] }))
     })

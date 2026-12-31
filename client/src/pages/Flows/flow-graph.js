@@ -31,6 +31,7 @@ const PORT_LABELS = {
   [FLOW_PASS_PORT]: 'Passes',
   [FLOW_WARN_PORT]: 'Warns',
 }
+
 const ONE_TIME = '1 time'
 
 const LINE_CLASS = 'flow-line'

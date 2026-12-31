@@ -36,6 +36,7 @@ export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStal
         onLogout?.()
         return
       }
+
       setError(err.message)
 
       if (isConflict(err)) onStale()

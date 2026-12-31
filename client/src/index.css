@@ -126,6 +126,11 @@
   --flow-ask-panel-min-width: 15rem;
   --flow-ask-quote-max-height: 12rem;
   --send-back-input-width: 16rem;
+  --flow-name-input-width: 24rem;
+  --flow-canvas-stacked-height: 35rem;
+  --waiting-ask-text-width: 24rem;
+  --run-diagram-height: 20rem;
+  --run-now-ticket-width: 14rem;
   --export-progress-width: 14.5rem;
   --video-chat-min-width: 21rem;
   --sidebar-drawer-width: min(22rem, 88vw);

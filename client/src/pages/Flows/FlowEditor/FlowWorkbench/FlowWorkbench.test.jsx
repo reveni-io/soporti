@@ -56,6 +56,12 @@ vi.mock('@xyflow/react', async importOriginal => {
   }
 })
 
+const FLOW_PATH = '/api/flows/3'
+const FLOW_TESTS_PATH = `${FLOW_PATH}/tests`
+const FLOW_TEST_PATH = `${FLOW_TESTS_PATH}/11`
+const INTEGRATIONS_PATH = '/api/integrations'
+const BOTS_PATH = '/api/bots'
+const FLOW_ID_PARAM = ':flowId'
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const BOTS_URL_RE = /\/api\/bots$/
@@ -94,7 +100,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -138,7 +144,7 @@ describe('FlowWorkbench', () => {
 
     keepUnsavedDraft(3, unsaved)
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -158,7 +164,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
+      [`PATCH ${FLOW_PATH}`]: respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
@@ -173,7 +179,7 @@ describe('FlowWorkbench', () => {
     expect(callsTo('PATCH')).toHaveLength(1)
     expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
 
-    mockApi({ 'PATCH /api/flows/3': respond({ error: 'Add a block that starts the flow.' }, 422) })
+    mockApi({ [`PATCH ${FLOW_PATH}`]: respond({ error: 'Add a block that starts the flow.' }, 422) })
 
     await userEvent.click(screen.getByRole('switch', { name: 'On' }))
 
@@ -187,7 +193,7 @@ describe('FlowWorkbench', () => {
       { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
     ]
 
-    mockApi({ 'GET /api/integrations': respond({ integrations: [] }) })
+    mockApi({ [`GET ${INTEGRATIONS_PATH}`]: respond({ integrations: [] }) })
 
     render(
       <MemoryRouter>
@@ -215,7 +221,7 @@ describe('FlowWorkbench', () => {
     ]
 
     mockApi({
-      'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
+      [`GET ${INTEGRATIONS_PATH}`]: respond({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
     })
 
     render(
@@ -249,7 +255,7 @@ describe('FlowWorkbench', () => {
 
     const botAnswers = [respond({ bots: [{ id: 4, name: 'Ops' }] })]
 
-    mockApi({ 'GET /api/bots': () => botAnswers.shift() ?? new Promise(() => {}) })
+    mockApi({ [`GET ${BOTS_PATH}`]: () => botAnswers.shift() ?? new Promise(() => {}) })
 
     const { unmount } = render(
       <MemoryRouter>
@@ -292,7 +298,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => {
+      [`PUT ${FLOW_PATH}`]: options => {
         return respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false }, turnedOff: true })
       },
     })
@@ -316,7 +322,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => {
+      [`PUT ${FLOW_PATH}`]: options => {
         return respond({ flow: { ...flow, ...JSON.parse(options.body), enabled: false }, turnedOff: false })
       },
     })
@@ -339,8 +345,8 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
-      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PATCH ${FLOW_PATH}`]: respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
@@ -368,8 +374,8 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
-      'PATCH /api/flows/3': respond({ flow: { ...flow, enabled: true } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PATCH ${FLOW_PATH}`]: respond({ flow: { ...flow, enabled: true } }),
     })
 
     render(
@@ -396,7 +402,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const onLogout = vi.fn()
 
-    mockApi({ 'PATCH /api/flows/3': respond({}, 401) })
+    mockApi({ [`PATCH ${FLOW_PATH}`]: respond({}, 401) })
 
     render(
       <MemoryRouter>
@@ -418,7 +424,7 @@ describe('FlowWorkbench', () => {
     ]
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -456,7 +462,7 @@ describe('FlowWorkbench', () => {
     ]
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -484,10 +490,10 @@ describe('FlowWorkbench', () => {
   it('deletes the flow once confirmed and goes back to the list', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
-    mockApi({ 'DELETE /api/flows/3': respond({ ok: true }) })
+    mockApi({ [`DELETE ${FLOW_PATH}`]: respond({ ok: true }) })
 
     render(
-      <MemoryRouter initialEntries={['/flows/3']}>
+      <MemoryRouter initialEntries={[ROUTES.FLOW.replace(FLOW_ID_PARAM, flow.id)]}>
         <Routes>
           <Route path={ROUTES.FLOW} element={<FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />} />
           <Route path={ROUTES.FLOWS} element={<p>The list</p>} />
@@ -507,7 +513,7 @@ describe('FlowWorkbench', () => {
   it('says why the flow could not be deleted', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
-    mockApi({ 'DELETE /api/flows/3': respond({ error: 'Failed.' }, 500) })
+    mockApi({ [`DELETE ${FLOW_PATH}`]: respond({ error: 'Failed.' }, 500) })
 
     render(
       <MemoryRouter>
@@ -533,8 +539,8 @@ describe('FlowWorkbench', () => {
     ]
 
     mockApi({
-      'POST /api/flows/3/tests': respond({ run: { id: 11, status: 'running', steps: null } }),
-      'GET /api/flows/3/tests/11': respond({ run: { id: 11, status: 'done', steps }, ask: null }),
+      [`POST ${FLOW_TESTS_PATH}`]: respond({ run: { id: 11, status: 'running', steps: null } }),
+      [`GET ${FLOW_TEST_PATH}`]: respond({ run: { id: 11, status: 'done', steps }, ask: null }),
     })
 
     render(
@@ -562,7 +568,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -593,7 +599,7 @@ describe('FlowWorkbench', () => {
     const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
@@ -622,7 +628,7 @@ describe('FlowWorkbench', () => {
     const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
 
     mockApi({
-      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+      [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
 
     render(
