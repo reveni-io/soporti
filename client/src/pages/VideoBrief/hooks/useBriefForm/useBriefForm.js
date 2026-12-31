@@ -236,6 +236,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isFilling: suggestion.isPending,
     isFilledIn: filledOptions.length > 0,
     source,
+    ideaError: errors.idea ?? source.error,
+    lockedRepo: source.card?.repo ?? null,
     setIdea,
     pasteIdea,
     setField,

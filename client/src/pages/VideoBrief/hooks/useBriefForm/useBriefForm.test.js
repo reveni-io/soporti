@@ -8,6 +8,10 @@ const TYPING_PAUSE_MS = 800
 const UNAVAILABLE = 'Soporti cannot open that pull request.'
 const HAND_PICKED_REPOS = ['acme/api', 'acme/ui', 'acme/docs', 'acme/admin', 'acme/mobile']
 const LINK = 'https://example.com/acme/shop/pull/482'
+const LINK_AS_CLIP = `${LINK} as a clip`
+const LINK_ON_ACCOUNT_PAGE = `${LINK} on the account page`
+const OTHER_LINK = 'https://example.com/acme/shop/pull/9'
+const TOUR_IDEA = 'A quick tour of the shop'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -59,6 +63,8 @@ describe('useBriefForm', () => {
       voiceover: false,
     })
     expect(result.current.errors).toEqual({})
+    expect(result.current.ideaError).toBeNull()
+    expect(result.current.lockedRepo).toBeNull()
   })
 
   it('validates only after the first submit', async () => {
@@ -227,11 +233,11 @@ describe('useBriefForm', () => {
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setIdea('A quick tour of the shop'))
+    act(() => result.current.setIdea(TOUR_IDEA))
     await act(() => result.current.submit([]))
 
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/videos/brief-suggestion', '/api/videos'])
-    expect(createdBrief()).toMatchObject({ idea: 'A quick tour of the shop', repos: ['acme/shop'], pace: 'fast' })
+    expect(createdBrief()).toMatchObject({ idea: TOUR_IDEA, repos: ['acme/shop'], pace: 'fast' })
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
   })
@@ -294,6 +300,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
 
     expect(result.current.source).toEqual({ card: pullRequestSourceFixture, error: null })
+    expect(result.current.lockedRepo).toBe(pullRequestSourceFixture.repo)
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))
@@ -319,8 +326,8 @@ describe('useBriefForm', () => {
 
     global.fetch = serve({ source: pullRequestSourceFixture })
 
-    act(() => result.current.pasteIdea(`${LINK} as a clip`))
-    await act(async () => result.current.setIdea(`${LINK} as a clip`))
+    act(() => result.current.pasteIdea(LINK_AS_CLIP))
+    await act(async () => result.current.setIdea(LINK_AS_CLIP))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
@@ -338,13 +345,13 @@ describe('useBriefForm', () => {
 
     expect(result.current.fields.repos).toEqual(['acme/shop'])
 
-    act(() => result.current.pasteIdea(`${LINK} on the account page`))
-    await act(async () => result.current.setIdea(`${LINK} on the account page`))
+    act(() => result.current.pasteIdea(LINK_ON_ACCOUNT_PAGE))
+    await act(async () => result.current.setIdea(LINK_ON_ACCOUNT_PAGE))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body).idea])).toEqual([
       ['/api/videos/brief-suggestion', LINK],
-      ['/api/videos/brief-suggestion', `${LINK} on the account page`],
+      ['/api/videos/brief-suggestion', LINK_ON_ACCOUNT_PAGE],
     ])
     expect(result.current.fields.repos).toEqual(['acme/shop'])
   })
@@ -368,14 +375,14 @@ describe('useBriefForm', () => {
 
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
-    act(() => result.current.setIdea(`${LINK} on the account page`))
+    act(() => result.current.setIdea(LINK_ON_ACCOUNT_PAGE))
 
     expect(result.current.source.card).toEqual(pullRequestSourceFixture)
 
     global.fetch = serve({ suggestionStatus: 500 })
 
-    act(() => result.current.pasteIdea('https://example.com/acme/shop/pull/9'))
-    await act(async () => result.current.setIdea('https://example.com/acme/shop/pull/9'))
+    act(() => result.current.pasteIdea(OTHER_LINK))
+    await act(async () => result.current.setIdea(OTHER_LINK))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith('/api/videos/brief-suggestion', expect.anything())
@@ -467,7 +474,7 @@ describe('useBriefForm', () => {
     const onCreated = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated }))
 
-    act(() => result.current.setIdea('A quick tour of the shop'))
+    act(() => result.current.setIdea(TOUR_IDEA))
 
     let created
 
@@ -481,9 +488,21 @@ describe('useBriefForm', () => {
     })
 
     expect(creationCalls()).toHaveLength(1)
-    expect(createdBrief()).toMatchObject({ idea: 'A quick tour of the shop', repos: ['acme/shop'], format: '1:1' })
+    expect(createdBrief()).toMatchObject({ idea: TOUR_IDEA, repos: ['acme/shop'], format: '1:1' })
     expect(onCreated).toHaveBeenCalledTimes(1)
     expect(onCreated).toHaveBeenCalledWith(VIDEO)
+  })
+
+  it('says why the link of the idea cannot be opened before Create is pressed', async () => {
+    global.fetch = serve({ sourceError: UNAVAILABLE })
+
+    const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onCreated: vi.fn() }))
+
+    act(() => result.current.pasteIdea(OTHER_LINK))
+    await act(async () => result.current.setIdea(OTHER_LINK))
+
+    expect(result.current.errors).toEqual({})
+    expect(result.current.ideaError).toBe(UNAVAILABLE)
   })
 
   it('does not create the video while the pull request of the idea cannot be opened', async () => {
@@ -515,8 +534,8 @@ describe('useBriefForm', () => {
 
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
-    act(() => result.current.pasteIdea(`${LINK} as a clip`))
-    await act(async () => result.current.setIdea(`${LINK} as a clip`))
+    act(() => result.current.pasteIdea(LINK_AS_CLIP))
+    await act(async () => result.current.setIdea(LINK_AS_CLIP))
 
     expect(result.current.source.card).toEqual(pullRequestSourceFixture)
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
@@ -525,7 +544,7 @@ describe('useBriefForm', () => {
 
     expect(global.fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body).idea ?? null])).toEqual([
       ['/api/videos/brief-suggestion', LINK],
-      ['/api/videos/brief-suggestion', `${LINK} as a clip`],
+      ['/api/videos/brief-suggestion', LINK_AS_CLIP],
       ['/api/videos', null],
     ])
     expect(createdBrief()).toMatchObject({ repos: ['acme/shop'], format: '16:9' })

@@ -56,6 +56,9 @@ const LOOKUP_FAILED = 'Soporti could not open that link right now. Try again in 
 const LINK_LOG = '[videos] Failed to open the link of an idea:'
 const DEDUCTION_LOG = '[videos] Failed to deduce a video brief:'
 const LIST_FAILURE = 'Bad credentials'
+const LIST_LOG = '[videos] Failed to list the repos to open the link of an idea:'
+const PULL_REQUEST_UNAVAILABLE =
+  'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
 const STORY_TITLE = 'Repeat an order from the account page'
 const STORY_API = {
   id: STORY_ID,
@@ -376,10 +379,7 @@ describe('suggestBrief', () => {
       expect(getPullRequest).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith(
-        '[videos] Failed to list the repos to open the link of an idea:',
-        LIST_FAILURE
-      )
+      expect(consoleError).toHaveBeenCalledWith(LIST_LOG, LIST_FAILURE)
     })
 
     it('stops the lookup without logging it when the person leaves the page', async () => {
@@ -464,8 +464,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
         source: null,
-        sourceError:
-          'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.',
+        sourceError: PULL_REQUEST_UNAVAILABLE,
       })
     })
   })
@@ -529,10 +528,7 @@ describe('suggestBrief', () => {
       expect(shortcut.getStory).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith(
-        '[videos] Failed to list the repos to open the link of an idea:',
-        LIST_FAILURE
-      )
+      expect(consoleError).toHaveBeenCalledWith(LIST_LOG, LIST_FAILURE)
     })
 
     it('hands the story to the model as information and shows it without picking a repo for it', async () => {

@@ -27,6 +27,8 @@ const MISSING_PULL_REQUEST_NUMBER = 999999
 const KEPT_REPO = 'acme/legacy'
 const KEPT_REPO_PULL_REQUEST_NUMBER = 7
 const NO_SIGNAL = { signal: undefined }
+const PULL_REQUEST_UNAVAILABLE =
+  'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
 const STORY_TITLE = 'Repeat an order'
 
@@ -148,8 +150,6 @@ describe('parseBrief', () => {
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
-    const message = 'Soporti cannot open that pull request. Check the link, and that its repo is one Soporti can read.'
-
     getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))
 
     const hidden = await parseBrief(validBrief({ idea: 'https://github.com/acme/secret/pull/1' }), 7)
@@ -158,8 +158,8 @@ describe('parseBrief', () => {
       7
     )
 
-    expect(hidden).toEqual({ error: message })
-    expect(missing).toEqual({ error: message })
+    expect(hidden).toEqual({ error: PULL_REQUEST_UNAVAILABLE })
+    expect(missing).toEqual({ error: PULL_REQUEST_UNAVAILABLE })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
     expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })

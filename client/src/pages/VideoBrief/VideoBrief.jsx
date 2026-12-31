@@ -60,7 +60,7 @@ export default function VideoBrief() {
               idea={fields.idea}
               source={form.source.card}
               storyTools={storyTools}
-              error={errors.idea ?? form.source.error}
+              error={form.ideaError}
               isCreating={form.isCreating}
               uploads={uploads}
               token={token}
@@ -73,7 +73,7 @@ export default function VideoBrief() {
               loading={reposLoading}
               error={reposError}
               selected={fields.repos}
-              lockedRepo={form.source.card?.repo ?? null}
+              lockedRepo={form.lockedRepo}
               path={fields.path}
               selectionError={errors.repos}
               candidates={form.candidates}
