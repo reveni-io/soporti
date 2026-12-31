@@ -29,6 +29,7 @@ describe('VideoSteps', () => {
 
   it('lets the reachable steps be opened and checks them off, even after the current one', async () => {
     const onSelect = vi.fn()
+
     render(<VideoSteps current="storyboard" reachable={['video']} onSelect={onSelect} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Video' }))

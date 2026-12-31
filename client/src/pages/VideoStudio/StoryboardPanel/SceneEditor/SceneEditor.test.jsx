@@ -71,9 +71,11 @@ describe('SceneEditor', () => {
 
   it('changes the text on screen as it is typed', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="a" mainRepo="acme/shop" isEditable />)
 
     const text = screen.getByRole('textbox', { name: 'Text on screen' })
+
     await user.clear(text)
     await user.type(text, 'Two clicks ')
 
@@ -82,9 +84,11 @@ describe('SceneEditor', () => {
 
   it('stops the text on screen at the longest text a scene can save', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="a" mainRepo="acme/shop" isEditable />)
 
     const text = screen.getByRole('textbox', { name: 'Text on screen' })
+
     await user.clear(text)
     await user.click(text)
     await user.paste('x'.repeat(VIDEO_SCENE_TEXT_MAX_LENGTH + 100))
@@ -94,6 +98,7 @@ describe('SceneEditor', () => {
 
   it('makes the scene a second longer or shorter', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="a" mainRepo="acme/shop" isEditable />)
 
     await user.click(screen.getByRole('button', { name: 'One second more' }))
@@ -106,6 +111,7 @@ describe('SceneEditor', () => {
 
   it('moves the scene and keeps the focus on a button that still works', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="b" mainRepo="acme/shop" isEditable />)
 
     await user.click(screen.getByRole('button', { name: 'Move the scene earlier' }))
@@ -123,6 +129,7 @@ describe('SceneEditor', () => {
 
   it('deletes the scene, opens the next one and moves the focus to it', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="a" mainRepo="acme/shop" isEditable />)
 
     await user.click(screen.getByRole('button', { name: 'Delete the scene' }))
@@ -133,11 +140,33 @@ describe('SceneEditor', () => {
 
   it('opens the previous scene after deleting the last one', async () => {
     const user = userEvent.setup()
+
     render(<Editable initialScenes={SCENES} initialId="c" mainRepo="acme/shop" isEditable />)
 
     await user.click(screen.getByRole('button', { name: 'Delete the scene' }))
 
     expect(screen.getByRole('heading', { name: '2. Pick' })).toHaveFocus()
+  })
+
+  it('locks every control while the studio saves and runs an action', () => {
+    render(
+      <SceneEditor
+        scenes={SCENES}
+        scene={SCENES[1]}
+        mainRepo="acme/shop"
+        isEditable
+        isBusy
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Text on screen' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move the scene earlier' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move the scene later' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete the scene' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'One second more' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'One second less' })).toBeDisabled()
   })
 
   it('never deletes the only scene', () => {

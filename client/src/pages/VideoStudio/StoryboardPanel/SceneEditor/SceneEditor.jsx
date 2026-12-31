@@ -19,7 +19,7 @@ function describeSource(source, mainRepo) {
   return source.repo === mainRepo ? source.path : `${source.repo}/${source.path}`
 }
 
-export default function SceneEditor({ scenes, scene, mainRepo, isEditable, onEdit, onSelect }) {
+export default function SceneEditor({ scenes, scene, mainRepo, isEditable, isBusy = false, onEdit, onSelect }) {
   const heading = useRef(null)
   const earlier = useRef(null)
   const later = useRef(null)
@@ -45,7 +45,7 @@ export default function SceneEditor({ scenes, scene, mainRepo, isEditable, onEdi
   }
 
   return (
-    <div className="scene-editor">
+    <fieldset className="scene-editor" disabled={isBusy}>
       <div className="scene-editor__heading">
         <h3 className="scene-editor__title" ref={heading} tabIndex={-1}>
           {index + 1}. {scene.title}
@@ -89,7 +89,7 @@ export default function SceneEditor({ scenes, scene, mainRepo, isEditable, onEdi
       <SceneDuration scenes={scenes} scene={scene} isEditable={isEditable} onEdit={onEdit} />
 
       <SceneSources sources={scene.sources ?? []} mainRepo={mainRepo} />
-    </div>
+    </fieldset>
   )
 }
 

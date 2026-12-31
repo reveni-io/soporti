@@ -3,11 +3,12 @@ import { render, screen } from '@testing-library/react'
 import StudioPanel from './StudioPanel.jsx'
 import { storyboardVideoFixture } from '../__fixtures__/video.js'
 import { toEditableScenes } from '../storyboard-edits.js'
+import { STORYBOARD_SAVE_STATUS } from '../../../constants.js'
 
 function editor(isEditable) {
   const scenes = toEditableScenes(storyboardVideoFixture.storyboard)
 
-  return { scenes, isEditable, status: 'idle', error: null, edit: vi.fn(), flush: vi.fn() }
+  return { scenes, isEditable, status: STORYBOARD_SAVE_STATUS.IDLE, error: null, edit: vi.fn(), flush: vi.fn() }
 }
 
 describe('StudioPanel', () => {

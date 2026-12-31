@@ -38,6 +38,7 @@ afterEach(() => {
 describe('useStoryboardEditor', () => {
   it('shows an edit at once and saves it shortly after the typing stops', async () => {
     const saved = savedVideo(['Emails in your voice', 'Live in minutes'])
+
     global.fetch = vi.fn().mockResolvedValue(respond({ video: saved }))
     const onVideo = vi.fn()
 
@@ -67,6 +68,7 @@ describe('useStoryboardEditor', () => {
 
   it('keeps what is being typed when the video is read again from the server', () => {
     const onVideo = vi.fn()
+
     global.fetch = vi.fn()
 
     const { result, rerender } = renderHook(
@@ -89,6 +91,7 @@ describe('useStoryboardEditor', () => {
 
     act(() => result.current.edit(retitle('Now')))
     let saved
+
     await act(async () => {
       saved = await result.current.flush()
     })
@@ -111,6 +114,7 @@ describe('useStoryboardEditor', () => {
 
     act(() => result.current.edit(retitle('Then')))
     let outcome
+
     await act(async () => {
       outcome = await result.current.saveThen(action)
     })
@@ -131,6 +135,7 @@ describe('useStoryboardEditor', () => {
 
   it('ignores edits and a second action while an action saves and runs', async () => {
     const answers = []
+
     global.fetch = vi.fn(() => {
       return new Promise(resolve => {
         answers.push(resolve)
@@ -145,6 +150,7 @@ describe('useStoryboardEditor', () => {
     act(() => result.current.edit(retitle('Approved')))
     let first
     let second
+
     await act(async () => {
       first = result.current.saveThen(action)
       second = await result.current.saveThen(action)
@@ -175,6 +181,7 @@ describe('useStoryboardEditor', () => {
     })
 
     let saved
+
     await act(async () => {
       saved = await result.current.flush()
     })
@@ -203,6 +210,7 @@ describe('useStoryboardEditor', () => {
     expect(onVideo).not.toHaveBeenCalled()
 
     let saved
+
     await act(async () => {
       saved = await result.current.flush()
     })
@@ -266,6 +274,7 @@ describe('useStoryboardEditor', () => {
 
   it('waits for every edit queued behind a slow save before a flush says it is saved', async () => {
     const answers = []
+
     global.fetch = vi.fn(() => {
       return new Promise(resolve => {
         answers.push(resolve)
@@ -283,6 +292,7 @@ describe('useStoryboardEditor', () => {
 
     let saved
     let flushing
+
     act(() => {
       flushing = result.current.flush().then(value => {
         saved = value
@@ -325,6 +335,7 @@ describe('useStoryboardEditor', () => {
 
     rerender({ video: redrafted })
     let saved
+
     await act(async () => {
       saved = await result.current.flush()
     })
@@ -336,6 +347,7 @@ describe('useStoryboardEditor', () => {
 
   it('forgets a save refused because the storyboard is being drafted again', async () => {
     let answer
+
     global.fetch = vi.fn(() => {
       return new Promise(resolve => {
         answer = resolve
@@ -361,6 +373,7 @@ describe('useStoryboardEditor', () => {
 
     rerender({ video: storyboardVideoFixture })
     let saved
+
     await act(async () => {
       saved = await result.current.flush()
     })
@@ -372,6 +385,7 @@ describe('useStoryboardEditor', () => {
 
   it('shows the saved storyboard and edits nothing once the video is in production', async () => {
     const video = { ...storyboardVideoFixture, stage: 'production', status: 'ready' }
+
     global.fetch = vi.fn()
 
     const { result } = renderHook(() => {

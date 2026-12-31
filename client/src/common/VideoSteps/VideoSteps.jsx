@@ -8,12 +8,13 @@ const STEPS = [
   { id: VIDEO_STEPS.VIDEO, label: 'Video' },
 ]
 const CHECK_ICON_SIZE = 12
+const STEP_STATES = { DONE: 'done', CURRENT: 'current', NEXT: 'next' }
 
 function stepState(index, currentIndex, isReachable) {
-  if (index === currentIndex) return 'current'
-  if (index < currentIndex || isReachable) return 'done'
+  if (index === currentIndex) return STEP_STATES.CURRENT
+  if (index < currentIndex || isReachable) return STEP_STATES.DONE
 
-  return 'next'
+  return STEP_STATES.NEXT
 }
 
 export default function VideoSteps({ current, reachable = [], onSelect }) {
@@ -54,7 +55,7 @@ function Step({ label, number, state, onSelect }) {
   }
 
   return (
-    <li className={className} aria-current={state === 'current' ? 'step' : undefined}>
+    <li className={className} aria-current={state === STEP_STATES.CURRENT ? 'step' : undefined}>
       <StepContent label={label} number={number} state={state} />
     </li>
   )
@@ -64,7 +65,7 @@ function StepContent({ label, number, state }) {
   return (
     <>
       <span className="video-steps__mark" aria-hidden="true">
-        {state === 'done' ? <Icon name="check" size={CHECK_ICON_SIZE} /> : number}
+        {state === STEP_STATES.DONE ? <Icon name="check" size={CHECK_ICON_SIZE} /> : number}
       </span>
       {label}
     </>

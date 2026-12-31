@@ -60,6 +60,7 @@ export default function StoryboardPanel({ video, editor, canGenerate, onGenerate
           scene={selected}
           mainRepo={video.brief.repos[0]}
           isEditable={isEditable}
+          isBusy={editor.isBusy}
           onEdit={editor.edit}
           onSelect={setSelectedId}
         />

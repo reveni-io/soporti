@@ -4,11 +4,20 @@ import userEvent from '@testing-library/user-event'
 import StoryboardPanel from './StoryboardPanel.jsx'
 import { storyboardVideoFixture } from '../__fixtures__/video.js'
 import { toEditableScenes } from '../storyboard-edits.js'
+import { STORYBOARD_SAVE_STATUS } from '../../../constants.js'
 
 const SCENES = toEditableScenes(storyboardVideoFixture.storyboard)
 
 function editor(overrides = {}) {
-  return { scenes: SCENES, isEditable: true, status: 'idle', error: null, edit: vi.fn(), flush: vi.fn(), ...overrides }
+  return {
+    scenes: SCENES,
+    isEditable: true,
+    status: STORYBOARD_SAVE_STATUS.IDLE,
+    error: null,
+    edit: vi.fn(),
+    flush: vi.fn(),
+    ...overrides,
+  }
 }
 
 describe('StoryboardPanel', () => {
@@ -35,6 +44,7 @@ describe('StoryboardPanel', () => {
     render(<StoryboardPanel video={storyboardVideoFixture} editor={editor()} canGenerate onGenerate={vi.fn()} />)
 
     const strip = screen.getByRole('list', { name: 'Scenes' })
+
     expect(within(strip).getAllByRole('button')).toHaveLength(2)
     expect(within(strip).getByRole('button', { name: '1. Hook, from 0:00' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(strip).getByRole('button', { name: '2. Send, from 0:06' })).toHaveAttribute('aria-pressed', 'false')
@@ -44,6 +54,7 @@ describe('StoryboardPanel', () => {
 
   it('opens another scene from the strip', async () => {
     const user = userEvent.setup()
+
     render(<StoryboardPanel video={storyboardVideoFixture} editor={editor()} canGenerate onGenerate={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: /2\. Send/ }))
@@ -79,6 +90,7 @@ describe('StoryboardPanel', () => {
     render(<StoryboardPanel video={video} editor={editor()} canGenerate onGenerate={vi.fn()} />)
 
     const notices = screen.getByRole('region', { name: 'Before you generate' })
+
     expect(notices).toHaveTextContent('so the video shows the name as text: Acme logo')
     expect(notices).toHaveTextContent('Soporti guessed how they look: @acme/calendar')
   })
@@ -87,6 +99,7 @@ describe('StoryboardPanel', () => {
     const video = { ...storyboardVideoFixture, storyboardNotices: { missingImages: [], missingLibraries: [] } }
 
     const { rerender } = render(<StoryboardPanel video={video} editor={editor()} canGenerate onGenerate={vi.fn()} />)
+
     expect(screen.queryByRole('region', { name: 'Before you generate' })).toBeNull()
 
     rerender(<StoryboardPanel video={storyboardVideoFixture} editor={editor()} canGenerate onGenerate={vi.fn()} />)
@@ -97,7 +110,7 @@ describe('StoryboardPanel', () => {
     const { rerender } = render(
       <StoryboardPanel
         video={storyboardVideoFixture}
-        editor={editor({ status: 'saving' })}
+        editor={editor({ status: STORYBOARD_SAVE_STATUS.SAVING })}
         canGenerate
         onGenerate={vi.fn()}
       />
@@ -107,7 +120,7 @@ describe('StoryboardPanel', () => {
     rerender(
       <StoryboardPanel
         video={storyboardVideoFixture}
-        editor={editor({ status: 'saved' })}
+        editor={editor({ status: STORYBOARD_SAVE_STATUS.SAVED })}
         canGenerate
         onGenerate={vi.fn()}
       />
@@ -118,10 +131,11 @@ describe('StoryboardPanel', () => {
   it('shows a failed save with a way to try again', async () => {
     const user = userEvent.setup()
     const flush = vi.fn()
+
     render(
       <StoryboardPanel
         video={storyboardVideoFixture}
-        editor={editor({ status: 'failed', error: 'Failed to save the storyboard', flush })}
+        editor={editor({ status: STORYBOARD_SAVE_STATUS.FAILED, error: 'Failed to save the storyboard', flush })}
         canGenerate
         onGenerate={vi.fn()}
       />
