@@ -155,7 +155,8 @@ async function loadSourceContext(brief, { workspace, signal }) {
 
 async function runStoryboardAgent(video, { userId, signal, workspace, source }) {
   const { agent, finalAnswerModelSettings, effort } = await buildStoryboardAgent(video.brief, workspace.workspaceFor)
-  const images = await loadBriefImages(video.brief, userId)
+  const { current } = splitStoryboardAttachments(video.messages)
+  const images = await loadAttachmentImages([...video.brief.attachments, ...current], userId)
   const prompt = buildStoryboardPrompt(video, new Set(images.map(image => image.id)), { source })
   const input = buildAgentInput(
     prompt,

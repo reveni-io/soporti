@@ -7,7 +7,7 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
 const shortcut = await import('../shortcut/client.js')
-const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
+const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
 
 const STORY_ID = 1290
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
