@@ -5,6 +5,7 @@ import './BlockPalette.css'
 
 const TILE_ICON_SIZE = 16
 const TYPES = Object.entries(BLOCK_TYPES)
+const IN_FLOW_LABEL = 'Already in this flow'
 
 export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
   const title = isNext ? 'What comes next?' : 'Add block'
@@ -27,8 +28,8 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
         />
       ))}
       {isNext && targets.length > 0 && (
-        <section className="block-palette__group" aria-label="Already in this flow">
-          <p className="block-palette__group-name">Already in this flow</p>
+        <section className="block-palette__group" aria-label={IN_FLOW_LABEL}>
+          <p className="block-palette__group-name">{IN_FLOW_LABEL}</p>
           {targets.map(block => (
             <PaletteItem
               key={block.id}

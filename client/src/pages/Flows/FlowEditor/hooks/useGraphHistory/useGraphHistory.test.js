@@ -83,7 +83,15 @@ describe('useGraphHistory', () => {
     rerender({ nodes: [toNode(start)], edges: [] })
 
     act(() => result.current.remember())
+
+    rerender({ nodes: [toNode({ ...start, title: 'Every hour' })], edges: [] })
+
     act(() => result.current.undo())
+
+    expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
+    expect(setEdges).toHaveBeenLastCalledWith([])
+    expect(result.current.canUndo).toBe(true)
+
     act(() => result.current.undo())
 
     expect(result.current.canUndo).toBe(false)

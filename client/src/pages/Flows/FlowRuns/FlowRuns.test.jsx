@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { flowRunPath } from '../block-catalog.js'
 import FlowRuns from './FlowRuns.jsx'
 
 vi.mock('@xyflow/react', async () => {
@@ -43,6 +44,7 @@ const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
+const GET_INTEGRATIONS = 'GET /api/integrations'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -236,7 +238,7 @@ describe('FlowRuns', () => {
     mockApi({
       [GET_FLOW]: respond({ flow: { ...flow, graph } }),
       [GET_RUNS]: () => respond({ graph, runs }),
-      'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
+      [GET_INTEGRATIONS]: respond({ integrations: [{ id: 'notion', name: 'Notion' }] }),
       'POST /api/flows/3/runs/7/go-on': () => {
         runs = [started, failed]
         return respond({ run: started }, 202)
@@ -356,7 +358,7 @@ describe('FlowRuns', () => {
     mockApi({
       [GET_FLOW]: respond({ flow }),
       [GET_RUNS]: respond({ graph: flow.graph, runs: [done] }),
-      'GET /api/integrations': respond({
+      [GET_INTEGRATIONS]: respond({
         integrations: [
           { id: 'notion', name: 'Notion', selectable: true },
           { id: 'shopify', name: 'Shopify', selectable: true },
@@ -662,7 +664,7 @@ describe('FlowRuns', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/flows/3/runs?run=8']}>
+      <MemoryRouter initialEntries={[flowRunPath(3, 8)]}>
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
@@ -710,7 +712,7 @@ describe('FlowRuns', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/flows/3/runs?run=99']}>
+      <MemoryRouter initialEntries={[flowRunPath(3, 99)]}>
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )

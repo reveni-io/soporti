@@ -134,7 +134,11 @@ function AreaInput({ field, value, data, about, onChange }) {
 function PickInput({ field, value, onChange }) {
   const picked = value ?? field.options[0].value
 
-  return <ChipGroup label={field.label} options={field.options} isOn={option => option === picked} onPick={onChange} />
+  function isPicked(option) {
+    return option === picked
+  }
+
+  return <ChipGroup label={field.label} options={field.options} isOn={isPicked} onPick={onChange} />
 }
 
 function RefInput({ field, value, data, onChange }) {
@@ -143,7 +147,11 @@ function RefInput({ field, value, data, onChange }) {
 
   const options = data.map(reference => ({ value: reference, name: reference }))
 
-  return <ChipGroup label={field.label} options={options} isOn={option => option === value} onPick={onChange} />
+  function isPicked(option) {
+    return option === value
+  }
+
+  return <ChipGroup label={field.label} options={options} isOn={isPicked} onPick={onChange} />
 }
 
 function DayInput({ field, value, values, onChange }) {

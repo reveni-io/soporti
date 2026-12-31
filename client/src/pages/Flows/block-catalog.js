@@ -32,6 +32,10 @@ const DECIDE_KIND = 'decide'
 const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
+const NO_VIEW = 'no view yet'
+const NO_SEARCH = 'no search yet'
+const NO_TIME = '--:--'
+const NO_START = 'Nothing yet'
 const START_DESCRIPTIONS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: describeZendeskStart,
   [FLOW_GMAIL_EMAILS_BLOCK]: describeGmailStart,
@@ -39,17 +43,17 @@ const START_DESCRIPTIONS = {
 }
 
 function describeZendeskStart(values) {
-  return `Zendesk, ${values.view?.title || 'no view yet'}`
+  return `Zendesk, ${values.view?.title || NO_VIEW}`
 }
 
 function describeGmailStart(values) {
-  return `Gmail, ${values.query || 'no search yet'}`
+  return `Gmail, ${values.query || NO_SEARCH}`
 }
 
 function describeScheduleStart(values) {
   const repeat = FLOW_REPEATS[values.repeats] ?? FLOW_REPEATS[SCHEDULE_HOURLY]
 
-  return `${repeat} at ${values.at || '--:--'}`
+  return `${repeat} at ${values.at || NO_TIME}`
 }
 
 export const BLOCK_KINDS = [
@@ -230,7 +234,7 @@ export function startTypeOf(graph) {
 export function describeStart(graph) {
   const start = graph.blocks.find(isStartBlock)
 
-  if (!start) return 'Nothing yet'
+  if (!start) return NO_START
 
   return START_DESCRIPTIONS[start.type](start.values ?? {})
 }

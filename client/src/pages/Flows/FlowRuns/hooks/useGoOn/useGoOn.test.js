@@ -74,9 +74,9 @@ describe('useGoOn', () => {
 
     const onStale = vi.fn()
 
-    const { result } = renderHook(() =>
-      useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStale })
-    )
+    const { result } = renderHook(() => {
+      return useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStale })
+    })
 
     await act(() => result.current.goOn())
 
@@ -98,9 +98,9 @@ describe('useGoOn', () => {
 
     const onStarted = vi.fn()
 
-    const { result } = renderHook(() =>
-      useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStarted })
-    )
+    const { result } = renderHook(() => {
+      return useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStarted })
+    })
 
     await act(() => result.current.goOn())
 

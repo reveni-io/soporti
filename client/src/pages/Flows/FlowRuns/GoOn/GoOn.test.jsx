@@ -6,6 +6,8 @@ import { failedRunFixture, failedRunGraphFixture } from '../__fixtures__/failed-
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
+const GO_ON_LABEL = 'Go on from this block'
+const TOKEN = 'tok'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -22,7 +24,7 @@ describe('GoOn', () => {
         flowId={3}
         graph={failedRunGraphFixture}
         run={failedRunFixture}
-        token="tok"
+        token={TOKEN}
         onLogout={vi.fn()}
         onStarted={onStarted}
       />
@@ -32,14 +34,14 @@ describe('GoOn', () => {
       '“Slack message” failed. Fix it and go on from there: the blocks before it don’t run again.'
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(GO_ON_URL_RE)
     expect(global.fetch.mock.calls[0][1].method).toBe('POST')
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
   })
 
   it('says why it could not go on, and logs out on 401', async () => {
@@ -54,20 +56,20 @@ describe('GoOn', () => {
         flowId={3}
         graph={failedRunGraphFixture}
         run={failedRunFixture}
-        token="tok"
+        token={TOKEN}
         onLogout={onLogout}
         onStarted={vi.fn()}
         onStale={vi.fn()}
       />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(await screen.findByText('Only a run that failed at a block can go on from it.')).toBeInTheDocument()
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Expired.' }, 401))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
@@ -77,7 +79,7 @@ describe('GoOn', () => {
         flowId={3}
         graph={failedRunGraphFixture}
         run={{ ...failedRunFixture, status: 'done' }}
-        token="tok"
+        token={TOKEN}
         onLogout={onLogout}
         onStarted={vi.fn()}
       />
@@ -96,30 +98,30 @@ describe('GoOn', () => {
         flowId={3}
         graph={failedRunGraphFixture}
         run={failedRunFixture}
-        token="tok"
+        token={TOKEN}
         onLogout={vi.fn()}
         onStarted={onStarted}
       />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     rerender(
       <GoOn
         flowId={3}
         graph={failedRunGraphFixture}
         run={{ ...failedRunFixture, id: 10 }}
-        token="tok"
+        token={TOKEN}
         onLogout={vi.fn()}
         onStarted={onStarted}
       />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[1][0]).toMatch(NEXT_GO_ON_URL_RE)
-    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
     expect(onStarted).toHaveBeenCalledTimes(2)
     expect(onStarted).toHaveBeenLastCalledWith({ id: 10, status: 'running' })
   })
@@ -136,21 +138,21 @@ describe('GoOn', () => {
         flowId={3}
         graph={failedRunGraphFixture}
         run={failedRunFixture}
-        token="tok"
+        token={TOKEN}
         onLogout={vi.fn()}
         onStarted={vi.fn()}
         onStale={onStale}
       />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     rerender(
       <GoOn
         flowId={3}
         graph={failedRunGraphFixture}
         run={{ ...failedRunFixture, continuedAt: '2026-12-30T10:00:00.000Z' }}
-        token="tok"
+        token={TOKEN}
         onLogout={vi.fn()}
         onStarted={vi.fn()}
         onStale={onStale}
@@ -160,6 +162,6 @@ describe('GoOn', () => {
     expect(onStale).toHaveBeenCalledTimes(1)
     expect(onStale).toHaveBeenCalledWith()
     expect(screen.getByText(error)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
+    expect(screen.queryByRole('button', { name: GO_ON_LABEL })).toBeNull()
   })
 })

@@ -22,6 +22,8 @@ const LOOKS_FOR = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: 'On, looks for new tickets every 5 minutes',
   [FLOW_GMAIL_EMAILS_BLOCK]: 'On, looks for new emails every 5 minutes',
 }
+const RUNS_ON_SCHEDULE = 'On, runs on its schedule'
+const RUNS_BY_HAND = 'Off, it runs only when you run it'
 const STATUSES = {
   [FLOW_RUN_RUNNING]: { label: 'Running', tone: 'live' },
   [FLOW_RUN_WAITING]: { label: 'Waiting', tone: 'live' },
@@ -34,6 +36,9 @@ const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
 const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
+const NO_VALUES = 'Nothing'
+const UNDER_A_SECOND = 'under 1 s'
+const WENT_OTHER_WAY = ' This run went the other way.'
 const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
 const PORT_NAMES = {
   [FLOW_YES_PORT]: 'Went to Yes',
@@ -74,7 +79,7 @@ export function findAgentOfStep(step, blocks) {
 export function formatValues(values) {
   const lines = Object.entries(values ?? {}).map(([key, value]) => `${key}: ${showValue(value)}`)
 
-  return lines.length > 0 ? lines.join('\n') : 'Nothing'
+  return lines.length > 0 ? lines.join('\n') : NO_VALUES
 }
 
 export function describeStep(step, blocks) {
@@ -88,7 +93,7 @@ export function describeStep(step, blocks) {
 }
 
 function formatSpan(ms) {
-  if (ms < SECOND_MS) return 'under 1 s'
+  if (ms < SECOND_MS) return UNDER_A_SECOND
   if (ms < MINUTE_MS) return `${Math.round(ms / SECOND_MS)} s`
   if (ms < HOUR_MS) return `${Math.round(ms / MINUTE_MS)} min`
   if (ms < DAY_MS) return `${Math.round(ms / HOUR_MS)} h`
@@ -108,9 +113,9 @@ export function describeWrapUp(step) {
 }
 
 export function describeRunning(flow) {
-  if (!flow.enabled) return 'Off, it runs only when you run it'
+  if (!flow.enabled) return RUNS_BY_HAND
 
-  return LOOKS_FOR[startTypeOf(flow.graph)] ?? 'On, runs on its schedule'
+  return LOOKS_FOR[startTypeOf(flow.graph)] ?? RUNS_ON_SCHEDULE
 }
 
 export function markRun(run) {
@@ -130,5 +135,5 @@ export function describeNotReached(run, blocks) {
 
   if (!ENDED.has(run.status) || missed.length === 0) return ''
 
-  return `Not reached: ${missed.join(', ')}.${run.status === FLOW_RUN_DONE ? ' This run went the other way.' : ''}`
+  return `Not reached: ${missed.join(', ')}.${run.status === FLOW_RUN_DONE ? WENT_OTHER_WAY : ''}`
 }

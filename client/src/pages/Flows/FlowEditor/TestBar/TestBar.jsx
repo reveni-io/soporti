@@ -12,11 +12,14 @@ const SAMPLES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: { legend: 'Sample ticket', person: 'Customer' },
   [FLOW_GMAIL_EMAILS_BLOCK]: { legend: 'Sample email', person: 'From' },
 }
+const TEST_LABEL = 'Test flow'
+const WAITING_LABEL = 'Waiting for you'
+const TESTING_LABEL = 'Testing…'
 
 function buttonLabel(test) {
-  if (!isTestLive(test)) return 'Test flow'
+  if (!isTestLive(test)) return TEST_LABEL
 
-  return test.ask ? 'Waiting for you' : 'Testing…'
+  return test.ask ? WAITING_LABEL : TESTING_LABEL
 }
 
 export default function TestBar({ startType, test, isBusy, error, onStart }) {

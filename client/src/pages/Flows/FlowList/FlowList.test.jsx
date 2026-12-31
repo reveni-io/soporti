@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ROUTES } from '../../../router/constants.js'
+import { flowAskPath, flowPath, flowRunsPath } from '../block-catalog.js'
 import FlowList from './FlowList.jsx'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 
@@ -43,7 +45,7 @@ describe('FlowList', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Flows' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', '/flows/3')
+    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', flowPath(3))
     expect(screen.getAllByText('Zendesk, Support inbox')).toHaveLength(2)
     expect(screen.getByText('On')).toBeInTheDocument()
     expect(screen.getByText('Off')).toBeInTheDocument()
@@ -83,9 +85,9 @@ describe('FlowList', () => {
 
     expect(await screen.findByRole('link', { name: 'Failed at “Slack message”' })).toHaveAttribute(
       'href',
-      '/flows/3/runs'
+      flowRunsPath(3)
     )
-    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', '/flows/asks/8')
+    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', flowAskPath(8))
     expect(screen.getByText('Not run yet')).toBeInTheDocument()
     expect(screen.getByText('Failed')).toBeInTheDocument()
     expect(screen.getAllByText('On')).toHaveLength(2)
@@ -116,8 +118,8 @@ describe('FlowList', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', flowAskPath(5))
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
     expect(screen.getByRole('region', { name: 'Waiting for you' })).toHaveTextContent('Refunds, ')
 
     unmount()
@@ -208,10 +210,10 @@ describe('FlowList', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/flows']}>
+      <MemoryRouter initialEntries={[ROUTES.FLOWS]}>
         <Routes>
-          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
-          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+          <Route path={ROUTES.FLOWS} element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path={ROUTES.FLOW} element={<p>Editor open</p>} />
         </Routes>
       </MemoryRouter>
     )
@@ -245,10 +247,10 @@ describe('FlowList', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/flows']}>
+      <MemoryRouter initialEntries={[ROUTES.FLOWS]}>
         <Routes>
-          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
-          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+          <Route path={ROUTES.FLOWS} element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path={ROUTES.FLOW} element={<p>Editor open</p>} />
         </Routes>
       </MemoryRouter>
     )
@@ -282,10 +284,10 @@ describe('FlowList', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/flows']}>
+      <MemoryRouter initialEntries={[ROUTES.FLOWS]}>
         <Routes>
-          <Route path="/flows" element={<FlowList token="tok" onLogout={vi.fn()} />} />
-          <Route path="/flows/:flowId" element={<p>Editor open</p>} />
+          <Route path={ROUTES.FLOWS} element={<FlowList token="tok" onLogout={vi.fn()} />} />
+          <Route path={ROUTES.FLOW} element={<p>Editor open</p>} />
         </Routes>
       </MemoryRouter>
     )

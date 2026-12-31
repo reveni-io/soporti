@@ -1,6 +1,8 @@
 import { useState } from 'react'
 
 const DEFAULT_NAME = 'Imported flow'
+const INVALID_JSON = 'That is not valid JSON.'
+const MISSING_GRAPH = 'The JSON needs a graph with "blocks" and "lines".'
 
 function parseFlowJson(text) {
   let parsed
@@ -8,13 +10,13 @@ function parseFlowJson(text) {
   try {
     parsed = JSON.parse(text)
   } catch {
-    return { error: 'That is not valid JSON.' }
+    return { error: INVALID_JSON }
   }
 
   const graph = parsed?.graph ?? parsed
 
   if (!Array.isArray(graph?.blocks) || !Array.isArray(graph?.lines)) {
-    return { error: 'The JSON needs a graph with "blocks" and "lines".' }
+    return { error: MISSING_GRAPH }
   }
 
   const name = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : DEFAULT_NAME
