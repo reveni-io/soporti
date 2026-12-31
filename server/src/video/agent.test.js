@@ -270,6 +270,7 @@ describe('composeVideo', () => {
     const text = runStreamed.mock.calls[0][1][0].content[0].text
     expect(text).toContain('The project is empty.')
     expect(text).not.toContain('## UI pieces of earlier videos')
+    expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to start a video with the UI pieces of earlier videos:',
       41,

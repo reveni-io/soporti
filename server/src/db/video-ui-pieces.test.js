@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
+const DIALECT = new PgDialect()
+
 let queue = []
 let calls = []
 let committed = []
@@ -12,7 +14,7 @@ function tableName(ref) {
 }
 
 function makeChain(op, target, onWrite) {
-  const call = { op, target: tableName(target), steps: {} }
+  const call = { op, target: tableName(target), fields: op === 'select' ? Object.keys(target) : null, steps: {} }
   calls.push(call)
   onWrite(call)
 
@@ -64,7 +66,8 @@ const handle = {
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
 const { videoUiPieceAssets, videoUiPieces } = await import('./schema.js')
-const { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, saveUiPieces } = await import('./video-ui-pieces.js')
+const { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, readUiPieces, saveUiPieces } =
+  await import('./video-ui-pieces.js')
 
 const FONT = {
   name: 'sans.woff2',
@@ -87,10 +90,8 @@ function piece(overrides = {}) {
   }
 }
 
-const dialect = new PgDialect()
-
 function toQuery(expression) {
-  const { sql, params } = dialect.sqlToQuery(expression)
+  const { sql, params } = DIALECT.sqlToQuery(expression)
 
   return { sql, params }
 }
@@ -169,27 +170,33 @@ describe('saveUiPieces', () => {
 })
 
 describe('listUiPieces', () => {
-  it('lists the pieces of the repositories and folder, newest first, each with its own assets', async () => {
+  it('lists the pieces of the repositories and folder, newest first, with the size of their content and assets', async () => {
     const sources = [{ repo: 'acme/shop', path: 'src/theme/tokens', sha: 'a'.repeat(64) }]
+    const updatedAt = new Date('2026-12-31T05:00:00Z')
+    const font = { name: FONT.name, sha256: FONT.sha256, source: FONT.source, bytes: 4 }
     queue = [
       [
-        { id: 5, file: 'ui/tokens.css', draws: 'Tokens', content: ':root {}', sources },
-        { id: 6, file: 'ui/button.js', draws: 'Buttons', content: '', sources },
+        { id: 5, file: 'ui/tokens.css', draws: 'Tokens', sources, updatedAt, bytes: 8 },
+        { id: 6, file: 'ui/button.js', draws: 'Buttons', sources, updatedAt, bytes: 0 },
       ],
-      [{ ...FONT, pieceId: 5 }],
+      [{ ...font, pieceId: 5 }],
     ]
 
     const pieces = await listUiPieces({ repos: ['acme/shop'], folder: 'apps/web' })
 
     expect(pieces).toEqual([
-      { id: 5, file: 'ui/tokens.css', draws: 'Tokens', content: ':root {}', sources, assets: [FONT] },
-      { id: 6, file: 'ui/button.js', draws: 'Buttons', content: '', sources, assets: [] },
+      { id: 5, file: 'ui/tokens.css', draws: 'Tokens', sources, updatedAt, bytes: 8, assets: [font] },
+      { id: 6, file: 'ui/button.js', draws: 'Buttons', sources, updatedAt, bytes: 0, assets: [] },
     ])
+
     const [query, assetQuery] = calls
+
+    expect(query.fields).toEqual(['id', 'file', 'draws', 'sources', 'updatedAt', 'bytes'])
     expect(query.steps.where).toEqual(
       and(inArray(videoUiPieces.repo, ['acme/shop']), eq(videoUiPieces.folder, 'apps/web'))
     )
     expect(query.steps.orderBy).toEqual([desc(videoUiPieces.updatedAt), asc(videoUiPieces.id)])
+    expect(assetQuery.fields).toEqual(['pieceId', 'name', 'sha256', 'source', 'bytes'])
     expect(assetQuery.steps.where).toEqual(inArray(videoUiPieceAssets.pieceId, [5, 6]))
   })
 
@@ -198,6 +205,24 @@ describe('listUiPieces', () => {
 
     expect(await listUiPieces({ repos: ['acme/shop'], folder: '' })).toEqual([])
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('readUiPieces', () => {
+  it('reads the content and the asset bytes of the pieces asked for only', async () => {
+    const updatedAt = new Date('2026-12-31T05:00:00Z')
+    queue = [[{ id: 5, content: ':root {}', updatedAt }], [{ ...FONT, pieceId: 5 }]]
+
+    const pieces = await readUiPieces([5])
+
+    expect(pieces).toEqual([{ id: 5, content: ':root {}', updatedAt, assets: [FONT] }])
+
+    const [query, assetQuery] = calls
+
+    expect(query.fields).toEqual(['id', 'content', 'updatedAt'])
+    expect(query.steps.where).toEqual(inArray(videoUiPieces.id, [5]))
+    expect(assetQuery.fields).toEqual(['pieceId', 'name', 'mimeType', 'data', 'sha256', 'source'])
+    expect(assetQuery.steps.where).toEqual(inArray(videoUiPieceAssets.pieceId, [5]))
   })
 })
 
@@ -243,7 +268,9 @@ describe('copyUiPiecesToVersion', () => {
         { versionId: 41, path: 'ui/pieces.json', content: '{}' },
       ],
     ])
+
     const [asset] = writes('insert', 'video_assets')
+
     expect(asset.steps.values).toEqual({ videoId: 'video-1', ...FONT })
     expect(asset.steps.onConflict.set).toEqual({
       mimeType: FONT.mimeType,
@@ -251,7 +278,9 @@ describe('copyUiPiecesToVersion', () => {
       sha256: FONT.sha256,
       source: FONT.source,
     })
+
     const [update] = writes('update', 'video_versions')
+
     expect(toQuery(update.steps.set.readSources)).toEqual({
       sql: '"video_versions"."read_sources" || $1::jsonb',
       params: [JSON.stringify(readSources)],

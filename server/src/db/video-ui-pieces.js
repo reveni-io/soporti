@@ -37,14 +37,25 @@ function toPieceAsset({ name, mimeType, data, sha256, source }) {
   return { name, mimeType, data, sha256, source }
 }
 
+function toAssetSummary({ name, sha256, source, bytes }) {
+  return { name, sha256, source, bytes }
+}
+
+function withAssets(pieces, assets, toAsset) {
+  return pieces.map(piece => {
+    return { ...piece, assets: assets.filter(asset => asset.pieceId === piece.id).map(toAsset) }
+  })
+}
+
 export async function listUiPieces({ repos, folder }) {
   const pieces = await getDb()
     .select({
       id: videoUiPieces.id,
       file: videoUiPieces.file,
       draws: videoUiPieces.draws,
-      content: videoUiPieces.content,
       sources: videoUiPieces.sources,
+      updatedAt: videoUiPieces.updatedAt,
+      bytes: sql`octet_length(${videoUiPieces.content})`.mapWith(Number),
     })
     .from(videoUiPieces)
     .where(and(inArray(videoUiPieces.repo, repos), eq(videoUiPieces.folder, folder)))
@@ -56,10 +67,9 @@ export async function listUiPieces({ repos, folder }) {
     .select({
       pieceId: videoUiPieceAssets.pieceId,
       name: videoUiPieceAssets.name,
-      mimeType: videoUiPieceAssets.mimeType,
-      data: videoUiPieceAssets.data,
       sha256: videoUiPieceAssets.sha256,
       source: videoUiPieceAssets.source,
+      bytes: sql`octet_length(${videoUiPieceAssets.data})`.mapWith(Number),
     })
     .from(videoUiPieceAssets)
     .where(
@@ -69,9 +79,27 @@ export async function listUiPieces({ repos, folder }) {
       )
     )
 
-  return pieces.map(piece => {
-    return { ...piece, assets: assets.filter(asset => asset.pieceId === piece.id).map(toPieceAsset) }
-  })
+  return withAssets(pieces, assets, toAssetSummary)
+}
+
+export async function readUiPieces(ids) {
+  const pieces = await getDb()
+    .select({ id: videoUiPieces.id, content: videoUiPieces.content, updatedAt: videoUiPieces.updatedAt })
+    .from(videoUiPieces)
+    .where(inArray(videoUiPieces.id, ids))
+  const assets = await getDb()
+    .select({
+      pieceId: videoUiPieceAssets.pieceId,
+      name: videoUiPieceAssets.name,
+      mimeType: videoUiPieceAssets.mimeType,
+      data: videoUiPieceAssets.data,
+      sha256: videoUiPieceAssets.sha256,
+      source: videoUiPieceAssets.source,
+    })
+    .from(videoUiPieceAssets)
+    .where(inArray(videoUiPieceAssets.pieceId, ids))
+
+  return withAssets(pieces, assets, toPieceAsset)
 }
 
 export async function deleteUiPieces(pieces) {

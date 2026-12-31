@@ -1,15 +1,14 @@
 import { hashFiles } from '../repo-pool/index.js'
 import { listProjectFiles, readProjectFiles } from '../db/video-files.js'
-import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces } from '../db/video-ui-pieces.js'
+import { listReadSources } from '../db/video-versions.js'
+import { copyUiPiecesToVersion, deleteUiPieces, listUiPieces, readUiPieces } from '../db/video-ui-pieces.js'
 import { groupPathsByRepo, normalizeSourcePath, sourceKey } from './sources.js'
-import { listUiFiles } from './ui-pieces.js'
-import { UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
+import { parseUiPieces } from './ui-pieces.js'
+import { BYTES_PER_KB, BYTES_PER_MB, UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
 
-const KB = 1024
-const MB = 1024 * KB
 const MAX_SEEDED_PIECES = 12
-const MAX_SEEDED_BYTES = 512 * KB
-const MAX_SEEDED_ASSETS_BYTES = 5 * MB
+const MAX_SEEDED_BYTES = 512 * BYTES_PER_KB
+const MAX_SEEDED_ASSETS_BYTES = 5 * BYTES_PER_MB
 const MANIFEST_INDENT = 2
 const TOKENS_RANK = 0
 const SCENE_PIECE_RANK = 1
@@ -55,22 +54,19 @@ function rankOf(piece, sceneSources) {
   return piece.sources.some(source => sceneSources.has(sourceKey(source))) ? SCENE_PIECE_RANK : OTHER_PIECE_RANK
 }
 
-function sumBytes(values) {
-  return values.reduce((total, value) => total + Buffer.byteLength(value), 0)
+function sumBytes(items) {
+  return items.reduce((total, item) => total + item.bytes, 0)
 }
 
 function fits(items) {
   const pieces = items.map(item => item.piece)
   const assets = pieces.flatMap(piece => piece.assets)
   const byName = new Map(assets.map(asset => [asset.name, asset]))
-  const clashes = assets.some(asset => byName.get(asset.name).sha256 !== asset.sha256)
+  const hasClashes = assets.some(asset => byName.get(asset.name).sha256 !== asset.sha256)
 
-  if (clashes || pieces.length > MAX_SEEDED_PIECES) return false
+  if (hasClashes || pieces.length > MAX_SEEDED_PIECES) return false
 
-  return (
-    sumBytes(pieces.map(piece => piece.content)) <= MAX_SEEDED_BYTES &&
-    sumBytes([...byName.values()].map(asset => asset.data)) <= MAX_SEEDED_ASSETS_BYTES
-  )
+  return sumBytes(pieces) <= MAX_SEEDED_BYTES && sumBytes([...byName.values()]) <= MAX_SEEDED_ASSETS_BYTES
 }
 
 function choosePieces(usable, storyboard) {
@@ -125,10 +121,6 @@ function toPromptEntry({ piece, changed }) {
   return { file: piece.file, draws: piece.draws, changed }
 }
 
-function firstOfEachFile(items) {
-  return items.filter((item, index) => items.findIndex(other => other.piece.file === item.piece.file) === index)
-}
-
 async function compareRepoPieces(brief) {
   const kept = await listUiPieces({ repos: brief.repos, folder: brief.path ?? '' })
   const pieces = kept.filter(piece => isFromRepos(piece, brief.repos))
@@ -137,15 +129,19 @@ async function compareRepoPieces(brief) {
   return pieces.map(piece => comparePiece(piece, hashes))
 }
 
-async function describeResumedPieces(job) {
-  const files = await readProjectFiles(job.id)
+function withContent(item, read) {
+  const full = read.get(item.piece.id)
 
-  if (listUiFiles(files).length === 0) return []
+  if (!full || full.updatedAt.getTime() !== item.piece.updatedAt.getTime()) return []
 
-  const compared = await compareRepoPieces(job.video.brief)
-  const untouched = compared.filter(item => item.isUsable && files[item.piece.file] === item.piece.content)
+  return [{ ...item, piece: { ...item.piece, content: full.content, assets: full.assets } }]
+}
 
-  return firstOfEachFile(untouched).map(toPromptEntry)
+async function readChosen(chosen) {
+  const read = await readUiPieces(chosen.map(item => item.piece.id))
+  const byId = new Map(read.map(piece => [piece.id, piece]))
+
+  return chosen.flatMap(item => withContent(item, byId))
 }
 
 async function copyRepoPieces(job) {
@@ -157,12 +153,26 @@ async function copyRepoPieces(job) {
     compared.filter(item => item.isUsable),
     job.video.storyboard
   )
+  const copied = chosen.length === 0 ? [] : await readChosen(chosen)
 
-  if (chosen.length === 0) return []
+  if (copied.length === 0) return []
 
-  await copyUiPiecesToVersion({ versionId: job.id, videoId: job.videoId, ...buildCopy(chosen) })
+  await copyUiPiecesToVersion({ versionId: job.id, videoId: job.videoId, ...buildCopy(copied) })
 
-  return chosen.map(toPromptEntry)
+  return copied.map(toPromptEntry)
+}
+
+async function describeResumedPieces(job) {
+  const [files, readSources] = await Promise.all([readProjectFiles(job.id), listReadSources(job.id)])
+  const read = new Set(readSources.map(sourceKey))
+
+  return parseUiPieces(files, job.video.brief.repos).pieces.map(piece => {
+    return {
+      file: piece.file,
+      draws: piece.draws,
+      changed: piece.sources.filter(source => !read.has(sourceKey(source))),
+    }
+  })
 }
 
 export async function seedUiPieces(job) {
