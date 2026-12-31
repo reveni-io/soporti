@@ -749,6 +749,7 @@ describe('videos routes', () => {
         scenes: [{ id: 'a1', title: 'Hook', start: 0, end: 2, narration: 'Some orders you place every single month.' }],
       }
       const video = videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard })
+
       startAgainst(video)
       getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
       narrationDurations.mockReturnValue(new Map([['a1', 1950]]))

@@ -125,9 +125,9 @@ async function loadDetail(id, userId) {
   const frames = await listFrames(versions.map(version => version.id))
   const [latest] = versions
   const queuePosition = latest?.status === VIDEO_STATUS_QUEUED ? await getQueuePosition(latest.id) : null
-  const narrationDurations = await loadNarrationDurations(video)
+  const durations = await loadNarrationDurations(video)
 
-  return toVideoDetail(video, { versions, frames, queuePosition, narrationDurations })
+  return toVideoDetail(video, { versions, frames, queuePosition, narrationDurations: durations })
 }
 
 async function sendDetail(res, status, id, userId) {

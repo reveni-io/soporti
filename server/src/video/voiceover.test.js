@@ -126,13 +126,18 @@ describe('readSceneVoice', () => {
 
   it('needs no new recording for whitespace around the text', async () => {
     const spaced = video()
+    const recorded = pcmOf(2.5)
+
     spaced.storyboard.scenes[0].narration = '\nSome orders repeat.\n'
-
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
-    await readSceneVoice(spaced, 'aaaa1111', { userId: 7 })
+    readVoiceClip.mockImplementation(async (_videoId, key) => (key === savedKey() ? recorded : null))
 
-    expect(saveVoiceClip).toHaveBeenCalledTimes(2)
-    expect(savedKey(1)).toBe(savedKey(0))
+    const pcm = await readSceneVoice(spaced, 'aaaa1111', { userId: 7 })
+
+    expect(pcm).toBe(recorded)
+    expect(recordSpeech).toHaveBeenCalledTimes(1)
+    expect(saveVoiceClip).toHaveBeenCalledTimes(1)
+    expect(readVoiceClip).toHaveBeenLastCalledWith(VIDEO_ID, savedKey())
   })
 
   it('then drops the clips of the texts the saved storyboard no longer says, whatever their voice', async () => {
@@ -141,8 +146,10 @@ describe('readSceneVoice', () => {
     expect(pruneVoiceClips).toHaveBeenCalledTimes(1)
     const [videoId, keptTexts] = pruneVoiceClips.mock.calls[0]
     const edited = video().storyboard
+
     edited.scenes[2].narration = ' Set it up once, and forget it. '
     edited.scenes.push({ id: 'dddd4444', title: 'Again', start: 12, end: 14, narration: 'Some orders repeat.' })
+
     expect(videoId).toBe(VIDEO_ID)
     expect(keptTexts(edited)).toEqual(['Some orders repeat.', 'Set it up once, and forget it.'])
   })

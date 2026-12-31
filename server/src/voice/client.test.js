@@ -366,6 +366,7 @@ describe('recordSpeech', () => {
   it('lets a cancelled recording fail as it is', async () => {
     const controller = new AbortController()
     const aborted = new Error('aborted')
+
     readAloud.mockImplementation(async () => {
       controller.abort()
       throw aborted
