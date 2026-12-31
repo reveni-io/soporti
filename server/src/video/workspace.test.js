@@ -20,6 +20,9 @@ const REPO = 'acme/shop'
 const OTHER_REPO = 'acme/ui'
 const LOGO = 'logo.svg'
 const READ_LIMIT = { maxBytes: 10 }
+const BRANCH_FILE = 'src/a.ts'
+const DEFAULT_BRANCH_FILE = 'src/b.ts'
+const FAILURE = 'aborted'
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
   repos: [REPO, OTHER_REPO],
@@ -66,9 +69,9 @@ describe('withBriefWorkspace', () => {
 
     await expect(
       withBriefWorkspace(BRIEF, async () => {
-        throw new Error('aborted')
+        throw new Error(FAILURE)
       })
-    ).rejects.toThrow('aborted')
+    ).rejects.toThrow(FAILURE)
 
     expect(release).toHaveBeenCalledTimes(1)
   })
@@ -95,20 +98,20 @@ describe('reading files in a workspace', () => {
   it('reads the checked out branch of the repo it holds and the default branch of the others', async () => {
     const workspaceFor = repo => (repo === REPO ? WORKTREE : null)
 
-    filterExistingFilesAt.mockResolvedValue(['src/a.ts'])
-    filterExistingFiles.mockResolvedValue(['src/b.ts'])
+    filterExistingFilesAt.mockResolvedValue([BRANCH_FILE])
+    filterExistingFiles.mockResolvedValue([DEFAULT_BRANCH_FILE])
     readBinaryFileAt.mockResolvedValue(Buffer.from('branch'))
     readBinaryFile.mockResolvedValue(Buffer.from('main'))
 
-    expect(await filterExistingFilesIn(workspaceFor, REPO, ['src/a.ts'])).toEqual(['src/a.ts'])
-    expect(await filterExistingFilesIn(workspaceFor, OTHER_REPO, ['src/b.ts'])).toEqual(['src/b.ts'])
+    expect(await filterExistingFilesIn(workspaceFor, REPO, [BRANCH_FILE])).toEqual([BRANCH_FILE])
+    expect(await filterExistingFilesIn(workspaceFor, OTHER_REPO, [DEFAULT_BRANCH_FILE])).toEqual([DEFAULT_BRANCH_FILE])
     expect(String(await readBinaryFileIn(workspaceFor, REPO, LOGO, READ_LIMIT))).toBe('branch')
     expect(String(await readBinaryFileIn(null, REPO, LOGO, READ_LIMIT))).toBe('main')
 
     expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
-    expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['src/a.ts'])
+    expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, [BRANCH_FILE])
     expect(filterExistingFiles).toHaveBeenCalledTimes(1)
-    expect(filterExistingFiles).toHaveBeenCalledWith(OTHER_REPO, ['src/b.ts'])
+    expect(filterExistingFiles).toHaveBeenCalledWith(OTHER_REPO, [DEFAULT_BRANCH_FILE])
     expect(readBinaryFileAt).toHaveBeenCalledTimes(1)
     expect(readBinaryFileAt).toHaveBeenCalledWith(WORKTREE, LOGO, READ_LIMIT)
     expect(readBinaryFile).toHaveBeenCalledTimes(1)

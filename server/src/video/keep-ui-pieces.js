@@ -2,6 +2,7 @@ import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { getVersionVoiceover, listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText } from './private-text.js'
+import { hashOf, hashRepoFiles, pieceRepoFiles } from './repo-hashes.js'
 import { sourceKey } from './sources.js'
 import { keepSelfContained, listUiFiles, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
 import { CSS_ASSET_URL_RE } from '../constants.js'
@@ -72,7 +73,11 @@ function looksEncoded(text) {
   return ENCODED_RUN_RE.test(text) || SPACED_RUN_RE.test(text)
 }
 
-function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
+function isOnDefaultBranch(piece, defaultBranch) {
+  return pieceRepoFiles(piece).every(file => hashOf(file, defaultBranch) === file.sha)
+}
+
+function toKeptPiece(piece, { files, assets, read, privateText, folder, defaultBranch }) {
   const content = files[piece.file]
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
@@ -80,7 +85,25 @@ function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
   if (!sources || !pieceAssets || looksEncoded(`${piece.draws}\n${content}`)) return null
   if (holdsPrivateNames({ piece, content, pieceAssets }, privateText)) return null
 
-  return { repo: sources[0].repo, folder, file: piece.file, draws: piece.draws, content, sources, assets: pieceAssets }
+  const kept = {
+    repo: sources[0].repo,
+    folder,
+    file: piece.file,
+    draws: piece.draws,
+    content,
+    sources,
+    assets: pieceAssets,
+  }
+
+  return isOnDefaultBranch(kept, defaultBranch) ? kept : null
+}
+
+function readRepoFiles(readSources, assets) {
+  const assetSources = Object.values(assets)
+    .map(asset => asset.source)
+    .filter(Boolean)
+
+  return [...readSources, ...assetSources]
 }
 
 function videoData(files) {
@@ -94,14 +117,15 @@ function spokenLines(voiceover) {
   return (voiceover ?? []).map(line => line.text)
 }
 
-export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null }) {
+export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null, defaultBranch }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
 
   if (readsUnmergedCode(brief)) return { total: pieces.length, kept: [] }
 
   const privateText = buildPrivateText({ video, requests, spoken: spokenLines(voiceover), data: videoData(files) })
-  const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
+  const read = mapSteadyReads(readSources)
+  const context = { files, assets, read, privateText, folder: brief.path ?? '', defaultBranch }
 
   if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
 
@@ -118,7 +142,8 @@ export async function keepUiPieces(job) {
     listVideoRequests(job.videoId),
     getVersionVoiceover(job.id),
   ])
-  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover })
+  const defaultBranch = await hashRepoFiles(readRepoFiles(readSources, assets))
+  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover, defaultBranch })
 
   if (kept.length === 0) return
 

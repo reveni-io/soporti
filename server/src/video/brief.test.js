@@ -17,6 +17,7 @@ const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
+const MISSING_PULL_REQUEST_NUMBER = 999999
 
 function validBrief(overrides = {}) {
   return {
@@ -109,12 +110,15 @@ describe('parseBrief', () => {
     getPullRequest.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }))
 
     const hidden = await parseBrief(validBrief({ idea: 'https://github.com/acme/secret/pull/1' }), 7)
-    const missing = await parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/999999' }), 7)
+    const missing = await parseBrief(
+      validBrief({ idea: `https://github.com/${REPO}/pull/${MISSING_PULL_REQUEST_NUMBER}` }),
+      7
+    )
 
     expect(hidden).toEqual({ error: message })
     expect(missing).toEqual({ error: message })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 999999)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER)
   })
 
   it('lets any other failure to read the pull request reach the caller', async () => {

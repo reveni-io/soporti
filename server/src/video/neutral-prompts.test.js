@@ -27,6 +27,7 @@ const MESSAGES = [
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
 const PULL_REQUEST = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
+const PULL_REQUEST_BRIEF = { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },
@@ -110,7 +111,7 @@ function constantTexts() {
       'buildStoryboardPrompt from a pull request',
       storyboardPrompt.buildStoryboardPrompt(
         {
-          brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST },
+          brief: PULL_REQUEST_BRIEF,
           messages: [],
         },
         AVAILABLE_IMAGE_IDS,
@@ -121,7 +122,7 @@ function constantTexts() {
       'buildCompositionPrompt from a pull request',
       compositionPrompt.buildCompositionPrompt({
         video: {
-          brief: { ...BRIEF, audience: 'customers', format: '16:9', pace: 'relaxed', source: PULL_REQUEST },
+          brief: PULL_REQUEST_BRIEF,
           storyboard: STORYBOARD,
         },
         version: COMPOSITION_VERSIONS[0],
