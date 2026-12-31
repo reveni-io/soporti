@@ -107,7 +107,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
-  const [isFilledIn, setIsFilledIn] = useState(false)
+  const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
   const [source, setSource] = useState(NO_SOURCE)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
@@ -167,7 +167,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
 
     setFields(previous => ({ ...previous, idea }))
     setRepoMatch(NO_REPO_MATCH)
-    setIsFilledIn(false)
+    setFilledOptions(NO_FIELDS)
     forgetSourceOfOtherLinks(linksOf(idea))
     suggestion.request(idea, { isImmediate })
   }
@@ -225,7 +225,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,
     isFilling: suggestion.isPending,
-    isFilledIn,
+    isFilledIn: filledOptions.length > 0,
     source,
     setIdea,
     pasteIdea,

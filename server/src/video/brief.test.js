@@ -74,7 +74,7 @@ describe('parseBrief', () => {
     )
 
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal: undefined })
     expect(result.value).toMatchObject({
       idea: `${MIXED_CASE_LINK} focus on the account page`,
       repos: [REPO, 'acme/api'],
@@ -103,7 +103,7 @@ describe('parseBrief', () => {
 
     expect(result.value.repos).toEqual([REPO])
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal: undefined })
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
