@@ -107,6 +107,22 @@ describe('buildPrivateText', () => {
     expect(text.has('list')).toBe(false)
   })
 
+  it('reads the strings after a // that a regular expression of the data holds', () => {
+    const text = privateTextOf({ data: "const re = /\\/\\//; const name = 'Lucía Gómez'" })
+
+    expect(text.phrases.has('lucía gómez')).toBe(true)
+    expect(text.isDataReadable).toBe(true)
+  })
+
+  it('calls the data unreadable when a string of its code never closes, and readable when only a comment holds a stray quote', () => {
+    const strayInCode = privateTextOf({ data: 'const re = /`/; R.DATA = { name: `Lucía Gómez` }' })
+    const strayInComment = privateTextOf({ data: "// the user's ` list\nR.DATA = { name: 'Fabrikam' }" })
+
+    expect(strayInCode.isDataReadable).toBe(false)
+    expect(strayInComment.isDataReadable).toBe(true)
+    expect(privateTextOf({ data: '' }).isDataReadable).toBe(true)
+  })
+
   it('still reads every string of the data after a backtick that never closes', () => {
     const text = phrasesIn({ data: '// one ` too many\nR.DATA = { a: \'Contoso\', b: "Fabrikam" }' })
 
@@ -159,7 +175,7 @@ describe('holdsPrivateText', () => {
 })
 
 describe('reading text made to be slow', () => {
-  it('splits words glued by long runs of dashes and reads long unclosed strings in well under a second', () => {
+  it('reads long runs of dashes and underscores and long unclosed strings in well under a second', () => {
     const glued = `a${'-'.repeat(500_000)}b ${'_'.repeat(500_000)}`
     const unclosed = `'${'"'.repeat(200_000)}\n"${"'".repeat(200_000)}\n\`${'x'.repeat(200_000)}`
     const start = performance.now()

@@ -4,6 +4,7 @@ import { CSS_ASSET_URL_RE, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE, VIDEO_PR
 
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
+const OVERLONG_ASSET_URL_RE = /url\(\s*['"]?assets\/([^'")\s]{201})/
 const SCRIPT_BREAKOUT_RE = /<(?=\/script|!--)/gi
 const PROJECT_LINE_RE = /^window\.__PROJECT__ = (.+)$/m
 const RESERVED_PREFIXES = ['assets/', 'kit/']
@@ -193,12 +194,20 @@ function describeAvailableAssets(assetUrls) {
   return `Available assets: ${names.join(', ')}.`
 }
 
+function missingAssetError(path, name, assetUrls) {
+  return new VideoProjectError(
+    `${path} uses assets/${name}, but the video has no asset with that name. ${describeAvailableAssets(assetUrls)}`
+  )
+}
+
 export function inlineAssetUrls(css, { path, assetUrls }) {
+  const overlong = css.match(OVERLONG_ASSET_URL_RE)
+
+  if (overlong) throw missingAssetError(path, `${overlong[1]}…`, assetUrls)
+
   return css.replace(CSS_ASSET_URL_RE, (_match, _quote, name) => {
     if (Object.hasOwn(assetUrls, name)) return `url("${assetUrls[name]}")`
-    throw new VideoProjectError(
-      `${path} uses assets/${name}, but the video has no asset with that name. ${describeAvailableAssets(assetUrls)}`
-    )
+    throw missingAssetError(path, name, assetUrls)
   })
 }
 

@@ -258,13 +258,28 @@ describe('inlineAssetUrls', () => {
     )
   })
 
-  it('names an asset whose name holds a parenthesis, and reads a long chain of references in well under a second', () => {
+  it('names an asset whose name holds a parenthesis', () => {
     const run = () => inlineAssetUrls('a { src: url(assets/a(b.woff2) }', { path: 'a.css', assetUrls: {} })
-    const chain = 'url(assets/'.repeat(100_000)
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow('a.css uses assets/a(b.woff2, but the video has no asset with that name.')
+  })
+
+  it('refuses an asset name longer than any asset can have, however long it runs', () => {
+    const name = 'a'.repeat(201)
+    const run = () => inlineAssetUrls(`a { src: url(assets/${name}) }`, { path: 'a.css', assetUrls: {} })
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow(`a.css uses assets/${name}…, but the video has no asset with that name.`)
+  })
+
+  it('reads long chains of references in well under a second', () => {
+    const unclosed = 'url(assets/x '.repeat(100_000)
+    const glued = 'url(assets/'.repeat(100_000)
     const start = performance.now()
 
-    expect(run).toThrow('a.css uses assets/a(b.woff2, but the video has no asset with that name.')
-    expect(inlineAssetUrls(chain, { path: 'a.css', assetUrls: {} })).toBe(chain)
+    expect(inlineAssetUrls(unclosed, { path: 'a.css', assetUrls: {} })).toBe(unclosed)
+    expect(() => inlineAssetUrls(glued, { path: 'a.css', assetUrls: {} })).toThrow(VideoProjectError)
     expect(performance.now() - start).toBeLessThan(1000)
   })
 

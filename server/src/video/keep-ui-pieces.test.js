@@ -266,6 +266,13 @@ describe('collectUiPieces', () => {
     expect(keptFiles(collect({ files: withoutTokens }))).toEqual([])
   })
 
+  it('keeps nothing when a string of the data never closes, since its strings cannot be told apart from its code', () => {
+    const files = project({ 'data.js': 'const re = /`/\nR.DATA = { agent: `Lucía Gómez` }' })
+
+    expect(keptFiles(collect({ files }))).toEqual([])
+    expect(keptFiles(collect())).toEqual(['ui/button.js', 'ui/tokens.css'])
+  })
+
   it('keeps nothing when the tokens themselves name a piece that was left out', () => {
     const files = {
       ...project({

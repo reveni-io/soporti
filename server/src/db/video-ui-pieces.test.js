@@ -14,10 +14,14 @@ function makeChain(op, target, onWrite) {
   const call = { op, target: tableName(target), steps: {} }
   calls.push(call)
   onWrite(call)
-  const record = name => value => {
-    call.steps[name] = value
-    return chain
+
+  function record(name) {
+    return value => {
+      call.steps[name] = value
+      return chain
+    }
   }
+
   const chain = {
     where: record('where'),
     values: record('values'),
@@ -29,6 +33,7 @@ function makeChain(op, target, onWrite) {
       return promise.then(resolve, reject)
     },
   }
+
   return chain
 }
 

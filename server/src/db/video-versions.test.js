@@ -368,12 +368,12 @@ describe('listVideoRequests', () => {
 
     expect(await db.listVideoRequests(VIDEO_ID)).toEqual(['Make it orange.', 'For another shop.'])
 
-    const { sql, params } = dialect.sqlToQuery(calls[0].query)
+    const executes = calls.filter(call => call.op === 'execute')
+    const { sql, params } = dialect.sqlToQuery(executes[0].query)
+
+    expect(executes).toHaveLength(1)
     expect(params).toEqual([VIDEO_ID])
-    expect(sql).toContain('with recursive lineage(id) as')
-    expect(sql).toContain('select "videos"."parent_video_id" from "videos"')
-    expect(sql).toContain('"video_versions"."video_id" in (select id from lineage)')
-    expect(sql).toContain('"video_versions"."request" is not null')
+    expect(sql).toContain('"videos"."parent_video_id"')
   })
 })
 

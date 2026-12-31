@@ -142,9 +142,11 @@ describe('assets', () => {
 
     await db.saveVideoAsset(VIDEO_ID, { name: 'a.svg', mimeType: 'image/svg+xml', data: Buffer.from('abc'), source })
 
-    const [insert] = writes('insert', 'video_assets')
-    expect(insert.steps.values.source).toEqual(source)
-    expect(insert.steps.onConflict.set.source).toEqual(source)
+    const inserts = writes('insert', 'video_assets')
+
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0].steps.values.source).toEqual(source)
+    expect(inserts[0].steps.onConflict.set.source).toEqual(source)
   })
 })
 

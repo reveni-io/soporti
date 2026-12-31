@@ -116,31 +116,43 @@ function findCommentEnd(code, index) {
   return null
 }
 
-function readLiteralAt(code, index, { literals, blockedUntil }) {
-  const commentEnd = findCommentEnd(code, index)
+function readLiteralAt(code, index, state) {
+  const commentEnd = state.skipsComments ? findCommentEnd(code, index) : null
   const quote = code[index]
 
   if (commentEnd !== null) return commentEnd
-  if (!QUOTES.has(quote) || index < blockedUntil.get(quote)) return index + 1
+  if (!QUOTES.has(quote) || index < state.blockedUntil.get(quote)) return index + 1
 
   const { end, value } = scanLiteral(code, index)
 
   if (value === null) {
-    blockedUntil.set(quote, end)
+    state.blockedUntil.set(quote, end)
+    state.isUnclosed = true
     return index + 1
   }
 
-  literals.push(value)
+  state.literals.push(value)
   return end
 }
 
-function stringLiterals(code) {
-  const state = { literals: [], blockedUntil: new Map([...QUOTES].map(quote => [quote, 0])) }
+function stringLiterals(code, { skipsComments }) {
+  const blockedUntil = new Map([...QUOTES].map(quote => [quote, 0]))
+  const state = { literals: [], blockedUntil, skipsComments, isUnclosed: false }
   let index = 0
 
   while (index < code.length) index = readLiteralAt(code, index, state)
 
-  return state.literals
+  return state
+}
+
+function readData(data) {
+  const withoutComments = stringLiterals(data, { skipsComments: true })
+  const withComments = stringLiterals(data, { skipsComments: false })
+
+  return {
+    literals: [...withoutComments.literals, ...withComments.literals],
+    isReadable: !withoutComments.isUnclosed,
+  }
 }
 
 function stringsIn(value) {
@@ -161,11 +173,12 @@ function openersOf(prose) {
 export function buildPrivateText({ video, requests, data }) {
   const documents = video.brief.attachments.map(attachment => attachment.text ?? '')
   const prose = [video.title, video.brief.idea, ...documents, ...stringsIn(video.storyboard), ...requests]
-  const literals = stringLiterals(data ?? '')
+  const { literals, isReadable } = readData(data ?? '')
 
   return {
     phrases: new Set([...prose.flatMap(phrasesOfProse), ...literals.flatMap(phrasesOfLiteral)]),
     names: new Set(openersOf(prose)),
+    isDataReadable: isReadable,
   }
 }
 

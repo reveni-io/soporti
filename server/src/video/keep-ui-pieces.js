@@ -107,13 +107,10 @@ function videoData(files) {
 export function collectUiPieces({ video, files, assets, readSources, requests }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
-  const context = {
-    files,
-    assets,
-    read: mapReadSources(readSources),
-    privateText: buildPrivateText({ video, requests, data: videoData(files) }),
-    folder: brief.path ?? '',
-  }
+  const privateText = buildPrivateText({ video, requests, data: videoData(files) })
+  const context = { files, assets, read: mapReadSources(readSources), privateText, folder: brief.path ?? '' }
+
+  if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
 
   const candidates = pieces.map(piece => toKeptPiece(piece, context)).filter(Boolean)
 
