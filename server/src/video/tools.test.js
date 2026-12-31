@@ -19,6 +19,7 @@ vi.mock('../db/video-files.js', () => {
   }
 })
 vi.mock('./inspect.js', () => ({ inspectProject: vi.fn() }))
+vi.mock('./version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn() }))
 vi.mock('./contact-sheet.js', () => ({ captureContactSheet: vi.fn() }))
 
 const { buildRepoTools } = await import('../agent/tools.js')
@@ -27,6 +28,7 @@ const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { addReadSource } = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
 const { inspectProject } = await import('./inspect.js')
+const { loadVersionVoiceover } = await import('./version-voiceover.js')
 const { captureContactSheet } = await import('./contact-sheet.js')
 const { buildVideoTools, describeToolStep, runVideoCheck } = await import('./tools.js')
 
@@ -102,6 +104,7 @@ beforeEach(() => {
   files.listVideoAssets.mockResolvedValue([{ name: 'logo.svg', mimeType: 'image/svg+xml', bytes: KB }])
   files.readProjectFiles.mockResolvedValue(exampleProjectFixture.files)
   files.loadVideoAssets.mockResolvedValue(exampleProjectFixture.assets)
+  loadVersionVoiceover.mockResolvedValue([])
   files.saveVersionFrame.mockResolvedValue(9)
   inspectProject.mockResolvedValue(report())
 })
@@ -497,6 +500,18 @@ describe('check_video', () => {
       seekMs: 1.2,
     })
     expect(ctx.state.lastCheck.ok).toBe(true)
+    expect(html).not.toContain('window.__VOICE__ = ')
+  })
+
+  it('bundles the voiceover recorded for the version, so the check places and hears it', async () => {
+    loadVersionVoiceover.mockResolvedValue([{ sceneId: 'aaaa1111', pcm: Buffer.alloc(4), durationMs: 2400 }])
+
+    await invokeJson('check_video', {})
+
+    expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(loadVersionVoiceover).toHaveBeenCalledWith(41, 'video-1')
+    expect(inspectProject).toHaveBeenCalledTimes(1)
+    expect(inspectProject.mock.calls[0][0].html).toContain('window.__VOICE__ = {"sampleRate":24000,"clips":{"aaaa1111"')
   })
 
   it('reports a project that cannot be bundled without opening a browser', async () => {

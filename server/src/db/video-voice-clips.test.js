@@ -52,8 +52,14 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { findVoiceClipDurations, listVoiceClipDurations, pruneVoiceClips, readVoiceClip, saveVoiceClip } =
-  await import('./video-voice-clips.js')
+const {
+  findVoiceClipDurations,
+  listVoiceClipDurations,
+  pruneVoiceClips,
+  readVoiceClip,
+  readVoiceClips,
+  saveVoiceClip,
+} = await import('./video-voice-clips.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const DIALECT = new PgDialect()
@@ -125,6 +131,28 @@ describe('readVoiceClip', () => {
   })
 })
 
+describe('readVoiceClips', () => {
+  it('reads the audio of the clips of the video by key', async () => {
+    const pcm = Buffer.from([1, 2, 3, 4])
+
+    queue = [[{ key: 'k1', pcm }]]
+
+    const clips = await readVoiceClips(VIDEO_ID, ['k1', 'k2'])
+
+    expect(clips).toEqual(new Map([['k1', pcm]]))
+    expect(calls).toHaveLength(1)
+    expect(render(calls[0].steps.where)).toEqual({
+      sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."key" in ($2, $3))',
+      params: [VIDEO_ID, 'k1', 'k2'],
+    })
+  })
+
+  it('reads nothing without keys', async () => {
+    expect(await readVoiceClips(VIDEO_ID, [])).toEqual(new Map())
+    expect(calls).toHaveLength(0)
+  })
+})
+
 describe('saveVoiceClip', () => {
   it('stores the clip with its voice once per key', async () => {
     const pcm = Buffer.from([1, 2])
@@ -159,29 +187,48 @@ describe('pruneVoiceClips', () => {
   it('locks the video, reads its storyboard and deletes the clips of texts it no longer says', async () => {
     const keptTexts = vi.fn().mockReturnValue(['Hello.', 'Bye.'])
 
-    queue = [[{ storyboard }], []]
+    queue = [[{ storyboard }], [], []]
 
     await pruneVoiceClips(VIDEO_ID, keptTexts)
 
-    expect(calls).toHaveLength(2)
+    expect(calls).toHaveLength(3)
     expect(calls[0]).toMatchObject({ op: 'select', target: 'videos', steps: { for: 'update' } })
     expect(render(calls[0].steps.where)).toEqual({ sql: '"videos"."id" = $1', params: [VIDEO_ID] })
     expect(keptTexts).toHaveBeenCalledTimes(1)
     expect(keptTexts).toHaveBeenCalledWith(storyboard)
-    expect(calls[1]).toMatchObject({ op: 'delete', target: 'video_voice_clips' })
+    expect(calls[1]).toMatchObject({ op: 'select', target: 'video_versions' })
     expect(render(calls[1].steps.where)).toEqual({
+      sql: '("video_versions"."video_id" = $1 and "video_versions"."voiceover" is not null)',
+      params: [VIDEO_ID],
+    })
+    expect(calls[2]).toMatchObject({ op: 'delete', target: 'video_voice_clips' })
+    expect(render(calls[2].steps.where)).toEqual({
       sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."text" not in ($2, $3))',
       params: [VIDEO_ID, 'Hello.', 'Bye.'],
     })
   })
 
-  it('deletes every clip of the video when its storyboard says nothing', async () => {
-    queue = [[{ storyboard }], []]
+  it('keeps the clips a version still plays, even when the storyboard no longer says them', async () => {
+    const script = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Old hello.', durationMs: 900 }]
+
+    queue = [[{ storyboard }], [{ voiceover: script }, { voiceover: [{ ...script[0], text: 'Hello.' }] }], []]
+
+    await pruneVoiceClips(VIDEO_ID, () => ['Hello.'])
+
+    expect(calls).toHaveLength(3)
+    expect(render(calls[2].steps.where)).toEqual({
+      sql: '("video_voice_clips"."video_id" = $1 and "video_voice_clips"."text" not in ($2, $3))',
+      params: [VIDEO_ID, 'Hello.', 'Old hello.'],
+    })
+  })
+
+  it('deletes every clip of the video when neither its storyboard nor a version says anything', async () => {
+    queue = [[{ storyboard }], [], []]
 
     await pruneVoiceClips(VIDEO_ID, () => [])
 
-    expect(calls).toHaveLength(2)
-    expect(render(calls[1].steps.where)).toEqual({
+    expect(calls).toHaveLength(3)
+    expect(render(calls[2].steps.where)).toEqual({
       sql: '"video_voice_clips"."video_id" = $1',
       params: [VIDEO_ID],
     })

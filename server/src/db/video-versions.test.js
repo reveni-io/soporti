@@ -378,6 +378,39 @@ describe('listVideoRequests', () => {
   })
 })
 
+describe('voiceover script', () => {
+  const script = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Returns, sorted.', durationMs: 1800 }]
+
+  it('stores the script a version plays', async () => {
+    await db.saveVersionVoiceover(41, script)
+
+    const updates = writes('update', 'video_versions')
+
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toEqual({ voiceover: script })
+    expect(updates[0].steps.where).toEqual(eq(videoVersions.id, 41))
+  })
+
+  it('reads the script of a version by id, or null without one', async () => {
+    queue = [[{ voiceover: script }], [{ voiceover: null }], []]
+
+    expect(await db.getVersionVoiceover(41)).toEqual(script)
+    expect(await db.getVersionVoiceover(42)).toBeNull()
+    expect(await db.getVersionVoiceover(43)).toBeNull()
+    expect(calls).toHaveLength(3)
+    expect(calls[0].steps.where).toEqual(eq(videoVersions.id, 41))
+  })
+
+  it('reads the script of a version of a video by its number, or null', async () => {
+    queue = [[{ voiceover: script }], []]
+
+    expect(await db.findVersionVoiceover(VIDEO_ID, 1)).toEqual(script)
+    expect(await db.findVersionVoiceover(VIDEO_ID, 9)).toBeNull()
+    expect(calls).toHaveLength(2)
+    expect(calls[0].steps.where).toEqual(and(eq(videoVersions.videoId, VIDEO_ID), eq(videoVersions.version, 1)))
+  })
+})
+
 describe('claimNextVersion', () => {
   it('returns null when nothing is queued', async () => {
     queue = [[]]

@@ -4,6 +4,7 @@ import { MAX_NARRATION_LENGTH } from '../constants.js'
 export const NARRATION_WORDS_PER_SECOND = 2.6
 
 const MIN_FITTED_SCENE_SECONDS = 1.5
+const VOICE_LEAD_IN_MS = 300
 const WORD_RE = /\S+/g
 
 function sum(values) {
@@ -70,6 +71,29 @@ export function findLongNarrations(scenes, durationsMs = new Map()) {
   return scenes.flatMap((scene, index) => {
     return isLongNarration(scene, durationsMs) ? [`${index + 1}. ${scene.title}`] : []
   })
+}
+
+function voicedSteps(scene, durationsMs) {
+  const length = toTimeSteps(scene.end - scene.start)
+  const durationMs = durationsMs.get(scene.id)
+
+  if (durationMs === undefined || msToTimeSteps(durationMs) <= length) return length
+
+  return msToTimeSteps(VOICE_LEAD_IN_MS + durationMs)
+}
+
+export function fitScenesToVoice(storyboard, durationsMs) {
+  const steps = storyboard.scenes.map(scene => voicedSteps(scene, durationsMs))
+  const lengthened = storyboard.scenes.filter((scene, index) => steps[index] > toTimeSteps(scene.end - scene.start))
+
+  if (lengthened.length === 0) return { storyboard, lengthened: [] }
+
+  const scenes = layOutScenes(storyboard.scenes, steps)
+
+  return {
+    storyboard: { ...storyboard, durationSeconds: scenes.at(-1).end, scenes },
+    lengthened: lengthened.map(scene => scene.title),
+  }
 }
 
 export function withNarrationSeconds(storyboard, durationsMs = new Map()) {

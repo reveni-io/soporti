@@ -50,6 +50,7 @@ vi.mock('../video/voiceover.js', async () => {
     readSceneVoice: vi.fn(),
   }
 })
+vi.mock('../video/version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn() }))
 
 const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
   await import('../db/videos.js')
@@ -64,6 +65,7 @@ const { isSpeechReady } = await import('../voice/client.js')
 const { VoiceoverUnavailableError, loadNarrationDurations, loadRecordedVoice, narrationDurations, readSceneVoice } =
   await import('../video/voiceover.js')
 const { SpeechProviderError } = await import('../voice/speech-error.js')
+const { loadVersionVoiceover } = await import('../video/version-voiceover.js')
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -97,6 +99,7 @@ describe('videos routes', () => {
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     versions.listVersions.mockResolvedValue([])
     versions.listFrames.mockResolvedValue([])
+    loadVersionVoiceover.mockResolvedValue([])
     versions.listVersionSummaries.mockResolvedValue([])
     versions.listActiveVersionIds.mockResolvedValue([])
     loadNarrationDurations.mockResolvedValue(new Map())
@@ -1097,6 +1100,21 @@ describe('videos routes', () => {
       expect(files.readProjectFiles).toHaveBeenCalledWith(41)
       expect(files.loadVideoAssets).toHaveBeenCalledWith(VIDEO_ID)
       expect(res.body.html).toContain('window.__MODE__ = "preview"')
+      expect(res.body.html).not.toContain('window.__VOICE__ = ')
+    })
+
+    it('plays the voiceover recorded for the version in its preview, as in its MP4', async () => {
+      versions.getOwnedVersion.mockResolvedValue({ id: 41, previewReady: true })
+      files.readProjectFiles.mockResolvedValue(exampleProjectFixture.files)
+      files.loadVideoAssets.mockResolvedValue(exampleProjectFixture.assets)
+      loadVersionVoiceover.mockResolvedValue([{ sceneId: 'aaaa1111', pcm: Buffer.alloc(4), durationMs: 2400 }])
+
+      const res = await request(app).get(`/${VIDEO_ID}/versions/1/preview`)
+
+      expect(res.status).toBe(200)
+      expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
+      expect(loadVersionVoiceover).toHaveBeenCalledWith(41, VIDEO_ID)
+      expect(res.body.html).toContain('window.__VOICE__ = {"sampleRate":24000,"clips":{"aaaa1111"')
     })
 
     it('returns 409 until the preview is ready and 404 for a missing version', async () => {

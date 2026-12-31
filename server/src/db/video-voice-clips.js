@@ -1,6 +1,6 @@
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm'
 import { getDb } from './index.js'
-import { videoVoiceClips, videos } from './schema.js'
+import { videoVersions, videoVoiceClips, videos } from './schema.js'
 
 async function selectDurations(where) {
   const rows = await getDb()
@@ -31,6 +31,24 @@ export async function readVoiceClip(videoId, key) {
   return row?.pcm ?? null
 }
 
+export async function readVoiceClips(videoId, keys) {
+  if (keys.length === 0) return new Map()
+
+  const rows = await getDb()
+    .select({ key: videoVoiceClips.key, pcm: videoVoiceClips.pcm })
+    .from(videoVoiceClips)
+    .where(and(eq(videoVoiceClips.videoId, videoId), inArray(videoVoiceClips.key, keys)))
+
+  return new Map(rows.map(row => [row.key, row.pcm]))
+}
+
+function listVersionScripts(tx, videoId) {
+  return tx
+    .select({ voiceover: videoVersions.voiceover })
+    .from(videoVersions)
+    .where(and(eq(videoVersions.videoId, videoId), isNotNull(videoVersions.voiceover)))
+}
+
 export async function saveVoiceClip({ videoId, key, text, voice, pcm, durationMs }) {
   await getDb()
     .insert(videoVoiceClips)
@@ -49,7 +67,9 @@ export async function pruneVoiceClips(videoId, keptTexts) {
 
     if (!video?.storyboard) return
 
-    const texts = keptTexts(video.storyboard)
+    const scripts = await listVersionScripts(tx, videoId)
+    const versionTexts = scripts.flatMap(row => row.voiceover.map(line => line.text))
+    const texts = [...new Set([...keptTexts(video.storyboard), ...versionTexts])]
     const unused = texts.length > 0 ? notInArray(videoVoiceClips.text, texts) : undefined
 
     await tx.delete(videoVoiceClips).where(and(eq(videoVoiceClips.videoId, videoId), unused))

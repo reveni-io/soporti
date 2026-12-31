@@ -29,6 +29,8 @@ import { keepUiPieces } from './keep-ui-pieces.js'
 import { notifyExportOutcome, notifyVersionOutcome } from './notify.js'
 import { createProgressReporter, formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { loadVersionVoiceover, prepareVersionVoiceover } from './version-voiceover.js'
+import { isNarrated } from './narration.js'
 import config from '../config.js'
 import {
   MS_PER_SECOND,
@@ -37,6 +39,7 @@ import {
   VIDEO_PHASE_MUSIC,
   VIDEO_PHASE_PREPARING,
   VIDEO_PHASE_RENDERING,
+  VIDEO_PHASE_VOICE,
   VIDEO_STATUS_FAILED,
   VIDEO_STATUS_READY,
 } from '../constants.js'
@@ -85,9 +88,13 @@ function toExportProgress({ phase, done, total, etaSeconds }) {
 }
 
 async function bundleForRender(job) {
-  const [files, assets] = await Promise.all([readProjectFiles(job.id), loadVideoAssets(job.videoId)])
+  const [files, assets, voiceover] = await Promise.all([
+    readProjectFiles(job.id),
+    loadVideoAssets(job.videoId),
+    loadVersionVoiceover(job.id, job.videoId),
+  ])
 
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
+  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover }).html
 }
 
 async function drawThumbnail(job, { durationMs, signal }) {
@@ -105,14 +112,29 @@ async function drawThumbnail(job, { durationMs, signal }) {
   }
 }
 
+async function recordVoiceover(job, { signal, reporter }) {
+  if (!isNarrated(job.video.brief)) return { script: null, storyboard: job.video.storyboard, notes: [] }
+
+  reporter.update({ phase: VIDEO_PHASE_VOICE, progress: null, step: 'Reading the script aloud' })
+
+  const voiceover = await prepareVersionVoiceover(job, { signal })
+
+  signal.throwIfAborted()
+
+  return voiceover
+}
+
 async function composePhases(job, { signal, reporter }) {
+  const { script, storyboard, notes } = await recordVoiceover(job, { signal, reporter })
+
   reporter.update({ phase: VIDEO_PHASE_PREPARING, progress: null, step: 'Preparing the project files' })
   await materializeVersionFiles(job)
   signal.throwIfAborted()
 
   reporter.update({ phase: VIDEO_PHASE_COMPOSING, step: 'Reading the brief and the storyboard' })
 
-  const { summary, durationMs } = await composeVideo(job, { signal, reporter })
+  const voiced = { ...job, video: { ...job.video, storyboard }, voiceover: script }
+  const { summary, durationMs } = await composeVideo(voiced, { signal, reporter })
 
   signal.throwIfAborted()
 
@@ -120,7 +142,7 @@ async function composePhases(job, { signal, reporter }) {
 
   const thumbnail = await drawThumbnail(job, { durationMs, signal })
 
-  return { summary, durationMs, thumbnail }
+  return { summary, durationMs, thumbnail, notes }
 }
 
 async function exportPhases(job, { signal, reporter }) {
@@ -142,8 +164,9 @@ async function exportPhases(job, { signal, reporter }) {
   }
 }
 
-async function recordSuccess(job, preview) {
-  const message = `Version ${job.version} is ready (${formatClock(preview.durationMs / MS_PER_SECOND)}).`
+async function recordSuccess(job, { notes, ...preview }) {
+  const ready = `Version ${job.version} is ready (${formatClock(preview.durationMs / MS_PER_SECOND)}).`
+  const message = [ready, ...notes].join(' ')
 
   if (!(await markPreviewReady(job, { ...preview, message }))) return
 

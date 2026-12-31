@@ -299,6 +299,30 @@ export async function materializeVersionFiles(job) {
   })
 }
 
+export async function saveVersionVoiceover(versionId, script) {
+  await getDb().update(videoVersions).set({ voiceover: script }).where(eq(videoVersions.id, versionId))
+}
+
+export async function findVersionVoiceover(videoId, version) {
+  const [row] = await getDb()
+    .select({ voiceover: videoVersions.voiceover })
+    .from(videoVersions)
+    .where(and(eq(videoVersions.videoId, videoId), eq(videoVersions.version, version)))
+    .limit(1)
+
+  return row?.voiceover ?? null
+}
+
+export async function getVersionVoiceover(versionId) {
+  const [row] = await getDb()
+    .select({ voiceover: videoVersions.voiceover })
+    .from(videoVersions)
+    .where(eq(videoVersions.id, versionId))
+    .limit(1)
+
+  return row?.voiceover ?? null
+}
+
 export async function listReadSources(versionId) {
   const [row] = await getDb()
     .select({ readSources: videoVersions.readSources })

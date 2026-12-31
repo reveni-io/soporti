@@ -34,6 +34,7 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { loadVersionVoiceover } from './version-voiceover.js'
 import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
 import { findUiPieceProblems } from './ui-pieces.js'
 
@@ -314,13 +315,17 @@ function buildAssetTools(ctx) {
 }
 
 async function loadProject(ctx) {
-  const [files, assets] = await Promise.all([readProjectFiles(ctx.job.id), loadVideoAssets(ctx.job.videoId)])
+  const [files, assets, voiceover] = await Promise.all([
+    readProjectFiles(ctx.job.id),
+    loadVideoAssets(ctx.job.videoId),
+    loadVersionVoiceover(ctx.job.id, ctx.job.videoId),
+  ])
 
-  return { files, assets }
+  return { files, assets, voiceover }
 }
 
-function bundleVersion({ files, assets }) {
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
+function bundleVersion({ files, assets, voiceover }) {
+  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover }).html
 }
 
 function countCueTypes(cues) {

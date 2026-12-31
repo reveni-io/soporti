@@ -2,7 +2,8 @@ import { FORMATS } from './bundle.js'
 import { READING_BASE_SECONDS, WORDS_PER_SECOND } from './inspect.js'
 import { FORMAT_DESCRIPTIONS, LANGUAGE_NAMES, renderDocuments, renderImages } from './storyboard-prompt.js'
 import { groupPathsByRepo } from './sources.js'
-import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
+import { isNarrated } from './narration.js'
+import { MS_PER_SECOND, VIDEO_AUDIENCE_LABELS } from '../constants.js'
 
 export const KIT_REFERENCE_SECTION = `## Video kit reference
 
@@ -223,6 +224,32 @@ function renderPrevious({ basedOn, previousSummary }) {
   return `## Version ${basedOn}\n\nThe project starts as a copy of the files of version ${basedOn}.${summary}`
 }
 
+function describeVoiceLine(line) {
+  const seconds = (line.durationMs / MS_PER_SECOND).toFixed(1)
+
+  return `- Scene \`${line.sceneId}\`, ${seconds} s: ${JSON.stringify(line.text)}`
+}
+
+const NO_VOICE_SECTION = `## Voiceover
+
+No voice can read the script of this version. If the project has \`R.voice\` calls, remove them and time the scenes without them.`
+
+function renderVoiceover(script, brief) {
+  if (isNarrated(brief) && script == null) return NO_VOICE_SECTION
+  if (!script?.length) return null
+
+  return `## Voiceover
+
+A voice reads the script of these scenes, already recorded. Each line gives the scene, how long its voice lasts and what it says:
+
+${script.map(describeVoiceLine).join('\n')}
+
+- Place each one with \`R.voice(sceneId, t)\` in \`main.js\`, at the second its scene starts speaking, usually a few tenths after the scene starts, or right at its start when the voice fills the scene. It returns the second the voice ends: time the scene's moves around it.
+- Place every one exactly once. Two voices never speak at once, and each one ends before the video does: \`check_video\` fails otherwise.
+- The kit lowers the music and the effects while a voice speaks, so write the soundtrack as usual.
+- The voice tells, the screen shows: never put its sentences on screen word for word.`
+}
+
 function renderRequest(request) {
   if (!request) return null
 
@@ -251,6 +278,7 @@ export function buildCompositionPrompt({ video, version, previousSummary, availa
     renderApprovedStoryboard(video.storyboard),
     renderSourceFiles(sources.pending),
     renderMissingSources(sources.missing),
+    renderVoiceover(version.voiceover, video.brief),
     renderPrevious({ basedOn: version.basedOn, previousSummary }),
     renderRequest(version.request),
     `## Your task\n\n${describeCompositionTask({ version, hasFiles })}`,

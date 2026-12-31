@@ -21,13 +21,13 @@ export class VoiceoverUnavailableError extends Error {
   }
 }
 
-function clipKey(text, language, voice) {
+export function clipKey(text, language, voice) {
   return createHash('sha256')
     .update(JSON.stringify([text, language, voice.provider, voice.id]))
     .digest('hex')
 }
 
-function pcmDurationMs(pcm) {
+export function pcmDurationMs(pcm) {
   return Math.round((pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE) * MS_PER_SECOND)
 }
 
@@ -103,12 +103,16 @@ async function recordClip(video, { clip, voice, userId }) {
   return pcm
 }
 
-function recordClipOnce(video, { clip, voice, userId }) {
-  const id = `${video.id}:${clip.key}`
+function recordAgain(videoId, key, record) {
+  return () => recordClipOnce(videoId, key, record)
+}
 
-  if (RECORDINGS.has(id)) return RECORDINGS.get(id)
+export function recordClipOnce(videoId, key, record) {
+  const id = `${videoId}:${key}`
 
-  const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
+  if (RECORDINGS.has(id)) return RECORDINGS.get(id).catch(recordAgain(videoId, key, record))
+
+  const recording = record().finally(() => RECORDINGS.delete(id))
 
   RECORDINGS.set(id, recording)
 
@@ -127,5 +131,5 @@ export async function readSceneVoice(video, sceneId, { userId }) {
 
   if (stored) return stored
 
-  return recordClipOnce(video, { clip, voice, userId })
+  return recordClipOnce(video.id, clip.key, () => recordClip(video, { clip, voice, userId }))
 }
