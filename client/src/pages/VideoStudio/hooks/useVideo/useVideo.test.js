@@ -52,6 +52,22 @@ describe('useVideo', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('reads the video again when asked to', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(detail('storyboard')))
+      .mockResolvedValueOnce(respond({ video: { ...detail('storyboard').video, title: 'Measured' } }))
+
+    const { result } = renderHook(() => useVideo('tok', VIDEO_ID, vi.fn()))
+
+    await advance(0)
+    await act(() => result.current.reload())
+
+    expect(result.current.video.title).toBe('Measured')
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toBe(`/api/videos/${VIDEO_ID}`)
+  })
+
   it('stops polling when the storyboard is ready', async () => {
     global.fetch = vi
       .fn()

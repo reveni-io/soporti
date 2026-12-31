@@ -2,7 +2,8 @@ import { useId } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useVoiceCatalogue } from '../hooks/useVoiceCatalogue/useVoiceCatalogue.js'
-import { useVoicePreview } from '../hooks/useVoicePreview/useVoicePreview.js'
+import { useVoicePreview } from '../../../../hooks/useVoicePreview/useVoicePreview.js'
+import { getVoicePreview } from '../../../../services/services.js'
 import './VoicePicker.css'
 
 const ICON_SIZE = 18
@@ -30,7 +31,7 @@ function describeVoice(voice) {
 
 export default function VoicePicker({ token, provider, chosenId, filterByLanguage, onUse, onLogout }) {
   const catalogue = useVoiceCatalogue({ token, provider, onLogout })
-  const preview = useVoicePreview({ token, provider, onLogout })
+  const preview = useVoicePreview({ load: voiceId => getVoicePreview(token, { provider, voiceId }), onLogout })
   const { saving, error, save } = useSaveField(onLogout)
 
   function handleUse(voice) {

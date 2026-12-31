@@ -14,6 +14,7 @@ export default function StudioPanel({
   busy,
   actions,
   editor,
+  voice,
   onGenerate,
 }) {
   const { stage, storyboard } = video
@@ -37,6 +38,7 @@ export default function StudioPanel({
       <StoryboardPanel
         video={video}
         editor={editor}
+        voice={voice}
         canGenerate={stage === VIDEO_STAGES.STORYBOARD && !busy}
         onGenerate={onGenerate}
       />

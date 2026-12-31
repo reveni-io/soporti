@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getVoicePreview, isUnauthorized } from '../../../../../services/services.js'
+import { isUnauthorized } from '../../services/services.js'
 
 function release(playback) {
   if (!playback) return
@@ -8,10 +8,10 @@ function release(playback) {
   URL.revokeObjectURL(playback.url)
 }
 
-export function useVoicePreview({ token, provider, onLogout }) {
+export function useVoicePreview({ load, onLogout }) {
   const [playingId, setPlayingId] = useState(null)
   const [loadingId, setLoadingId] = useState(null)
-  const [error, setError] = useState(null)
+  const [failure, setFailure] = useState(null)
   const playback = useRef(null)
   const requested = useRef(null)
 
@@ -30,52 +30,53 @@ export function useVoicePreview({ token, provider, onLogout }) {
     setLoadingId(null)
   }
 
-  function play(voiceId, blob) {
+  function play(id, blob) {
     const url = URL.createObjectURL(blob)
     const audio = new Audio(url)
 
     playback.current = { audio, url }
     audio.addEventListener('ended', stop)
     setLoadingId(null)
-    setPlayingId(voiceId)
+    setPlayingId(id)
     audio.play().catch(err => {
       if (playback.current?.audio !== audio) return
 
       stop()
-      setError(err.message)
+      setFailure({ id, message: err.message })
     })
   }
 
-  function fail(err) {
+  function fail(id, err) {
     setLoadingId(null)
 
     if (isUnauthorized(err)) {
       onLogout?.()
       return
     }
-    setError(err.message)
+
+    setFailure({ id, message: err.message })
   }
 
-  async function toggle(voiceId) {
-    const isCurrent = playingId === voiceId || loadingId === voiceId
+  async function toggle(id) {
+    const isCurrent = playingId === id || loadingId === id
 
     stop()
-    setError(null)
+    setFailure(null)
 
     if (isCurrent) return
 
-    const request = { voiceId }
+    const request = { id }
 
     requested.current = request
-    setLoadingId(voiceId)
+    setLoadingId(id)
     try {
-      const blob = await getVoicePreview(token, { provider, voiceId })
+      const blob = await load(id)
 
-      if (requested.current === request) play(voiceId, blob)
+      if (requested.current === request) play(id, blob)
     } catch (err) {
-      if (requested.current === request) fail(err)
+      if (requested.current === request) fail(id, err)
     }
   }
 
-  return { playingId, loadingId, error, toggle }
+  return { playingId, loadingId, error: failure?.message ?? null, errorId: failure?.id ?? null, toggle }
 }

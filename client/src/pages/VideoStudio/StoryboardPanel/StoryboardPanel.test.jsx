@@ -95,6 +95,40 @@ describe('StoryboardPanel', () => {
     expect(notices).toHaveTextContent('Soporti guessed how they look: @acme/calendar')
   })
 
+  it('names the scenes whose voiceover does not fit before generating', () => {
+    const video = { ...storyboardVideoFixture, storyboardNotices: { longNarrations: ['2. Pick a template'] } }
+
+    render(<StoryboardPanel video={video} editor={editor()} canGenerate onGenerate={vi.fn()} />)
+
+    expect(screen.getByRole('region', { name: 'Before you generate' })).toHaveTextContent(
+      'Their voiceover takes longer to say than the scene lasts. Shorten it or give them more time: 2. Pick a template'
+    )
+  })
+
+  it('shows the voiceover of the selected scene only for a video that has one', () => {
+    const voice = { playingId: null, loadingId: null, error: null, errorId: null, toggle: vi.fn() }
+    const narrated = { ...storyboardVideoFixture, brief: { ...storyboardVideoFixture.brief, voiceover: true } }
+    const scenes = SCENES.map(scene => ({ ...scene, narration: 'Pick one and send it.', narrationSeconds: 1.9 }))
+
+    const { rerender } = render(
+      <StoryboardPanel
+        video={storyboardVideoFixture}
+        editor={editor({ scenes })}
+        voice={voice}
+        canGenerate
+        onGenerate={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('textbox', { name: 'Voiceover' })).toBeNull()
+
+    rerender(
+      <StoryboardPanel video={narrated} editor={editor({ scenes })} voice={voice} canGenerate onGenerate={vi.fn()} />
+    )
+    expect(screen.getByRole('textbox', { name: 'Voiceover' })).toHaveValue('Pick one and send it.')
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeEnabled()
+  })
+
   it('shows no notices for a storyboard that found everything or has none stored', () => {
     const video = { ...storyboardVideoFixture, storyboardNotices: { missingImages: [], missingLibraries: [] } }
 

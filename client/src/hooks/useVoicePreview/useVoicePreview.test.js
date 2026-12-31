@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useVoicePreview } from './useVoicePreview.js'
+import { getVoicePreview } from '../../services/services.js'
+
+function previewOf(voiceId) {
+  return getVoicePreview('tok', { provider: 'openai', voiceId })
+}
 
 function blobResponse() {
   return { ok: true, status: 200, blob: async () => new Blob(['wav']) }
@@ -26,7 +31,7 @@ afterEach(() => {
 
 describe('useVoicePreview', () => {
   it('plays a voice until its sample ends', async () => {
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     await act(() => result.current.toggle('ash'))
     expect(result.current.playingId).toBe('ash')
@@ -39,10 +44,11 @@ describe('useVoicePreview', () => {
   })
 
   it('stops the voice that was playing before playing another', async () => {
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     await act(() => result.current.toggle('ash'))
     const first = lastAudio()
+
     await act(() => result.current.toggle('sage'))
 
     expect(result.current.playingId).toBe('sage')
@@ -57,8 +63,10 @@ describe('useVoicePreview', () => {
   it('plays only the latest press when a voice is pressed again before its first sample arrives', async () => {
     const pending = []
     const samples = [new Blob(['ash-1']), new Blob(['sage']), new Blob(['ash-2'])]
+
     global.fetch = vi.fn(() => new Promise(done => pending.push(done)))
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     act(() => {
       result.current.toggle('ash')
@@ -88,8 +96,10 @@ describe('useVoicePreview', () => {
 
   it('stops a voice whose sample is still loading when pressed again', async () => {
     let resolve
+
     global.fetch = vi.fn(() => new Promise(done => (resolve = done)))
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'cartesia' }))
+
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     act(() => {
       result.current.toggle('voice-clara')
@@ -107,11 +117,13 @@ describe('useVoicePreview', () => {
 
   it('says why the browser refused to play', async () => {
     window.HTMLMediaElement.prototype.play.mockRejectedValue(new Error('Playback was blocked.'))
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     await act(() => result.current.toggle('ash'))
 
     await waitFor(() => expect(result.current.error).toBe('Playback was blocked.'))
+    expect(result.current.errorId).toBe('ash')
     expect(result.current.playingId).toBeNull()
   })
 
@@ -120,15 +132,19 @@ describe('useVoicePreview', () => {
       name: 'AbortError',
     })
     let rejectFirst
+
     window.HTMLMediaElement.prototype.play
       .mockImplementationOnce(() => new Promise((_, reject) => (rejectFirst = reject)))
       .mockResolvedValue()
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     await act(() => result.current.toggle('ash'))
     const ashAudio = lastAudio()
+
     await act(() => result.current.toggle('sage'))
     const sageAudio = lastAudio()
+
     await act(async () => rejectFirst(interrupted))
 
     expect(result.current.playingId).toBe('sage')
@@ -142,8 +158,10 @@ describe('useVoicePreview', () => {
 
   it('logs out when the session expired', async () => {
     const onLogout = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
-    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai', onLogout }))
+
+    const { result } = renderHook(() => useVoicePreview({ load: previewOf, onLogout }))
 
     await act(() => result.current.toggle('ash'))
 
@@ -152,10 +170,11 @@ describe('useVoicePreview', () => {
   })
 
   it('stops the sound and frees it when the page goes away', async () => {
-    const { result, unmount } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+    const { result, unmount } = renderHook(() => useVoicePreview({ load: previewOf }))
 
     await act(() => result.current.toggle('ash'))
     const audio = lastAudio()
+
     unmount()
 
     expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)

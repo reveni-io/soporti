@@ -29,6 +29,10 @@ export function setSceneText(scenes, id, onScreenText) {
   return scenes.map(scene => (scene.id === id ? { ...scene, onScreenText } : scene))
 }
 
+export function setSceneNarration(scenes, id, narration) {
+  return scenes.map(scene => (scene.id === id ? { ...scene, narration, narrationSeconds: null } : scene))
+}
+
 export function moveScene(scenes, id, offset) {
   const index = scenes.findIndex(scene => scene.id === id)
   const target = index + offset
@@ -75,6 +79,14 @@ export function stepDuration(scenes, id, direction) {
   return scenes.map(item => (item.id === id ? { ...item, durationSeconds } : item))
 }
 
+function toSceneEdit({ id, onScreenText, durationSeconds, narration }) {
+  const edit = { id, onScreenText, durationSeconds }
+
+  if (typeof narration !== 'string') return edit
+
+  return { ...edit, narration }
+}
+
 export function toStoryboardEdit(scenes) {
-  return scenes.map(({ id, onScreenText, durationSeconds }) => ({ id, onScreenText, durationSeconds }))
+  return scenes.map(toSceneEdit)
 }

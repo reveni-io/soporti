@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import {
@@ -6,20 +6,37 @@ import {
   canStepDuration,
   moveScene,
   removeScene,
+  setSceneNarration,
   setSceneText,
   stepDuration,
 } from '../../storyboard-edits.js'
-import { VIDEO_SCENE_TEXT_MAX_LENGTH } from '../../../../constants.js'
+import { VIDEO_NARRATION_MAX_LENGTH, VIDEO_SCENE_TEXT_MAX_LENGTH } from '../../../../constants.js'
 import './SceneEditor.css'
 
 const ICON_SIZE = 18
+const LISTEN_ICON_SIZE = 16
 const TEXT_ROWS = 3
+const MEASURING_NARRATION = 'Working out how long it takes to say...'
 
 function describeSource(source, mainRepo) {
   return source.repo === mainRepo ? source.path : `${source.repo}/${source.path}`
 }
 
-export default function SceneEditor({ scenes, scene, mainRepo, isEditable, isBusy = false, onEdit, onSelect }) {
+function describeFit(scene) {
+  if (!scene.narration.trim()) return 'No voice in this scene.'
+  if (scene.narrationSeconds === null) return MEASURING_NARRATION
+  if (isLongNarration(scene)) {
+    return `It takes about ${scene.narrationSeconds} s to say. Shorten it or give the scene more time.`
+  }
+
+  return `It takes about ${scene.narrationSeconds} s to say, and the scene lasts ${scene.durationSeconds} s.`
+}
+
+function isLongNarration(scene) {
+  return Boolean(scene.narration.trim()) && scene.narrationSeconds > scene.durationSeconds
+}
+
+export default function SceneEditor({ scenes, scene, mainRepo, isEditable, isBusy = false, voice, onEdit, onSelect }) {
   const heading = useRef(null)
   const earlier = useRef(null)
   const later = useRef(null)
@@ -86,6 +103,7 @@ export default function SceneEditor({ scenes, scene, mainRepo, isEditable, isBus
       </div>
 
       <SceneText scene={scene} isEditable={isEditable} onEdit={onEdit} />
+      {voice && <SceneVoiceover scene={scene} isEditable={isEditable} voice={voice} onEdit={onEdit} />}
       <SceneDuration scenes={scenes} scene={scene} isEditable={isEditable} onEdit={onEdit} />
 
       <SceneSources sources={scene.sources ?? []} mainRepo={mainRepo} />
@@ -142,6 +160,54 @@ function SceneText({ scene, isEditable, onEdit }) {
         onChange={handleChange}
       />
     </label>
+  )
+}
+
+function SceneVoiceover({ scene, isEditable, voice, onEdit }) {
+  const labelId = useId()
+  const isActive = voice.playingId === scene.id || voice.loadingId === scene.id
+  const isEmpty = !scene.narration.trim()
+  const error = voice.errorId === scene.id ? voice.error : null
+
+  function handleChange(event) {
+    const narration = event.target.value
+
+    onEdit(current => setSceneNarration(current, scene.id, narration))
+  }
+
+  return (
+    <div className="scene-editor__field">
+      <div className="scene-editor__voice-head">
+        <span id={labelId} className="scene-editor__label">
+          Voiceover
+        </span>
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm scene-editor__listen"
+          disabled={isEmpty && !isActive}
+          onClick={() => voice.toggle(scene.id)}
+        >
+          <Icon name={isActive ? 'volume-off' : 'volume'} size={LISTEN_ICON_SIZE} />
+          {isActive ? 'Stop' : 'Listen'}
+        </button>
+      </div>
+      {isEditable ? (
+        <textarea
+          aria-labelledby={labelId}
+          className="textarea"
+          rows={TEXT_ROWS}
+          maxLength={VIDEO_NARRATION_MAX_LENGTH}
+          value={scene.narration}
+          onChange={handleChange}
+        />
+      ) : (
+        <p className="scene-editor__text">{scene.narration}</p>
+      )}
+      <p className={`scene-editor__fit${isLongNarration(scene) ? ' scene-editor__fit--long' : ''}`} role="status">
+        {describeFit(scene)}
+      </p>
+      {error && <p className="alert alert--error">{error}</p>}
+    </div>
   )
 }
 

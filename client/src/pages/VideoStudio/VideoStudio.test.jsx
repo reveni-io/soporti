@@ -38,6 +38,18 @@ function productionVideo(versions, overrides = {}) {
   }
 }
 
+function narratedVideo(narrationSeconds) {
+  const scenes = storyboardVideoFixture.storyboard.scenes.map(scene => {
+    return { ...scene, narration: 'Write once, send often.', narrationSeconds }
+  })
+
+  return {
+    ...storyboardVideoFixture,
+    brief: { ...storyboardVideoFixture.brief, voiceover: true },
+    storyboard: { ...storyboardVideoFixture.storyboard, scenes },
+  }
+}
+
 function callsTo(method, url) {
   return global.fetch.mock.calls.filter(([calledUrl, options = {}]) => {
     return calledUrl === url && (options.method ?? 'GET') === method
@@ -211,6 +223,81 @@ describe('VideoStudio', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The video must last from 5 to 90 seconds in total.')
     expect(screen.getByText('7 s')).toBeInTheDocument()
     expect(callsTo('POST', `${VIDEO_URL}/generate`)).toHaveLength(0)
+  })
+
+  it('saves a voiceover still being typed before it reads it aloud', async () => {
+    const user = userEvent.setup()
+    const narrated = narratedVideo(1.5)
+    const sceneId = narrated.storyboard.scenes[0].id
+
+    URL.createObjectURL = vi.fn(() => 'blob:scene')
+    URL.revokeObjectURL = vi.fn()
+
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue()
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: narrated }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: narrated }),
+      [`GET ${VIDEO_URL}/scenes/${sceneId}/voice`]: respondBlob('wav'),
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const script = await screen.findByRole('textbox', { name: 'Voiceover' })
+
+    await user.clear(script)
+    await user.type(script, 'Sounds like you.')
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
+
+    const requests = global.fetch.mock.calls.map(([url, options = {}]) => `${options.method ?? 'GET'} ${url}`)
+
+    expect(requests.filter(request => request !== `GET ${VIDEO_URL}`)).toEqual([
+      `PUT ${VIDEO_URL}/storyboard`,
+      `GET ${VIDEO_URL}/scenes/${sceneId}/voice`,
+    ])
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].narration).toBe(
+      'Sounds like you.'
+    )
+    expect(play).toHaveBeenCalledTimes(1)
+    play.mockRestore()
+  })
+
+  it('shows the length the voice really took once a voiceover was read aloud', async () => {
+    const user = userEvent.setup()
+    const sceneId = storyboardVideoFixture.storyboard.scenes[0].id
+    const voiceUrl = `${VIDEO_URL}/scenes/${sceneId}/voice`
+
+    URL.createObjectURL = vi.fn(() => 'blob:scene')
+    URL.revokeObjectURL = vi.fn()
+
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue()
+
+    global.fetch = vi.fn().mockImplementation(url => {
+      if (url === voiceUrl) return Promise.resolve(respondBlob('wav'))
+
+      const isRecorded = global.fetch.mock.calls.some(([calledUrl]) => calledUrl === voiceUrl)
+
+      return Promise.resolve(respond({ video: narratedVideo(isRecorded ? 1.9 : 1.5) }))
+    })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('It takes about 1.5 s to say, and the scene lasts 6 s.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Listen' }))
+
+    expect(await screen.findByText('It takes about 1.9 s to say, and the scene lasts 6 s.')).toBeInTheDocument()
+    expect(callsTo('GET', voiceUrl)).toHaveLength(1)
+    expect(callsTo('GET', VIDEO_URL)).toHaveLength(2)
+    play.mockRestore()
   })
 
   it('saves an edit still being typed before it sends a message', async () => {

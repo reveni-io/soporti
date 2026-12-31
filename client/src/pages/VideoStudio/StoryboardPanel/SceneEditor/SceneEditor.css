@@ -47,6 +47,29 @@
   resize: vertical;
 }
 
+.scene-editor__voice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp3);
+}
+
+.scene-editor__listen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp1);
+  border-color: transparent;
+}
+
+.scene-editor__fit {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.scene-editor__fit--long {
+  color: var(--warning-text);
+}
+
 .scene-editor__label {
   color: var(--text-primary);
   font-size: var(--fs-md);
