@@ -4,7 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from './__fixtures__/video.js'
-import { VIDEO_BRIEF_FOCUS, VIDEO_PREVIEW_MESSAGES, VIDEO_PREVIEW_SOURCE } from '../../constants.js'
+import {
+  VIDEO_BRIEF_FOCUS,
+  VIDEO_MAX_ATTACHMENTS,
+  VIDEO_PREVIEW_MESSAGES,
+  VIDEO_PREVIEW_SOURCE,
+} from '../../constants.js'
 
 const VIDEO_ID = storyboardVideoFixture.id
 const VIDEO_URL = `/api/videos/${VIDEO_ID}`
@@ -430,13 +435,13 @@ describe('VideoStudio', () => {
     expect(onPickerOpened.mock.calls[0][0].target).toBe(fileInput)
   })
 
-  it('stops offering to attach a logo while the message already holds five files', async () => {
+  it('stops offering to attach a logo while the message already holds as many files as it can take', async () => {
     const user = userEvent.setup()
     const video = {
       ...storyboardVideoFixture,
       storyboardNotices: { missingImages: ['Acme logo'], missingLibraries: ['@acme/calendar'] },
     }
-    const names = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf']
+    const names = Array.from({ length: VIDEO_MAX_ATTACHMENTS }, (_, index) => `file-${index + 1}.pdf`)
     const uploads = Object.fromEntries(
       names.map(name => [`POST /api/attachments?name=${name}`, respond({ attachment: { name, text: 'Notes' } })])
     )
@@ -458,7 +463,7 @@ describe('VideoStudio', () => {
       names.map(name => new File(['%PDF'], name, { type: 'application/pdf' }))
     )
 
-    expect(await within(conversation).findByText('e.pdf')).toBeInTheDocument()
+    expect(await within(conversation).findByText(names.at(-1))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Attach a logo' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Add the repo' })).toBeEnabled()
   })
