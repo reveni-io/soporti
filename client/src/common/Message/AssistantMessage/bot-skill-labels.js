@@ -1,13 +1,19 @@
-import { BOT_SKILL_PART } from '../../../constants.js'
+import {
+  BOT_SKILL_FORGOTTEN,
+  BOT_SKILL_PART,
+  BOT_SKILL_SAVED,
+  BOT_SKILL_UPDATED,
+  BOT_SKILL_USED,
+} from '../../../constants.js'
 
 const ACTION_LABELS = {
-  used: 'Used skill',
-  saved: 'Saved skill',
-  updated: 'Changed skill',
-  forgotten: 'Forgot skill',
+  [BOT_SKILL_USED]: 'Used skill',
+  [BOT_SKILL_SAVED]: 'Saved skill',
+  [BOT_SKILL_UPDATED]: 'Changed skill',
+  [BOT_SKILL_FORGOTTEN]: 'Forgot skill',
 }
 
-const ACTION_WEIGHT = { used: 0, saved: 1, updated: 2, forgotten: 3 }
+const ACTION_WEIGHT = { [BOT_SKILL_USED]: 0, [BOT_SKILL_SAVED]: 1, [BOT_SKILL_UPDATED]: 2, [BOT_SKILL_FORGOTTEN]: 3 }
 
 function strongerAction(current, next) {
   return ACTION_WEIGHT[next] > ACTION_WEIGHT[current] ? next : current
