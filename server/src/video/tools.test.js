@@ -757,6 +757,7 @@ describe('check_video source files', () => {
     expect(hashFilesAt).toHaveBeenCalledTimes(1)
     expect(hashFilesAt).toHaveBeenCalledWith(BRANCH_WORKTREE, ['views/checkout'])
     expect(hashFiles).not.toHaveBeenCalled()
+    expect(addReadSource).toHaveBeenCalledTimes(1)
     expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: VIEW_SHA })
   })
 

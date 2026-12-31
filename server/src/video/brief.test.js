@@ -274,6 +274,17 @@ describe('parseBrief', () => {
 
     expect(listRepos).not.toHaveBeenCalled()
   })
+
+  it('does not call GitHub when the repo list is empty, missing or too long', async () => {
+    listRepos.mockRejectedValue(new Error('GitHub is not configured'))
+
+    const tooMany = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+
+    expect((await parseBrief(validBrief({ repos: [] }), 7)).error).toBe('Pick at least one repo.')
+    expect((await parseBrief(validBrief({ repos: undefined }), 7)).error).toBe('Pick at least one repo.')
+    expect((await parseBrief(validBrief({ repos: tooMany }), 7)).error).toBe('Pick at most 5 repos.')
+    expect(listRepos).not.toHaveBeenCalled()
+  })
 })
 
 describe('briefTitle', () => {

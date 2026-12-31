@@ -45,6 +45,7 @@ describe('withBriefWorkspace', () => {
     })
 
     expect(paths).toEqual([WORKTREE, null])
+    expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
     expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', 482)
     expect(release).toHaveBeenCalledTimes(1)
   })
@@ -95,9 +96,13 @@ describe('reading files in a workspace', () => {
     expect(String(await readBinaryFileIn(workspaceFor, 'acme/shop', 'logo.svg', { maxBytes: 10 }))).toBe('branch')
     expect(String(await readBinaryFileIn(null, 'acme/shop', 'logo.svg', { maxBytes: 10 }))).toBe('main')
 
+    expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
     expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['src/a.ts'])
+    expect(filterExistingFiles).toHaveBeenCalledTimes(1)
     expect(filterExistingFiles).toHaveBeenCalledWith('acme/ui', ['src/b.ts'])
+    expect(readBinaryFileAt).toHaveBeenCalledTimes(1)
     expect(readBinaryFileAt).toHaveBeenCalledWith(WORKTREE, 'logo.svg', { maxBytes: 10 })
+    expect(readBinaryFile).toHaveBeenCalledTimes(1)
     expect(readBinaryFile).toHaveBeenCalledWith('acme/shop', 'logo.svg', { maxBytes: 10 })
   })
 })

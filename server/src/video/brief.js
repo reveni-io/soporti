@@ -35,14 +35,18 @@ export function parseIdea(value) {
   return { value: idea }
 }
 
-function parseRepos(value, { availableRepos, isRequired }) {
+function parseRepoList(value, { isRequired }) {
   if (value === undefined && !isRequired) return { value: [] }
   if (!Array.isArray(value) || (isRequired && value.length === 0)) return { error: 'Pick at least one repo.' }
   if (value.length > MAX_VIDEO_REPOS) return { error: `Pick at most ${MAX_VIDEO_REPOS} repos.` }
 
-  const repos = [...new Set(value.map(trimmedString))]
+  return { value: [...new Set(value.map(trimmedString))] }
+}
+
+function checkReposAvailable(repos, availableRepos) {
   const available = new Set(availableRepos)
   const unavailable = repos.find(repo => !available.has(repo))
+
   if (unavailable !== undefined) return { error: `The repo ${unavailable || '(empty)'} is not available.` }
 
   return { value: repos }
@@ -193,8 +197,12 @@ export async function parseBrief(brief, userId, { keptImageIds = new Set(), kept
 
   const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
   const link = findPullRequestLink(idea)
+  const repoList = parseRepoList(brief.repos, { isRequired: !link })
+
+  if (repoList.error) return repoList
+
   const availableRepos = (await listRepos()).map(repo => repo.fullName)
-  const repos = parseRepos(brief.repos, { availableRepos, isRequired: !link })
+  const repos = checkReposAvailable(repoList.value, availableRepos)
 
   if (repos.error) return repos
 
