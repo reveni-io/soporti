@@ -43,6 +43,7 @@ export function listStoryboardBriefChanges(video) {
 
 function countKeys(attachments) {
   const counts = new Map()
+
   for (const attachment of attachments)
     counts.set(attachmentKey(attachment), (counts.get(attachmentKey(attachment)) ?? 0) + 1)
 

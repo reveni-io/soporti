@@ -696,12 +696,16 @@ describe('retryVersion', () => {
     queue = [[{ id: 41 }]]
 
     expect(await db.retryVersion({ videoId: VIDEO_ID, userId: 7, version: 2 })).toBe('ok')
+
     const [update] = writes('update', 'video_versions')
+    const { sql, params } = dialect.sqlToQuery(update.steps.where)
+
     expect(update.steps.set).toMatchObject({ status: 'queued', resume: true, error: null, cancelRequested: false })
-    expect(dialect.sqlToQuery(update.steps.where).sql).toContain(
+    expect(sql).toContain(
       'exists (select 1 from "videos" where "videos"."id" = "video_versions"."video_id" and "videos"."stage" = $'
     )
-    expect(dialect.sqlToQuery(update.steps.where).sql).toContain('for share)')
+    expect(sql).toContain('for share)')
+    expect(params).toContain('production')
   })
 
   it('tells a version in the wrong state from a missing one', async () => {
