@@ -6,6 +6,8 @@ export const VERSION_STATUSES = {
   CANCELLED: 'cancelled',
 }
 
+export const VERSION_PHASES = { VOICE: 'voice', PREPARING: 'preparing', COMPOSING: 'composing', READY: 'ready' }
+
 const MINUTES_PER_QUEUED_VIDEO = 15
 const SLUG_SEPARATOR_RE = /[^a-z0-9]+/g
 const SLUG_EDGES_RE = /^-+|-+$/g

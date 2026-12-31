@@ -2,14 +2,14 @@ import PhaseStepper from '../PhaseStepper/PhaseStepper.jsx'
 import ContactSheets from '../ContactSheets/ContactSheets.jsx'
 import ProgressBar from '../../../../common/ProgressBar/ProgressBar.jsx'
 import { describeEta } from '../../../../common/VideoStatusBadge/describe-eta.js'
+import { VERSION_PHASES } from '../../version-state.js'
 import './GenerationView.css'
 
 const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit' }
-const VOICE_PHASE = 'voice'
 
 export default function GenerationView({ video, version, token, onLogout }) {
   const eta = describeEta(version.etaSeconds)
-  const hasVoice = version.phase === VOICE_PHASE || version.hasVoiceover === true
+  const hasVoice = version.phase === VERSION_PHASES.VOICE || version.hasVoiceover === true
 
   return (
     <div className="generation-view">
