@@ -621,6 +621,32 @@ describe('startStoryboardDraft', () => {
     expect(message.content[1]).toEqual({ type: 'input_image', image: 'data:image/png;base64,aGk=' })
   })
 
+  it('sends the images of the last message as input images and lists the earlier ones by imageId', async () => {
+    const logoId = '99999999-9999-4999-8999-999999999999'
+    const messages = [
+      { role: 'user', content: 'Use this one.', attachments: [{ name: 'old.png', imageId: IMAGE_ID }] },
+      { role: 'assistant', content: 'Done.', attachments: [] },
+      { role: 'user', content: '', attachments: [{ name: 'logo.png', imageId: logoId }] },
+    ]
+    getVideo.mockResolvedValue(video({ messages }))
+    getAttachmentImages.mockResolvedValue(new Map([[logoId, 'data:image/png;base64,aGk=']]))
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Only')]) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(getAttachmentImages).toHaveBeenCalledTimes(1)
+    expect(getAttachmentImages).toHaveBeenCalledWith([logoId], 7)
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+    const [message] = runStreamed.mock.calls[0][1]
+    expect(message.content[0].text).toContain('**User:** Use this one. (attached: old.png)')
+    expect(message.content[0].text).toContain('**User:** (attached: logo.png)')
+    expect(message.content[0].text).toContain(`- logo.png (attached below, imageId \`${logoId}\`)`)
+    expect(message.content[0].text).toContain(`- old.png (image, imageId \`${IMAGE_ID}\`)`)
+    expect(message.content).toHaveLength(2)
+    expect(message.content[1]).toEqual({ type: 'input_image', image: 'data:image/png;base64,aGk=' })
+  })
+
   describe('from a pull request', () => {
     it('reads the branch of the pull request, hands its content over as information and releases the copy', async () => {
       const release = vi.fn()

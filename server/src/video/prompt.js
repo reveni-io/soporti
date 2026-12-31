@@ -9,6 +9,7 @@ import {
   renderImages,
 } from './storyboard-prompt.js'
 import { listBriefChanges } from './brief-changes.js'
+import { renderMessageAttachments } from './message-attachments.js'
 import { describeSources, groupPathsByRepo } from './sources.js'
 import { isNarrated } from './narration.js'
 import { toOneLine } from './ui-pieces.js'

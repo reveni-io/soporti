@@ -58,6 +58,12 @@ async function seedUiPiecesQuietly(job) {
   }
 }
 
+async function loadAttachments(job) {
+  const rows = await listMessageAttachments(job.videoId)
+
+  return splitVersionAttachments(rows, job.version)
+}
+
 async function loadPromptContext(job, workspace) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
@@ -72,7 +78,11 @@ async function loadPromptContext(job, workspace) {
   return { images, attachments, frames, hasFiles: !isSeeded && files.length > 0, base, sources, uiPieces }
 }
 
-function buildInput(job, { images, hasFiles, base, sources, uiPieces, isBranchRead }) {
+function listAttachmentImageIds(job, { current, earlier }) {
+  return new Set(attachmentImageIds([...job.video.brief.attachments, ...current, ...earlier]))
+}
+
+function buildInput(job, { images, attachments, hasFiles, base, sources, uiPieces, isBranchRead }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -204,6 +214,7 @@ async function composeWithWorkspace(job, { signal, reporter, workspace }) {
     job,
     reporter,
     signal,
+    attachmentImageIds: listAttachmentImageIds(job, context.attachments),
     workspaceFor: workspace.workspaceFor,
     state: { lastCheck: null, revision: 0, pendingSources, readSources: mapReadSources(read) },
   }

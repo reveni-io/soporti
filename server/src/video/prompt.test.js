@@ -265,6 +265,7 @@ describe('buildCompositionPrompt', () => {
       video: { brief: { ...BRIEF, source }, storyboard: STORYBOARD },
       version: { basedOn: null, request: null, resume: false },
       previousSummary: null,
+      attachments: NO_ATTACHMENTS,
       availableImageIds: new Set(),
       hasFiles: false,
       sources: NO_SOURCES,

@@ -126,6 +126,7 @@ function constantTexts() {
         },
         version: COMPOSITION_VERSIONS[0],
         previousSummary: null,
+        attachments: { current: [], earlier: [] },
         availableImageIds: AVAILABLE_IMAGE_IDS,
         hasFiles: false,
         sources: SOURCES,
