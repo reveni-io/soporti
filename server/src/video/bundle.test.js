@@ -68,6 +68,21 @@ describe('bundleProject', () => {
     })
   })
 
+  it('hands the page each scene voiceover with its length, and nothing when the video has none', () => {
+    const pcm = Buffer.from([1, 0, 255, 127])
+    const voiceover = [{ sceneId: 'a1', pcm, durationMs: 2350 }]
+
+    const voiced = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover }).html
+    const silent = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render' }).html
+
+    expect(voiced).toContain(
+      `window.__VOICE__ = {"sampleRate":24000,"clips":{"a1":{"duration":2.35,"pcm":"${pcm.toString('base64')}"}}}`
+    )
+    expect(voiced.replace(/\nwindow\.__VOICE__ = [^\n]*/, '')).toBe(silent)
+    expect(silent).not.toContain('__VOICE__')
+    expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover: [] }).html).toBe(silent)
+  })
+
   it('exposes the project and the assets as data URLs to the page', () => {
     const assets = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
 
