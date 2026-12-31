@@ -8,9 +8,10 @@ const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
 const shortcut = await import('../shortcut/client.js')
 const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
-const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
+const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
+const STORY_SOURCE = { kind: VIDEO_SOURCE_STORY, tool: 'shortcut', id: STORY_ID }
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
 const REPO = 'acme/shop'
@@ -18,6 +19,8 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
 const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER}`
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
+const PULL_REQUEST_TITLE = 'Add recurring orders'
+const BRANCH = 'feat/recurring-orders'
 const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
 
 function validBrief(overrides = {}) {
@@ -92,7 +95,7 @@ describe('parseBrief', () => {
     it('keeps only the reference to the story and names the video after it', async () => {
       const result = await parseBrief(validBrief({ idea: STORY_LINK }), 7)
 
-      expect(result.value.source).toEqual({ kind: 'story', tool: 'shortcut', id: STORY_ID })
+      expect(result.value.source).toEqual(STORY_SOURCE)
       expect(result.value.repos).toEqual(['acme/shop'])
       expect(result.sourceTitle).toBe('Repeat an order')
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
@@ -194,14 +197,11 @@ describe('parseBrief', () => {
   })
 
   it('keeps the story of a saved video while its idea is unchanged, even once the task tool is disconnected', async () => {
-    const savedBrief = {
-      ...validBrief({ idea: STORY_LINK }),
-      source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
-    }
+    const savedBrief = { ...validBrief({ idea: STORY_LINK }), source: STORY_SOURCE }
 
     const result = await parseBrief(validBrief({ idea: STORY_LINK, durationSeconds: 60 }), 7, { savedBrief })
 
-    expect(result.value.source).toEqual({ kind: 'story', tool: 'shortcut', id: STORY_ID })
+    expect(result.value.source).toEqual(STORY_SOURCE)
     expect(result.value.durationSeconds).toBe(60)
     expect(shortcut.getStory).not.toHaveBeenCalled()
   })
@@ -228,7 +228,7 @@ describe('parseBrief', () => {
   it('opens a new link of a repo the video keeps, even when the catalog no longer lists it', async () => {
     const keptRepos = new Set(['acme/legacy'])
 
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(
       validBrief({ idea: 'https://github.com/acme/legacy/pull/7', repos: ['acme/legacy'] }),

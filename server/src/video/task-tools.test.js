@@ -4,12 +4,13 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 
 const shortcut = await import('../shortcut/client.js')
 const { findStoryLink, isStoryNotFound, listStoryToolNames, readStory, storyToolName } = await import('./task-tools.js')
+const { VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
 const TOOL_ID = 'shortcut'
 const TOOL_NAME = 'Shortcut'
 const STORY_TITLE = 'Repeat an order'
-const SOURCE = { kind: 'story', tool: TOOL_ID, id: STORY_ID }
+const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: TOOL_ID, id: STORY_ID }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -78,7 +79,9 @@ describe('readStory', () => {
   })
 
   it('refuses a source of a task tool it does not know', () => {
-    expect(() => readStory({ kind: 'story', tool: 'nowhere', id: 1 })).toThrow('No task tool is called "nowhere".')
+    expect(() => readStory({ kind: VIDEO_SOURCE_STORY, tool: 'nowhere', id: 1 })).toThrow(
+      'No task tool is called "nowhere".'
+    )
   })
 })
 

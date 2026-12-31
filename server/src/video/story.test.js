@@ -4,11 +4,12 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 
 const shortcut = await import('../shortcut/client.js')
 const { describeUnreadStory, isStorySource, loadStory, resolveStory } = await import('./story.js')
-const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH } = await import('../constants.js')
+const { VIDEO_SOURCE_DESCRIPTION_MAX_LENGTH, VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } =
+  await import('../constants.js')
 
 const STORY_ID = 1290
 const STORY_TITLE = 'Repeat an order'
-const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
+const SOURCE = { kind: VIDEO_SOURCE_STORY, tool: 'shortcut', id: STORY_ID }
 const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
 const TASK_COUNT = 35
@@ -29,7 +30,7 @@ beforeEach(() => {
 describe('isStorySource', () => {
   it('tells a story source apart from any other', () => {
     expect(isStorySource(SOURCE)).toBe(true)
-    expect(isStorySource({ kind: 'pull-request' })).toBe(false)
+    expect(isStorySource({ kind: VIDEO_SOURCE_PULL_REQUEST })).toBe(false)
     expect(isStorySource(null)).toBe(false)
   })
 })

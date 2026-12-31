@@ -46,7 +46,7 @@ const { loadNarrationDurations } = await import('./voiceover.js')
 const shortcut = await import('../shortcut/client.js')
 const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } = await import('./storyboard.js')
 const { applyStoryboardEdit, parseStoryboardEdit } = await import('./scenes.js')
-const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
+const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -59,6 +59,7 @@ const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 const PULL_REQUEST_TITLE = 'Add recurring orders'
+const PULL_REQUEST_BRANCH = 'feat/recurring-orders'
 const EARLIER_TITLE = 'Fix the old checkout'
 const STORY_TITLE = 'Repeat an order'
 
@@ -97,7 +98,7 @@ function storyVideo(title = STORY_TITLE) {
   const brief = {
     ...video().brief,
     idea: `https://app.shortcut.com/acme/story/${STORY_ID}`,
-    source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
+    source: { kind: VIDEO_SOURCE_STORY, tool: 'shortcut', id: STORY_ID },
   }
 
   return video({ title, brief })

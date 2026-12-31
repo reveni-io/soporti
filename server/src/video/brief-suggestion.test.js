@@ -36,7 +36,7 @@ const { getGithubToken } = await import('../github/settings.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const shortcut = await import('../shortcut/client.js')
 const { suggestBrief } = await import('./brief-suggestion.js')
-const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
+const { VIDEO_SOURCE_PULL_REQUEST, VIDEO_SOURCE_STORY } = await import('../constants.js')
 
 const STORY_ID = 1290
 const REPOS = [
@@ -281,7 +281,11 @@ describe('suggestBrief', () => {
 
       expect(getPullRequest).toHaveBeenCalledTimes(1)
       expect(getPullRequest.mock.calls[0][2].signal).toBe(runStreamed.mock.calls[0][2].signal)
-      expect(answered.source).toMatchObject({ kind: 'pull-request', repo: 'acme/shop', number: 482 })
+      expect(answered.source).toMatchObject({
+        kind: VIDEO_SOURCE_PULL_REQUEST,
+        repo: PULL_REQUEST_REPO,
+        number: PULL_REQUEST_NUMBER,
+      })
       expect(answered.suggestion.fields.format).toBe('9:16')
     })
 
@@ -512,7 +516,7 @@ describe('suggestBrief', () => {
       expect(runStreamed.mock.calls[0][2].signal.aborted).toBe(false)
       expect(runStreamed.mock.calls[0][1]).toContain(`<story>\n{"title":"${STORY_TITLE}"`)
       expect(answered.suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
-      expect(answered.source).toMatchObject({ kind: 'story', id: STORY_ID, title: STORY_TITLE })
+      expect(answered.source).toMatchObject({ kind: VIDEO_SOURCE_STORY, id: STORY_ID, title: STORY_TITLE })
     })
 
     it('asks to try again, reading no story, when the repos cannot be listed for the link', async () => {
@@ -544,7 +548,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: { fields: { repos: ['acme/shop'] }, candidates: [] },
         source: {
-          kind: 'story',
+          kind: VIDEO_SOURCE_STORY,
           tool: 'shortcut',
           id: STORY_ID,
           title: STORY_TITLE,
