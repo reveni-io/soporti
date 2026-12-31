@@ -24,6 +24,7 @@ const LOOKS_FOR = {
 }
 const RUNS_ON_SCHEDULE = 'On, runs on its schedule'
 const RUNS_BY_HAND = 'Off, it runs only when you run it'
+
 const STATUSES = {
   [FLOW_RUN_RUNNING]: { label: 'Running', tone: 'live' },
   [FLOW_RUN_WAITING]: { label: 'Waiting', tone: 'live' },
@@ -31,15 +32,19 @@ const STATUSES = {
   [FLOW_RUN_STOPPED]: { label: 'Stopped', tone: 'bad' },
   [FLOW_RUN_FAILED]: { label: 'Failed', tone: 'bad' },
 }
+
 const SECOND_MS = 1000
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
+
 const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
 const NO_VALUES = 'Nothing'
 const UNDER_A_SECOND = 'under 1 s'
 const WENT_OTHER_WAY = ' This run went the other way.'
+
 const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
+
 const PORT_NAMES = {
   [FLOW_YES_PORT]: 'Went to Yes',
   [FLOW_NO_PORT]: 'Went to No',

@@ -32,18 +32,23 @@ export const SCHEDULE_TITLE_MAX_LENGTH = 80
 export const SCHEDULE_STATUS_OK = 'ok'
 export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
+
 export const FLOW_SPENT_PORT = 'spent'
+
 export const FLOW_MAX_BLOCKS = 30
 export const FLOW_MAX_LINES = 60
 export const FLOW_MAX_RUNNING = 3
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
+
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
+
 export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
 export const FLOW_WAIT_TIMES = { day: 86_400_000, ten_minutes: 600_000, hour: 3_600_000, week: 604_800_000 }
+
 export const FLOW_WAIT_BLOCK = 'wait'
 export const FLOW_APPROVAL_BLOCK = 'approval'
 export const FLOW_QUESTION_BLOCK = 'question'
@@ -59,31 +64,42 @@ export const FLOW_SLACK_MESSAGE_BLOCK = 'slack_message'
 export const FLOW_ZENDESK_NOTE_BLOCK = 'zendesk_note'
 export const FLOW_SHORTCUT_STORY_BLOCK = 'shortcut_story'
 export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
+
 export const FLOW_START_KIND = 'start'
 export const FLOW_THINK_KIND = 'think'
 export const FLOW_DECIDE_KIND = 'decide'
+
 export const FLOW_EACH_MESSAGE_MODE = 'message'
+
 export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
 export const FLOW_NOTE_MAX_LENGTH = 1000
+
 export const FLOW_AGAIN_PORT = 'again'
 export const FLOW_OUT_PORT = 'out'
 export const FLOW_YES_PORT = 'yes'
 export const FLOW_NO_PORT = 'no'
 export const FLOW_PASS_PORT = 'pass'
 export const FLOW_WARN_PORT = 'warn'
+
 export const FLOW_NOTES_KEY = '_notes'
+
 export const FLOWS_PATH = '/flows'
 export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`
+
 export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
+
 export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
 export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
 export const FLOW_WHOLE_REFERENCE_RE = new RegExp(`^${FLOW_REFERENCE_PATTERN}$`)
+
 export const FLOW_OPERATOR_IS = 'is'
 export const FLOW_OPERATOR_IS_NOT = 'is_not'
 export const FLOW_OPERATOR_CONTAINS = 'contains'
+
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_TEMPLATE_ID_BYTES = 4
+
 export const MAX_SCHEDULES_PER_USER = 20
 export const MAX_SCHEDULE_SHARES = 100
 export const SCHEDULE_RUNS_LIMIT = 20

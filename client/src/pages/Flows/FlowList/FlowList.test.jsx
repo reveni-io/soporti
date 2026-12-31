@@ -11,6 +11,8 @@ const GET_FLOWS_ROUTE = 'GET /api/flows'
 const POST_FLOWS_ROUTE = 'POST /api/flows'
 const GET_ASKS_ROUTE = 'GET /api/flow-asks'
 const GET_TEMPLATES_ROUTE = 'GET /api/flows/templates'
+const TRIAGE_TEMPLATE_RE = /Triage and tell the team/
+const LEGAL_REPLIES_RE = /Legal replies/
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -304,7 +306,7 @@ describe('FlowList', () => {
 
     expect(templates.getAllByRole('button')).toHaveLength(FLOW_TEMPLATES.length)
 
-    await userEvent.click(templates.getByRole('button', { name: /Triage and tell the team/ }))
+    await userEvent.click(templates.getByRole('button', { name: TRIAGE_TEMPLATE_RE }))
 
     expect(await screen.findByText('Editor open')).toBeInTheDocument()
 
@@ -355,7 +357,7 @@ describe('FlowList', () => {
     )
 
     const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
-    const shared = templates.getByRole('button', { name: /Legal replies/ })
+    const shared = templates.getByRole('button', { name: LEGAL_REPLIES_RE })
 
     expect(templates.getAllByRole('button')[0]).toBe(shared)
     expect(shared).toHaveTextContent('Answers legal emails.Shared in Soporti')

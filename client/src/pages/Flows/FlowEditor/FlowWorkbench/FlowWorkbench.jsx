@@ -11,6 +11,7 @@ import { useFlowDrawing } from '../hooks/useFlowDrawing/useFlowDrawing.js'
 import { useFlowSave } from '../hooks/useFlowSave/useFlowSave.js'
 import { useFlowTest } from '../hooks/useFlowTest/useFlowTest.js'
 import { usePickLists } from '../hooks/usePickLists/usePickLists.js'
+import { findUnsavedDraft } from '../unsaved-drafts.js'
 import './FlowWorkbench.css'
 
 const NAME_MAX_LENGTH = 80
@@ -25,8 +26,10 @@ function describeSave({ isSaving, error }) {
 }
 
 export default function FlowWorkbench({ flow, token, onLogout }) {
-  const [name, setName] = useState(flow.name)
-  const drawing = useFlowDrawing(flow.graph)
+  const [kept] = useState(() => findUnsavedDraft(flow.id))
+  const start = kept ?? flow
+  const [name, setName] = useState(start.name)
+  const drawing = useFlowDrawing(start.graph)
   const sources = useSourceNames(token, onLogout)
   const picks = usePickLists(token, onLogout)
   const actions = useFlowActions({ flow, token, onLogout })
@@ -34,6 +37,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     token,
     flowId: flow.id,
     draft: { name, graph: drawing.graph },
+    isUnsaved: Boolean(kept),
     onSaved: actions.takeSaved,
     onLogout,
   })

@@ -52,6 +52,7 @@ import {
   getVideoThumbnail,
   getSceneVoice,
   isConflict,
+  isTemporaryFailure,
   isUnauthorized,
   listVideos,
   markBotRead,
@@ -266,6 +267,17 @@ describe('isConflict', () => {
     expect(isConflict(new ApiError('taken', 409))).toBe(true)
     expect(isConflict(new ApiError('nope', 404))).toBe(false)
     expect(isConflict(null)).toBe(false)
+  })
+})
+
+describe('isTemporaryFailure', () => {
+  it('is true for a failure that can pass on a retry: no answer, too many requests or a server error', () => {
+    expect(isTemporaryFailure(new TypeError('Failed to fetch'))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('slow down', 429))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('down', 503))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('bad name', 400))).toBe(false)
+    expect(isTemporaryFailure(new ApiError('read only', 403))).toBe(false)
+    expect(isTemporaryFailure(new ApiError('gone', 404))).toBe(false)
   })
 })
 

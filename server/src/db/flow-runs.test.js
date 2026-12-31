@@ -14,6 +14,7 @@ function aliased(chain, name) {
 function makeChain(op, columns) {
   const call = { op, columns, steps: {} }
   calls.push(call)
+
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
@@ -50,13 +51,17 @@ function makeChain(op, columns) {
   return chain
 }
 
-vi.mock('./index.js', () => ({
-  getDb: () => ({
-    select: columns => makeChain('select', columns),
-    insert: () => makeChain('insert'),
-    update: () => makeChain('update'),
-  }),
-}))
+vi.mock('./index.js', () => {
+  return {
+    getDb: () => {
+      return {
+        select: columns => makeChain('select', columns),
+        insert: () => makeChain('insert'),
+        update: () => makeChain('update'),
+      }
+    },
+  }
+})
 
 const {
   createFlowRun,

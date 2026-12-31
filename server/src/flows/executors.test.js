@@ -511,6 +511,14 @@ describe('createExecutor', () => {
       expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no', updates: {}, waited: undefined })
     })
 
+    it('keeps the text it showed when a no brings an edit, so the line taken on a no never reads the rejected text', async () => {
+      interrupt.mockReturnValue({ port: 'no', text: 'Two items are missing, sorry.' })
+
+      const result = await createExecutor(RUN)(ask('approval', { text: '@triage.summary' }), OUTPUTS)
+
+      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: 'no', updates: {}, waited: undefined })
+    })
+
     it('asks someone else for a yes on text they cannot change', async () => {
       findUserByEmail.mockResolvedValue({ id: 9 })
       interrupt.mockReturnValue({ port: 'no' })

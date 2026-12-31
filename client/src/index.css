@@ -117,6 +117,8 @@
   --schedules-panel-width: 20rem;
   --schedule-editor-width: 46rem;
   --run-values-panel-width: 25rem;
+  --block-inspector-panel-width: 22.5rem;
+  --block-palette-panel-width: 22rem;
   --export-progress-width: 14.5rem;
   --video-chat-min-width: 21rem;
   --sidebar-drawer-width: min(22rem, 88vw);

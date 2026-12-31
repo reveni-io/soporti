@@ -21,7 +21,7 @@ const pollingFlows = new Set()
 const itemFailures = new Map()
 const heldChecks = new Map()
 const gaveUpByFlow = new Map()
-const heldResumes = new Set()
+const heldResumes = new Map()
 const failedChecks = new Map()
 const runningByFlow = new Map()
 let intervalHandle = null
@@ -283,15 +283,25 @@ function trackResumedRun({ run, finished }) {
     console.error(`[flows] Failed to go on with interrupted run ${run.id}:`, err.message)
   })
 
-  trackRun(run.flowId, settled)
+  holdPlace(run.flowId, settled)
+}
+
+function couldResume(run, isModelReady) {
+  const isWaitingForModel = !isModelReady && needsModel(run.graph)
+
+  return !isWaitingForModel && hasRoomForRun(run.flowId)
 }
 
 function canResumeNow(run, isModelReady) {
-  if (isModelReady || !needsModel(run.graph)) return true
+  if (!couldResume(run, isModelReady)) {
+    heldResumes.set(run.id, run)
 
-  heldResumes.add(run.id)
+    return false
+  }
 
-  return false
+  countRunning(run.flowId, 1)
+
+  return true
 }
 
 async function resumeRuns(canResume) {
@@ -311,16 +321,16 @@ async function resumeInterruptedRuns() {
 }
 
 async function resumeHeldRuns(isModelReady) {
-  if (!isModelReady || heldResumes.size === 0) return
+  const held = new Map(heldResumes)
 
-  const held = new Set(heldResumes)
+  if (![...held.values()].some(run => couldResume(run, isModelReady))) return
 
   heldResumes.clear()
 
   try {
-    await resumeRuns(run => held.has(run.id))
+    await resumeRuns(run => held.has(run.id) && canResumeNow(run, isModelReady))
   } catch (err) {
-    held.forEach(id => heldResumes.add(id))
+    held.forEach((run, id) => heldResumes.set(id, run))
     console.error('[flows] Failed to go on with held runs:', err.message)
   }
 }

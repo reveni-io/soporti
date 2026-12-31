@@ -5,6 +5,8 @@ import { FLOW_VIEW_RUNS } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import FlowHeader from './FlowHeader.jsx'
 
+const FLOW_ID_PARAM = ':flowId'
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -23,7 +25,7 @@ describe('FlowHeader', () => {
 
     expect(screen.getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', ROUTES.FLOWS)
-    expect(screen.getByRole('link', { name: 'Editor' })).toHaveAttribute('href', '/flows/3')
+    expect(screen.getByRole('link', { name: 'Editor' })).toHaveAttribute('href', ROUTES.FLOW.replace(FLOW_ID_PARAM, 3))
     expect(screen.getByRole('link', { name: 'Editor' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page')
   })

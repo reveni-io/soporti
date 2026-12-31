@@ -8,6 +8,7 @@ import FlowSwitcher from './FlowSwitcher.jsx'
 
 const FLOWS_URL_RE = /\/api\/flows$/
 const RELEASE_NOTES_RE = /Release notes/
+const TRIAGE_RE = /^Triage/
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -36,7 +37,7 @@ describe('FlowSwitcher', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
 
     expect(screen.getByRole('link', { name: RELEASE_NOTES_RE })).toHaveAttribute('href', flowRunsPath(4))
-    expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: TRIAGE_RE })).toBeNull()
 
     await userEvent.keyboard('{Escape}')
 

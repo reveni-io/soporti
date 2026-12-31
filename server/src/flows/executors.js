@@ -316,7 +316,7 @@ function readYes(block, run, { answer, text, edited }) {
   if (answer.late) return { values: { text }, port: FLOW_NO_PORT, updates: withoutNote(block, run) }
   if (answer.port === FLOW_AGAIN_PORT) return sendBack(block, run, { text, note: answer.note })
 
-  const isRewritten = Boolean(edited && answer.text)
+  const isRewritten = Boolean(edited && answer.text) && answer.port === FLOW_YES_PORT
   const said = isRewritten ? answer.text : text
   const edits = isRewritten ? { [edited.ref]: { ...run.outputs[edited.ref], [edited.field]: said } } : {}
 

@@ -35,9 +35,9 @@ describe('usePolledResource', () => {
   it('loads the resource once with the token when nothing is in progress', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond(READY))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     await advance(INTERVAL_MS * 3)
 
@@ -54,9 +54,9 @@ describe('usePolledResource', () => {
       .mockResolvedValueOnce(respond(RUNNING))
       .mockResolvedValue(respond(READY))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     expect(result.current.data).toEqual(RUNNING)
 
@@ -71,9 +71,9 @@ describe('usePolledResource', () => {
   it('stops polling on unmount', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond(RUNNING))
 
-    const { unmount } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { unmount } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     await advance(INTERVAL_MS)
     unmount()
@@ -85,9 +85,9 @@ describe('usePolledResource', () => {
   it('starts polling when new data is set in progress', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce(respond(READY)).mockResolvedValue(respond(READY))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     act(() => result.current.setData(RUNNING))
     await advance(INTERVAL_MS)
@@ -103,9 +103,9 @@ describe('usePolledResource', () => {
       .mockResolvedValueOnce(respond({}, 500))
       .mockResolvedValue(respond(READY))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     await advance(INTERVAL_MS)
     expect(result.current.error).toBe('Failed to load your videos')
@@ -119,9 +119,9 @@ describe('usePolledResource', () => {
   it('tries again at its interval when the first load fails for a passing reason', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce(respond({}, 500)).mockResolvedValue(respond(READY))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
 
     expect(result.current.error).toBe('Failed to load your videos')
@@ -144,12 +144,12 @@ describe('usePolledResource', () => {
   it('does not try again when the server refused the first load, or when it never polls', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce(respond({}, 404)).mockResolvedValue(respond({}, 500))
 
-    const refused = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
-    const neverPolls = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: 0, shouldPoll: () => false })
-    )
+    const refused = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
+    const neverPolls = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: 0, shouldPoll: () => false })
+    })
     await advance(0)
     await advance(INTERVAL_MS * 3)
 
@@ -166,9 +166,9 @@ describe('usePolledResource', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
     const onLogout = vi.fn()
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning, onLogout })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning, onLogout })
+    })
     await advance(0)
 
     expect(onLogout).toHaveBeenCalledTimes(1)
@@ -179,9 +179,9 @@ describe('usePolledResource', () => {
     let resolveFetch
     global.fetch = vi.fn().mockReturnValue(new Promise(resolve => (resolveFetch = resolve)))
 
-    const { result, unmount } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result, unmount } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     unmount()
     resolveFetch(respond(RUNNING))
     await advance(INTERVAL_MS * 3)
@@ -193,9 +193,9 @@ describe('usePolledResource', () => {
   it('fetches the resource again on demand', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce(respond(READY)).mockResolvedValue(respond(RUNNING))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false })
+    })
     await advance(0)
     expect(result.current.data).toEqual(READY)
 
@@ -217,9 +217,9 @@ describe('usePolledResource', () => {
       .mockImplementationOnce(() => new Promise(resolve => (answerPoll = resolve)))
       .mockResolvedValueOnce(respond(both))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     await advance(INTERVAL_MS)
     await act(async () => {
@@ -249,9 +249,9 @@ describe('usePolledResource', () => {
       .mockResolvedValueOnce(respond(RUNNING))
       .mockImplementationOnce(() => new Promise(resolve => (answerPoll = resolve)))
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(0)
     await advance(INTERVAL_MS)
     act(() => result.current.replaceData(replaced))
@@ -271,9 +271,9 @@ describe('usePolledResource', () => {
   it('does not reload without a token', async () => {
     global.fetch = vi.fn()
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: null, intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: null, intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
 
     await act(async () => {
       await result.current.reload()
@@ -289,9 +289,9 @@ describe('usePolledResource', () => {
       .mockResolvedValueOnce(respond(READY))
       .mockReturnValue(new Promise(resolve => (resolveReload = resolve)))
 
-    const { result, unmount } = renderHook(() =>
-      usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false })
-    )
+    const { result, unmount } = renderHook(() => {
+      return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false })
+    })
     await advance(0)
     const pending = result.current.reload()
     unmount()
@@ -306,9 +306,9 @@ describe('usePolledResource', () => {
   it('does not fetch without a token', async () => {
     global.fetch = vi.fn()
 
-    const { result } = renderHook(() =>
-      usePolledResource(listVideos, { token: null, intervalMs: INTERVAL_MS, shouldPoll: isRunning })
-    )
+    const { result } = renderHook(() => {
+      return usePolledResource(listVideos, { token: null, intervalMs: INTERVAL_MS, shouldPoll: isRunning })
+    })
     await advance(INTERVAL_MS)
 
     expect(global.fetch).not.toHaveBeenCalled()

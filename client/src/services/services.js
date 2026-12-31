@@ -1,4 +1,6 @@
 const GLB_CONTENT_TYPE = 'model/gltf-binary'
+const TOO_MANY_REQUESTS_STATUS = 429
+const SERVER_ERROR_STATUS = 500
 
 function apiBase() {
   return import.meta.env.VITE_API_URL || ''
@@ -30,6 +32,10 @@ export function isUnauthorized(error) {
 
 export function isConflict(error) {
   return error?.status === 409
+}
+
+export function isTemporaryFailure(error) {
+  return !error?.status || error.status === TOO_MANY_REQUESTS_STATUS || error.status >= SERVER_ERROR_STATUS
 }
 
 async function readJson(response) {

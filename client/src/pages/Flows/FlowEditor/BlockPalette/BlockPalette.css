@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp3);
-  width: min(22rem, calc(100% - var(--sp8)));
+  width: min(var(--block-palette-panel-width), calc(100% - var(--sp8)));
   max-height: calc(100% - var(--sp20));
   padding: var(--sp3);
   overflow-y: auto;

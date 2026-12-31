@@ -42,6 +42,12 @@ const RUNS_POLL_MS = 3000
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const TRIAGE_RE = /Triage/
+const CHARGED_TWICE_RE = /Charged twice/
+const ORDER_BROKEN_RE = /My order arrived broken/
+const IS_IT_URGENT_RE = /Is it urgent\?/
+const SAVED_IN_ANOTHER_TAB_RE = /Tickets saved in another tab/
+const TELL_THE_TEAM_RE = /Tell the team/
+const TICKETS_AS_THEY_WERE_RE = /Tickets as they were/
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
@@ -121,7 +127,7 @@ describe('FlowRuns', () => {
 
     const list = screen.getByRole('navigation', { name: 'Runs' })
 
-    expect(within(list).getByRole('button', { name: /Charged twice/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('button', { name: CHARGED_TWICE_RE })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Slack said not_in_channel.')
     expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
       'subject: Charged twice'
@@ -175,12 +181,12 @@ describe('FlowRuns', () => {
 
     const list = await screen.findByRole('navigation', { name: 'Runs' })
 
-    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+    await userEvent.click(within(list).getByRole('button', { name: ORDER_BROKEN_RE }))
     await userEvent.click(screen.getByRole('button', { name: TRIAGE_RE }))
 
     const steps = screen.getByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /Is it urgent\?/ })).toHaveTextContent('Went to Yes')
+    expect(within(steps).getByRole('button', { name: IS_IT_URGENT_RE })).toHaveTextContent('Went to Yes')
     expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
       'urgency: high summary: Two items missing.'
     )
@@ -625,7 +631,7 @@ describe('FlowRuns', () => {
 
     expect(within(screen.getByRole('region', { name: 'Flow' })).getByText('Fits a, b, c')).toBeInTheDocument()
 
-    await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
+    await userEvent.click(within(list).getByRole('button', { name: ORDER_BROKEN_RE }))
 
     const diagram = screen.getByRole('region', { name: 'Flow' })
 
@@ -775,7 +781,7 @@ describe('FlowRuns', () => {
 
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /Tickets saved in another tab/ })).toBeInTheDocument()
+    expect(within(steps).getByRole('button', { name: SAVED_IN_ANOTHER_TAB_RE })).toBeInTheDocument()
   })
 
   it('offers to go on only from a block the flow still has, since it goes on with the flow as it is now', async () => {
@@ -818,7 +824,7 @@ describe('FlowRuns', () => {
 
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /Tell the team/ })).toBeInTheDocument()
+    expect(within(steps).getByRole('button', { name: TELL_THE_TEAM_RE })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
   })
 
@@ -863,7 +869,7 @@ describe('FlowRuns', () => {
 
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
-    expect(within(steps).getByRole('button', { name: /Tickets as they were/ })).toBeInTheDocument()
+    expect(within(steps).getByRole('button', { name: TICKETS_AS_THEY_WERE_RE })).toBeInTheDocument()
     expect(steps).not.toHaveTextContent('Not reached')
   })
 

@@ -3,13 +3,18 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminFlowTemplates from './AdminFlowTemplates.jsx'
 
+const TEST_ORIGIN = 'http://localhost'
+const FLOWS_PATH = '/api/flows'
+const FLOW_TEMPLATES_PATH = '/api/flows/templates'
+const ADMIN_FLOW_TEMPLATES_PATH = '/api/admin/flow-templates'
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
 function mockApi(routes) {
   global.fetch = vi.fn().mockImplementation((url, options = {}) => {
-    const path = new URL(url, 'http://localhost').pathname
+    const path = new URL(url, TEST_ORIGIN).pathname
     const response = routes[`${options.method ?? 'GET'} ${path}`]
 
     return Promise.resolve(typeof response === 'function' ? response() : (response ?? respond({}, 404)))
@@ -18,7 +23,7 @@ function mockApi(routes) {
 
 function callsTo(method, path) {
   return global.fetch.mock.calls.filter(
-    ([url, options = {}]) => (options.method ?? 'GET') === method && new URL(url, 'http://localhost').pathname === path
+    ([url, options = {}]) => (options.method ?? 'GET') === method && new URL(url, TEST_ORIGIN).pathname === path
   )
 }
 
@@ -40,9 +45,9 @@ describe('AdminFlowTemplates', () => {
     let templates = [template]
 
     mockApi({
-      'GET /api/flows/templates': () => respond({ templates }),
-      'GET /api/flows': respond({ flows: [flow] }),
-      'POST /api/admin/flow-templates': () => {
+      [`GET ${FLOW_TEMPLATES_PATH}`]: () => respond({ templates }),
+      [`GET ${FLOWS_PATH}`]: respond({ flows: [flow] }),
+      [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: () => {
         templates = [template, { ...template, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
 
         return respond({ template: templates[1] }, 201)
@@ -61,7 +66,7 @@ describe('AdminFlowTemplates', () => {
     expect(await screen.findByRole('cell', { name: 'Sums up the day.' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What it does' })).toHaveValue('')
 
-    const posts = callsTo('POST', '/api/admin/flow-templates')
+    const posts = callsTo('POST', ADMIN_FLOW_TEMPLATES_PATH)
 
     expect(posts).toHaveLength(1)
     expect(JSON.parse(posts[0][1].body)).toEqual({ flowId: 3, about: 'Sums up the day.' })
@@ -77,17 +82,18 @@ describe('AdminFlowTemplates', () => {
     }
     const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
     const flow = { id: 3, name: 'Ops digest', graph }
+    const templatePath = `${ADMIN_FLOW_TEMPLATES_PATH}/${template.id}`
     let templates = [template]
 
     mockApi({
-      'GET /api/flows/templates': () => respond({ templates }),
-      'GET /api/flows': respond({ flows: [flow] }),
-      'DELETE /api/admin/flow-templates/a1b2c3d4': () => {
+      [`GET ${FLOW_TEMPLATES_PATH}`]: () => respond({ templates }),
+      [`GET ${FLOWS_PATH}`]: respond({ flows: [flow] }),
+      [`DELETE ${templatePath}`]: () => {
         templates = []
 
         return respond({})
       },
-      'POST /api/admin/flow-templates': respond({ error: 'Flow not found.' }, 404),
+      [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: respond({ error: 'Flow not found.' }, 404),
     })
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
@@ -100,18 +106,21 @@ describe('AdminFlowTemplates', () => {
 
     expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
     expect(screen.queryByRole('cell', { name: 'Answers legal emails.' })).not.toBeInTheDocument()
-    expect(callsTo('GET', '/api/flows/templates')).toHaveLength(2)
+    expect(callsTo('GET', FLOW_TEMPLATES_PATH)).toHaveLength(2)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
 
     expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
-    expect(callsTo('DELETE', '/api/admin/flow-templates/a1b2c3d4')).toHaveLength(1)
+    expect(callsTo('DELETE', templatePath)).toHaveLength(1)
   })
 
   it('says when nothing is shared and you have no flow to share, or when the list cannot be loaded', async () => {
-    mockApi({ 'GET /api/flows/templates': respond({ templates: [] }), 'GET /api/flows': respond({ flows: [] }) })
+    mockApi({
+      [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ templates: [] }),
+      [`GET ${FLOWS_PATH}`]: respond({ flows: [] }),
+    })
 
     const { unmount } = render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
 
@@ -121,8 +130,8 @@ describe('AdminFlowTemplates', () => {
     unmount()
 
     mockApi({
-      'GET /api/flows/templates': respond({ error: 'Failed to list the templates.' }, 500),
-      'GET /api/flows': respond({ flows: [] }),
+      [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ error: 'Failed to list the templates.' }, 500),
+      [`GET ${FLOWS_PATH}`]: respond({ flows: [] }),
     })
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
@@ -139,8 +148,8 @@ describe('AdminFlowTemplates', () => {
     }
 
     mockApi({
-      'GET /api/flows/templates': respond({ templates: [template] }),
-      'GET /api/flows': respond({ error: 'Failed to list your flows.' }, 500),
+      [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ templates: [template] }),
+      [`GET ${FLOWS_PATH}`]: respond({ error: 'Failed to list your flows.' }, 500),
     })
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
@@ -149,7 +158,7 @@ describe('AdminFlowTemplates', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     expect(screen.getByText('Failed to list your flows.')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Flow to share' })).not.toBeInTheDocument()
-    expect(callsTo('GET', '/api/flows')).toHaveLength(1)
-    expect(callsTo('GET', '/api/flows')[0][1].headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(callsTo('GET', FLOWS_PATH)).toHaveLength(1)
+    expect(callsTo('GET', FLOWS_PATH)[0][1].headers).toEqual({ Authorization: 'Bearer tok' })
   })
 })

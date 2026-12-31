@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
+import { findUnsavedDraft, keepUnsavedDraft } from '../unsaved-drafts.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => {
@@ -59,6 +60,11 @@ const FLOW_URL_RE = /\/api\/flows\/3$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const BOTS_URL_RE = /\/api\/bots$/
 const DELETE_LINE_RE = /^Delete line/
+const FLOW_OFF_INCOMPLETE_RE = /The flow is off: this change left it incomplete/
+const LEFT_INCOMPLETE_RE = /this change left it incomplete/
+const FLOW_OFF_RE = /The flow is off/
+const SLACK_MESSAGE_RE = /Slack message/
+const ZENDESK_TICKETS_RE = /Zendesk tickets/
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
 
@@ -106,6 +112,46 @@ describe('FlowWorkbench', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
     expect(callsTo('PUT')).toHaveLength(1)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets to Slack', graph: flow.graph })
+  })
+
+  it('saves nothing when a flow opens unchanged, whatever order its stored graph keeps its keys in', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: true, graph: { lines: [], blocks: [] } }
+
+    mockApi({})
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('textbox', { name: 'Flow name' })
+    await act(() => new Promise(resolve => setTimeout(resolve, AFTER_SAVE_DELAY_MS)))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    expect(callsTo('PUT')).toEqual([])
+  })
+
+  it('opens with the change that failed to save when the editor last closed, and saves it', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    const unsaved = { name: 'Urgent tickets to Slack', graph: flow.graph }
+
+    keepUnsavedDraft(3, unsaved)
+    mockApi({
+      'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Urgent tickets to Slack')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
+    expect(callsTo('PUT')).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual(unsaved)
+    expect(findUnsavedDraft(3)).toBeNull()
   })
 
   it('turns the flow on, and says why it cannot be turned on', async () => {
@@ -259,7 +305,7 @@ describe('FlowWorkbench', () => {
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
 
-    expect(await screen.findByText(/The flow is off: this change left it incomplete/)).toBeInTheDocument()
+    expect(await screen.findByText(FLOW_OFF_INCOMPLETE_RE)).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
@@ -284,7 +330,7 @@ describe('FlowWorkbench', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
 
     expect(await screen.findByRole('switch', { name: 'Off' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.queryByText(/this change left it incomplete/)).not.toBeInTheDocument()
+    expect(screen.queryByText(LEFT_INCOMPLETE_RE)).not.toBeInTheDocument()
     expect(callsTo('PUT')).toHaveLength(1)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
   })
@@ -340,7 +386,7 @@ describe('FlowWorkbench', () => {
     await act(() => new Promise(resolve => setTimeout(resolve, AFTER_SAVE_DELAY_MS)))
 
     expect(screen.getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.queryByText(/The flow is off/)).not.toBeInTheDocument()
+    expect(screen.queryByText(FLOW_OFF_RE)).not.toBeInTheDocument()
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
@@ -383,7 +429,7 @@ describe('FlowWorkbench', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Draw a line' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
-    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+    await userEvent.click(screen.getByRole('button', { name: SLACK_MESSAGE_RE }))
 
     expect(screen.getByRole('textbox', { name: 'Block name' })).toHaveValue('Slack message')
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
@@ -530,7 +576,7 @@ describe('FlowWorkbench', () => {
     expect(undo).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
-    await userEvent.click(screen.getByRole('button', { name: /Zendesk tickets/ }))
+    await userEvent.click(screen.getByRole('button', { name: ZENDESK_TICKETS_RE }))
 
     expect(screen.getByRole('button', { name: 'Zendesk tickets' })).toBeInTheDocument()
 
@@ -603,7 +649,7 @@ describe('FlowWorkbench', () => {
 
     expect(screen.queryByRole('region', { name: 'Already in this flow' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: /Slack message/ }))
+    await userEvent.click(screen.getByRole('button', { name: SLACK_MESSAGE_RE }))
 
     expect(screen.queryByRole('dialog', { name: 'What comes next?' })).toBeNull()
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(2))

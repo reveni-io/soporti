@@ -185,10 +185,15 @@ describe('setFlowEnabled', () => {
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
 
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(triggerCheckedAt).toBeNull()
     expect(new PgDialect().sqlToQuery(watchedSince)).toMatchObject({
       sql: 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end',
       params: [false, updatedAt],
+    })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
     })
   })
 })

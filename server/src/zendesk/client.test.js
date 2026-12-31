@@ -172,6 +172,10 @@ describe('findComment', () => {
 
     expect(await findComment(7, 123, '5')).toMatchObject({ id: 5, author: 'Carla Customer', body: 'Older' })
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`,
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100&page[after]=older`,
+    ])
   })
 
   it('gives null when the ticket no longer holds the comment', async () => {
@@ -179,6 +183,9 @@ describe('findComment', () => {
 
     expect(await findComment(7, 123, '5')).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`
+    )
   })
 })
 

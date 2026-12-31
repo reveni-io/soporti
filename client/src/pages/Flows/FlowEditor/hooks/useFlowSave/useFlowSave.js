@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isUnauthorized, updateFlow } from '../../../../../services/services.js'
+import { isTemporaryFailure, isUnauthorized, updateFlow } from '../../../../../services/services.js'
+import { forgetUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 
 const SAVE_DELAY_MS = 700
 const KEEPALIVE_MAX_BYTES = 65_536
@@ -20,6 +21,8 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef,
       written = response.flow
       turnedOff = turnedOff || Boolean(response.turnedOff)
     }
+
+    forgetUnsavedDraft(flowId)
   } finally {
     isBusyRef.current = false
     if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written, { turnedOff })
@@ -48,10 +51,10 @@ function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, 
     })
 }
 
-export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
+export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, onLogout }) {
   const [status, setStatus] = useState(SAVED)
   const serialized = JSON.stringify(draft)
-  const savedRef = useRef(serialized)
+  const savedRef = useRef(isUnsaved ? null : serialized)
   const pendingRef = useRef(serialized)
   const isBusyRef = useRef(false)
   const queueRef = useRef(Promise.resolve())
@@ -121,10 +124,15 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
     return () => {
       isMountedRef.current = false
       flush().catch(err => {
-        if (isUnauthorized(err)) callbacksRef.current.onLogout?.()
+        if (isUnauthorized(err)) {
+          callbacksRef.current.onLogout?.()
+          return
+        }
+
+        if (isTemporaryFailure(err)) keepUnsavedDraft(flowId, JSON.parse(pendingRef.current))
       })
     }
-  }, [flush])
+  }, [flush, flowId])
 
   return { ...status, flush }
 }

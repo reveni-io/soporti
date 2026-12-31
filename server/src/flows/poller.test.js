@@ -167,6 +167,10 @@ describe('runFlowPollOnce', () => {
     await polling
 
     expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
+      userId: 7,
+      trigger: { id: '48213' },
+    })
     expect(hasRoomForRun(3)).toBe(false)
   })
 
@@ -645,8 +649,12 @@ describe('startFlowPoller', () => {
 
   it('counts the runs a restart interrupted in the three of their flow, so an answered run of that flow waits', async () => {
     const holding = new Promise(() => {})
-    const resumed = [11, 12, 13].map(id => ({ run: { id, flowId: 3 }, finished: holding }))
-    resumeInterruptedFlowRuns.mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(resumed), 5)))
+    const interrupted = [11, 12, 13].map(id => ({ id, flowId: 3, graph: FLOW.graph }))
+    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
+      await new Promise(resolve => setTimeout(resolve, 5))
+
+      return interrupted.filter(run => canResume(run)).map(run => ({ run, finished: holding }))
+    })
     listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3, graph: FLOW.graph }])
 
     await startFlowPoller()
@@ -654,6 +662,33 @@ describe('startFlowPoller', () => {
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
     expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1)
     expect(continueFlowRun).not.toHaveBeenCalled()
+  })
+
+  it('goes on with at most three interrupted runs of a flow after a restart, and with the rest as runs end', async () => {
+    const ends = []
+    const interrupted = [11, 12, 13, 14].map(id => ({ id, flowId: 3, graph: FLOW.graph }))
+    const resumedIds = []
+
+    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
+      const runs = interrupted.filter(run => !resumedIds.flat().includes(run.id) && canResume(run))
+
+      resumedIds.push(runs.map(run => run.id))
+
+      return runs.map(run => ({ run, finished: new Promise(resolve => ends.push(resolve)) }))
+    })
+
+    await startFlowPoller()
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    await runFlowPollOnce()
+
+    expect(resumedIds).toEqual([[11, 12, 13]])
+
+    ends[0]()
+    await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
+    await runFlowPollOnce()
+
+    expect(resumedIds).toEqual([[11, 12, 13], [14]])
+    expect(hasRoomForRun(3)).toBe(false)
   })
 
   it('logs a resumed run that fails, without stopping the poller', async () => {

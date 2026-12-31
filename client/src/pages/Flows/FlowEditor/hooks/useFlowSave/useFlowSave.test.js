@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { findUnsavedDraft } from '../../unsaved-drafts.js'
 import { useFlowSave } from './useFlowSave.js'
 
 const SAVE_DELAY_MS = 700
@@ -344,6 +345,49 @@ describe('useFlowSave', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+  })
+
+  it('keeps the change that failed to save as the editor closed, saves it when the flow opens again and then forgets it', async () => {
+    const before = { name: 'Triage', graph: { blocks: [], lines: [] } }
+    const after = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'The server is down.' }, 500))
+
+    const closing = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+      initialProps: { draft: before },
+    })
+
+    closing.rerender({ draft: after })
+    closing.unmount()
+
+    await vi.waitFor(() => expect(findUnsavedDraft(3)).toEqual(after))
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
+
+    renderHook(() => useFlowSave({ token: 'tok', flowId: 3, draft: after, isUnsaved: true, onSaved: vi.fn() }))
+
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
+    expect(findUnsavedDraft(3)).toBeNull()
+  })
+
+  it('drops the change the server refused as the editor closed, since saving it again would fail the same way', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Read-only while you act as someone else.' }, 403))
+
+    const closing = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+      initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
+    })
+
+    closing.rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+    closing.unmount()
+
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(findUnsavedDraft(3)).toBeNull()
   })
 
   it('logs out when the session is gone on the save made as the editor closes', async () => {
