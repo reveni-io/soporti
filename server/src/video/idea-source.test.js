@@ -33,25 +33,30 @@ describe('findIdeaSource', () => {
 })
 
 describe('resolveIdeaSource', () => {
-  it('opens the pull request of a pull request link', async () => {
+  it('opens the pull request of a pull request link with the signal of the caller', async () => {
+    const { signal } = new AbortController()
+    const found = { kind: 'pull-request', link: { repo: 'acme/shop', number: 482 } }
+
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring' } })
 
-    const resolved = await resolveIdeaSource({ kind: 'pull-request', link: { repo: 'acme/shop', number: 482 } }, [
-      'acme/shop',
-    ])
+    const resolved = await resolveIdeaSource(found, ['acme/shop'], { signal })
 
     expect(resolved.title).toBe('Add recurring orders')
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482, { signal })
   })
 
-  it('opens the story of a story link', async () => {
+  it('opens the story of a story link with the signal of the caller', async () => {
+    const { signal } = new AbortController()
+
     shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
 
-    const resolved = await resolveIdeaSource({ kind: 'story', link: { tool: 'shortcut', id: 1290 } }, ['acme/shop'])
+    const resolved = await resolveIdeaSource({ kind: 'story', link: { tool: 'shortcut', id: 1290 } }, ['acme/shop'], {
+      signal,
+    })
 
     expect(resolved.title).toBe('Repeat an order')
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-    expect(shortcut.getStory).toHaveBeenCalledWith(1290)
+    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal })
   })
 })

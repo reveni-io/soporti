@@ -124,7 +124,7 @@ async function runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, s
 }
 
 async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal, story }) {
-  if (!isConfigured) return null
+  if (!isConfigured || signal.aborted) return null
 
   try {
     const output = await runSuggestionAgent(idea, repos, { userId, signal, cancelSignal, story })
@@ -137,13 +137,13 @@ async function deduce(idea, repos, { isConfigured, userId, signal, cancelSignal,
   }
 }
 
-async function resolveSource(found, repos) {
+async function resolveSource(found, repos, { signal, cancelSignal }) {
   if (!found) return null
 
   const names = repos.map(repo => repo.fullName)
 
   try {
-    return await resolveIdeaSource(found, names)
+    return await resolveIdeaSource(found, names, { signal })
   } catch (err) {
     if (!cancelSignal.aborted) console.error('[videos] Failed to open the link of an idea:', err.message)
 
@@ -203,7 +203,7 @@ export async function suggestBrief(idea, { userId, signal }) {
 
   if (!repos) return unlistedAnswer(link)
 
-  const source = await resolveSource(found, repos)
+  const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
   const story = source?.story ?? null
   const suggestion = await deduce(idea, repos, { isConfigured, userId, signal: limited, cancelSignal: signal, story })
 

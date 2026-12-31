@@ -293,7 +293,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(LINK))
     await act(async () => result.current.setIdea(LINK))
 
-    expect(result.current.source).toEqual({ card: PULL_REQUEST, error: null })
+    expect(result.current.source).toEqual({ card: pullRequestSourceFixture, error: null })
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))
@@ -370,7 +370,7 @@ describe('useBriefForm', () => {
     await act(async () => result.current.setIdea(LINK))
     act(() => result.current.setIdea(`${LINK} on the account page`))
 
-    expect(result.current.source.card).toEqual(PULL_REQUEST)
+    expect(result.current.source.card).toEqual(pullRequestSourceFixture)
 
     global.fetch = serve({ suggestionStatus: 500 })
 
@@ -518,7 +518,7 @@ describe('useBriefForm', () => {
     act(() => result.current.pasteIdea(`${LINK} as a clip`))
     await act(async () => result.current.setIdea(`${LINK} as a clip`))
 
-    expect(result.current.source.card).toEqual(PULL_REQUEST)
+    expect(result.current.source.card).toEqual(pullRequestSourceFixture)
     expect(result.current.fields).toMatchObject({ repos: ['acme/shop'], format: '16:9' })
 
     await act(() => result.current.submit([]))

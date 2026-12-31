@@ -44,6 +44,17 @@ describe('resolveStory', () => {
     })
   })
 
+  it('hands the signal to the task tool, so the caller can stop the read', async () => {
+    const { signal } = new AbortController()
+
+    shortcut.getStory.mockResolvedValue(storyFromApi())
+
+    await resolveStory({ tool: 'shortcut', id: 1290 }, { signal })
+
+    expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal })
+  })
+
   it('says it cannot open a story that does not exist, without the reason', async () => {
     shortcut.getStory.mockRejectedValue(Object.assign(new Error('Shortcut API failed (404)'), { status: 404 }))
 

@@ -59,7 +59,18 @@ describe('readStory', () => {
       tasks: [{ text: 'Add a button', isDone: true }],
     })
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-    expect(shortcut.getStory).toHaveBeenCalledWith(1290)
+    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
+  })
+
+  it('hands the signal to the task tool, so the caller can stop the read', async () => {
+    const { signal } = new AbortController()
+
+    shortcut.getStory.mockResolvedValue({ name: 'Repeat an order', description: '', tasks: [] })
+
+    await readStory(SOURCE, { signal })
+
+    expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal })
   })
 
   it('refuses a source of a task tool it does not know', () => {

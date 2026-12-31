@@ -13,8 +13,8 @@ export async function findIdeaSource(idea) {
   return story ? { kind: VIDEO_SOURCE_STORY, link: story } : null
 }
 
-export function resolveIdeaSource(found, availableRepos) {
-  if (found.kind === VIDEO_SOURCE_PULL_REQUEST) return resolvePullRequest(found.link, availableRepos)
+export function resolveIdeaSource(found, availableRepos, { signal } = {}) {
+  if (found.kind === VIDEO_SOURCE_PULL_REQUEST) return resolvePullRequest(found.link, availableRepos, { signal })
 
-  return resolveStory(found.link)
+  return resolveStory(found.link, { signal })
 }

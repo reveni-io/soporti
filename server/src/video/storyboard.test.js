@@ -789,7 +789,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(1290)
+      expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
       expect(pool.acquireWorktree).not.toHaveBeenCalled()
 
       const prompt = runStreamed.mock.calls[0][1]

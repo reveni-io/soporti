@@ -217,6 +217,19 @@ describe('getStory', () => {
     expect(story.estimate).toBe(3)
   })
 
+  it('hands the signal to the story request, so a caller can stop it', async () => {
+    const { signal } = new AbortController()
+
+    mockApi([['/stories/5', { id: 5, name: 'Simple task', story_type: 'chore', workflow_state_id: 999 }]])
+
+    await getStory(5, { signal })
+
+    const storyCalls = mockFetch.mock.calls.filter(([url]) => toPath(url) === '/stories/5')
+
+    expect(storyCalls).toHaveLength(1)
+    expect(storyCalls[0][1].signal).toBe(signal)
+  })
+
   it('handles missing optional fields', async () => {
     mockApi([
       [

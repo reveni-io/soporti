@@ -38,13 +38,7 @@ describe('IdeaPanel', () => {
       <IdeaPanel
         idea="https://example.com/acme/shop/pull/482"
         storyTools={[]}
-        source={{
-          kind: 'pull-request',
-          repo: 'acme/shop',
-          number: 482,
-          title: 'Add recurring orders',
-          branch: 'feat/recurring-orders',
-        }}
+        source={pullRequestSourceFixture}
         error={null}
         isCreating={false}
         uploads={UPLOADS}

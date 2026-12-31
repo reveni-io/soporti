@@ -439,6 +439,27 @@ describe('suggestBrief', () => {
       shortcut.getStory.mockResolvedValue(STORY_API)
     })
 
+    it('stops a story read that outlasts the time limit, asks to try again and asks the model nothing', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const timeLimit = new AbortController()
+
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeLimit.signal)
+      shortcut.getStory.mockImplementation((id, { signal }) => stallUntilAborted(signal, timeLimit))
+
+      const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+      expect(shortcut.getStory.mock.calls[0][1].signal.aborted).toBe(true)
+      expect(answered).toEqual({
+        suggestion: null,
+        source: null,
+        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+      })
+      expect(runStreamed).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
+    })
+
     it('hands the story to the model as information and shows it without picking a repo for it', async () => {
       answer({ repos: ['acme/shop'] })
 
@@ -456,7 +477,7 @@ describe('suggestBrief', () => {
         sourceError: null,
       })
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(1290)
+      expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: expect.any(AbortSignal) })
       expect(runStreamed).toHaveBeenCalledTimes(1)
 
       const prompt = runStreamed.mock.calls[0][1]
@@ -517,13 +538,19 @@ describe('suggestBrief', () => {
 
   it('gives up after its time limit without passing that limit to the run stats, so a slow model still counts as failed', async () => {
     const controller = new AbortController()
+    const timeLimit = new AbortController()
 
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
-    runStreamed.mockRejectedValue(new Error('aborted'))
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeLimit.signal)
+    runStreamed.mockImplementation(async () => {
+      timeLimit.abort()
+
+      throw new Error('aborted')
+    })
 
     const answered = await suggestBrief('The cart', { userId: 7, signal: controller.signal })
 
     expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
+    expect(runStreamed).toHaveBeenCalledTimes(1)
     expect(trackAgentRun).toHaveBeenCalledTimes(1)
 
     const [{ signal }] = trackAgentRun.mock.calls[0]

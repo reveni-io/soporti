@@ -9,8 +9,8 @@ function findShortcutStoryId(text) {
   return match ? Number(match[1]) : null
 }
 
-async function readShortcutStory(id) {
-  const story = await shortcut.getStory(id)
+async function readShortcutStory(id, { signal }) {
+  const story = await shortcut.getStory(id, { signal })
 
   return {
     title: story.name,
@@ -59,8 +59,8 @@ export function storyToolName(source) {
   return toolOf(source).name
 }
 
-export function readStory(source) {
-  return toolOf(source).readStory(source.id)
+export function readStory(source, { signal } = {}) {
+  return toolOf(source).readStory(source.id, { signal })
 }
 
 export function isStoryNotFound(source, err) {

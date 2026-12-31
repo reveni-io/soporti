@@ -25,11 +25,11 @@ export function isStorySource(source) {
   return source?.kind === VIDEO_SOURCE_STORY
 }
 
-export async function resolveStory(link) {
+export async function resolveStory(link, { signal } = {}) {
   const source = { kind: VIDEO_SOURCE_STORY, tool: link.tool, id: link.id }
 
   try {
-    const story = trimStory(await readStory(source))
+    const story = trimStory(await readStory(source, { signal }))
 
     return { value: source, title: story.title, toolName: storyToolName(source), story }
   } catch (err) {

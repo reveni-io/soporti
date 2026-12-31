@@ -88,7 +88,7 @@ describe('parseBrief', () => {
       expect(result.value.repos).toEqual(['acme/shop'])
       expect(result.sourceTitle).toBe('Repeat an order')
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(1290)
+      expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
     })
 
     it('still asks for a repo, since a story names none', async () => {
