@@ -256,6 +256,8 @@ describe('cartesia speech provider', () => {
 
     expect(await cartesia.findVoice('voice-clara')).toMatchObject({ id: 'voice-clara', name: 'Clara' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.cartesia.ai/voices/voice-clara?expand[]=preview_file_url')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${API_KEY}`)
   })
 
   it('downloads the recorded sample of a voice', async () => {
@@ -266,6 +268,10 @@ describe('cartesia speech provider', () => {
 
     expect(preview).toEqual({ audio: Buffer.alloc(2), contentType: 'audio/wav' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('https://files.cartesia.ai/clara.wav')
+    expect(options.headers.Authorization).toBe(`Bearer ${API_KEY}`)
+    expect(options.redirect).toBe('manual')
   })
 
   it('asks for the key before browsing voices without one', async () => {

@@ -160,6 +160,9 @@ describe('downloadCartesiaPreview', () => {
 
       expect(await downloadCartesiaPreview({ apiKey: API_KEY, previewUrl: PREVIEW_URL }), String(location)).toBeNull()
       expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [url, options] = fetchMock.mock.calls[0]
+      expect(String(url)).toBe(PREVIEW_URL)
+      expect(options.headers.Authorization).toBe(`Bearer ${API_KEY}`)
     }
   })
 

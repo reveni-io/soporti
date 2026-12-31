@@ -355,7 +355,7 @@ describe('isVoiceAvailable', () => {
   })
 })
 
-describe('voice catalogue', () => {
+describe('listVoices', () => {
   it('lists the voices of the provider it is asked about', async () => {
     const page = await listVoices('openai', { query: 'cor', language: '', cursor: '' })
 
@@ -364,7 +364,9 @@ describe('voice catalogue', () => {
       nextCursor: null,
     })
   })
+})
 
+describe('findVoice', () => {
   it('looks a voice up with the provider it is asked about', async () => {
     expect(await findVoice('openai', 'ash')).toEqual({ id: 'ash', name: 'Ash', description: '', language: null })
   })

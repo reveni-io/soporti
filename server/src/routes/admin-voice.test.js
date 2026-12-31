@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
+const MAX_SEARCH_CHARS = 100
+
 const isVoiceEnabled = vi.fn()
 const getVoice = vi.fn()
 const setVoice = vi.fn()
@@ -299,7 +301,10 @@ describe('GET /api/admin/config/voice/voices', () => {
   it('rejects an unknown provider, a long search, a malformed language or cursor', async () => {
     const invalid = [
       [{ provider: 'other' }, 'That is not a supported voice provider.'],
-      [{ provider: 'cartesia', q: 'x'.repeat(101) }, 'The search is too long (max 100 characters).'],
+      [
+        { provider: 'cartesia', q: 'x'.repeat(MAX_SEARCH_CHARS + 1) },
+        `The search is too long (max ${MAX_SEARCH_CHARS} characters).`,
+      ],
       [{ provider: 'cartesia', language: 'english' }, 'Invalid language.'],
       [{ provider: 'cartesia', cursor: '../x' }, 'Invalid page cursor.'],
     ]
