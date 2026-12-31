@@ -74,6 +74,20 @@
   }
 }
 
+.lp-videos-tile__subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp6);
+  transform: translateX(-50%);
+  padding: var(--sp1) var(--sp2);
+  border-radius: var(--radius-sm);
+  background: rgba(var(--green-night-rgb), 0.75);
+  color: var(--green-inverse);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  animation: lp-videos-tile-live-in var(--motion-base) var(--ease-out-expo);
+}
+
 .lp-videos-tile__brand {
   position: absolute;
   left: var(--sp3);

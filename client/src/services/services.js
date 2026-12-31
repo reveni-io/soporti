@@ -1506,10 +1506,11 @@ export function retryVideoVersion(token, id, version) {
   })
 }
 
-export function exportVideoVersion(token, id, version) {
+export function exportVideoVersion(token, id, version, { subtitles = false } = {}) {
   return request(`/api/videos/${id}/versions/${version}/export`, {
     method: 'POST',
     token,
+    body: { subtitles },
     errorMessage: 'Failed to export the MP4',
   })
 }

@@ -30,8 +30,57 @@ describe('ExportActions', () => {
     await user.click(screen.getByRole('button', { name: 'Export MP4' }))
 
     expect(actions.exportVersion).toHaveBeenCalledTimes(1)
-    expect(actions.exportVersion).toHaveBeenCalledWith(2)
+    expect(actions.exportVersion).toHaveBeenCalledWith(2, { subtitles: false })
+    expect(screen.queryByRole('checkbox', { name: 'Burn in subtitles' })).toBeNull()
     expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('burns the subtitles into the MP4 when the box next to it is ticked', async () => {
+    const user = userEvent.setup()
+    const actions = idleActions()
+    const version = { ...readyVersionFixture, version: 2, hasVideo: false, hasSubtitles: true }
+
+    render(
+      <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
+    )
+
+    const toggle = screen.getByRole('checkbox', { name: 'Burn in subtitles' })
+
+    expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: 'Export MP4' }))
+
+    expect(actions.exportVersion).toHaveBeenCalledTimes(1)
+    expect(actions.exportVersion).toHaveBeenCalledWith(2, { subtitles: true })
+  })
+
+  it('offers to export again when the box no longer matches the MP4 it has', async () => {
+    const user = userEvent.setup()
+    const actions = idleActions()
+    const version = {
+      ...readyVersionFixture,
+      version: 2,
+      hasVideo: true,
+      hasSubtitles: true,
+      export: { status: null, progress: null, etaSeconds: null, error: null, subtitles: true },
+    }
+
+    render(
+      <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
+    )
+
+    expect(screen.getByRole('checkbox', { name: 'Burn in subtitles' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Download MP4' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Burn in subtitles' }))
+
+    expect(screen.queryByRole('button', { name: 'Download MP4' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Export MP4' }))
+
+    expect(actions.exportVersion).toHaveBeenCalledTimes(1)
+    expect(actions.exportVersion).toHaveBeenCalledWith(2, { subtitles: false })
   })
 
   it('shows the progress and the time left of an export and cancels it', async () => {

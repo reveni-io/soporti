@@ -50,7 +50,7 @@ export function useVideoActions({ token, id, onLogout, onVideo, onVariant }) {
     generate: () => run(() => generateVideo(token, id)),
     cancel: () => run(() => cancelVideo(token, id)),
     retry: version => run(() => retryVideoVersion(token, id, version)),
-    exportVersion: version => run(() => exportVideoVersion(token, id, version)),
+    exportVersion: (version, options) => run(() => exportVideoVersion(token, id, version, options)),
     cancelExport: version => run(() => cancelVideoExport(token, id, version)),
     share,
     closeShare: () => setShareUrl(null),

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icon from '../../../common/Icon/Icon.jsx'
 import ProgressBar from '../../../common/ProgressBar/ProgressBar.jsx'
 import { describeEta } from '../../../common/VideoStatusBadge/describe-eta.js'
@@ -8,10 +9,22 @@ import './ExportActions.css'
 const ICON_SIZE = 16
 
 export default function ExportActions({ video, version, token, onLogout, busy, actions }) {
+  const exportedWithSubtitles = version.export.subtitles === true
+  const [burnSubtitles, setBurnSubtitles] = useState(exportedWithSubtitles)
+
+  function handleExport() {
+    actions.exportVersion(version.version, { subtitles: burnSubtitles })
+  }
+
   if (isExporting(version)) {
     return <ExportProgress version={version} busy={busy} onCancel={() => actions.cancelExport(version.version)} />
   }
-  if (version.hasVideo) {
+
+  const subtitlesToggle = version.hasSubtitles && (
+    <SubtitlesToggle checked={burnSubtitles} disabled={busy} onChange={setBurnSubtitles} />
+  )
+
+  if (version.hasVideo && burnSubtitles === exportedWithSubtitles) {
     return (
       <div className="export-actions">
         <ExportedActions
@@ -23,20 +36,34 @@ export default function ExportActions({ video, version, token, onLogout, busy, a
           busy={busy}
           onShare={actions.share}
         />
+        {subtitlesToggle}
       </div>
     )
   }
 
-  return (
-    <button
-      type="button"
-      className="btn btn--primary"
-      disabled={busy}
-      onClick={() => actions.exportVersion(version.version)}
-    >
+  const exportButton = (
+    <button type="button" className="btn btn--primary" disabled={busy} onClick={handleExport}>
       <Icon name="download" size={ICON_SIZE} />
       Export MP4
     </button>
+  )
+
+  if (!subtitlesToggle) return exportButton
+
+  return (
+    <div className="export-actions">
+      {exportButton}
+      {subtitlesToggle}
+    </div>
+  )
+}
+
+function SubtitlesToggle({ checked, disabled, onChange }) {
+  return (
+    <label className="export-actions__subtitles">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} />
+      Burn in subtitles
+    </label>
   )
 }
 

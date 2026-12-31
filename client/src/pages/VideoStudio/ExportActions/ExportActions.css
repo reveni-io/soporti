@@ -24,6 +24,20 @@
   white-space: nowrap;
 }
 
+.export-actions__subtitles {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.export-actions__subtitles input {
+  accent-color: var(--green-chart);
+}
+
 .export-actions__label {
   color: var(--text-primary);
   font-weight: 600;
