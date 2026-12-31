@@ -9,6 +9,13 @@ const VOICE_RATE = SPEECH_SAMPLE_RATE
 const PCM_MAX = 0x7fff
 const SILENT_SOUNDTRACK_SHA256 = 'de13fe0b44e5db484222e4db5b7790c158301171f22b914533ac0f0273749cba'
 const PROJECT = { title: 'Test video', width: 1920, height: 1080, fps: 30 }
+const SUBTITLE_CUES = [
+  { text: 'Some orders repeat.', start: 0.5, end: 2 },
+  { text: 'Set it up\nonce.', start: 2.5, end: 3.5 },
+]
+const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
+const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
+const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
 
 let dom
 
@@ -495,14 +502,6 @@ describe('runtime.js with a voiceover', () => {
   })
 })
 
-const SUBTITLE_CUES = [
-  { text: 'Some orders repeat.', start: 0.5, end: 2 },
-  { text: 'Set it up\nonce.', start: 2.5, end: 3.5 },
-]
-const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
-const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
-const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
-
 describe('runtime.js with burned-in subtitles', () => {
   it('draws the line of the moment at the bottom of the frame and hides it between lines', async () => {
     dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
@@ -516,6 +515,7 @@ describe('runtime.js with burned-in subtitles', () => {
 
     expect(layer.textContent).toBe('Some orders repeat.')
     expect(layer.style).toMatchObject({ display: 'block', bottom: '65px', top: '' })
+    expect(layer.style).toMatchObject({ left: '0', right: '0', width: 'fit-content', marginLeft: 'auto' })
 
     globalThis.__seek(3)
 

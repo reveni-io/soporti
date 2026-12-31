@@ -81,7 +81,7 @@ describe('requestExport', () => {
     ['a failed export', 'failed'],
     ['a cancelled export', 'cancelled'],
   ])('queues the export of a ready version without an MP4 after %s', async (_label, exportStatus) => {
-    queue = [[{ id: 41, status: 'ready', hasVideo: false, exportStatus }], []]
+    queue = [[{ id: 41, status: 'ready', hasVideo: false, exportStatus, exportSubtitles: false }], []]
 
     expect(await db.requestExport(TARGET)).toBe('ok')
     expect(updates()).toHaveLength(1)
@@ -125,6 +125,14 @@ describe('requestExport', () => {
       exportStatus: 'queued',
       exportSubtitles: true,
     })
+  })
+
+  it('keeps the subtitles an earlier export asked for when the request says nothing about them', async () => {
+    queue = [[{ id: 41, status: 'ready', hasVideo: false, exportStatus: 'failed', exportSubtitles: true }], []]
+
+    expect(await db.requestExport(TARGET)).toBe('ok')
+    expect(updates()).toHaveLength(1)
+    expect(updates()[0].steps.set).toMatchObject({ exportStatus: 'queued', exportSubtitles: true })
   })
 
   it.each([

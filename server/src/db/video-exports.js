@@ -81,7 +81,7 @@ export async function requestExport(target, { subtitles } = {}) {
       .set({
         ...CLEARED_VIDEO,
         exportStatus: VIDEO_STATUS_QUEUED,
-        exportSubtitles: subtitles ?? false,
+        exportSubtitles: subtitles ?? version.exportSubtitles,
         ...CLEARED_PROGRESS,
         exportError: null,
         exportCancelRequested: false,

@@ -25,8 +25,11 @@
   const SUBTITLE_CHAR_EM = 0.56
   const SUBTITLE_STYLE = {
     position: 'absolute',
-    left: '50%',
-    transform: 'translateX(-50%)',
+    left: '0',
+    right: '0',
+    width: 'fit-content',
+    marginLeft: 'auto',
+    marginRight: 'auto',
     boxSizing: 'border-box',
     padding: '0.18em 0.4em',
     borderRadius: '0.2em',
