@@ -126,13 +126,18 @@ describe('useVoicePreview', () => {
     const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
 
     await act(() => result.current.toggle('ash'))
+    const ashAudio = lastAudio()
     await act(() => result.current.toggle('sage'))
+    const sageAudio = lastAudio()
     await act(async () => rejectFirst(interrupted))
 
     expect(result.current.playingId).toBe('sage')
     expect(result.current.error).toBeNull()
+    expect(sageAudio).not.toBe(ashAudio)
     expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
+    expect(window.HTMLMediaElement.prototype.play.mock.contexts).toEqual([ashAudio, sageAudio])
     expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)
+    expect(window.HTMLMediaElement.prototype.pause.mock.contexts).toEqual([ashAudio])
   })
 
   it('logs out when the session expired', async () => {

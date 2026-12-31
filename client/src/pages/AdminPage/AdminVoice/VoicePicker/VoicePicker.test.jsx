@@ -49,7 +49,11 @@ describe('VoicePicker', () => {
     await screen.findByText('Clara')
     await userEvent.type(screen.getByRole('searchbox', { name: 'Find a voice' }), 'calm')
 
-    await waitFor(() => expect(voiceRequests().at(-1)[0]).toBe(`${VOICES_URL}?provider=cartesia&q=calm`))
+    await waitFor(() => expect(voiceRequests()).toHaveLength(2))
+    expect(voiceRequests().map(([url]) => url)).toEqual([
+      `${VOICES_URL}?provider=cartesia`,
+      `${VOICES_URL}?provider=cartesia&q=calm`,
+    ])
     expect(screen.getByText('English. Calm and clear')).toBeInTheDocument()
     expect(within(screen.getByRole('listitem', { name: 'Mateo' })).getByText('Spanish')).toBeInTheDocument()
   })

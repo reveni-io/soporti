@@ -183,6 +183,7 @@ describe('AdminVoice', () => {
 
   it('switches to Cartesia and then asks for its key before listing its voices', async () => {
     let provider = 'openai'
+
     global.fetch = apiFetch({
       [`GET ${SETTINGS_URL}`]: () => settings({ provider }),
       [`GET ${VOICES_URL}`]: OPENAI_PAGE,
@@ -204,7 +205,9 @@ describe('AdminVoice', () => {
     const saves = requestsTo('PUT', `${SETTINGS_URL}/provider`)
     expect(saves).toHaveLength(1)
     expect(JSON.parse(saves[0][1].body)).toEqual({ provider: 'cartesia' })
-    expect(requestsTo('GET', VOICES_URL)).toHaveLength(1)
+    const listings = requestsTo('GET', VOICES_URL)
+    expect(listings).toHaveLength(1)
+    expect(listings[0][0]).toBe('/api/admin/config/voice/voices?provider=openai')
   })
 
   it('does not save the provider that is already in use', async () => {
@@ -230,6 +233,7 @@ describe('AdminVoice', () => {
 
   it('saves the Cartesia key and then lists its voices', async () => {
     let keyConfigured = false
+
     global.fetch = apiFetch({
       [`GET ${SETTINGS_URL}`]: () => cartesiaSettings({ keyConfigured, voice: null }),
       [`GET ${VOICES_URL}`]: CARTESIA_PAGE,
@@ -268,6 +272,7 @@ describe('AdminVoice', () => {
 
   it('lists Cartesia voices by language and saves the one chosen', async () => {
     let voice = CLARA
+
     global.fetch = apiFetch({
       [`GET ${SETTINGS_URL}`]: () => cartesiaSettings({ voice }),
       [`GET ${VOICES_URL}`]: CARTESIA_PAGE,

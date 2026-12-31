@@ -48,6 +48,7 @@ export function useVoicePreview({ token, provider, onLogout }) {
 
   function fail(err) {
     setLoadingId(null)
+
     if (isUnauthorized(err)) {
       onLogout?.()
       return
@@ -60,6 +61,7 @@ export function useVoicePreview({ token, provider, onLogout }) {
 
     stop()
     setError(null)
+
     if (isCurrent) return
 
     const request = { voiceId }
