@@ -4,6 +4,7 @@ import { useFlowSave } from './useFlowSave.js'
 
 const SAVE_DELAY_MS = 700
 const FLOW_URL_RE = /\/api\/flows\/3$/
+const OVER_KEEPALIVE_LIMIT = 70_000
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -256,7 +257,10 @@ describe('useFlowSave', () => {
   })
 
   it('saves a flow too big for a request that outlives the page with an ordinary one when the tab closes', async () => {
-    const graph = { blocks: [{ id: 'a', type: 'agent', values: { prompt: 'x'.repeat(70_000) } }], lines: [] }
+    const graph = {
+      blocks: [{ id: 'a', type: 'agent', values: { prompt: 'x'.repeat(OVER_KEEPALIVE_LIMIT) } }],
+      lines: [],
+    }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 

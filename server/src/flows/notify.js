@@ -9,6 +9,7 @@ import { plainSlackText } from './plain-text.js'
 import { buildAskMessage } from './slack-asks.js'
 
 const RUNS_VIEW = 'runs'
+const TURNED_OFF = 'is off'
 
 async function messageOnSlack(userId, { send, about }) {
   try {
@@ -37,13 +38,24 @@ export async function notifyFlowAsk(flow, ask) {
   ])
 }
 
-export async function notifyFlowEnded(flow, { runId, status, reason }) {
-  const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
+async function tellOwner(flow, { path, status, reason, about, tag }) {
   const shown = redactSecrets(reason)
   const message = `*${plainSlackText(flow.name)}* ${status}. ${plainSlackText(shown)}\n${config.publicUrl}${path}`
 
   await Promise.all([
-    messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about: `run ${runId}` }),
-    notifyUser(flow.userId, { title: `${flow.name} ${status}`, body: shown, url: path, tag: `flow-run-${runId}` }),
+    messageOnSlack(flow.userId, { send: recipient => postDirectMessage(recipient, message), about }),
+    notifyUser(flow.userId, { title: `${flow.name} ${status}`, body: shown, url: path, tag }),
   ])
+}
+
+export async function notifyFlowEnded(flow, { runId, status, reason }) {
+  const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
+
+  await tellOwner(flow, { path, status, reason, about: `run ${runId}`, tag: `flow-run-${runId}` })
+}
+
+export async function notifyFlowTurnedOff(flow, reason) {
+  const path = `${FLOWS_PATH}/${flow.id}`
+
+  await tellOwner(flow, { path, status: TURNED_OFF, reason, about: `flow ${flow.id}`, tag: `flow-off-${flow.id}` })
 }

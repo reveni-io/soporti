@@ -14,6 +14,7 @@ const FIRST_X = 48
 const FIRST_Y = 200
 const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
+const OUTPUT_HANDLE = 'source'
 const PORT_LABELS = {
   [FLOW_YES_PORT]: 'Yes',
   [FLOW_NO_PORT]: 'No',
@@ -144,7 +145,7 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
 }
 
 export function paletteFromDrop({ toNode, fromNode, fromHandle }) {
-  if (toNode || fromHandle?.type !== 'source') return null
+  if (toNode || fromHandle?.type !== OUTPUT_HANDLE) return null
 
   return { from: fromNode.id, port: fromHandle.id }
 }

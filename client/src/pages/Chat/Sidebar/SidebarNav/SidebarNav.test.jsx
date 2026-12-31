@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
 import SidebarNav from './SidebarNav.jsx'
 
 describe('SidebarNav', () => {
@@ -41,7 +42,7 @@ describe('SidebarNav', () => {
       wrapper: MemoryRouter,
     })
 
-    expect(screen.getByRole('link', { name: 'Flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('link', { name: 'Flows' })).toHaveAttribute('href', ROUTES.FLOWS)
   })
 
   it('links to the videos without a mark when nothing is being generated', () => {

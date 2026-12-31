@@ -86,7 +86,11 @@ describe('findEmailItems', () => {
     const perThread = await findEmailItems(7, START, SINCE)
     const perEmail = await findEmailItems(7, { values: { ...START.values, mode: 'message' } }, SINCE)
 
-    expect(perThread).toEqual({ items: [{ key: 'thread:t1', ref: 't1', messageId: 'm2' }], checkedUntil: null })
+    expect(perThread).toEqual({
+      items: [{ key: 'thread:t1', ref: 't1', messageId: 'm2' }],
+      checkedUntil: null,
+      tooBig: null,
+    })
     expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1', messageId: 'm2' }])
     expect(findCandidates).toHaveBeenCalledTimes(2)
     expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
@@ -107,16 +111,20 @@ describe('findEmailItems', () => {
     ])
   })
 
-  it('logs when the search matched more emails than it could check', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('says the search is too big for a flow when it matched more emails than it could check', async () => {
     const notice = 'More than 5,000 emails match the search since the last run: only the newest ones were checked.'
-    findCandidates.mockResolvedValue({ candidates: CANDIDATES, notices: [notice], uncheckedSince: null })
+
+    findCandidates.mockResolvedValue({
+      candidates: CANDIDATES,
+      notices: [notice],
+      isTruncated: true,
+      uncheckedSince: null,
+    })
 
     const found = await findEmailItems(7, START, SINCE)
 
-    expect(found.items).toEqual([{ key: 'thread:t1', ref: 't1', messageId: 'm2' }])
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Gmail search of user 7:', notice)
-    consoleError.mockRestore()
+    expect(found.tooBig).toBe(
+      'Its Gmail search finds more emails than a flow can read at once, so it could miss new ones. Narrow the search and turn the flow on again.'
+    )
   })
 })

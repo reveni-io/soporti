@@ -5,6 +5,8 @@ import { getNewestComments, getTicket } from '../zendesk/client.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 const SECOND_MS = 1000
+const VIEW_TOO_BIG =
+  'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'
 
 function findCustomerMessage(comments) {
   return comments.findLast(isCustomerComment) ?? comments.find(comment => comment.public) ?? null
@@ -64,11 +66,8 @@ function wholeSecondOf(date) {
 export async function findTicketItems(userId, start, since) {
   const settings = { views: [start.values.view], statuses: OPEN_STATUSES }
   const window = { since: wholeSecondOf(since) }
-  const { candidates, notices, uncheckedSince } = await findCustomerMessages(userId, settings, window)
-
-  for (const notice of notices) console.error(`[flows] Zendesk view of user ${userId}:`, notice)
-
+  const { candidates, isTruncated, uncheckedSince } = await findCustomerMessages(userId, settings, window)
   const items = candidates.map(candidate => toItem(candidate, start.values.mode))
 
-  return { items: uniqueItems(items), checkedUntil: uncheckedSince }
+  return { items: uniqueItems(items), retryFrom: uncheckedSince, tooBig: isTruncated ? VIEW_TOO_BIG : null }
 }

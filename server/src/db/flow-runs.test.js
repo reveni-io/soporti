@@ -220,12 +220,12 @@ describe('listLastFlowRuns', () => {
           flowId: 3,
           status: 'waiting',
           error: null,
-          steps: [{ blockId: 'a' }, { blockId: 'c' }],
+          blockId: 'c',
           startedAt,
           askId: 8,
           askKind: 'approval',
         },
-        { id: 12, flowId: 4, status: 'running', error: null, steps: null, startedAt, askId: null, askKind: null },
+        { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
       ],
     ]
 
@@ -248,6 +248,8 @@ describe('listLastFlowRuns', () => {
       params: [false],
     })
     expect(lastRun.steps.limit).toBe(1)
+    expect(render(lastRun.columns.blockId.sql).sql).toBe(`"flow_runs"."steps" -> -1 ->> 'blockId'`)
+    expect(Object.keys(lastRun.columns)).not.toContain('steps')
     expect(render(openAsk.steps.where)).toMatchObject({
       sql: '("flow_asks"."run_id" = "last_run"."id" and "flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null)',
       params: [7, 'wait'],
@@ -358,6 +360,7 @@ describe('markFlowRunContinued', () => {
     expect(await markFlowRunContinued(11, { flowId: 3, userId: 7 })).toBe(false)
 
     const [owned, mark] = calls
+
     expect(mark.steps.set).toEqual({ continuedAt: expect.any(Date) })
     expect(render(mark.steps.where).sql).toBe(
       '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flow_runs"."status" = $3 and "flow_runs"."continued_at" is null and exists $4)'
@@ -412,6 +415,7 @@ describe('stopLiveFlowTests', () => {
     expect(await stopLiveFlowTests(3, 1)).toEqual([11])
 
     const [owned, stop] = calls
+
     expect(stop.steps.set).toEqual({
       status: 'stopped',
       error: 'You stopped the test.',

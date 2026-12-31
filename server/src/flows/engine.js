@@ -19,7 +19,7 @@ function keepFirst(current, update) {
   return current ?? update
 }
 
-const FlowState = Annotation.Root({
+const FLOW_STATE = Annotation.Root({
   outputs: Annotation({ reducer: merge, default: () => ({}) }),
   tries: Annotation({ reducer: merge, default: () => ({}) }),
   next: Annotation({ reducer: merge, default: () => ({}) }),
@@ -192,7 +192,7 @@ function joinUpstream(forward, blockId) {
 }
 
 function buildFlowGraph(graph, { execute, checkpointer }) {
-  const stateGraph = new StateGraph(FlowState)
+  const stateGraph = new StateGraph(FLOW_STATE)
   const names = graph.blocks.map(block => nodeName(block.id))
   const forward = graph.lines.filter(line => !line.max)
 

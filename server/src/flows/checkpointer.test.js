@@ -26,7 +26,7 @@ describe('getFlowCheckpointer', () => {
 
     expect(await getFlowCheckpointer()).toBe(saver)
     expect(saver).toMatchObject({ pool: 'pool', options: { schema: 'langgraph' } })
-    expect(setup).toHaveBeenCalledTimes(2)
+    expect(setup.mock.calls).toEqual([[], []])
   })
 })
 

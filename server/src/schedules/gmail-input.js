@@ -35,7 +35,7 @@ export async function findCandidates(userId, settings, { since }) {
   const { newest, truncated } = await newestMessagePerThread(userId, windowQuery(settings.query, since))
   const candidates = [...newest].map(([threadId, messageId]) => toCandidate(threadId, messageId))
 
-  return { candidates, notices: truncated ? [TRUNCATION_NOTICE] : [], uncheckedSince: null }
+  return { candidates, notices: truncated ? [TRUNCATION_NOTICE] : [], isTruncated: truncated, uncheckedSince: null }
 }
 
 export function recheckCandidate(_userId, row) {

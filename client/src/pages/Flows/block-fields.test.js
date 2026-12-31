@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
 
+const ALL_SOURCES = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+
 describe('dataFor', () => {
   it('offers what the blocks before it give', () => {
     const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
@@ -174,21 +176,20 @@ describe('describeData', () => {
 
 describe('toggleSource', () => {
   it('turns a source off or on, and saves every source picked as no limit', () => {
-    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
-
-    expect(toggleSource(allSources, { source: 'integration:sentry', allSources })).toEqual([
+    expect(toggleSource(ALL_SOURCES, { source: 'integration:sentry', allSources: ALL_SOURCES })).toEqual([
       'integration:notion',
       'integration:zendesk',
     ])
     expect(
-      toggleSource(['integration:notion', 'integration:zendesk'], { source: 'integration:sentry', allSources })
+      toggleSource(['integration:notion', 'integration:zendesk'], {
+        source: 'integration:sentry',
+        allSources: ALL_SOURCES,
+      })
     ).toEqual([])
   })
 
   it('keeps at least one source on', () => {
-    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
-
-    expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources })).toBeNull()
+    expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources: ALL_SOURCES })).toBeNull()
   })
 
   it('keeps a saved source that is not a choice, and never takes it as every source', () => {

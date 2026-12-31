@@ -79,13 +79,24 @@ export async function listEnabledFlows() {
     .orderBy(flows.id)
 }
 
-export async function setFlowCheckedAt(id, checkedAt, readAt) {
-  const unchanged = readAt ? eq(flows.triggerCheckedAt, readAt) : isNull(flows.triggerCheckedAt)
+function unchangedSinceRead(id, readAt) {
+  return and(eq(flows.id, id), readAt ? eq(flows.triggerCheckedAt, readAt) : isNull(flows.triggerCheckedAt))
+}
 
-  await getDb()
+export async function setFlowCheckedAt(id, checkedAt, readAt) {
+  await getDb().update(flows).set({ triggerCheckedAt: checkedAt }).where(unchangedSinceRead(id, readAt))
+}
+
+export async function turnFlowOff(id, readAt) {
+  const now = new Date()
+
+  const rows = await getDb()
     .update(flows)
-    .set({ triggerCheckedAt: checkedAt })
-    .where(and(eq(flows.id, id), unchanged))
+    .set({ enabled: false, triggerCheckedAt: null, watchedSince: now, updatedAt: now })
+    .where(unchangedSinceRead(id, readAt))
+    .returning({ id: flows.id })
+
+  return rows.length > 0
 }
 
 export async function findFlowToRun(id) {

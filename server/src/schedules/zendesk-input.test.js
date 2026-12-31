@@ -61,7 +61,12 @@ describe('zendesk input', () => {
 
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
-    expect(found).toEqual({ candidates: [{ key: 'zendesk:101:2', ref: '101' }], notices: [], uncheckedSince: null })
+    expect(found).toEqual({
+      candidates: [{ key: 'zendesk:101:2', ref: '101' }],
+      notices: [],
+      isTruncated: false,
+      uncheckedSince: null,
+    })
     expect(getLatestComment).toHaveBeenCalledTimes(3)
     expect(getTicket).not.toHaveBeenCalled()
   })
@@ -89,6 +94,7 @@ describe('zendesk input', () => {
         { key: 'zendesk:101:4', ref: '101' },
       ],
       notices: [],
+      isTruncated: false,
       uncheckedSince: null,
     })
     expect(getNewestComments).toHaveBeenCalledTimes(3)
@@ -133,6 +139,7 @@ describe('zendesk input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(listViewTickets).toHaveBeenCalledTimes(10)
+    expect(found.isTruncated).toBe(true)
     expect(found.notices).toEqual([
       'The view "[Legal] Tickets sin resolver" holds more than 1000 tickets: only the first 1000 Zendesk lists were checked, and this input skips the rest. Narrow the view so it holds fewer tickets.',
     ])

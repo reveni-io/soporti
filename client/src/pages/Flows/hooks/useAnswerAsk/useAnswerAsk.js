@@ -18,7 +18,9 @@ export function useAnswerAsk({ token, onLogout, onAnswered }) {
         onLogout?.()
         return
       }
+
       setError(err.message)
+    } finally {
       setIsSending(false)
     }
   }

@@ -6,10 +6,10 @@ const KEEPALIVE_MAX_BYTES = 65_536
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
-async function writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, mountedRef, callbacksRef }) {
+async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef }) {
   let written = null
 
-  busyRef.current = true
+  isBusyRef.current = true
   try {
     while (pendingRef.current !== savedRef.current) {
       const sent = pendingRef.current
@@ -19,17 +19,17 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, m
       written = response.flow
     }
   } finally {
-    busyRef.current = false
+    isBusyRef.current = false
   }
 
-  if (written && mountedRef.current) callbacksRef.current.onSaved?.(written)
+  if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written)
 }
 
 function fitsKeepalive(body) {
   return new TextEncoder().encode(body).length <= KEEPALIVE_MAX_BYTES
 }
 
-function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, callbacksRef }) {
+function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, callbacksRef }) {
   const sent = pendingRef.current
 
   if (sent === savedRef.current) return
@@ -37,7 +37,7 @@ function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, ca
   updateFlow(token, flowId, JSON.parse(sent), { keepalive: fitsKeepalive(sent) })
     .then(response => {
       savedRef.current = sent
-      if (mountedRef.current) callbacksRef.current.onSaved?.(response.flow)
+      if (isMountedRef.current) callbacksRef.current.onSaved?.(response.flow)
     })
     .catch(err => {
       if (isUnauthorized(err)) callbacksRef.current.onLogout?.()
@@ -49,9 +49,9 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   const serialized = JSON.stringify(draft)
   const savedRef = useRef(serialized)
   const pendingRef = useRef(serialized)
-  const busyRef = useRef(false)
+  const isBusyRef = useRef(false)
   const queueRef = useRef(Promise.resolve())
-  const mountedRef = useRef(true)
+  const isMountedRef = useRef(true)
   const callbacksRef = useRef({ onSaved, onLogout })
 
   callbacksRef.current = { onSaved, onLogout }
@@ -59,7 +59,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
 
   const flush = useCallback(() => {
     const write = queueRef.current.then(() => {
-      return writeUntilSaved(token, flowId, { savedRef, pendingRef, busyRef, mountedRef, callbacksRef })
+      return writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef })
     })
 
     queueRef.current = write.catch(() => null)
@@ -68,7 +68,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   }, [token, flowId])
 
   useEffect(() => {
-    if (serialized === savedRef.current && !busyRef.current) {
+    if (serialized === savedRef.current && !isBusyRef.current) {
       setStatus(SAVED)
       return
     }
@@ -81,11 +81,11 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
       try {
         await flush()
 
-        if (!active || !mountedRef.current) return
+        if (!active || !isMountedRef.current) return
 
         setStatus(SAVED)
       } catch (err) {
-        if (!mountedRef.current) return
+        if (!isMountedRef.current) return
         if (isUnauthorized(err)) {
           callbacksRef.current.onLogout?.()
           return
@@ -104,7 +104,7 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
 
   useEffect(() => {
     function handlePageHide() {
-      saveBeforeLeaving(token, flowId, { savedRef, pendingRef, mountedRef, callbacksRef })
+      saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, callbacksRef })
     }
 
     window.addEventListener('pagehide', handlePageHide)
@@ -113,10 +113,10 @@ export function useFlowSave({ token, flowId, draft, onSaved, onLogout }) {
   }, [token, flowId])
 
   useEffect(() => {
-    mountedRef.current = true
+    isMountedRef.current = true
 
     return () => {
-      mountedRef.current = false
+      isMountedRef.current = false
       flush().catch(err => {
         if (isUnauthorized(err)) callbacksRef.current.onLogout?.()
       })

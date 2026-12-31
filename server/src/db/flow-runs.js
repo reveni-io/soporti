@@ -57,17 +57,13 @@ export async function isFlowRunLive(id) {
   return rows.length > 0
 }
 
-function toLastRun({ steps, ...run }) {
-  return { ...run, blockId: steps?.at(-1)?.blockId ?? null }
-}
-
 function lastRunOfEachFlow(db) {
   return db
     .select({
       id: flowRuns.id,
       status: flowRuns.status,
       error: flowRuns.error,
-      steps: flowRuns.steps,
+      blockId: sql`${flowRuns.steps} -> -1 ->> 'blockId'`.as('last_block_id'),
       startedAt: flowRuns.startedAt,
     })
     .from(flowRuns)
@@ -105,7 +101,7 @@ export async function listLastFlowRuns(userId) {
       flowId: flows.id,
       status: lastRun.status,
       error: lastRun.error,
-      steps: lastRun.steps,
+      blockId: lastRun.blockId,
       startedAt: lastRun.startedAt,
       askId: openAsk.id,
       askKind: openAsk.kind,
@@ -115,7 +111,7 @@ export async function listLastFlowRuns(userId) {
     .leftJoinLateral(openAsk, sql`true`)
     .where(eq(flows.userId, userId))
 
-  return rows.map(toLastRun)
+  return rows
 }
 
 async function listWaitingBlocks(runIds) {

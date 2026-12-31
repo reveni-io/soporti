@@ -3,17 +3,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flow-runs.js', () => ({ listAnsweredFlowRuns: vi.fn() }))
-vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn() }))
+vi.mock('../db/flows.js', () => ({ listEnabledFlows: vi.fn(), setFlowCheckedAt: vi.fn(), turnFlowOff: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
+vi.mock('./notify.js', () => ({ notifyFlowTurnedOff: vi.fn() }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem, releaseFlowItem } = await import('../db/flow-items.js')
 const { answerLateFlowAsks } = await import('../db/flow-asks.js')
 const { listAnsweredFlowRuns } = await import('../db/flow-runs.js')
-const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
+const { listEnabledFlows, setFlowCheckedAt, turnFlowOff } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
+const { notifyFlowTurnedOff } = await import('./notify.js')
 const { findTriggerSource } = await import('./triggers.js')
 const { _resetFlowPollerForTests, continueAnsweredRun, runFlowPollOnce, startFlowPoller, stopFlowPoller } =
   await import('./poller.js')
@@ -294,12 +296,104 @@ describe('runFlowPollOnce', () => {
 
   it('checks again from the first ticket it could not check', async () => {
     const uncheckedSince = new Date('2026-12-21T09:02:00Z')
-    findItems.mockResolvedValue({ items: [], checkedUntil: uncheckedSince })
+
+    findItems.mockResolvedValue({ items: [], checkedUntil: null, retryFrom: uncheckedSince })
 
     await runFlowPollOnce()
 
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, uncheckedSince, CHECKED_AT)
+  })
+
+  it('moves on after three checks in a row could not read every ticket, so the window stops growing', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const uncheckedSince = new Date('2026-12-21T09:02:00Z')
+
+    findItems.mockResolvedValue({ items: [], checkedUntil: null, retryFrom: uncheckedSince })
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next)).toEqual([
+      uncheckedSince,
+      uncheckedSince,
+      expect.any(Date),
+      uncheckedSince,
+    ])
+    expect(setFlowCheckedAt.mock.calls[2][1]).not.toEqual(uncheckedSince)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[flows] Flow 3 moves on after 3 checks that could not read every ticket.'
+    )
+    consoleError.mockRestore()
+  })
+
+  it('starts counting again once a check reads every ticket', async () => {
+    const uncheckedSince = new Date('2026-12-21T09:02:00Z')
+    const held = { items: [], checkedUntil: null, retryFrom: uncheckedSince }
+
+    findItems
+      .mockResolvedValueOnce(held)
+      .mockResolvedValueOnce(held)
+      .mockResolvedValueOnce({ items: [], checkedUntil: null, retryFrom: null })
+      .mockResolvedValue(held)
+
+    for (let check = 0; check < 5; check++) await runFlowPollOnce()
+
+    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next === uncheckedSince)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      true,
+    ])
+  })
+
+  it('leaves the owner alone when the flow changed while it was being checked, so the old view does not turn it off', async () => {
+    findItems.mockResolvedValue({ items: ITEMS, checkedUntil: null, tooBig: 'Its Zendesk view is too big.' })
+    turnFlowOff.mockResolvedValue(false)
+
+    await runFlowPollOnce()
+
+    expect(turnFlowOff).toHaveBeenCalledTimes(1)
+    expect(turnFlowOff).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(notifyFlowTurnedOff).not.toHaveBeenCalled()
+    expect(startFlowRun).not.toHaveBeenCalled()
+  })
+
+  it('counts again from one when the flow starts holding at another time, as after an edit', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const first = new Date('2026-12-21T09:02:00Z')
+    const afterEdit = new Date('2026-12-21T10:00:00Z')
+
+    findItems
+      .mockResolvedValueOnce({ items: [], checkedUntil: null, retryFrom: first })
+      .mockResolvedValueOnce({ items: [], checkedUntil: null, retryFrom: first })
+      .mockResolvedValue({ items: [], checkedUntil: null, retryFrom: afterEdit })
+
+    for (let check = 0; check < 3; check++) await runFlowPollOnce()
+
+    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next)).toEqual([first, first, afterEdit])
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  it('turns the flow off and tells its owner when its view holds more than it can read, without starting a run', async () => {
+    const tooBig = 'Its Zendesk view holds more tickets than a flow can read at once.'
+
+    findItems.mockResolvedValue({ items: ITEMS, checkedUntil: null, tooBig })
+    turnFlowOff.mockResolvedValue(true)
+
+    await runFlowPollOnce()
+
+    expect(turnFlowOff).toHaveBeenCalledTimes(1)
+    expect(turnFlowOff).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(notifyFlowTurnedOff).toHaveBeenCalledTimes(1)
+    expect(notifyFlowTurnedOff).toHaveBeenCalledWith(FLOW, tooBig)
+    expect(startFlowRun).not.toHaveBeenCalled()
+    expect(setFlowCheckedAt).not.toHaveBeenCalled()
   })
 
   it('does not check a flow again while the last check is still going', async () => {

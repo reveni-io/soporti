@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { flowAskPath } from '../../block-catalog.js'
 import WaitingAsks from './WaitingAsks.jsx'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
@@ -33,8 +34,8 @@ describe('WaitingAsks', () => {
 
     expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', flowAskPath(5))
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
   })
 
   it('shows why the list could not load, and nothing when nothing waits', () => {

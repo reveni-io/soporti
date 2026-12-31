@@ -43,6 +43,7 @@ describe('useShareFlowTemplate', () => {
       result.current.setFlowId('9')
       result.current.setAbout('Sums up the day.')
     })
+
     await act(() => result.current.share())
 
     expect(result.current).toMatchObject({ flowId: '9', about: 'Sums up the day.', error: 'Flow not found.' })
@@ -57,6 +58,7 @@ describe('useShareFlowTemplate', () => {
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout, onShared: vi.fn() }))
 
     act(() => result.current.setFlowId('3'))
+
     await act(() => result.current.share())
 
     expect(onLogout).toHaveBeenCalledTimes(1)

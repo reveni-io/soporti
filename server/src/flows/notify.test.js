@@ -12,7 +12,7 @@ const { notifyUser } = await import('../push/notify.js')
 const { postDirectBlocks, postDirectMessage } = await import('../slack/client.js')
 const { buildAskMessage } = await import('./slack-asks.js')
 const { isSlackConfigured } = await import('../slack/settings.js')
-const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
+const { notifyFlowAsk, notifyFlowEnded, notifyFlowTurnedOff } = await import('./notify.js')
 
 const FLOW = { id: 3, name: 'Urgent tickets' }
 const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
@@ -167,5 +167,32 @@ describe('notifyFlowEnded', () => {
       tag: 'flow-run-11',
     })
     consoleLog.mockRestore()
+  })
+})
+
+describe('notifyFlowTurnedOff', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    isSlackConfigured.mockResolvedValue(true)
+    findUserById.mockResolvedValue({ id: 7, slackId: 'U7', email: 'owner@example.com' })
+  })
+
+  it('tells the owner the flow is off and why, with a link to the flow', async () => {
+    const reason = 'Its Zendesk view holds more tickets than a flow can read at once.'
+
+    await notifyFlowTurnedOff({ ...FLOW, userId: 7 }, reason)
+
+    expect(postDirectMessage).toHaveBeenCalledTimes(1)
+    expect(postDirectMessage).toHaveBeenCalledWith(
+      { slackId: 'U7', email: 'owner@example.com' },
+      `*Urgent tickets* is off. ${reason}\nhttps://soporti.example.com/flows/3`
+    )
+    expect(notifyUser).toHaveBeenCalledTimes(1)
+    expect(notifyUser).toHaveBeenCalledWith(7, {
+      title: 'Urgent tickets is off',
+      body: reason,
+      url: '/flows/3',
+      tag: 'flow-off-3',
+    })
   })
 })

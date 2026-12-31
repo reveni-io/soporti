@@ -112,6 +112,7 @@ async function collectCandidates(userId, settings, { since, findComments }) {
   return {
     candidates: checks.flatMap(check => check.candidates ?? []),
     notices: unchecked.length > 0 ? [...notices, uncheckedNotice(unchecked.length)] : notices,
+    isTruncated: notices.length > 0,
     uncheckedSince: earliest(unchecked),
   }
 }

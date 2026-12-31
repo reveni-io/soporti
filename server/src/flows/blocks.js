@@ -307,7 +307,8 @@ function parseTimezone(value) {
 }
 
 function checkScheduleDay({ repeats, day }) {
-  if (repeats === SCHEDULE_WEEKLY && day > LAST_WEEKDAY) return 'must be a day of the week, from 0 (Sunday) to 6'
+  if (repeats === SCHEDULE_WEEKLY && day > LAST_WEEKDAY)
+    return `must be a day of the week, from 0 (Sunday) to ${LAST_WEEKDAY}`
   if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
 
   return null

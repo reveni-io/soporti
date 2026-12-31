@@ -28,6 +28,7 @@ describe('useFlowAsks', () => {
 
   it('checks again every minute, so a new question shows up without reloading', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ asks: [] }) })

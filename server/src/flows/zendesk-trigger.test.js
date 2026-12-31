@@ -134,7 +134,11 @@ describe('findTicketItems', () => {
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
 
-    expect(result).toEqual({ items: [{ key: 'ticket:48213', ref: '48213', messageId: '902' }], checkedUntil: null })
+    expect(result).toEqual({
+      items: [{ key: 'ticket:48213', ref: '48213', messageId: '902' }],
+      retryFrom: null,
+      tooBig: null,
+    })
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
@@ -167,19 +171,25 @@ describe('findTicketItems', () => {
         { key: 'zendesk:48213:901', ref: '48213', messageId: '901' },
         { key: 'zendesk:48213:902', ref: '48213', messageId: '902' },
       ],
-      checkedUntil: uncheckedSince,
+      retryFrom: uncheckedSince,
+      tooBig: null,
     })
   })
 
-  it('logs when the view had more tickets than it could check', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('says the view is too big for a flow when it had more tickets than it could check', async () => {
     const notice = 'Support inbox has more tickets than one run reads: only the newest ones were checked.'
-    findCustomerMessages.mockResolvedValue({ candidates: [], notices: [notice], uncheckedSince: null })
 
-    await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+    findCustomerMessages.mockResolvedValue({
+      candidates: [],
+      notices: [notice],
+      isTruncated: true,
+      uncheckedSince: null,
+    })
 
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Zendesk view of user 7:', notice)
-    consoleError.mockRestore()
+    const found = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+
+    expect(found.tooBig).toBe(
+      'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'
+    )
   })
 })

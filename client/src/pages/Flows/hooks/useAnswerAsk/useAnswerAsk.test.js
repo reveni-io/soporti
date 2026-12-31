@@ -27,6 +27,18 @@ describe('useAnswerAsk', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('is no longer sending once the answer is taken', async () => {
+    const ask = { id: 21, kind: 'approval', answer: { port: 'yes' } }
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
+
+    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
+
+    await act(() => result.current.answer(21, { port: 'yes' }))
+
+    expect(result.current.isSending).toBe(false)
+  })
+
   it('leaves out the text when it cannot change', async () => {
     const ask = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
 

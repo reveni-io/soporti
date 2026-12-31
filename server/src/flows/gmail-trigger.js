@@ -3,6 +3,9 @@ import { getThread, searchMessages } from '../gmail/client.js'
 import { findCandidates } from '../schedules/gmail-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
 
+const SEARCH_TOO_BIG =
+  'Its Gmail search finds more emails than a flow can read at once, so it could miss new ones. Narrow the search and turn the flow on again.'
+
 const LOOK_BACK_MS = 6 * 60 * 60_000
 const NOT_FROM_ME = '-from:me'
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
@@ -47,9 +50,8 @@ function windowStart(since, watchedSince) {
 
 export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
   const window = { since: windowStart(since, watchedSince) }
-  const { candidates, notices } = await findCandidates(userId, { query: start.values.query }, window)
+  const { candidates, isTruncated } = await findCandidates(userId, { query: start.values.query }, window)
+  const items = candidates.map(candidate => toItem(candidate, start.values.mode))
 
-  for (const notice of notices) console.error(`[flows] Gmail search of user ${userId}:`, notice)
-
-  return { items: candidates.map(candidate => toItem(candidate, start.values.mode)), checkedUntil: null }
+  return { items, checkedUntil: null, tooBig: isTruncated ? SEARCH_TOO_BIG : null }
 }

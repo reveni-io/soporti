@@ -47,6 +47,7 @@ const {
   deleteFlow,
   listEnabledFlows,
   setFlowCheckedAt,
+  turnFlowOff,
   findFlowToRun,
 } = await import('./flows.js')
 
@@ -123,6 +124,12 @@ describe('updateFlow', () => {
     await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true, restartsTrigger: true })
 
     const { updatedAt, triggerCheckedAt, watchedSince } = calls[0].steps.set
+
+    expect(calls.map(call => call.op)).toEqual(['update'])
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 7],
+    })
     expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt, triggerCheckedAt, watchedSince })
     expect(triggerCheckedAt).toBeInstanceOf(Date)
     expect(triggerCheckedAt).toBe(updatedAt)
@@ -178,6 +185,28 @@ describe('listEnabledFlows', () => {
     expect(await listEnabledFlows()).toEqual([row])
     expect(calls.map(call => call.op)).toEqual(['select'])
     expect(Object.keys(calls[0].columns)).toEqual(['id', 'userId', 'name', 'graph', 'triggerCheckedAt', 'watchedSince'])
+  })
+})
+
+describe('turnFlowOff', () => {
+  it('turns the flow off only while it is still as the check read it, and says whether it did', async () => {
+    const readAt = new Date('2026-12-21T09:00:00Z')
+
+    queue = [[{ id: 3 }], []]
+
+    expect(await turnFlowOff(3, readAt)).toBe(true)
+    expect(await turnFlowOff(3, readAt)).toBe(false)
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
+    expect(calls[0].steps.set).toEqual({
+      enabled: false,
+      triggerCheckedAt: null,
+      watchedSince: expect.any(Date),
+      updatedAt: expect.any(Date),
+    })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      params: [3, readAt.toISOString()],
+    })
   })
 })
 

@@ -48,6 +48,7 @@ describe('gmail input', () => {
         { key: 'gmail:t2:m2', ref: 't2' },
       ],
       notices: [],
+      isTruncated: false,
       uncheckedSince: null,
     })
     expect(listMessageRefs).toHaveBeenCalledTimes(1)
@@ -77,6 +78,7 @@ describe('gmail input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(listMessageRefs).toHaveBeenCalledTimes(10)
+    expect(found.isTruncated).toBe(true)
     expect(found.notices).toEqual([
       'More than 5,000 emails match the search since the last run: only the newest ones were checked.',
     ])

@@ -1,20 +1,23 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
-import { listEnabledFlows, setFlowCheckedAt } from '../db/flows.js'
+import { listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
 import { LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
+import { notifyFlowTurnedOff } from './notify.js'
 import { findTriggerSource } from './triggers.js'
 
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
+const MAX_HELD_CHECKS = 3
 const MAX_RUNNING_PER_FLOW = 3
 const RUN_SLOT_MS = 30 * 60_000
 
 const pollingFlows = new Set()
 const itemFailures = new Map()
+const heldChecks = new Map()
 const runningByFlow = new Map()
 let intervalHandle = null
 
@@ -98,17 +101,52 @@ async function runItem(flow, source, item) {
   }
 }
 
+function countHeld(flowId, retryFrom) {
+  const last = heldChecks.get(flowId)
+
+  return last?.from === retryFrom.getTime() ? last.held + 1 : 1
+}
+
+function keepsHolding(flowId, retryFrom) {
+  const held = retryFrom ? countHeld(flowId, retryFrom) : 0
+
+  if (retryFrom && held < MAX_HELD_CHECKS) {
+    heldChecks.set(flowId, { from: retryFrom.getTime(), held })
+    return true
+  }
+
+  heldChecks.delete(flowId)
+  if (retryFrom) console.error(`[flows] Flow ${flowId} moves on after ${held} checks that could not read every ticket.`)
+
+  return false
+}
+
+function nextCheckAt(flow, { since, checkedAt, found, results }) {
+  if (!results.every(Boolean)) return since
+  if (keepsHolding(flow.id, found.retryFrom)) return found.retryFrom
+
+  return found.checkedUntil ?? checkedAt
+}
+
+async function turnOff(flow, reason) {
+  heldChecks.delete(flow.id)
+
+  if (await turnFlowOff(flow.id, flow.triggerCheckedAt)) await notifyFlowTurnedOff(flow, reason)
+}
+
 async function pollFlow(flow) {
   const checkedAt = new Date()
   const start = flow.graph.blocks.find(isStart)
   const source = findTriggerSource(flow.graph)
   const since = flow.triggerCheckedAt ?? checkedAt
-  const { items, checkedUntil } = await source.findItems(flow.userId, start, since, { watchedSince: flow.watchedSince })
+  const found = await source.findItems(flow.userId, start, since, { watchedSince: flow.watchedSince })
+
+  if (found.tooBig) return turnOff(flow, found.tooBig)
+
   const results = []
+  for (const item of found.items) results.push(await runItem(flow, source, item))
 
-  for (const item of items) results.push(await runItem(flow, source, item))
-
-  const next = results.every(Boolean) ? (checkedUntil ?? checkedAt) : since
+  const next = nextCheckAt(flow, { since, checkedAt, found, results })
 
   await setFlowCheckedAt(flow.id, next, flow.triggerCheckedAt)
 }
@@ -207,6 +245,7 @@ export async function startFlowPoller() {
 
 export function _resetFlowPollerForTests() {
   itemFailures.clear()
+  heldChecks.clear()
   runningByFlow.clear()
 }
 
