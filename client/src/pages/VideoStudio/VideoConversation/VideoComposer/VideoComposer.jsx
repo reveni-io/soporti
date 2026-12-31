@@ -17,6 +17,7 @@ export default function VideoComposer({
   onRemoveInstant,
   onLogout,
   onSend,
+  attachInputRef = null,
 }) {
   const [draft, setDraft] = useState('')
   const uploads = useAttachments(token, onLogout)
@@ -54,6 +55,7 @@ export default function VideoComposer({
         token={token}
         onAddFiles={uploads.addFiles}
         onRemove={uploads.removeAttachment}
+        inputRef={attachInputRef}
       >
         <button
           type="submit"

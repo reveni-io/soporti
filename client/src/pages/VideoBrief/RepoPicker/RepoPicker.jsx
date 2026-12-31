@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { VIDEO_MAX_REPOS } from '../../../constants.js'
 import './RepoPicker.css'
 
@@ -26,11 +26,20 @@ export default function RepoPicker({
   isNoMatch,
   onToggle,
   onPathChange,
+  isFocused = false,
 }) {
   const [search, setSearch] = useState('')
+  const searchRef = useRef(null)
   const headingId = useId()
   const query = search.trim().toLowerCase()
   const visibleRepos = query ? repos.filter(repo => matchesRepo(repo, query)) : repos
+
+  useEffect(() => {
+    if (!isFocused) return
+
+    searchRef.current.scrollIntoView({ block: 'center' })
+    searchRef.current.focus({ preventScroll: true })
+  }, [isFocused])
 
   return (
     <section className="card repo-picker" aria-labelledby={headingId}>
@@ -47,6 +56,7 @@ export default function RepoPicker({
         <label className="repo-picker__field repo-picker__field--search">
           <span className="repo-picker__label">Find a repo</span>
           <input
+            ref={searchRef}
             type="search"
             className="input"
             placeholder="Name, language or description"

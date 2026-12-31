@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import VideoStudio from './VideoStudio.jsx'
 import { readyVersionFixture, storyboardVideoFixture } from './__fixtures__/video.js'
 import { VIDEO_PREVIEW_MESSAGES, VIDEO_PREVIEW_SOURCE } from '../../constants.js'
@@ -55,6 +55,12 @@ function callsTo(method, url) {
   return global.fetch.mock.calls.filter(([calledUrl, options = {}]) => {
     return calledUrl === url && (options.method ?? 'GET') === method
   })
+}
+
+function BriefProbe() {
+  const location = useLocation()
+
+  return <p>{`Brief page, focus on ${location.state?.focus}`}</p>
 }
 
 beforeEach(() => {
@@ -381,6 +387,45 @@ describe('VideoStudio', () => {
     expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].onScreenText).toBe(
       'Emails that sound like you!'
     )
+  })
+
+  it('opens the brief at its repos from the notice of a missing library', async () => {
+    const user = userEvent.setup()
+    const video = { ...storyboardVideoFixture, storyboardNotices: { missingLibraries: ['@acme/calendar'] } }
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }) })
+    render(
+      <MemoryRouter initialEntries={[`/videos/${VIDEO_ID}`]}>
+        <Routes>
+          <Route path="/videos/:id" element={<VideoStudio id={VIDEO_ID} />} />
+          <Route path="/videos/:id/brief" element={<BriefProbe />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Add the repo' }))
+
+    expect(await screen.findByText('Brief page, focus on repos')).toBeInTheDocument()
+  })
+
+  it('opens the file picker of the conversation from the notice of a missing image', async () => {
+    const user = userEvent.setup()
+    const video = { ...storyboardVideoFixture, storyboardNotices: { missingImages: ['Acme logo'] } }
+    const onPickerOpened = vi.fn()
+
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video }) })
+    render(
+      <MemoryRouter>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    const button = await screen.findByRole('button', { name: 'Attach a logo' })
+    const conversation = screen.getByRole('region', { name: 'Conversation' })
+    within(conversation).getByLabelText('Attach files').addEventListener('click', onPickerOpened)
+    await user.click(button)
+
+    expect(onPickerOpened).toHaveBeenCalledTimes(1)
   })
 
   it('stays on the studio, keeping the edit, when the storyboard cannot be saved before the brief opens', async () => {

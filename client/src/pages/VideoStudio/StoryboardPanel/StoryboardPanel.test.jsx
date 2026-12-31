@@ -95,6 +95,42 @@ describe('StoryboardPanel', () => {
     expect(notices).toHaveTextContent('Soporti guessed how they look: @acme/calendar')
   })
 
+  it('offers to add the repo of a missing library and to attach a missing image, once each', async () => {
+    const user = userEvent.setup()
+    const onAddRepo = vi.fn()
+    const onAttachFiles = vi.fn()
+    const video = {
+      ...storyboardVideoFixture,
+      storyboardNotices: {
+        missingImages: ['Acme logo'],
+        missingLibraries: ['@acme/calendar'],
+        longNarrations: ['2. Pick a template'],
+      },
+    }
+
+    render(
+      <StoryboardPanel
+        video={video}
+        editor={editor()}
+        canGenerate
+        onGenerate={vi.fn()}
+        onAddRepo={onAddRepo}
+        onAttachFiles={onAttachFiles}
+      />
+    )
+
+    const notices = screen.getByRole('region', { name: 'Before you generate' })
+    await user.click(within(notices).getByRole('button', { name: 'Add the repo' }))
+
+    expect(onAddRepo).toHaveBeenCalledTimes(1)
+    expect(onAttachFiles).not.toHaveBeenCalled()
+
+    await user.click(within(notices).getByRole('button', { name: 'Attach a logo' }))
+
+    expect(onAttachFiles).toHaveBeenCalledTimes(1)
+    expect(within(notices).getAllByRole('button')).toHaveLength(2)
+  })
+
   it('names the scenes whose voiceover does not fit before generating', () => {
     const video = { ...storyboardVideoFixture, storyboardNotices: { longNarrations: ['2. Pick a template'] } }
 

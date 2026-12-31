@@ -7,13 +7,13 @@ const NOTICES = [
   {
     field: 'missingImages',
     describe: names => {
-      return `Not in the repositories or the attachments, so the video will show the name as text: ${names.join(', ')}. To show the real images, create a new video with them attached.`
+      return `Not in the repositories or the attachments, so the video will show the name as text: ${names.join(', ')}. To show the real images, attach them to a message in this conversation.`
     },
   },
   {
     field: 'missingLibraries',
     describe: names => {
-      return `Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: ${names.join(', ')}. To show them as they are, create a new video that also picks their repositories.`
+      return `Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: ${names.join(', ')}. To show them as they are, add their repositories in the brief.`
     },
   },
 ]

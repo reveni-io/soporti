@@ -83,9 +83,9 @@ Leave \`missingLibraries\` empty when nothing is missing.
 
 \`reply\` is a short message to the user, in the language they write in (the brief's language when there is no conversation yet). For a first draft, sum up the storyboard in two or three sentences. For a revision, say what you changed and what you kept. Never repeat the storyboard scene by scene: the user sees it next to your reply.
 
-When \`missingImages\` has entries, the reply names each one as listed and says the video will show it as text unless the user creates a new video with the file attached. Images can only be attached when a video is created, so never offer to take them in this conversation. When nothing is missing, say nothing about it.
+When \`missingImages\` has entries, the reply names each one as listed and says the video will show it as text unless the user attaches the file to a message in this conversation. Never tell the user to create a new video to add an image. When nothing is missing, say nothing about it.
 
-When \`missingLibraries\` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to create a new video that also picks the library's repository, so they look exactly as they do. Repositories can only be picked when a video is created, so never offer to add one in this conversation.
+When \`missingLibraries\` has entries, the reply names each package, says the video draws its components from how the screens use them, and proposes to add the library's repository in the brief, so they look exactly as they do. Repositories are only added in the brief, from the Brief step of the video, so never offer to add one in this conversation, and never tell the user to create a new video for it.
 
 When the user asks for changes, change what they ask for and keep the rest of the current storyboard as it is.`
 

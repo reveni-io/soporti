@@ -274,6 +274,27 @@ describe('BriefForm', () => {
     expect(await screen.findByText('Studio on video')).toBeInTheDocument()
   })
 
+  it('opens at the repo search when it comes to add a repo, and nowhere in particular otherwise', () => {
+    mockApi()
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[{ pathname: `/videos/${VIDEO_ID}/brief`, state: { focus: 'repos' } }]}>
+        <BriefForm video={VIDEO} token="tok" onLogout={logout} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toHaveFocus()
+
+    unmount()
+    render(
+      <MemoryRouter initialEntries={[`/videos/${VIDEO_ID}/brief`]}>
+        <BriefForm video={VIDEO} token="tok" onLogout={logout} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('searchbox', { name: 'Find a repo' })).not.toHaveFocus()
+  })
+
   it('offers only the storyboard among the steps before the video is made', () => {
     mockApi()
 

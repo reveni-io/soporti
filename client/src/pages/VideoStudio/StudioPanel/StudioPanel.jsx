@@ -16,6 +16,8 @@ export default function StudioPanel({
   editor,
   voice,
   onGenerate,
+  onAddRepo,
+  onAttachFiles,
   comments,
 }) {
   const { stage, storyboard } = video
@@ -43,6 +45,8 @@ export default function StudioPanel({
         voice={voice}
         canGenerate={stage === VIDEO_STAGES.STORYBOARD && !busy}
         onGenerate={onGenerate}
+        onAddRepo={onAddRepo}
+        onAttachFiles={onAttachFiles}
       />
     )
   }
