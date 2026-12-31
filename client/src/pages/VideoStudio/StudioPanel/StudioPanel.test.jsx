@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import StudioPanel from './StudioPanel.jsx'
 import { storyboardVideoFixture } from '../__fixtures__/video.js'
+import { toEditableScenes } from '../storyboard-edits.js'
+
+function editor(isEditable) {
+  const scenes = toEditableScenes(storyboardVideoFixture.storyboard)
+
+  return { scenes, isEditable, status: 'idle', error: null, edit: vi.fn(), flush: vi.fn() }
+}
 
 describe('StudioPanel', () => {
   it('shows a skeleton while the first storyboard is drafted', () => {
@@ -16,33 +23,51 @@ describe('StudioPanel', () => {
     render(
       <StudioPanel
         video={storyboardVideoFixture}
+        step="storyboard"
         token="tok"
         onLogout={vi.fn()}
         busy={false}
-        actions={{ generate: vi.fn() }}
+        actions={{}}
+        editor={editor(true)}
+        onGenerate={vi.fn()}
       />
     )
 
-    expect(screen.getByRole('heading', { name: 'Email templates' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Check every scene first' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate video' })).toBeEnabled()
   })
 
   it('keeps the previous storyboard visible but locked while it is revised', () => {
     const video = { ...storyboardVideoFixture, status: 'drafting', stage: 'drafting' }
 
-    render(<StudioPanel video={video} token="tok" onLogout={vi.fn()} busy={false} actions={{ generate: vi.fn() }} />)
+    render(
+      <StudioPanel
+        video={video}
+        step="storyboard"
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={{}}
+        editor={editor(false)}
+        onGenerate={vi.fn()}
+      />
+    )
 
-    expect(screen.getByRole('button', { name: 'Generate video' })).toBeDisabled()
+    expect(screen.getByRole('heading', { name: '1. Hook' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Generate video' })).toBeNull()
   })
 
   it('locks Generate while another action runs', () => {
     render(
       <StudioPanel
         video={storyboardVideoFixture}
+        step="storyboard"
         token="tok"
         onLogout={vi.fn()}
         busy={true}
-        actions={{ generate: vi.fn() }}
+        actions={{}}
+        editor={editor(true)}
+        onGenerate={vi.fn()}
       />
     )
 
@@ -79,5 +104,31 @@ describe('StudioPanel', () => {
 
     expect(screen.getByText('Another video is being generated. Yours starts in about 30 min.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Generate video' })).toBeNull()
+  })
+
+  it('shows the storyboard of a video in production when that step is open', () => {
+    const video = {
+      ...storyboardVideoFixture,
+      status: 'running',
+      stage: 'production',
+      versions: [{ version: 1, status: 'queued', phase: null, progress: null }],
+      queuePosition: 2,
+    }
+
+    render(
+      <StudioPanel
+        video={video}
+        step="storyboard"
+        token="tok"
+        onLogout={vi.fn()}
+        busy={false}
+        actions={{}}
+        editor={editor(false)}
+        onGenerate={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText(/can no longer be changed here/)).toBeInTheDocument()
+    expect(screen.queryByText('Another video is being generated. Yours starts in about 30 min.')).toBeNull()
   })
 })

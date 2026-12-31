@@ -1,0 +1,183 @@
+import { useRef } from 'react'
+import { flushSync } from 'react-dom'
+import Icon from '../../../../common/Icon/Icon.jsx'
+import {
+  canRemoveScene,
+  canStepDuration,
+  moveScene,
+  removeScene,
+  setSceneText,
+  stepDuration,
+} from '../../storyboard-edits.js'
+import { VIDEO_SCENE_TEXT_MAX_LENGTH } from '../../../../constants.js'
+import './SceneEditor.css'
+
+const ICON_SIZE = 18
+const TEXT_ROWS = 3
+
+function describeSource(source, mainRepo) {
+  return source.repo === mainRepo ? source.path : `${source.repo}/${source.path}`
+}
+
+export default function SceneEditor({ scenes, scene, mainRepo, isEditable, onEdit, onSelect }) {
+  const heading = useRef(null)
+  const earlier = useRef(null)
+  const later = useRef(null)
+  const index = scenes.indexOf(scene)
+  const isFirst = index === 0
+  const isLast = index === scenes.length - 1
+
+  function handleMove(offset) {
+    flushSync(() => onEdit(current => moveScene(current, scene.id, offset)))
+
+    if (offset < 0 && index + offset === 0) later.current?.focus()
+    if (offset > 0 && index + offset === scenes.length - 1) earlier.current?.focus()
+  }
+
+  function handleRemove() {
+    const neighbour = scenes[index + 1] ?? scenes[index - 1]
+
+    flushSync(() => {
+      onEdit(current => removeScene(current, scene.id))
+      onSelect(neighbour.id)
+    })
+    heading.current?.focus()
+  }
+
+  return (
+    <div className="scene-editor">
+      <div className="scene-editor__heading">
+        <h3 className="scene-editor__title" ref={heading} tabIndex={-1}>
+          {index + 1}. {scene.title}
+        </h3>
+        {isEditable && (
+          <>
+            <button
+              ref={earlier}
+              type="button"
+              className="icon-btn"
+              aria-label="Move the scene earlier"
+              disabled={isFirst}
+              onClick={() => handleMove(-1)}
+            >
+              <Icon name="arrow-left" size={ICON_SIZE} />
+            </button>
+            <button
+              ref={later}
+              type="button"
+              className="icon-btn"
+              aria-label="Move the scene later"
+              disabled={isLast}
+              onClick={() => handleMove(1)}
+            >
+              <Icon name="arrow-right" size={ICON_SIZE} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Delete the scene"
+              disabled={!canRemoveScene(scenes, scene.id)}
+              onClick={handleRemove}
+            >
+              <Icon name="trash" size={ICON_SIZE} />
+            </button>
+          </>
+        )}
+      </div>
+
+      <SceneText scene={scene} isEditable={isEditable} onEdit={onEdit} />
+      <SceneDuration scenes={scenes} scene={scene} isEditable={isEditable} onEdit={onEdit} />
+
+      <SceneSources sources={scene.sources ?? []} mainRepo={mainRepo} />
+    </div>
+  )
+}
+
+function SceneSources({ sources, mainRepo }) {
+  if (sources.length === 0) {
+    return (
+      <div className="scene-editor__field">
+        <span className="scene-editor__label">Drawn from</span>
+        <p className="scene-editor__muted">No product screen</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="scene-editor__field">
+      <span className="scene-editor__label">Drawn from</span>
+      <ul className="scene-editor__sources">
+        {sources.map(source => (
+          <li key={`${source.repo}/${source.path}`}>{describeSource(source, mainRepo)}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function SceneText({ scene, isEditable, onEdit }) {
+  function handleChange(event) {
+    const text = event.target.value
+
+    onEdit(current => setSceneText(current, scene.id, text))
+  }
+
+  if (!isEditable) {
+    return (
+      <div className="scene-editor__field">
+        <span className="scene-editor__label">Text on screen</span>
+        <p className="scene-editor__text">{scene.onScreenText}</p>
+      </div>
+    )
+  }
+
+  return (
+    <label className="scene-editor__field">
+      <span className="scene-editor__label">Text on screen</span>
+      <textarea
+        className="textarea"
+        rows={TEXT_ROWS}
+        maxLength={VIDEO_SCENE_TEXT_MAX_LENGTH}
+        value={scene.onScreenText}
+        onChange={handleChange}
+      />
+    </label>
+  )
+}
+
+function SceneDuration({ scenes, scene, isEditable, onEdit }) {
+  function handleStep(direction) {
+    onEdit(current => stepDuration(current, scene.id, direction))
+  }
+
+  return (
+    <div className="scene-editor__duration">
+      <span className="scene-editor__label">Duration</span>
+      <div className="scene-editor__stepper">
+        {isEditable && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="One second less"
+            disabled={!canStepDuration(scenes, scene.id, -1)}
+            onClick={() => handleStep(-1)}
+          >
+            −
+          </button>
+        )}
+        <output className="scene-editor__seconds">{scene.durationSeconds} s</output>
+        {isEditable && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="One second more"
+            disabled={!canStepDuration(scenes, scene.id, 1)}
+            onClick={() => handleStep(1)}
+          >
+            <Icon name="plus" size={ICON_SIZE} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -42,6 +42,10 @@
   align-items: center;
 }
 
+.studio-header .video-steps {
+  overflow-x: auto;
+}
+
 .studio-header__confirm {
   display: flex;
   flex-wrap: wrap;
@@ -83,7 +87,8 @@
     margin-right: var(--sp2);
   }
 
-  .studio-header__actions {
+  .studio-header__actions,
+  .studio-header .video-steps {
     flex-basis: 100%;
     order: 1;
     padding: 0 var(--sp2) var(--sp2);

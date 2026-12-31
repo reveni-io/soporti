@@ -1486,6 +1486,15 @@ export function redraftStoryboard(token, id) {
   })
 }
 
+export function saveStoryboard(token, id, scenes) {
+  return request(`/api/videos/${id}/storyboard`, {
+    method: 'PUT',
+    token,
+    body: { scenes },
+    errorMessage: 'Failed to save the storyboard',
+  })
+}
+
 export function generateVideo(token, id) {
   return request(`/api/videos/${id}/generate`, { method: 'POST', token, errorMessage: 'Failed to start the video' })
 }

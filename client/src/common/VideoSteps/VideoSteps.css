@@ -53,3 +53,31 @@
   background: var(--success-bg);
   color: var(--success-text);
 }
+
+.video-steps__step--link {
+  padding: 0;
+}
+
+.video-steps__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  min-height: var(--sp8);
+  padding: 0 var(--sp4) 0 var(--sp2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.video-steps__link:hover {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.video-steps__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
