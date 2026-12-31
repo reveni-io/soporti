@@ -65,6 +65,7 @@ const { loadAttachmentImages } = await import('./brief.js')
 const { seedUiPieces } = await import('./seed-ui-pieces.js')
 const { buildVideoTools, runVideoCheck } = await import('./tools.js')
 const { VIDEO_INSTRUCTIONS } = await import('./prompt.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 const { VideoProjectError } = await import('./project-error.js')
 const { composeVideo } = await import('./agent.js')
 
@@ -264,7 +265,7 @@ describe('composeVideo', () => {
           ...base.video,
           brief: {
             ...base.video.brief,
-            source: { kind: 'pull-request', repo: 'acme/web', number: PULL_REQUEST_NUMBER },
+            source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/web', number: PULL_REQUEST_NUMBER },
           },
           storyboard: { title: 'Reports', scenes: [{ sources: [CART] }] },
         },

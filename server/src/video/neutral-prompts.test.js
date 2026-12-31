@@ -3,7 +3,7 @@ import * as compositionPrompt from './prompt.js'
 import * as storyboardPrompt from './storyboard-prompt.js'
 import * as briefSuggestionPrompt from './brief-suggestion-prompt.js'
 import { buildVideoTools } from './tools.js'
-import { VIDEO_AUDIENCE_LABELS } from '../constants.js'
+import { VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const SECTOR_TERM_RE =
   /\b(merchants?|shoppers?|retail(ers?)?|e-?commerce|refund(s|ed|ing)?|the returns|storefronts?|parcels?|reveni|shopify|sendcloud)\b/gi
@@ -26,7 +26,7 @@ const MESSAGES = [
   { role: 'assistant', content: 'Done.' },
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
-const PULL_REQUEST = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+const PULL_REQUEST = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },

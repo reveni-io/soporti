@@ -6,6 +6,7 @@ import {
   buildCompositionPrompt,
   buildCompositionTurnLimitMessage,
 } from './prompt.js'
+import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const RUNTIME_ONLY_SYNTH = ['begin', 'master']
 const VOICEOVER_ONLY_HELPERS = ['voice']
@@ -261,7 +262,7 @@ describe('buildCompositionPrompt', () => {
   })
 
   it('says the repo of the pull request is read at its branch, or that it could not be', () => {
-    const source = { kind: 'pull-request', repo: PULL_REQUEST_REPO, number: PULL_REQUEST_NUMBER }
+    const source = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: PULL_REQUEST_REPO, number: PULL_REQUEST_NUMBER }
     const read = prompt({ brief: { source } })
     const unread = buildCompositionPrompt({
       video: { brief: { ...BRIEF, source }, storyboard: STORYBOARD },

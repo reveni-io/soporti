@@ -15,6 +15,8 @@ const PULL_REQUEST_NUMBER = 482
 const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
 const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER}`
 const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
+const PULL_REQUEST_TITLE = 'Add recurring orders'
+const BRANCH = 'feat/recurring-orders'
 
 function validBrief(overrides = {}) {
   return {
@@ -61,7 +63,7 @@ describe('parseBrief', () => {
   })
 
   it('keeps the pull request the idea links to, reads its repo and names the video after it', async () => {
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(
       validBrief({ idea: `${MIXED_CASE_LINK} focus on the account page`, repos: ['acme/api'] }),
@@ -75,11 +77,11 @@ describe('parseBrief', () => {
       repos: [REPO, 'acme/api'],
       source: PULL_REQUEST_SOURCE,
     })
-    expect(result.sourceTitle).toBe('Add recurring orders')
+    expect(result.sourceTitle).toBe(PULL_REQUEST_TITLE)
   })
 
   it('reads the repo of the pull request when no repo is picked', async () => {
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(validBrief({ idea: PULL_REQUEST_LINK, repos: [] }), 7)
 
@@ -92,7 +94,7 @@ describe('parseBrief', () => {
 
     delete brief.repos
 
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(brief, 7)
 
@@ -125,7 +127,7 @@ describe('parseBrief', () => {
 
   it('counts the repo of the pull request towards the five repos', async () => {
     listRepos.mockResolvedValue(['a/1', 'a/2', 'a/3', 'a/4', 'a/5', REPO].map(fullName => ({ fullName })))
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(
       validBrief({ idea: PULL_REQUEST_LINK, repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5'] }),
@@ -181,7 +183,7 @@ describe('parseBrief', () => {
   it('opens a new link of a repo the video keeps, even when the catalog no longer lists it', async () => {
     const keptRepos = new Set(['acme/legacy'])
 
-    getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
+    getPullRequest.mockResolvedValue({ title: PULL_REQUEST_TITLE, head: { ref: BRANCH } })
 
     const result = await parseBrief(
       validBrief({ idea: 'https://github.com/acme/legacy/pull/7', repos: ['acme/legacy'] }),
@@ -336,9 +338,7 @@ describe('briefTitle', () => {
   })
 
   it('uses the title of the source when the idea links to one', () => {
-    expect(briefTitle({ idea: 'https://github.com/acme/shop/pull/482' }, 'Add  recurring orders')).toBe(
-      'Add recurring orders'
-    )
+    expect(briefTitle({ idea: PULL_REQUEST_LINK }, 'Add  recurring orders')).toBe(PULL_REQUEST_TITLE)
   })
 
   it('cuts a long first line with an ellipsis', () => {

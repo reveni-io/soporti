@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { findUiPieceProblems, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
+import { VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const REPOS = ['acme/shop', 'acme/ui']
 const BUTTON = { repo: 'acme/ui', path: 'src/button' }
@@ -167,7 +168,9 @@ describe('findUiPieceProblems', () => {
 
 describe('readsUnmergedCode', () => {
   it('tells a brief made from a pull request apart from any other', () => {
-    expect(readsUnmergedCode({ source: { kind: 'pull-request', repo: 'acme/shop', number: 482 } })).toBe(true)
+    expect(readsUnmergedCode({ source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: 'acme/shop', number: 482 } })).toBe(
+      true
+    )
     expect(readsUnmergedCode({ source: null })).toBe(false)
     expect(readsUnmergedCode({})).toBe(false)
   })

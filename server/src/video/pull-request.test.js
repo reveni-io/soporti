@@ -4,12 +4,13 @@ vi.mock('../github/client.js', () => ({ getPullRequest: vi.fn(), getPullRequestD
 
 const { getPullRequest, getPullRequestDetails } = await import('../github/client.js')
 const { findPullRequestLink, loadPullRequest, resolvePullRequest } = await import('./pull-request.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
-const SOURCE = { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER }
+const SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 
 function details(overrides = {}) {
   return {
