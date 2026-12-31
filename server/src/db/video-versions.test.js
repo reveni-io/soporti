@@ -227,7 +227,7 @@ describe('createChangeRequest', () => {
         {
           id: VIDEO_ID,
           stage: 'production',
-          pendingRequest: 'Orange.\n\nUse the files attached to this change where they fit.',
+          pendingRequest: 'Orange.\n\nUse the instants and files of this change, below.',
         },
       ],
       [{ id: 5, version: 3, status: 'running', previewReady: false }],
@@ -238,7 +238,7 @@ describe('createChangeRequest', () => {
     ).toEqual({ status: 'pending' })
     expect(writes('update', 'videos')).toHaveLength(2)
     expect(writes('update', 'videos')[0].steps.set).toEqual({
-      pendingRequest: 'Orange.\n\nUse the files attached to this change where they fit.',
+      pendingRequest: 'Orange.\n\nUse the instants and files of this change, below.',
     })
   })
 
