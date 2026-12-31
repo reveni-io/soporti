@@ -56,6 +56,22 @@ describe('useAttachments', () => {
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
+  it('starts from the files it is given and counts them against the limit', async () => {
+    global.fetch = vi.fn()
+    const saved = [
+      { name: 'logo.png', imageId: 'img-1' },
+      { name: 'spec.pdf', text: 'Rules' },
+    ]
+    const files = ['a', 'b', 'c', 'd'].map(name => pdf(`${name}.pdf`))
+
+    const { result } = renderHook(() => useAttachments('tok', vi.fn(), saved))
+    await act(() => result.current.addFiles(files))
+
+    expect(result.current.attachments).toEqual(saved)
+    expect(result.current.error).toBe('You can attach up to 5 files.')
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
   it('refuses a file over the size limit', async () => {
     global.fetch = vi.fn()
 

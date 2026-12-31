@@ -356,6 +356,46 @@ describe('VideoStudio', () => {
     expect(screen.getByRole('region', { name: 'Video' })).toBeInTheDocument()
   })
 
+  it('saves an edit still being typed before it opens the brief from the steps', async () => {
+    const user = userEvent.setup()
+
+    mockApi({
+      [`GET ${VIDEO_URL}`]: respond({ video: storyboardVideoFixture }),
+      [`PUT ${VIDEO_URL}/storyboard`]: respond({ video: storyboardVideoFixture }),
+    })
+    render(
+      <MemoryRouter initialEntries={[`/videos/${VIDEO_ID}`]}>
+        <Routes>
+          <Route path="/videos/:id" element={<VideoStudio id={VIDEO_ID} />} />
+          <Route path="/videos/:id/brief" element={<p>Brief page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const text = await screen.findByRole('textbox', { name: 'Text on screen' })
+    await user.type(text, '!')
+    await user.click(screen.getByRole('button', { name: 'Brief' }))
+
+    expect(await screen.findByText('Brief page')).toBeInTheDocument()
+    expect(callsTo('PUT', `${VIDEO_URL}/storyboard`)).toHaveLength(1)
+    expect(JSON.parse(callsTo('PUT', `${VIDEO_URL}/storyboard`)[0][1].body).scenes[0].onScreenText).toBe(
+      'Emails that sound like you!'
+    )
+  })
+
+  it('opens a video in production on the storyboard when it comes back from the brief', async () => {
+    mockApi({ [`GET ${VIDEO_URL}`]: respond({ video: productionVideo([readyVersionFixture]) }) })
+
+    render(
+      <MemoryRouter initialEntries={[{ pathname: `/videos/${VIDEO_ID}`, state: { step: 'storyboard' } }]}>
+        <VideoStudio id={VIDEO_ID} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('region', { name: 'Storyboard' })).toHaveTextContent(/can no longer be changed here/)
+    expect(screen.queryByRole('region', { name: 'Video' })).toBeNull()
+  })
+
   it('drafts the storyboard again after a failure', async () => {
     const user = userEvent.setup()
     const failed = { ...storyboardVideoFixture, storyboard: null, storyboardError: 'The storyboard agent timed out.' }

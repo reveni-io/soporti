@@ -35,7 +35,7 @@ describe('IdeaPanel', () => {
         idea=""
         storyTools={[]}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={onIdeaChange}
@@ -57,7 +57,7 @@ describe('IdeaPanel', () => {
         storyTools={[]}
         source={pullRequestSourceFixture}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -84,7 +84,7 @@ describe('IdeaPanel', () => {
         storyTools={[]}
         source={null}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -122,7 +122,7 @@ describe('IdeaPanel', () => {
           branch: 'main',
         }}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -145,7 +145,7 @@ describe('IdeaPanel', () => {
         storyTools={[TOOL_NAME]}
         source={null}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -169,7 +169,7 @@ describe('IdeaPanel', () => {
         storyTools={[]}
         source={null}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -188,7 +188,7 @@ describe('IdeaPanel', () => {
         storyTools={[TOOL_NAME]}
         source={STORY_SOURCE}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -210,7 +210,7 @@ describe('IdeaPanel', () => {
         storyTools={[]}
         source={STORY_SOURCE}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -228,7 +228,7 @@ describe('IdeaPanel', () => {
         storyTools={[]}
         source={null}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -246,7 +246,7 @@ describe('IdeaPanel', () => {
         idea=""
         storyTools={[]}
         error="Say what you want to show."
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -265,7 +265,7 @@ describe('IdeaPanel', () => {
         idea="Reports"
         storyTools={[]}
         error={null}
-        isCreating={true}
+        isSaving={true}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -279,7 +279,7 @@ describe('IdeaPanel', () => {
         idea="Reports"
         storyTools={[]}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={{ ...UPLOADS, isUploading: true }}
         token="tok"
         onIdeaChange={vi.fn()}
@@ -288,6 +288,44 @@ describe('IdeaPanel', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Create storyboard' })).toBeDisabled()
+  })
+
+  it('saves an edited brief with the label it is given, shows its notice and offers no way to start over', () => {
+    const { rerender } = render(
+      <IdeaPanel
+        idea="Reports"
+        storyTools={[]}
+        error={null}
+        isSaving={false}
+        saveLabel="Save and redo storyboard"
+        notice={<p className="note">You changed the idea.</p>}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Save and redo storyboard' })).toBeEnabled()
+    expect(screen.getByText('You changed the idea.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create storyboard' })).toBeNull()
+    expect(screen.queryByText('Start from')).toBeNull()
+
+    rerender(
+      <IdeaPanel
+        idea="Reports"
+        storyTools={[]}
+        error={null}
+        isSaving={true}
+        saveLabel="Save and redo storyboard"
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
   })
 
   it('reports the text that is pasted into the idea box', async () => {
@@ -299,7 +337,7 @@ describe('IdeaPanel', () => {
         idea=""
         storyTools={[]}
         error={null}
-        isCreating={false}
+        isSaving={false}
         uploads={UPLOADS}
         token="tok"
         onIdeaChange={vi.fn()}

@@ -82,25 +82,31 @@ describe('StudioHeader', () => {
     expect(screen.getByText('Wide, 24 s')).toBeInTheDocument()
   })
 
-  it('shows the steps without links while the storyboard is checked', () => {
+  it('only opens the brief while the storyboard is checked', async () => {
+    const user = userEvent.setup()
+    const onStep = vi.fn()
+
     render(
       <MemoryRouter>
         <StudioHeader
           video={storyboardVideoFixture}
           step="storyboard"
           busy={false}
-          onStep={vi.fn()}
+          onStep={onStep}
           onDelete={vi.fn()}
         />
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('navigation', { name: 'Steps' })).toHaveTextContent('Storyboard')
+    await user.click(screen.getByRole('button', { name: 'Brief' }))
+
+    expect(onStep).toHaveBeenCalledTimes(1)
+    expect(onStep).toHaveBeenCalledWith('brief')
     expect(screen.queryByRole('button', { name: 'Video' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Brief' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Storyboard' })).toBeNull()
   })
 
-  it('goes back and forth between the storyboard and the video in production', async () => {
+  it('goes between the brief, the storyboard and the video in production', async () => {
     const user = userEvent.setup()
     const onStep = vi.fn()
     const video = { ...storyboardVideoFixture, stage: 'production', status: 'ready' }
@@ -112,10 +118,11 @@ describe('StudioHeader', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Storyboard' }))
+    await user.click(screen.getByRole('button', { name: 'Brief' }))
 
-    expect(onStep).toHaveBeenCalledTimes(1)
-    expect(onStep).toHaveBeenCalledWith('storyboard')
+    expect(onStep).toHaveBeenCalledTimes(2)
+    expect(onStep).toHaveBeenNthCalledWith(1, 'storyboard')
+    expect(onStep).toHaveBeenNthCalledWith(2, 'brief')
     expect(screen.queryByRole('button', { name: 'Video' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Brief' })).toBeNull()
   })
 })

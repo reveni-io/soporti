@@ -1483,6 +1483,15 @@ export function getVideo(token, id) {
   return request(`/api/videos/${id}`, { token, errorMessage: 'Failed to load the video' })
 }
 
+export function editVideoBrief(token, id, brief) {
+  return request(`/api/videos/${id}/brief`, {
+    method: 'PUT',
+    token,
+    body: { brief },
+    errorMessage: 'Failed to save the brief',
+  })
+}
+
 export function sendVideoMessage(token, id, { text, attachments, instants }) {
   return request(`/api/videos/${id}/messages`, {
     method: 'POST',

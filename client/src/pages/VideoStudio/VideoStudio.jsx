@@ -1,6 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
-import { useVideo } from './hooks/useVideo/useVideo.js'
+import { useVideo } from '../../hooks/useVideo/useVideo.js'
 import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
 import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
 import { useStoryboardEditor } from './hooks/useStoryboardEditor/useStoryboardEditor.js'
@@ -22,12 +22,13 @@ const PANEL_LABELS = { [VIDEO_STEPS.VIDEO]: 'Video', [VIDEO_STEPS.STORYBOARD]: '
 export default function VideoStudio({ id }) {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { video, loading, error, replaceVideo, reload } = useVideo(token, id, logout)
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
   const selection = useVersionSelection(video?.versions)
   const editor = useStoryboardEditor({ token, video, onVideo: replaceVideo, onLogout: logout })
   const voice = useSceneVoice({ token, videoId: id, editor, reloadVideo: reload, onLogout: logout })
-  const { step, selectStep, resetStep } = useStudioStep(video)
+  const { step, selectStep, resetStep } = useStudioStep(video, location.state?.step)
   const busy = actions.busy || editor.isBusy
   const draft = useInstantDraft()
 
@@ -37,6 +38,16 @@ export default function VideoStudio({ id }) {
 
   function handleSend(message) {
     return editor.saveThen(() => draft.sendWith(message, actions.sendMessage))
+  }
+
+  function openBrief() {
+    navigate(ROUTES.VIDEO_BRIEF.replace(':id', id))
+  }
+
+  function handleStep(next) {
+    if (next === VIDEO_STEPS.BRIEF) return editor.saveThen(openBrief)
+
+    selectStep(next)
   }
 
   function handleRedraft() {
@@ -76,7 +87,7 @@ export default function VideoStudio({ id }) {
         durationSeconds={editor.durationSeconds}
         step={step}
         busy={busy}
-        onStep={selectStep}
+        onStep={handleStep}
         onDelete={handleDelete}
       >
         {isProduction && (

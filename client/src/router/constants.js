@@ -24,6 +24,7 @@ export const ROUTES = {
   VIDEOS: '/videos',
   VIDEO_NEW: '/videos/new',
   VIDEO: '/videos/:id',
+  VIDEO_BRIEF: '/videos/:id/brief',
   ANALYTICS: '/analytics',
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',
   WRAPPED: '/wrapped',

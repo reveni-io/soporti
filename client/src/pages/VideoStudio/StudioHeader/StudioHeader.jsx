@@ -8,7 +8,8 @@ import { ROUTES } from '../../../router/constants.js'
 import './StudioHeader.css'
 
 const BACK_ICON_SIZE = 20
-const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
+const PRODUCTION_STEPS = [VIDEO_STEPS.BRIEF, VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
+const STORYBOARD_STEPS = [VIDEO_STEPS.BRIEF]
 
 export default function StudioHeader({
   video,
@@ -19,7 +20,7 @@ export default function StudioHeader({
   onDelete,
   children,
 }) {
-  const reachable = video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : []
+  const reachable = video.stage === VIDEO_STAGES.PRODUCTION ? PRODUCTION_STEPS : STORYBOARD_STEPS
 
   return (
     <header className="studio-header">

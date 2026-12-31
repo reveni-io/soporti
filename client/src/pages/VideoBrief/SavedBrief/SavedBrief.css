@@ -1,0 +1,8 @@
+.saved-brief {
+  display: grid;
+  gap: var(--sp3);
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--sp8) var(--sp4);
+  color: var(--text-muted);
+}

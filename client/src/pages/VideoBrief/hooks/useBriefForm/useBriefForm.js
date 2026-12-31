@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { createVideo } from '../../../../services/services.js'
+import { createVideo, editVideoBrief } from '../../../../services/services.js'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useBriefSuggestion } from '../useBriefSuggestion/useBriefSuggestion.js'
 import { DEFAULT_BRIEF } from '../../brief-options.js'
+import { listBriefChanges, toBriefFields } from '../../brief-edit.js'
 import { VIDEO_MAX_REPOS, VIDEO_START_KINDS } from '../../../../constants.js'
 
 const NO_ERRORS = {}
@@ -38,6 +39,17 @@ function validateBrief(fields, source) {
 
 function linksOf(idea) {
   return idea.match(LINKS_RE)?.join(' ') ?? null
+}
+
+function savedSourceRepo(savedBrief, idea) {
+  if (!isPullRequest(savedBrief?.source)) return null
+  if (linksOf(idea) !== linksOf(savedBrief.idea)) return null
+
+  return savedBrief.source.repo
+}
+
+function hasErrors(errors) {
+  return Object.keys(errors).length > 0
 }
 
 function toSource(answer) {
@@ -106,14 +118,15 @@ function filledInOptions(touched, suggestion) {
   return Object.keys(suggestion.fields).filter(field => OPTION_FIELDS.has(field) && !touched.has(field))
 }
 
-export function useBriefForm({ token, onLogout, onCreated }) {
-  const [fields, setFields] = useState(DEFAULT_BRIEF)
+export function useBriefForm({ token, onLogout, onSaved, video = null }) {
+  const savedBrief = video?.brief ?? null
+  const [fields, setFields] = useState(() => (savedBrief ? toBriefFields(savedBrief) : DEFAULT_BRIEF))
   const [isAttempted, setIsAttempted] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
   const [repoMatch, setRepoMatch] = useState(NO_REPO_MATCH)
   const [filledOptions, setFilledOptions] = useState(NO_FIELDS)
   const [source, setSource] = useState(NO_SOURCE)
-  const fieldsRef = useRef(DEFAULT_BRIEF)
+  const fieldsRef = useRef(fields)
   const touchedRef = useRef(new Set())
   const isLinkPastedRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -178,7 +191,8 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     setRepoMatch(NO_REPO_MATCH)
     setFilledOptions(NO_FIELDS)
     forgetSourceOfOtherLinks(linksOf(idea))
-    suggestion.request(idea, { isImmediate })
+
+    if (!savedBrief) suggestion.request(idea, { isImmediate })
   }
 
   function pasteIdea(text) {
@@ -210,18 +224,37 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     return { brief, settledSource: toSource(current) }
   }
 
+  function toBrief(attachments) {
+    return buildBrief(fields, attachments)
+  }
+
+  async function saveEdit(attachments) {
+    const brief = toBrief(attachments)
+
+    if (hasErrors(validateBrief(fields, NO_SOURCE))) return
+    if (listBriefChanges(savedBrief, brief).length === 0) return onSaved(video)
+
+    await save(async () => {
+      const { video: saved } = await editVideoBrief(token, video.id, brief)
+
+      onSaved(saved)
+    })
+  }
+
   async function submit(attachments) {
     setIsAttempted(true)
+
+    if (savedBrief) return saveEdit(attachments)
 
     const { brief, settledSource } = await settleFields()
 
     if (!isMountedRef.current) return
-    if (Object.keys(validateBrief(brief, settledSource)).length > 0) return
+    if (hasErrors(validateBrief(brief, settledSource))) return
 
     await save(async () => {
       const { video } = await createVideo(token, buildBrief(brief, attachments))
 
-      onCreated(video)
+      onSaved(video)
     })
   }
 
@@ -229,7 +262,7 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     fields,
     errors,
     submitting: saving || isSettling,
-    isCreating: saving,
+    isSaving: saving,
     error,
     candidates: repoMatch.candidates,
     isNoRepoMatch: repoMatch.isNoRepoMatch,
@@ -237,11 +270,12 @@ export function useBriefForm({ token, onLogout, onCreated }) {
     isFilledIn: filledOptions.length > 0,
     source,
     ideaError: errors.idea ?? source.error,
-    lockedRepo: source.card?.repo ?? null,
+    lockedRepo: source.card?.repo ?? savedSourceRepo(savedBrief, fields.idea),
     setIdea,
     pasteIdea,
     setField,
     toggleRepo,
     submit,
+    toBrief,
   }
 }
