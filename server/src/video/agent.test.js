@@ -30,7 +30,7 @@ vi.mock('../agent/run-tracking.js', () => {
   }
 })
 vi.mock('../db/video-files.js', () => ({ listProjectFiles: vi.fn() }))
-vi.mock('../db/video-versions.js', () => ({ getVersionSummary: vi.fn(), listReadSources: vi.fn() }))
+vi.mock('../db/video-versions.js', () => ({ getBaseVersion: vi.fn(), listReadSources: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 vi.mock('./brief.js', () => ({ loadBriefImages: vi.fn() }))
@@ -48,7 +48,7 @@ const { runStreamed } = await import('../agent/run-streamed.js')
 const { resolveModelForAgent } = await import('../llm/model.js')
 const { trackAgentRun, traceAgentRun } = await import('../agent/run-tracking.js')
 const { listProjectFiles } = await import('../db/video-files.js')
-const { getVersionSummary, listReadSources } = await import('../db/video-versions.js')
+const { getBaseVersion, listReadSources } = await import('../db/video-versions.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { loadBriefImages } = await import('./brief.js')
@@ -119,7 +119,7 @@ beforeEach(() => {
   })
   loadBriefImages.mockResolvedValue([{ id: IMAGE_ID, image: 'data:image/png;base64,AAAA' }])
   listProjectFiles.mockResolvedValue([])
-  getVersionSummary.mockResolvedValue(null)
+  getBaseVersion.mockResolvedValue(null)
   listReadSources.mockResolvedValue([])
   seedUiPieces.mockResolvedValue({ uiPieces: [], isSeeded: false })
   filterExistingFiles.mockImplementation(async (_repo, paths) => paths)
@@ -183,7 +183,7 @@ describe('composeVideo', () => {
 
   it('tells the agent to edit the copied files and passes the previous summary for a change request', async () => {
     listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
-    getVersionSummary.mockResolvedValue('A tour of the reports page.')
+    getBaseVersion.mockResolvedValue({ summary: 'A tour of the reports page.', brief: null })
 
     await composeVideo(job({ version: 2, basedOn: 1, request: 'Make it orange.' }), {
       signal: new AbortController().signal,
@@ -192,11 +192,27 @@ describe('composeVideo', () => {
 
     const text = runStreamed.mock.calls[0][1][0].content[0].text
 
-    expect(getVersionSummary).toHaveBeenCalledWith(VIDEO_ID, 1)
+    expect(getBaseVersion).toHaveBeenCalledWith(VIDEO_ID, 1)
     expect(text).toContain('## Version 1')
     expect(text).toContain('What it shows: A tour of the reports page.')
     expect(text).toContain('## Change request\n\nMake it orange.')
     expect(text).toContain('Edit the project to answer the change request.')
+  })
+
+  it('tells the agent what changed in the brief since the version it starts from', async () => {
+    const base = job().video.brief
+    listProjectFiles.mockResolvedValue([{ path: 'scenes.js', bytes: 10 }])
+    getBaseVersion.mockResolvedValue({ summary: 'A tour.', brief: { ...base, pace: 'fast', voiceover: true } })
+
+    await composeVideo(job({ version: 3, basedOn: 2, request: 'Slower, please.' }), {
+      signal: new AbortController().signal,
+      reporter,
+    })
+
+    const text = runStreamed.mock.calls[0][1][0].content[0].text
+    expect(text).toContain(
+      '## Changes to the brief since version 2\n\nThe user changed the brief after version 2 was made. The brief above is the new one; this is what changed:\n\n- Pace: fast → relaxed\n- Voiceover: on → off'
+    )
   })
 
   it('tells the agent to continue from the files written before a restart', async () => {

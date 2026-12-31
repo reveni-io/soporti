@@ -8,6 +8,7 @@ import { runStreamed } from '../agent/run-streamed.js'
 import { failInterruptedStoryboards, failStoryboard, getVideo, saveStoryboard } from '../db/videos.js'
 import { getVideoModelSelection, isVideoConfigured } from './settings.js'
 import { loadBriefImages } from './brief.js'
+import { listStoryboardBriefChanges } from './brief-changes.js'
 import { verifySceneSources } from './sources.js'
 import {
   STORYBOARD_NOTICE_FIELDS,
@@ -92,7 +93,9 @@ function retimeScenes(scenes, durationSeconds) {
 }
 
 function targetDuration(storyboard, video) {
-  if (!video.storyboard) return video.brief.durationSeconds
+  if (!video.storyboard || listStoryboardBriefChanges(video).includes('durationSeconds')) {
+    return video.brief.durationSeconds
+  }
 
   const durationSeconds = roundTime(storyboard.durationSeconds)
 
@@ -204,6 +207,7 @@ async function draftStoryboard(videoId, userId, signal) {
     storyboard,
     notices: storyboardNotices(output),
     reply: await draftReply(output, storyboard, video),
+    brief: video.brief,
   }
 }
 

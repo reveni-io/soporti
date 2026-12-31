@@ -3,6 +3,7 @@ import {
   claimStoryboardDraft,
   createVideo,
   deleteVideo,
+  editBrief,
   editStoryboard,
   getVideo,
   listVideoSummaries,
@@ -26,7 +27,8 @@ import { cancelExport, requestExport } from '../db/video-exports.js'
 import { getFrameImage, loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
-import { briefTitle, parseBrief } from '../video/brief.js'
+import { briefImageIds, briefTitle, parseBrief } from '../video/brief.js'
+import { listBriefChanges, listStoryboardBriefChanges, redraftsStoryboard } from '../video/brief-changes.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
@@ -51,6 +53,7 @@ import { VideoProjectError } from '../video/project-error.js'
 import {
   SPEECH_SAMPLE_RATE,
   UUID_RE,
+  VIDEO_RESULT_COMPOSING,
   VIDEO_RESULT_CONFLICT,
   VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_RESULT_IDLE,
@@ -80,9 +83,15 @@ const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
 const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that is not in production can be generated.'
 const IDLE_ERROR = 'No version is queued or running.'
+const BRIEF_COMPOSING_ERROR =
+  'A version of the video is being made. Wait for it to finish or cancel it, then change the brief.'
+const VARIANT_STAGE_ERROR =
+  'The video is back at its storyboard after a change to the brief. Generate it again, then start a variant from it.'
+const STALE_STORYBOARD_ERROR =
+  'The brief changed after this storyboard was drafted. Retry the storyboard so it follows the brief, then generate the video.'
 const VOICEOVER_UNAVAILABLE_ERROR =
   'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
-const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version can be retried.'
+const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version of a video in production can be retried.'
 const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
 const SUBTITLES_FLAG_ERROR = 'subtitles must be true or false.'
 const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
@@ -156,6 +165,53 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
 
   startStoryboardDraft(video.id, userId)
   await sendDetail(res, 202, video.id, userId)
+}
+
+function planBriefEdit(brief) {
+  return video => {
+    const changes = listBriefChanges(video.brief, brief)
+
+    if (changes.length === 0) return null
+
+    return { brief, redraft: redraftsStoryboard(changes, { brief, storyboard: video.storyboard }) }
+  }
+}
+
+async function lacksVoiceForEdit(saved, edited) {
+  if (!edited.voiceover || listBriefChanges(saved, edited).length === 0) return false
+
+  return !(await isSpeechReady())
+}
+
+async function saveEditedBrief(req, res, video) {
+  const userId = req.user.id
+
+  const brief = await parseBrief(req.body?.brief, userId, {
+    keptImageIds: new Set(briefImageIds(video.brief)),
+    keptRepos: new Set(video.brief.repos),
+  })
+  if (brief.error) return res.status(400).json({ error: brief.error })
+  if (await lacksVoiceForEdit(video.brief, brief.value))
+    return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
+
+  const result = await editBrief(video.id, userId, planBriefEdit(brief.value))
+  if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+  if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
+  if (result.status === VIDEO_RESULT_COMPOSING) return res.status(409).json({ error: BRIEF_COMPOSING_ERROR })
+  if (!result.redraft) return sendDetail(res, 200, video.id, userId)
+
+  startStoryboardDraft(video.id, userId)
+  await sendDetail(res, 202, video.id, userId)
+}
+
+function staleStoryboardError(video) {
+  if (!redraftsStoryboard(listStoryboardBriefChanges(video), video)) return null
+
+  return STALE_STORYBOARD_ERROR
+}
+
+function generateError(video, recorded) {
+  return staleStoryboardError(video) ?? longNarrationError(video, recorded)
 }
 
 function longNarrationError(video, recorded) {
@@ -362,12 +418,25 @@ router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
   }
 })
 
+router.put('/:id/brief', async (req, res) => {
+  try {
+    const video = await getVideo(req.params.id, req.user.id)
+    if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (video.stage === VIDEO_STAGE_DRAFTING) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
+
+    await saveEditedBrief(req, res, video)
+  } catch (err) {
+    console.error('Failed to save an edited video brief:', err)
+    res.status(500).json({ error: 'Failed to save the brief.' })
+  }
+})
+
 router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
     const recorded = await loadRecordedVoice(id)
-    const result = await startProduction(id, req.user.id, video => longNarrationError(video, recorded))
+    const result = await startProduction(id, req.user.id, video => generateError(video, recorded))
 
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
@@ -529,6 +598,7 @@ router.post('/:id/variants', async (req, res) => {
     if (result.status === VIDEO_RESULT_CONFLICT) {
       return res.status(409).json({ error: 'The video has no version with a ready preview to start a variant from.' })
     }
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(409).json({ error: VARIANT_STAGE_ERROR })
 
     wakeVideoRunner()
     await sendDetail(res, 201, result.id, req.user.id)
