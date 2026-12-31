@@ -104,6 +104,7 @@ describe('runInputItems', () => {
 
     await runInputItems(SCHEDULE, { items: [item(101)], notices: [] }, runAgent)
 
+    expect(runAgent).toHaveBeenCalledTimes(1)
     expect(runAgent.mock.calls[0][0][0].content[0].text).not.toContain('### Your skills that the instruction names')
   })
 

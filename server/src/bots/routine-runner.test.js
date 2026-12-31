@@ -600,6 +600,26 @@ describe('runBotRoutine with an input', () => {
     expect(storeRoutineResult).toHaveBeenCalledWith(9, '**2 email threads · 2 done**')
   })
 
+  it('labels no skill as used when nothing could be read and no run took place', async () => {
+    getBotSkill.mockImplementation(async name => (name === 'ticket-triage' ? TRIAGE_SKILL : null))
+    collectInputItems.mockResolvedValue({ items: [], notices: ['Could not read x.'], failedReads: 1 })
+    runInputItems.mockResolvedValue({
+      report: '**1 email thread · could not be read**',
+      summary: '1 email thread · could not be read',
+      isNothingToDo: false,
+    })
+    const store = makeStore()
+
+    await runBotRoutine({ ...INPUT_ROUTINE, question: 'Answer with /ticket-triage, then /old-triage.' }, store)
+
+    expect(runUnattended).not.toHaveBeenCalled()
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
+    expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
+      { type: 'routine', routineId: 9, title: 'Ticket triage' },
+      { type: 'text', content: `**1 email thread · could not be read**${MISSING_NOTICE}` },
+    ])
+  })
+
   it('never lets a run that works through items start routines, while it still sends requests', async () => {
     const askBot = vi.fn()
     bindBotRequests.mockReturnValue(askBot)

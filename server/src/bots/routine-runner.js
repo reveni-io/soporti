@@ -91,23 +91,24 @@ async function runRoutineAgent(schedule, { conversationId, task, named }) {
 }
 
 async function runRoutineOnInput(schedule, collected, { conversationId, task, named }) {
-  const botSkills = []
+  const runs = []
   const runAgent = async input => {
     const run = await runUnattended({ ...task, input }, { conversationId })
-    botSkills.push(...run.botSkills)
+    runs.push(run)
 
     return run
   }
   const outcome = await runInputItems(schedule, collected, runAgent, { skills: named.skills })
+  const loaded = runs.length > 0 ? named : { ...named, skills: [] }
 
   return withNamedSkills(
     {
       answer: outcome.isNothingToDo ? NOTHING_TO_REPORT : outcome.report,
       text: outcome.report,
       notification: outcome.summary,
-      botSkills,
+      botSkills: runs.flatMap(run => run.botSkills),
     },
-    named
+    loaded
   )
 }
 
