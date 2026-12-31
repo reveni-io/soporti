@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
 import { getBotSkills } from '../../../../services/services.js'
 
@@ -10,11 +10,12 @@ function neverPoll() {
 }
 
 export function useBotSkillCommands(token, { botId, isAnswering, onLogout }) {
+  const [answersSeen, setAnswersSeen] = useState(0)
   const fetchForBot = useCallback(
-    async currentToken => ({ botId, ...(await getBotSkills(currentToken, botId)) }),
-    [botId]
+    async currentToken => ({ botId, answersSeen, ...(await getBotSkills(currentToken, botId)) }),
+    [botId, answersSeen]
   )
-  const { data, reload } = usePolledResource(fetchForBot, {
+  const { data } = usePolledResource(fetchForBot, {
     token: botId ? token : null,
     intervalMs: NO_POLL_INTERVAL_MS,
     shouldPoll: neverPoll,
@@ -25,8 +26,8 @@ export function useBotSkillCommands(token, { botId, isAnswering, onLogout }) {
   useEffect(() => {
     const hasFinished = wasAnswering.current && !isAnswering
     wasAnswering.current = isAnswering
-    if (hasFinished) reload()
-  }, [isAnswering, reload])
+    if (hasFinished) setAnswersSeen(count => count + 1)
+  }, [isAnswering])
 
   return { skills: botId && data?.botId === botId ? data.skills : NO_SKILLS }
 }

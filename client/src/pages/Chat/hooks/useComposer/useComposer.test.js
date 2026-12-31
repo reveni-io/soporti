@@ -209,6 +209,7 @@ describe('useComposer', () => {
       type('/review-pr #42')
       act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
 
+      expect(onSend).toHaveBeenCalledTimes(1)
       expect(onSend).toHaveBeenCalledWith('#42', { skills: [{ id: 3, name: 'review-pr' }], mentions: [] })
     })
   })

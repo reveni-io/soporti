@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useBotSkillCommands } from './useBotSkillCommands.js'
 
 const REFUND = { id: 1, name: 'refund-reply', whenToUse: 'Answer a refund request.', updatedAt: '2026-12-31T10:00:00Z' }
@@ -72,6 +72,40 @@ describe('useBotSkillCommands', () => {
 
     rerender({ botId: null })
     expect(result.current.skills).toEqual([])
+  })
+
+  it('keeps the skills of the bot now open when a reload of the bot before comes back late', async () => {
+    let answerLate
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(skillsResponse([REFUND]))
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          answerLate = resolve
+        })
+      )
+      .mockResolvedValueOnce(skillsResponse([TRIAGE]))
+    const { result, rerender } = renderHook(
+      ({ botId, isAnswering }) => useBotSkillCommands('token', { botId, isAnswering, onLogout: vi.fn() }),
+      { initialProps: { botId: 4, isAnswering: false } }
+    )
+    await waitFor(() => expect(result.current.skills).toEqual([REFUND]))
+    rerender({ botId: 4, isAnswering: true })
+    rerender({ botId: 4, isAnswering: false })
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
+
+    rerender({ botId: 5, isAnswering: false })
+    await waitFor(() => expect(result.current.skills).toEqual([TRIAGE]))
+    await act(async () => {
+      answerLate(skillsResponse([REFUND]))
+    })
+
+    expect(result.current.skills).toEqual([TRIAGE])
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/bots/4/skills',
+      '/api/bots/4/skills',
+      '/api/bots/5/skills',
+    ])
   })
 
   it('logs the user out when the session expired', async () => {

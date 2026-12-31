@@ -887,8 +887,9 @@ describe('useChat', () => {
         })
       })
 
-      const chatCall = global.fetch.mock.calls.find(([url]) => url === '/api/chat')
-      const body = JSON.parse(chatCall[1].body)
+      const chatCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/chat')
+      expect(chatCalls).toHaveLength(1)
+      const body = JSON.parse(chatCalls[0][1].body)
       expect(body).toMatchObject({ botId: 5, message: 'order 123', skillIds: [], botSkill: 'refund-reply' })
       expect(result.current.messages.at(-2)).toEqual({
         role: 'user',
@@ -915,7 +916,9 @@ describe('useChat', () => {
         })
       })
 
-      const body = JSON.parse(global.fetch.mock.calls.find(([url]) => url === '/api/chat')[1].body)
+      const chatCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/chat')
+      expect(chatCalls).toHaveLength(1)
+      const body = JSON.parse(chatCalls[0][1].body)
       expect(body.skillIds).toEqual([9])
       expect(body).not.toHaveProperty('botSkill')
     })
