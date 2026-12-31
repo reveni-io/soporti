@@ -159,10 +159,12 @@ export function hasInputToReport(collected) {
   return collected.items.length > 0 || collected.failedReads > 0
 }
 
-function checkedAt(found, now) {
+function checkedAt(found, { now, previous }) {
   if (!found.uncheckedSince) return now
 
-  return new Date(Math.min(now.getTime(), found.uncheckedSince.getTime()))
+  const unchecked = Math.min(now.getTime(), found.uncheckedSince.getTime())
+
+  return new Date(previous ? Math.max(unchecked, new Date(previous).getTime()) : unchecked)
 }
 
 async function pickFresh(schedule, candidatesFound) {
@@ -181,7 +183,7 @@ async function recordProgress(schedule, { found, reads, now }) {
 
   await retireItems(schedule.id, goneKeys)
   await settleTemporaryFailures(schedule.id, busyKeys, now)
-  await markInputChecked(schedule.id, checkedAt(found, now))
+  await markInputChecked(schedule.id, checkedAt(found, { now, previous: schedule.inputCheckedAt }))
   await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
 

@@ -5,6 +5,7 @@ import {
   FLOW_BOT_BLOCK,
   FLOW_BOT_FIELD,
   FLOW_CONDITION_BLOCK,
+  FLOW_CUSTOMER_FIELD,
   FLOW_DAY_FIELD,
   FLOW_FIRST_DAY,
   FLOW_GMAIL_EMAILS_BLOCK,
@@ -59,9 +60,9 @@ const ANSWER_DATA = 'answer'
 const WARNINGS_DATA = 'warnings'
 const TEXT_DATA = 'text'
 const LINK_DATA = 'link'
+const WAIT_LIMITS = [FLOW_TIME_DAY, FLOW_TIME_HOUR]
 const WAIT_OPTIONS = [
-  { value: FLOW_TIME_DAY, name: '1 day' },
-  { value: FLOW_TIME_HOUR, name: '1 hour' },
+  ...WAIT_LIMITS.map(limit => FLOW_WAIT_TIMES.find(time => time.value === limit)),
   { value: TIME_NONE, name: 'No limit' },
 ]
 const MODE_OPTIONS = [
@@ -94,7 +95,7 @@ const DAY_OUT_OF_RANGE = {
 }
 const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
-const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'customer', BODY_DATA]
+const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FLOW_CUSTOMER_FIELD, BODY_DATA]
 const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'from', BODY_DATA]
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
@@ -109,7 +110,7 @@ const DATA_ABOUT = {
     [ID_DATA]: 'the ticket number',
     [URL_DATA]: 'the link to the ticket',
     [SUBJECT_DATA]: 'the ticket subject',
-    customer: 'the name of the customer',
+    [FLOW_CUSTOMER_FIELD]: 'the name of the customer',
     [BODY_DATA]: 'the message of the customer that started the run',
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {

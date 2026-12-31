@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../db/flow-runs.js', () => ({
   claimAnsweredFlowRun: vi.fn(),
+  releaseFlowRun: vi.fn(),
   createFlowRun: vi.fn(),
   finishFlowRun: vi.fn(),
   isFlowRunLive: vi.fn(),
@@ -22,8 +23,15 @@ vi.mock('./engine.js', () => ({ runFlowGraph: vi.fn() }))
 vi.mock('./executors.js', () => ({ createExecutor: vi.fn() }))
 vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn() }))
 
-const { claimAnsweredFlowRun, createFlowRun, finishFlowRun, isFlowRunLive, listInterruptedFlowRuns, waitFlowRun } =
-  await import('../db/flow-runs.js')
+const {
+  claimAnsweredFlowRun,
+  createFlowRun,
+  finishFlowRun,
+  isFlowRunLive,
+  listInterruptedFlowRuns,
+  releaseFlowRun,
+  waitFlowRun,
+} = await import('../db/flow-runs.js')
 const { closeFlowAsks, createFlowAsks, listUntoldFlowAsks, markFlowAnswersUsed, markFlowAskTold, readFlowAnswers } =
   await import('../db/flow-asks.js')
 const { findFlowToRun } = await import('../db/flows.js')
@@ -304,6 +312,18 @@ describe('flow runs', () => {
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', error: RUN_BROKE })
   })
 
+  it('puts a claimed run back to waiting when its answers cannot be read, so a later poll takes it again', async () => {
+    claimAnsweredFlowRun.mockResolvedValue({ ...RUN, status: 'running' })
+    findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
+    readFlowAnswers.mockRejectedValue(new Error('Connection lost'))
+
+    await expect(continueFlowRun(11)).rejects.toThrow('Connection lost')
+
+    expect(releaseFlowRun).toHaveBeenCalledTimes(1)
+    expect(releaseFlowRun).toHaveBeenCalledWith(11)
+    expect(runFlowGraph).not.toHaveBeenCalled()
+  })
+
   it('leaves a claimed run alone when its flow was deleted meanwhile', async () => {
     claimAnsweredFlowRun.mockResolvedValue({ ...RUN, status: 'running' })
     findFlowToRun.mockResolvedValue(null)
@@ -334,7 +354,8 @@ describe('flow runs', () => {
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
 
-    await resumeInterruptedFlowRuns()
+    const resumed = await resumeInterruptedFlowRuns()
+    await Promise.all(resumed.map(({ finished }) => finished))
 
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-11' }))
@@ -354,7 +375,8 @@ describe('flow runs', () => {
     listInterruptedFlowRuns.mockResolvedValue([RUN, { ...RUN, id: 12 }, { ...RUN, id: 13 }])
 
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
-    await resumeInterruptedFlowRuns()
+    const resumed = await resumeInterruptedFlowRuns()
+    await Promise.all(resumed.map(({ finished }) => finished))
     finishFirst({ steps: STEPS, ending: null, asks: [] })
     await finished
 
@@ -367,7 +389,8 @@ describe('flow runs', () => {
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
 
-    await resumeInterruptedFlowRuns()
+    const resumed = await resumeInterruptedFlowRuns()
+    await Promise.all(resumed.map(({ finished }) => finished))
 
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-11' }))

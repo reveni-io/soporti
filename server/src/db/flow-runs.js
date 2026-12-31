@@ -231,6 +231,7 @@ function unusedAnswersOf(db, runId) {
 
 export async function claimAnsweredFlowRun(id) {
   const db = getDb()
+
   const [row] = await db
     .update(flowRuns)
     .set({ status: FLOW_RUN_RUNNING })
@@ -238,6 +239,13 @@ export async function claimAnsweredFlowRun(id) {
     .returning(resumeColumns)
 
   return row ?? null
+}
+
+export async function releaseFlowRun(id) {
+  await getDb()
+    .update(flowRuns)
+    .set({ status: FLOW_RUN_WAITING })
+    .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_RUNNING)))
 }
 
 export async function listAnsweredFlowRuns() {

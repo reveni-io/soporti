@@ -1,26 +1,27 @@
 import { describe, it, expect } from 'vitest'
 import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
 
-const TICKET = { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} }
-const DRAFT = { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }
-const REVIEW = { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } }
-const HOLDS = { id: 'd', type: 'condition', ref: 'holds', values: {} }
-const SIDE = { id: 'e', type: 'slack_message', ref: 'slack', values: {} }
-
 describe('dataFor', () => {
-  const graph = {
-    blocks: [TICKET, DRAFT, REVIEW, HOLDS, SIDE],
-    lines: [
-      { from: 'a', port: 'out', to: 'b', max: null },
-      { from: 'b', port: 'out', to: 'c', max: null },
-      { from: 'c', port: 'out', to: 'd', max: null },
-      { from: 'd', port: 'no', to: 'b', max: 2 },
-      { from: 'a', port: 'out', to: 'e', max: null },
-    ],
-  }
-
   it('offers what the blocks before it give', () => {
-    expect(dataFor(HOLDS, graph)).toEqual([
+    const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
+        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
+        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
+        holds,
+        { id: 'e', type: 'slack_message', ref: 'slack', values: {} },
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'd', max: null },
+        { from: 'd', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: 'out', to: 'e', max: null },
+      ],
+    }
+
+    expect(dataFor(holds, graph)).toEqual([
       '@ticket.id',
       '@ticket.url',
       '@ticket.subject',
@@ -32,9 +33,28 @@ describe('dataFor', () => {
   })
 
   it('offers what comes back along a line that goes back, but never its own fields', () => {
-    expect(dataFor(DRAFT, graph)).toContain('@review.verdict')
-    expect(dataFor(DRAFT, graph)).not.toContain('@draft.reply')
-    expect(dataFor(SIDE, graph)).toHaveLength(5)
+    const draft = { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }
+    const side = { id: 'e', type: 'slack_message', ref: 'slack', values: {} }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
+        draft,
+        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
+        { id: 'd', type: 'condition', ref: 'holds', values: {} },
+        side,
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'd', max: null },
+        { from: 'd', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: 'out', to: 'e', max: null },
+      ],
+    }
+
+    expect(dataFor(draft, graph)).toContain('@review.verdict')
+    expect(dataFor(draft, graph)).not.toContain('@draft.reply')
+    expect(dataFor(side, graph)).toHaveLength(5)
   })
 
   it('names what each kind of block gives', () => {
@@ -80,7 +100,13 @@ describe('dataFor', () => {
   })
 
   it('offers nothing to the block that starts the flow', () => {
-    expect(dataFor(TICKET, graph)).toEqual([])
+    const ticket = { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} }
+    const graph = {
+      blocks: [ticket, { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }],
+      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+    }
+
+    expect(dataFor(ticket, graph)).toEqual([])
   })
 })
 
@@ -114,9 +140,13 @@ describe('initialValues', () => {
 
 describe('dataBefore', () => {
   it('names the main field a block gives, or that of the blocks before it when it gives none', () => {
-    const schedule = { id: 's', type: 'schedule', ref: 'run', values: {} }
+    const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
     const graph = {
-      blocks: [schedule, DRAFT, HOLDS],
+      blocks: [
+        { id: 's', type: 'schedule', ref: 'run', values: {} },
+        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
+        holds,
+      ],
       lines: [
         { from: 's', port: 'out', to: 'b', max: null },
         { from: 'b', port: 'out', to: 'd', max: null },
@@ -125,14 +155,17 @@ describe('dataBefore', () => {
 
     expect(dataBefore('s', graph)).toBe('@run.since')
     expect(dataBefore('d', graph)).toBe('@draft.reply')
-    expect(dataBefore('d', { blocks: [HOLDS], lines: [] })).toBe('')
+    expect(dataBefore('d', { blocks: [holds], lines: [] })).toBe('')
   })
 })
 
 describe('describeData', () => {
-  const blocks = [TICKET, { ...DRAFT, title: 'Draft' }]
-
   it('says what a field holds, in words for the fixed ones and by its name for those of an agent', () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
+      { id: 'b', type: 'agent', ref: 'draft', title: 'Draft', values: { outputs: ['reply'] } },
+    ]
+
     expect(describeData('@ticket.body', blocks)).toBe('the message of the customer that started the run')
     expect(describeData('@draft.reply', blocks)).toBe('what “Draft” gives back as reply')
     expect(describeData('@gone.text', blocks)).toBe('')
@@ -140,9 +173,9 @@ describe('describeData', () => {
 })
 
 describe('toggleSource', () => {
-  const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
-
   it('turns a source off or on, and saves every source picked as no limit', () => {
+    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+
     expect(toggleSource(allSources, { source: 'integration:sentry', allSources })).toEqual([
       'integration:notion',
       'integration:zendesk',
@@ -153,6 +186,8 @@ describe('toggleSource', () => {
   })
 
   it('keeps at least one source on', () => {
+    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+
     expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources })).toBeNull()
   })
 

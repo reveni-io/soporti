@@ -77,6 +77,7 @@ describe('BlockField', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'No limit' }))
 
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['1 day', '1 hour', 'No limit'])
     expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ wait: 'none' })

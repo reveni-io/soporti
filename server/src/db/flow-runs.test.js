@@ -66,6 +66,7 @@ const {
   listLastFlowRuns,
   waitFlowRun,
   claimAnsweredFlowRun,
+  releaseFlowRun,
   listInterruptedFlowRuns,
   listWaitingFlowRunIds,
   getFlowRun,
@@ -79,10 +80,6 @@ function render(sql) {
   return new PgDialect().sqlToQuery(sql)
 }
 
-const TRIGGER = { id: '48213' }
-const ROW = { id: 11, flowId: 3, status: 'running', trigger: TRIGGER }
-const GRAPH = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
-
 beforeEach(() => {
   queue = []
   calls = []
@@ -90,30 +87,35 @@ beforeEach(() => {
 
 describe('createFlowRun', () => {
   it('inserts the run of the flow', async () => {
-    queue = [[ROW]]
+    const trigger = { id: '48213' }
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const row = { id: 11, flowId: 3, status: 'running', trigger }
+    queue = [[row]]
 
-    expect(await createFlowRun(3, { status: 'running', trigger: TRIGGER, graph: GRAPH })).toEqual(ROW)
+    expect(await createFlowRun(3, { status: 'running', trigger, graph })).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual({
       flowId: 3,
       status: 'running',
-      trigger: TRIGGER,
-      graph: GRAPH,
+      trigger,
+      graph,
       isTest: false,
     })
   })
 
   it('marks a test run', async () => {
-    queue = [[ROW]]
+    const trigger = { id: '48213' }
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    queue = [[{ id: 11, flowId: 3, status: 'running', trigger }]]
 
-    await createFlowRun(3, { status: 'running', trigger: TRIGGER, graph: GRAPH, isTest: true })
+    await createFlowRun(3, { status: 'running', trigger, graph, isTest: true })
 
     expect(calls.map(call => call.op)).toEqual(['insert'])
     expect(calls[0].steps.values).toEqual({
       flowId: 3,
       status: 'running',
-      trigger: TRIGGER,
-      graph: GRAPH,
+      trigger,
+      graph,
       isTest: true,
     })
   })
@@ -148,19 +150,21 @@ describe('finishFlowRun', () => {
 
 describe('listFlowRuns', () => {
   it('returns the runs of a flow the user owns, each with the blocks it waits on, tests left out', async () => {
-    const waiting = { ...ROW, id: 12, status: 'waiting' }
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' } }
+    const waiting = { ...row, id: 12, status: 'waiting' }
     queue = [
       [
-        { ...ROW, flowGraph: GRAPH },
-        { ...waiting, flowGraph: GRAPH },
+        { ...row, flowGraph: graph },
+        { ...waiting, flowGraph: graph },
       ],
       [{ runId: 12, blockId: 'q' }],
     ]
 
     expect(await listFlowRuns(3, 7)).toEqual({
-      graph: GRAPH,
+      graph,
       runs: [
-        { ...ROW, waitingAt: [] },
+        { ...row, waitingAt: [] },
         { ...waiting, waitingAt: ['q'] },
       ],
     })
@@ -176,9 +180,11 @@ describe('listFlowRuns', () => {
   })
 
   it('gives a run no blocks to wait on when it does not wait', async () => {
-    queue = [[{ ...ROW, flowGraph: GRAPH }]]
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' } }
+    queue = [[{ ...row, flowGraph: graph }]]
 
-    expect(await listFlowRuns(3, 7)).toEqual({ graph: GRAPH, runs: [{ ...ROW, waitingAt: [] }] })
+    expect(await listFlowRuns(3, 7)).toEqual({ graph, runs: [{ ...row, waitingAt: [] }] })
   })
 
   it('gives no graph when the flow has no runs', async () => {
@@ -186,13 +192,16 @@ describe('listFlowRuns', () => {
   })
 
   it('gives each run the graph it ran with only when the flow changed since, and whether it went on', async () => {
+    const flowGraph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
     const ranWith = { blocks: [{ id: 'a' }], lines: [] }
     const continuedAt = new Date('2026-12-30T10:00:00Z')
-    queue = [[{ ...ROW, graph: ranWith, continuedAt, flowGraph: GRAPH }]]
+    queue = [
+      [{ id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, graph: ranWith, continuedAt, flowGraph }],
+    ]
 
     const { graph, runs } = await listFlowRuns(3, 7)
 
-    expect(graph).toEqual(GRAPH)
+    expect(graph).toEqual(flowGraph)
     expect(runs).toHaveLength(1)
     expect(runs[0]).toMatchObject({ graph: ranWith, continuedAt })
     expect(runs[0]).not.toHaveProperty('flowGraph')
@@ -272,11 +281,27 @@ describe('waitFlowRun', () => {
   })
 })
 
+describe('releaseFlowRun', () => {
+  it('puts a claimed run back to waiting while nothing else moved it', async () => {
+    queue = [[]]
+
+    await releaseFlowRun(11)
+
+    expect(calls.map(call => call.op)).toEqual(['update'])
+    expect(calls[0].steps.set).toEqual({ status: 'waiting' })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" = $2)',
+      params: [11, 'running'],
+    })
+  })
+})
+
 describe('claimAnsweredFlowRun', () => {
   it('takes a waiting run with an answer to go on with', async () => {
-    queue = [[ROW]]
+    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' } }
+    queue = [[row]]
 
-    expect(await claimAnsweredFlowRun(11)).toEqual(ROW)
+    expect(await claimAnsweredFlowRun(11)).toEqual(row)
     expect(calls.find(call => call.op === 'update').steps.set).toEqual({ status: 'running' })
   })
 
@@ -341,9 +366,10 @@ describe('markFlowRunContinued', () => {
 
 describe('listInterruptedFlowRuns', () => {
   it('returns the runs still marked as running', async () => {
-    queue = [[ROW]]
+    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' } }
+    queue = [[row]]
 
-    expect(await listInterruptedFlowRuns()).toEqual([ROW])
+    expect(await listInterruptedFlowRuns()).toEqual([row])
   })
 })
 
@@ -361,9 +387,10 @@ describe('listWaitingFlowRunIds', () => {
 
 describe('getFlowRun', () => {
   it('returns the test run of a flow the user owns, or null when there is none', async () => {
-    queue = [[{ ...ROW, isTest: true }], []]
+    const testRun = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: true }
+    queue = [[testRun], []]
 
-    expect(await getFlowRun(11, { flowId: 3, userId: 1, isTest: true })).toEqual({ ...ROW, isTest: true })
+    expect(await getFlowRun(11, { flowId: 3, userId: 1, isTest: true })).toEqual(testRun)
     expect(render(calls[0].steps.where)).toMatchObject({
       sql: '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flows"."user_id" = $3 and "flow_runs"."is_test" = $4)',
       params: [11, 3, 1, true],

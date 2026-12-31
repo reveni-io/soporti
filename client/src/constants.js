@@ -1,3 +1,6 @@
+const FLOW_TIME_TEN_MINUTES = 'ten_minutes'
+const FLOW_TIME_WEEK = 'week'
+
 export const YOLO_SOURCE = 'yolo'
 
 export const BROWSER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -144,8 +147,7 @@ export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value
 
 export const FLOW_TIME_HOUR = 'hour'
 export const FLOW_TIME_DAY = 'day'
-const FLOW_TIME_TEN_MINUTES = 'ten_minutes'
-const FLOW_TIME_WEEK = 'week'
+export const FLOW_CUSTOMER_FIELD = 'customer'
 
 export const FLOW_WAIT_TIMES = [
   { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },

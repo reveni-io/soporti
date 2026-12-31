@@ -123,6 +123,7 @@ export async function closeFlowAsks(runId) {
 
 export async function answerFlowAsk(id, userId, answer) {
   const now = new Date()
+
   const [row] = await getDb()
     .update(flowAsks)
     .set({ answer, answeredAt: now })

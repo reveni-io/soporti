@@ -9,6 +9,7 @@ import {
 } from '../db/flow-asks.js'
 import {
   claimAnsweredFlowRun,
+  releaseFlowRun,
   createFlowRun,
   finishFlowRun,
   isFlowRunLive,
@@ -172,18 +173,27 @@ export async function startFlowRun(flow, { userId, trigger, isTest = false, star
   return { run, finished }
 }
 
+async function readContinuation(run) {
+  const flow = await findFlowAsStarted(run)
+
+  if (!flow) return null
+
+  return { flow, answers: await readFlowAnswers(run.id) }
+}
+
 export async function continueFlowRun(runId) {
   const run = await claimAnsweredFlowRun(runId)
 
   if (!run) return
 
-  const flow = await findFlowAsStarted(run)
+  const continuation = await readContinuation(run).catch(async err => {
+    await releaseFlowRun(run.id)
+    throw err
+  })
 
-  if (!flow) return
+  if (!continuation) return
 
-  const answers = await readFlowAnswers(run.id)
-
-  await advanceRun(flow, run, { answers })
+  await advanceRun(continuation.flow, run, { answers: continuation.answers })
 }
 
 async function resumeRun(run) {
@@ -195,5 +205,5 @@ async function resumeRun(run) {
 export async function resumeInterruptedFlowRuns() {
   const runs = await listInterruptedFlowRuns()
 
-  for (const run of runs.filter(candidate => !activeRuns.has(candidate.id))) await resumeRun(run)
+  return runs.filter(candidate => !activeRuns.has(candidate.id)).map(run => ({ run, finished: resumeRun(run) }))
 }

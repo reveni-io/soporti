@@ -131,7 +131,7 @@ async function saveAnswer(ask, port) {
   return `*${shown(ask.flowName)}*: ${ANSWERED[port]}`
 }
 
-async function answerFromSlack({ ack, action, body, client, respond }) {
+async function handleSlackAnswer({ ack, action, body, client, respond }) {
   await ack()
 
   const port = ANSWER_ACTION_RE.exec(action.action_id)[1]
@@ -150,5 +150,5 @@ async function answerFromSlack({ ack, action, body, client, respond }) {
 }
 
 export function registerFlowAskActions(app) {
-  app.action(ANSWER_ACTION_RE, answerFromSlack)
+  app.action(ANSWER_ACTION_RE, handleSlackAnswer)
 }

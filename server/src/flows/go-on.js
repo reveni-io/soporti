@@ -16,7 +16,7 @@ function withNote(outputs, { step, block, graph }) {
 function applyStep(outputs, { step, graph }) {
   const block = graph.blocks.find(candidate => candidate.id === step.blockId)
 
-  if (!block || step.error) return outputs
+  if (!block) return outputs
 
   const given = withNote({ ...outputs, [block.ref]: step.values }, { step, block, graph })
   const edited = block.type === FLOW_APPROVAL_BLOCK ? findEditableField(graph, block) : null
@@ -28,14 +28,17 @@ function applyStep(outputs, { step, graph }) {
 
 export function findGoOnStart(graph, run) {
   const steps = run.steps ?? []
-  const failed = run.status === FLOW_RUN_FAILED ? steps.findLast(step => step.error) : null
+  const failures = run.status === FLOW_RUN_FAILED ? steps.filter(step => step.error) : []
   const exists = blockId => graph.blocks.some(block => block.id === blockId)
 
-  if (!failed || !exists(failed.blockId)) return null
+  const failedIds = failures.map(step => step.blockId).filter(exists)
 
-  const earlier = steps.filter(step => step !== failed)
+  if (failedIds.length === 0) return null
+
+  const earlier = steps.filter(step => !step.error)
   const outputs = earlier.reduce((given, step) => applyStep(given, { step, graph }), {})
-  const blockIds = [failed.blockId, ...(failed.pending ?? []).filter(exists)]
+  const pending = failures.flatMap(step => step.pending ?? []).filter(exists)
+  const blockIds = [...new Set([...failedIds, ...pending])]
 
   return { blockIds, steps: earlier, outputs }
 }

@@ -314,6 +314,7 @@ describe('runFlowPollOnce', () => {
 describe('startFlowPoller', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    _resetFlowPollerForTests()
     listAnsweredFlowRuns.mockResolvedValue([])
     listEnabledFlows.mockResolvedValue([])
   })
@@ -323,13 +324,40 @@ describe('startFlowPoller', () => {
   })
 
   it('goes on with the runs a restart interrupted, checks the flows and does not start twice', async () => {
-    resumeInterruptedFlowRuns.mockResolvedValue()
+    resumeInterruptedFlowRuns.mockResolvedValue([])
 
     await startFlowPoller()
     await startFlowPoller()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+  })
+
+  it('counts the runs a restart interrupted in the three of their flow, so an answered run of that flow waits', async () => {
+    const holding = new Promise(() => {})
+    const resumed = [11, 12, 13].map(id => ({ run: { id, flowId: 3 }, finished: holding }))
+    resumeInterruptedFlowRuns.mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(resumed), 5)))
+    listAnsweredFlowRuns.mockResolvedValue([{ id: 14, flowId: 3 }])
+
+    await startFlowPoller()
+
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1)
+    expect(continueFlowRun).not.toHaveBeenCalled()
+  })
+
+  it('logs a resumed run that fails, without stopping the poller', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    resumeInterruptedFlowRuns.mockResolvedValue([
+      { run: { id: 11, flowId: 3 }, finished: Promise.reject(new Error('Gone')) },
+    ])
+
+    await startFlowPoller()
+
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted run 11:', 'Gone')
+    consoleError.mockRestore()
   })
 
   it('logs when going on with interrupted runs or a check fails', async () => {

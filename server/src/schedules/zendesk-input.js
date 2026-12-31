@@ -74,7 +74,7 @@ async function checkTicket(userId, ticket, { since, findComments }) {
     return { candidates: fresh.map(comment => toCandidate(ticket.id, comment)) }
   } catch (err) {
     console.error(`[schedules] Failed to check Zendesk ticket ${ticket.id} for an input:`, err.message)
-    return { uncheckedSince: new Date(ticket.updatedAt) }
+    return { uncheckedSince: since }
   }
 }
 

@@ -1,3 +1,5 @@
+const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
+
 export const DEFAULT_TIMEZONE = 'UTC'
 export const MAX_INSTRUCTIONS_LENGTH = 50_000
 export const MAX_DESCRIPTION_LENGTH = 200
@@ -68,7 +70,6 @@ export const FLOWS_PATH = '/flows'
 export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`
 export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
-const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
 export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
 export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
 export const FLOW_WHOLE_REFERENCE_RE = new RegExp(`^${FLOW_REFERENCE_PATTERN}$`)

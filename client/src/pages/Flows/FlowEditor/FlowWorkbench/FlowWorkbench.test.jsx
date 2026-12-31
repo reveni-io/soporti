@@ -135,6 +135,7 @@ describe('FlowWorkbench', () => {
       { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
       { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
     ]
+
     mockApi({ 'GET /api/integrations': respond({ integrations: [] }) })
 
     render(
@@ -161,6 +162,7 @@ describe('FlowWorkbench', () => {
       { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
       { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
     ]
+
     mockApi({
       'GET /api/integrations': respond({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
     })
@@ -267,6 +269,7 @@ describe('FlowWorkbench', () => {
   it('logs out when the session is gone while turning it on', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const onLogout = vi.fn()
+
     mockApi({ 'PATCH /api/flows/3': respond({}, 401) })
 
     render(
@@ -287,6 +290,7 @@ describe('FlowWorkbench', () => {
       { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
       { id: 'b', type: 'agent', title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
     ]
+
     mockApi({
       'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
@@ -324,6 +328,7 @@ describe('FlowWorkbench', () => {
       { from: 'd', port: 'no', to: 'b', max: 2 },
       { from: 'd', port: 'spent', to: 'e', max: null },
     ]
+
     mockApi({
       'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
@@ -400,6 +405,7 @@ describe('FlowWorkbench', () => {
       { blockId: 'a', port: 'out', values: { subject: 'My order arrived damaged' } },
       { blockId: 'b', port: 'out', values: { reply: 'Sorry about the mug.' } },
     ]
+
     mockApi({
       'POST /api/flows/3/tests': respond({ run: { id: 11, status: 'running', steps: null } }),
       'GET /api/flows/3/tests/11': respond({ run: { id: 11, status: 'done', steps }, ask: null }),
@@ -457,6 +463,7 @@ describe('FlowWorkbench', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
     const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
     const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+
     mockApi({
       'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })
@@ -485,6 +492,7 @@ describe('FlowWorkbench', () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+
     mockApi({
       'PUT /api/flows/3': options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
     })

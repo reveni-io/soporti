@@ -146,7 +146,7 @@ describe('zendesk input', () => {
     )
   })
 
-  it('keeps the window open from the earliest ticket it could not check, and says so', async () => {
+  it('keeps the window open from its start when a ticket could not be checked, so no message before its last update is missed', async () => {
     listViewTickets.mockResolvedValue({
       tickets: [
         summary(101),
@@ -163,7 +163,7 @@ describe('zendesk input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(found.candidates).toEqual([{ key: 'zendesk:101:2', ref: '101' }])
-    expect(found.uncheckedSince).toEqual(new Date('2026-12-15T08:10:00Z'))
+    expect(found.uncheckedSince).toEqual(SINCE)
     expect(found.notices).toEqual(['2 tickets could not be checked: the next run checks them again.'])
   })
 

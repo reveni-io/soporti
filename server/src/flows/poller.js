@@ -159,10 +159,26 @@ export async function runFlowPollOnce() {
   await Promise.all(flows.map(pollFlowOnce))
 }
 
+function trackResumedRun({ run, finished }) {
+  const settled = finished.catch(err => {
+    console.error(`[flows] Failed to go on with interrupted run ${run.id}:`, err.message)
+  })
+
+  trackRun(run.flowId, settled)
+}
+
+async function resumeInterruptedRuns() {
+  try {
+    const resumed = await resumeInterruptedFlowRuns()
+
+    resumed.forEach(trackResumedRun)
+  } catch (err) {
+    console.error('[flows] Failed to go on with interrupted runs:', err.message)
+  }
+}
+
 export async function startFlowPoller() {
   if (intervalHandle) return
-
-  resumeInterruptedFlowRuns().catch(err => console.error('[flows] Failed to go on with interrupted runs:', err.message))
 
   const tick = () => {
     runFlowPollOnce().catch(err => console.error('[flows] Poll failed:', err.message))
@@ -170,6 +186,7 @@ export async function startFlowPoller() {
 
   intervalHandle = setInterval(tick, POLL_INTERVAL_MS)
   intervalHandle.unref?.()
+  await resumeInterruptedRuns()
   tick()
 }
 

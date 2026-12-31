@@ -55,7 +55,9 @@ describe('BlockInspector', () => {
     const sources = { integrations: [{ id: 'notion', name: 'Notion', selectable: true }], error: null }
 
     render(<BlockInspector block={check} graph={graph} sources={sources} token="tok" onChange={vi.fn()} />)
+
     const advanced = screen.getByText('Advanced options').closest('details')
+
     await userEvent.click(screen.getByText('Advanced options'))
 
     expect(advanced).toHaveAttribute('open')

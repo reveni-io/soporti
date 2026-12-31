@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
+import { FLOW_CUSTOMER_FIELD, FLOW_GMAIL_EMAILS_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
 import { describeTest, isTestLive } from '../flow-test.js'
 import './TestBar.css'
 
 const SAMPLE_TICKET = {
   subject: 'My order arrived damaged',
-  customer: 'Alex Kim',
+  [FLOW_CUSTOMER_FIELD]: 'Alex Kim',
   body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
 }
 const SAMPLES = {
@@ -24,7 +24,7 @@ export default function TestBar({ startType, test, isBusy, error, onStart }) {
   const kind = SAMPLES[startType]
   const fields = [
     { name: 'subject', label: 'Subject' },
-    { name: 'customer', label: kind?.person },
+    { name: FLOW_CUSTOMER_FIELD, label: kind?.person },
     { name: 'body', label: 'Message' },
   ]
 

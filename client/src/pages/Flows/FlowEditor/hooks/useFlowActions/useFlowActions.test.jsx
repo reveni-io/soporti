@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { ROUTES } from '../../../../../router/constants.js'
 import { useFlowActions } from './useFlowActions.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
@@ -102,7 +103,7 @@ describe('useFlowActions', () => {
       method: 'DELETE',
       headers: { Authorization: 'Bearer tok' },
     })
-    expect(result.current.path).toBe('/flows')
+    expect(result.current.path).toBe(ROUTES.FLOWS)
     expect(result.current.isDeleting).toBe(false)
   })
 })

@@ -36,6 +36,34 @@ describe('useGoOn', () => {
     expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
   })
 
+  it('names the block the run ended at when two blocks failed side by side', () => {
+    const graph = {
+      blocks: [
+        { id: 'n', type: 'zendesk_note', title: 'Zendesk note' },
+        { id: 's', type: 'slack_message', title: 'Slack message' },
+      ],
+      lines: [],
+    }
+    const run = {
+      id: 9,
+      status: 'failed',
+      steps: [
+        { blockId: 'n', error: 'Zendesk is down.' },
+        { blockId: 's', error: 'Slack said not_in_channel.' },
+      ],
+    }
+
+    const { result, rerender } = renderHook(({ blocks }) => useGoOn({ flowId: 3, run, graph: { ...graph, blocks } }), {
+      initialProps: { blocks: graph.blocks },
+    })
+
+    expect(result.current.block).toEqual(graph.blocks[0])
+
+    rerender({ blocks: [graph.blocks[1]] })
+
+    expect(result.current.block).toEqual(graph.blocks[1])
+  })
+
   it('reloads the runs when another tab already went on from that run', async () => {
     const error = 'This run already went on from that block: open the newer run.'
     global.fetch = vi

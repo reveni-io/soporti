@@ -57,6 +57,35 @@ describe('findGoOnStart', () => {
     })
   })
 
+  it('starts again every block that failed side by side, with the blocks the failure left to run', () => {
+    const graph = {
+      blocks: [...GRAPH.blocks, { id: 'n', type: 'zendesk_note', ref: 'note', values: {} }],
+      lines: [...GRAPH.lines, { from: 'b', port: 'out', to: 'n', max: null }],
+    }
+    const steps = [
+      STEPS[0],
+      STEPS[1],
+      { blockId: 'n', error: 'Zendesk is down.', pending: ['q'] },
+      { blockId: 's', error: 'not_in_channel' },
+    ]
+
+    expect(findGoOnStart(graph, { status: 'failed', steps })).toEqual({
+      blockIds: ['n', 's', 'q'],
+      steps: [STEPS[0], STEPS[1]],
+      outputs: { ticket: { id: '7' }, draft: { reply: 'Hi', tone: 'warm' } },
+    })
+  })
+
+  it('goes on from the blocks that failed and are still in the flow, when another one was deleted', () => {
+    const steps = [STEPS[0], { blockId: 'gone', error: 'Zendesk is down.' }, STEPS[3]]
+
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps })).toEqual({
+      blockIds: ['s'],
+      steps: [STEPS[0]],
+      outputs: { ticket: { id: '7' } },
+    })
+  })
+
   it('finds nothing to go on from unless a block failed and is still in the flow', () => {
     expect(findGoOnStart(GRAPH, { status: 'stopped', steps: STEPS })).toBeNull()
     expect(findGoOnStart(GRAPH, { status: 'failed', steps: null })).toBeNull()

@@ -156,6 +156,10 @@ describe('usePolledResource', () => {
     expect(refused.result.current.error).toBe('Failed to load your videos')
     expect(neverPolls.result.current.error).toBe('Failed to load your videos')
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls).toEqual([
+      [expect.stringMatching(VIDEOS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }],
+      [expect.stringMatching(VIDEOS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }],
+    ])
   })
 
   it('logs out on a 401 without exposing an error', async () => {
@@ -206,6 +210,7 @@ describe('usePolledResource', () => {
   it('keeps a newer answer when an older request lands after it', async () => {
     const both = { videos: [...RUNNING.videos, { id: 'b', status: 'running' }] }
     let answerPoll = null
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond(RUNNING))
@@ -238,6 +243,7 @@ describe('usePolledResource', () => {
   it('keeps data replaced here over an answer to a request sent before it', async () => {
     const replaced = { videos: [...RUNNING.videos, { id: 'c', status: 'running' }] }
     let answerPoll = null
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond(RUNNING))
