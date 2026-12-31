@@ -51,7 +51,7 @@ describe('VoicePicker', () => {
 
     await waitFor(() => expect(voiceRequests().at(-1)[0]).toBe(`${VOICES_URL}?provider=cartesia&q=calm`))
     expect(screen.getByText('English. Calm and clear')).toBeInTheDocument()
-    expect(screen.getByText('Spanish', { selector: '.voice-picker__description' })).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'Mateo' })).getByText('Spanish')).toBeInTheDocument()
   })
 
   it('says so when no voice matches', async () => {
@@ -96,6 +96,8 @@ describe('VoicePicker', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Show more voices' }))
 
     expect(await screen.findByText(/as many requests as its plan allows/)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Clara' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show more voices' })).toBeEnabled()
   })
 
   it('shows why the voices could not be listed', async () => {
@@ -129,6 +131,7 @@ describe('VoicePicker', () => {
     expect(previews).toHaveLength(1)
     expect(previews[0][0]).toBe(`${VOICES_URL}/voice-clara/preview?provider=cartesia`)
     expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:voice')
   })
 
@@ -150,7 +153,7 @@ describe('VoicePicker', () => {
     const onUse = vi.fn().mockRejectedValue(new Error('Cartesia has no voice with that ID.'))
 
     render(<VoicePicker token="tok" provider="cartesia" chosenId="voice-clara" filterByLanguage onUse={onUse} />)
-    const mateo = (await screen.findByText('Mateo')).closest('li')
+    const mateo = await screen.findByRole('listitem', { name: 'Mateo' })
     await userEvent.click(within(mateo).getByRole('button', { name: 'Use' }))
 
     expect(await screen.findByText('Cartesia has no voice with that ID.')).toBeInTheDocument()

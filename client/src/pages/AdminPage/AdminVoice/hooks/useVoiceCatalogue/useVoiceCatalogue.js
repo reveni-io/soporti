@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isUnauthorized, listVoices } from '../../../../../services/services.js'
 
 const SEARCH_DELAY_MS = 300
+
+function reportFailure(err, onLogout, setFailure) {
+  if (isUnauthorized(err)) {
+    onLogout?.()
+    return
+  }
+  setFailure(err.message)
+}
 
 export function useVoiceCatalogue({ token, provider, onLogout }) {
   const [query, setQuery] = useState('')
@@ -11,57 +19,79 @@ export function useVoiceCatalogue({ token, provider, onLogout }) {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
-
-  function fail(err) {
-    if (isUnauthorized(err)) {
-      onLogout?.()
-      return
-    }
-    setError(err.message)
-  }
+  const [moreError, setMoreError] = useState(null)
+  const moreRequest = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(load, query ? SEARCH_DELAY_MS : 0)
 
     async function load() {
+      moreRequest.current?.abort()
+      setLoadingMore(false)
+      setMoreError(null)
       setLoading(true)
       try {
         const page = await listVoices(token, { provider, query: query.trim(), language }, controller.signal)
+
         if (controller.signal.aborted) return
+
         setVoices(page.voices)
         setNextCursor(page.nextCursor)
         setError(null)
         setLoading(false)
       } catch (err) {
         if (controller.signal.aborted) return
+
         setLoading(false)
-        if (isUnauthorized(err)) {
-          onLogout?.()
-          return
-        }
-        setError(err.message)
+        reportFailure(err, onLogout, setError)
       }
     }
 
     return () => {
       clearTimeout(timer)
       controller.abort()
+      moreRequest.current?.abort()
     }
   }, [token, provider, query, language, onLogout])
 
   async function loadMore() {
+    const controller = new AbortController()
+
+    moreRequest.current = controller
     setLoadingMore(true)
+    setMoreError(null)
     try {
-      const page = await listVoices(token, { provider, query: query.trim(), language, cursor: nextCursor })
+      const page = await listVoices(
+        token,
+        { provider, query: query.trim(), language, cursor: nextCursor },
+        controller.signal
+      )
+
+      if (controller.signal.aborted) return
+
       setVoices(current => [...current, ...page.voices])
       setNextCursor(page.nextCursor)
-    } catch (err) {
-      fail(err)
-    } finally {
       setLoadingMore(false)
+    } catch (err) {
+      if (controller.signal.aborted) return
+
+      setLoadingMore(false)
+      reportFailure(err, onLogout, setMoreError)
     }
   }
 
-  return { query, setQuery, language, setLanguage, voices, nextCursor, loading, loadingMore, error, loadMore }
+  return {
+    query,
+    setQuery,
+    language,
+    setLanguage,
+    voices,
+    nextCursor,
+    loading,
+    loadingMore,
+    error,
+    moreError,
+    loadMore,
+  }
 }

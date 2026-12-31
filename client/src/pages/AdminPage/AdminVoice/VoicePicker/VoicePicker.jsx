@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { useSaveField } from '../../../../hooks/useSaveField/useSaveField.js'
 import { useVoiceCatalogue } from '../hooks/useVoiceCatalogue/useVoiceCatalogue.js'
@@ -103,6 +104,8 @@ function VoiceList({ catalogue, preview, chosenId, saving, onUse }) {
         ))}
       </ul>
 
+      {catalogue.moreError && <p className="alert alert--error">{catalogue.moreError}</p>}
+
       {catalogue.nextCursor && (
         <button
           type="button"
@@ -118,10 +121,11 @@ function VoiceList({ catalogue, preview, chosenId, saving, onUse }) {
 }
 
 function VoiceRow({ voice, isChosen, isPlaying, saving, onListen, onUse }) {
+  const nameId = useId()
   const listenLabel = `${isPlaying ? 'Stop' : 'Listen to'} ${voice.name}`
 
   return (
-    <li className="voice-picker__row">
+    <li className="voice-picker__row" aria-labelledby={nameId}>
       <button
         type="button"
         className="icon-btn"
@@ -132,7 +136,9 @@ function VoiceRow({ voice, isChosen, isPlaying, saving, onListen, onUse }) {
         <Icon name={isPlaying ? 'pause' : 'play'} size={ICON_SIZE} />
       </button>
       <span className="voice-picker__about">
-        <strong className="voice-picker__name">{voice.name}</strong>
+        <strong className="voice-picker__name" id={nameId}>
+          {voice.name}
+        </strong>
         <span className="voice-picker__description">{describeVoice(voice)}</span>
       </span>
       <button

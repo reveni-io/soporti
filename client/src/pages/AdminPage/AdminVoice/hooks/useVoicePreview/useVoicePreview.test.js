@@ -48,6 +48,32 @@ describe('useVoicePreview', () => {
     expect(result.current.playingId).toBe('sage')
     expect(window.HTMLMediaElement.prototype.pause.mock.contexts).toEqual([first])
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/admin/config/voice/voices/ash/preview?provider=openai',
+      '/api/admin/config/voice/voices/sage/preview?provider=openai',
+    ])
+  })
+
+  it('plays only the latest press when a voice is pressed again before its first sample arrives', async () => {
+    const pending = []
+    global.fetch = vi.fn(() => new Promise(done => pending.push(done)))
+    const { result } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
+
+    act(() => {
+      result.current.toggle('ash')
+    })
+    act(() => {
+      result.current.toggle('sage')
+    })
+    act(() => {
+      result.current.toggle('ash')
+    })
+    await act(async () => pending.forEach(done => done(blobResponse())))
+
+    await waitFor(() => expect(result.current.playingId).toBe('ash'))
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
   })
 
   it('stops a voice whose sample is still loading when pressed again', async () => {
@@ -94,9 +120,12 @@ describe('useVoicePreview', () => {
     const { result, unmount } = renderHook(() => useVoicePreview({ token: 'tok', provider: 'openai' }))
 
     await act(() => result.current.toggle('ash'))
+    const audio = lastAudio()
     unmount()
 
     expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)
+    expect(window.HTMLMediaElement.prototype.pause.mock.contexts).toEqual([audio])
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:voice')
   })
 })

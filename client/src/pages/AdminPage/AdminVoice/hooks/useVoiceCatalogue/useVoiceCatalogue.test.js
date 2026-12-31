@@ -5,8 +5,15 @@ import { useVoiceCatalogue } from './useVoiceCatalogue.js'
 const CLARA = { id: 'voice-clara', name: 'Clara', description: '', language: 'en' }
 const MATEO = { id: 'voice-mateo', name: 'Mateo', description: '', language: 'es' }
 
+const OLD_VOICE = { id: 'voice-old', name: 'Old', description: '', language: 'en' }
+const BUSY = 'Cartesia is already handling as many requests as its plan allows.'
+
 function okResponse(body) {
   return { ok: true, status: 200, json: async () => body }
+}
+
+function failure(status, error) {
+  return { ok: false, status, json: async () => ({ error }) }
 }
 
 beforeEach(() => {
@@ -41,6 +48,55 @@ describe('useVoiceCatalogue', () => {
     expect(searches).toEqual(['/api/admin/config/voice/voices?provider=cartesia&q=ma'])
   })
 
+  it('keeps the voices on screen when the next page fails, so it can be tried again', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse({ voices: [CLARA], nextCursor: 'voice-clara' }))
+      .mockResolvedValueOnce(failure(502, BUSY))
+      .mockResolvedValueOnce(okResponse({ voices: [MATEO], nextCursor: null }))
+    const { result } = renderHook(() => useVoiceCatalogue({ token: 'tok', provider: 'cartesia' }))
+    await waitFor(() => expect(result.current.nextCursor).toBe('voice-clara'))
+
+    await act(() => result.current.loadMore())
+
+    expect(result.current.moreError).toBe(BUSY)
+    expect(result.current.error).toBeNull()
+    expect(result.current.voices).toEqual([CLARA])
+    expect(result.current.nextCursor).toBe('voice-clara')
+
+    await act(() => result.current.loadMore())
+
+    expect(result.current.moreError).toBeNull()
+    expect(result.current.voices).toEqual([CLARA, MATEO])
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls[2][0]).toBe('/api/admin/config/voice/voices?provider=cartesia&cursor=voice-clara')
+  })
+
+  it('drops a next page that arrives after the search changed', async () => {
+    let finishOldPage
+    global.fetch = vi.fn(url => {
+      if (url.includes('cursor=')) return new Promise(done => (finishOldPage = done))
+      if (url.includes('q=ma')) return Promise.resolve(okResponse({ voices: [MATEO], nextCursor: null }))
+      return Promise.resolve(okResponse({ voices: [CLARA], nextCursor: 'voice-clara' }))
+    })
+    const { result } = renderHook(() => useVoiceCatalogue({ token: 'tok', provider: 'cartesia' }))
+    await waitFor(() => expect(result.current.nextCursor).toBe('voice-clara'))
+
+    act(() => {
+      result.current.loadMore()
+    })
+    act(() => result.current.setQuery('ma'))
+    await waitFor(() => expect(result.current.voices).toEqual([MATEO]))
+    await act(async () => finishOldPage(okResponse({ voices: [OLD_VOICE], nextCursor: 'voice-old' })))
+
+    expect(result.current.voices).toEqual([MATEO])
+    expect(result.current.nextCursor).toBeNull()
+    expect(result.current.loadingMore).toBe(false)
+    const [oldPageUrl, oldPageOptions] = global.fetch.mock.calls.find(([url]) => url.includes('cursor='))
+    expect(oldPageUrl).toBe('/api/admin/config/voice/voices?provider=cartesia&cursor=voice-clara')
+    expect(oldPageOptions.signal.aborted).toBe(true)
+  })
+
   it('logs out when the session expired while loading more', async () => {
     const onLogout = vi.fn()
     global.fetch = vi
@@ -54,6 +110,7 @@ describe('useVoiceCatalogue', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(result.current.error).toBeNull()
+    expect(result.current.moreError).toBeNull()
     expect(result.current.loadingMore).toBe(false)
   })
 })

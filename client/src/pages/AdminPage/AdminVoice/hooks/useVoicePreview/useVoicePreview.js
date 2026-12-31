@@ -60,13 +60,16 @@ export function useVoicePreview({ token, provider, onLogout }) {
     setError(null)
     if (isCurrent) return
 
-    requested.current = voiceId
+    const request = { voiceId }
+
+    requested.current = request
     setLoadingId(voiceId)
     try {
       const blob = await getVoicePreview(token, { provider, voiceId })
-      if (requested.current === voiceId) play(voiceId, blob)
+
+      if (requested.current === request) play(voiceId, blob)
     } catch (err) {
-      if (requested.current === voiceId) fail(err)
+      if (requested.current === request) fail(err)
     }
   }
 
