@@ -23,5 +23,5 @@ export function useBotCollection(fetchCollection, { token, botId, onLogout }) {
     if (isDone) await reload()
   }
 
-  return { data, loading, error, isBusy: action.saving, actionError: action.error, perform }
+  return { data, loading, error, reload, isBusy: action.saving, actionError: action.error, perform }
 }

@@ -954,6 +954,13 @@ describe('Chat', () => {
         if (path.endsWith('/routines')) return Promise.resolve(respond({ routines: [] }))
         if (path.endsWith('/memories')) return Promise.resolve(respond({ memories: [] }))
         if (path.endsWith('/skills')) return Promise.resolve(respond({ skills: [] }))
+        if (path.includes('/skills/')) {
+          return Promise.resolve(
+            respond({
+              skill: { id: 2, name: 'disputes-summary', whenToUse: 'Weekly.', instructions: 'Answer with a table.' },
+            })
+          )
+        }
         return Promise.resolve(respond({ ok: true }))
       })
     }
@@ -1358,6 +1365,29 @@ describe('Chat', () => {
 
       expect(screen.getByTestId('location')).toHaveTextContent('/bots/3')
       expect(screen.getByTestId('chat')).toBeInTheDocument()
+    })
+
+    it('opens a skill of the bot straight from its address and goes back to the skills on cancel', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/skills', '/bots/3/skills/disputes-summary']} initialIndex={1}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('textbox', { name: 'Instructions' })).toHaveValue('Answer with a table.')
+      expect(screen.getByRole('heading', { level: 1, name: 'disputes-summary' })).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Skills' })).toBeInTheDocument()
     })
 
     it('says the bot is not found on the skills page of a bot that does not exist', async () => {

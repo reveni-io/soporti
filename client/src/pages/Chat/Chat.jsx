@@ -345,7 +345,13 @@ export default function Chat({ initialQuestion = '' }) {
       )}
       {view.isSkillsView && bot && (
         <ScreenTransition>
-          <BotSkills bot={bot} token={token} onLogout={logout} />
+          <BotSkills
+            bot={bot}
+            skillName={view.skillName}
+            token={token}
+            onLogout={logout}
+            onClose={() => view.showBotSkills(bot.id, { replace: true })}
+          />
         </ScreenTransition>
       )}
       {view.isBotPageView && !bot && (

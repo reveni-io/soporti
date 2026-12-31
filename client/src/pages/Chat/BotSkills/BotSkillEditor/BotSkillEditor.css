@@ -1,0 +1,44 @@
+.bot-skill-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.bot-skill-editor__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+  margin-top: var(--sp2);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.bot-skill-editor .bot-skill-editor__name {
+  font-family: var(--font-mono);
+}
+
+.bot-skill-editor .bot-skill-editor__instructions {
+  line-height: 1.5;
+}
+
+.bot-skill-editor__hint {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.bot-skill-editor__hint--error {
+  color: var(--warning-text);
+}
+
+.bot-skill-editor__count {
+  align-self: flex-end;
+}
+
+.bot-skill-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp2);
+  margin-top: var(--sp2);
+}

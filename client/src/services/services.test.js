@@ -21,6 +21,7 @@ import {
   deleteBotRoutine,
   deleteBotSkill,
   getBotMemories,
+  getBotSkill,
   getBotSkills,
   deleteConversation,
   deleteSchedule,
@@ -73,6 +74,7 @@ import {
   setBotRoutinePaused,
   runBotRoutine,
   updateBotRoutine,
+  updateBotSkill,
   getScheduleSharing,
   setScheduleSharing,
   getScheduleRun,
@@ -830,6 +832,25 @@ describe('endpoints', () => {
     const [url, options] = lastCall()
     expect(url).toBe('/api/bots/4/skills')
     expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('reads one skill of a bot by its name', async () => {
+    await getBotSkill('tok', 4, 'disputes-summary')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('saves a skill of a bot under its current name', async () => {
+    const skill = { name: 'disputes-report', whenToUse: 'Weekly.', instructions: 'Answer with a table.' }
+
+    await updateBotSkill('tok', 4, 'disputes-summary', skill)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual(skill)
   })
 
   it('deletes a skill of a bot by its name', async () => {

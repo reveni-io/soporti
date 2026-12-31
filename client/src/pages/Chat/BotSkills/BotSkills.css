@@ -28,11 +28,19 @@
 }
 
 .bot-skills__name {
+  align-self: flex-start;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-weight: 600;
   font-size: var(--fs-base);
   color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--sp1);
+}
+
+.bot-skills__name:hover {
+  text-decoration-color: currentColor;
 }
 
 .bot-skills__when {

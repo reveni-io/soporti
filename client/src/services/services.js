@@ -599,6 +599,19 @@ export function getBotSkills(token, botId) {
   return request(`/api/bots/${botId}/skills`, { token, errorMessage: 'Failed to load the skills' })
 }
 
+export function getBotSkill(token, botId, name) {
+  return request(`/api/bots/${botId}/skills/${name}`, { token, errorMessage: 'Failed to load the skill' })
+}
+
+export function updateBotSkill(token, botId, name, skill) {
+  return request(`/api/bots/${botId}/skills/${name}`, {
+    method: 'PUT',
+    token,
+    body: skill,
+    errorMessage: 'Failed to save the skill',
+  })
+}
+
 export function deleteBotSkill(token, botId, name) {
   return request(`/api/bots/${botId}/skills/${name}`, {
     method: 'DELETE',

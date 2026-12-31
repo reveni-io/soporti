@@ -79,6 +79,35 @@ describe('useChatView', () => {
     expect(result.current.location.pathname).toBe('/bots/42/skills')
   })
 
+  it('reads the skill opened on the skills page of a bot', () => {
+    const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/skills/disputes-summary') })
+
+    expect(result.current.isSkillsView).toBe(true)
+    expect(result.current.isChatView).toBe(false)
+    expect(result.current.botId).toBe(42)
+    expect(result.current.chatBotId).toBe(42)
+    expect(result.current.skillName).toBe('disputes-summary')
+  })
+
+  it('reads no skill from a name the bot could never have saved, and no skill on the list of skills', () => {
+    const invalid = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/skills/Disputes_Summary') })
+    const list = renderHook(() => useChatView(), { wrapper: routerAt('/bots/42/skills') })
+
+    expect(invalid.result.current.isSkillsView).toBe(true)
+    expect(invalid.result.current.skillName).toBeNull()
+    expect(list.result.current.skillName).toBeNull()
+  })
+
+  it('goes back from a skill to the skills of the bot in place of the skill', () => {
+    const { result } = renderHook(() => useViewWithLocation(), {
+      wrapper: routerAt('/bots/42/skills/disputes-summary'),
+    })
+
+    act(() => result.current.view.showBotSkills(42, { replace: true }))
+
+    expect(result.current.location.pathname).toBe('/bots/42/skills')
+  })
+
   it('reads no bot from an id that is not a number', () => {
     const { result } = renderHook(() => useChatView(), { wrapper: routerAt('/bots/nope') })
 
