@@ -176,12 +176,12 @@ function toAnswer(suggestion, source) {
   }
 }
 
-async function listReposWithin(signal, { link }) {
+async function listReposWithin(signal, { found }) {
   try {
     return await listRepos({ signal })
   } catch (err) {
     if (signal.aborted) return null
-    if (!link) throw err
+    if (!found) throw err
 
     console.error('[videos] Failed to list the repos to open the link of an idea:', err.message)
 
@@ -189,8 +189,8 @@ async function listReposWithin(signal, { link }) {
   }
 }
 
-function unlistedAnswer(link) {
-  return link ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
+function unlistedAnswer(found) {
+  return found ? { ...NO_ANSWER, sourceError: SOURCE_LOOKUP_ERROR } : NO_ANSWER
 }
 
 export async function suggestBrief(idea, { userId, signal }) {
@@ -199,9 +199,9 @@ export async function suggestBrief(idea, { userId, signal }) {
   if (!isConfigured && !found) return NO_ANSWER
 
   const limited = AbortSignal.any([signal, AbortSignal.timeout(SUGGESTION_TIMEOUT_MS)])
-  const repos = await listReposWithin(limited, { link })
+  const repos = await listReposWithin(limited, { found })
 
-  if (!repos) return unlistedAnswer(link)
+  if (!repos) return unlistedAnswer(found)
 
   const source = await resolveSource(found, repos, { signal: limited, cancelSignal: signal })
   const story = source?.story ?? null

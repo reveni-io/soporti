@@ -462,6 +462,27 @@ describe('suggestBrief', () => {
       expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
     })
 
+    it('asks to try again, reading no story, when the repos cannot be listed for the link', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      listRepos.mockRejectedValue(new Error('Bad credentials'))
+
+      const answered = await suggestBrief(STORY_LINK, { userId: 7, signal: new AbortController().signal })
+
+      expect(answered).toEqual({
+        suggestion: null,
+        source: null,
+        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+      })
+      expect(shortcut.getStory).not.toHaveBeenCalled()
+      expect(runStreamed).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        '[videos] Failed to list the repos to open the link of an idea:',
+        'Bad credentials'
+      )
+    })
+
     it('hands the story to the model as information and shows it without picking a repo for it', async () => {
       answer({ repos: ['acme/shop'] })
 
