@@ -5,9 +5,11 @@ import { describeEta } from '../../../../common/VideoStatusBadge/describe-eta.js
 import './GenerationView.css'
 
 const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit' }
+const VOICE_PHASE = 'voice'
 
 export default function GenerationView({ video, version, token, onLogout }) {
   const eta = describeEta(version.etaSeconds)
+  const hasVoice = version.phase === VOICE_PHASE || version.hasVoiceover === true
 
   return (
     <div className="generation-view">
@@ -19,7 +21,7 @@ export default function GenerationView({ video, version, token, onLogout }) {
         {eta && <p className="generation-view__eta">{eta}</p>}
       </div>
       {version.progress != null && <ProgressBar value={version.progress} label="Video progress" />}
-      <PhaseStepper phase={version.phase} hasVoice={video.brief.voiceover === true} />
+      <PhaseStepper phase={version.phase} hasVoice={hasVoice} />
 
       <ContactSheets videoId={video.id} frames={version.frames} token={token} onLogout={onLogout} />
       <EventLog events={version.events} />
