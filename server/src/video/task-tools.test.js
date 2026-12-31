@@ -5,7 +5,8 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 const shortcut = await import('../shortcut/client.js')
 const { findStoryLink, isStoryNotFound, listStoryToolNames, readStory, storyToolName } = await import('./task-tools.js')
 
-const SOURCE = { kind: 'story', tool: 'shortcut', id: 1290 }
+const STORY_ID = 1290
+const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -27,9 +28,9 @@ describe('listStoryToolNames', () => {
 
 describe('findStoryLink', () => {
   it('recognises the link of a story in the text', async () => {
-    const link = await findStoryLink('Show https://app.shortcut.com/acme/story/1290/repeat-an-order on phones')
+    const link = await findStoryLink(`Show https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order on phones`)
 
-    expect(link).toEqual({ tool: 'shortcut', id: 1290 })
+    expect(link).toEqual({ tool: 'shortcut', id: STORY_ID })
   })
 
   it('finds nothing in a text without a story link', async () => {
@@ -39,7 +40,7 @@ describe('findStoryLink', () => {
   it('ignores the links of a task tool that is not connected', async () => {
     shortcut.isConfigured.mockResolvedValue(false)
 
-    expect(await findStoryLink('https://app.shortcut.com/acme/story/1290')).toBeNull()
+    expect(await findStoryLink(`https://app.shortcut.com/acme/story/${STORY_ID}`)).toBeNull()
   })
 })
 
@@ -59,7 +60,7 @@ describe('readStory', () => {
       tasks: [{ text: 'Add a button', isDone: true }],
     })
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
+    expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: undefined })
   })
 
   it('hands the signal to the task tool, so the caller can stop the read', async () => {
@@ -70,7 +71,7 @@ describe('readStory', () => {
     await readStory(SOURCE, { signal })
 
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal })
+    expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal })
   })
 
   it('refuses a source of a task tool it does not know', () => {

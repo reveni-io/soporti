@@ -9,8 +9,9 @@ const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db
 const shortcut = await import('../shortcut/client.js')
 const { parseBrief, briefTitle, loadBriefImages } = await import('./brief.js')
 
+const STORY_ID = 1290
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
-const STORY_LINK = 'https://app.shortcut.com/acme/story/1290/repeat-an-order'
+const STORY_LINK = `https://app.shortcut.com/acme/story/${STORY_ID}/repeat-an-order`
 
 function validBrief(overrides = {}) {
   return {
@@ -84,11 +85,11 @@ describe('parseBrief', () => {
     it('keeps only the reference to the story and names the video after it', async () => {
       const result = await parseBrief(validBrief({ idea: STORY_LINK }), 7)
 
-      expect(result.value.source).toEqual({ kind: 'story', tool: 'shortcut', id: 1290 })
+      expect(result.value.source).toEqual({ kind: 'story', tool: 'shortcut', id: STORY_ID })
       expect(result.value.repos).toEqual(['acme/shop'])
       expect(result.sourceTitle).toBe('Repeat an order')
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
+      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: undefined })
     })
 
     it('still asks for a repo, since a story names none', async () => {

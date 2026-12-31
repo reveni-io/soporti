@@ -1,7 +1,8 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef } from 'react'
 import Icon from '../../../common/Icon/Icon.jsx'
 import AttachmentField from '../../../common/AttachmentField/AttachmentField.jsx'
 import StartFrom from './StartFrom/StartFrom.jsx'
+import { useStartKind } from '../hooks/useStartKind/useStartKind.js'
 import { VIDEO_START_KINDS } from '../../../constants.js'
 import './IdeaPanel.css'
 
@@ -14,6 +15,7 @@ const IDEA_ROWS = 3
 const IDEA_MAX_LENGTH = 4000
 const SOURCE_ICON_SIZE = 20
 const TOOL_LIST_FORMAT = new Intl.ListFormat('en', { type: 'disjunction' })
+const UNNAMED_STORY = 'story'
 
 function describeStoryTools(storyTools) {
   if (storyTools.length === 0) return null
@@ -22,7 +24,9 @@ function describeStoryTools(storyTools) {
 }
 
 function placeholderFor(kind, storyName) {
-  if (kind === VIDEO_START_KINDS.STORY) return `Paste the link of a ${storyName}, and add what to focus on if you like.`
+  if (kind === VIDEO_START_KINDS.STORY) {
+    return `Paste the link of a ${storyName ?? UNNAMED_STORY}, and add what to focus on if you like.`
+  }
 
   return IDEA_PLACEHOLDERS[kind]
 }
@@ -41,19 +45,15 @@ export default function IdeaPanel({
   const headingId = useId()
   const errorId = useId()
   const ideaRef = useRef(null)
-  const [startKind, setStartKind] = useState(VIDEO_START_KINDS.SENTENCE)
-  const [cardKind, setCardKind] = useState(null)
-  const sourceKind = source?.kind ?? null
   const storyName = describeStoryTools(storyTools)
+  const { startKind, selectStartKind } = useStartKind({
+    sourceKind: source?.kind ?? null,
+    isStoryAvailable: Boolean(storyName),
+  })
   const linkKinds = storyName ? `a pull request or a ${storyName}` : 'a pull request'
 
-  if (sourceKind !== cardKind) {
-    setCardKind(sourceKind)
-    if (sourceKind) setStartKind(sourceKind)
-  }
-
   function handleStartSelect(kind) {
-    setStartKind(kind)
+    selectStartKind(kind)
     ideaRef.current.focus()
   }
 

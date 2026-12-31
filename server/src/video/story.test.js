@@ -5,8 +5,9 @@ vi.mock('../shortcut/client.js', () => ({ isConfigured: vi.fn(), getStory: vi.fn
 const shortcut = await import('../shortcut/client.js')
 const { describeUnreadStory, isStorySource, loadStory, resolveStory } = await import('./story.js')
 
-const SOURCE = { kind: 'story', tool: 'shortcut', id: 1290 }
-const BRIEF = { idea: 'https://app.shortcut.com/acme/story/1290', source: SOURCE }
+const STORY_ID = 1290
+const SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID }
+const BRIEF = { idea: `https://app.shortcut.com/acme/story/${STORY_ID}`, source: SOURCE }
 const LONG_DESCRIPTION_LENGTH = 5000
 const MAX_DESCRIPTION_LENGTH = 4000
 const TASK_COUNT = 35
@@ -34,7 +35,7 @@ describe('resolveStory', () => {
   it('keeps the reference and returns the title, the tool name and the story', async () => {
     shortcut.getStory.mockResolvedValue(storyFromApi())
 
-    const result = await resolveStory({ tool: 'shortcut', id: 1290 })
+    const result = await resolveStory({ tool: 'shortcut', id: STORY_ID })
 
     expect(result).toEqual({
       value: SOURCE,
@@ -49,16 +50,16 @@ describe('resolveStory', () => {
 
     shortcut.getStory.mockResolvedValue(storyFromApi())
 
-    await resolveStory({ tool: 'shortcut', id: 1290 }, { signal })
+    await resolveStory({ tool: 'shortcut', id: STORY_ID }, { signal })
 
     expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-    expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal })
+    expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal })
   })
 
   it('says it cannot open a story that does not exist, without the reason', async () => {
     shortcut.getStory.mockRejectedValue(Object.assign(new Error('Shortcut API failed (404)'), { status: 404 }))
 
-    expect(await resolveStory({ tool: 'shortcut', id: 1290 })).toEqual({
+    expect(await resolveStory({ tool: 'shortcut', id: STORY_ID })).toEqual({
       error: 'Soporti cannot open that story. Check the link.',
     })
   })
@@ -66,7 +67,7 @@ describe('resolveStory', () => {
   it('lets any other failure reach the caller', async () => {
     shortcut.getStory.mockRejectedValue(Object.assign(new Error('Too many requests'), { status: 429 }))
 
-    await expect(resolveStory({ tool: 'shortcut', id: 1290 })).rejects.toThrow('Too many requests')
+    await expect(resolveStory({ tool: 'shortcut', id: STORY_ID })).rejects.toThrow('Too many requests')
   })
 })
 
@@ -105,9 +106,27 @@ describe('loadStory', () => {
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(
       '[videos] Failed to read the story of a video:',
-      'shortcut#1290',
+      `shortcut#${STORY_ID}`,
       'Shortcut is not configured'
     )
+
+    consoleError.mockRestore()
+  })
+
+  it('hands the signal to the task tool and logs nothing when the read is stopped', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const controller = new AbortController()
+
+    shortcut.getStory.mockImplementation(() => {
+      controller.abort()
+
+      return Promise.reject(controller.signal.reason)
+    })
+
+    expect(await loadStory(SOURCE, { signal: controller.signal })).toBeNull()
+    expect(shortcut.getStory).toHaveBeenCalledTimes(1)
+    expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: controller.signal })
+    expect(consoleError).not.toHaveBeenCalled()
 
     consoleError.mockRestore()
   })

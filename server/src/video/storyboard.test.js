@@ -48,6 +48,7 @@ const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } 
 const { applyStoryboardEdit, parseStoryboardEdit } = await import('./scenes.js')
 const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
+const STORY_ID = 1290
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
@@ -94,8 +95,8 @@ function pullRequestVideo(title = PULL_REQUEST_TITLE) {
 function storyVideo() {
   const brief = {
     ...video().brief,
-    idea: 'https://app.shortcut.com/acme/story/1290',
-    source: { kind: 'story', tool: 'shortcut', id: 1290 },
+    idea: `https://app.shortcut.com/acme/story/${STORY_ID}`,
+    source: { kind: 'story', tool: 'shortcut', id: STORY_ID },
   }
 
   return video({ title: STORY_TITLE, brief })
@@ -789,7 +790,7 @@ describe('startStoryboardDraft', () => {
       await settle()
 
       expect(shortcut.getStory).toHaveBeenCalledTimes(1)
-      expect(shortcut.getStory).toHaveBeenCalledWith(1290, { signal: undefined })
+      expect(shortcut.getStory).toHaveBeenCalledWith(STORY_ID, { signal: expect.any(AbortSignal) })
       expect(pool.acquireWorktree).not.toHaveBeenCalled()
 
       const prompt = runStreamed.mock.calls[0][1]
@@ -800,6 +801,38 @@ describe('startStoryboardDraft', () => {
       expect(saveStoryboard).toHaveBeenCalledTimes(1)
       expect(saveStoryboard.mock.calls[0][2].title).toBe(STORY_TITLE)
       expect(saveStoryboard.mock.calls[0][2].reply).toBe('Here is a first storyboard.')
+    })
+
+    it('stops the story read when the draft is cancelled, records nothing and lets a new draft start', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      shortcut.getStory.mockImplementation((id, { signal }) => {
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason))
+        })
+      })
+      getVideo.mockResolvedValue(storyVideo())
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Repeat')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await vi.waitFor(() => expect(shortcut.getStory).toHaveBeenCalledTimes(1))
+      cancelStoryboardDraft(VIDEO_ID)
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(shortcut.getStory.mock.calls[0][1].signal.aborted).toBe(true)
+      expect(runStreamed).not.toHaveBeenCalled()
+
+      shortcut.getStory.mockResolvedValue({ name: STORY_TITLE, description: '', tasks: [] })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(shortcut.getStory).toHaveBeenCalledTimes(2)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard.mock.calls[0][2].title).toBe(STORY_TITLE)
+      expect(failStoryboard).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
     })
 
     it('drafts from the idea and says so when the story cannot be read', async () => {

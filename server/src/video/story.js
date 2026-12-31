@@ -45,10 +45,12 @@ export function describeUnreadStory(brief, context) {
   return 'Soporti could not read the story the idea links to, so it planned from the idea and the code.'
 }
 
-export async function loadStory(source) {
+export async function loadStory(source, { signal } = {}) {
   try {
-    return trimStory(await readStory(source))
+    return trimStory(await readStory(source, { signal }))
   } catch (err) {
+    if (signal?.aborted) return null
+
     console.error('[videos] Failed to read the story of a video:', `${source.tool}#${source.id}`, err.message)
 
     return null

@@ -5,7 +5,9 @@ import IdeaPanel from './IdeaPanel.jsx'
 import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
-const PULL_REQUEST_START = 'A pull request'
+const STORY_ID = 1290
+const STORY_LINK = `https://app.example.com/acme/story/${STORY_ID}`
+const STORY_SOURCE = { kind: 'story', tool: 'shortcut', id: STORY_ID, title: 'Repeat an order', toolName: 'Shortcut' }
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -161,9 +163,9 @@ describe('IdeaPanel', () => {
   it('shows the story of the idea and marks it as the start', () => {
     render(
       <IdeaPanel
-        idea="https://app.example.com/acme/story/1290"
+        idea={STORY_LINK}
         storyTools={['Shortcut']}
-        source={{ kind: 'story', tool: 'shortcut', id: 1290, title: 'Repeat an order', toolName: 'Shortcut' }}
+        source={STORY_SOURCE}
         error={null}
         isCreating={false}
         uploads={UPLOADS}
@@ -178,6 +180,43 @@ describe('IdeaPanel', () => {
     expect(card).toHaveTextContent('Repeat an order')
     expect(card).toHaveTextContent('Soporti uses the title, the description and the tasks of the Shortcut story.')
     expect(screen.getByRole('button', { name: 'A story' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('asks for the link of a story without a tool name when the tool list did not load, then goes back to a sentence', () => {
+    const { rerender } = render(
+      <IdeaPanel
+        idea={STORY_LINK}
+        storyTools={[]}
+        source={STORY_SOURCE}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    const box = screen.getByRole('textbox', { name: 'What do you want to show?' })
+
+    expect(box).toHaveAttribute('placeholder', 'Paste the link of a story, and add what to focus on if you like.')
+
+    rerender(
+      <IdeaPanel
+        idea=""
+        storyTools={[]}
+        source={null}
+        error={null}
+        isCreating={false}
+        uploads={UPLOADS}
+        token="tok"
+        onIdeaChange={vi.fn()}
+        onIdeaPaste={vi.fn()}
+      />
+    )
+
+    expect(box.placeholder).toMatch(SENTENCE_PLACEHOLDER_RE)
+    expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('ties the error to the idea box', () => {

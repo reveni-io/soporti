@@ -8,6 +8,7 @@ import { VIDEO_AUDIENCE_LABELS, VIDEO_SOURCE_PULL_REQUEST } from '../constants.j
 const SECTOR_TERM_RE =
   /\b(merchants?|shoppers?|retail(ers?)?|e-?commerce|refund(s|ed|ing)?|the returns|storefronts?|parcels?|reveni|shopify|sendcloud)\b/gi
 
+const STORY_ID = 1290
 const BRIEF = {
   idea: 'Share a report with the team in one click',
   repos: ['acme/shop', 'acme/ui'],
@@ -27,7 +28,7 @@ const MESSAGES = [
 ]
 const AVAILABLE_IMAGE_IDS = new Set(['image-1'])
 const PULL_REQUEST = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
-const STORY = { kind: 'story', tool: 'shortcut', id: 1290 }
+const STORY = { kind: 'story', tool: 'shortcut', id: STORY_ID }
 const SOURCES = {
   pending: [
     { repo: 'acme/shop', path: 'apps/web/reports/share' },

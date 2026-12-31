@@ -144,8 +144,8 @@ async function buildStoryboardAgent(brief, workspaceFor) {
   return { agent, finalAnswerModelSettings, effort: selection.effort }
 }
 
-async function loadSourceContext(brief, workspace) {
-  if (isStorySource(brief.source)) return { story: await loadStory(brief.source) }
+async function loadSourceContext(brief, { workspace, signal }) {
+  if (isStorySource(brief.source)) return { story: await loadStory(brief.source, { signal }) }
   if (!isPullRequestSource(brief.source)) return null
 
   const pullRequest = await loadPullRequest(brief.source)
@@ -213,7 +213,10 @@ function draftTitle(video, storyboard) {
 }
 
 async function draftWithWorkspace(video, { userId, signal, workspace }) {
-  const source = await loadSourceContext(video.brief, workspace)
+  const source = await loadSourceContext(video.brief, { workspace, signal })
+
+  signal.throwIfAborted()
+
   const output = await runStoryboardAgent(video, { userId, signal, workspace, source })
   const storyboard = await normalizeStoryboard(output.storyboard, video, workspace.workspaceFor)
   const notes = [describeUnreadBranch(video.brief, workspace), describeUnreadStory(video.brief, source)]
