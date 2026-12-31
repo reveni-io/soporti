@@ -123,6 +123,11 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[1][1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Third', graph: { blocks: [], lines: [] } }),
+    })
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Second', enabled: false }, { turnedOff: true })
   })
@@ -259,6 +264,8 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', keepalive: true })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).name).toBe('Triage tickets')
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { turnedOff: true })
   })

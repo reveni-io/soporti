@@ -47,6 +47,13 @@ describe('findGoOnStart', () => {
     })
   })
 
+  it('does not go on from a block that only took the id of the one that failed, after that one was removed', () => {
+    const replaced = GRAPH.blocks.map(block => (block.id === 's' ? { ...block, type: 'zendesk_note' } : block))
+
+    expect(findGoOnStart({ ...GRAPH, blocks: replaced }, { status: 'failed', steps: STEPS, graph: GRAPH })).toBeNull()
+    expect(findGoOnStart(GRAPH, { status: 'failed', steps: STEPS, graph: GRAPH })).toMatchObject({ blockIds: ['s'] })
+  })
+
   it('also starts the blocks the failure left to run that are still in the flow, wherever its step was saved', () => {
     const steps = [STEPS[0], { blockId: 's', error: 'not_in_channel', pending: ['q', 'gone'] }, STEPS[1]]
 

@@ -527,6 +527,9 @@ describe('runFlowPollOnce', () => {
       'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is not connected.'
     )
     expect(consoleError).toHaveBeenCalledTimes(7)
+    expect(consoleError.mock.calls).toEqual(
+      Array(7).fill(['[flows] Failed to check what starts flow 3:', 'Zendesk is not connected.'])
+    )
     consoleError.mockRestore()
   })
 

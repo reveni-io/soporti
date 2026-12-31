@@ -5,7 +5,7 @@ import { askBot } from '../bots/bot-requests.js'
 import { findUserByEmail } from '../db/users.js'
 import { loadCustomInstructions, runUnattended } from '../schedules/unattended-run.js'
 import { createDraft, labelThreads, sendEmail } from '../gmail/client.js'
-import { addComment, createStory, getMyMember } from '../shortcut/client.js'
+import { getMyMember, postComment, postStory } from '../shortcut/client.js'
 import { areShortcutWritesEnabled } from '../shortcut/settings.js'
 import { postMessage } from '../slack/client.js'
 import { postInternalNote } from '../zendesk/client.js'
@@ -231,14 +231,14 @@ function readStoryId(text) {
 
 async function commentOnStory(block, run, authorId) {
   const storyId = readStoryId(run.fill(block.values.story))
-  const comment = await addComment({ storyId, text: fillShown(block.values.text, run), authorId })
+  const comment = await postComment({ storyId, text: fillShown(block.values.text, run), authorId })
 
   return { values: { id: String(storyId), link: comment.app_url ?? '' }, port: FLOW_OUT_PORT }
 }
 
 async function fileStory(block, run, requestedById) {
   const [name, ...description] = fillShown(block.values.text, run).trim().split('\n')
-  const story = await createStory({
+  const story = await postStory({
     name,
     description: description.join('\n').trim(),
     storyType: block.values.how,

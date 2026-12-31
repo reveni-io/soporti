@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import BlockField from './BlockField.jsx'
 import { fieldsOf } from '../../block-fields.js'
 
+const ABOUT_LINE_RE = /^is /
+const CUSTOMER_MESSAGE_ABOUT_RE = /is the last message of the customer\./
+
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
 }
@@ -46,8 +49,8 @@ describe('BlockField', () => {
     )
 
     expect(screen.getByRole('button', { name: '@ticket.subject' })).toHaveAttribute('title', 'the ticket subject')
-    expect(screen.getAllByText(/^is /)).toHaveLength(1)
-    expect(screen.getByText(/is the last message of the customer\./)).toHaveTextContent(
+    expect(screen.getAllByText(ABOUT_LINE_RE)).toHaveLength(1)
+    expect(screen.getByText(CUSTOMER_MESSAGE_ABOUT_RE)).toHaveTextContent(
       '@ticket.body is the last message of the customer.'
     )
   })

@@ -26,10 +26,17 @@ function applyStep(outputs, { step, graph }) {
   return { ...given, [edited.ref]: { ...given[edited.ref], [edited.field]: step.values.text } }
 }
 
+function isStillThere(blockId, { graph, ranGraph }) {
+  const block = graph.blocks.find(candidate => candidate.id === blockId)
+  const ran = ranGraph.blocks.find(candidate => candidate.id === blockId)
+
+  return Boolean(block && ran && block.type === ran.type)
+}
+
 export function findGoOnStart(graph, run) {
   const steps = run.steps ?? []
   const failures = run.status === FLOW_RUN_FAILED ? steps.filter(step => step.error) : []
-  const exists = blockId => graph.blocks.some(block => block.id === blockId)
+  const exists = blockId => isStillThere(blockId, { graph, ranGraph: run.graph ?? graph })
 
   const failedIds = failures.map(step => step.blockId).filter(exists)
 

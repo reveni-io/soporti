@@ -146,7 +146,7 @@ export async function listFlowRuns(flowId, userId) {
 
 export async function getFlowRun(id, { flowId, userId, isTest }) {
   const [row] = await getDb()
-    .select(runColumns)
+    .select(resumeColumns)
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.id, id), eq(flowRuns.flowId, flowId), eq(flows.userId, userId), eq(flowRuns.isTest, isTest)))

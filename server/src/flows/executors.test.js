@@ -9,7 +9,7 @@ vi.mock('../schedules/unattended-run.js', () => {
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
 vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), labelThreads: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))
-vi.mock('../shortcut/client.js', () => ({ addComment: vi.fn(), createStory: vi.fn(), getMyMember: vi.fn() }))
+vi.mock('../shortcut/client.js', () => ({ getMyMember: vi.fn(), postComment: vi.fn(), postStory: vi.fn() }))
 vi.mock('../shortcut/settings.js', () => ({ areShortcutWritesEnabled: vi.fn() }))
 vi.mock('../zendesk/client.js', () => ({ postInternalNote: vi.fn() }))
 vi.mock('../zendesk/settings.js', () => ({ getZendeskConnection: vi.fn() }))
@@ -22,7 +22,7 @@ const { postInternalNote } = await import('../zendesk/client.js')
 const { getZendeskConnection } = await import('../zendesk/settings.js')
 const { createDraft, labelThreads, sendEmail } = await import('../gmail/client.js')
 const { askBot } = await import('../bots/bot-requests.js')
-const { addComment, createStory, getMyMember } = await import('../shortcut/client.js')
+const { getMyMember, postComment, postStory } = await import('../shortcut/client.js')
 const { areShortcutWritesEnabled } = await import('../shortcut/settings.js')
 const { findUserByEmail } = await import('../db/users.js')
 const { interrupt } = await import('@langchain/langgraph')
@@ -278,7 +278,7 @@ describe('createExecutor', () => {
     })
 
     it('files a story with the first line as its title, in the name of the owner of the flow', async () => {
-      createStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
+      postStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
 
       const block = {
         type: 'shortcut_story',
@@ -288,8 +288,8 @@ describe('createExecutor', () => {
       const result = await createExecutor(RUN)(block, OUTPUTS)
 
       expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812' }, port: 'out' })
-      expect(createStory).toHaveBeenCalledTimes(1)
-      expect(createStory).toHaveBeenCalledWith({
+      expect(postStory).toHaveBeenCalledTimes(1)
+      expect(postStory).toHaveBeenCalledWith({
         name: 'Missing items',
         description: 'Two items missing.',
         storyType: 'bug',
@@ -301,8 +301,8 @@ describe('createExecutor', () => {
     })
 
     it('shows the images other blocks gave in a story or a comment as text with their address', async () => {
-      createStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
-      addComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
+      postStory.mockResolvedValue({ id: 812, app_url: 'https://app.shortcut.com/x/story/812' })
+      postComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
 
       const outputs = { ...OUTPUTS, ticket: { ...TRIGGER, body: '![logo](https://img.example/l.png?d=1)' } }
       const story = { type: 'shortcut_story', values: { how: 'bug', team: TEAM, text: 'Broken\n@ticket.body' } }
@@ -311,12 +311,12 @@ describe('createExecutor', () => {
       await createExecutor(RUN)(story, outputs)
       await createExecutor(RUN)(comment, outputs)
 
-      expect(createStory).toHaveBeenCalledTimes(1)
-      expect(createStory).toHaveBeenCalledWith(
+      expect(postStory).toHaveBeenCalledTimes(1)
+      expect(postStory).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Broken', description: 'logo (https://img.example/l.png?d=1)' })
       )
-      expect(addComment).toHaveBeenCalledTimes(1)
-      expect(addComment).toHaveBeenCalledWith({
+      expect(postComment).toHaveBeenCalledTimes(1)
+      expect(postComment).toHaveBeenCalledWith({
         storyId: 812,
         text: 'logo (https://img.example/l.png?d=1)',
         authorId: 'member-7',
@@ -324,7 +324,7 @@ describe('createExecutor', () => {
     })
 
     it('comments on the story it is given, by number or link', async () => {
-      addComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
+      postComment.mockResolvedValue({ app_url: 'https://app.shortcut.com/x/story/812#c1' })
 
       const block = {
         type: 'shortcut_story',
@@ -334,8 +334,8 @@ describe('createExecutor', () => {
       const result = await createExecutor(RUN)(block, OUTPUTS)
 
       expect(result).toEqual({ values: { id: '812', link: 'https://app.shortcut.com/x/story/812#c1' }, port: 'out' })
-      expect(addComment).toHaveBeenCalledTimes(1)
-      expect(addComment).toHaveBeenCalledWith({ storyId: 812, text: 'Two items missing.', authorId: 'member-7' })
+      expect(postComment).toHaveBeenCalledTimes(1)
+      expect(postComment).toHaveBeenCalledWith({ storyId: 812, text: 'Two items missing.', authorId: 'member-7' })
     })
 
     it('fails with why when the story is not one, or writing in Shortcut is off', async () => {
@@ -348,7 +348,7 @@ describe('createExecutor', () => {
       )
       areShortcutWritesEnabled.mockResolvedValue(false)
       await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Writing in Shortcut is off.')
-      expect(addComment).not.toHaveBeenCalled()
+      expect(postComment).not.toHaveBeenCalled()
     })
   })
 
@@ -448,7 +448,7 @@ describe('createExecutor', () => {
     expect(story).toEqual({ values: { text: '<!channel> see the order (https://shop.example/o/9)' }, port: 'out' })
     expect(postMessage).not.toHaveBeenCalled()
     expect(postInternalNote).not.toHaveBeenCalled()
-    expect(createStory).not.toHaveBeenCalled()
+    expect(postStory).not.toHaveBeenCalled()
   })
 
   it('pauses a Wait block until its time is up, and goes straight on in a test', async () => {

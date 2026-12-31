@@ -26,6 +26,7 @@ function makeChain(op, columns) {
     returning: () => chain,
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
+
   return chain
 }
 

@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../zendesk/client.js', () => ({
   getLatestComment: vi.fn(),
-  getNewestComments: vi.fn(),
+  getCommentsSince: vi.fn(),
   getTicket: vi.fn(),
   listViewTickets: vi.fn(),
   searchTickets: vi.fn(),
   ticketLink: vi.fn(),
 }))
 
-const { getLatestComment, getNewestComments, getTicket, listViewTickets, searchTickets, ticketLink } =
+const { getLatestComment, getCommentsSince, getTicket, listViewTickets, searchTickets, ticketLink } =
   await import('../zendesk/client.js')
 const { describeItem, findCandidates, findCustomerMessages, linkRef, readItem, recheckCandidate } =
   await import('./zendesk-input.js')
@@ -73,16 +73,9 @@ describe('zendesk input', () => {
 
   it('finds every new message of the customer, oldest first, even when a note or a reply came after it, for a flow', async () => {
     listViewTickets.mockResolvedValue({ tickets: [summary(101), summary(102), summary(103)], nextCursor: null })
-    getNewestComments.mockImplementation(async (_, id) => {
-      if (id === 101) {
-        return [
-          comment(5, { role: 'agent', isPublic: false }),
-          comment(4),
-          comment(3),
-          comment(2, { at: '2026-12-15T07:30:00Z' }),
-        ]
-      }
-      if (id === 102) return [comment(8, { at: '2026-12-15T07:59:00Z' })]
+    getCommentsSince.mockImplementation(async (_, id) => {
+      if (id === 101) return [comment(5, { role: 'agent', isPublic: false }), comment(4), comment(3)]
+      if (id === 102) return []
       return [comment(9, { role: 'agent' })]
     })
 
@@ -97,8 +90,11 @@ describe('zendesk input', () => {
       isTruncated: false,
       uncheckedSince: null,
     })
-    expect(getNewestComments).toHaveBeenCalledTimes(3)
-    expect(getNewestComments).toHaveBeenCalledWith(7, 101)
+    expect(getCommentsSince.mock.calls).toEqual([
+      [7, 101, SINCE],
+      [7, 102, SINCE],
+      [7, 103, SINCE],
+    ])
     expect(getLatestComment).not.toHaveBeenCalled()
   })
 

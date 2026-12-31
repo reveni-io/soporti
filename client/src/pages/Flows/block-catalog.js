@@ -37,6 +37,7 @@ const NO_SEARCH = 'no search yet'
 const NO_TIME = '--:--'
 const NO_START = 'Nothing yet'
 const FLOW_ID_PARAM = ':flowId'
+const ASK_ID_PARAM = ':askId'
 const START_DESCRIPTIONS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: describeZendeskStart,
   [FLOW_GMAIL_EMAILS_BLOCK]: describeGmailStart,
@@ -201,7 +202,7 @@ export function flowPath(id) {
 }
 
 export function flowAskPath(id) {
-  return ROUTES.FLOW_ASK.replace(':askId', id)
+  return ROUTES.FLOW_ASK.replace(ASK_ID_PARAM, id)
 }
 
 export function formatWhen(iso) {

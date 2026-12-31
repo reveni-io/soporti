@@ -73,6 +73,7 @@ export const SCHEDULE_WEEKLY = 'weekly'
 export const SCHEDULE_MONTHLY = 'monthly'
 export const SCHEDULE_WEEKDAYS = 'weekdays'
 export const SCHEDULE_ONCE = 'once'
+
 export const FLOW_ZENDESK_TICKETS_BLOCK = 'zendesk_tickets'
 export const FLOW_GMAIL_EMAILS_BLOCK = 'gmail_emails'
 export const FLOW_SCHEDULE_BLOCK = 'schedule'

@@ -5,6 +5,7 @@ import { getZendeskConnection, isZendeskConfigured } from './settings.js'
 const REQUEST_TIMEOUT_MS = 15_000
 const PAGE_SIZE = 100
 const MAX_COMMENT_PAGES = 5
+const MAX_NEW_COMMENT_PAGES = 50
 const MAX_VIEW_PAGES = 5
 const MAX_SEARCH_PAGE = 10
 const SEARCH_PAGE_LIMIT_ERROR =
@@ -188,6 +189,23 @@ export async function getLatestComment(userId, ticketId) {
 
 export function getNewestComments(userId, ticketId, count = PAGE_SIZE) {
   return fetchNewestComments(userId, ticketId, count)
+}
+
+export async function getCommentsSince(userId, ticketId, since) {
+  const connection = await requireConnection(userId)
+  const path = `/tickets/${ticketId}/comments.json?include=users&sort=-created_at`
+  const found = []
+
+  for await (const page of paginate(connection, path, MAX_NEW_COMMENT_PAGES)) {
+    const users = indexUsers(page.data.users)
+    const comments = (page.data.comments || []).map(comment => toComment(comment, users))
+    const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
+
+    found.push(...fresh)
+    if (fresh.length < comments.length) break
+  }
+
+  return found
 }
 
 export async function getTicket(userId, reference) {

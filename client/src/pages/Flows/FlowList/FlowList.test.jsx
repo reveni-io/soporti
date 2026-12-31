@@ -7,6 +7,9 @@ import { flowAskPath, flowPath, flowRunsPath } from '../block-catalog.js'
 import FlowList from './FlowList.jsx'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 
+const GET_FLOWS_ROUTE = 'GET /api/flows'
+const POST_FLOWS_ROUTE = 'POST /api/flows'
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -35,7 +38,7 @@ describe('FlowList', () => {
     }
 
     mockApi({
-      'GET /api/flows': respond({ flows: [flow, { ...flow, id: 4, name: 'Release notes', enabled: false }] }),
+      [GET_FLOWS_ROUTE]: respond({ flows: [flow, { ...flow, id: 4, name: 'Release notes', enabled: false }] }),
     })
 
     render(
@@ -63,7 +66,7 @@ describe('FlowList', () => {
     const graph = { blocks: [...flow.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
 
     mockApi({
-      'GET /api/flows': respond({
+      [GET_FLOWS_ROUTE]: respond({
         flows: [
           { ...flow, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
           {
@@ -103,7 +106,7 @@ describe('FlowList', () => {
     const createdAt = '2026-12-18T17:20:00.000Z'
 
     mockApi({
-      'GET /api/flows': respond({ flows: [flow] }),
+      [GET_FLOWS_ROUTE]: respond({ flows: [flow] }),
       'GET /api/flow-asks': respond({
         asks: [
           { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
@@ -124,7 +127,10 @@ describe('FlowList', () => {
 
     unmount()
 
-    mockApi({ 'GET /api/flows': respond({ flows: [] }), 'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500) })
+    mockApi({
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
+      'GET /api/flow-asks': respond({ error: 'Failed asks.' }, 500),
+    })
 
     render(
       <MemoryRouter>
@@ -136,7 +142,7 @@ describe('FlowList', () => {
   })
 
   it('says when there are no flows yet, and when they cannot be loaded', async () => {
-    mockApi({ 'GET /api/flows': respond({ flows: [] }) })
+    mockApi({ [GET_FLOWS_ROUTE]: respond({ flows: [] }) })
 
     const { unmount } = render(
       <MemoryRouter>
@@ -148,7 +154,7 @@ describe('FlowList', () => {
 
     unmount()
 
-    mockApi({ 'GET /api/flows': respond({ error: 'Failed to load your flows.' }, 500) })
+    mockApi({ [GET_FLOWS_ROUTE]: respond({ error: 'Failed to load your flows.' }, 500) })
 
     render(
       <MemoryRouter>
@@ -169,7 +175,7 @@ describe('FlowList', () => {
     let answerTemplates = null
 
     mockApi({
-      'GET /api/flows': respond({ flows: [flow] }),
+      [GET_FLOWS_ROUTE]: respond({ flows: [flow] }),
       'GET /api/flows/templates': () => {
         return new Promise(resolve => {
           answerTemplates = resolve
@@ -205,8 +211,8 @@ describe('FlowList', () => {
     }
 
     mockApi({
-      'GET /api/flows': respond({ flows: [] }),
-      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
+      [POST_FLOWS_ROUTE]: respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(
@@ -238,8 +244,8 @@ describe('FlowList', () => {
     let answerPost = null
 
     mockApi({
-      'GET /api/flows': respond({ flows: [] }),
-      'POST /api/flows': () => {
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
+      [POST_FLOWS_ROUTE]: () => {
         return new Promise(resolve => {
           answerPost = resolve
         })
@@ -279,8 +285,8 @@ describe('FlowList', () => {
     }
 
     mockApi({
-      'GET /api/flows': respond({ flows: [] }),
-      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
+      [POST_FLOWS_ROUTE]: respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(
@@ -333,11 +339,11 @@ describe('FlowList', () => {
     }
 
     mockApi({
-      'GET /api/flows': respond({ flows: [] }),
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
       'GET /api/flows/templates': respond({
         templates: [{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }],
       }),
-      'POST /api/flows': respond({ flow: { ...flow, id: 9 } }, 201),
+      [POST_FLOWS_ROUTE]: respond({ flow: { ...flow, id: 9 } }, 201),
     })
 
     render(
@@ -366,7 +372,7 @@ describe('FlowList', () => {
   it('says why a flow could not be created, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
 
-    mockApi({ 'GET /api/flows': respond({ flows: [] }), 'POST /api/flows': respond({ error: 'Failed.' }, 500) })
+    mockApi({ [GET_FLOWS_ROUTE]: respond({ flows: [] }), [POST_FLOWS_ROUTE]: respond({ error: 'Failed.' }, 500) })
 
     render(
       <MemoryRouter>
@@ -378,7 +384,7 @@ describe('FlowList', () => {
 
     expect(await screen.findByText('Failed.')).toBeInTheDocument()
 
-    mockApi({ 'POST /api/flows': respond({ error: 'Unauthorized' }, 401) })
+    mockApi({ [POST_FLOWS_ROUTE]: respond({ error: 'Unauthorized' }, 401) })
 
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 

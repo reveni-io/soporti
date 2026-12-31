@@ -7,6 +7,7 @@ vi.mock('./settings.js', () => ({ getZendeskConnection, isZendeskConfigured }))
 const {
   getLatestComment,
   getNewestComments,
+  getCommentsSince,
   getTicket,
   listViews,
   listViewTickets,
@@ -115,6 +116,37 @@ describe('getLatestComment', () => {
     routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
 
     expect(await getLatestComment(7, 123)).toBeNull()
+  })
+})
+
+describe('getCommentsSince', () => {
+  it('reads the comments newest first, page after page, until one is older than the time it is given', async () => {
+    const at = (id, createdAt) => ({ ...comment(id, 11, `Message ${id}`), created_at: createdAt })
+    routeFetch({
+      '/tickets/123/comments.json': path => {
+        if (!path.includes('page[after]')) {
+          return jsonResponse({
+            comments: [at(9, '2026-12-15T09:00:00Z'), at(8, '2026-12-15T08:30:00Z')],
+            users: [REQUESTER],
+            meta: { has_more: true, after_cursor: 'older' },
+          })
+        }
+        return jsonResponse({
+          comments: [at(7, '2026-12-15T08:00:00Z'), at(6, '2026-12-15T07:00:00Z')],
+          users: [REQUESTER],
+          meta: { has_more: true, after_cursor: 'oldest' },
+        })
+      },
+    })
+
+    const found = await getCommentsSince(7, 123, new Date('2026-12-15T08:00:00Z'))
+
+    expect(found.map(item => item.id)).toEqual([9, 8, 7])
+    expect(found[0]).toMatchObject({ author: 'Carla Customer', authorRole: 'end-user', body: 'Message 9' })
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`,
+      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100&page[after]=older`,
+    ])
   })
 })
 

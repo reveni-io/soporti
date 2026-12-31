@@ -2,12 +2,20 @@ import { useState } from 'react'
 import { FLOW_RUN_FAILED } from '../../../../../constants.js'
 import { goOnFlowRun, isConflict, isUnauthorized } from '../../../../../services/services.js'
 
+function findStillThere(blockId, { blocks, ranBlocks }) {
+  const block = blocks.find(candidate => candidate.id === blockId)
+  const ran = ranBlocks.find(candidate => candidate.id === blockId)
+
+  return block && ran && block.type === ran.type ? block : null
+}
+
 function findFailedBlock(run, blocks) {
   if (run.status !== FLOW_RUN_FAILED || run.continuedAt) return null
 
   const failed = (run.steps ?? []).filter(step => step.error)
+  const ranBlocks = run.graph?.blocks ?? blocks
 
-  return failed.map(step => blocks.find(block => block.id === step.blockId)).find(Boolean) ?? null
+  return failed.map(step => findStillThere(step.blockId, { blocks, ranBlocks })).find(Boolean) ?? null
 }
 
 export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStale }) {
@@ -29,6 +37,7 @@ export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStal
         return
       }
       setError(err.message)
+
       if (isConflict(err)) onStale()
     } finally {
       setIsStarting(false)

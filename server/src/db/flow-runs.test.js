@@ -399,7 +399,7 @@ describe('listWaitingFlowRunIds', () => {
 })
 
 describe('getFlowRun', () => {
-  it('returns the test run of a flow the user owns, or null when there is none', async () => {
+  it('returns the run of a flow the user owns with the graph it ran, or null when there is none', async () => {
     const testRun = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: true }
     queue = [[testRun], []]
 
@@ -408,6 +408,7 @@ describe('getFlowRun', () => {
       sql: '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flows"."user_id" = $3 and "flow_runs"."is_test" = $4)',
       params: [11, 3, 1, true],
     })
+    expect(render(sql`${calls[0].columns.graph}`).sql).toBe('"flow_runs"."graph"')
     expect(await getFlowRun(12, { flowId: 3, userId: 1, isTest: true })).toBeNull()
   })
 })

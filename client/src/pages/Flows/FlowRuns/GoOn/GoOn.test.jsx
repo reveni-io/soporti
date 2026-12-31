@@ -120,6 +120,9 @@ describe('GoOn', () => {
     await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(GO_ON_URL_RE)
+    expect(global.fetch.mock.calls[0][1].method).toBe('POST')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
     expect(global.fetch.mock.calls[1][0]).toMatch(NEXT_GO_ON_URL_RE)
     expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
     expect(onStarted).toHaveBeenCalledTimes(2)

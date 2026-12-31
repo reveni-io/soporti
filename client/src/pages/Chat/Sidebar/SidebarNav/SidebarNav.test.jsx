@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
 import SidebarNav from './SidebarNav.jsx'
 
+const FLOWS_LINK_RE = /^Flows/
+const WAITING_FOR_YOU_RE = /waiting for you/
+
 describe('SidebarNav', () => {
   it('opens the artifacts', async () => {
     const onOpenArtifacts = vi.fn()
@@ -146,7 +149,9 @@ describe('SidebarNav', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('link', { name: /^Flows/ })).toContainElement(screen.getByLabelText('2 waiting for you'))
+    expect(screen.getByRole('link', { name: FLOWS_LINK_RE })).toContainElement(
+      screen.getByLabelText('2 waiting for you')
+    )
 
     rerender(
       <MemoryRouter>
@@ -154,6 +159,6 @@ describe('SidebarNav', () => {
       </MemoryRouter>
     )
 
-    expect(screen.queryByLabelText(/waiting for you/)).toBeNull()
+    expect(screen.queryByLabelText(WAITING_FOR_YOU_RE)).toBeNull()
   })
 })

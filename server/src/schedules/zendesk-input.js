@@ -2,7 +2,7 @@ import { SCHEDULE_INPUT_ZENDESK } from '../constants.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import {
   getLatestComment,
-  getNewestComments,
+  getCommentsSince,
   getTicket,
   listViewTickets,
   searchTickets,
@@ -60,15 +60,15 @@ async function findLatestIfCustomer(userId, ticketId) {
   return isCustomerComment(comment) ? [comment] : []
 }
 
-async function findCustomerComments(userId, ticketId) {
-  const comments = await getNewestComments(userId, ticketId)
+async function findCustomerComments(userId, ticketId, since) {
+  const comments = await getCommentsSince(userId, ticketId, since)
 
   return comments.filter(isCustomerComment).reverse()
 }
 
 async function checkTicket(userId, ticket, { since, findComments }) {
   try {
-    const comments = await findComments(userId, ticket.id)
+    const comments = await findComments(userId, ticket.id, since)
     const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
 
     return { candidates: fresh.map(comment => toCandidate(ticket.id, comment)) }

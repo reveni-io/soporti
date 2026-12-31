@@ -141,6 +141,7 @@ describe('flow runs', () => {
       ],
       error: RUN_GONE,
     })
+    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(1)
     expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
   })
@@ -160,6 +161,7 @@ describe('flow runs', () => {
       { ...FLOW, userId: 7 },
       { runId: 11, status: 'failed', reason: RUN_BROKE }
     )
+    expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('Recursion limit reached'))
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to clear the saved state of run 11:', 'DB down')
     consoleError.mockRestore()
@@ -203,6 +205,8 @@ describe('flow runs', () => {
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
     await finished
 
+    expect(consoleError).toHaveBeenCalledTimes(2)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('boom'))
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to store run 11:', expect.any(Error))
     consoleError.mockRestore()
     finishFlowRun.mockReset()

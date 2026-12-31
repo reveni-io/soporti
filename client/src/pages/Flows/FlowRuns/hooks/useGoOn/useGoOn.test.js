@@ -36,6 +36,26 @@ describe('useGoOn', () => {
     expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
   })
 
+  it('offers no block when the one that failed was removed and a block of another kind took its id', () => {
+    const failedBlock = failedRunGraphFixture.blocks[0]
+    const replaced = { ...failedBlock, type: failedBlock.type === 'zendesk_note' ? 'slack_message' : 'zendesk_note' }
+    const graph = { ...failedRunGraphFixture, blocks: [replaced, ...failedRunGraphFixture.blocks.slice(1)] }
+    const run = { ...failedRunFixture, graph: failedRunGraphFixture }
+
+    const { result, rerender } = renderHook(
+      ({ current }) => useGoOn({ flowId: 3, run, graph: current, token: 'tok' }),
+      {
+        initialProps: { current: graph },
+      }
+    )
+
+    expect(result.current.block).toBeNull()
+
+    rerender({ current: failedRunGraphFixture })
+
+    expect(result.current.block).toEqual(failedBlock)
+  })
+
   it('names the block the run ended at when two blocks failed side by side', () => {
     const graph = {
       blocks: [
