@@ -64,7 +64,7 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { videos, videoVersions } = await import('./schema.js')
+const { videos, videoMessages, videoVersions } = await import('./schema.js')
 const {
   createVideo,
   listVideoSummaries,
@@ -73,6 +73,7 @@ const {
   saveStoryboard,
   editStoryboard,
   editBrief,
+  listMessageAttachments,
   failStoryboard,
   failInterruptedStoryboards,
   deleteVideo,
@@ -157,6 +158,29 @@ describe('getVideo', () => {
     expect(calls[1].target).toBe('video_messages')
   })
 
+  it('reads the files of each message without the text of its documents', async () => {
+    queue = [[{ id: VIDEO_ID, title: 'Refunds' }], []]
+
+    await getVideo(VIDEO_ID, 7)
+
+    expect(calls).toHaveLength(2)
+
+    const { sql } = DIALECT.sqlToQuery(calls[1].columns.attachments.getSQL())
+
+    expect(sql).toBe(
+      `(select coalesce(jsonb_agg(file.item - 'text' order by file.position), '[]'::jsonb) from jsonb_array_elements("video_messages"."attachments") with ordinality as file(item, position))`
+    )
+  })
+
+  it('reads the text of the documents too when asked for it', async () => {
+    queue = [[{ id: VIDEO_ID, title: 'Refunds' }], []]
+
+    await getVideo(VIDEO_ID, 7, { withDocumentText: true })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[1].columns.attachments).toBe(videoMessages.attachments)
+  })
+
   it('numbers the scenes of a storyboard written before scenes had ids', async () => {
     queue = [[{ id: VIDEO_ID, storyboard: { title: 'Refunds', scenes: [{ title: 'One' }, { title: 'Two' }] } }], []]
 
@@ -173,16 +197,35 @@ describe('getVideo', () => {
   })
 })
 
+describe('listMessageAttachments', () => {
+  it('lists the files of the messages of a video that carry any, with their version', async () => {
+    const rows = [{ version: 2, attachments: [{ name: 'logo.png', imageId: 'img-1' }] }]
+    queue = [rows]
+
+    expect(await listMessageAttachments(VIDEO_ID)).toEqual(rows)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].target).toBe('video_messages')
+
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.where)
+    expect(sql).toBe('("video_messages"."video_id" = $1 and jsonb_array_length("video_messages"."attachments") > 0)')
+    expect(params).toEqual([VIDEO_ID])
+  })
+})
+
 describe('claimStoryboardDraft', () => {
-  it('moves a storyboard-stage video to drafting and stores the request', async () => {
+  it('moves a storyboard-stage video to drafting and stores the message with its files', async () => {
+    const attachments = [{ name: 'logo.png', imageId: 'img-1' }]
+
     queue = [[{ id: VIDEO_ID }], []]
 
-    expect(await claimStoryboardDraft(VIDEO_ID, 7, { request: 'Shorter intro' })).toBe(true)
+    expect(await claimStoryboardDraft(VIDEO_ID, 7, { message: { content: 'Shorter intro', attachments } })).toBe(true)
 
+    expect(calls).toHaveLength(2)
     expect(calls[0].steps.where).toEqual(ownedInStage('storyboard'))
     expect(calls[0].steps.set).toMatchObject({ stage: 'drafting', storyboardError: null })
     expect(calls[1].target).toBe('video_messages')
-    expect(calls[1].steps.values).toEqual({ videoId: VIDEO_ID, role: 'user', content: 'Shorter intro' })
+    expect(calls[1].steps.values).toEqual({ videoId: VIDEO_ID, role: 'user', content: 'Shorter intro', attachments })
   })
 
   it('stores no message when there is no request', async () => {
@@ -195,7 +238,9 @@ describe('claimStoryboardDraft', () => {
   it('returns false when the video is not in the storyboard stage', async () => {
     queue = [[]]
 
-    expect(await claimStoryboardDraft(VIDEO_ID, 7, { request: 'Shorter intro' })).toBe(false)
+    expect(await claimStoryboardDraft(VIDEO_ID, 7, { message: { content: 'Shorter intro', attachments: [] } })).toBe(
+      false
+    )
     expect(calls).toHaveLength(1)
   })
 })

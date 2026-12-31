@@ -537,6 +537,7 @@ export const videoMessages = pgTable(
       .references(() => videos.id, { onDelete: 'cascade' }),
     role: text('role').notNull(),
     content: text('content').notNull(),
+    attachments: jsonb('attachments').notNull().default([]),
     version: integer('version'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

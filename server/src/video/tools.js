@@ -80,7 +80,7 @@ function invalidateCheck(ctx) {
 }
 
 function describeEmbeddedAsset(path, asset) {
-  return `"${path}" would embed an image or a font as base64 ("${asset.slice(0, EMBEDDED_PREVIEW_LENGTH)}…"). Images and fonts are assets: copy the file from a repository with copy_repo_asset, or add an image attached to the brief with use_attachment_image. When a logo or an image is in neither, write its name as text instead: never draw a logo. When a font is in neither, use the closest system font stack. Inline SVG for the interface, such as the cursor, an arrow or an icon, is fine.`
+  return `"${path}" would embed an image or a font as base64 ("${asset.slice(0, EMBEDDED_PREVIEW_LENGTH)}…"). Images and fonts are assets: copy the file from a repository with copy_repo_asset, or add an image attached to the brief or to a message with use_attachment_image. When a logo or an image is in neither, write its name as text instead: never draw a logo. When a font is in neither, use the closest system font stack. Inline SVG for the interface, such as the cursor, an arrow or an icon, is fine.`
 }
 
 function countAssets(assets) {
@@ -274,12 +274,11 @@ function decodeDataUri(uri) {
 }
 
 async function useAttachmentImage(ctx, { imageId, name }) {
-  const { brief, userId } = ctx.job.video
-  if (!brief.attachments.some(attachment => attachment.imageId === imageId)) {
-    return errorResult('That image is not attached to the brief.')
+  if (!ctx.attachmentImageIds.has(imageId)) {
+    return errorResult('That image is not attached to the brief or to a message.')
   }
 
-  const stored = await getAttachmentImages([imageId], userId)
+  const stored = await getAttachmentImages([imageId], ctx.job.video.userId)
   if (!stored.has(imageId)) return errorResult('That image is no longer available.')
 
   const image = decodeDataUri(stored.get(imageId))
@@ -305,9 +304,9 @@ function buildAssetTools(ctx) {
     defineTool({
       name: 'use_attachment_image',
       description:
-        "Add an image attached to the brief to the video's assets, so the video can show it. The name's extension must match the image type.",
+        "Add an image attached to the brief or to a message to the video's assets, so the video can show it. The name's extension must match the image type.",
       parameters: z.object({
-        imageId: z.string().describe('The image ID listed under the attached images of the brief.'),
+        imageId: z.string().describe('The imageId listed with the image, in the brief or in a message.'),
         name: ASSET_NAME_PARAM,
       }),
       execute: input => guarded(() => useAttachmentImage(ctx, input)),

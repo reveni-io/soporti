@@ -122,7 +122,7 @@ async function findMissingImage(attachments, { userId, keptImageIds }) {
   return images.find(image => !owned.has(image.imageId)) ?? null
 }
 
-async function parseAttachments(value, { userId, keptImageIds }) {
+export async function parseAttachments(value, { userId, keptImageIds = new Set() }) {
   if (value === undefined || value === null) return { value: [] }
   if (!Array.isArray(value)) return { error: 'Attachments must be a list.' }
   if (value.length > MAX_ATTACHMENTS) return { error: `Attach at most ${MAX_ATTACHMENTS} files.` }
@@ -202,12 +202,16 @@ export function briefTitle(brief) {
   return `${firstLine.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`
 }
 
-export function briefImageIds(brief) {
-  return brief.attachments.filter(attachment => attachment.imageId).map(attachment => attachment.imageId)
+export function attachmentImageIds(attachments) {
+  return attachments.filter(attachment => attachment.imageId).map(attachment => attachment.imageId)
 }
 
-export async function loadBriefImages(brief, userId) {
-  const ids = briefImageIds(brief)
+export function briefImageIds(brief) {
+  return attachmentImageIds(brief.attachments)
+}
+
+export async function loadAttachmentImages(attachments, userId) {
+  const ids = [...new Set(attachmentImageIds(attachments))]
   const stored = await getAttachmentImages(ids, userId)
 
   return ids.filter(id => stored.has(id)).map(id => ({ id, image: stored.get(id) }))
