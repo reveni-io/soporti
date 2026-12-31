@@ -787,7 +787,10 @@ describe('useBriefForm on a saved brief', () => {
     const onSaved = vi.fn()
     const { result } = renderHook(() => useBriefForm({ token: 'tok', onLogout: vi.fn(), onSaved, video: SAVED_VIDEO }))
 
-    act(() => result.current.setField('path', ' apps/web '))
+    act(() => result.current.setField('path', ' /apps/web/ '))
+
+    expect(result.current.toBrief(SAVED_BRIEF.attachments).path).toBe('apps/web')
+
     await act(() => result.current.submit(SAVED_BRIEF.attachments))
 
     expect(global.fetch).not.toHaveBeenCalled()
@@ -805,6 +808,7 @@ describe('useBriefForm on a saved brief', () => {
     await act(() => result.current.submit(SAVED_BRIEF.attachments))
 
     expect(editCalls()).toHaveLength(1)
+    expect(JSON.parse(editCalls()[0][1].body).brief).toEqual({ ...SAVED_BRIEF, durationSeconds: 60 })
     expect(result.current.error).toBe('The storyboard is still being drafted.')
     expect(result.current.fields.durationSeconds).toBe(60)
     expect(onSaved).not.toHaveBeenCalled()

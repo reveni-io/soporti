@@ -23,6 +23,7 @@ const OPTION_FIELDS = new Set(['audience', 'language', 'format', 'durationSecond
 const LINK_RE = /https?:\/\/\S+/
 const LINKS_RE = /https?:\/\/\S+/g
 const TOO_MANY_REPOS_ERROR = `Pick at most ${VIDEO_MAX_REPOS} repos, counting the pull request's.`
+const SLASH = '/'
 const NO_STEPS = []
 const STORYBOARD_STEPS = [VIDEO_STEPS.STORYBOARD]
 const PRODUCTION_STEPS = [VIDEO_STEPS.STORYBOARD, VIDEO_STEPS.VIDEO]
@@ -103,11 +104,21 @@ function toBriefAttachment({ name, text, imageId }) {
   return imageId ? { name, imageId } : { name, text }
 }
 
+function trimEdgeSlashes(path) {
+  let start = 0
+  let end = path.length
+
+  while (start < end && path[start] === SLASH) start++
+  while (end > start && path[end - 1] === SLASH) end--
+
+  return path.slice(start, end)
+}
+
 function buildBrief(fields, attachments) {
   return {
     idea: fields.idea.trim(),
     repos: fields.repos,
-    path: fields.path.trim() || null,
+    path: trimEdgeSlashes(fields.path.trim()) || null,
     audience: fields.audience,
     language: fields.language,
     format: fields.format,
