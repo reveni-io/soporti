@@ -32,6 +32,7 @@ function toVersionView(version, frames) {
     previewReady: version.previewReady,
     hasVideo: version.hasVideo,
     hasThumbnail: version.hasThumbnail,
+    hasSubtitles: version.previewReady && version.hasPlacedVoiceover,
     durationMs: version.durationMs,
     sizeBytes: version.sizeBytes,
     export: {

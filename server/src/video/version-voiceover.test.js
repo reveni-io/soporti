@@ -22,7 +22,7 @@ const { findVersionVoiceover, getVersionVoiceover, saveVersionVoiceover } = awai
 const { clipKey, recordClipOnce } = await import('./voiceover.js')
 const { VideoProjectError } = await import('./project-error.js')
 const { SpeechProviderError } = await import('../voice/speech-error.js')
-const { loadVersionVoiceover, prepareVersionVoiceover } = await import('./version-voiceover.js')
+const { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } = await import('./version-voiceover.js')
 const { MAX_VIDEO_DURATION_SECONDS, MS_PER_SECOND } = await import('../constants.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
@@ -321,6 +321,40 @@ describe('prepareVersionVoiceover', () => {
         'The voiceover needs 1:31 but a video lasts at most 1:30: the voice of Hook took longer than planned.'
       )
     )
+  })
+})
+
+describe('saveVoicePlacements', () => {
+  const script = [
+    { sceneId: 'aaaa1111', text: HOOK_TEXT, key: HOOK_KEY, durationMs: 1000 },
+    { sceneId: 'cccc3333', text: END_TEXT, key: END_KEY, durationMs: 2000 },
+  ]
+
+  it('stores the second each line of the script starts and ends in the video', async () => {
+    const voices = [
+      { sceneId: 'cccc3333', from: 8.4, to: 10.4 },
+      { sceneId: 'aaaa1111', from: 0.3, to: 1.3 },
+    ]
+
+    await saveVoicePlacements(41, { script, voices })
+
+    expect(saveVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [
+      { ...script[0], from: 0.3, to: 1.3 },
+      { ...script[1], from: 8.4, to: 10.4 },
+    ])
+  })
+
+  it('keeps a line the video never placed as it was', async () => {
+    await saveVoicePlacements(41, { script, voices: [{ sceneId: 'aaaa1111', from: 0.3, to: 1.3 }] })
+
+    expect(saveVersionVoiceover).toHaveBeenCalledWith(41, [{ ...script[0], from: 0.3, to: 1.3 }, script[1]])
+  })
+
+  it('stores nothing for a version without a voiceover', async () => {
+    await saveVoicePlacements(41, { script: null, voices: [] })
+
+    expect(saveVersionVoiceover).not.toHaveBeenCalled()
   })
 })
 

@@ -140,7 +140,7 @@ describe('composeVideo', () => {
 
     const result = await composeVideo(job(), { signal, reporter })
 
-    expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250 })
+    expect(result).toEqual({ summary: 'A short tour of one-click sharing.', durationMs: 31_250, voices: [] })
     expect(resolveModelForAgent).toHaveBeenCalledWith(SELECTION)
     expect(Agent).toHaveBeenCalledWith({
       name: 'Video composer',
@@ -225,12 +225,23 @@ describe('composeVideo', () => {
     )
   })
 
+  it('hands back where the last check placed each voice', async () => {
+    const voices = [{ sceneId: 'aaaa1111', from: 0.4, to: 3.1 }]
+
+    checksAs({ ...PASSING, voices })
+    runStreamed.mockResolvedValue({ finalOutput: 'Done.' })
+
+    const result = await composeVideo(job(), { signal: new AbortController().signal, reporter })
+
+    expect(result.voices).toEqual(voices)
+  })
+
   it('falls back to a default summary when the agent says nothing', async () => {
     runStreamed.mockResolvedValue({ finalOutput: '' })
 
     const result = await composeVideo(job(), { signal: new AbortController().signal, reporter })
 
-    expect(result).toEqual({ summary: 'The video is composed.', durationMs: 31_250 })
+    expect(result).toEqual({ summary: 'The video is composed.', durationMs: 31_250, voices: [] })
   })
 
   it('wraps up at the turn limit with one last turn that cannot call tools', async () => {

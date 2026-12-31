@@ -179,6 +179,7 @@ export async function composeVideo(job, { signal, reporter }) {
     return {
       summary: withMissingSources(summary || DEFAULT_SUMMARY, missing),
       durationMs: Math.round(ctx.state.lastCheck.meta.duration * MS_PER_SECOND),
+      voices: ctx.state.lastCheck.voices ?? [],
     }
   } catch (error) {
     throw toCompositionError(error, ctx)

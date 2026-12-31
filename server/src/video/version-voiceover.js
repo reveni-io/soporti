@@ -151,6 +151,25 @@ export async function prepareVersionVoiceover(job, { signal }) {
   return { script, ...fitToScript(job, script) }
 }
 
+function placeLine(line, placed) {
+  const voice = placed.get(line.sceneId)
+
+  if (!voice) return line
+
+  return { ...line, from: voice.from, to: voice.to }
+}
+
+export async function saveVoicePlacements(versionId, { script, voices }) {
+  if (!script) return
+
+  const placed = new Map(voices.map(voice => [voice.sceneId, voice]))
+
+  await saveVersionVoiceover(
+    versionId,
+    script.map(line => placeLine(line, placed))
+  )
+}
+
 export async function loadVersionVoiceover(versionId, videoId) {
   const script = await getVersionVoiceover(versionId)
 

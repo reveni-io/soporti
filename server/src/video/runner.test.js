@@ -31,7 +31,9 @@ vi.mock('./contact-sheet.js', () => ({ captureFrame: vi.fn() }))
 vi.mock('./thumbnail.js', () => ({ encodeThumbnail: vi.fn() }))
 vi.mock('./agent.js', () => ({ composeVideo: vi.fn() }))
 vi.mock('./keep-ui-pieces.js', () => ({ keepUiPieces: vi.fn() }))
-vi.mock('./version-voiceover.js', () => ({ loadVersionVoiceover: vi.fn(), prepareVersionVoiceover: vi.fn() }))
+vi.mock('./version-voiceover.js', () => {
+  return { loadVersionVoiceover: vi.fn(), prepareVersionVoiceover: vi.fn(), saveVoicePlacements: vi.fn() }
+})
 vi.mock('./notify.js', () => ({ notifyExportOutcome: vi.fn(), notifyVersionOutcome: vi.fn() }))
 vi.mock('./progress.js', async importOriginal => {
   const actual = await importOriginal()
@@ -49,7 +51,7 @@ const { captureFrame } = await import('./contact-sheet.js')
 const { encodeThumbnail } = await import('./thumbnail.js')
 const { composeVideo } = await import('./agent.js')
 const { keepUiPieces } = await import('./keep-ui-pieces.js')
-const { loadVersionVoiceover, prepareVersionVoiceover } = await import('./version-voiceover.js')
+const { loadVersionVoiceover, prepareVersionVoiceover, saveVoicePlacements } = await import('./version-voiceover.js')
 const { notifyExportOutcome, notifyVersionOutcome } = await import('./notify.js')
 const { createProgressReporter } = await import('./progress.js')
 const { VideoProjectError } = await import('./project-error.js')
@@ -62,6 +64,7 @@ const FILES = { 'project.json': '{}' }
 const ASSETS = { 'logo.svg': { mimeType: 'image/svg+xml', data: Buffer.from('<svg/>') } }
 const WORK_DIR_JOB_RE = /(\d+)-\d+$/
 const VOICE_CLIPS = [{ sceneId: 'aaaa1111', pcm: Buffer.alloc(4) }]
+const PLACED_VOICES = [{ sceneId: 'aaaa1111', from: 0.4, to: 5 }]
 const STORYBOARD = { durationSeconds: 12, scenes: [{ id: 'aaaa1111', title: 'Hook', start: 0, end: 4 }] }
 const SCRIPT = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Returns, sorted.', durationMs: 4600 }]
 const FITTED = { durationSeconds: 12.6, scenes: [{ id: 'aaaa1111', title: 'Hook', start: 0, end: 4.6 }] }
@@ -219,6 +222,8 @@ describe('video runner', () => {
     expect(composeVideo).toHaveBeenCalledTimes(1)
     expect(composeVideo.mock.calls[0][0].video.storyboard).toBe(STORYBOARD)
     expect(composeVideo.mock.calls[0][0].voiceover).toBeNull()
+    expect(saveVoicePlacements).toHaveBeenCalledTimes(1)
+    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { script: null, voices: undefined })
   })
 
   it('reads the script aloud first, then composes on the scenes the voice needed and says what changed', async () => {
@@ -226,6 +231,7 @@ describe('video runner', () => {
 
     prepareVersionVoiceover.mockResolvedValue({ script: SCRIPT, storyboard: FITTED, notes: [LENGTHENED_NOTE] })
     loadVersionVoiceover.mockResolvedValue(VOICE_CLIPS)
+    composeVideo.mockResolvedValue({ summary: 'A tour.', durationMs: 62_000, voices: PLACED_VOICES })
     queueVersions(narrated)
 
     await startVideoRunner()
@@ -240,6 +246,8 @@ describe('video runner', () => {
     expect(prepareVersionVoiceover).toHaveBeenCalledWith(narrated, { signal: expect.any(AbortSignal) })
     expect(composeVideo).toHaveBeenCalledTimes(1)
     expect(composeVideo.mock.calls[0][0]).toMatchObject({ id: 41, voiceover: SCRIPT, video: { storyboard: FITTED } })
+    expect(saveVoicePlacements).toHaveBeenCalledTimes(1)
+    expect(saveVoicePlacements).toHaveBeenCalledWith(41, { script: SCRIPT, voices: PLACED_VOICES })
     expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
     expect(loadVersionVoiceover).toHaveBeenCalledWith(41, 'video-1')
     expect(bundleProject).toHaveBeenCalledWith(expect.objectContaining({ voiceover: VOICE_CLIPS }))
