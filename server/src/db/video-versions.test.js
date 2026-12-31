@@ -332,6 +332,7 @@ describe('claimNextVersion', () => {
 
     expect(job).toEqual({ id: 41, videoId: VIDEO_ID, version: 2, video })
     expect(calls[0].steps.for).toBe('update')
+    expect(writes('update', 'video_versions')).toHaveLength(1)
     expect(writes('update', 'video_versions')[0].steps.set).toMatchObject({
       status: 'running',
       phase: 'preparing',
@@ -365,9 +366,10 @@ describe('progress and outcomes', () => {
 
     expect(marked).toBe(true)
 
-    const [update] = writes('update', 'video_versions')
+    const updates = writes('update', 'video_versions')
 
-    expect(update.steps.set).toMatchObject({
+    expect(updates).toHaveLength(1)
+    expect(updates[0].steps.set).toMatchObject({
       status: 'ready',
       previewReady: true,
       summary: 'A tour.',
@@ -376,8 +378,8 @@ describe('progress and outcomes', () => {
       phase: null,
       progress: null,
     })
-    expect(update.steps.set).not.toHaveProperty('mp4')
-    expect(update.steps.set.finishedAt).toBeInstanceOf(Date)
+    expect(updates[0].steps.set).not.toHaveProperty('mp4')
+    expect(updates[0].steps.set.finishedAt).toBeInstanceOf(Date)
     expect(writes('insert', 'video_messages').map(call => call.steps.values)).toEqual([
       { videoId: VIDEO_ID, role: 'assistant', content: 'A tour.', version: 2 },
       { videoId: VIDEO_ID, role: 'assistant', content: 'Version 2 is ready (0:07).', version: 2 },

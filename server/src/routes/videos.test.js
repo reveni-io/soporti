@@ -857,6 +857,16 @@ describe('videos routes', () => {
       })
     })
 
+    it('returns 404 when the video is deleted before its detail is read', async () => {
+      videoExports.requestExport.mockResolvedValue('ok')
+      getVideo.mockResolvedValue(null)
+
+      const res = await request(app).post(`/${VIDEO_ID}/versions/2/export`)
+
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Video not found.' })
+    })
+
     it('returns 409 for a version that is not ready, 404 for a missing one and 500 when the DB fails', async () => {
       videoExports.requestExport
         .mockResolvedValueOnce('conflict')

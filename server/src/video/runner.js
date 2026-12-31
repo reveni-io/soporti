@@ -88,13 +88,15 @@ async function bundleForRender(job) {
   return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
 }
 
-async function drawThumbnail(job, durationMs) {
+async function drawThumbnail(job, { durationMs, signal }) {
   try {
     const html = await bundleForRender(job)
-    const png = await captureFrame({ html, t: (durationMs / MS_PER_SECOND) * THUMBNAIL_POSITION })
+    const png = await captureFrame({ html, t: (durationMs / MS_PER_SECOND) * THUMBNAIL_POSITION, signal })
 
     return await encodeThumbnail(png)
   } catch (error) {
+    if (signal.aborted) throw error
+
     console.error('[videos] Failed to draw the thumbnail of a video version:', job.id, error)
 
     return null
@@ -114,7 +116,7 @@ async function composePhases(job, { signal, reporter }) {
 
   reporter.step('Drawing the thumbnail')
 
-  const thumbnail = await drawThumbnail(job, durationMs)
+  const thumbnail = await drawThumbnail(job, { durationMs, signal })
 
   return { summary, durationMs, thumbnail }
 }

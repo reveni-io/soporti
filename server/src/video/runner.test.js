@@ -196,7 +196,7 @@ describe('video runner', () => {
       mode: 'render',
     })
     expect(captureFrame).toHaveBeenCalledTimes(1)
-    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7 })
+    expect(captureFrame).toHaveBeenCalledWith({ html: '<html>bundle</html>', t: 21.7, signal: expect.any(AbortSignal) })
     expect(encodeThumbnail).toHaveBeenCalledTimes(1)
     expect(encodeThumbnail).toHaveBeenCalledWith(PNG)
   })
@@ -260,7 +260,11 @@ describe('video runner', () => {
       durationMs: 62_000,
       sizeBytes: MP4.length,
     })
-    expect(rm).toHaveBeenCalledWith(expect.stringMatching(/soporti-videos\/51-\d+$/), { recursive: true, force: true })
+    expect(rm).toHaveBeenCalledTimes(2)
+    expect(rm).toHaveBeenNthCalledWith(2, expect.stringMatching(/soporti-videos\/51-\d+$/), {
+      recursive: true,
+      force: true,
+    })
     expect(notifyExportOutcome).toHaveBeenCalledTimes(1)
     expect(notifyExportOutcome).toHaveBeenCalledWith({ job: expect.objectContaining({ id: 51 }), status: 'ready' })
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
@@ -431,6 +435,21 @@ describe('video runner', () => {
     expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
     expect(versions.failVersion).not.toHaveBeenCalled()
     expect(notifyVersionOutcome).not.toHaveBeenCalled()
+  })
+
+  it('cancels a version while its thumbnail is drawn, without waiting for the capture', async () => {
+    captureFrame.mockImplementation(options => hangUntilAborted()(options))
+    queueVersions(job())
+
+    await startVideoRunner()
+    await vi.waitFor(() => expect(captureFrame).toHaveBeenCalledTimes(1))
+    cancelVideoVersion(41)
+    await settle()
+
+    expect(versions.markVersionCancelled).toHaveBeenCalledTimes(1)
+    expect(versions.markVersionCancelled).toHaveBeenCalledWith(41)
+    expect(versions.markPreviewReady).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('stops claiming once stopped and ignores cancels of versions it does not run', async () => {

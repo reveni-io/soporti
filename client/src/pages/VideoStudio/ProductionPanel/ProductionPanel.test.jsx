@@ -78,6 +78,7 @@ describe('ProductionPanel', () => {
     const ready = { ...readyVersionFixture, version: 2, hasVideo: false }
 
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ html: '<!doctype html>' }) })
+
     render(
       <ProductionPanel video={productionVideo([ready])} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )

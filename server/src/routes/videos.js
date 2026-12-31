@@ -168,6 +168,8 @@ async function queueExport(req, res, body = {}) {
 
   const video = await loadDetail(req.params.id, req.user.id)
 
+  if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
   res.status(202).json({ ...body, video })
 }
 
