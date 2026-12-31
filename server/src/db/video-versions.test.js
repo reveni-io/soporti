@@ -218,6 +218,26 @@ describe('createChangeRequest', () => {
     })
   })
 
+  it('keeps the request of a message that only carries files once, however many such messages are kept', async () => {
+    queue = [
+      [
+        {
+          id: VIDEO_ID,
+          stage: 'production',
+          pendingRequest: 'Orange.\n\nUse the files attached to this change where they fit.',
+        },
+      ],
+      [{ id: 5, version: 3, status: 'running', previewReady: false }],
+    ]
+
+    expect(
+      await db.createChangeRequest(VIDEO_ID, 7, { content: '', attachments: [{ name: 'logo.png', imageId: 'img-1' }] })
+    ).toEqual({ status: 'pending' })
+    expect(writes('update', 'videos')[0].steps.set).toEqual({
+      pendingRequest: 'Orange.\n\nUse the files attached to this change where they fit.',
+    })
+  })
+
   it('refuses a change that would make the kept changes longer than one message may be', async () => {
     queue = [[{ id: VIDEO_ID, stage: 'production', pendingRequest: 'a'.repeat(3990) }]]
 

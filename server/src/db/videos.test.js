@@ -64,7 +64,7 @@ const handle = {
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { videos, videoVersions } = await import('./schema.js')
+const { videos, videoMessages, videoVersions } = await import('./schema.js')
 const {
   createVideo,
   listVideoSummaries,
@@ -156,6 +156,29 @@ describe('getVideo', () => {
     expect(video).toEqual({ id: VIDEO_ID, title: 'Refunds', messages })
     expect(calls[0].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
     expect(calls[1].target).toBe('video_messages')
+  })
+
+  it('reads the files of each message without the text of its documents', async () => {
+    queue = [[{ id: VIDEO_ID, title: 'Refunds' }], []]
+
+    await getVideo(VIDEO_ID, 7)
+
+    expect(calls).toHaveLength(2)
+
+    const { sql } = DIALECT.sqlToQuery(calls[1].columns.attachments.getSQL())
+
+    expect(sql).toBe(
+      `(select coalesce(jsonb_agg(file.item - 'text' order by file.position), '[]'::jsonb) from jsonb_array_elements("video_messages"."attachments") with ordinality as file(item, position))`
+    )
+  })
+
+  it('reads the text of the documents too when asked for it', async () => {
+    queue = [[{ id: VIDEO_ID, title: 'Refunds' }], []]
+
+    await getVideo(VIDEO_ID, 7, { withDocumentText: true })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[1].columns.attachments).toBe(videoMessages.attachments)
   })
 
   it('numbers the scenes of a storyboard written before scenes had ids', async () => {

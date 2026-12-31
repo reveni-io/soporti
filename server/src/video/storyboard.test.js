@@ -128,7 +128,7 @@ describe('startStoryboardDraft', () => {
     startStoryboardDraft(VIDEO_ID, 7)
     await settle()
 
-    expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
+    expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7, { withDocumentText: true })
     expect(resolveModelForAgent).toHaveBeenCalledWith(SELECTION)
     expect(buildRepoTools).toHaveBeenCalledWith(['acme/shop'])
     expect(Agent.mock.calls[0][0]).toMatchObject({

@@ -196,7 +196,10 @@ function isComposing(version) {
 }
 
 function joinRequests(pendingRequest, request) {
-  return [pendingRequest, request].filter(Boolean).join(REQUEST_SEPARATOR)
+  const kept = pendingRequest ? pendingRequest.split(REQUEST_SEPARATOR) : []
+  const added = request && !kept.includes(request) ? [request] : []
+
+  return [...kept, ...added].join(REQUEST_SEPARATOR)
 }
 
 async function keepForNextVersion(tx, { video, latest, request, message }) {

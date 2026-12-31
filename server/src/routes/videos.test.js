@@ -316,6 +316,7 @@ describe('videos routes', () => {
 
       expect(res.status).toBe(202)
       expect(res.body.video.stage).toBe('drafting')
+      expect(claimStoryboardDraft).toHaveBeenCalledTimes(1)
       expect(claimStoryboardDraft).toHaveBeenCalledWith(VIDEO_ID, 7, {
         message: { content: 'Shorter intro', attachments: [] },
       })

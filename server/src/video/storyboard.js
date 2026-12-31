@@ -198,7 +198,7 @@ async function runStoryboardAgent(video, { userId, signal }) {
 }
 
 async function draftStoryboard(videoId, userId, signal) {
-  const video = await getVideo(videoId, userId)
+  const video = await getVideo(videoId, userId, { withDocumentText: true })
   if (!video) return null
 
   const output = await runStoryboardAgent(video, { userId, signal })
