@@ -1463,7 +1463,7 @@ describe('buildBotPrompt with skills', () => {
   })
 
   it('tells the chat not to load again a skill of the bot that the user launched with /', () => {
-    const prompt = buildBotPrompt(BOT, { ...CHAT, skills: SKILLS })
+    const prompt = buildBotPrompt(SKILLED_BOT, { ...SKILLED_BOT_CHAT, skills: SKILLED_BOT_SKILLS })
 
     expect(prompt).toContain(
       'That holds when the launched skill is one of yours too: its latest version is already in the message, so do not load it again.'
