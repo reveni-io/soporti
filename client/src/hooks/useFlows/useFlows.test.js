@@ -33,6 +33,7 @@ describe('useFlows', () => {
     expect(onLogout).not.toHaveBeenCalled()
 
     unmount()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) })
 
     renderHook(() => useFlows('tok', onLogout))

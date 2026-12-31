@@ -59,6 +59,7 @@ describe('useRunSelection', () => {
     })
 
     act(() => result.current.pickStep(1))
+
     rerender({ runs: [newer, first], reload: vi.fn() })
 
     expect(result.current.run).toBe(first)
@@ -89,6 +90,7 @@ describe('useRunSelection', () => {
     })
 
     act(() => result.current.pickStep(2))
+
     rerender({ runs: [{ ...first, steps: first.steps.slice(0, 1) }], reload: vi.fn() })
 
     expect(result.current.step).toBe(first.steps[0])
@@ -104,12 +106,14 @@ describe('useRunSelection', () => {
 
     const started = { id: 3, steps: [] }
     const reload = vi.fn().mockResolvedValue(undefined)
+
     const { result, rerender } = renderHook(props => useRunSelection(props), {
       initialProps: { runs: [first], reload },
       wrapper: routerAt(RUNS_PATH),
     })
 
     await act(() => result.current.takeStarted(started))
+
     rerender({ runs: [first, started], reload })
 
     expect(reload).toHaveBeenCalledTimes(1)

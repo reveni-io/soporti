@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { flows } from './schema.js'
 
@@ -79,8 +79,13 @@ export async function listEnabledFlows() {
     .orderBy(flows.id)
 }
 
-export async function setFlowCheckedAt(id, checkedAt) {
-  await getDb().update(flows).set({ triggerCheckedAt: checkedAt }).where(eq(flows.id, id))
+export async function setFlowCheckedAt(id, checkedAt, readAt) {
+  const unchanged = readAt ? eq(flows.triggerCheckedAt, readAt) : isNull(flows.triggerCheckedAt)
+
+  await getDb()
+    .update(flows)
+    .set({ triggerCheckedAt: checkedAt })
+    .where(and(eq(flows.id, id), unchanged))
 }
 
 export async function findFlowToRun(id) {

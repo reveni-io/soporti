@@ -57,6 +57,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const text = await screen.findByRole('textbox', { name: 'What goes on. You can change it.' })
     const deadline = `With no answer by ${formatWhen(EXPIRES)}, it counts as a No.`.replace(SPACES_RE, ' ')
 
@@ -99,6 +100,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={6} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const answer = await screen.findByRole('button', { name: 'Answer and go on' })
 
     expect(answer).toBeDisabled()
@@ -137,6 +139,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const wrote = await screen.findByRole('region', { name: 'What started it' })
 
     expect(wrote).toHaveTextContent('Marta wrote')
@@ -300,6 +303,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const panel = await screen.findByRole('region', { name: 'The guard' })
 
     expect(panel).toHaveTextContent('The Legal guard passes it')
@@ -326,6 +330,7 @@ describe('FlowAsk', () => {
         <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const warned = await screen.findByRole('region', { name: 'The guard' })
 
     expect(warned).toHaveTextContent('The Legal guard warns')

@@ -6,6 +6,7 @@ describe('useOutputName', () => {
   it('renames only to a valid name that no other field has', () => {
     const onRename = vi.fn()
     const isTaken = candidate => candidate === 'summary'
+
     const { result } = renderHook(() => useOutputName({ name: 'answer', isTaken, onRename }))
 
     act(() => result.current.change('Summary'))
@@ -29,6 +30,7 @@ describe('useOutputName', () => {
     )
 
     act(() => result.current.change('2nd'))
+
     rerender({ name: 'reply' })
 
     expect(result.current).toEqual({ text: 'reply', isInvalid: false, change: expect.any(Function) })

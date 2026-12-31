@@ -20,7 +20,9 @@ describe('SendBack', () => {
       canDraftAgain: true,
     }
     const answered = { ...ask, answer: { port: 'again', note: 'Shorter.' } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: answered }))
+
     const onAnswered = vi.fn()
 
     render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)

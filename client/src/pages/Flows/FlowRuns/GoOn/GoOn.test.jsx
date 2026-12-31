@@ -14,6 +14,7 @@ function respond(body, status = 200) {
 describe('GoOn', () => {
   it('starts a run from the block that failed', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+
     const onStarted = vi.fn()
 
     render(
@@ -45,6 +46,7 @@ describe('GoOn', () => {
     global.fetch = vi
       .fn()
       .mockResolvedValue(respond({ error: 'Only a run that failed at a block can go on from it.' }, 409))
+
     const onLogout = vi.fn()
 
     const { rerender } = render(
@@ -64,6 +66,7 @@ describe('GoOn', () => {
     expect(await screen.findByText('Only a run that failed at a block can go on from it.')).toBeInTheDocument()
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Expired.' }, 401))
+
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
@@ -85,6 +88,7 @@ describe('GoOn', () => {
 
   it('lets you go on again when the run it started fails at the same block', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+
     const onStarted = vi.fn()
 
     const { rerender } = render(
@@ -99,6 +103,7 @@ describe('GoOn', () => {
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+
     rerender(
       <GoOn
         flowId={3}
@@ -109,6 +114,7 @@ describe('GoOn', () => {
         onStarted={onStarted}
       />
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -120,7 +126,9 @@ describe('GoOn', () => {
 
   it('keeps saying why it could not go on once the reloaded run shows it already went on', async () => {
     const error = 'This run already went on from that block: open the newer run.'
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error }, 409))
+
     const onStale = vi.fn()
 
     const { rerender } = render(
@@ -136,6 +144,7 @@ describe('GoOn', () => {
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+
     rerender(
       <GoOn
         flowId={3}

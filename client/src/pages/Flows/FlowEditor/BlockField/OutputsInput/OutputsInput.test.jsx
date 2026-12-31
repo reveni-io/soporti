@@ -15,12 +15,14 @@ describe('OutputsInput', () => {
     expect(onChange).toHaveBeenLastCalledWith(['field_1'])
 
     rerender(<OutputsInput value={['field_2']} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenLastCalledWith(['field_2', 'field_1'])
 
     rerender(<OutputsInput value={['a', 'b', 'c']} onChange={onChange} />)
+
     await userEvent.clear(screen.getAllByRole('textbox', { name: 'Field name' })[1])
     await userEvent.paste('Next Step')
 
@@ -38,6 +40,7 @@ describe('OutputsInput', () => {
     const onChange = vi.fn()
 
     render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
+
     const second = screen.getAllByRole('textbox', { name: 'Field name' })[1]
 
     await userEvent.clear(second)
@@ -49,5 +52,26 @@ describe('OutputsInput', () => {
     expect(second).toHaveValue('a')
     expect(second).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
+  })
+
+  it('shows the kept name again once the field that had the typed name is removed', async () => {
+    const onChange = vi.fn()
+
+    const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
+
+    const first = screen.getAllByRole('textbox', { name: 'Field name' })[0]
+
+    await userEvent.clear(first)
+    await userEvent.type(first, 'b')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove b' }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(['a'])
+
+    rerender(<OutputsInput value={['a']} onChange={onChange} />)
+
+    expect(first).toHaveValue('a')
+    expect(first).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText(/It keeps/)).not.toBeInTheDocument()
   })
 })

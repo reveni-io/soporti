@@ -28,13 +28,24 @@ const PORT_ROWS = {
   [FLOW_SPENT_PORT]: 2,
 }
 const ROW_HEIGHT = 120
+const LINE_CLASS = 'flow-line'
+const BACK_LINE_CLASS = 'flow-line flow-line--back'
+const ONE_TIME = '1 time'
 
 function lineKey(line) {
   return `${line.from} ${line.port} ${line.to}`
 }
 
 export function countTimes(count) {
-  return count === 1 ? '1 time' : `${count} times`
+  return count === 1 ? ONE_TIME : `${count} times`
+}
+
+function backLineLabel(max) {
+  return `Back, up to ${countTimes(max)}`
+}
+
+function spentPortLabel(max) {
+  return `After ${max}`
 }
 
 export function toNode(block) {
@@ -47,8 +58,8 @@ export function toEdge(line) {
     source: line.from,
     sourceHandle: line.port,
     target: line.to,
-    label: line.max ? `Back, up to ${countTimes(line.max)}` : '',
-    className: line.max ? 'flow-line flow-line--back' : 'flow-line',
+    label: line.max ? backLineLabel(line.max) : '',
+    className: line.max ? BACK_LINE_CLASS : LINE_CLASS,
     data: { line },
   }
 }
@@ -157,7 +168,7 @@ export function portsOf(block, { lines, isSelected }) {
 
   if (!back || !(isSelected || hasSpentLine)) return ports
 
-  return [...ports, { id: FLOW_SPENT_PORT, label: `After ${back.max}` }]
+  return [...ports, { id: FLOW_SPENT_PORT, label: spentPortLabel(back.max) }]
 }
 
 function withTitles(lines, blocks) {

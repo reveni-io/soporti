@@ -34,15 +34,18 @@ describe('useFlowTest', () => {
     const ask = { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Send it?' }
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
     const polls = [respond({ run, ask: null }), respond({ run: { ...run, status: 'waiting' }, ask })]
+
     mockApi({
       'POST /api/flows/3/tests': respond({ run }),
       'GET /api/flows/3/tests/11': () => polls.shift() ?? respond({ run: { ...run, status: 'waiting' }, ask }),
     })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
     await act(() => result.current.start(sample))
 
     expect(result.current.test).toEqual({ run, ask: null })
+
     const starts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
 
     expect(starts).toHaveLength(1)
@@ -66,14 +69,18 @@ describe('useFlowTest', () => {
     const waiting = { run: { ...run, status: 'waiting' }, ask }
     let answerCheck = null
     const polls = [() => respond(waiting), () => new Promise(resolve => (answerCheck = resolve))]
+
     mockApi({
       'POST /api/flows/3/tests': respond({ run: { ...run, status: 'waiting' } }),
       'GET /api/flows/3/tests/11': () => polls.shift()(),
     })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
     await act(() => result.current.start(sample))
+
     await waitFor(() => expect(result.current.test.ask).toEqual(ask))
+
     await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
     act(() => result.current.markAnswered())
     await act(async () => {
@@ -81,6 +88,7 @@ describe('useFlowTest', () => {
     })
 
     expect(result.current.test).toEqual({ run: { ...run, status: 'running' }, ask: null })
+
     const checks = global.fetch.mock.calls.filter(([url]) => url.endsWith('/api/flows/3/tests/11'))
 
     expect(checks).toHaveLength(2)
@@ -91,8 +99,11 @@ describe('useFlowTest', () => {
     const run = { id: 11, status: 'running', steps: null, error: null }
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
     const steps = [{ blockId: 'n', values: { text: 'Thanks, Alex.' } }]
+
     mockApi({ 'POST /api/flows/3/tests': respond({ run: { ...run, status: 'waiting', steps } }) })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
+
     const note = { id: 'n', type: 'zendesk_note', values: {} }
     const agent = { id: 'b', type: 'agent', values: {} }
 
@@ -124,6 +135,7 @@ describe('useFlowTest', () => {
         ask: null,
       }),
     })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
     await act(() => result.current.start(sample))
@@ -143,12 +155,14 @@ describe('useFlowTest', () => {
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
     const order = []
     const saving = vi.fn().mockImplementation(async () => order.push('save'))
+
     mockApi({
       'POST /api/flows/3/tests': () => {
         order.push('test')
         return respond({ run })
       },
     })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush: saving, onLogout }))
 
     await act(() => result.current.start(sample))
@@ -158,6 +172,7 @@ describe('useFlowTest', () => {
     expect(order).toEqual(['save', 'test'])
 
     saving.mockRejectedValueOnce(new Error('Failed to save the flow.'))
+
     await act(() => result.current.start(sample))
 
     expect(result.current.error).toBe('Failed to save the flow.')
@@ -168,6 +183,7 @@ describe('useFlowTest', () => {
     const sample = { subject: 'Damaged', customer: 'Alex', body: 'It broke.' }
 
     mockApi({ 'POST /api/flows/3/tests': respond({ error: 'Add a block that starts the flow.' }, 422) })
+
     const { result } = renderHook(() => useFlowTest({ token: 'tok', flowId: 3, flush, onLogout }))
 
     await act(() => result.current.start(sample))
@@ -175,6 +191,7 @@ describe('useFlowTest', () => {
     expect(result.current.error).toBe('Add a block that starts the flow.')
 
     mockApi({ 'POST /api/flows/3/tests': respond({}, 401) })
+
     await act(() => result.current.start(sample))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

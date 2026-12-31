@@ -54,6 +54,7 @@ const ID_DATA = 'id'
 const URL_DATA = 'url'
 const SUBJECT_DATA = 'subject'
 const BODY_DATA = 'body'
+const FROM_DATA = 'from'
 const AT_DATA = 'at'
 const SINCE_DATA = 'since'
 const ANSWER_DATA = 'answer'
@@ -96,7 +97,7 @@ const DAY_OUT_OF_RANGE = {
 const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FLOW_CUSTOMER_FIELD, BODY_DATA]
-const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, 'from', BODY_DATA]
+const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FROM_DATA, BODY_DATA]
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
 const MAIN_FIELDS = {
@@ -117,7 +118,7 @@ const DATA_ABOUT = {
     [ID_DATA]: 'the id of the conversation',
     [URL_DATA]: 'the link to the conversation',
     [SUBJECT_DATA]: 'the subject of the conversation',
-    from: 'who sent the newest email',
+    [FROM_DATA]: 'who sent the newest email',
     [BODY_DATA]: 'the newest email',
   },
   [FLOW_SCHEDULE_BLOCK]: {

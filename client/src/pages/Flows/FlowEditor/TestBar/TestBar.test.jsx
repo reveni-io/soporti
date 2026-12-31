@@ -10,6 +10,7 @@ describe('TestBar', () => {
     render(<TestBar startType="zendesk_tickets" test={null} isBusy={false} error={null} onStart={onStart} />)
 
     const customer = screen.getByRole('textbox', { name: 'Customer' })
+
     await userEvent.clear(customer)
     await userEvent.type(customer, 'Marta')
     await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))

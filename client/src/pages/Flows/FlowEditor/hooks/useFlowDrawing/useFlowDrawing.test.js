@@ -5,6 +5,7 @@ import { useFlowDrawing } from './useFlowDrawing.js'
 describe('useFlowDrawing', () => {
   it('adds a block after the dot a line was dropped from and links it', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start], lines: [] }))
 
     act(() => result.current.setPalette({ from: 'a', port: 'out' }))
@@ -31,7 +32,9 @@ describe('useFlowDrawing', () => {
       { from: 'c', port: 'spent', to: 'd', max: null },
     ]
     const otherSlack = { ...slack, id: 'd' }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack, check, otherSlack], lines }))
+
     const back = result.current.edges.find(edge => edge.data.line.max)
 
     act(() => result.current.changeEdges([{ type: 'remove', id: back.id }]))
@@ -43,6 +46,7 @@ describe('useFlowDrawing', () => {
   it('undoes each drag of the same block on its own', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
 
     act(() => result.current.changeNodes([{ type: 'position', id: 'b', position: { x: 400, y: 200 }, dragging: true }]))
@@ -66,6 +70,7 @@ describe('useFlowDrawing', () => {
   it('undoes each arrow key move of a block on its own', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
 
     act(() => {
@@ -91,7 +96,9 @@ describe('useFlowDrawing', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
     const lines = [{ from: 'a', port: 'out', to: 'b', max: null }]
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines }))
+
     const [edge] = result.current.edges
 
     act(() => {
@@ -116,6 +123,7 @@ describe('useFlowDrawing', () => {
       { from: 'b', port: 'out', to: 'c', max: null },
       { from: 'c', port: 'no', to: 'b', max: 2 },
     ]
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack, check], lines }))
 
     act(() => result.current.setTries('c', 2))
@@ -142,6 +150,7 @@ describe('useFlowDrawing', () => {
       { from: 'b', port: 'out', to: 'c', max: null },
       { from: 'c', port: 'no', to: 'b', max: 2 },
     ]
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack, check], lines }))
 
     act(() => result.current.removeLine(result.current.graph.lines[1]))
@@ -152,6 +161,7 @@ describe('useFlowDrawing', () => {
   it('changes, links and removes blocks, and undoes the last change', () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
 
     act(() => result.current.connect({ source: 'a', sourceHandle: 'out', target: 'b' }))
@@ -174,6 +184,7 @@ describe('useFlowDrawing', () => {
   it('undoes typing in a block on its own after another block was picked in between', () => {
     const agent = { id: 'a', type: 'agent', title: 'Triage', ref: 'triage', x: 48, y: 200, values: {} }
     const slack = { id: 'b', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 328, y: 200, values: {} }
+
     const { result } = renderHook(() => useFlowDrawing({ blocks: [agent, slack], lines: [] }))
 
     act(() => result.current.changeBlock({ ...agent, title: 'Triage tickets' }))

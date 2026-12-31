@@ -54,7 +54,17 @@ describe('readTicketTrigger', () => {
     })
 
     expect(await readTicketTrigger(7, '48213', '901')).toMatchObject({ body: 'The box was open.' })
-    expect(await readTicketTrigger(7, '48213', '777')).toMatchObject({ body: 'I need them on Friday.' })
+  })
+
+  it('refuses to read another message when the one an item names is gone', async () => {
+    getTicket.mockResolvedValue({
+      ...TICKET,
+      comments: [{ id: 902, public: true, authorRole: 'end-user', body: 'I need them on Friday.' }],
+    })
+
+    await expect(readTicketTrigger(7, '48213', '901')).rejects.toThrow(
+      'Message 901 is no longer among the comments of ticket 48213.'
+    )
   })
 
   it('finds the message an item names among the newest comments of a ticket too long to read in order', async () => {

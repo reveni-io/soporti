@@ -10,7 +10,7 @@ import {
 import { answerFlowAsk, findAnswerRefusal, getFlowAsk } from '../db/flow-asks.js'
 import { findUserByEmail } from '../db/users.js'
 import { redactSecrets } from '../review/output-guard.js'
-import { continueFlowRun } from './run.js'
+import { continueAnsweredRun } from './poller.js'
 
 const ANSWER_ACTION_PREFIX = 'flow_ask_'
 const ANSWER_ACTION_RE = new RegExp(`^${ANSWER_ACTION_PREFIX}(${FLOW_YES_PORT}|${FLOW_NO_PORT})$`)
@@ -126,7 +126,7 @@ async function saveAnswer(ask, port) {
 
   if (!answered) return findAnswerRefusal(ask) ?? ALREADY_ANSWERED
 
-  continueFlowRun(ask.runId).catch(err => console.error(`[flows] Failed to go on with run ${ask.runId}:`, err))
+  continueAnsweredRun({ id: ask.runId, flowId: ask.flowId })
 
   return `*${shown(ask.flowName)}*: ${ANSWERED[port]}`
 }

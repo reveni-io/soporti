@@ -15,7 +15,8 @@ const { listEnabledFlows, setFlowCheckedAt } = await import('../db/flows.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 const { findTriggerSource } = await import('./triggers.js')
-const { _resetFlowPollerForTests, runFlowPollOnce, startFlowPoller, stopFlowPoller } = await import('./poller.js')
+const { _resetFlowPollerForTests, continueAnsweredRun, runFlowPollOnce, startFlowPoller, stopFlowPoller } =
+  await import('./poller.js')
 
 const START = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
 const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
@@ -77,7 +78,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
     expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date))
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date), CHECKED_AT)
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
   })
 
@@ -103,7 +104,7 @@ describe('runFlowPollOnce', () => {
     expect(releaseFlowItem).toHaveBeenCalledTimes(1)
     expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3 on ticket:48213:', 'Zendesk is down')
     consoleError.mockRestore()
@@ -118,7 +119,7 @@ describe('runFlowPollOnce', () => {
     expect(releaseFlowItem).toHaveBeenCalledTimes(1)
     expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
     consoleError.mockRestore()
   })
 
@@ -152,7 +153,7 @@ describe('runFlowPollOnce', () => {
       [3, 'ticket:2'],
       [3, 'ticket:3'],
     ])
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
 
     settleRuns()
     await runsSettle
@@ -181,7 +182,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).not.toHaveBeenCalled()
     expect(findItems).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
 
     settleRuns()
     await runsSettle
@@ -190,6 +191,18 @@ describe('runFlowPollOnce', () => {
 
     expect(continueFlowRun).toHaveBeenCalledTimes(4)
     expect(continueFlowRun).toHaveBeenLastCalledWith(14)
+  })
+
+  it('counts a run that goes on after an answer given on the web or in Slack in the three of its flow', async () => {
+    continueFlowRun.mockReturnValue(new Promise(() => {}))
+
+    ;[11, 12, 13, 14].forEach(id => continueAnsweredRun({ id, flowId: 3 }))
+    findItems.mockResolvedValue({ items: [{ key: 'ticket:1', ref: '1' }], checkedUntil: null })
+    await runFlowPollOnce()
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(3)
+    expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13]])
+    expect(startFlowRun).not.toHaveBeenCalled()
   })
 
   it('frees the place of a run that has not ended after half an hour, so a stuck run does not hold the flow', async () => {
@@ -260,7 +273,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, uncheckedSince)
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(3, uncheckedSince, CHECKED_AT)
   })
 
   it('does not check a flow again while the last check is still going', async () => {
@@ -307,7 +320,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).toHaveBeenCalledTimes(1)
     expect(continueFlowRun).toHaveBeenCalledWith(11)
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
-    expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date))
+    expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), CHECKED_AT)
   })
 })
 

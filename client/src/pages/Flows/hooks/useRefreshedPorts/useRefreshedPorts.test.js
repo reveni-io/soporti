@@ -10,6 +10,7 @@ describe('useRefreshedPorts', () => {
   it('measures the dots of a block again only when one is added or taken away', () => {
     const yes = { id: 'yes', label: 'Yes' }
     const no = { id: 'no', label: 'No' }
+
     const { rerender } = renderHook(({ ports }) => useRefreshedPorts('g', ports), { initialProps: { ports: [yes] } })
 
     rerender({ ports: [{ ...yes, label: 'Sure' }] })

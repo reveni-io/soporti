@@ -11,8 +11,11 @@ function respond(body, status = 200) {
 describe('useRunNow', () => {
   it('waits for a ticket before a flow that starts from one can run, and runs it with that ticket', async () => {
     const onStarted = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 8 } }, 202))
+
     const flow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: {} }], lines: [] } }
+
     const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout: vi.fn(), onStarted }))
 
     expect(result.current.needsTicket).toBe(true)
@@ -36,11 +39,14 @@ describe('useRunNow', () => {
   it('says why the run did not start, clears it on the next try, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
     const onStarted = vi.fn()
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error: 'The flow is not ready.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
+
     const flow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule', values: {} }], lines: [] } }
+
     const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout, onStarted }))
 
     expect(result.current.canStart).toBe(true)

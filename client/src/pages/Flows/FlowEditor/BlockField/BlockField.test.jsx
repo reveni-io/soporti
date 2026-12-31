@@ -111,6 +111,7 @@ describe('BlockField', () => {
     expect(container).toBeEmptyDOMElement()
 
     rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 1 }} data={[]} onChange={onChange} />)
+
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
 
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -135,9 +136,13 @@ describe('BlockField', () => {
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+
     rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
+
     rerender(<BlockField field={field} values={{ repeats: 'daily', day: 3 }} data={[]} onChange={onChange} />)
+
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
 
     expect(onChange).toHaveBeenCalledTimes(3)

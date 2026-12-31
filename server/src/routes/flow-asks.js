@@ -9,7 +9,7 @@ import {
 } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
-import { continueFlowRun } from '../flows/run.js'
+import { continueAnsweredRun } from '../flows/poller.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
@@ -94,10 +94,6 @@ function toAskView(ask, userId) {
   }
 }
 
-function goOn(runId) {
-  continueFlowRun(runId).catch(err => console.error(`[flows] Failed to go on with run ${runId}:`, err))
-}
-
 const router = Router()
 
 router.get('/', async (req, res) => {
@@ -136,7 +132,7 @@ router.post('/:id/answer', refuseWhileImpersonating, async (req, res) => {
 
     if (!answered) return res.status(409).json({ error: findAnswerRefusal(ask) ?? ALREADY_ANSWERED })
 
-    goOn(ask.runId)
+    continueAnsweredRun({ id: ask.runId, flowId: ask.flowId })
     res.json({ ask: toAskView({ ...ask, ...answered }, req.user.id) })
   } catch (err) {
     console.error('Failed to answer a flow question:', err)

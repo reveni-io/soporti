@@ -18,10 +18,20 @@ async function listComments(userId, ticket) {
   return [...ticket.comments, ...[...newest].reverse()]
 }
 
+function findNamedMessage(comments, { ticket, messageId }) {
+  const message = comments.find(comment => String(comment.id) === messageId)
+
+  if (!message) throw new Error(`Message ${messageId} is no longer among the comments of ticket ${ticket.id}.`)
+
+  return message
+}
+
 async function readCustomerMessage(userId, ticket, messageId) {
   const comments = await listComments(userId, ticket)
 
-  return comments.find(comment => String(comment.id) === messageId) ?? findCustomerMessage(comments)
+  if (!messageId) return findCustomerMessage(comments)
+
+  return findNamedMessage(comments, { ticket, messageId })
 }
 
 export async function readTicketTrigger(userId, reference, messageId = null) {

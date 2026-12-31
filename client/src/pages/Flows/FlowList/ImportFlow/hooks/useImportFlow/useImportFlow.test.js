@@ -5,6 +5,7 @@ import { useImportFlow } from './useImportFlow.js'
 describe('useImportFlow', () => {
   it('says what is wrong with the text and imports nothing', () => {
     const onImport = vi.fn()
+
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.open())
@@ -23,6 +24,7 @@ describe('useImportFlow', () => {
 
   it('imports a flow with its trimmed name and closes', () => {
     const onImport = vi.fn()
+
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.open())
@@ -37,6 +39,7 @@ describe('useImportFlow', () => {
 
   it('names a bare graph with a name of its own', () => {
     const onImport = vi.fn()
+
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.setText('{ "blocks": [], "lines": [] }'))
@@ -48,6 +51,7 @@ describe('useImportFlow', () => {
 
   it('closes without importing', () => {
     const onImport = vi.fn()
+
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.open())

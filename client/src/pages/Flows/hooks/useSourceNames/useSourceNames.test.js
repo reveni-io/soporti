@@ -11,6 +11,7 @@ describe('useSourceNames', () => {
       status: 200,
       json: async () => ({ integrations: [{ id: 'notion', name: 'Notion', selectable: true }] }),
     })
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
@@ -41,6 +42,7 @@ describe('useSourceNames', () => {
         }
       },
     })
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
@@ -60,6 +62,7 @@ describe('useSourceNames', () => {
       status: 500,
       json: async () => ({ error: 'Failed to load the integrations.' }),
     })
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useSourceNames('tok', onLogout))

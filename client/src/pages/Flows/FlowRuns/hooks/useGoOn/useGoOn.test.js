@@ -66,11 +66,14 @@ describe('useGoOn', () => {
 
   it('reloads the runs when another tab already went on from that run', async () => {
     const error = 'This run already went on from that block: open the newer run.'
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ error }, 409))
       .mockResolvedValueOnce(respond({ error: 'Down.' }, 500))
+
     const onStale = vi.fn()
+
     const { result } = renderHook(() =>
       useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStale })
     )
@@ -92,7 +95,9 @@ describe('useGoOn', () => {
 
   it('hands over the run it started and is ready to go on again', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+
     const onStarted = vi.fn()
+
     const { result } = renderHook(() =>
       useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStarted })
     )

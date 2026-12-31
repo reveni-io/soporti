@@ -28,6 +28,7 @@ describe('SourcesInput', () => {
     expect(screen.queryByRole('button', { name: 'Web' })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
+
     rerender(
       <SourcesInput
         field={FIELD}

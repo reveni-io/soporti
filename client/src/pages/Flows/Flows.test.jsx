@@ -28,6 +28,7 @@ describe('Flows', () => {
     expect(await screen.findByText('No flows yet. Start one with “New flow”.')).toBeInTheDocument()
 
     unmount()
+
     render(
       <MemoryRouter>
         <Flows flowId={3} />
@@ -46,6 +47,7 @@ describe('Flows', () => {
       steps: [],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
+
     global.fetch = vi.fn().mockImplementation(url => {
       if (url.endsWith('/api/flows/3/runs'))
         return Promise.resolve(respond({ graph: { blocks: [], lines: [] }, runs: [run] }))
@@ -71,6 +73,7 @@ describe('Flows', () => {
       createdAt: '2026-12-18',
       next: [],
     }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
     render(

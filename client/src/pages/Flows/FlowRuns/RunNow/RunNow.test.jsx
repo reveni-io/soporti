@@ -18,6 +18,7 @@ describe('RunNow', () => {
   it('runs a flow that starts with Zendesk on the ticket given', async () => {
     const zendeskFlow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
     const onStarted = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: 'running' } }, 202))
 
     render(<RunNow flow={zendeskFlow} token="tok" onStarted={onStarted} />)
@@ -53,6 +54,7 @@ describe('RunNow', () => {
     const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
     const onLogout = vi.fn()
     const onStarted = vi.fn()
+
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
     render(<RunNow flow={scheduledFlow} token="tok" onLogout={onLogout} onStarted={onStarted} />)

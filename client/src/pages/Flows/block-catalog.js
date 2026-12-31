@@ -33,13 +33,23 @@ const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 const START_DESCRIPTIONS = {
-  [FLOW_ZENDESK_TICKETS_BLOCK]: values => `Zendesk, ${values.view?.title || 'no view yet'}`,
-  [FLOW_GMAIL_EMAILS_BLOCK]: values => `Gmail, ${values.query || 'no search yet'}`,
-  [FLOW_SCHEDULE_BLOCK]: values => {
-    const repeat = FLOW_REPEATS[values.repeats] ?? FLOW_REPEATS[SCHEDULE_HOURLY]
+  [FLOW_ZENDESK_TICKETS_BLOCK]: describeZendeskStart,
+  [FLOW_GMAIL_EMAILS_BLOCK]: describeGmailStart,
+  [FLOW_SCHEDULE_BLOCK]: describeScheduleStart,
+}
 
-    return `${repeat} at ${values.at || '--:--'}`
-  },
+function describeZendeskStart(values) {
+  return `Zendesk, ${values.view?.title || 'no view yet'}`
+}
+
+function describeGmailStart(values) {
+  return `Gmail, ${values.query || 'no search yet'}`
+}
+
+function describeScheduleStart(values) {
+  const repeat = FLOW_REPEATS[values.repeats] ?? FLOW_REPEATS[SCHEDULE_HOURLY]
+
+  return `${repeat} at ${values.at || '--:--'}`
 }
 
 export const BLOCK_KINDS = [

@@ -181,13 +181,29 @@ describe('listEnabledFlows', () => {
 })
 
 describe('setFlowCheckedAt', () => {
-  it('stores up to when the flow has checked what starts it', async () => {
-    const checkedAt = new Date('2026-12-21T09:00:00Z')
+  it('stores up to when the flow has checked what starts it, unless an edit moved it meanwhile', async () => {
+    const readAt = new Date('2026-12-21T09:00:00Z')
+    const checkedAt = new Date('2026-12-21T09:01:00Z')
 
-    await setFlowCheckedAt(3, checkedAt)
+    await setFlowCheckedAt(3, checkedAt, readAt)
 
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      params: [3, readAt.toISOString()],
+    })
+  })
+
+  it('stores the first check only while the flow has none', async () => {
+    const checkedAt = new Date('2026-12-21T09:01:00Z')
+
+    await setFlowCheckedAt(3, checkedAt, null)
+
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" is null)',
+      params: [3],
+    })
   })
 })
 

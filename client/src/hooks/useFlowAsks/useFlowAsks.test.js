@@ -13,6 +13,7 @@ afterEach(() => {
 describe('useFlowAsks', () => {
   it('loads what the flows are waiting for', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ asks: [{ id: 5 }] }) })
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useFlowAsks('tok', onLogout))

@@ -11,6 +11,7 @@ describe('useAnswerAsk', () => {
     const ask = { id: 21, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
+
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
@@ -41,6 +42,7 @@ describe('useAnswerAsk', () => {
 
   it('says why the answer was not taken and lets the person try again', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
+
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
@@ -58,6 +60,7 @@ describe('useAnswerAsk', () => {
       .fn()
       .mockResolvedValueOnce(respond({ error: 'Failed to save the answer.' }, 500))
       .mockResolvedValueOnce(respond({ ask }))
+
     const onAnswered = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
@@ -72,6 +75,7 @@ describe('useAnswerAsk', () => {
 
   it('logs out instead of showing an error when the session is gone', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
+
     const onLogout = vi.fn()
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout, onAnswered: vi.fn() }))

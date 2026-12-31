@@ -8,10 +8,10 @@ vi.mock('../db/flow-asks.js', async importOriginal => ({
   getFlowAsk: vi.fn(),
   listOpenFlowAsks: vi.fn(),
 }))
-vi.mock('../flows/run.js', () => ({ continueFlowRun: vi.fn() }))
+vi.mock('../flows/poller.js', () => ({ continueAnsweredRun: vi.fn() }))
 
 const { answerFlowAsk, getFlowAsk, listOpenFlowAsks } = await import('../db/flow-asks.js')
-const { continueFlowRun } = await import('../flows/run.js')
+const { continueAnsweredRun } = await import('../flows/poller.js')
 const { default: flowAsksRouter } = await import('./flow-asks.js')
 
 const GRAPH = {
@@ -50,7 +50,6 @@ describe('flow asks routes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    continueFlowRun.mockResolvedValue()
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -181,8 +180,8 @@ describe('flow asks routes', () => {
       expect(res.body.ask.answer).toEqual({ port: 'yes', text: 'Sorry about that.' })
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'Sorry about that.' })
-      expect(continueFlowRun).toHaveBeenCalledTimes(1)
-      expect(continueFlowRun).toHaveBeenCalledWith(11)
+      expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
     })
 
     it('takes a no on text that can be edited without asking for a text', async () => {
@@ -194,8 +193,8 @@ describe('flow asks routes', () => {
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
-      expect(continueFlowRun).toHaveBeenCalledTimes(1)
-      expect(continueFlowRun).toHaveBeenCalledWith(11)
+      expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
     })
 
     it('says no to text that cannot be edited', async () => {
@@ -218,8 +217,8 @@ describe('flow asks routes', () => {
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
-      expect(continueFlowRun).toHaveBeenCalledTimes(1)
-      expect(continueFlowRun).toHaveBeenCalledWith(11)
+      expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
     })
 
     it('stops the run from a question', async () => {
@@ -242,8 +241,8 @@ describe('flow asks routes', () => {
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
-      expect(continueFlowRun).toHaveBeenCalledTimes(1)
-      expect(continueFlowRun).toHaveBeenCalledWith(12)
+      expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 12, flowId: 3 })
     })
 
     it.each([
@@ -282,7 +281,7 @@ describe('flow asks routes', () => {
 
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: 'This question already has an answer.' })
-      expect(continueFlowRun).not.toHaveBeenCalled()
+      expect(continueAnsweredRun).not.toHaveBeenCalled()
     })
 
     it('returns 409 and says it already has an answer when it is answered again after the deadline', async () => {
@@ -309,7 +308,7 @@ describe('flow asks routes', () => {
 
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: 'The run ended before anyone answered, so your answer no longer counts.' })
-      expect(continueFlowRun).not.toHaveBeenCalled()
+      expect(continueAnsweredRun).not.toHaveBeenCalled()
     })
 
     it('returns 409 and says the time ran out when the answer comes after the deadline', async () => {
@@ -322,21 +321,12 @@ describe('flow asks routes', () => {
       expect(res.body).toEqual({ error: 'Its time ran out, so your answer no longer counts.' })
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
-      expect(continueFlowRun).not.toHaveBeenCalled()
+      expect(continueAnsweredRun).not.toHaveBeenCalled()
     })
 
-    it('logs when the run cannot go on, and returns 500 when the answer cannot be saved', async () => {
+    it('returns 500 when the answer cannot be saved', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
-      answerFlowAsk.mockResolvedValueOnce({ ...QUESTION, answer: { text: 'Yes.' } })
-      continueFlowRun.mockRejectedValueOnce(new Error('boom'))
-
-      expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(200)
-
-      await vi.waitFor(() => {
-        expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with run 12:', expect.any(Error))
-      })
-
       answerFlowAsk.mockRejectedValueOnce(new Error('DB down'))
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(500)
       consoleError.mockRestore()

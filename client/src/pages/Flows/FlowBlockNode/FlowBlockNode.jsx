@@ -8,7 +8,7 @@ import {
   FLOW_START_KIND,
 } from '../../../constants.js'
 import { BLOCK_TYPES } from '../block-catalog.js'
-import { useRefreshedPorts } from './hooks/useRefreshedPorts/useRefreshedPorts.js'
+import { useRefreshedPorts } from '../hooks/useRefreshedPorts/useRefreshedPorts.js'
 import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16

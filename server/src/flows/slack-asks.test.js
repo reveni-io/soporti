@@ -7,11 +7,11 @@ vi.mock('../db/flow-asks.js', async importOriginal => ({
   getFlowAsk: vi.fn(),
 }))
 vi.mock('../db/users.js', () => ({ findUserByEmail: vi.fn() }))
-vi.mock('./run.js', () => ({ continueFlowRun: vi.fn() }))
+vi.mock('./poller.js', () => ({ continueAnsweredRun: vi.fn() }))
 
 const { answerFlowAsk, getFlowAsk } = await import('../db/flow-asks.js')
 const { findUserByEmail } = await import('../db/users.js')
-const { continueFlowRun } = await import('./run.js')
+const { continueAnsweredRun } = await import('./poller.js')
 const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.js')
 
 const FLOW = { id: 3, name: 'Legal reply' }
@@ -23,6 +23,7 @@ const APPROVAL = {
   title: 'You say yes',
   text: 'We will delete it.\nWithin 30 days.',
   isEditable: true,
+  flowId: 3,
   flowName: 'Legal reply',
 }
 
@@ -144,7 +145,6 @@ describe('registerFlowAskActions', () => {
     vi.clearAllMocks()
     findUserByEmail.mockResolvedValue({ id: 9 })
     getFlowAsk.mockResolvedValue(APPROVAL)
-    continueFlowRun.mockResolvedValue()
   })
 
   it('takes a yes from whoever was asked, with the text as shown, and goes on with the run', async () => {
@@ -161,8 +161,8 @@ describe('registerFlowAskActions', () => {
     expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
-    expect(continueFlowRun).toHaveBeenCalledTimes(1)
-    expect(continueFlowRun).toHaveBeenCalledWith(11)
+    expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
+    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3 })
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -200,7 +200,7 @@ describe('registerFlowAskActions', () => {
     const { respond } = await click(handler)
 
     expect(answerFlowAsk).not.toHaveBeenCalled()
-    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
@@ -245,7 +245,7 @@ describe('registerFlowAskActions', () => {
 
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
-    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
   })
@@ -258,7 +258,7 @@ describe('registerFlowAskActions', () => {
 
     const { respond } = await click(handler, { port: 'yes' })
 
-    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -288,7 +288,7 @@ describe('registerFlowAskActions', () => {
 
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes' })
-    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -318,20 +318,6 @@ describe('registerFlowAskActions', () => {
       text: 'Could not save your answer. Answer it in Soporti.',
     })
     expect(answerFlowAsk).not.toHaveBeenCalled()
-    consoleError.mockRestore()
-  })
-
-  it('logs when the run cannot go on after the answer', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const [, handler] = captureHandler()
-    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
-    continueFlowRun.mockRejectedValue(new Error('DB down'))
-
-    await click(handler)
-    await new Promise(resolve => setTimeout(resolve, 0))
-
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with run 11:', expect.any(Error))
     consoleError.mockRestore()
   })
 })

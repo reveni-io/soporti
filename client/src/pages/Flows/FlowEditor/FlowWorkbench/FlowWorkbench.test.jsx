@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => {
@@ -95,9 +96,10 @@ describe('FlowWorkbench', () => {
     )
 
     const name = await screen.findByRole('textbox', { name: 'Flow name' })
+
     await userEvent.type(name, ' to Slack')
 
-    expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', ROUTES.FLOWS)
     expect(screen.getByRole('status')).toHaveTextContent('Saving…')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
     expect(callsTo('PUT')).toHaveLength(1)
@@ -124,6 +126,7 @@ describe('FlowWorkbench', () => {
     expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
 
     mockApi({ 'PATCH /api/flows/3': respond({ error: 'Add a block that starts the flow.' }, 422) })
+
     await userEvent.click(screen.getByRole('switch', { name: 'On' }))
 
     expect(await screen.findByText('Add a block that starts the flow.')).toBeInTheDocument()
@@ -256,7 +259,9 @@ describe('FlowWorkbench', () => {
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Flow name' }), '!')
     await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
+
     await screen.findByRole('switch', { name: 'On' })
+
     await act(() => new Promise(resolve => setTimeout(resolve, AFTER_SAVE_DELAY_MS)))
 
     expect(screen.getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
@@ -418,11 +423,13 @@ describe('FlowWorkbench', () => {
     )
 
     await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
+
     await screen.findByText(
       'The test reached the end. Pick a block to see what it gave.',
       {},
       { timeout: TEST_END_TIMEOUT_MS }
     )
+
     await userEvent.click(screen.getByRole('button', { name: 'Write the reply' }))
 
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('reply: Sorry about the mug.')

@@ -377,6 +377,7 @@ describe('FlowList', () => {
     expect(await screen.findByText('Failed.')).toBeInTheDocument()
 
     mockApi({ 'POST /api/flows': respond({ error: 'Unauthorized' }, 401) })
+
     await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

@@ -108,7 +108,9 @@ async function pollFlow(flow) {
 
   for (const item of items) results.push(await runItem(flow, source, item))
 
-  await setFlowCheckedAt(flow.id, results.every(Boolean) ? (checkedUntil ?? checkedAt) : since)
+  const next = results.every(Boolean) ? (checkedUntil ?? checkedAt) : since
+
+  await setFlowCheckedAt(flow.id, next, flow.triggerCheckedAt)
 }
 
 async function pollFlowOnce(flow) {
@@ -125,7 +127,7 @@ async function pollFlowOnce(flow) {
   }
 }
 
-function continueAnsweredRun(run) {
+export function continueAnsweredRun(run) {
   if (!hasRoom(run.flowId)) return
 
   const finished = continueFlowRun(run.id).catch(err => {

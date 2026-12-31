@@ -165,6 +165,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const list = await screen.findByRole('navigation', { name: 'Runs' })
 
     await userEvent.click(within(list).getByRole('button', { name: /My order arrived broken/ }))
@@ -245,6 +246,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(screen.getByText('Off, it runs only when you run it')).toBeInTheDocument()
@@ -366,6 +368,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     await userEvent.click(within(steps).getByRole('button', { name: /Triage/ }))
@@ -413,6 +416,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const diagram = await screen.findByRole('region', { name: 'Flow' })
     const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
 
@@ -521,7 +525,9 @@ describe('FlowRuns', () => {
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
+
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     const started = { ...done, status: 'running', steps: [] }
     const finished = { ...started, steps: done.steps.slice(0, 1) }
     const responses = [respond({ graph: flow.graph, runs: [started] })]
@@ -600,6 +606,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const list = await screen.findByRole('navigation', { name: 'Runs' })
 
     expect(within(screen.getByRole('region', { name: 'Flow' })).getByText('Fits a, b, c')).toBeInTheDocument()
@@ -751,6 +758,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(within(steps).getByRole('button', { name: /Tickets saved in another tab/ })).toBeInTheDocument()
@@ -793,6 +801,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(within(steps).getByRole('button', { name: /Tell the team/ })).toBeInTheDocument()
@@ -837,6 +846,7 @@ describe('FlowRuns', () => {
         <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(within(steps).getByRole('button', { name: /Tickets as they were/ })).toBeInTheDocument()

@@ -8,6 +8,7 @@ const SECOND_FLOW_URL_RE = /\/api\/flows\/4$/
 describe('useFlow', () => {
   it('loads one flow, and logs out when the session is gone', async () => {
     const onLogout = vi.fn()
+
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ flow: { id: 3, name: 'Triage' } }) })

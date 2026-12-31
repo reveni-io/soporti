@@ -15,6 +15,7 @@ describe('useBlockInspectorView', () => {
         { from: 'c', port: 'no', to: 'b', max: 2 },
       ],
     }
+
     const { result } = renderHook(() => useBlockInspectorView(check, graph))
 
     expect(result.current.data).toEqual([
@@ -43,7 +44,9 @@ describe('useBlockInspectorView', () => {
         { from: 'c', port: 'no', to: 'b', max: 2 },
       ],
     }
+
     const { result } = renderHook(() => useBlockInspectorView(check, graph))
+
     const [yes, no] = result.current.lines.ports
 
     expect(yes.leaving).toEqual([])
@@ -66,7 +69,9 @@ describe('useBlockInspectorView', () => {
         { from: 'c', port: 'no', to: 'b', max: 2 },
       ],
     }
+
     const { result } = renderHook(() => useBlockInspectorView(agent, graph))
+
     const [out] = result.current.lines.ports
 
     expect(out.leaving.map(leaving => leaving.text)).toEqual(['Is it urgent?'])
@@ -87,6 +92,7 @@ describe('useBlockInspectorView', () => {
         { from: 'c', port: 'no', to: 'b', max: 2 },
       ],
     }
+
     const { result } = renderHook(() => useBlockInspectorView(agent, graph))
 
     expect(result.current.basic.map(field => field.key)).toEqual(['prompt'])
@@ -105,6 +111,7 @@ describe('useBlockInspectorView', () => {
         { from: 'c', port: 'no', to: 'b', max: 2 },
       ],
     }
+
     const { result } = renderHook(() => useBlockInspectorView(null, graph))
 
     expect(result.current).toEqual({ data: [], about: {}, lines: null, basic: [], advanced: [] })

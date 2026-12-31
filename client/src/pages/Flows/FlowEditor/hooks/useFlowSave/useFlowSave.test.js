@@ -57,6 +57,7 @@ describe('useFlowSave', () => {
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
     rerender({ draft: { name: 'Triage', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(result.current.isSaving).toBe(false)
@@ -77,8 +78,11 @@ describe('useFlowSave', () => {
     })
 
     rerender({ draft: { name: 'Second', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     rerender({ draft: { name: 'Triage', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -106,8 +110,11 @@ describe('useFlowSave', () => {
     })
 
     rerender({ draft: { name: 'Second', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
+
     rerender({ draft: { name: 'Third', graph: { blocks: [], lines: [] } } })
+
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
 
     expect(result.current.isSaving).toBe(true)
@@ -127,6 +134,7 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     await act(() => result.current.flush())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -149,11 +157,13 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: '', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(result.current.error).toBe('The flow needs a name of up to 80 characters.')
 
     rerender({ draft: { name: 'T', graph: { blocks: [], lines: [] } } })
+
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
@@ -169,6 +179,7 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     unmount()
 
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
@@ -189,6 +200,7 @@ describe('useFlowSave', () => {
     expect(global.fetch).not.toHaveBeenCalled()
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     window.dispatchEvent(new Event('pagehide'))
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
@@ -212,6 +224,7 @@ describe('useFlowSave', () => {
     })
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     window.dispatchEvent(new Event('pagehide'))
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
@@ -231,6 +244,7 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     window.dispatchEvent(new Event('pagehide'))
     await act(() => vi.advanceTimersByTimeAsync(0))
 
@@ -251,6 +265,7 @@ describe('useFlowSave', () => {
     })
 
     rerender({ draft: { name: 'Triage', graph } })
+
     window.dispatchEvent(new Event('pagehide'))
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS))
 
@@ -274,6 +289,7 @@ describe('useFlowSave', () => {
     )
 
     rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
     unmount()
 
     await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
