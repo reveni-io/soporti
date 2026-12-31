@@ -22,7 +22,15 @@ body.lp-body {
 }
 
 .lp--intro-playing
-  :is(.lp-nav__bar, .lp-hero__badge, .lp-hero__title, .lp-hero__subtitle, .lp-hero__cta, .lp-hero__proof, .hero-chat__window) {
+  :is(
+    .lp-nav__bar,
+    .lp-hero__badge,
+    .lp-hero__title,
+    .lp-hero__subtitle,
+    .lp-hero__cta,
+    .lp-hero__proof,
+    .hero-chat__window
+  ) {
   animation-play-state: paused;
 }
 

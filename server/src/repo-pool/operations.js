@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -16,6 +17,7 @@ import {
 import { pool } from './pool.js'
 import { resolveInsideClone, toFsToolError, withoutClonePath } from './resolve-inside-clone.js'
 
+const ABSENT_FILE_CODES = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
 const execFileAsync = promisify(execFile)
 
 const DEFAULT_LOG_LIMIT = 20
@@ -169,6 +171,33 @@ async function filterExistingFilesAt(localPath, paths) {
   const checks = await Promise.all(paths.map(path => isFileAt(localPath, path)))
 
   return paths.filter((_path, index) => checks[index])
+}
+
+export function hashFiles(repoFullName, paths) {
+  return withClone(repoFullName, localPath => hashFilesAt(localPath, paths))
+}
+
+function isAbsentFile(err) {
+  return ABSENT_FILE_CODES.has(err.code ?? err.cause?.code)
+}
+
+async function hashEntryAt(localPath, path) {
+  try {
+    const target = await resolveInsideClone(localPath, sanitizePath(path))
+    const sha = createHash('sha256')
+      .update(await readFile(target))
+      .digest('hex')
+
+    return [[path, sha]]
+  } catch (err) {
+    return isAbsentFile(err) ? [] : [[path, null]]
+  }
+}
+
+async function hashFilesAt(localPath, paths) {
+  const entries = await Promise.all(paths.map(path => hashEntryAt(localPath, path)))
+
+  return new Map(entries.flat())
 }
 
 export function pageLines(allLines, range, label) {

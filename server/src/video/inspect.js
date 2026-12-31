@@ -1,5 +1,6 @@
 import { launchBrowser, openProjectPage, withTimeout } from './browser.js'
 import { readSoundtrack, tallySamples } from './soundtrack.js'
+import { checkVoices } from './voice-check.js'
 
 export const WORDS_PER_SECOND = { relaxed: 2.5, normal: 3, fast: 4 }
 const DEFAULT_PACE = 'relaxed'
@@ -166,6 +167,8 @@ function readGlobals(page) {
     meta: globalThis.__meta ?? null,
     cues: globalThis.__CUES__ ?? null,
     captions: globalThis.__captions ?? null,
+    voices: globalThis.__voices ?? [],
+    clipIds: Object.keys(globalThis.__VOICE__?.clips ?? {}),
     hints: globalThis.__hints ?? null,
     types: {
       __seek: typeof globalThis.__seek,
@@ -214,8 +217,8 @@ function summarizeSeeks(results) {
   return { errors, seekMs }
 }
 
-function report({ errors, warnings, meta = null, cues = [], captions = [], seekMs = null }) {
-  return { ok: errors.length === 0, errors, warnings, meta, cues, captions, seekMs }
+function report({ errors, warnings, meta = null, cues = [], captions = [], voices = [], seekMs = null }) {
+  return { ok: errors.length === 0, errors, warnings, meta, cues, captions, voices, seekMs }
 }
 
 async function inspectSession(session, pace) {
@@ -234,13 +237,15 @@ async function inspectSession(session, pace) {
   const soundtrack = judgeSoundtrack(await scanSoundtrack(session.page), meta.duration)
   const captions = checkCaptions(globals.captions, pace)
   const captionErrors = captions.filter(caption => !caption.ok).map(caption => describeShortCaption(caption, pace))
+  const voiceErrors = checkVoices(globals, meta.duration)
 
   return report({
-    errors: [...seeks.errors, ...soundtrack.errors, ...captionErrors, ...session.problems.errors],
+    errors: [...seeks.errors, ...soundtrack.errors, ...captionErrors, ...voiceErrors, ...session.problems.errors],
     warnings: [...soundtrack.warnings, ...session.problems.warnings],
     meta,
     cues,
     captions,
+    voices: globals.voices,
     seekMs: seeks.seekMs,
   })
 }

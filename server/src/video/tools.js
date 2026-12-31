@@ -2,7 +2,7 @@ import { extname } from 'node:path'
 import { z } from 'zod'
 import { defineTool } from '../agent/define-tool.js'
 import { buildRepoTools } from '../agent/tools.js'
-import { readBinaryFile } from '../repo-pool/index.js'
+import { hashFiles, readBinaryFile } from '../repo-pool/index.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { addReadSource } from '../db/video-versions.js'
 import {
@@ -34,7 +34,10 @@ import { captureContactSheet } from './contact-sheet.js'
 import { loadKit } from './kit.js'
 import { formatClock } from './progress.js'
 import { VideoProjectError } from './project-error.js'
+import { changeVoiceoverLine, loadVersionVoiceover } from './version-voiceover.js'
 import { describeUnreadSources, normalizeSourcePath, sourceKey } from './sources.js'
+import { findUiPieceProblems } from './ui-pieces.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const MAX_SHEET_TIMES = 24
 const MAX_SHEET_COLUMNS = 6
@@ -233,7 +236,7 @@ function buildFileTools(ctx) {
   ]
 }
 
-async function storeAsset(ctx, { name, data }) {
+async function storeAsset(ctx, { name, data, source = null }) {
   validateAsset(name, { data })
 
   const others = (await listVideoAssets(ctx.job.videoId)).filter(asset => asset.name !== name)
@@ -245,7 +248,7 @@ async function storeAsset(ctx, { name, data }) {
   }
 
   const mimeType = ASSET_MIME_TYPES[extname(name)]
-  await saveVideoAsset(ctx.job.videoId, { name, mimeType, data })
+  await saveVideoAsset(ctx.job.videoId, { name, mimeType, data, source })
   invalidateCheck(ctx)
 
   return json({ name, mimeType, bytes: data.length, css: `url("assets/${name}")`, js: `R.asset('${name}')` })
@@ -262,7 +265,7 @@ async function copyRepoAsset(ctx, { repo, path, name }) {
     return errorResult(error.message)
   }
 
-  return storeAsset(ctx, { name, data })
+  return storeAsset(ctx, { name, data, source: { repo, path: normalizeSourcePath(path) } })
 }
 
 function decodeDataUri(uri) {
@@ -312,9 +315,18 @@ function buildAssetTools(ctx) {
   ]
 }
 
-async function bundleVersion(ctx) {
-  const [files, assets] = await Promise.all([readProjectFiles(ctx.job.id), loadVideoAssets(ctx.job.videoId)])
-  return bundleProject({ files, assets, kit: loadKit(), mode: 'render' }).html
+async function loadProject(ctx) {
+  const [files, assets, voiceover] = await Promise.all([
+    readProjectFiles(ctx.job.id),
+    loadVideoAssets(ctx.job.videoId),
+    loadVersionVoiceover(ctx.job.id, ctx.job.videoId),
+  ])
+
+  return { files, assets, voiceover }
+}
+
+function bundleVersion({ files, assets, voiceover }) {
+  return bundleProject({ files, assets, kit: loadKit(), mode: 'render', voiceover }).html
 }
 
 function countCueTypes(cues) {
@@ -328,9 +340,9 @@ function failedCheck(error) {
   return { ok: false, errors: [error.message], warnings: [], meta: null, cues: [], captions: [], seekMs: null }
 }
 
-async function inspectVersion(ctx) {
+async function inspectVersion(ctx, project) {
   try {
-    return await inspectProject({ html: await bundleVersion(ctx), pace: ctx.job.video.brief.pace })
+    return await inspectProject({ html: bundleVersion(project), pace: ctx.job.video.brief.pace })
   } catch (error) {
     if (!(error instanceof VideoProjectError)) throw error
     return failedCheck(error)
@@ -345,9 +357,17 @@ function withUnreadSources(report, pendingSources) {
   return { ...report, ok: false, errors: [error, ...report.errors], nextStep: OPEN_SOURCES_STEP }
 }
 
+function withUiPieceProblems(report, { ctx, files }) {
+  const problems = findUiPieceProblems({ files, repos: ctx.job.video.brief.repos, readSources: ctx.state.readSources })
+
+  return { ...report, warnings: [...report.warnings, ...problems] }
+}
+
 export async function runVideoCheck(ctx) {
   const { revision } = ctx.state
-  const report = withUnreadSources(await inspectVersion(ctx), ctx.state.pendingSources)
+  const project = await loadProject(ctx)
+  const inspected = withUnreadSources(await inspectVersion(ctx, project), ctx.state.pendingSources)
+  const report = withUiPieceProblems(inspected, { ctx, files: project.files })
   if (ctx.state.revision === revision) ctx.state.lastCheck = report
 
   return report
@@ -367,7 +387,7 @@ function summarizeCheck(report) {
 }
 
 async function previewFrames(ctx, { times, columns }) {
-  const html = await bundleVersion(ctx)
+  const html = bundleVersion(await loadProject(ctx))
   const sheet = await captureContactSheet({ html, times, columns })
   if (!sheet.png) return errorResult(`No frame could be drawn. ${sheet.errors.join(' ')}`.trim())
 
@@ -383,7 +403,7 @@ function buildReviewTools(ctx) {
     defineTool({
       name: 'check_video',
       description:
-        "Bundle the project and load it in Chromium like the renderer does. Reports boot errors, contract problems, exceptions from update(t), the soundtrack's level, the cues, every caption with the reading time it needs at the brief's pace, and how long a seek takes. The version only succeeds when the last check of the final files has no errors.",
+        "Bundle the project and load it in Chromium like the renderer does. Reports boot errors, contract problems, exceptions from update(t), the soundtrack's level, the cues, every caption with the reading time it needs at the brief's pace, and how long a seek takes, and warns about UI pieces that ui/pieces.json does not declare or that name files never opened. The version only succeeds when the last check of the final files has no errors.",
       parameters: z.object({}),
       execute: () => guarded(async () => summarizeCheck(await runVideoCheck(ctx))),
     }),
@@ -415,16 +435,58 @@ function buildReviewTools(ctx) {
   ]
 }
 
-async function recordSourceRead(ctx, { repo, path }) {
-  const key = sourceKey({ repo, path: normalizeSourcePath(path) })
-  const source = ctx.state.pendingSources.get(key)
+async function setVoiceoverLine(ctx, { sceneId, text }) {
+  const changed = await changeVoiceoverLine(ctx.job, { sceneId, text, signal: ctx.signal })
 
-  if (!source) return
-
-  ctx.state.pendingSources.delete(key)
   invalidateCheck(ctx)
+
+  return json(changed)
+}
+
+function buildVoiceoverTools(ctx) {
+  if (!ctx.job.voiceover?.length) return []
+
+  return [
+    defineTool({
+      name: 'set_voiceover_line',
+      description:
+        'Change what the voice says in one scene, only when the change request asks for it. It records that line alone, with the voice of the other lines, and returns how many seconds it lasts and how long its scene is, with a note to follow when the line outgrew its scene. An empty text leaves the scene without a voice. Then place that voice again with R.voice (or remove its call when the text is empty), retime the scene around it if it got longer, and run check_video.',
+      parameters: z.object({
+        sceneId: z.string().min(1).describe('The id of the scene, as the voiceover section lists it.'),
+        text: z
+          .string()
+          .trim()
+          .max(MAX_NARRATION_LENGTH)
+          .describe(
+            'What the voice says, in the language of the brief: plain sentences, no markup or emojis, never the text on screen word for word.'
+          ),
+      }),
+      execute: input => guarded(() => setVoiceoverLine(ctx, input)),
+    }),
+  ]
+}
+
+async function hashSource({ repo, path }) {
   try {
-    await addReadSource(ctx.job.id, source)
+    return (await hashFiles(repo, [path])).get(path) ?? null
+  } catch (err) {
+    console.error('[videos] Failed to hash a file the video agent read:', repo, err.message)
+    return null
+  }
+}
+
+async function recordSourceRead(ctx, { repo, path }) {
+  const source = { repo, path: normalizeSourcePath(path) }
+  const key = sourceKey(source)
+
+  if (ctx.state.pendingSources.delete(key)) invalidateCheck(ctx)
+
+  const sha = await hashSource(source)
+  if (ctx.state.readSources.has(key) && ctx.state.readSources.get(key) === sha) return
+
+  ctx.state.readSources.set(key, sha)
+  try {
+    await addReadSource(ctx.job.id, { ...source, sha })
   } catch (err) {
     console.error('[videos] Failed to record a source file the video agent read:', ctx.job.id, err)
   }
@@ -436,6 +498,7 @@ export function buildVideoTools(ctx) {
     ...buildFileTools(ctx),
     ...buildAssetTools(ctx),
     ...buildReviewTools(ctx),
+    ...buildVoiceoverTools(ctx),
   ]
 }
 
@@ -450,6 +513,7 @@ const STEP_DESCRIPTIONS = {
   check_video: () => 'Checking the page',
   preview_frames: input => `Reviewing frames at ${input.times.map(formatClock).join(', ')}`,
   report_progress: input => input.note,
+  set_voiceover_line: () => 'Recording a new voiceover line',
   get_directory_contents: input => `Exploring ${input.repo}`,
   get_file_contents: input => `Reading ${input.path} in ${input.repo}`,
   search_code: input => `Searching ${input.repo} for "${input.query}"`,

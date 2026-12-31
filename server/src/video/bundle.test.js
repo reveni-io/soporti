@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { bundleProject, escapeInlineScript, escapeInlineStyle, inlineAssetUrls, readBundleProject } from './bundle.js'
 import { VideoProjectError } from './project-error.js'
+import { MAX_CSS_ASSET_NAME_LENGTH, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const KIT = {
   scripts: [
@@ -66,6 +67,60 @@ describe('bundleProject', () => {
       scripts: ['data.js', 'scenes.js'],
       styles: ['style.css'],
     })
+  })
+
+  it('hands the page each scene voiceover with the length of its audio, and nothing when the video has none', () => {
+    const samples = SPEECH_SAMPLE_RATE * 2.35
+    const pcm = Buffer.alloc(samples * SPEECH_BYTES_PER_SAMPLE, 1)
+    const voiceover = [{ sceneId: 'a1', pcm }]
+
+    const voiced = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover }).html
+    const silent = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render' }).html
+
+    expect(voiced).toContain(
+      `window.__VOICE__ = {"sampleRate":${SPEECH_SAMPLE_RATE},"clips":{"a1":{"duration":2.35,"pcm":"${pcm.toString('base64')}"}}}`
+    )
+    expect(voiced.replace(/\nwindow\.__VOICE__ = [^\n]*/, '')).toBe(silent)
+    expect(silent).not.toContain('__VOICE__')
+    expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover: [] }).html).toBe(silent)
+  })
+
+  it('hands the page the subtitles to burn in, and nothing when there are none', () => {
+    const subtitles = [{ text: 'Set it up\nonce.', start: 1.25, end: 2.5 }]
+
+    const burned = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', subtitles }).html
+    const plain = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render' }).html
+
+    expect(burned).toContain('window.__SUBTITLES__ = [{"text":"Set it up\\nonce.","start":1.25,"end":2.5}]')
+    expect(burned.replace(/\nwindow\.__SUBTITLES__ = [^\n]*/, '')).toBe(plain)
+    expect(plain).not.toContain('__SUBTITLES__')
+    expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', subtitles: [] }).html).toBe(plain)
+  })
+
+  it.each([
+    ['empty audio', [{ sceneId: 'a1', pcm: Buffer.alloc(0) }], 'The voiceover of scene a1 is not 16-bit PCM audio.'],
+    [
+      'an odd number of bytes',
+      [{ sceneId: 'a1', pcm: Buffer.alloc(3) }],
+      'The voiceover of scene a1 is not 16-bit PCM audio.',
+    ],
+    [
+      'audio that is not a buffer',
+      [{ sceneId: 'a1', pcm: 'AAAA' }],
+      'The voiceover of scene a1 is not 16-bit PCM audio.',
+    ],
+    [
+      'a scene given twice',
+      [
+        { sceneId: 'a1', pcm: Buffer.alloc(2) },
+        { sceneId: 'a1', pcm: Buffer.alloc(4) },
+      ],
+      'The voiceover of scene a1 is given twice.',
+    ],
+  ])('refuses a voiceover with %s', (_case, voiceover, message) => {
+    expect(() => bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover })).toThrow(
+      new TypeError(message)
+    )
   })
 
   it('exposes the project and the assets as data URLs to the page', () => {
@@ -213,6 +268,31 @@ describe('inlineAssetUrls', () => {
     expect(run).toThrow(
       'style.css uses assets/missing.png, but the video has no asset with that name. Available assets: logo.svg.'
     )
+  })
+
+  it('names an asset whose name holds a parenthesis', () => {
+    const run = () => inlineAssetUrls('a { src: url(assets/a(b.woff2) }', { path: 'a.css', assetUrls: {} })
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow('a.css uses assets/a(b.woff2, but the video has no asset with that name.')
+  })
+
+  it('refuses an asset name longer than any asset can have, however long it runs', () => {
+    const name = 'a'.repeat(MAX_CSS_ASSET_NAME_LENGTH + 1)
+    const run = () => inlineAssetUrls(`a { src: url(assets/${name}) }`, { path: 'a.css', assetUrls: {} })
+
+    expect(run).toThrow(VideoProjectError)
+    expect(run).toThrow(`a.css uses assets/${name}…, but the video has no asset with that name.`)
+  })
+
+  it('reads long chains of references in well under a second', () => {
+    const unclosed = 'url(assets/x '.repeat(100_000)
+    const glued = 'url(assets/'.repeat(100_000)
+    const start = performance.now()
+
+    expect(inlineAssetUrls(unclosed, { path: 'a.css', assetUrls: {} })).toBe(unclosed)
+    expect(() => inlineAssetUrls(glued, { path: 'a.css', assetUrls: {} })).toThrow(VideoProjectError)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 
   it('says when the video has no assets at all', () => {

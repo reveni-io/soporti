@@ -10,6 +10,7 @@ import ArtifactView from '../pages/ArtifactView/ArtifactView.jsx'
 import SharedArtifact from '../pages/SharedArtifact/SharedArtifact.jsx'
 import Videos from '../pages/Videos/Videos.jsx'
 import VideoStudio from '../pages/VideoStudio/VideoStudio.jsx'
+import VideoBrief from '../pages/VideoBrief/VideoBrief.jsx'
 import Analytics from '../pages/Analytics/Analytics.jsx'
 import Wrapped from '../pages/Wrapped/Wrapped.jsx'
 import Flows from '../pages/Flows/Flows.jsx'
@@ -122,6 +123,14 @@ export default function Router() {
             element={
               <AuthGate>
                 <Videos />
+              </AuthGate>
+            }
+          />
+          <Route
+            path={ROUTES.VIDEO_NEW}
+            element={
+              <AuthGate>
+                <VideoBrief />
               </AuthGate>
             }
           />

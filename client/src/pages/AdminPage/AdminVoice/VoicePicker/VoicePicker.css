@@ -1,0 +1,71 @@
+.voice-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp3);
+}
+
+.voice-picker__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp3);
+}
+
+.voice-picker__field {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: var(--sp1);
+}
+
+.voice-picker__field--search {
+  flex: 2 1 260px;
+}
+
+.voice-picker__label {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.voice-picker__list {
+  border-bottom: 1px solid var(--border-default);
+}
+
+.voice-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+  min-height: var(--sp12);
+  padding: var(--sp1) 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.voice-picker__about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.voice-picker__name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.voice-picker__description {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.voice-picker__use {
+  min-width: var(--sp20);
+}
+
+.voice-picker__use[aria-pressed='true'] {
+  background-color: var(--bg-accent-subtle);
+}
+
+.voice-picker__more {
+  align-self: flex-start;
+}

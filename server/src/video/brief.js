@@ -1,7 +1,7 @@
 import { listRepos } from '../github/client.js'
 import { findOwnedAttachmentImageIds, getAttachmentImages } from '../db/attachment-images.js'
 import { isValidAttachmentName } from '../documents/attachments.js'
-import { UUID_RE } from '../constants.js'
+import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS, UUID_RE } from '../constants.js'
 
 const MAX_IDEA_LENGTH = 4000
 const MAX_REPOS = 5
@@ -12,6 +12,7 @@ const MAX_TITLE_LENGTH = 80
 const ELLIPSIS = '…'
 const SLASH = '/'
 const INVALID_PATH_ERROR = 'The folder must be a path inside the repo, like "apps/dashboard/src".'
+const INVALID_VOICEOVER_ERROR = '"voiceover" must be true or false.'
 const PATH_RE = /^[\w.-]+(\/[\w.-]+)*$/
 const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
@@ -20,7 +21,6 @@ const CHOICE_FIELDS = {
   audience: ['customers', 'internal', 'sales', 'developers'],
   language: ['en', 'es'],
   format: ['16:9', '1:1', '9:16'],
-  durationSeconds: [10, 20, 30, 60, 90],
   pace: ['relaxed', 'normal', 'fast'],
 }
 
@@ -68,6 +68,23 @@ function parsePath(value) {
   if (!PATH_RE.test(path) || DOT_SEGMENT_RE.test(path)) return { error: INVALID_PATH_ERROR }
 
   return { value: path }
+}
+
+function parseDuration(value) {
+  if (!Number.isInteger(value) || value < MIN_VIDEO_DURATION_SECONDS || value > MAX_VIDEO_DURATION_SECONDS) {
+    return {
+      error: `"durationSeconds" must be a whole number of seconds from ${MIN_VIDEO_DURATION_SECONDS} to ${MAX_VIDEO_DURATION_SECONDS}.`,
+    }
+  }
+
+  return { value }
+}
+
+function parseVoiceover(value) {
+  if (value === undefined) return { value: false }
+  if (typeof value !== 'boolean') return { error: INVALID_VOICEOVER_ERROR }
+
+  return { value }
 }
 
 function parseChoices(brief) {
@@ -131,7 +148,21 @@ function parseSyncFields(brief) {
   const choices = parseChoices(brief)
   if (choices.error) return choices
 
-  return { value: { idea: idea.value, path: path.value, ...choices.value } }
+  const durationSeconds = parseDuration(brief.durationSeconds)
+  if (durationSeconds.error) return durationSeconds
+
+  const voiceover = parseVoiceover(brief.voiceover)
+  if (voiceover.error) return voiceover
+
+  return {
+    value: {
+      idea: idea.value,
+      path: path.value,
+      durationSeconds: durationSeconds.value,
+      ...choices.value,
+      voiceover: voiceover.value,
+    },
+  }
 }
 
 export async function parseBrief(brief, userId) {
@@ -146,7 +177,7 @@ export async function parseBrief(brief, userId) {
   const repos = await parseRepos(brief.repos)
   if (repos.error) return repos
 
-  const { idea, path, audience, language, format, durationSeconds, pace } = fields.value
+  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
 
   return {
     value: {
@@ -159,6 +190,7 @@ export async function parseBrief(brief, userId) {
       durationSeconds,
       pace,
       attachments: attachments.value,
+      voiceover,
     },
   }
 }

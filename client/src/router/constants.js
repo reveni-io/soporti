@@ -22,6 +22,7 @@ export const ROUTES = {
   ARTIFACT: '/artifacts/:id',
   ARTIFACT_SHARE: '/a/:shareId',
   VIDEOS: '/videos',
+  VIDEO_NEW: '/videos/new',
   VIDEO: '/videos/:id',
   ANALYTICS: '/analytics',
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',

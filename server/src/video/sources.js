@@ -27,6 +27,10 @@ function normalizeSources(sources, repos) {
     })
 }
 
+export function mapReadSources(readSources) {
+  return new Map(readSources.map(source => [sourceKey(source), source.sha ?? null]))
+}
+
 export function groupPathsByRepo(sources) {
   const groups = new Map()
 

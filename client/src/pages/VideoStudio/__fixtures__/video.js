@@ -1,9 +1,10 @@
-export const storyboardFixture = {
+const storyboardFixture = {
   title: 'Email templates',
   summary: 'A customer writes a template and sends the first email.',
   durationSeconds: 30,
   scenes: [
     {
+      id: 'hook',
       start: 0,
       end: 6,
       title: 'Hook',
@@ -12,6 +13,7 @@ export const storyboardFixture = {
       sound: 'Soft whoosh',
     },
     {
+      id: 'send',
       start: 6,
       end: 30,
       title: 'Send',
@@ -30,6 +32,7 @@ export const storyboardVideoFixture = {
   stage: 'storyboard',
   brief: { idea: 'Email templates', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 },
   storyboard: storyboardFixture,
+  storyboardNotices: null,
   storyboardError: null,
   parentVideoId: null,
   messages: [
@@ -66,6 +69,7 @@ export const readyVersionFixture = {
   hasThumbnail: true,
   durationMs: 30000,
   sizeBytes: 4200000,
+  export: { status: null, progress: null, etaSeconds: null, error: null },
   createdAt: '2026-10-30T10:10:00Z',
   startedAt: '2026-10-30T10:10:05Z',
   finishedAt: '2026-10-30T10:40:00Z',

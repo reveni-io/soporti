@@ -11,9 +11,13 @@ describe('VideosTile', () => {
     const { container } = render(<VideosTile />)
 
     expect(screen.getByText('Emails that sound like you')).toBeInTheDocument()
-    expect(screen.getByText('MP4 · 1080p · 0:30')).toBeInTheDocument()
+    expect(screen.getByText('MP4 · SRT · 1080p · 0:45')).toBeInTheDocument()
+    expect(screen.getByText('Live preview')).toBeInTheDocument()
+    expect(screen.getByText('Every reply sounds like your team.')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__phase--done')).toHaveLength(5)
-    expect(screen.getByText('16:9')).toBeInTheDocument()
+    expect(screen.getByText('Wide 16:9')).toBeInTheDocument()
+    expect(screen.getByText('45 s')).toBeInTheDocument()
+    expect(screen.getByText('Voiceover')).toBeInTheDocument()
     expect(container.querySelectorAll('.lp-videos-tile__wave span').length).toBeGreaterThan(0)
   })
 
@@ -66,16 +70,18 @@ describe('VideosTile', () => {
       expect(phase('Storyboard')).toHaveClass('lp-videos-tile__phase--done')
       expect(phase('Composing')).toHaveClass('lp-videos-tile__phase--current')
       expect(phase('Ready')).toHaveClass('lp-videos-tile__phase--pending')
+      expect(screen.queryByText('Live preview')).not.toBeInTheDocument()
 
       await advance(1500)
-      expect(phase('Music')).toHaveClass('lp-videos-tile__phase--current')
+      expect(phase('Preview')).toHaveClass('lp-videos-tile__phase--current')
+      expect(screen.getByText('Live preview')).toBeInTheDocument()
 
       await advance(1500)
-      expect(phase('Rendering')).toHaveClass('lp-videos-tile__phase--current')
-      expect(screen.queryByText('MP4 · 1080p · 0:30')).not.toBeInTheDocument()
+      expect(phase('Export')).toHaveClass('lp-videos-tile__phase--current')
+      expect(screen.queryByText('MP4 · SRT · 1080p · 0:45')).not.toBeInTheDocument()
 
       await advance(2600)
-      expect(screen.getByText('MP4 · 1080p · 0:30')).toBeInTheDocument()
+      expect(screen.getByText('MP4 · SRT · 1080p · 0:45')).toBeInTheDocument()
       expect(phase('Ready')).toHaveClass('lp-videos-tile__phase--done')
 
       await advance(4400)

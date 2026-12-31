@@ -21,7 +21,9 @@ export default function LivePreview({ token, videoId, version, format, onLogout 
       <ScreenFrame format={format}>
         <iframe title={`Live preview of version ${version}`} srcDoc={html} sandbox={SANDBOX} />
       </ScreenFrame>
-      <p className="live-preview__hint">Live preview: click inside it to play with sound.</p>
+      <p className="live-preview__hint">
+        This is the live preview: click inside it to play with sound. You only need the MP4 to download or share it.
+      </p>
     </div>
   )
 }

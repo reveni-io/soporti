@@ -1,10 +1,18 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
+import {
+  BYTES_PER_KB,
+  BYTES_PER_MB,
+  CSS_ASSET_URL_RE,
+  MAX_CSS_ASSET_NAME_LENGTH,
+  SPEECH_BYTES_PER_SAMPLE,
+  SPEECH_SAMPLE_RATE,
+  VIDEO_PROJECT_FILE,
+} from '../constants.js'
 
-const PROJECT_FILE = 'project.json'
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
-const CSS_ASSET_URL_RE = /url\(\s*(['"]?)assets\/([^'")\s]*)\1\s*\)/g
+const OVERLONG_ASSET_URL_RE = new RegExp(String.raw`url\(\s*['"]?assets\/([^'")\s]{${MAX_CSS_ASSET_NAME_LENGTH + 1}})`)
 const SCRIPT_BREAKOUT_RE = /<(?=\/script|!--)/gi
 const PROJECT_LINE_RE = /^window\.__PROJECT__ = (.+)$/m
 const RESERVED_PREFIXES = ['assets/', 'kit/']
@@ -21,13 +29,11 @@ export const ASSET_MIME_TYPES = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
 }
-const KB = 1024
-const MB = 1024 * KB
 export const MAX_FILES = 40
-export const MAX_FILE_BYTES = 400 * KB
-export const MAX_FILES_BYTES = 2 * MB
-export const MAX_ASSET_BYTES = 2 * MB
-export const MAX_ASSETS_BYTES = 15 * MB
+export const MAX_FILE_BYTES = 400 * BYTES_PER_KB
+export const MAX_FILES_BYTES = 2 * BYTES_PER_MB
+export const MAX_ASSET_BYTES = 2 * BYTES_PER_MB
+export const MAX_ASSETS_BYTES = 15 * BYTES_PER_MB
 const MAX_TITLE_LENGTH = 200
 export const FORMATS = [
   { width: 1920, height: 1080, label: '16:9' },
@@ -39,8 +45,8 @@ const FORMAT_LIST = FORMATS.map(({ width, height, label }) => `${width}×${heigh
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 
 export function formatSize(bytes) {
-  if (bytes >= MB) return `${(bytes / MB).toFixed(1)} MB`
-  return `${Math.ceil(bytes / KB)} KB`
+  if (bytes >= BYTES_PER_MB) return `${(bytes / BYTES_PER_MB).toFixed(1)} MB`
+  return `${Math.ceil(bytes / BYTES_PER_KB)} KB`
 }
 
 export function describePathProblem(path) {
@@ -167,7 +173,7 @@ function validateEntries(entries, { files, field, extension, required }) {
 }
 
 function parseProject(files) {
-  const project = parseProjectJson(files[PROJECT_FILE])
+  const project = parseProjectJson(files[VIDEO_PROJECT_FILE])
   const styles = project.styles ?? []
 
   validateTitle(project.title)
@@ -194,12 +200,20 @@ function describeAvailableAssets(assetUrls) {
   return `Available assets: ${names.join(', ')}.`
 }
 
+function missingAssetError(path, name, assetUrls) {
+  return new VideoProjectError(
+    `${path} uses assets/${name}, but the video has no asset with that name. ${describeAvailableAssets(assetUrls)}`
+  )
+}
+
 export function inlineAssetUrls(css, { path, assetUrls }) {
+  const overlong = css.match(OVERLONG_ASSET_URL_RE)
+
+  if (overlong) throw missingAssetError(path, `${overlong[1]}…`, assetUrls)
+
   return css.replace(CSS_ASSET_URL_RE, (_match, _quote, name) => {
     if (Object.hasOwn(assetUrls, name)) return `url("${assetUrls[name]}")`
-    throw new VideoProjectError(
-      `${path} uses assets/${name}, but the video has no asset with that name. ${describeAvailableAssets(assetUrls)}`
-    )
+    throw missingAssetError(path, name, assetUrls)
   })
 }
 
@@ -223,12 +237,41 @@ function scriptTag(code, sourceUrl) {
   return `<script>${escapeInlineScript(code)}\n//# sourceURL=${sourceUrl}\n</script>`
 }
 
-function bootScript({ mode, project, assetUrls }) {
+function toVoiceClip({ sceneId, pcm }) {
+  if (!Buffer.isBuffer(pcm) || pcm.length === 0 || pcm.length % SPEECH_BYTES_PER_SAMPLE !== 0) {
+    throw new TypeError(`The voiceover of scene ${sceneId} is not 16-bit PCM audio.`)
+  }
+
+  return { duration: pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE, pcm: pcm.toString('base64') }
+}
+
+function voiceLines(voiceover) {
+  if (voiceover.length === 0) return []
+
+  const sceneIds = voiceover.map(clip => clip.sceneId)
+  const repeated = sceneIds.find((sceneId, index) => sceneIds.indexOf(sceneId) !== index)
+
+  if (repeated !== undefined) throw new TypeError(`The voiceover of scene ${repeated} is given twice.`)
+
+  const clips = Object.fromEntries(voiceover.map(clip => [clip.sceneId, toVoiceClip(clip)]))
+
+  return [`window.__VOICE__ = ${serializeForScript({ sampleRate: SPEECH_SAMPLE_RATE, clips })}`]
+}
+
+function subtitleLines(subtitles) {
+  if (subtitles.length === 0) return []
+
+  return [`window.__SUBTITLES__ = ${serializeForScript(subtitles)}`]
+}
+
+function bootScript({ mode, project, assetUrls, voiceover, subtitles }) {
   const { title, width, height, fps } = project
   return [
     `<script>window.__MODE__ = ${serializeForScript(mode)}`,
     `window.__PROJECT__ = ${serializeForScript({ title, width, height, fps })}`,
     `window.__ASSETS__ = ${serializeForScript(assetUrls)}`,
+    ...voiceLines(voiceover),
+    ...subtitleLines(subtitles),
     '</script>',
   ].join('\n')
 }
@@ -237,12 +280,12 @@ function renderStyles({ project, files, assetUrls }) {
   return project.styles.map(path => escapeInlineStyle(inlineAssetUrls(files[path], { path, assetUrls }))).join('\n')
 }
 
-function renderHtml({ project, files, assetUrls, kit, mode }) {
+function renderHtml({ project, files, assetUrls, kit, mode, voiceover, subtitles }) {
   return [
     `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(project.title)}</title>`,
     `<style>${renderStyles({ project, files, assetUrls })}</style>`,
     '</head><body><div id="stage"></div>',
-    bootScript({ mode, project, assetUrls }),
+    bootScript({ mode, project, assetUrls, voiceover, subtitles }),
     ...kit.scripts.map(({ name, content }) => scriptTag(content, `kit/${name}`)),
     ...project.scripts.map(path => scriptTag(files[path], path)),
     scriptTag(kit.runtime, 'kit/runtime.js'),
@@ -250,13 +293,13 @@ function renderHtml({ project, files, assetUrls, kit, mode }) {
   ].join('\n')
 }
 
-export function bundleProject({ files, assets = {}, kit, mode }) {
+export function bundleProject({ files, assets = {}, kit, mode, voiceover = [], subtitles = [] }) {
   validateFiles(files)
   validateAssets(assets)
 
   const project = parseProject(files)
   const assetUrls = buildAssetUrls(assets)
-  const html = renderHtml({ project, files, assetUrls, kit, mode })
+  const html = renderHtml({ project, files, assetUrls, kit, mode, voiceover, subtitles })
 
   return { html, project }
 }

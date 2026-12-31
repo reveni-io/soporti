@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { and, eq, notInArray } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
 let calls = []
@@ -20,8 +21,16 @@ function makeChain(op, target) {
       call.steps.where = condition
       return chain
     },
+    leftJoin: (table, condition) => {
+      call.steps.leftJoin = condition
+      return chain
+    },
     orderBy: () => chain,
     limit: () => chain,
+    for: mode => {
+      call.steps.for = mode
+      return chain
+    },
     set: v => {
       call.steps.set = v
       return chain
@@ -41,7 +50,12 @@ function makeChain(op, target) {
 }
 
 const handle = {
-  select: () => makeChain('select'),
+  select: columns => {
+    const chain = makeChain('select')
+    calls.at(-1).columns = columns
+
+    return chain
+  },
   insert: table => makeChain('insert', table),
   update: table => makeChain('update', table),
   delete: table => makeChain('delete', table),
@@ -57,6 +71,7 @@ const {
   getVideo,
   claimStoryboardDraft,
   saveStoryboard,
+  editStoryboard,
   failStoryboard,
   failInterruptedStoryboards,
   deleteVideo,
@@ -65,6 +80,7 @@ const {
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BRIEF = { idea: 'Refunds in one click', format: '16:9', durationSeconds: 30 }
 const STORYBOARD = { title: 'Refunds', scenes: [] }
+const DIALECT = new PgDialect()
 
 function ownedInStage(stage) {
   return and(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)), eq(videos.stage, stage))
@@ -102,6 +118,28 @@ describe('listVideoSummaries', () => {
     expect(await listVideoSummaries(7)).toEqual(rows)
     expect(calls[0].steps.where).toEqual(eq(videos.userId, 7))
   })
+
+  it('reads the length of each storyboard as a number', async () => {
+    queue = [[]]
+
+    await listVideoSummaries(7)
+
+    expect(calls).toHaveLength(1)
+
+    const { sql } = DIALECT.sqlToQuery(calls[0].columns.storyboardSeconds.getSQL())
+
+    expect(sql).toBe(`("videos"."storyboard" ->> 'durationSeconds')::double precision`)
+  })
+
+  it('looks for the original of a variant only among the videos of the same user', async () => {
+    queue = [[]]
+
+    await listVideoSummaries(7)
+
+    const { sql, params } = DIALECT.sqlToQuery(calls[0].steps.leftJoin)
+    expect(sql).toContain('"parent_videos"."user_id" = $1')
+    expect(params).toEqual([7])
+  })
 })
 
 describe('getVideo', () => {
@@ -114,6 +152,14 @@ describe('getVideo', () => {
     expect(video).toEqual({ id: VIDEO_ID, title: 'Refunds', messages })
     expect(calls[0].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
     expect(calls[1].target).toBe('video_messages')
+  })
+
+  it('numbers the scenes of a storyboard written before scenes had ids', async () => {
+    queue = [[{ id: VIDEO_ID, storyboard: { title: 'Refunds', scenes: [{ title: 'One' }, { title: 'Two' }] } }], []]
+
+    const video = await getVideo(VIDEO_ID, 7)
+
+    expect(video.storyboard.scenes.map(scene => scene.id)).toEqual(['scene-1', 'scene-2'])
   })
 
   it('returns null without loading messages when the video is missing or not owned', async () => {
@@ -155,13 +201,21 @@ describe('saveStoryboard', () => {
   it('saves the storyboard, leaves drafting and adds the assistant reply', async () => {
     queue = [[{ id: VIDEO_ID }], []]
 
-    const saved = await saveStoryboard(VIDEO_ID, 7, { title: 'Refunds', storyboard: STORYBOARD, reply: 'Here it is.' })
+    const notices = { missingImages: ['Acme Pay'], missingLibraries: [] }
+
+    const saved = await saveStoryboard(VIDEO_ID, 7, {
+      title: 'Refunds',
+      storyboard: STORYBOARD,
+      notices,
+      reply: 'Here it is.',
+    })
 
     expect(saved).toBe(true)
     expect(calls[0].steps.where).toEqual(ownedInStage('drafting'))
     expect(calls[0].steps.set).toMatchObject({
       title: 'Refunds',
       storyboard: STORYBOARD,
+      storyboardNotices: notices,
       stage: 'storyboard',
       storyboardError: null,
     })
@@ -172,6 +226,60 @@ describe('saveStoryboard', () => {
     queue = [[]]
 
     expect(await saveStoryboard(VIDEO_ID, 7, { title: 'Refunds', storyboard: STORYBOARD, reply: 'Hi' })).toBe(false)
+    expect(calls).toHaveLength(1)
+  })
+})
+
+describe('editStoryboard', () => {
+  const LEGACY = { title: 'Refunds', scenes: [{ title: 'One' }, { title: 'Two' }] }
+
+  function keepFirst(storyboard) {
+    return { value: { ...storyboard, scenes: storyboard.scenes.slice(0, 1) } }
+  }
+
+  it('locks the owned video, applies the edit to its storyboard and saves the result', async () => {
+    queue = [[{ stage: 'storyboard', storyboard: LEGACY }], []]
+
+    expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'ok' })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
+    expect(calls[0].steps.for).toBe('update')
+    expect(calls[1].op).toBe('update')
+    expect(calls[1].steps.where).toEqual(and(eq(videos.id, VIDEO_ID), eq(videos.userId, 7)))
+    expect(calls[1].steps.set).toEqual({
+      storyboard: { title: 'Refunds', scenes: [{ title: 'One', id: 'scene-1' }] },
+      updatedAt: expect.any(Date),
+    })
+  })
+
+  it('returns not found for a video that is missing or not owned', async () => {
+    queue = [[]]
+
+    expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'not_found' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('refuses to edit outside the storyboard stage or without a storyboard, saying which stage it is in', async () => {
+    queue = [[{ stage: 'drafting', storyboard: LEGACY }], [{ stage: 'production', storyboard: LEGACY }]]
+
+    expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'conflict', stage: 'drafting' })
+    expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'conflict', stage: 'production' })
+
+    queue = [[{ stage: 'storyboard', storyboard: null }]]
+
+    expect(await editStoryboard(VIDEO_ID, 7, keepFirst)).toEqual({ status: 'conflict', stage: 'storyboard' })
+    expect(calls.filter(call => call.op === 'update')).toHaveLength(0)
+  })
+
+  it('saves nothing when the edit does not fit the storyboard', async () => {
+    queue = [[{ stage: 'storyboard', storyboard: LEGACY }]]
+
+    const result = await editStoryboard(VIDEO_ID, 7, () => {
+      return { error: 'A scene of the edit is no longer in the storyboard.' }
+    })
+
+    expect(result).toEqual({ status: 'invalid', error: 'A scene of the edit is no longer in the storyboard.' })
     expect(calls).toHaveLength(1)
   })
 })

@@ -591,8 +591,10 @@ export const videos = pgTable(
     title: text('title').notNull(),
     brief: jsonb('brief').notNull(),
     storyboard: jsonb('storyboard'),
+    storyboardNotices: jsonb('storyboard_notices'),
     stage: text('stage').notNull(),
     storyboardError: text('storyboard_error'),
+    pendingRequest: text('pending_request'),
     parentVideoId: uuid('parent_video_id').references(() => videos.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -644,10 +646,19 @@ export const videoVersions = pgTable(
     attempts: integer('attempts').notNull().default(0),
     previewReady: boolean('preview_ready').notNull().default(false),
     readSources: jsonb('read_sources').notNull().default([]),
+    voiceover: jsonb('voiceover'),
     durationMs: integer('duration_ms'),
     sizeBytes: integer('size_bytes'),
     mp4: bytea('mp4'),
     thumbnail: bytea('thumbnail'),
+    exportStatus: text('export_status'),
+    exportProgress: integer('export_progress'),
+    exportEtaSeconds: integer('export_eta_seconds'),
+    exportError: text('export_error'),
+    exportCancelRequested: boolean('export_cancel_requested').notNull().default(false),
+    exportSubtitles: boolean('export_subtitles').notNull().default(false),
+    exportQueuedAt: timestamp('export_queued_at', { withTimezone: true }),
+    exportedAt: timestamp('exported_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     queuedAt: timestamp('queued_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
@@ -656,6 +667,7 @@ export const videoVersions = pgTable(
   table => [
     uniqueIndex('video_versions_video_version_idx').on(table.videoId, table.version),
     index('video_versions_status_queued_idx').on(table.status, table.queuedAt),
+    index('video_versions_export_queued_idx').on(table.exportStatus, table.exportQueuedAt),
   ]
 )
 
@@ -683,8 +695,58 @@ export const videoAssets = pgTable(
     mimeType: text('mime_type').notNull(),
     data: bytea('data').notNull(),
     sha256: text('sha256').notNull(),
+    source: jsonb('source'),
   },
   table => [uniqueIndex('video_assets_video_name_idx').on(table.videoId, table.name)]
+)
+
+export const videoVoiceClips = pgTable(
+  'video_voice_clips',
+  {
+    id: serial('id').primaryKey(),
+    videoId: uuid('video_id')
+      .notNull()
+      .references(() => videos.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    text: text('text').notNull(),
+    provider: text('provider').notNull(),
+    voice: text('voice').notNull(),
+    pcm: bytea('pcm').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('video_voice_clips_video_key_idx').on(table.videoId, table.key)]
+)
+
+export const videoUiPieces = pgTable(
+  'video_ui_pieces',
+  {
+    id: serial('id').primaryKey(),
+    repo: text('repo').notNull(),
+    folder: text('folder').notNull(),
+    file: text('file').notNull(),
+    draws: text('draws').notNull(),
+    content: text('content').notNull(),
+    sources: jsonb('sources').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('video_ui_pieces_repo_folder_file_idx').on(table.repo, table.folder, table.file)]
+)
+
+export const videoUiPieceAssets = pgTable(
+  'video_ui_piece_assets',
+  {
+    id: serial('id').primaryKey(),
+    pieceId: integer('piece_id')
+      .notNull()
+      .references(() => videoUiPieces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    data: bytea('data').notNull(),
+    sha256: text('sha256').notNull(),
+    source: jsonb('source').notNull(),
+  },
+  table => [uniqueIndex('video_ui_piece_assets_piece_name_idx').on(table.pieceId, table.name)]
 )
 
 export const videoFrames = pgTable(

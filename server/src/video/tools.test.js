@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { exampleProjectFixture } from './__fixtures__/example-project.js'
 
 vi.mock('../agent/tools.js', () => ({ buildRepoTools: vi.fn(() => [{ name: 'get_file_contents' }]) }))
-vi.mock('../repo-pool/index.js', () => ({ readBinaryFile: vi.fn() }))
+vi.mock('../repo-pool/index.js', () => ({ hashFiles: vi.fn(), readBinaryFile: vi.fn() }))
 vi.mock('../db/attachment-images.js', () => ({ getAttachmentImages: vi.fn() }))
 vi.mock('../db/video-versions.js', () => ({ addReadSource: vi.fn() }))
 vi.mock('../db/video-files.js', () => {
@@ -19,16 +19,19 @@ vi.mock('../db/video-files.js', () => {
   }
 })
 vi.mock('./inspect.js', () => ({ inspectProject: vi.fn() }))
+vi.mock('./version-voiceover.js', () => ({ changeVoiceoverLine: vi.fn(), loadVersionVoiceover: vi.fn() }))
 vi.mock('./contact-sheet.js', () => ({ captureContactSheet: vi.fn() }))
 
 const { buildRepoTools } = await import('../agent/tools.js')
-const { readBinaryFile } = await import('../repo-pool/index.js')
+const { hashFiles, readBinaryFile } = await import('../repo-pool/index.js')
 const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { addReadSource } = await import('../db/video-versions.js')
 const files = await import('../db/video-files.js')
 const { inspectProject } = await import('./inspect.js')
+const { changeVoiceoverLine, loadVersionVoiceover } = await import('./version-voiceover.js')
 const { captureContactSheet } = await import('./contact-sheet.js')
 const { buildVideoTools, describeToolStep, runVideoCheck } = await import('./tools.js')
+const { VideoProjectError } = await import('./project-error.js')
 
 const KB = 1024
 const MB = 1024 * KB
@@ -39,6 +42,8 @@ const WOFF2_BASE64 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 2)]).
 const VIEW = { repo: 'acme/web', path: 'views/checkout' }
 const STYLES = { repo: 'acme/web', path: 'views/checkout.styles' }
 const BUTTON = { repo: 'acme/ui', path: 'button/index' }
+const VIEW_SHA = 'a'.repeat(64)
+const STYLES_SHA = 'b'.repeat(64)
 
 let ctx
 
@@ -60,7 +65,7 @@ function context() {
       },
     },
     reporter: { event: vi.fn() },
-    state: { lastCheck: { ok: true }, revision: 0, pendingSources: new Map() },
+    state: { lastCheck: { ok: true }, revision: 0, pendingSources: new Map(), readSources: new Map() },
   }
 }
 
@@ -100,8 +105,60 @@ beforeEach(() => {
   files.listVideoAssets.mockResolvedValue([{ name: 'logo.svg', mimeType: 'image/svg+xml', bytes: KB }])
   files.readProjectFiles.mockResolvedValue(exampleProjectFixture.files)
   files.loadVideoAssets.mockResolvedValue(exampleProjectFixture.assets)
+  loadVersionVoiceover.mockResolvedValue([])
   files.saveVersionFrame.mockResolvedValue(9)
   inspectProject.mockResolvedValue(report())
+})
+
+describe('set_voiceover_line', () => {
+  const SCRIPT = [{ sceneId: 'aaaa1111', key: 'k1', text: 'Some orders repeat.', durationMs: 2340 }]
+
+  it('is only there for a version whose voiceover has lines', () => {
+    expect(findTool('set_voiceover_line')).toBeUndefined()
+
+    ctx.job.voiceover = []
+    expect(findTool('set_voiceover_line')).toBeUndefined()
+
+    ctx.job.voiceover = SCRIPT
+    expect(findTool('set_voiceover_line')).toBeDefined()
+  })
+
+  it('records the new line of a scene, returns its length and asks for a new check', async () => {
+    const signal = new AbortController().signal
+    const changed = { sceneId: 'aaaa1111', seconds: 2.5, sceneSeconds: 4 }
+
+    ctx.job.voiceover = SCRIPT
+    ctx.signal = signal
+    changeVoiceoverLine.mockResolvedValue(changed)
+
+    const result = await invokeJson('set_voiceover_line', { sceneId: 'aaaa1111', text: '  Most orders come back. ' })
+
+    expect(result).toEqual(changed)
+    expect(changeVoiceoverLine).toHaveBeenCalledTimes(1)
+    expect(changeVoiceoverLine).toHaveBeenCalledWith(ctx.job, {
+      sceneId: 'aaaa1111',
+      text: 'Most orders come back.',
+      signal,
+    })
+    expect(ctx.state.lastCheck).toBeNull()
+    expect(ctx.state.revision).toBe(1)
+  })
+
+  it('hands the reason back to the model when the line cannot be changed', async () => {
+    ctx.job.voiceover = SCRIPT
+    changeVoiceoverLine.mockRejectedValue(new VideoProjectError('This video has no scene ffff9999.'))
+
+    const result = await invokeJson('set_voiceover_line', { sceneId: 'ffff9999', text: 'Hello.' })
+
+    expect(result).toEqual({ error: 'This video has no scene ffff9999.' })
+    expect(ctx.state.lastCheck).toEqual({ ok: true })
+  })
+
+  it('names the step it shows in the studio', () => {
+    expect(describeToolStep('set_voiceover_line', '{"sceneId":"aaaa1111","text":"Hi."}')).toBe(
+      'Recording a new voiceover line'
+    )
+  })
 })
 
 describe('buildVideoTools', () => {
@@ -375,10 +432,12 @@ describe('asset tools', () => {
     })
 
     expect(readBinaryFile).toHaveBeenCalledWith('acme/web', 'public/fonts/Inter-600.woff2', { maxBytes: 2 * MB })
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {
       name: 'inter-600.woff2',
       mimeType: 'font/woff2',
       data: font,
+      source: { repo: 'acme/web', path: 'public/fonts/Inter-600.woff2' },
     })
     expect(result).toEqual({
       name: 'inter-600.woff2',
@@ -388,6 +447,15 @@ describe('asset tools', () => {
       js: "R.asset('inter-600.woff2')",
     })
     expect(ctx.state.lastCheck).toBeNull()
+  })
+
+  it('keeps the repository file an asset was copied from, without a leading slash', async () => {
+    readBinaryFile.mockResolvedValue(Buffer.from('<svg/>'))
+
+    await invokeJson('copy_repo_asset', { repo: 'acme/web', path: '/public/logo.svg', name: 'logo.svg' })
+
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
+    expect(files.saveVideoAsset.mock.calls[0][1].source).toEqual({ repo: 'acme/web', path: 'public/logo.svg' })
   })
 
   it('refuses a repo outside the brief without reading it', async () => {
@@ -434,10 +502,12 @@ describe('asset tools', () => {
     const result = await invokeJson('use_attachment_image', { imageId: IMAGE_ID, name: 'screenshot.png' })
 
     expect(getAttachmentImages).toHaveBeenCalledWith([IMAGE_ID], 7)
+    expect(files.saveVideoAsset).toHaveBeenCalledTimes(1)
     expect(files.saveVideoAsset).toHaveBeenCalledWith('video-1', {
       name: 'screenshot.png',
       mimeType: 'image/png',
       data: PNG,
+      source: null,
     })
     expect(result.css).toBe('url("assets/screenshot.png")')
   })
@@ -482,6 +552,18 @@ describe('check_video', () => {
       seekMs: 1.2,
     })
     expect(ctx.state.lastCheck.ok).toBe(true)
+    expect(html).not.toContain('window.__VOICE__ = ')
+  })
+
+  it('bundles the voiceover recorded for the version, so the check places and hears it', async () => {
+    loadVersionVoiceover.mockResolvedValue([{ sceneId: 'aaaa1111', pcm: Buffer.alloc(4), durationMs: 2400 }])
+
+    await invokeJson('check_video', {})
+
+    expect(loadVersionVoiceover).toHaveBeenCalledTimes(1)
+    expect(loadVersionVoiceover).toHaveBeenCalledWith(41, 'video-1')
+    expect(inspectProject).toHaveBeenCalledTimes(1)
+    expect(inspectProject.mock.calls[0][0].html).toContain('window.__VOICE__ = {"sampleRate":24000,"clips":{"aaaa1111"')
   })
 
   it('reports a project that cannot be bundled without opening a browser', async () => {
@@ -526,6 +608,53 @@ describe('check_video', () => {
 
     await expect(runVideoCheck(ctx)).rejects.toThrow('Chromium crashed')
   })
+
+  it('counts the files opened for the version an edit starts from as opened for its pieces', async () => {
+    const manifest = { 'ui/button.js': { draws: 'Buttons', sources: [VIEW] } }
+    ctx.state.readSources = new Map([[`${VIEW.repo}:${VIEW.path}`, VIEW_SHA]])
+    files.readProjectFiles.mockResolvedValue({
+      ...exampleProjectFixture.files,
+      'ui/button.js': '',
+      'ui/pieces.json': JSON.stringify(manifest),
+    })
+
+    const result = await invokeJson('check_video', {})
+
+    expect(result.warnings).toEqual([])
+  })
+
+  it('warns about UI pieces that are not declared or name files never opened, without failing', async () => {
+    const manifest = { 'ui/button.js': { draws: 'Buttons', sources: [VIEW, STYLES] } }
+    ctx.state.readSources = new Map([[`${VIEW.repo}:${VIEW.path}`, 'sha']])
+    files.readProjectFiles.mockResolvedValue({
+      ...exampleProjectFixture.files,
+      'ui/button.js': '',
+      'ui/table.js': '',
+      'ui/pieces.json': JSON.stringify(manifest),
+    })
+    inspectProject.mockResolvedValue(report({ warnings: ['The soundtrack is quiet.'] }))
+
+    const result = await invokeJson('check_video', {})
+
+    expect(result.ok).toBe(true)
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toEqual([
+      'The soundtrack is quiet.',
+      '"ui/table.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
+      '"ui/button.js" is drawn from files that were never opened for this project (acme/web views/checkout.styles): open them with get_file_contents, or remove them from its sources.',
+    ])
+  })
+
+  it('warns about UI pieces even when the project cannot be bundled', async () => {
+    files.readProjectFiles.mockResolvedValue({ 'scenes.js': 'R.video({})', 'ui/button.js': '' })
+
+    const result = await runVideoCheck(ctx)
+
+    expect(result.ok).toBe(false)
+    expect(result.warnings).toEqual([
+      '"ui/button.js" is under ui/ but ui/pieces.json does not declare it: declare what it draws and its sources, or move it out of ui/.',
+    ])
+  })
 })
 
 describe('check_video source files', () => {
@@ -540,6 +669,10 @@ describe('check_video source files', () => {
 
   beforeEach(() => {
     addReadSource.mockResolvedValue()
+    hashFiles.mockImplementation(async (_repo, [path]) => {
+      const hashes = { 'views/checkout': VIEW_SHA, 'views/checkout.styles': STYLES_SHA, 'views/other': 'c'.repeat(64) }
+      return new Map(hashes[path] ? [[path, hashes[path]]] : [])
+    })
   })
 
   it('fails the check while a source file is unopened, naming every one of them by repo before the other errors', async () => {
@@ -559,14 +692,16 @@ describe('check_video source files', () => {
     expect(ctx.state.lastCheck.ok).toBe(false)
   })
 
-  it('records a successful read of a source file, with a leading slash, and lets the next check pass', async () => {
+  it('records a successful read of a source file, with a leading slash and its hash, and lets the next check pass', async () => {
     ctx.state.pendingSources = pending(VIEW)
 
     await readFile({ repo: 'acme/web', path: '/views/checkout' })
     const result = await runVideoCheck(ctx)
 
+    expect(hashFiles).toHaveBeenCalledTimes(1)
+    expect(hashFiles).toHaveBeenCalledWith('acme/web', ['views/checkout'])
     expect(addReadSource).toHaveBeenCalledTimes(1)
-    expect(addReadSource).toHaveBeenCalledWith(41, VIEW)
+    expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: VIEW_SHA })
     expect(ctx.state.revision).toBe(1)
     expect(result).toMatchObject({ ok: true, errors: [] })
     expect(result.nextStep).toBeUndefined()
@@ -585,17 +720,58 @@ describe('check_video source files', () => {
     ])
   })
 
-  it('ignores reads of files that are not pending sources', async () => {
+  it('records the reads of other files with their hash, without changing what the check requires', async () => {
     ctx.state.pendingSources = pending(VIEW)
 
     await readFile({ repo: 'acme/web', path: 'views/other' })
     await readFile({ repo: 'acme/ui', path: 'views/checkout' })
     const result = await invokeJson('check_video', {})
 
-    expect(addReadSource).not.toHaveBeenCalled()
+    expect(addReadSource).toHaveBeenCalledTimes(2)
+    expect(addReadSource).toHaveBeenNthCalledWith(1, 41, { repo: 'acme/web', path: 'views/other', sha: 'c'.repeat(64) })
+    expect(addReadSource).toHaveBeenNthCalledWith(2, 41, { repo: 'acme/ui', path: 'views/checkout', sha: VIEW_SHA })
+    expect(ctx.state.revision).toBe(0)
     expect(result.errors).toEqual([
       "These files of the storyboard's screens were never opened: acme/web (views/checkout).",
     ])
+  })
+
+  it('records a file again only when its content changed since the last read', async () => {
+    ctx.state.readSources = new Map([[`${STYLES.repo}:${STYLES.path}`, 'd'.repeat(64)]])
+
+    await readFile(VIEW)
+    await readFile(VIEW)
+    await readFile(STYLES)
+
+    expect(addReadSource).toHaveBeenCalledTimes(2)
+    expect(addReadSource).toHaveBeenNthCalledWith(1, 41, { ...VIEW, sha: VIEW_SHA })
+    expect(addReadSource).toHaveBeenNthCalledWith(2, 41, { ...STYLES, sha: STYLES_SHA })
+    expect(ctx.state.readSources).toEqual(
+      new Map([
+        [`${STYLES.repo}:${STYLES.path}`, STYLES_SHA],
+        [`${VIEW.repo}:${VIEW.path}`, VIEW_SHA],
+      ])
+    )
+  })
+
+  it('records a read without its hash when the file cannot be hashed', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    ctx.state.pendingSources = pending(VIEW)
+    hashFiles.mockRejectedValue(new Error('clone failed'))
+
+    await readFile(VIEW)
+    const result = await runVideoCheck(ctx)
+
+    expect(addReadSource).toHaveBeenCalledTimes(1)
+    expect(addReadSource).toHaveBeenCalledWith(41, { ...VIEW, sha: null })
+    expect(result).toMatchObject({ ok: true, errors: [] })
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[videos] Failed to hash a file the video agent read:',
+      'acme/web',
+      'clone failed'
+    )
+    consoleError.mockRestore()
   })
 
   it('still counts a read whose record could not be saved', async () => {

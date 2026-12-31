@@ -113,6 +113,26 @@ async function captureWithBrowser(browser, { html, times, columns }) {
   return { png, errors: [...errors, ...pageErrors, ...warnings] }
 }
 
+export async function captureFrame({ html, t, signal }) {
+  const browser = await launchBrowser()
+  const closeOnAbort = () => browser.close()
+
+  signal?.addEventListener('abort', closeOnAbort, { once: true })
+
+  try {
+    signal?.throwIfAborted()
+
+    const session = await openProjectPage(browser, html)
+
+    if (session.bootError) throw new Error(session.bootError)
+
+    return await captureTile(session.page, t)
+  } finally {
+    signal?.removeEventListener('abort', closeOnAbort)
+    await browser.close()
+  }
+}
+
 export async function captureContactSheet({ html, times, columns = DEFAULT_COLUMNS }) {
   validateTimes(times)
 

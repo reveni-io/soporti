@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
 
 const { filterExistingFiles } = await import('../repo-pool/index.js')
-const { verifySceneSources } = await import('./sources.js')
+const { mapReadSources, verifySceneSources } = await import('./sources.js')
 
 const REPOS = ['acme/shop', 'acme/ui']
 
@@ -158,5 +158,22 @@ describe('verifySceneSources', () => {
       'Clone failed for acme/shop: ***',
     ])
     consoleError.mockRestore()
+  })
+})
+
+describe('mapReadSources', () => {
+  it('maps every file read to the hash of its last read, or null when it has none', () => {
+    const reads = [
+      { repo: 'acme/shop', path: 'src/button', sha: 'a' },
+      { repo: 'acme/ui', path: 'src/button' },
+      { repo: 'acme/shop', path: 'src/button', sha: 'b' },
+    ]
+
+    expect(mapReadSources(reads)).toEqual(
+      new Map([
+        ['acme/shop:src/button', 'b'],
+        ['acme/ui:src/button', null],
+      ])
+    )
   })
 })

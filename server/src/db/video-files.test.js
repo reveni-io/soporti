@@ -111,14 +111,17 @@ describe('assets', () => {
     expect(await db.listVideoAssets(VIDEO_ID)).toEqual([{ name: 'logo.svg', mimeType: 'image/svg+xml', bytes: 300 }])
   })
 
-  it('loads the assets as the bundle expects them', async () => {
+  it('loads the assets as the bundle expects them, with their hash and the repository file they come from', async () => {
     const data = Buffer.from('<svg/>')
-    queue = [[{ name: 'logo.svg', mimeType: 'image/svg+xml', data }]]
+    const source = { repo: 'acme/shop', path: 'public/logo.svg' }
+    queue = [[{ name: 'logo.svg', mimeType: 'image/svg+xml', data, sha256: 'abc', source }]]
 
-    expect(await db.loadVideoAssets(VIDEO_ID)).toEqual({ 'logo.svg': { mimeType: 'image/svg+xml', data } })
+    expect(await db.loadVideoAssets(VIDEO_ID)).toEqual({
+      'logo.svg': { mimeType: 'image/svg+xml', data, sha256: 'abc', source },
+    })
   })
 
-  it('upserts an asset with its sha256', async () => {
+  it('upserts an asset with its sha256 and no origin unless one is given', async () => {
     queue = [[]]
 
     const sha256 = await db.saveVideoAsset(VIDEO_ID, {
@@ -129,8 +132,21 @@ describe('assets', () => {
 
     expect(sha256).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
     const [insert] = writes('insert', 'video_assets')
-    expect(insert.steps.values).toMatchObject({ videoId: VIDEO_ID, name: 'a.svg', sha256 })
-    expect(insert.steps.onConflict.set).toMatchObject({ mimeType: 'image/svg+xml', sha256 })
+    expect(insert.steps.values).toMatchObject({ videoId: VIDEO_ID, name: 'a.svg', sha256, source: null })
+    expect(insert.steps.onConflict.set).toMatchObject({ mimeType: 'image/svg+xml', sha256, source: null })
+  })
+
+  it('saves the repository file an asset was copied from, and replaces it when the asset is replaced', async () => {
+    const source = { repo: 'acme/shop', path: 'public/logo.svg' }
+    queue = [[]]
+
+    await db.saveVideoAsset(VIDEO_ID, { name: 'a.svg', mimeType: 'image/svg+xml', data: Buffer.from('abc'), source })
+
+    const inserts = writes('insert', 'video_assets')
+
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0].steps.values.source).toEqual(source)
+    expect(inserts[0].steps.onConflict.set.source).toEqual(source)
   })
 })
 

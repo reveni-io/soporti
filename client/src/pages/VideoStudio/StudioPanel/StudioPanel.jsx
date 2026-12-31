@@ -1,18 +1,31 @@
 import StoryboardPanel from '../StoryboardPanel/StoryboardPanel.jsx'
 import ProductionPanel from '../ProductionPanel/ProductionPanel.jsx'
-import { VIDEO_STAGES } from '../../../constants.js'
+import { VIDEO_STAGES, VIDEO_STEPS } from '../../../constants.js'
 import './StudioPanel.css'
 
 const SKELETON_ROWS = ['first', 'second', 'third']
 
-export default function StudioPanel({ video, token, onLogout, busy, actions }) {
+export default function StudioPanel({
+  video,
+  step = VIDEO_STEPS.VIDEO,
+  selection,
+  token,
+  onLogout,
+  busy,
+  actions,
+  editor,
+  voice,
+  onGenerate,
+}) {
   const { stage, storyboard } = video
 
-  if (stage === VIDEO_STAGES.PRODUCTION) {
+  if (stage === VIDEO_STAGES.PRODUCTION && step === VIDEO_STEPS.VIDEO) {
     return (
       <ProductionPanel
         key={video.versions[0]?.version}
         video={video}
+        version={selection.version}
+        onSelectVersion={selection.select}
         token={token}
         onLogout={onLogout}
         busy={busy}
@@ -23,9 +36,11 @@ export default function StudioPanel({ video, token, onLogout, busy, actions }) {
   if (storyboard) {
     return (
       <StoryboardPanel
-        storyboard={storyboard}
+        video={video}
+        editor={editor}
+        voice={voice}
         canGenerate={stage === VIDEO_STAGES.STORYBOARD && !busy}
-        onGenerate={actions.generate}
+        onGenerate={onGenerate}
       />
     )
   }

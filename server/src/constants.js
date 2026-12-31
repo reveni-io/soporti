@@ -150,6 +150,8 @@ export const PROMPT_SECTION_SEPARATOR = '\n\n---\n\n'
 
 export const MAX_CHAT_MESSAGE_LENGTH = 150_000
 export const MAX_ATTACHMENTS_PER_MESSAGE = 3
+export const BYTES_PER_KB = 1024
+export const BYTES_PER_MB = 1024 * BYTES_PER_KB
 export const MAX_ATTACHMENT_MB = 10
 export const MAX_ATTACHMENT_BYTES = MAX_ATTACHMENT_MB * 1024 * 1024
 export const MAX_ATTACHMENT_CHARS = 50_000
@@ -160,6 +162,8 @@ export const MAX_ATTACHMENT_NAME_LENGTH = 200
 
 export const VOICE_OPTIONS = ['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse']
 export const DEFAULT_VOICE = 'ash'
+export const SPEECH_SAMPLE_RATE = 24_000
+export const SPEECH_BYTES_PER_SAMPLE = 2
 export const MAX_SPEECH_CHARS = 1_000
 const MAX_VOICE_AUDIO_MB = 10
 export const MAX_VOICE_AUDIO_BYTES = MAX_VOICE_AUDIO_MB * 1024 * 1024
@@ -253,12 +257,13 @@ export const VIDEO_STAGE_PRODUCTION = 'production'
 export const VIDEO_ROLE_USER = 'user'
 export const VIDEO_ROLE_ASSISTANT = 'assistant'
 export const VIDEO_KIND_COMPOSE = 'compose'
-export const VIDEO_KIND_RENDER = 'render'
 export const VIDEO_STATUS_QUEUED = 'queued'
 export const VIDEO_STATUS_RUNNING = 'running'
 export const VIDEO_STATUS_READY = 'ready'
 export const VIDEO_STATUS_FAILED = 'failed'
 export const VIDEO_STATUS_CANCELLED = 'cancelled'
+export const VIDEO_ACTIVE_STATUSES = [VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING]
+export const VIDEO_PHASE_VOICE = 'voice'
 export const VIDEO_PHASE_PREPARING = 'preparing'
 export const VIDEO_PHASE_COMPOSING = 'composing'
 export const VIDEO_PHASE_MUSIC = 'music'
@@ -266,11 +271,15 @@ export const VIDEO_PHASE_RENDERING = 'rendering'
 export const VIDEO_PHASE_FINALIZING = 'finalizing'
 export const VIDEO_RESULT_OK = 'ok'
 export const VIDEO_RESULT_NOT_FOUND = 'not_found'
-export const VIDEO_RESULT_BUSY = 'busy'
+export const VIDEO_RESULT_PENDING = 'pending'
+export const VIDEO_RESULT_TOO_LONG = 'too_long'
+export const VIDEO_MESSAGE_MAX_LENGTH = 4000
 export const VIDEO_RESULT_CONFLICT = 'conflict'
+export const VIDEO_RESULT_INVALID = 'invalid'
 export const VIDEO_RESULT_IDLE = 'idle'
 export const VIDEO_RESULT_CANCELLED = 'cancelled'
 export const VIDEO_RESULT_CANCELLING = 'cancelling'
+export const VIDEO_PROJECT_FILE = 'project.json'
 export const VIDEO_AUDIENCE_LABELS = {
   customers: 'people who use the product',
   internal: 'the company itself',
@@ -278,6 +287,9 @@ export const VIDEO_AUDIENCE_LABELS = {
   developers: 'developers',
 }
 export const MAX_VIDEO_SCENE_SOURCES = 8
+export const MIN_VIDEO_DURATION_SECONDS = 5
+export const MAX_VIDEO_DURATION_SECONDS = 90
+export const MAX_NARRATION_LENGTH = 1000
 
 export const ANALYTICS_STATUS_GENERATING = 'generating'
 export const ANALYTICS_STATUS_READY = 'ready'
@@ -329,6 +341,13 @@ export const MCP_JOB_RETENTION_MS = 15 * 60_000
 export const MCP_MAX_JOBS_PER_USER = 5
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const MAX_CSS_ASSET_NAME_LENGTH = 200
+export const CSS_ASSET_URL_RE = new RegExp(
+  String.raw`url\(\s*(['"]?)assets\/([^'")\s]{0,${MAX_CSS_ASSET_NAME_LENGTH}})\1\s*\)`,
+  'g'
+)
+export const UI_TOKENS_FILE = 'ui/tokens.css'
+export const UI_PIECES_MANIFEST = 'ui/pieces.json'
 export const MAX_EMAIL_LENGTH = 254
 
 export const REVIEW_TURN_LIMIT_ERROR = 'REVIEW_TURN_LIMIT'

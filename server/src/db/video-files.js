@@ -62,20 +62,26 @@ export async function listVideoAssets(videoId) {
 
 export async function loadVideoAssets(videoId) {
   const rows = await getDb()
-    .select({ name: videoAssets.name, mimeType: videoAssets.mimeType, data: videoAssets.data })
+    .select({
+      name: videoAssets.name,
+      mimeType: videoAssets.mimeType,
+      data: videoAssets.data,
+      sha256: videoAssets.sha256,
+      source: videoAssets.source,
+    })
     .from(videoAssets)
     .where(eq(videoAssets.videoId, videoId))
 
-  return Object.fromEntries(rows.map(row => [row.name, { mimeType: row.mimeType, data: row.data }]))
+  return Object.fromEntries(rows.map(({ name, ...asset }) => [name, asset]))
 }
 
-export async function saveVideoAsset(videoId, { name, mimeType, data }) {
+export async function saveVideoAsset(videoId, { name, mimeType, data, source = null }) {
   const sha256 = createHash('sha256').update(data).digest('hex')
 
   await getDb()
     .insert(videoAssets)
-    .values({ videoId, name, mimeType, data, sha256 })
-    .onConflictDoUpdate({ target: [videoAssets.videoId, videoAssets.name], set: { mimeType, data, sha256 } })
+    .values({ videoId, name, mimeType, data, sha256, source })
+    .onConflictDoUpdate({ target: [videoAssets.videoId, videoAssets.name], set: { mimeType, data, sha256, source } })
 
   return sha256
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Message from '../../../common/Message/Message.jsx'
 import VideoComposer from './VideoComposer/VideoComposer.jsx'
 import { VIDEO_STAGES } from '../../../constants.js'
-import { isComposing, isRendering } from '../version-state.js'
+import { isComposing } from '../version-state.js'
 import './VideoConversation.css'
 
 const COMPOSER_PLACEHOLDERS = {
@@ -11,17 +11,26 @@ const COMPOSER_PLACEHOLDERS = {
   [VIDEO_STAGES.PRODUCTION]: 'Request a change…',
 }
 
-const COMPOSING_HINT = 'You can request a change once Soporti has composed this version.'
-const RENDERING_HINT = 'Sending a change stops the current render and starts a new version.'
+const NEXT_VERSION_PLACEHOLDER = 'What should change in the next version?'
+const NEXT_VERSION_LABEL = 'Add to the next version'
+const KEPT_HINT = 'Your changes are kept for the next version: retry this one or send another change to start it.'
 const OPEN_COMPOSER = { disabled: false, hint: null }
+
+function composingState(video, latest) {
+  const hint = video.pendingRequest
+    ? `Added to the next version: it starts as soon as version ${latest.version} is ready.`
+    : `Write here if something comes to mind: Soporti starts on it as soon as version ${latest.version} is ready.`
+
+  return { disabled: false, placeholder: NEXT_VERSION_PLACEHOLDER, submitLabel: NEXT_VERSION_LABEL, hint }
+}
 
 function composerState(video) {
   const latest = video.versions[0]
 
-  if (video.stage === VIDEO_STAGES.DRAFTING) return { disabled: true, hint: null }
+  if (video.stage === VIDEO_STAGES.DRAFTING) return { ...OPEN_COMPOSER, disabled: true }
   if (video.stage !== VIDEO_STAGES.PRODUCTION || !latest) return OPEN_COMPOSER
-  if (isComposing(latest)) return { disabled: true, hint: COMPOSING_HINT }
-  if (isRendering(latest)) return { disabled: false, hint: RENDERING_HINT }
+  if (isComposing(latest)) return composingState(video, latest)
+  if (video.pendingRequest) return { ...OPEN_COMPOSER, hint: KEPT_HINT }
 
   return OPEN_COMPOSER
 }
@@ -63,7 +72,8 @@ export default function VideoConversation({ video, token, busy, onSend, onRetry 
       {composer.hint && <p className="video-conversation__hint">{composer.hint}</p>}
 
       <VideoComposer
-        placeholder={COMPOSER_PLACEHOLDERS[video.stage]}
+        placeholder={composer.placeholder ?? COMPOSER_PLACEHOLDERS[video.stage]}
+        submitLabel={composer.submitLabel}
         disabled={composer.disabled}
         busy={busy}
         onSend={onSend}

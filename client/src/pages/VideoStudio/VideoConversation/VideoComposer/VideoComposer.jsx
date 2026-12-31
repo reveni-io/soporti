@@ -4,7 +4,7 @@ import './VideoComposer.css'
 const TEXTAREA_ROWS = 3
 const MESSAGE_MAX_LENGTH = 4000
 
-export default function VideoComposer({ placeholder, disabled, busy, onSend }) {
+export default function VideoComposer({ placeholder, submitLabel = 'Send', disabled, busy, onSend }) {
   const [draft, setDraft] = useState('')
   const text = draft.trim()
 
@@ -26,7 +26,7 @@ export default function VideoComposer({ placeholder, disabled, busy, onSend }) {
         onChange={event => setDraft(event.target.value)}
       />
       <button type="submit" className="btn btn--primary video-composer__send" disabled={disabled || busy || !text}>
-        Send
+        {submitLabel}
       </button>
     </form>
   )

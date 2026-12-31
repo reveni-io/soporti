@@ -16,7 +16,7 @@
   const SPACES_RE = /(\s+)/
   const ONLY_SPACES_RE = /^\s+$/
   const LOG_FIELDS = ['k', 'z']
-  const STATE = { video: null, music: null, cues: [], captions: [], errors: [], sealed: false }
+  const STATE = { video: null, music: null, cues: [], captions: [], voices: [], errors: [], sealed: false }
   const WRITES = new WeakMap()
 
   function clamp(x, a = 0, b = 1) {
@@ -331,6 +331,31 @@
     STATE.captions.push({ text, from: round4(from), to: round4(to) })
   }
 
+  function voiceClip(sceneId) {
+    const clips = window.__VOICE__?.clips ?? {}
+
+    if (Object.hasOwn(clips, sceneId)) return clips[sceneId]
+
+    const known = Object.keys(clips).join(', ') || 'none, this video has no voiceover'
+
+    throw new Error(`R.voice("${sceneId}", t): that scene has no voiceover. Scenes with one: ${known}.`)
+  }
+
+  function voice(sceneId, t) {
+    assertOpen('R.voice()')
+    const clip = voiceClip(sceneId)
+
+    if (!Number.isFinite(t) || t < 0) {
+      throw new TypeError(`R.voice("${sceneId}", t): t must be the second the voice starts, got ${t}.`)
+    }
+
+    const to = round4(t + clip.duration)
+
+    STATE.voices.push({ sceneId, from: round4(t), to })
+
+    return to
+  }
+
   function asset(name) {
     const assets = window.__ASSETS__
     if (Object.hasOwn(assets, name)) return assets[name]
@@ -415,6 +440,7 @@
     keyTimes,
     cue,
     caption,
+    voice,
     asset,
     video,
     music,

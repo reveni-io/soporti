@@ -811,6 +811,56 @@ export function saveVoice(token, voice) {
   })
 }
 
+export function saveVoiceProvider(token, provider) {
+  return request('/api/admin/config/voice/provider', {
+    method: 'PUT',
+    token,
+    body: { provider },
+    errorMessage: 'Failed to save the voice provider',
+  })
+}
+
+export function saveCartesiaApiKey(token, key) {
+  return request('/api/admin/config/voice/cartesia/key', {
+    method: 'PUT',
+    token,
+    body: { key },
+    errorMessage: 'Failed to save the Cartesia API key',
+  })
+}
+
+export function saveCartesiaVoice(token, id) {
+  return request('/api/admin/config/voice/cartesia/voice', {
+    method: 'PUT',
+    token,
+    body: { id },
+    errorMessage: 'Failed to save the voice',
+  })
+}
+
+export function listVoices(token, { provider, query, language, cursor }, signal) {
+  const params = new URLSearchParams({ provider })
+
+  if (query) params.set('q', query)
+  if (language) params.set('language', language)
+  if (cursor) params.set('cursor', cursor)
+
+  return request(`/api/admin/config/voice/voices?${params}`, {
+    token,
+    signal,
+    errorMessage: 'Failed to list the voices',
+  })
+}
+
+export function getVoicePreview(token, { provider, voiceId }) {
+  const params = new URLSearchParams({ provider })
+
+  return requestBlob(`/api/admin/config/voice/voices/${encodeURIComponent(voiceId)}/preview?${params}`, {
+    token,
+    errorMessage: 'Failed to play the voice',
+  })
+}
+
 export function uploadVoiceAvatar(token, file) {
   return request('/api/admin/config/voice/avatar', {
     method: 'PUT',
@@ -1449,6 +1499,15 @@ export function redraftStoryboard(token, id) {
   })
 }
 
+export function saveStoryboard(token, id, scenes) {
+  return request(`/api/videos/${id}/storyboard`, {
+    method: 'PUT',
+    token,
+    body: { scenes },
+    errorMessage: 'Failed to save the storyboard',
+  })
+}
+
 export function generateVideo(token, id) {
   return request(`/api/videos/${id}/generate`, { method: 'POST', token, errorMessage: 'Failed to start the video' })
 }
@@ -1469,11 +1528,20 @@ export function retryVideoVersion(token, id, version) {
   })
 }
 
-export function renderVideoVersion(token, id, version) {
-  return request(`/api/videos/${id}/versions/${version}/render`, {
+export function exportVideoVersion(token, id, version, { subtitles = false } = {}) {
+  return request(`/api/videos/${id}/versions/${version}/export`, {
     method: 'POST',
     token,
-    errorMessage: 'Failed to render the version',
+    body: { subtitles },
+    errorMessage: 'Failed to export the MP4',
+  })
+}
+
+export function cancelVideoExport(token, id, version) {
+  return request(`/api/videos/${id}/versions/${version}/export/cancel`, {
+    method: 'POST',
+    token,
+    errorMessage: 'Failed to cancel the export',
   })
 }
 
@@ -1488,6 +1556,13 @@ export function getVideoFile(token, id, version) {
   return requestBlob(`/api/videos/${id}/versions/${version}/video`, { token, errorMessage: 'Failed to load the video' })
 }
 
+export function getVersionSubtitles(token, id, version) {
+  return requestBlob(`/api/videos/${id}/versions/${version}/subtitles`, {
+    token,
+    errorMessage: 'Failed to load the subtitles',
+  })
+}
+
 export function getVideoThumbnail(token, id, version) {
   return requestBlob(`/api/videos/${id}/versions/${version}/thumbnail`, {
     token,
@@ -1497,6 +1572,13 @@ export function getVideoThumbnail(token, id, version) {
 
 export function getVideoFrame(token, id, frameId) {
   return requestBlob(`/api/videos/${id}/frames/${frameId}`, { token, errorMessage: 'Failed to load the frames' })
+}
+
+export function getSceneVoice(token, id, sceneId) {
+  return requestBlob(`/api/videos/${id}/scenes/${sceneId}/voice`, {
+    token,
+    errorMessage: 'Failed to read the voiceover aloud',
+  })
 }
 
 export function shareVideoVersion(token, id, version) {

@@ -46,8 +46,7 @@
   overflow: hidden;
   border-radius: var(--radius-2xl);
   background:
-    radial-gradient(70% 62% at 50% 34%, rgba(var(--green-chart-rgb), 0.3), transparent 74%),
-    var(--green-night);
+    radial-gradient(70% 62% at 50% 34%, rgba(var(--green-chart-rgb), 0.3), transparent 74%), var(--green-night);
   box-shadow: inset 0 0 0 2px rgba(var(--green-bright-rgb), 0.4);
 }
 

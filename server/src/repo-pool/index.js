@@ -4,6 +4,7 @@ export {
   getFileContents,
   readBinaryFile,
   filterExistingFiles,
+  hashFiles,
   searchCode,
   findFiles,
   findFilePaths,

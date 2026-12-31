@@ -36,12 +36,50 @@ describe('BentoSection', () => {
     expect(landscapeCards[1]).toHaveTextContent(/install it on desktop or phone/i)
   })
 
+  it('says how long and in which shape a video can be', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(/makes a video of 5 to 90 seconds, wide, square or tall/i)).toBeInTheDocument()
+  })
+
+  it('says a video can read a script for each scene aloud', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(/a voiceover that reads a script for each scene/i)).toBeInTheDocument()
+  })
+
+  it('says the storyboard of a video can be fixed by hand', () => {
+    render(<BentoSection />)
+
+    expect(
+      screen.getByText(/a storyboard you can fix by hand, scene by scene, voiceover included/i)
+    ).toBeInTheDocument()
+  })
+
   it('says a bot can hand work to another one', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
     expect(card).toHaveTextContent(/mention another bot with @ to hand it the work or run one of its routines/i)
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
+  })
+
+  it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+
+    expect(card).toHaveTextContent(/that you can watch at once/i)
+    expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
+    expect(card).toHaveTextContent(/even a new line for the voice/i)
+  })
+
+  it('says a voiced video offers its subtitles as an .srt file', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+
+    expect(card).toHaveTextContent(/with its subtitles as an \.srt file when the video has a voiceover/i)
   })
 
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {

@@ -4,40 +4,37 @@ vi.mock('../config.js', () => ({ default: { video: { ffmpegPath: '/usr/bin/ffmpe
 vi.mock('./ffmpeg.js', () => ({ runFfmpeg: vi.fn() }))
 
 const { runFfmpeg } = await import('./ffmpeg.js')
-const { extractThumbnail, thumbnailArgs } = await import('./thumbnail.js')
+const { encodeThumbnail, thumbnailArgs } = await import('./thumbnail.js')
 
-describe('extractThumbnail', () => {
+const PNG = Buffer.from('png-frame')
+
+describe('encodeThumbnail', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('returns a 640 px wide JPEG of the requested instant', async () => {
+  it('pipes the frame through ffmpeg and returns the JPEG it writes', async () => {
     runFfmpeg.mockResolvedValue({ stdout: Buffer.from('jpeg'), stderr: '' })
 
-    const jpeg = await extractThumbnail({ mp4Path: '/work/video.mp4', atSeconds: 2.5 })
+    const jpeg = await encodeThumbnail(PNG)
 
     expect(jpeg.toString()).toBe('jpeg')
     expect(runFfmpeg).toHaveBeenCalledTimes(1)
-    expect(runFfmpeg).toHaveBeenCalledWith({
-      ffmpegPath: '/usr/bin/ffmpeg',
-      args: thumbnailArgs({ mp4Path: '/work/video.mp4', atSeconds: 2.5 }),
-    })
+    expect(runFfmpeg).toHaveBeenCalledWith({ ffmpegPath: '/usr/bin/ffmpeg', args: thumbnailArgs(), input: PNG })
   })
 
-  it('seeks to the instant, scales to 640 px and encodes one JPEG frame', () => {
-    const args = thumbnailArgs({ mp4Path: '/work/video.mp4', atSeconds: -1 })
+  it('reads a PNG from stdin, scales it to 640 px and encodes one JPEG frame', () => {
+    const args = thumbnailArgs()
 
-    expect(args.slice(args.indexOf('-ss'), args.indexOf('-ss') + 4)).toEqual(['-ss', '0', '-i', '/work/video.mp4'])
+    expect(args.slice(args.indexOf('-f'), args.indexOf('-f') + 4)).toEqual(['-f', 'png_pipe', '-i', 'pipe:0'])
     expect(args).toContain('scale=640:-2:out_range=pc,format=yuvj420p')
     expect(args.slice(args.indexOf('-frames:v'), args.indexOf('-frames:v') + 2)).toEqual(['-frames:v', '1'])
     expect(args.slice(args.indexOf('-c:v'), args.indexOf('-c:v') + 2)).toEqual(['-c:v', 'mjpeg'])
   })
 
-  it('fails when the instant is past the end of the video', async () => {
+  it('fails when ffmpeg writes nothing', async () => {
     runFfmpeg.mockResolvedValue({ stdout: Buffer.alloc(0), stderr: '' })
 
-    await expect(extractThumbnail({ mp4Path: '/work/video.mp4', atSeconds: 99 })).rejects.toThrow(
-      'The video has no frame at 99 s.'
-    )
+    await expect(encodeThumbnail(PNG)).rejects.toThrow('ffmpeg wrote no thumbnail.')
   })
 })

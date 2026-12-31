@@ -26,6 +26,7 @@ vi.mock('../db/videos.js', () => {
 })
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
+vi.mock('./voiceover.js', () => ({ loadNarrationDurations: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')
 const { runStreamed } = await import('../agent/run-streamed.js')
@@ -36,13 +37,16 @@ const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { getVideo, saveStoryboard, failStoryboard, failInterruptedStoryboards } = await import('../db/videos.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
+const { loadNarrationDurations } = await import('./voiceover.js')
 const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } = await import('./storyboard.js')
+const { applyStoryboardEdit, parseStoryboardEdit } = await import('./scenes.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const SELECTION = { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'max' }
 const MODEL_SETTINGS = { reasoning: { effort: 'max' } }
 const FINAL_SETTINGS = { reasoning: { effort: 'max' }, toolChoice: 'none' }
+const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
 function video(overrides = {}) {
   return {
@@ -66,7 +70,15 @@ function video(overrides = {}) {
 }
 
 function scene(start, end, title, sources = []) {
-  return { start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
+  return { id: '', start, end, title, visual: `${title} visual`, onScreenText: title, sound: 'Soft whoosh', sources }
+}
+
+function keptScene(id, start, end, title) {
+  return { ...scene(start, end, title), id }
+}
+
+function withNewId(item) {
+  return { ...item, id: expect.stringMatching(SCENE_ID_RE) }
 }
 
 function agentOutput(scenes, overrides = {}) {
@@ -94,6 +106,7 @@ async function settle() {
 beforeEach(() => {
   vi.clearAllMocks()
   isVideoConfigured.mockResolvedValue(true)
+  loadNarrationDurations.mockResolvedValue(new Map())
   getVideoModelSelection.mockResolvedValue(SELECTION)
   resolveModelForAgent.mockResolvedValue({
     model: 'the-model',
@@ -137,7 +150,11 @@ describe('startStoryboardDraft', () => {
     expect(saveStoryboard).toHaveBeenCalledTimes(1)
     expect(saveStoryboard).toHaveBeenCalledWith(VIDEO_ID, 7, {
       title: 'Reports',
-      storyboard: agentOutput([scene(0, 6, 'Hook'), scene(6, 30, 'Share')]).storyboard,
+      storyboard: {
+        ...agentOutput([]).storyboard,
+        scenes: [withNewId(scene(0, 6, 'Hook')), withNewId(scene(6, 30, 'Share'))],
+      },
+      notices: { missingImages: [], missingLibraries: [] },
       reply: 'Here is a first storyboard.',
     })
     expect(failStoryboard).not.toHaveBeenCalled()
@@ -171,6 +188,137 @@ describe('startStoryboardDraft', () => {
     )
   })
 
+  it('saves the missing images and libraries apart from the reply, without blanks or repeats', async () => {
+    runStreamed.mockResolvedValue({
+      finalOutput: {
+        ...agentOutput([scene(0, 30, 'Only')]),
+        missingImages: [' Acme Pay ', 'Acme Pay', ''],
+        missingLibraries: ['@acme/kit'],
+      },
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    expect(saveStoryboard.mock.calls[0][2].notices).toEqual({
+      missingImages: ['Acme Pay'],
+      missingLibraries: ['@acme/kit'],
+    })
+  })
+
+  it('gives every scene a new id of its own on a first draft, whatever the agent wrote', async () => {
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([keptScene('made-up', 0, 10, 'One'), scene(10, 20, 'Two'), scene(20, 30, 'Three')]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
+    expect(ids).toEqual([
+      expect.stringMatching(SCENE_ID_RE),
+      expect.stringMatching(SCENE_ID_RE),
+      expect.stringMatching(SCENE_ID_RE),
+    ])
+    expect(new Set(ids).size).toBe(3)
+  })
+
+  it('keeps the id of every scene it kept and gives a new one to an unknown or repeated id', async () => {
+    const current = {
+      durationSeconds: 30,
+      scenes: [keptScene('aaaa1111', 0, 15, 'Hook'), keptScene('bbbb2222', 15, 30, 'End')],
+    }
+    getVideo.mockResolvedValue(video({ storyboard: current }))
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([
+        keptScene('aaaa1111', 0, 8, 'Hook'),
+        keptScene('cccc3333', 8, 16, 'New'),
+        keptScene('aaaa1111', 16, 24, 'Copy'),
+        keptScene('bbbb2222', 24, 30, 'End'),
+      ]),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const ids = saveStoryboard.mock.calls[0][2].storyboard.scenes.map(item => item.id)
+    expect(ids[0]).toBe('aaaa1111')
+    expect(ids[3]).toBe('bbbb2222')
+    expect(ids[1]).toMatch(SCENE_ID_RE)
+    expect(ids[2]).toMatch(SCENE_ID_RE)
+    expect(new Set(ids).size).toBe(4)
+    expect(ids.slice(1, 3)).not.toContain('cccc3333')
+  })
+
+  it('keeps the length the agent gives a revision instead of stretching it back to the brief', async () => {
+    getVideo.mockResolvedValue(
+      video({ storyboard: { durationSeconds: 24, scenes: [keptScene('aaaa1111', 0, 24, 'Only')] } })
+    )
+    runStreamed.mockResolvedValue({
+      finalOutput: agentOutput([keptScene('aaaa1111', 0, 10, 'Hook'), scene(10, 24, 'End')], { durationSeconds: 24 }),
+    })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    expect(storyboard.durationSeconds).toBe(24)
+    expect(storyboard.scenes.at(-1).end).toBe(24)
+  })
+
+  it('keeps the length of a revision within 5 and 90 seconds', async () => {
+    getVideo.mockResolvedValue(video({ storyboard: { durationSeconds: 30, scenes: [scene(0, 30, 'Only')] } }))
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 200, 'Only')], { durationSeconds: 200 }) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    expect(saveStoryboard.mock.calls[0][2].storyboard.durationSeconds).toBe(90)
+  })
+
+  it('cuts a text on screen longer than a hand edit accepts, so the storyboard saves back unchanged', async () => {
+    const long = { ...scene(0, 30, 'Hook'), onScreenText: 'x'.repeat(600) }
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput([long]) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    const [saved] = storyboard.scenes
+    const edit = parseStoryboardEdit({
+      scenes: [{ id: saved.id, onScreenText: saved.onScreenText, durationSeconds: saved.end - saved.start }],
+    })
+
+    expect(saved.onScreenText).toBe('x'.repeat(500))
+    expect(applyStoryboardEdit(storyboard, edit.value)).toEqual({ value: storyboard })
+  })
+
+  it('drops the scenes the retiming leaves without length, so the storyboard saves back unchanged', async () => {
+    getVideo.mockResolvedValue(video({ brief: { ...video().brief, durationSeconds: 5 } }))
+    const scenes = Array.from({ length: 100 }, (_item, index) => scene(index, index + 1, `Scene ${index}`))
+    runStreamed.mockResolvedValue({ finalOutput: agentOutput(scenes) })
+
+    startStoryboardDraft(VIDEO_ID, 7)
+    await settle()
+
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const { storyboard } = saveStoryboard.mock.calls[0][2]
+    const edits = storyboard.scenes.map(item => {
+      return { id: item.id, onScreenText: item.onScreenText, durationSeconds: item.end - item.start }
+    })
+
+    expect(storyboard.scenes.length).toBeGreaterThan(0)
+    expect(storyboard.scenes.every(item => Math.round((item.end - item.start) * 10) >= 1)).toBe(true)
+    expect(storyboard.scenes.at(-1).end).toBe(5)
+    expect(applyStoryboardEdit(storyboard, parseStoryboardEdit({ scenes: edits }).value)).toEqual({ value: storyboard })
+  })
+
   it('makes the scenes contiguous from 0 and fits them to the requested duration', async () => {
     runStreamed.mockResolvedValue({
       finalOutput: agentOutput([scene(10, 20, 'Second'), scene(1, 6, 'First'), scene(22, 22, 'Third')], {
@@ -188,6 +336,117 @@ describe('startStoryboardDraft', () => {
       ['Second', 9.7, 29],
       ['Third', 29, 30],
     ])
+  })
+
+  describe('voiceover', () => {
+    const narratedVideo = video({ brief: { ...video().brief, voiceover: true, durationSeconds: 12 } })
+
+    function narratedScene(start, end, title, narration) {
+      return { ...scene(start, end, title), narration }
+    }
+
+    function words(count) {
+      return Array.from({ length: count }, (_item, index) => `word${index}`).join(' ')
+    }
+
+    it('drafts a video without a voiceover with the instructions and the scenes it had before', async () => {
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Only')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { instructions, outputType } = Agent.mock.calls[0][0]
+      expect(instructions).not.toContain('## Voiceover')
+      expect(outputType.safeParse(agentOutput([scene(0, 30, 'Only')])).success).toBe(true)
+      expect(saveStoryboard.mock.calls[0][2].storyboard.scenes[0]).not.toHaveProperty('narration')
+    })
+
+    it('asks for the voiceover of every scene of a video with a voiceover', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([narratedScene(0, 12, 'Only', 'Hello.')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
+      const { instructions, outputType } = Agent.mock.calls[0][0]
+      expect(instructions).toContain('## Voiceover')
+      expect(runStreamed.mock.calls[0][1]).toContain('- Voiceover: yes')
+      expect(outputType.safeParse(agentOutput([narratedScene(0, 12, 'Only', 'Hello.')])).success).toBe(true)
+      expect(outputType.safeParse(agentOutput([scene(0, 12, 'Only')])).success).toBe(false)
+    })
+
+    it('saves the trimmed voiceover and gives a scene that cannot say it the time the others have to spare', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput(
+          [
+            narratedScene(0, 3, 'Hook', ` ${words(13)} `),
+            narratedScene(3, 9, 'Screen', ''),
+            narratedScene(9, 12, 'End', ''),
+          ],
+          { durationSeconds: 12 }
+        ),
+      })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+      expect(storyboard.scenes.map(({ title, start, end, narration }) => [title, start, end, narration])).toEqual([
+        ['Hook', 0, 5, words(13)],
+        ['Screen', 5, 9.5, ''],
+        ['End', 9.5, 12, ''],
+      ])
+      expect(storyboard.durationSeconds).toBe(12)
+      expect(reply).toBe('Here is a first storyboard.')
+    })
+
+    it('keeps the timings and tells the user which scenes to shorten when the script does not fit', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput([narratedScene(0, 6, 'Hook', words(26)), narratedScene(6, 12, 'End', words(26))], {
+          durationSeconds: 12,
+        }),
+      })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+      expect(storyboard.scenes.map(({ start, end }) => [start, end])).toEqual([
+        [0, 6],
+        [6, 12],
+      ])
+      expect(storyboard.scenes.map(item => item.narration)).toEqual([words(26), words(26)])
+      expect(reply).toBe(
+        'Here is a first storyboard.\n\nThe voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: 1. Hook, 2. End. Shorten their voiceover or give them more time, then generate the video.'
+      )
+    })
+
+    it('judges the fit of a script already listened to by the length of its audio', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput([narratedScene(0, 6, 'Hook', words(26)), narratedScene(6, 12, 'End', words(26))], {
+          durationSeconds: 12,
+        }),
+      })
+      loadNarrationDurations.mockImplementation(async ({ storyboard }) => new Map([[storyboard.scenes[0].id, 5900]]))
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+
+      expect(loadNarrationDurations).toHaveBeenCalledTimes(1)
+      expect(loadNarrationDurations).toHaveBeenCalledWith({ ...narratedVideo, storyboard })
+      expect(reply).toMatch(/the time the other scenes had to spare: 2\. End\. Shorten/)
+    })
   })
 
   it('saves the source files of each scene that exist in the repos of the brief', async () => {

@@ -25,6 +25,7 @@ import {
   getFileContents,
   readBinaryFile,
   filterExistingFiles,
+  hashFiles,
   searchCode,
   findFiles,
   findFilePaths,
@@ -1051,5 +1052,76 @@ describe('filterExistingFiles', () => {
 
     await expect(filterExistingFiles('acme/shop', ['src/page'])).rejects.toThrow('clone failed')
     expect(stat).not.toHaveBeenCalled()
+  })
+})
+
+describe('hashFiles', () => {
+  const release = vi.fn()
+  const BUTTON_SHA256 = 'c3e2d78f3ff335724b4029f06505b511e4f8f01e258828de29849b36b40b55d0'
+  const TOKENS_SHA256 = 'c51e455b41df6c017327e16001dd064b8b6733faeaa69b23d9bd79c8079237d5'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    pool.acquire.mockResolvedValue({ localPath: '/clones/acme/shop', release })
+  })
+
+  it('hashes the content of every file that exists inside the clone and releases it', async () => {
+    readFile.mockImplementation(async path => {
+      if (path.endsWith('/missing')) throw Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' })
+      return Buffer.from(path.endsWith('/button') ? 'button' : 'tokens')
+    })
+
+    const result = await hashFiles('acme/shop', ['src/button', 'src/missing', 'src/tokens'])
+
+    expect(result).toEqual(
+      new Map([
+        ['src/button', BUTTON_SHA256],
+        ['src/tokens', TOKENS_SHA256],
+      ])
+    )
+    expect(pool.acquire).toHaveBeenCalledTimes(1)
+    expect(pool.acquire).toHaveBeenCalledWith('acme/shop')
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('hashes neither traversal, blocked paths nor paths that point outside the clone, and does not take them for removed', async () => {
+    readFile.mockResolvedValue(Buffer.from('button'))
+    realpath.mockImplementation(async path => (path.endsWith('/link') ? '/etc/passwd' : path))
+
+    const result = await hashFiles('acme/shop', ['../etc/passwd', '.env', 'src/link', 'src/button'])
+
+    expect(result).toEqual(
+      new Map([
+        ['../etc/passwd', null],
+        ['.env', null],
+        ['src/link', null],
+        ['src/button', BUTTON_SHA256],
+      ])
+    )
+    expect(readFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives no hash to a file that is there but cannot be read, instead of taking it for removed', async () => {
+    readFile.mockImplementation(async path => {
+      if (path.endsWith('/tokens')) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+      return Buffer.from('button')
+    })
+
+    const result = await hashFiles('acme/shop', ['src/button', 'src/tokens'])
+
+    expect(result).toEqual(
+      new Map([
+        ['src/button', BUTTON_SHA256],
+        ['src/tokens', null],
+      ])
+    )
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects when the repository cannot be read', async () => {
+    pool.acquire.mockRejectedValue(new Error('clone failed'))
+
+    await expect(hashFiles('acme/shop', ['src/button'])).rejects.toThrow('clone failed')
+    expect(readFile).not.toHaveBeenCalled()
   })
 })

@@ -7,7 +7,8 @@ vi.mock('./browser.js', async importOriginal => ({
 }))
 
 const { launchBrowser, openProjectPage } = await import('./browser.js')
-const { captureContactSheet, sheetLayout, validateTimes, buildSheetHtml } = await import('./contact-sheet.js')
+const { captureContactSheet, captureFrame, sheetLayout, validateTimes, buildSheetHtml } =
+  await import('./contact-sheet.js')
 const { VideoProjectError } = await import('./project-error.js')
 
 function createSheetPage() {
@@ -129,6 +130,66 @@ describe('captureContactSheet', () => {
   it('rejects an invalid list of instants before launching a browser', async () => {
     await expect(captureContactSheet({ html: '<html>', times: [] })).rejects.toThrow(VideoProjectError)
     expect(launchBrowser).not.toHaveBeenCalled()
+  })
+})
+
+describe('captureFrame', () => {
+  let fake
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    fake = createBrowser(createSheetPage())
+    launchBrowser.mockResolvedValue(fake.browser)
+  })
+
+  afterEach(() => {
+    delete globalThis.__meta
+    delete globalThis.__seek
+  })
+
+  it('seeks to the instant and returns one screenshot of the page', async () => {
+    const seen = []
+    const session = createSession({ seek: t => seen.push(t) })
+
+    openProjectPage.mockResolvedValue(session)
+
+    const png = await captureFrame({ html: '<html>', t: 1.4 })
+
+    expect(png).toEqual(Buffer.from('frame'))
+    expect(seen).toEqual([1.4])
+    expect(openProjectPage).toHaveBeenCalledTimes(1)
+    expect(openProjectPage).toHaveBeenCalledWith(fake.browser, '<html>')
+    expect(fake.browser.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the browser as soon as the capture is cancelled', async () => {
+    const controller = new AbortController()
+
+    openProjectPage.mockImplementation(() => {
+      controller.abort()
+
+      return Promise.resolve(createSession({ bootError: 'Target closed' }))
+    })
+
+    await expect(captureFrame({ html: '<html>', t: 1, signal: controller.signal })).rejects.toThrow('Target closed')
+    expect(fake.browser.close).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens no page once the capture is cancelled', async () => {
+    const controller = new AbortController()
+
+    controller.abort()
+
+    await expect(captureFrame({ html: '<html>', t: 1, signal: controller.signal })).rejects.toThrow()
+    expect(openProjectPage).not.toHaveBeenCalled()
+    expect(fake.browser.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails with the boot error and still closes the browser', async () => {
+    openProjectPage.mockResolvedValue(createSession({ bootError: 'The page failed to boot: nope' }))
+
+    await expect(captureFrame({ html: '<html>', t: 1 })).rejects.toThrow('The page failed to boot: nope')
+    expect(fake.browser.close).toHaveBeenCalledTimes(1)
   })
 })
 

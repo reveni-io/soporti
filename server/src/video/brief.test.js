@@ -34,7 +34,19 @@ describe('parseBrief', () => {
   it('returns the parsed brief', async () => {
     const result = await parseBrief(validBrief({ repos: [' acme/shop ', 'acme/api'] }), 7)
 
-    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'] }) })
+    expect(result).toEqual({ value: validBrief({ repos: ['acme/shop', 'acme/api'], voiceover: false }) })
+  })
+
+  it('keeps the voiceover asked for and leaves it off when the brief does not say', async () => {
+    expect((await parseBrief(validBrief({ voiceover: true }), 7)).value.voiceover).toBe(true)
+    expect((await parseBrief(validBrief({ voiceover: false }), 7)).value.voiceover).toBe(false)
+    expect((await parseBrief(validBrief(), 7)).value.voiceover).toBe(false)
+  })
+
+  it('rejects a voiceover that is not true or false', async () => {
+    expect(await parseBrief(validBrief({ voiceover: 'yes' }), 7)).toEqual({
+      error: '"voiceover" must be true or false.',
+    })
   })
 
   it('requires a brief object', async () => {
@@ -96,10 +108,21 @@ describe('parseBrief', () => {
     ['audience', 'investors', '"audience" must be one of: customers, internal, sales, developers.'],
     ['language', 'fr', '"language" must be one of: en, es.'],
     ['format', '4:3', '"format" must be one of: 16:9, 1:1, 9:16.'],
-    ['durationSeconds', 45, '"durationSeconds" must be one of: 10, 20, 30, 60, 90.'],
     ['pace', undefined, '"pace" must be one of: relaxed, normal, fast.'],
   ])('rejects an unknown %s', async (field, value, error) => {
     expect(await parseBrief(validBrief({ [field]: value }), 7)).toEqual({ error })
+  })
+
+  it.each([5, 72, 90])('takes a length of %i seconds', async durationSeconds => {
+    const result = await parseBrief(validBrief({ durationSeconds }), 7)
+
+    expect(result.value.durationSeconds).toBe(durationSeconds)
+  })
+
+  it.each([4, 91, 30.5, '30', undefined])('rejects a length of %s', async durationSeconds => {
+    expect(await parseBrief(validBrief({ durationSeconds }), 7)).toEqual({
+      error: '"durationSeconds" must be a whole number of seconds from 5 to 90.',
+    })
   })
 
   it('keeps document attachments truncated to 20000 characters', async () => {

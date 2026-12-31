@@ -3,45 +3,51 @@ import { render, screen } from '@testing-library/react'
 import VideoStatusBadge from './VideoStatusBadge.jsx'
 
 describe('VideoStatusBadge', () => {
-  it('shows the status alone when there is no phase or progress', () => {
-    render(<VideoStatusBadge status="drafting" phase={null} progress={null} />)
+  it('says how long a video being made has left', () => {
+    render(<VideoStatusBadge status="running" etaSeconds={120} />)
 
-    expect(screen.getByText('Drafting')).toBeInTheDocument()
+    expect(screen.getByText('Making, about 2 min left')).toBeInTheDocument()
   })
 
-  it('adds the phase and the progress when present', () => {
-    render(<VideoStatusBadge status="running" phase="rendering" progress={42} />)
+  it('says only that the video is being made when the time left is unknown', () => {
+    render(<VideoStatusBadge status="running" etaSeconds={null} />)
 
-    expect(screen.getByText('Generating · Rendering · 42%')).toBeInTheDocument()
+    expect(screen.getByText('Making')).toBeInTheDocument()
   })
 
-  it('shows a zero progress', () => {
-    render(<VideoStatusBadge status="running" phase="preparing" progress={0} />)
+  it.each([
+    ['drafting', 'Writing the storyboard'],
+    ['queued', 'Waiting to start'],
+    ['cancelled', 'Cancelled'],
+  ])('describes a %s video in plain words', (status, label) => {
+    render(<VideoStatusBadge status={status} etaSeconds={null} />)
 
-    expect(screen.getByText('Generating · Preparing · 0%')).toBeInTheDocument()
+    expect(screen.getByText(label)).toHaveClass('badge')
+  })
+
+  it('leaves out the time left once the video is no longer being made', () => {
+    render(<VideoStatusBadge status="queued" etaSeconds={120} />)
+
+    expect(screen.getByText('Waiting to start')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['storyboard', 'Storyboard to check'],
+    ['failed', "Couldn't finish"],
+  ])('marks a %s video as waiting for an answer', (status, label) => {
+    render(<VideoStatusBadge status={status} etaSeconds={null} />)
+
+    expect(screen.getByText(label)).toHaveClass('badge--warning')
   })
 
   it('marks a ready video as a success', () => {
-    render(<VideoStatusBadge status="ready" />)
+    render(<VideoStatusBadge status="ready" etaSeconds={null} />)
 
     expect(screen.getByText('Ready')).toHaveClass('badge--success')
   })
 
-  it('leaves out the progress the server keeps at 100% once a video is ready', () => {
-    render(<VideoStatusBadge status="ready" phase={null} progress={100} />)
-
-    expect(screen.getByText('Ready')).toBeInTheDocument()
-    expect(screen.queryByText(/100%/)).toBeNull()
-  })
-
-  it('marks a failed video', () => {
-    render(<VideoStatusBadge status="failed" />)
-
-    expect(screen.getByText('Failed')).toHaveClass('video-status-badge--failed')
-  })
-
   it('falls back to the raw status when it is unknown', () => {
-    render(<VideoStatusBadge status="paused" />)
+    render(<VideoStatusBadge status="paused" etaSeconds={null} />)
 
     expect(screen.getByText('paused')).toBeInTheDocument()
   })

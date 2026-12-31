@@ -1,9 +1,21 @@
+import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeDom } from '../../__tests__/fake-dom.js'
 import { exampleProjectFixture } from '../__fixtures__/example-project.js'
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../../constants.js'
 
 const SAMPLE_RATE = 48000
+const VOICE_RATE = SPEECH_SAMPLE_RATE
+const PCM_MAX = 0x7fff
+const SILENT_SOUNDTRACK_SHA256 = 'de13fe0b44e5db484222e4db5b7790c158301171f22b914533ac0f0273749cba'
 const PROJECT = { title: 'Test video', width: 1920, height: 1080, fps: 30 }
+const SUBTITLE_CUES = [
+  { text: 'Some orders repeat.', start: 0.5, end: 2 },
+  { text: 'Set it up\nonce.', start: 2.5, end: 3.5 },
+]
+const BOTTOM_BAND = { left: 600, top: 900, right: 1320, bottom: 1015 }
+const LOW_TEXT = { left: 200, top: 880, right: 1000, bottom: 960 }
+const HIGH_TEXT = { left: 200, top: 120, right: 1000, bottom: 200 }
 
 let dom
 
@@ -31,6 +43,39 @@ function channel(interleaved, index) {
 function rms(samples, from, to) {
   const slice = samples.slice(Math.round(from * SAMPLE_RATE), Math.round(to * SAMPLE_RATE))
   return Math.sqrt(slice.reduce((sum, v) => sum + v * v, 0) / slice.length)
+}
+
+function pcmClip(seconds, sample) {
+  const samples = Math.round(seconds * VOICE_RATE)
+  const pcm = Buffer.alloc(samples * SPEECH_BYTES_PER_SAMPLE)
+
+  for (let i = 0; i < samples; i++) {
+    pcm.writeInt16LE(Math.round(sample(i / VOICE_RATE) * PCM_MAX), i * SPEECH_BYTES_PER_SAMPLE)
+  }
+
+  return { duration: seconds, pcm: pcm.toString('base64') }
+}
+
+function tone(amplitude) {
+  return t => amplitude * Math.sin(2 * Math.PI * 440 * t)
+}
+
+async function renderedLeft() {
+  const summary = await globalThis.__renderSoundtrack()
+
+  return { summary, left: channel(decodeChunk(globalThis.__soundtrackChunk(0, summary.frames)), 0) }
+}
+
+async function bootExample(voice) {
+  const { files, assets } = exampleProjectFixture
+  const project = JSON.parse(files['project.json'])
+
+  dom = installFakeDom({ project, assets: dataUrls(assets), voice })
+  await loadKit()
+
+  for (const path of project.scripts) new Function(files[path])()
+
+  return project
 }
 
 function dataUrls(assets) {
@@ -115,6 +160,7 @@ describe('runtime.js in render mode', () => {
         '__renderSoundtrack',
         '__seek',
         '__soundtrackChunk',
+        '__voices',
       ].sort()
     )
   })
@@ -305,6 +351,263 @@ describe('runtime.js in render mode', () => {
     expect(summary.peak).toBeLessThanOrEqual(1)
     expect(rms(left, pop, pop + 0.15)).toBeGreaterThan(2 * rms(left, pop - 0.3, pop - 0.05))
   }, 30000)
+})
+
+describe('runtime.js with a voiceover', () => {
+  function voiceOf(clips) {
+    return { sampleRate: VOICE_RATE, clips }
+  }
+
+  async function renderMusic(arrangement, voice) {
+    vi.resetModules()
+    dom?.uninstall()
+    dom = installFakeDom({ project: PROJECT, voice })
+    const R = await loadKit()
+
+    R.music(arrangement)
+    if (voice) R.voice('a1', 1.5)
+    R.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    return (await renderedLeft()).left
+  }
+
+  it.each([
+    ['without a voiceover', undefined],
+    ['with voiceover clips none of its scenes place', { sampleRate: VOICE_RATE, clips: { a1: pcmClip(1, tone(0.5)) } }],
+  ])(
+    'sounds bit for bit as it did before voiceovers existed %s',
+    async (_label, voice) => {
+      await bootExample(voice)
+      await startRuntime()
+
+      const summary = await globalThis.__renderSoundtrack()
+      const bytes = globalThis.__soundtrackChunk(0, summary.frames)
+
+      expect(globalThis.__voices).toEqual([])
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(SILENT_SOUNDTRACK_SHA256)
+    },
+    30000
+  )
+
+  it('plays each clip from the second it is placed, at the mix rate, even without music', async () => {
+    dom = installFakeDom({ project: PROJECT, voice: voiceOf({ a1: pcmClip(0.5, tone(0.5)) }) })
+    const R = await loadKit()
+    const end = R.voice('a1', 0.4)
+
+    R.video({ duration: 1.5, init() {}, update() {} })
+    await startRuntime()
+
+    const { summary, left } = await renderedLeft()
+
+    expect(end).toBe(0.9)
+    expect(globalThis.__voices).toEqual([{ sceneId: 'a1', from: 0.4, to: 0.9 }])
+    expect(summary.frames).toBe(1.5 * SAMPLE_RATE)
+    expect(rms(left, 0, 0.39)).toBe(0)
+    expect(rms(left, 0.45, 0.85)).toBeCloseTo(0.5 / Math.SQRT2, 2)
+    expect(rms(left, 0.91, 1.5)).toBe(0)
+  })
+
+  it('lowers the music while the voice speaks, through a smooth ramp, and the effects less than the music', async () => {
+    const silence = voiceOf({ a1: pcmClip(1, () => 0) })
+    const pad = S => S.put(S.padChord([48, 52, 55], 4), 0, 'pad', { gain: 0.3 })
+    const effect = S => S.put(S.air(4, 0.5), 0, 'sfx', { gain: 0.3 })
+
+    const padAlone = await renderMusic(pad)
+    const padUnderVoice = await renderMusic(pad, silence)
+    const effectAlone = await renderMusic(effect)
+    const effectUnderVoice = await renderMusic(effect, silence)
+
+    function ratio(under, alone, from, to) {
+      return rms(under, from, to) / rms(alone, from, to)
+    }
+
+    expect(ratio(padUnderVoice, padAlone, 0.5, 1)).toBeCloseTo(1, 3)
+    expect(ratio(padUnderVoice, padAlone, 1.7, 2.3)).toBeLessThan(0.4)
+    expect(ratio(padUnderVoice, padAlone, 1.25, 1.35)).toBeGreaterThan(0.4)
+    expect(ratio(padUnderVoice, padAlone, 1.25, 1.35)).toBeLessThan(0.95)
+    expect(ratio(padUnderVoice, padAlone, 3, 3.5)).toBeCloseTo(1, 3)
+    expect(ratio(effectUnderVoice, effectAlone, 1.7, 2.3)).toBeGreaterThan(0.5)
+    expect(ratio(effectUnderVoice, effectAlone, 1.7, 2.3)).toBeLessThan(0.75)
+  }, 30000)
+
+  it('lowers the reverb and echo of an effect as much as the effect, not as much as the music', async () => {
+    const silence = voiceOf({ a1: pcmClip(1, () => 0) })
+    const tail = S => S.put(S.air(1.2, 0.5), 0, 'sfx', { gain: 0.3, verb: 1, dly: 1 })
+
+    const tailAlone = await renderMusic(tail)
+    const tailUnderVoice = await renderMusic(tail, silence)
+
+    const ratio = rms(tailUnderVoice, 1.7, 2.3) / rms(tailAlone, 1.7, 2.3)
+
+    expect(ratio).toBeGreaterThan(0.5)
+    expect(ratio).toBeLessThan(0.75)
+  }, 30000)
+
+  it('keeps a loud voice over loud music under full scale', async () => {
+    const square = t => (Math.sin(2 * Math.PI * 200 * t) >= 0 ? 1 : -1)
+
+    dom = installFakeDom({ project: PROJECT, voice: voiceOf({ a1: pcmClip(1, square) }) })
+    const R = await loadKit()
+
+    R.music(S => S.put(S.padChord([48, 52, 55], 2), 0, 'pad'))
+    R.voice('a1', 0.5)
+    R.video({ duration: 2, init() {}, update() {} })
+    await startRuntime()
+
+    const { summary, left } = await renderedLeft()
+
+    expect(summary.peak).toBeLessThanOrEqual(0.95)
+    expect(left.every(value => Math.abs(value) <= 0.95)).toBe(true)
+    expect(rms(left, 0.6, 1.4)).toBeGreaterThan(3 * rms(left, 0, 0.1))
+  })
+
+  it('refuses a scene without a voiceover, a time that is not a second and a placement after init', async () => {
+    dom = installFakeDom({ project: PROJECT, voice: voiceOf({ a1: pcmClip(0.5, () => 0) }) })
+    const R = await loadKit()
+
+    expect(() => R.voice('b2', 0)).toThrow('R.voice("b2", t): that scene has no voiceover. Scenes with one: a1.')
+    expect(() => R.voice('a1', -1)).toThrow('R.voice("a1", t): t must be the second the voice starts, got -1.')
+    expect(() => R.voice('a1', Number.NaN)).toThrow('t must be the second the voice starts, got NaN.')
+
+    R.video({ duration: 2, init() {}, update() {} })
+    await startRuntime()
+
+    expect(() => R.voice('a1', 1)).toThrow('R.voice() was called after init()')
+    expect(globalThis.__voices).toEqual([])
+  })
+
+  it('says a video without a voiceover has no voice to place', async () => {
+    dom = installFakeDom({ project: PROJECT })
+    const R = await loadKit()
+
+    expect(() => R.voice('a1', 0)).toThrow('Scenes with one: none, this video has no voiceover.')
+  })
+
+  it('plays the same mix in the preview as in the exported file', async () => {
+    dom = installFakeDom({ project: PROJECT, mode: 'preview', voice: voiceOf({ a1: pcmClip(0.5, tone(0.4)) }) })
+    const R = await loadKit()
+
+    R.music(S => S.put(S.kick(), 0.2, 'drums'))
+    R.voice('a1', 0.5)
+    R.video({ duration: 1.5, init() {}, update() {} })
+    await startRuntime()
+
+    dom.document.body.find('kit-player').dispatch('click')
+    await vi.waitFor(() => expect(dom.audioContexts[0].sources).toHaveLength(1))
+
+    const [context] = dom.audioContexts
+    const { left } = await renderedLeft()
+
+    expect(Array.from(context.sources[0].buffer.data[0])).toEqual(Array.from(left))
+  })
+})
+
+describe('runtime.js with burned-in subtitles', () => {
+  it('draws the line of the moment at the bottom of the frame and hides it between lines', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const R = await loadKit()
+
+    R.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const layer = dom.stage.find('kit-subtitle')
+
+    expect(layer.textContent).toBe('Some orders repeat.')
+    expect(layer.style).toMatchObject({ display: 'block', bottom: '65px', top: '' })
+    expect(layer.style).toMatchObject({ left: '0', right: '0', width: 'fit-content', marginLeft: 'auto' })
+
+    globalThis.__seek(3)
+
+    expect(layer.textContent).toBe('Set it up\nonce.')
+    expect(layer.style.whiteSpace).toBe('pre-line')
+
+    globalThis.__seek(2.2)
+
+    expect(layer.style.display).toBe('none')
+  })
+
+  it('sizes the lines from the shorter side of the frame and narrows them for a tall video', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const wideKit = await loadKit()
+
+    wideKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const wide = dom.stage.find('kit-subtitle').style
+
+    dom.uninstall()
+    vi.resetModules()
+    dom = installFakeDom({ project: { ...PROJECT, width: 1080, height: 1920 }, subtitles: SUBTITLE_CUES })
+
+    const tallKit = await loadKit()
+
+    tallKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    const tall = dom.stage.find('kit-subtitle').style
+
+    expect(wide.font).toMatch(/^600 49px\/1\.3 /)
+    expect(wide.maxWidth).toBe('1651px')
+    expect(tall.font).toMatch(/^600 39px\/1\.3 /)
+    expect(tall.maxWidth).toBe('929px')
+    expect(tall.bottom).toBe('115px')
+  })
+
+  it('moves the line to the top while on-screen text sits where it would be drawn', async () => {
+    dom = installFakeDom({ project: PROJECT, subtitles: SUBTITLE_CUES })
+    const R = await loadKit()
+    let title
+
+    R.video({
+      duration: 4,
+      init(stage) {
+        title = R.el('p', null, stage)
+        title.textContent = 'On screen'
+      },
+      update(t) {
+        title.rect = t < 1.5 ? LOW_TEXT : HIGH_TEXT
+      },
+    })
+    await startRuntime()
+    globalThis.__seek(0.6)
+
+    const layer = dom.stage.find('kit-subtitle')
+
+    layer.rect = BOTTOM_BAND
+    globalThis.__seek(1)
+
+    expect(layer.style).toMatchObject({ top: '65px', bottom: '' })
+
+    globalThis.__seek(1.8)
+
+    expect(layer.style).toMatchObject({ top: '', bottom: '65px' })
+  })
+
+  it('draws nothing without subtitles or in the live preview', async () => {
+    dom = installFakeDom({ project: PROJECT })
+    const renderKit = await loadKit()
+
+    renderKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    expect(dom.stage.find('kit-subtitle')).toBeNull()
+
+    dom.uninstall()
+    vi.resetModules()
+    dom = installFakeDom({ project: PROJECT, mode: 'preview', subtitles: SUBTITLE_CUES })
+
+    const previewKit = await loadKit()
+
+    previewKit.video({ duration: 4, init() {}, update() {} })
+    await startRuntime()
+    globalThis.__seek(1)
+
+    expect(dom.stage.find('kit-subtitle')).toBeNull()
+  })
 })
 
 describe('runtime.js in preview mode', () => {

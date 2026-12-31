@@ -12,6 +12,7 @@ import {
   createSkill,
   createSubagent,
   cancelVideo,
+  cancelVideoExport,
   createVideo,
   createVideoVariant,
   deleteBot,
@@ -25,6 +26,7 @@ import {
   deleteSubagent,
   deleteVideo,
   disconnectGoogle,
+  exportVideoVersion,
   decideOAuthAuthorization,
   generateVideo,
   getAdminStatus,
@@ -44,9 +46,11 @@ import {
   getSubagents,
   getVideo,
   getVideoFile,
+  getVersionSubtitles,
   getVideoFrame,
   getVideoPreview,
   getVideoThumbnail,
+  getSceneVoice,
   isConflict,
   isUnauthorized,
   listVideos,
@@ -55,7 +59,6 @@ import {
   refreshSession,
   removeDatabaseConnection,
   renderMermaid,
-  renderVideoVersion,
   retryVideoVersion,
   saveDatabaseMaxRows,
   saveGithubToken,
@@ -63,6 +66,7 @@ import {
   saveHubspotPermissions,
   saveHubspotToken,
   saveSlackCredential,
+  saveStoryboard,
   saveUserInstructions,
   setBotRoutinePaused,
   runBotRoutine,
@@ -940,6 +944,17 @@ describe('videos', () => {
     expect(options.body).toBeUndefined()
   })
 
+  it('saves the scenes of a storyboard edited by hand', async () => {
+    const scenes = [{ id: 'hook', onScreenText: 'Refunds', durationSeconds: 4 }]
+
+    await saveStoryboard('tok', VIDEO_ID, scenes)
+
+    const [url, options] = lastCall()
+    expect(url).toBe(`/api/videos/${VIDEO_ID}/storyboard`)
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ scenes })
+  })
+
   it('surfaces the reason generation was refused', async () => {
     global.fetch = vi.fn().mockResolvedValue(fail(409, { error: 'Generation is not available yet.' }))
 
@@ -967,14 +982,26 @@ describe('videos', () => {
     expect(options.headers.Authorization).toBe('Bearer tok')
   })
 
-  it('retries and renders a version by number', async () => {
+  it('retries a version, exports its MP4 and cancels the export by number', async () => {
     await retryVideoVersion('tok', VIDEO_ID, 2)
-    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/2/retry`)
-    expect(lastCall()[1].method).toBe('POST')
+    await exportVideoVersion('tok', VIDEO_ID, 1)
+    await cancelVideoExport('tok', VIDEO_ID, 1)
 
-    await renderVideoVersion('tok', VIDEO_ID, 1)
-    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/1/render`)
-    expect(lastCall()[1].method).toBe('POST')
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      [`/api/videos/${VIDEO_ID}/versions/2/retry`, 'POST'],
+      [`/api/videos/${VIDEO_ID}/versions/1/export`, 'POST'],
+      [`/api/videos/${VIDEO_ID}/versions/1/export/cancel`, 'POST'],
+    ])
+    expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify({ subtitles: false }))
+  })
+
+  it('asks for the subtitles burned into the MP4', async () => {
+    await exportVideoVersion('tok', VIDEO_ID, 1, { subtitles: true })
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/1/export`)
+    expect(lastCall()[1].body).toBe(JSON.stringify({ subtitles: true }))
   })
 
   it('reads the preview bundle of a version', async () => {
@@ -997,6 +1024,13 @@ describe('videos', () => {
 
     await expect(getVideoFrame('tok', VIDEO_ID, 42)).resolves.toBe(blob)
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/frames/42`)
+
+    await expect(getVersionSubtitles('tok', VIDEO_ID, 3)).resolves.toBe(blob)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/versions/3/subtitles`)
+
+    await expect(getSceneVoice('tok', VIDEO_ID, 'a1b2c3d4')).resolves.toBe(blob)
+    expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}/scenes/a1b2c3d4/voice`)
+    expect(global.fetch).toHaveBeenCalledTimes(5)
   })
 
   it('rejects a binary request with the server reason', async () => {

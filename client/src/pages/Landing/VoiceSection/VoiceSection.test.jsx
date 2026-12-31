@@ -10,6 +10,7 @@ describe('VoiceSection', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Ask out loud, hear the answer.' })).toBeInTheDocument()
     expect(screen.getByText('Hands-free')).toBeInTheDocument()
     expect(screen.getByText('The same Soporti')).toBeInTheDocument()
+    expect(screen.getByText('Your choice of voice')).toBeInTheDocument()
     expect(screen.getByText('A face, if you want one')).toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import { PROFILE_OPTIONS } from '../../../../constants.js'
 import { profileOption } from '../../source-summary.js'
-import SegmentedControl from '../SegmentedControl/SegmentedControl.jsx'
+import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import './ProfileField.css'
 
 const OPTIONS = PROFILE_OPTIONS.map(profile => ({ value: profile.id, label: profile.label, icon: profile.icon }))

@@ -8,7 +8,38 @@
   const SEEK_STEP_LONG = 5
   const SYNC_TOLERANCE = 0.05
   const END_EPSILON = 1e-3
+  const PCM_FULL_SCALE = 0x8000
+  const PCM_SIGN_BIT = 0x8000
+  const PCM_WRAP = 0x10000
+  const PCM_BYTES_PER_SAMPLE = 2
+  const BITS_PER_BYTE = 8
+  const VOICE_DUCK_RAMP = 0.35
+  const OUTPUT_CEILING = 0.95
   const SEEK_KEYS = { ArrowRight: 1, ArrowLeft: -1 }
+  const TEXT_NODE = 3
+  const SUBTITLE_CLASS = 'kit-subtitle'
+  const SUBTITLE_FONT_SHARE = 0.045
+  const SUBTITLE_MARGIN_SHARE = 0.06
+  const SUBTITLE_WIDTH_SHARE = 0.86
+  const SUBTITLE_LINE_CHARS = 42
+  const SUBTITLE_CHAR_EM = 0.56
+  const SUBTITLE_STYLE = {
+    position: 'absolute',
+    left: '0',
+    right: '0',
+    width: 'fit-content',
+    marginLeft: 'auto',
+    marginRight: 'auto',
+    boxSizing: 'border-box',
+    padding: '0.18em 0.4em',
+    borderRadius: '0.2em',
+    background: 'rgba(0, 0, 0, 0.72)',
+    color: '#fff',
+    textAlign: 'center',
+    whiteSpace: 'pre-line',
+    zIndex: '2147483646',
+    display: 'none',
+  }
   const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
   const SOUND_ON_ICON =
@@ -125,6 +156,7 @@
     window.__meta = { width: PROJECT.width, height: PROJECT.height, fps: PROJECT.fps, duration }
     window.__CUES__ = KIT.cues.slice().sort((a, b) => a.t - b.t)
     window.__captions = KIT.captions.slice().sort((a, b) => a.from - b.from)
+    window.__voices = KIT.voices.slice().sort((a, b) => a.from - b.from)
     window.__seek = t => video.update(clampTime(t, duration))
     if (video.hints) window.__hints = video.hints
     if (video.motion) window.__motion = t => video.motion(clampTime(t, duration))
@@ -134,13 +166,109 @@
     return { sampleRate: SAMPLE_RATE, left: new Float32Array(frames), right: new Float32Array(frames), peak: 0 }
   }
 
-  function synthesize() {
-    const duration = KIT.video.duration
+  function decodePcm(base64) {
+    const bytes = atob(base64)
+    const samples = new Float32Array(Math.floor(bytes.length / PCM_BYTES_PER_SAMPLE))
+
+    for (let i = 0; i < samples.length; i++) {
+      const offset = PCM_BYTES_PER_SAMPLE * i
+      const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << BITS_PER_BYTE)
+
+      samples[i] = (value & PCM_SIGN_BIT ? value - PCM_WRAP : value) / PCM_FULL_SCALE
+    }
+
+    return samples
+  }
+
+  function placeVoice(track, { sceneId, from }) {
+    const voice = window.__VOICE__
+    const samples = decodePcm(voice.clips[sceneId].pcm)
+    const step = voice.sampleRate / SAMPLE_RATE
+    const start = Math.round(from * SAMPLE_RATE)
+    const end = Math.min(track.length, start + Math.floor((samples.length - 1) / step) + 1)
+
+    for (let i = start; i < end; i++) {
+      const position = (i - start) * step
+      const index = Math.floor(position)
+      const next = samples[Math.min(index + 1, samples.length - 1)]
+
+      track[i] += R.lerp(samples[index], next, position - index)
+    }
+  }
+
+  function rampLevel(t, { from, to }) {
+    const edge =
+      t < from ? (t - from + VOICE_DUCK_RAMP) / VOICE_DUCK_RAMP : (to + VOICE_DUCK_RAMP - t) / VOICE_DUCK_RAMP
+    const x = R.clamp(edge)
+
+    return x * x * (3 - 2 * x)
+  }
+
+  function addDuck(levels, placement) {
+    const first = Math.max(0, Math.floor((placement.from - VOICE_DUCK_RAMP) * SAMPLE_RATE))
+    const last = Math.min(levels.length, Math.ceil((placement.to + VOICE_DUCK_RAMP) * SAMPLE_RATE))
+
+    for (let i = first; i < last; i++) {
+      const t = i / SAMPLE_RATE
+      const level = t >= placement.from && t <= placement.to ? 1 : rampLevel(t, placement)
+
+      if (level > levels[i]) levels[i] = level
+    }
+  }
+
+  function speechTrack(duration) {
+    if (KIT.voices.length === 0) return null
+
+    const frames = Math.round(duration * SAMPLE_RATE)
+    const speech = { samples: new Float32Array(frames), levels: new Float32Array(frames) }
+
+    for (const placement of KIT.voices) {
+      placeVoice(speech.samples, placement)
+      addDuck(speech.levels, placement)
+    }
+
+    return speech
+  }
+
+  function playMusic(duration, speech) {
     if (!KIT.music) return silence(Math.round(duration * SAMPLE_RATE))
 
-    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE })
+    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE, voiced: speech !== null })
     KIT.music(SYNTH, { cues: window.__CUES__.map(c => ({ ...c })), duration, sampleRate: SAMPLE_RATE })
-    return SYNTH.master()
+    return SYNTH.master({ speech: speech?.levels })
+  }
+
+  function peakOf(left, right) {
+    let peak = 0
+
+    for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+
+    return peak
+  }
+
+  function withSpeech(music, speech) {
+    const left = music.left.map((value, i) => value + speech.samples[i])
+    const right = music.right.map((value, i) => value + speech.samples[i])
+    const peak = peakOf(left, right)
+
+    if (peak <= OUTPUT_CEILING) return { sampleRate: SAMPLE_RATE, left, right, peak }
+
+    const gain = OUTPUT_CEILING / peak
+
+    return {
+      sampleRate: SAMPLE_RATE,
+      left: left.map(v => v * gain),
+      right: right.map(v => v * gain),
+      peak: OUTPUT_CEILING,
+    }
+  }
+
+  function synthesize() {
+    const duration = KIT.video.duration
+    const speech = speechTrack(duration)
+    const music = playMusic(duration, speech)
+
+    return speech ? withSpeech(music, speech) : music
   }
 
   function renderSoundtrack() {
@@ -448,6 +576,85 @@
     requestAnimationFrame(primeSound)
   }
 
+  function subtitleFontSize() {
+    const byShortSide = Math.min(PROJECT.width, PROJECT.height) * SUBTITLE_FONT_SHARE
+    const byWidth = (PROJECT.width * SUBTITLE_WIDTH_SHARE) / (SUBTITLE_LINE_CHARS * SUBTITLE_CHAR_EM)
+
+    return Math.round(Math.min(byShortSide, byWidth))
+  }
+
+  function createSubtitleLayer() {
+    const layer = document.createElement('div')
+
+    layer.className = SUBTITLE_CLASS
+    Object.assign(layer.style, SUBTITLE_STYLE, {
+      maxWidth: `${Math.round(PROJECT.width * SUBTITLE_WIDTH_SHARE)}px`,
+      font: `600 ${subtitleFontSize()}px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif`,
+    })
+
+    return layer
+  }
+
+  function hasOwnText(element) {
+    if (element.children.length === 0) return element.textContent.trim() !== ''
+
+    return Array.from(element.childNodes).some(node => node.nodeType === TEXT_NODE && node.textContent.trim() !== '')
+  }
+
+  function collectTextBoxes(element, layer, boxes) {
+    for (const child of Array.from(element.children)) {
+      if (child === layer) continue
+      if (hasOwnText(child)) boxes.push(child.getBoundingClientRect())
+
+      collectTextBoxes(child, layer, boxes)
+    }
+
+    return boxes
+  }
+
+  function overlaps(a, b) {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  }
+
+  function placeSubtitle(layer) {
+    const margin = `${Math.round(PROJECT.height * SUBTITLE_MARGIN_SHARE)}px`
+
+    Object.assign(layer.style, { top: '', bottom: margin })
+
+    const box = layer.getBoundingClientRect()
+
+    if (!collectTextBoxes(stage, layer, []).some(text => overlaps(text, box))) return
+
+    Object.assign(layer.style, { top: margin, bottom: '' })
+  }
+
+  function drawSubtitle(layer, cues, t) {
+    const cue = cues.find(item => t >= item.start && t < item.end)
+
+    if (!cue) {
+      layer.style.display = 'none'
+      return
+    }
+
+    if (layer.parentNode !== stage) stage.appendChild(layer)
+
+    layer.textContent = cue.text
+    layer.style.display = 'block'
+    placeSubtitle(layer)
+  }
+
+  function showSubtitles(cues) {
+    if (window.__MODE__ !== 'render' || !Array.isArray(cues) || cues.length === 0) return
+
+    const layer = createSubtitleLayer()
+    const seek = window.__seek
+
+    window.__seek = t => {
+      seek(t)
+      drawSubtitle(layer, cues, t)
+    }
+  }
+
   async function boot() {
     prepareStage()
     if (window.__MODE__ === 'preview') fitStage()
@@ -460,6 +667,7 @@
     KIT.sealed = true
     await waitForImages()
     publish(KIT.video)
+    showSubtitles(window.__SUBTITLES__)
     window.__seek(0)
     window.__ready = true
     if (window.__MODE__ === 'preview') startPreview(KIT.video.duration)

@@ -1,9 +1,7 @@
 import { Router, raw } from 'express'
-import { prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
-import { isVoiceAvailable } from '../voice/settings.js'
-import { SPEECH_SAMPLE_RATE } from '../voice/realtime-speech.js'
+import { isSpeechReady, isVoiceAvailable, prepareSpeech, synthesizeSpeech, transcribeSpeech } from '../voice/client.js'
 import { getVoiceAvatar, getVoiceAvatarInfo } from '../db/voice-avatars.js'
-import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES } from '../constants.js'
+import { MAX_SPEECH_CHARS, MAX_VOICE_AUDIO_BYTES, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const router = Router()
 
@@ -16,7 +14,7 @@ const AUDIO_EXTENSIONS = {
   'audio/x-wav': 'wav',
 }
 const UNAVAILABLE_ERROR =
-  'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM.'
+  'Voice mode is not available. An admin has to turn it on in /admin → Voice, with an OpenAI API key in /admin → LLM to listen and a voice provider ready to speak.'
 const EMPTY_RECORDING_ERROR = 'The recording is empty.'
 const SPEECH_CONTENT_TYPE = `audio/pcm;rate=${SPEECH_SAMPLE_RATE}`
 const AVATAR_CONTENT_TYPE = 'model/gltf-binary'
@@ -57,9 +55,13 @@ function abortOnDisconnect(res) {
 
 router.get('/', async (_req, res) => {
   try {
-    const [available, avatar] = await Promise.all([isVoiceAvailable(), getVoiceAvatarInfo()])
+    const [available, speechReady, avatar] = await Promise.all([
+      isVoiceAvailable(),
+      isSpeechReady(),
+      getVoiceAvatarInfo(),
+    ])
 
-    res.json({ voice: { available, avatarVersion: avatar?.sha256 ?? null } })
+    res.json({ voice: { available, speechReady, avatarVersion: avatar?.sha256 ?? null } })
   } catch (err) {
     console.error('Failed to load the voice settings:', err)
     res.status(500).json({ error: 'Failed to load the voice settings.' })
@@ -121,6 +123,7 @@ router.post('/speech', async (req, res) => {
     if (err.name === 'AbortError') return
     console.error('Failed to synthesize the speech:', err)
     if (res.headersSent) return res.destroy()
+    if (err.userMessage) return res.status(502).json({ error: err.userMessage })
 
     res.status(500).json({ error: 'Failed to synthesize the speech.' })
   }

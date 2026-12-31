@@ -1,0 +1,64 @@
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp2) var(--sp3);
+}
+
+.export-actions__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  width: var(--export-progress-width);
+}
+
+.export-actions__status {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp2);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+.export-actions__status span {
+  white-space: nowrap;
+}
+
+.export-actions__subtitles {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.export-actions__subtitles input {
+  accent-color: var(--green-chart);
+}
+
+.export-actions__label {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .export-actions {
+    flex: 1;
+  }
+
+  .export-actions__progress {
+    flex: 1;
+    width: auto;
+  }
+
+  .export-actions .btn {
+    flex: 1 1 auto;
+    min-height: var(--touch-target);
+  }
+
+  .export-actions .export-actions__cancel {
+    flex: none;
+  }
+}

@@ -1,56 +1,97 @@
 import { Router } from 'express'
-import { claimStoryboardDraft, createVideo, deleteVideo, getVideo, listVideoSummaries } from '../db/videos.js'
+import {
+  claimStoryboardDraft,
+  createVideo,
+  deleteVideo,
+  editStoryboard,
+  getVideo,
+  listVideoSummaries,
+} from '../db/videos.js'
 import {
   cancelLatestVersion,
   createChangeRequest,
   createVariant,
   getOwnedVersion,
+  getOwnedVersionVoiceover,
   getQueuePosition,
   getVersionMedia,
   listActiveVersionIds,
   listFrames,
   listVersionSummaries,
   listVersions,
-  requeueVersion,
+  retryVersion,
   startProduction,
 } from '../db/video-versions.js'
+import { cancelExport, requestExport } from '../db/video-exports.js'
 import { getFrameImage, loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
 import { briefTitle, parseBrief } from '../video/brief.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
+import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
+import { findLongNarrations, isNarrated } from '../video/narration.js'
+import { describeUnfitNarrations } from '../video/storyboard-notices.js'
+import {
+  VoiceoverUnavailableError,
+  loadNarrationDurations,
+  loadRecordedVoice,
+  narrationDurations,
+  readSceneVoice,
+} from '../video/voiceover.js'
+import { loadVersionVoiceover } from '../video/version-voiceover.js'
+import { buildSubtitles, hasSubtitles } from '../video/subtitles.js'
+import { isSpeechReady } from '../voice/client.js'
+import { pcmToWav } from '../voice/wav.js'
+import { SpeechProviderError } from '../voice/speech-error.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
 import { sendMp4 } from '../video/mp4-response.js'
 import { VideoProjectError } from '../video/project-error.js'
 import {
+  SPEECH_SAMPLE_RATE,
   UUID_RE,
-  VIDEO_RESULT_BUSY,
   VIDEO_RESULT_CONFLICT,
+  VIDEO_MESSAGE_MAX_LENGTH,
   VIDEO_RESULT_IDLE,
+  VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
+  VIDEO_RESULT_TOO_LONG,
   VIDEO_STAGE_DRAFTING,
   VIDEO_STAGE_PRODUCTION,
+  VIDEO_STAGE_STORYBOARD,
   VIDEO_STATUS_QUEUED,
 } from '../constants.js'
 
-const MAX_MESSAGE_LENGTH = 4000
 const POSITIVE_INT_RE = /^[1-9]\d{0,8}$/
+const SCENE_ID_RE = /^[\w-]{1,64}$/
 const UNSAFE_FILENAME_RE = /[\\/:*?"<>|\p{Cc}]+/gu
 const WHITESPACE_RE = /\s+/g
 const DEFAULT_FILENAME = 'video'
 
 const NOT_FOUND_ERROR = 'Video not found.'
+const VOICE_PROVIDER_FAILED_ERROR = 'The voice provider could not read the voiceover. Try again in a moment.'
+const NO_SUBTITLES_ERROR = 'This version has no voiceover to subtitle.'
+const MP4_EXTENSION = 'mp4'
+const SUBTITLES_EXTENSION = 'srt'
+const SUBTITLES_MIME_TYPE = 'application/x-subrip'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
-const BUSY_ERROR = 'The latest version is still being composed. Wait for it to finish or cancel it first.'
 const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that is not in production can be generated.'
 const IDLE_ERROR = 'No version is queued or running.'
-const REQUEUE_CONFLICTS = {
-  retry: 'Only a failed or cancelled version can be retried.',
-  render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
+const VOICEOVER_UNAVAILABLE_ERROR =
+  'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
+const RETRY_CONFLICT_ERROR = 'Only a failed or cancelled version can be retried.'
+const EXPORT_CONFLICT_ERROR = 'Only a version that is ready can be exported.'
+const SUBTITLES_FLAG_ERROR = 'subtitles must be true or false.'
+const EXPORT_IDLE_ERROR = 'This version has no MP4 export queued or running.'
+const KEPT_TOO_LONG_ERROR = `The changes kept for the next version would pass ${VIDEO_MESSAGE_MAX_LENGTH} characters. Shorten this one.`
+
+const EDIT_CONFLICTS = {
+  [VIDEO_STAGE_DRAFTING]: DRAFTING_CONFLICT_ERROR,
+  [VIDEO_STAGE_STORYBOARD]: 'The video has no storyboard to edit yet.',
+  [VIDEO_STAGE_PRODUCTION]: 'The video is already in production: its storyboard can no longer be edited.',
 }
 
 const STAGE_CONFLICTS = {
@@ -66,8 +107,8 @@ const router = Router()
 function parseText(value, noun) {
   const text = typeof value === 'string' ? value.trim() : ''
   if (!text) return { error: `Write a ${noun}.` }
-  if (text.length > MAX_MESSAGE_LENGTH) {
-    return { error: `The ${noun} is too long (max ${MAX_MESSAGE_LENGTH} characters).` }
+  if (text.length > VIDEO_MESSAGE_MAX_LENGTH) {
+    return { error: `The ${noun} is too long (max ${VIDEO_MESSAGE_MAX_LENGTH} characters).` }
   }
 
   return { value: text }
@@ -92,8 +133,9 @@ async function loadDetail(id, userId) {
   const frames = await listFrames(versions.map(version => version.id))
   const [latest] = versions
   const queuePosition = latest?.status === VIDEO_STATUS_QUEUED ? await getQueuePosition(latest.id) : null
+  const durations = await loadNarrationDurations(video)
 
-  return toVideoDetail(video, { versions, frames, queuePosition })
+  return toVideoDetail(video, { versions, frames, queuePosition, narrationDurations: durations })
 }
 
 async function sendDetail(res, status, id, userId) {
@@ -116,31 +158,57 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
+function longNarrationError(video, recorded) {
+  if (!isNarrated(video.brief)) return null
+
+  const long = findLongNarrations(video.storyboard.scenes, narrationDurations(video, recorded))
+
+  if (long.length === 0) return null
+
+  return describeUnfitNarrations(long)
+}
+
 async function requestChange(req, res, request) {
   const { id } = req.params
 
   const result = await createChangeRequest(id, req.user.id, request)
   if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
-  if (result.status === VIDEO_RESULT_BUSY) return res.status(409).json({ error: BUSY_ERROR })
   if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: DRAFTING_CONFLICT_ERROR })
+  if (result.status === VIDEO_RESULT_TOO_LONG) return res.status(422).json({ error: KEPT_TOO_LONG_ERROR })
 
-  if (result.cancelledVersionId) cancelVideoVersion(result.cancelledVersionId)
   wakeVideoRunner()
   await sendDetail(res, 202, id, req.user.id)
 }
 
-async function requeue(req, res, mode) {
-  const status = await requeueVersion({ ...versionTarget(req), mode })
-  if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
-  if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: REQUEUE_CONFLICTS[mode] })
+function parseExportOptions(body) {
+  const subtitles = body?.subtitles
 
-  wakeVideoRunner()
-  await sendDetail(res, 202, req.params.id, req.user.id)
+  if (subtitles === undefined) return { value: {} }
+  if (typeof subtitles !== 'boolean') return { error: SUBTITLES_FLAG_ERROR }
+
+  return { value: { subtitles } }
 }
 
-function downloadName(title, version) {
+async function queueExport(req, res, { options = {}, body = {} } = {}) {
+  const status = await requestExport(versionTarget(req), options)
+
+  if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
+  if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EXPORT_CONFLICT_ERROR })
+  if (status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: NO_SUBTITLES_ERROR })
+
+  wakeVideoRunner()
+
+  const video = await loadDetail(req.params.id, req.user.id)
+
+  if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
+  res.status(202).json({ ...body, video })
+}
+
+function downloadName(title, version, extension = MP4_EXTENSION) {
   const base = title.replace(UNSAFE_FILENAME_RE, ' ').replace(WHITESPACE_RE, ' ').trim() || DEFAULT_FILENAME
-  return `${base} v${version}.mp4`
+
+  return `${base} v${version}.${extension}`
 }
 
 async function sendPreview(req, res) {
@@ -149,8 +217,13 @@ async function sendPreview(req, res) {
   if (!version) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
   if (!version.previewReady) return res.status(409).json({ error: 'The preview of this version is not ready yet.' })
 
-  const [files, assets] = await Promise.all([readProjectFiles(version.id), loadVideoAssets(target.videoId)])
-  const { html } = bundleProject({ files, assets, kit: loadKit(), mode: 'preview' })
+  const [files, assets, voiceover] = await Promise.all([
+    readProjectFiles(version.id),
+    loadVideoAssets(target.videoId),
+    loadVersionVoiceover(version.id, target.videoId),
+  ])
+  const { html } = bundleProject({ files, assets, kit: loadKit(), mode: 'preview', voiceover })
+
   res.json({ html })
 }
 
@@ -162,6 +235,12 @@ router.param('id', (req, res, next, id) => {
 
 router.param('version', (req, res, next, version) => {
   if (!POSITIVE_INT_RE.test(version)) return res.status(400).json({ error: 'Invalid version.' })
+
+  next()
+})
+
+router.param('sceneId', (req, res, next, sceneId) => {
+  if (!SCENE_ID_RE.test(sceneId)) return res.status(400).json({ error: 'Invalid scene ID.' })
 
   next()
 })
@@ -189,6 +268,9 @@ router.post('/', async (req, res) => {
   try {
     const brief = await parseBrief(req.body?.brief, userId)
     if (brief.error) return res.status(400).json({ error: brief.error })
+    if (brief.value.voiceover && !(await isSpeechReady())) {
+      return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
+    }
 
     const id = await createVideo(userId, { title: briefTitle(brief.value), brief: brief.value })
     startStoryboardDraft(id, userId)
@@ -236,16 +318,60 @@ router.post('/:id/storyboard', async (req, res) => {
   }
 })
 
+router.put('/:id/storyboard', async (req, res) => {
+  const edit = parseStoryboardEdit(req.body)
+
+  if (edit.error) return res.status(400).json({ error: edit.error })
+
+  try {
+    const result = await editStoryboard(req.params.id, req.user.id, storyboard => {
+      return applyStoryboardEdit(storyboard, edit.value)
+    })
+
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: EDIT_CONFLICTS[result.stage] })
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(400).json({ error: result.error })
+
+    await sendDetail(res, 200, req.params.id, req.user.id)
+  } catch (err) {
+    console.error('Failed to save an edited storyboard:', err)
+    res.status(500).json({ error: 'Failed to save the storyboard.' })
+  }
+})
+
+router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
+  try {
+    const video = await getVideo(req.params.id, req.user.id)
+
+    if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
+    const pcm = await readSceneVoice(video, req.params.sceneId, { userId: req.user.id })
+
+    if (!pcm) return res.status(404).json({ error: 'This scene has no voiceover to listen to.' })
+
+    res.set('Cache-Control', 'no-store').type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
+  } catch (err) {
+    if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
+    if (err instanceof SpeechProviderError) {
+      console.error('Failed to read the voiceover of a scene with the voice provider:', err)
+      return res.status(502).json({ error: err.userMessage ?? VOICE_PROVIDER_FAILED_ERROR })
+    }
+
+    console.error('Failed to read the voiceover of a scene:', err)
+    res.status(500).json({ error: 'Failed to read the voiceover aloud.' })
+  }
+})
+
 router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
-    if (!(await startProduction(id, req.user.id))) {
-      const video = await getVideo(id, req.user.id)
-      if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    const recorded = await loadRecordedVoice(id)
+    const result = await startProduction(id, req.user.id, video => longNarrationError(video, recorded))
 
-      return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
-    }
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })
 
     wakeVideoRunner()
     await sendDetail(res, 202, id, req.user.id)
@@ -273,19 +399,44 @@ router.post('/:id/cancel', async (req, res) => {
 
 router.post('/:id/versions/:version/retry', async (req, res) => {
   try {
-    await requeue(req, res, 'retry')
+    const status = await retryVersion(versionTarget(req))
+
+    if (status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
+    if (status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: RETRY_CONFLICT_ERROR })
+
+    wakeVideoRunner()
+    await sendDetail(res, 202, req.params.id, req.user.id)
   } catch (err) {
     console.error('Failed to retry a video version:', err)
     res.status(500).json({ error: 'Failed to retry the version.' })
   }
 })
 
-router.post('/:id/versions/:version/render', async (req, res) => {
+router.post('/:id/versions/:version/export', async (req, res) => {
+  const { error, value } = parseExportOptions(req.body)
+
+  if (error) return res.status(400).json({ error })
+
   try {
-    await requeue(req, res, 'render')
+    await queueExport(req, res, { options: value })
   } catch (err) {
-    console.error('Failed to render a video version again:', err)
-    res.status(500).json({ error: 'Failed to render the version again.' })
+    console.error('Failed to export a video version:', err)
+    res.status(500).json({ error: 'Failed to export the MP4.' })
+  }
+})
+
+router.post('/:id/versions/:version/export/cancel', async (req, res) => {
+  try {
+    const result = await cancelExport(versionTarget(req))
+
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_IDLE) return res.status(409).json({ error: EXPORT_IDLE_ERROR })
+
+    cancelVideoVersion(result.versionId)
+    await sendDetail(res, 200, req.params.id, req.user.id)
+  } catch (err) {
+    console.error('Failed to cancel a video export:', err)
+    res.status(500).json({ error: 'Failed to cancel the export.' })
   }
 })
 
@@ -310,6 +461,20 @@ router.get('/:id/versions/:version/video', async (req, res) => {
   } catch (err) {
     console.error('Failed to send a video file:', err)
     res.status(500).json({ error: 'Failed to download the video.' })
+  }
+})
+
+router.get('/:id/versions/:version/subtitles', async (req, res) => {
+  try {
+    const owned = await getOwnedVersionVoiceover(versionTarget(req))
+
+    if (!owned || !hasSubtitles(owned.voiceover)) return res.status(404).json({ error: NO_SUBTITLES_ERROR })
+
+    res.attachment(downloadName(owned.title, req.params.version, SUBTITLES_EXTENSION))
+    res.type(SUBTITLES_MIME_TYPE).send(buildSubtitles(owned.voiceover))
+  } catch (err) {
+    console.error('Failed to send the subtitles of a version:', err)
+    res.status(500).json({ error: 'Failed to send the subtitles.' })
   }
 })
 
@@ -344,7 +509,8 @@ router.post('/:id/versions/:version/share', async (req, res) => {
     if (!(await getOwnedVersion(target))) return res.status(404).json({ error: VERSION_NOT_FOUND_ERROR })
 
     const shareId = await createOrRefreshVideoShare(target)
-    if (!shareId) return res.status(409).json({ error: 'This version has no MP4 to share. Render it first.' })
+
+    if (!shareId) return await queueExport(req, res, { body: { url: null, exporting: true } })
 
     res.json({ url: `/api/share/videos/${shareId}` })
   } catch (err) {

@@ -5,10 +5,15 @@ import request from 'supertest'
 const transcribeSpeech = vi.fn()
 const synthesizeSpeech = vi.fn()
 const prepareSpeech = vi.fn()
-vi.mock('../voice/client.js', () => ({ transcribeSpeech, synthesizeSpeech, prepareSpeech }))
-
 const isVoiceAvailable = vi.fn()
-vi.mock('../voice/settings.js', () => ({ isVoiceAvailable }))
+const isSpeechReady = vi.fn()
+vi.mock('../voice/client.js', () => ({
+  transcribeSpeech,
+  synthesizeSpeech,
+  prepareSpeech,
+  isVoiceAvailable,
+  isSpeechReady,
+}))
 
 const getVoiceAvatar = vi.fn()
 const getVoiceAvatarInfo = vi.fn()
@@ -33,6 +38,7 @@ function collectBinary(response, done) {
 beforeEach(() => {
   vi.clearAllMocks()
   isVoiceAvailable.mockResolvedValue(true)
+  isSpeechReady.mockResolvedValue(true)
   prepareSpeech.mockResolvedValue(undefined)
   getVoiceAvatarInfo.mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -43,13 +49,13 @@ afterEach(() => {
 })
 
 describe('GET /api/voice', () => {
-  it('reports whether voice mode is available and the avatar version', async () => {
+  it('reports whether voice mode is available, whether a voice can speak and the avatar version', async () => {
     getVoiceAvatarInfo.mockResolvedValue({ sha256: 'abc123', bytes: 10, updatedAt: new Date() })
 
     const res = await request(app).get('/api/voice')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ voice: { available: true, avatarVersion: 'abc123' } })
+    expect(res.body).toEqual({ voice: { available: true, speechReady: true, avatarVersion: 'abc123' } })
   })
 
   it('reports that voice mode is unavailable and that no avatar was uploaded', async () => {
@@ -57,7 +63,16 @@ describe('GET /api/voice', () => {
 
     const res = await request(app).get('/api/voice')
 
-    expect(res.body).toEqual({ voice: { available: false, avatarVersion: null } })
+    expect(res.body).toEqual({ voice: { available: false, speechReady: true, avatarVersion: null } })
+  })
+
+  it('reports that no voice can speak when none is set up', async () => {
+    isVoiceAvailable.mockResolvedValue(false)
+    isSpeechReady.mockResolvedValue(false)
+
+    const res = await request(app).get('/api/voice')
+
+    expect(res.body.voice).toMatchObject({ available: false, speechReady: false })
   })
 
   it('returns a generic 500 when the settings cannot be read', async () => {
@@ -223,6 +238,17 @@ describe('POST /api/voice/speech', () => {
 
     expect(res.status).toBe(422)
     expect(synthesizeSpeech).not.toHaveBeenCalled()
+  })
+
+  it('tells the person what is wrong when the voice provider refuses to speak', async () => {
+    const refusal = new Error('Cartesia has run out of credits: add more to the Cartesia account.')
+    refusal.userMessage = 'Voice mode cannot speak right now: the voice provider has run out of credits.'
+    synthesizeSpeech.mockRejectedValue(refusal)
+
+    const res = await request(app).post('/api/voice/speech').send({ text: 'Hi' })
+
+    expect(res.status).toBe(502)
+    expect(res.body).toEqual({ error: 'Voice mode cannot speak right now: the voice provider has run out of credits.' })
   })
 
   it('returns a generic 500 when the speech cannot be synthesized', async () => {
