@@ -26,6 +26,7 @@ vi.mock('../db/videos.js', () => {
 })
 vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
 vi.mock('../repo-pool/index.js', () => ({ filterExistingFiles: vi.fn() }))
+vi.mock('./voiceover.js', () => ({ loadNarrationDurations: vi.fn() }))
 
 const { Agent } = await import('@openai/agents')
 const { runStreamed } = await import('../agent/run-streamed.js')
@@ -36,6 +37,7 @@ const { getAttachmentImages } = await import('../db/attachment-images.js')
 const { getVideo, saveStoryboard, failStoryboard, failInterruptedStoryboards } = await import('../db/videos.js')
 const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
 const { filterExistingFiles } = await import('../repo-pool/index.js')
+const { loadNarrationDurations } = await import('./voiceover.js')
 const { startStoryboardDraft, cancelStoryboardDraft, recoverInterruptedDrafts } = await import('./storyboard.js')
 const { applyStoryboardEdit, parseStoryboardEdit } = await import('./scenes.js')
 
@@ -104,6 +106,7 @@ async function settle() {
 beforeEach(() => {
   vi.clearAllMocks()
   isVideoConfigured.mockResolvedValue(true)
+  loadNarrationDurations.mockResolvedValue(new Map())
   getVideoModelSelection.mockResolvedValue(SELECTION)
   resolveModelForAgent.mockResolvedValue({
     model: 'the-model',
@@ -424,6 +427,24 @@ describe('startStoryboardDraft', () => {
       expect(reply).toBe(
         'Here is a first storyboard.\n\nThe voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: 1. Hook, 2. End. Shorten their voiceover or give them more time, then generate the video.'
       )
+    })
+
+    it('judges the fit of a script already listened to by the length of its audio', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput([narratedScene(0, 6, 'Hook', words(26)), narratedScene(6, 12, 'End', words(26))], {
+          durationSeconds: 12,
+        }),
+      })
+      loadNarrationDurations.mockImplementation(async ({ storyboard }) => new Map([[storyboard.scenes[0].id, 5900]]))
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+      expect(loadNarrationDurations).toHaveBeenCalledTimes(1)
+      expect(loadNarrationDurations).toHaveBeenCalledWith({ ...narratedVideo, storyboard })
+      expect(reply).toMatch(/the time the other scenes had to spare: 2\. End\. Shorten/)
     })
   })
 

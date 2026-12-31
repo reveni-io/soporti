@@ -99,12 +99,12 @@ async function recordClip(video, { clip, voice, userId }) {
 function recordClipOnce(video, { clip, voice, userId }) {
   const id = `${video.id}:${clip.key}`
 
-  if (!RECORDINGS.has(id)) {
-    const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
-    RECORDINGS.set(id, recording)
-  }
+  if (RECORDINGS.has(id)) return RECORDINGS.get(id)
 
-  return RECORDINGS.get(id)
+  const recording = recordClip(video, { clip, voice, userId }).finally(() => RECORDINGS.delete(id))
+  RECORDINGS.set(id, recording)
+
+  return recording
 }
 
 export async function readSceneVoice(video, sceneId, { userId }) {

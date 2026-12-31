@@ -49,6 +49,7 @@ const {
   synthesizeSpeech,
   transcribeSpeech,
 } = await import('./client.js')
+const { SpeechProviderError } = await import('./speech-error.js')
 
 const fetchMock = vi.fn()
 
@@ -346,6 +347,37 @@ describe('recordSpeech', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(readAloud).toHaveBeenCalledTimes(1)
     expect(readAloud.mock.calls[0][0].voice).toBe('marin')
+  })
+
+  it('turns a plain failure of the voice provider into a provider error, without a reason to show', async () => {
+    readAloud.mockRejectedValue(new Error('Realtime speech error: invalid_api_key'))
+
+    const error = await recordSpeech('Hi', { voice: { provider: 'openai', id: 'marin' }, language: 'en' }).catch(
+      err => err
+    )
+
+    expect(error).toBeInstanceOf(SpeechProviderError)
+    expect(error.message).toBe('Realtime speech error: invalid_api_key')
+    expect(error.userMessage).toBeNull()
+    expect(readAloud).toHaveBeenCalledTimes(1)
+    expect(readAloud.mock.calls[0][0]).toMatchObject({ text: 'Hi', voice: 'marin' })
+  })
+
+  it('lets a cancelled recording fail as it is', async () => {
+    const controller = new AbortController()
+    const aborted = new Error('aborted')
+    readAloud.mockImplementation(async () => {
+      controller.abort()
+      throw aborted
+    })
+
+    const error = await recordSpeech('Hi', {
+      voice: { provider: 'openai', id: 'marin' },
+      language: 'en',
+      signal: controller.signal,
+    }).catch(err => err)
+
+    expect(error).toBe(aborted)
   })
 })
 

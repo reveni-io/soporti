@@ -10,16 +10,20 @@ function tableName(ref) {
 
 function makeChain(op, target) {
   const call = { op, target: tableName(target), steps: {} }
+
   calls.push(call)
+
   const record = name => {
     return value => {
       call.steps[name] = value
+
       return chain
     }
   }
   const chain = {
     from: table => {
       call.target = tableName(table)
+
       return chain
     },
     where: record('where'),
@@ -30,9 +34,11 @@ function makeChain(op, target) {
     then: (resolve, reject) => {
       const next = queue.shift()
       const promise = next instanceof Error ? Promise.reject(next) : Promise.resolve(next ?? [])
+
       return promise.then(resolve, reject)
     },
   }
+
   return chain
 }
 

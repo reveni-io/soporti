@@ -125,8 +125,18 @@ export async function getActiveVoice() {
   return { provider: provider.id, id: await provider.activeVoiceId() }
 }
 
+async function collectVoiceover(provider, options) {
+  try {
+    return await collectSpeech(provider, options)
+  } catch (error) {
+    if (error instanceof SpeechProviderError || options.signal?.aborted) throw error
+
+    throw new SpeechProviderError(error.message)
+  }
+}
+
 export async function recordSpeech(text, { voice, language, userId, signal }) {
-  const pcm = await collectSpeech(getSpeechProvider(voice.provider), {
+  const pcm = await collectVoiceover(getSpeechProvider(voice.provider), {
     spanName: VOICEOVER_SPAN,
     text,
     language,

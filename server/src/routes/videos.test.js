@@ -764,6 +764,7 @@ describe('videos routes', () => {
 
     it('reads the recorded audio before production locks the video, never from inside the lock', async () => {
       const order = []
+
       loadRecordedVoice.mockImplementation(async () => {
         order.push('read')
         return RECORDED

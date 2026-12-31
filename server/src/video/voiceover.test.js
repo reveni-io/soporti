@@ -78,6 +78,7 @@ describe('readSceneVoice', () => {
   it('plays the stored audio of the same text and voice without calling the provider', async () => {
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
     const stored = pcmOf(1)
+
     readVoiceClip.mockResolvedValue(stored)
 
     const pcm = await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
@@ -89,6 +90,7 @@ describe('readSceneVoice', () => {
 
   it('calls the provider once when two listens of the same script overlap, and again once that one is done', async () => {
     let finish
+
     recordSpeech.mockImplementationOnce(() => new Promise(resolve => (finish = resolve)))
 
     const first = readSceneVoice(video(), 'aaaa1111', { userId: 7 })
@@ -181,6 +183,7 @@ describe('loadRecordedVoice and narrationDurations', () => {
     await readSceneVoice(video(), 'cccc3333', { userId: 7 })
     await readSceneVoice(video(), 'aaaa1111', { userId: 7 })
     const [mateo, clara] = [savedKey(0), savedKey(1)]
+
     getActiveVoice.mockClear()
 
     listVoiceClipDurations.mockResolvedValue(
