@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { bundleProject, escapeInlineScript, escapeInlineStyle, inlineAssetUrls, readBundleProject } from './bundle.js'
 import { VideoProjectError } from './project-error.js'
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
 const KIT = {
   scripts: [
@@ -66,6 +67,48 @@ describe('bundleProject', () => {
       scripts: ['data.js', 'scenes.js'],
       styles: ['style.css'],
     })
+  })
+
+  it('hands the page each scene voiceover with the length of its audio, and nothing when the video has none', () => {
+    const samples = SPEECH_SAMPLE_RATE * 2.35
+    const pcm = Buffer.alloc(samples * SPEECH_BYTES_PER_SAMPLE, 1)
+    const voiceover = [{ sceneId: 'a1', pcm }]
+
+    const voiced = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover }).html
+    const silent = bundleProject({ files: projectFiles(), kit: KIT, mode: 'render' }).html
+
+    expect(voiced).toContain(
+      `window.__VOICE__ = {"sampleRate":${SPEECH_SAMPLE_RATE},"clips":{"a1":{"duration":2.35,"pcm":"${pcm.toString('base64')}"}}}`
+    )
+    expect(voiced.replace(/\nwindow\.__VOICE__ = [^\n]*/, '')).toBe(silent)
+    expect(silent).not.toContain('__VOICE__')
+    expect(bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover: [] }).html).toBe(silent)
+  })
+
+  it.each([
+    ['empty audio', [{ sceneId: 'a1', pcm: Buffer.alloc(0) }], 'The voiceover of scene a1 is not 16-bit PCM audio.'],
+    [
+      'an odd number of bytes',
+      [{ sceneId: 'a1', pcm: Buffer.alloc(3) }],
+      'The voiceover of scene a1 is not 16-bit PCM audio.',
+    ],
+    [
+      'audio that is not a buffer',
+      [{ sceneId: 'a1', pcm: 'AAAA' }],
+      'The voiceover of scene a1 is not 16-bit PCM audio.',
+    ],
+    [
+      'a scene given twice',
+      [
+        { sceneId: 'a1', pcm: Buffer.alloc(2) },
+        { sceneId: 'a1', pcm: Buffer.alloc(4) },
+      ],
+      'The voiceover of scene a1 is given twice.',
+    ],
+  ])('refuses a voiceover with %s', (_case, voiceover, message) => {
+    expect(() => bundleProject({ files: projectFiles(), kit: KIT, mode: 'render', voiceover })).toThrow(
+      new TypeError(message)
+    )
   })
 
   it('exposes the project and the assets as data URLs to the page', () => {

@@ -8,9 +8,8 @@ import {
   saveVoiceClip,
 } from '../db/video-voice-clips.js'
 import { isNarrated } from './narration.js'
-import { MS_PER_SECOND, SPEECH_SAMPLE_RATE } from '../constants.js'
+import { MS_PER_SECOND, SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE } from '../constants.js'
 
-const PCM_BYTES_PER_SAMPLE = 2
 const RECORDINGS = new Map()
 const UNAVAILABLE_ERROR =
   'No voice is set up to read the voiceover. Ask an admin to set up a voice provider in /admin → Voice.'
@@ -29,7 +28,7 @@ function clipKey(text, language, voice) {
 }
 
 function pcmDurationMs(pcm) {
-  return Math.round((pcm.length / PCM_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE) * MS_PER_SECOND)
+  return Math.round((pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE) * MS_PER_SECOND)
 }
 
 function toClip(video, scene, voice) {

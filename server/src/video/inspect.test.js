@@ -19,6 +19,8 @@ const {
 } = await import('./inspect.js')
 
 const PAGE_GLOBALS = [
+  '__VOICE__',
+  '__voices',
   '__meta',
   '__CUES__',
   '__captions',
@@ -121,8 +123,24 @@ describe('inspectProject', () => {
       meta: null,
       cues: [],
       captions: [],
+      voices: [],
       seekMs: null,
     })
+  })
+
+  it('reports where each voiceover plays and fails a scene whose voiceover is never placed', async () => {
+    installPage()
+    globalThis.__VOICE__ = { sampleRate: 24000, clips: { a1: { duration: 1 }, b2: { duration: 1 } } }
+    globalThis.__voices = [{ sceneId: 'a1', from: 0.5, to: 1.5 }]
+    openProjectPage.mockResolvedValue(createSession())
+
+    const result = await inspectProject({ html: '<html>' })
+
+    expect(result.ok).toBe(false)
+    expect(result.voices).toEqual([{ sceneId: 'a1', from: 0.5, to: 1.5 }])
+    expect(result.errors).toEqual([
+      'The voiceover of scene b2 is never placed: call R.voice("b2", t) once, at the second that scene starts speaking.',
+    ])
   })
 
   it('reports contract violations without seeking', async () => {

@@ -191,7 +191,7 @@ function createDocument(registry, fonts) {
 }
 
 export function installFakeDom(options = {}) {
-  const { project = DEFAULT_PROJECT, assets = {}, mode = 'render', fonts = [] } = options
+  const { project = DEFAULT_PROJECT, assets = {}, mode = 'render', fonts = [], voice } = options
   const before = new Set(Reflect.ownKeys(globalThis))
   const registry = { images: [] }
   const listeners = {}
@@ -228,6 +228,7 @@ export function installFakeDom(options = {}) {
       frames.delete(id)
     },
   })
+  if (voice) globalThis.__VOICE__ = voice
   const installed = new Set(Reflect.ownKeys(globalThis))
 
   return {

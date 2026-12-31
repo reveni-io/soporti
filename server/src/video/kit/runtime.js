@@ -8,6 +8,13 @@
   const SEEK_STEP_LONG = 5
   const SYNC_TOLERANCE = 0.05
   const END_EPSILON = 1e-3
+  const PCM_FULL_SCALE = 0x8000
+  const PCM_SIGN_BIT = 0x8000
+  const PCM_WRAP = 0x10000
+  const PCM_BYTES_PER_SAMPLE = 2
+  const BITS_PER_BYTE = 8
+  const VOICE_DUCK_RAMP = 0.35
+  const OUTPUT_CEILING = 0.95
   const SEEK_KEYS = { ArrowRight: 1, ArrowLeft: -1 }
   const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
@@ -125,6 +132,7 @@
     window.__meta = { width: PROJECT.width, height: PROJECT.height, fps: PROJECT.fps, duration }
     window.__CUES__ = KIT.cues.slice().sort((a, b) => a.t - b.t)
     window.__captions = KIT.captions.slice().sort((a, b) => a.from - b.from)
+    window.__voices = KIT.voices.slice().sort((a, b) => a.from - b.from)
     window.__seek = t => video.update(clampTime(t, duration))
     if (video.hints) window.__hints = video.hints
     if (video.motion) window.__motion = t => video.motion(clampTime(t, duration))
@@ -134,13 +142,109 @@
     return { sampleRate: SAMPLE_RATE, left: new Float32Array(frames), right: new Float32Array(frames), peak: 0 }
   }
 
-  function synthesize() {
-    const duration = KIT.video.duration
+  function decodePcm(base64) {
+    const bytes = atob(base64)
+    const samples = new Float32Array(Math.floor(bytes.length / PCM_BYTES_PER_SAMPLE))
+
+    for (let i = 0; i < samples.length; i++) {
+      const offset = PCM_BYTES_PER_SAMPLE * i
+      const value = bytes.charCodeAt(offset) | (bytes.charCodeAt(offset + 1) << BITS_PER_BYTE)
+
+      samples[i] = (value & PCM_SIGN_BIT ? value - PCM_WRAP : value) / PCM_FULL_SCALE
+    }
+
+    return samples
+  }
+
+  function placeVoice(track, { sceneId, from }) {
+    const voice = window.__VOICE__
+    const samples = decodePcm(voice.clips[sceneId].pcm)
+    const step = voice.sampleRate / SAMPLE_RATE
+    const start = Math.round(from * SAMPLE_RATE)
+    const end = Math.min(track.length, start + Math.floor((samples.length - 1) / step) + 1)
+
+    for (let i = start; i < end; i++) {
+      const position = (i - start) * step
+      const index = Math.floor(position)
+      const next = samples[Math.min(index + 1, samples.length - 1)]
+
+      track[i] += R.lerp(samples[index], next, position - index)
+    }
+  }
+
+  function rampLevel(t, { from, to }) {
+    const edge =
+      t < from ? (t - from + VOICE_DUCK_RAMP) / VOICE_DUCK_RAMP : (to + VOICE_DUCK_RAMP - t) / VOICE_DUCK_RAMP
+    const x = R.clamp(edge)
+
+    return x * x * (3 - 2 * x)
+  }
+
+  function addDuck(levels, placement) {
+    const first = Math.max(0, Math.floor((placement.from - VOICE_DUCK_RAMP) * SAMPLE_RATE))
+    const last = Math.min(levels.length, Math.ceil((placement.to + VOICE_DUCK_RAMP) * SAMPLE_RATE))
+
+    for (let i = first; i < last; i++) {
+      const t = i / SAMPLE_RATE
+      const level = t >= placement.from && t <= placement.to ? 1 : rampLevel(t, placement)
+
+      if (level > levels[i]) levels[i] = level
+    }
+  }
+
+  function speechTrack(duration) {
+    if (KIT.voices.length === 0) return null
+
+    const frames = Math.round(duration * SAMPLE_RATE)
+    const speech = { samples: new Float32Array(frames), levels: new Float32Array(frames) }
+
+    for (const placement of KIT.voices) {
+      placeVoice(speech.samples, placement)
+      addDuck(speech.levels, placement)
+    }
+
+    return speech
+  }
+
+  function playMusic(duration, speech) {
     if (!KIT.music) return silence(Math.round(duration * SAMPLE_RATE))
 
-    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE })
+    SYNTH.begin({ duration, sampleRate: SAMPLE_RATE, voiced: speech !== null })
     KIT.music(SYNTH, { cues: window.__CUES__.map(c => ({ ...c })), duration, sampleRate: SAMPLE_RATE })
-    return SYNTH.master()
+    return SYNTH.master({ speech: speech?.levels })
+  }
+
+  function peakOf(left, right) {
+    let peak = 0
+
+    for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+
+    return peak
+  }
+
+  function withSpeech(music, speech) {
+    const left = music.left.map((value, i) => value + speech.samples[i])
+    const right = music.right.map((value, i) => value + speech.samples[i])
+    const peak = peakOf(left, right)
+
+    if (peak <= OUTPUT_CEILING) return { sampleRate: SAMPLE_RATE, left, right, peak }
+
+    const gain = OUTPUT_CEILING / peak
+
+    return {
+      sampleRate: SAMPLE_RATE,
+      left: left.map(v => v * gain),
+      right: right.map(v => v * gain),
+      peak: OUTPUT_CEILING,
+    }
+  }
+
+  function synthesize() {
+    const duration = KIT.video.duration
+    const speech = speechTrack(duration)
+    const music = playMusic(duration, speech)
+
+    return speech ? withSpeech(music, speech) : music
   }
 
   function renderSoundtrack() {

@@ -1,6 +1,6 @@
 import { extname } from 'node:path'
 import { VideoProjectError } from './project-error.js'
-import { VIDEO_PROJECT_FILE } from '../constants.js'
+import { SPEECH_BYTES_PER_SAMPLE, SPEECH_SAMPLE_RATE, VIDEO_PROJECT_FILE } from '../constants.js'
 
 const FILE_PATH_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 const ASSET_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/
@@ -223,12 +223,34 @@ function scriptTag(code, sourceUrl) {
   return `<script>${escapeInlineScript(code)}\n//# sourceURL=${sourceUrl}\n</script>`
 }
 
-function bootScript({ mode, project, assetUrls }) {
+function toVoiceClip({ sceneId, pcm }) {
+  if (!Buffer.isBuffer(pcm) || pcm.length === 0 || pcm.length % SPEECH_BYTES_PER_SAMPLE !== 0) {
+    throw new TypeError(`The voiceover of scene ${sceneId} is not 16-bit PCM audio.`)
+  }
+
+  return { duration: pcm.length / SPEECH_BYTES_PER_SAMPLE / SPEECH_SAMPLE_RATE, pcm: pcm.toString('base64') }
+}
+
+function voiceLines(voiceover) {
+  if (voiceover.length === 0) return []
+
+  const sceneIds = voiceover.map(clip => clip.sceneId)
+  const repeated = sceneIds.find((sceneId, index) => sceneIds.indexOf(sceneId) !== index)
+
+  if (repeated !== undefined) throw new TypeError(`The voiceover of scene ${repeated} is given twice.`)
+
+  const clips = Object.fromEntries(voiceover.map(clip => [clip.sceneId, toVoiceClip(clip)]))
+
+  return [`window.__VOICE__ = ${serializeForScript({ sampleRate: SPEECH_SAMPLE_RATE, clips })}`]
+}
+
+function bootScript({ mode, project, assetUrls, voiceover }) {
   const { title, width, height, fps } = project
   return [
     `<script>window.__MODE__ = ${serializeForScript(mode)}`,
     `window.__PROJECT__ = ${serializeForScript({ title, width, height, fps })}`,
     `window.__ASSETS__ = ${serializeForScript(assetUrls)}`,
+    ...voiceLines(voiceover),
     '</script>',
   ].join('\n')
 }
@@ -237,12 +259,12 @@ function renderStyles({ project, files, assetUrls }) {
   return project.styles.map(path => escapeInlineStyle(inlineAssetUrls(files[path], { path, assetUrls }))).join('\n')
 }
 
-function renderHtml({ project, files, assetUrls, kit, mode }) {
+function renderHtml({ project, files, assetUrls, kit, mode, voiceover }) {
   return [
     `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(project.title)}</title>`,
     `<style>${renderStyles({ project, files, assetUrls })}</style>`,
     '</head><body><div id="stage"></div>',
-    bootScript({ mode, project, assetUrls }),
+    bootScript({ mode, project, assetUrls, voiceover }),
     ...kit.scripts.map(({ name, content }) => scriptTag(content, `kit/${name}`)),
     ...project.scripts.map(path => scriptTag(files[path], path)),
     scriptTag(kit.runtime, 'kit/runtime.js'),
@@ -250,13 +272,13 @@ function renderHtml({ project, files, assetUrls, kit, mode }) {
   ].join('\n')
 }
 
-export function bundleProject({ files, assets = {}, kit, mode }) {
+export function bundleProject({ files, assets = {}, kit, mode, voiceover = [] }) {
   validateFiles(files)
   validateAssets(assets)
 
   const project = parseProject(files)
   const assetUrls = buildAssetUrls(assets)
-  const html = renderHtml({ project, files, assetUrls, kit, mode })
+  const html = renderHtml({ project, files, assetUrls, kit, mode, voiceover })
 
   return { html, project }
 }

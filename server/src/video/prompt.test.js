@@ -8,6 +8,7 @@ import {
 } from './prompt.js'
 
 const RUNTIME_ONLY_SYNTH = ['begin', 'master']
+const VOICEOVER_ONLY_HELPERS = ['voice']
 
 let dom
 
@@ -22,7 +23,9 @@ describe('KIT_REFERENCE_SECTION', () => {
     await import('./kit/core.js')
     await import('./kit/synth.js')
 
-    for (const name of Object.keys(globalThis.R)) expect(KIT_REFERENCE_SECTION).toContain(`R.${name}`)
+    for (const name of Object.keys(globalThis.R).filter(key => !VOICEOVER_ONLY_HELPERS.includes(key))) {
+      expect(KIT_REFERENCE_SECTION).toContain(`R.${name}`)
+    }
     for (const name of Object.keys(globalThis.R.E)) expect(KIT_REFERENCE_SECTION).toContain(`\`${name}\``)
     for (const name of Object.keys(globalThis.SYNTH).filter(key => !RUNTIME_ONLY_SYNTH.includes(key))) {
       expect(KIT_REFERENCE_SECTION).toMatch(new RegExp(`\\b${name}\\b`))
