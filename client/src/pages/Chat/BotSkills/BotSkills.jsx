@@ -1,10 +1,12 @@
 import { generatePath, Link } from 'react-router-dom'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
-import { ROUTES } from '../../../router/constants.js'
+import { BOT_SKILLS_ORIGIN, ROUTES } from '../../../router/constants.js'
 import BotPage from '../BotPage/BotPage.jsx'
 import { useBotSkills } from '../hooks/useBotSkills/useBotSkills.js'
 import { formatRunTime } from '../describe-schedule.js'
 import './BotSkills.css'
+
+const OPENED_FROM_LIST = { from: BOT_SKILLS_ORIGIN }
 
 export default function BotSkills({ bot, token, onLogout }) {
   const { skills, loading, error, isBusy, actionError, remove } = useBotSkills(token, bot.id, onLogout)
@@ -60,7 +62,11 @@ function SkillList({ botId, botName, skills, loading, error, isBusy, onDelete })
       {skills.map(skill => (
         <li key={skill.id} className="card bot-skills__item">
           <div className="bot-skills__info">
-            <Link className="bot-skills__name" to={generatePath(ROUTES.BOT_SKILL, { botId, skillName: skill.name })}>
+            <Link
+              className="bot-skills__name"
+              to={generatePath(ROUTES.BOT_SKILL, { botId, skillName: skill.name })}
+              state={OPENED_FROM_LIST}
+            >
               {skill.name}
             </Link>
             <p className="bot-skills__when">{skill.whenToUse}</p>

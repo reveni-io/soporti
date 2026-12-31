@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
+import { BOT_SKILLS_ORIGIN } from '../../../../router/constants.js'
 import { useChatView } from './useChatView.js'
 
 function useViewWithLocation() {
@@ -98,14 +99,34 @@ describe('useChatView', () => {
     expect(list.result.current.skillName).toBeNull()
   })
 
-  it('goes back from a skill to the skills of the bot in place of the skill', () => {
-    const { result } = renderHook(() => useViewWithLocation(), {
+  it('closes a skill visited straight from its address by putting the skills of the bot in its place', () => {
+    const { result } = renderHook(() => ({ ...useViewWithLocation(), navigationType: useNavigationType() }), {
       wrapper: routerAt('/bots/42/skills/disputes-summary'),
     })
 
-    act(() => result.current.view.showBotSkills(42, { replace: true }))
+    act(() => result.current.view.closeBotSkill(42))
 
     expect(result.current.location.pathname).toBe('/bots/42/skills')
+    expect(result.current.navigationType).toBe('REPLACE')
+  })
+
+  it('closes a skill opened from the skills of the bot by going back to them', () => {
+    const entries = [
+      '/chat',
+      '/bots/42/skills',
+      { pathname: '/bots/42/skills/disputes-summary', state: { from: BOT_SKILLS_ORIGIN } },
+    ]
+    function Wrapper({ children }) {
+      return createElement(MemoryRouter, { initialEntries: entries, initialIndex: 2 }, children)
+    }
+    const { result } = renderHook(() => ({ ...useViewWithLocation(), navigationType: useNavigationType() }), {
+      wrapper: Wrapper,
+    })
+
+    act(() => result.current.view.closeBotSkill(42))
+
+    expect(result.current.location.pathname).toBe('/bots/42/skills')
+    expect(result.current.navigationType).toBe('POP')
   })
 
   it('reads no bot from an id that is not a number', () => {

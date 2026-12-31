@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import Chat from './Chat.jsx'
 
 function shareCalls() {
@@ -969,6 +969,10 @@ describe('Chat', () => {
       return <span data-testid="location">{useLocation().pathname}</span>
     }
 
+    function NavigationTypeProbe() {
+      return <span data-testid="navigation-type">{useNavigationType()}</span>
+    }
+
     it('lists the bots and asks to pick one at /bots', async () => {
       serveBots([TRIAGER])
       useAuth.mockReturnValue(SIGNED_IN)
@@ -1390,7 +1394,7 @@ describe('Chat', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Skills' })).toBeInTheDocument()
     })
 
-    it('shows the skills as they are now after saving one and going back to them', async () => {
+    it('goes back to the skills after saving one opened from them, and shows them as they are now', async () => {
       const skill = { id: 2, name: 'disputes-summary', whenToUse: 'Weekly.', instructions: 'Answer with a table.' }
       let skills = [skill]
       global.fetch = vi.fn().mockImplementation((url, options) => {
@@ -1412,6 +1416,7 @@ describe('Chat', () => {
         <MemoryRouter initialEntries={['/bots/3/skills']}>
           <Chat />
           <LocationProbe />
+          <NavigationTypeProbe />
         </MemoryRouter>
       )
       await user.click(await screen.findByRole('link', { name: 'disputes-summary' }))
@@ -1422,6 +1427,7 @@ describe('Chat', () => {
 
       expect(await screen.findByRole('link', { name: 'disputes-report' })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(screen.getByTestId('navigation-type')).toHaveTextContent('POP')
       expect(screen.queryByRole('link', { name: 'disputes-summary' })).not.toBeInTheDocument()
       const listCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/bots/3/skills')
       expect(listCalls).toHaveLength(2)

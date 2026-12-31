@@ -357,7 +357,7 @@ export default function Chat({ initialQuestion = '' }) {
             skillName={view.skillName}
             token={token}
             onLogout={logout}
-            onClose={() => view.showBotSkills(bot.id, { replace: true })}
+            onClose={() => view.closeBotSkill(bot.id)}
           />
         </ScreenTransition>
       )}

@@ -1,6 +1,6 @@
 import { generatePath, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { SKILL_NAME_RE } from '../../../../constants.js'
-import { ROUTES } from '../../../../router/constants.js'
+import { BOT_SKILLS_ORIGIN, ROUTES } from '../../../../router/constants.js'
 
 const ID_RE = /^\d{1,9}$/
 
@@ -61,6 +61,15 @@ export function useChatView() {
     navigate(generatePath(ROUTES.BOT_SKILLS, { botId: String(id) }), options)
   }
 
+  function closeBotSkill(id) {
+    if (location.state?.from === BOT_SKILLS_ORIGIN) {
+      navigate(-1)
+      return
+    }
+
+    showBotSkills(id, { replace: true })
+  }
+
   function showRoutines(id, options) {
     navigate(generatePath(ROUTES.BOT_ROUTINES, { botId: String(id) }), options)
   }
@@ -101,6 +110,7 @@ export function useChatView() {
     showBot,
     showBotMemory,
     showBotSkills,
+    closeBotSkill,
     showRoutines,
     showSchedules,
     showSchedule,
