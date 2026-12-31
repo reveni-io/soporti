@@ -23,7 +23,7 @@ export default function VideoBrief() {
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, logout)
   const form = useBriefForm({ token, onLogout: logout, onCreated: handleCreated })
   const { fields, errors } = form
-  const uploads = useBriefAttachments(token, logout)
+  const uploads = useAttachments(token, logout)
   const storyTools = useAuthedResource(getVideoStoryTools, { key: 'storyTools', token, initialValue: NO_STORY_TOOLS })
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
