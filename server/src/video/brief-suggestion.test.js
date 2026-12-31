@@ -48,6 +48,9 @@ const BRANCH = 'feat/recurring-orders'
 const LINK = `https://github.com/Acme/Shop/pull/${PULL_REQUEST_NUMBER} as a vertical clip`
 const SUGGESTION_TIMEOUT_MS = 20_000
 const LOOKUP_FAILED = 'Soporti could not open that link right now. Try again in a moment.'
+const LINK_LOG = '[videos] Failed to open the link of an idea:'
+const DEDUCTION_LOG = '[videos] Failed to deduce a video brief:'
+const LIST_FAILURE = 'Bad credentials'
 const NOTHING_SAID = {
   repos: [],
   candidates: [],
@@ -166,7 +169,7 @@ describe('suggestBrief', () => {
       expect.any(Function)
     )
     expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', expect.any(Error))
+    expect(consoleError).toHaveBeenCalledWith(DEDUCTION_LOG, expect.any(Error))
   })
 
   it('drops the repos that are not available and the values outside the brief rules', async () => {
@@ -293,7 +296,7 @@ describe('suggestBrief', () => {
       expect(answered.source).toBeNull()
       expect(answered.sourceError).toBe(LOOKUP_FAILED)
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
+      expect(consoleError).toHaveBeenCalledWith(LINK_LOG, expect.any(String))
     })
 
     it('asks to try again, so nothing is created, when the repo listing outlasts the time limit', async () => {
@@ -316,7 +319,7 @@ describe('suggestBrief', () => {
     it('logs a failed repo listing and asks to try again, so nothing is created', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      listRepos.mockRejectedValue(new Error('Bad credentials'))
+      listRepos.mockRejectedValue(new Error(LIST_FAILURE))
 
       const answered = await suggestBrief(LINK, { userId: 7, signal: new AbortController().signal })
 
@@ -330,7 +333,7 @@ describe('suggestBrief', () => {
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith(
         '[videos] Failed to list the repos to open the link of an idea:',
-        'Bad credentials'
+        LIST_FAILURE
       )
     })
 
@@ -361,10 +364,7 @@ describe('suggestBrief', () => {
         sourceError: LOOKUP_FAILED,
       })
       expect(consoleError).toHaveBeenCalledTimes(1)
-      expect(consoleError).toHaveBeenCalledWith(
-        '[videos] Failed to open the link of an idea:',
-        'API rate limit exceeded'
-      )
+      expect(consoleError).toHaveBeenCalledWith(LINK_LOG, 'API rate limit exceeded')
 
       consoleError.mockRestore()
     })
@@ -464,16 +464,16 @@ describe('suggestBrief', () => {
 
     expect(answered).toEqual({ suggestion: null, source: null, sourceError: null })
     expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[videos] Failed to deduce a video brief:', failure)
+    expect(consoleError).toHaveBeenCalledWith(DEDUCTION_LOG, failure)
 
     consoleError.mockRestore()
   })
 
   it('lets a failure to list the repos reach the caller', async () => {
-    listRepos.mockRejectedValue(new Error('Bad credentials'))
+    listRepos.mockRejectedValue(new Error(LIST_FAILURE))
 
     await expect(suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })).rejects.toThrow(
-      'Bad credentials'
+      LIST_FAILURE
     )
   })
 })

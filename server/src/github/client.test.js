@@ -108,6 +108,8 @@ const {
   getFileText,
 } = await import('./client.js')
 
+const NO_SIGNAL = { signal: undefined }
+
 describe('listRepos', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -244,7 +246,7 @@ describe('getPullRequest', () => {
       owner: 'acme-io',
       repo: 'app',
       pull_number: 7,
-      request: { signal: undefined },
+      request: NO_SIGNAL,
     })
     expect(pr).toEqual({ number: 7, state: 'open', head: { sha: 'abc' } })
   })
@@ -455,7 +457,7 @@ describe('getPullRequestDetails', () => {
       owner: 'acme-io',
       repo: 'app',
       pull_number: 7,
-      request: { signal: undefined },
+      request: NO_SIGNAL,
     })
     expect(mockListFiles).toHaveBeenCalledWith(
       expect.objectContaining({ owner: 'acme-io', repo: 'app', pull_number: 7 })
