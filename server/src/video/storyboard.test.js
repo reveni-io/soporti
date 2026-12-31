@@ -335,6 +335,98 @@ describe('startStoryboardDraft', () => {
     ])
   })
 
+  describe('voiceover', () => {
+    const narratedVideo = video({ brief: { ...video().brief, voiceover: true, durationSeconds: 12 } })
+
+    function narratedScene(start, end, title, narration) {
+      return { ...scene(start, end, title), narration }
+    }
+
+    function words(count) {
+      return Array.from({ length: count }, (_item, index) => `word${index}`).join(' ')
+    }
+
+    it('drafts a video without a voiceover with the instructions and the scenes it had before', async () => {
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([scene(0, 30, 'Only')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { instructions, outputType } = Agent.mock.calls[0][0]
+      expect(instructions).not.toContain('## Voiceover')
+      expect(outputType.safeParse(agentOutput([scene(0, 30, 'Only')])).success).toBe(true)
+      expect(saveStoryboard.mock.calls[0][2].storyboard.scenes[0]).not.toHaveProperty('narration')
+    })
+
+    it('asks for the voiceover of every scene of a video with a voiceover', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({ finalOutput: agentOutput([narratedScene(0, 12, 'Only', 'Hello.')]) })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(Agent).toHaveBeenCalledTimes(1)
+      expect(runStreamed).toHaveBeenCalledTimes(1)
+      const { instructions, outputType } = Agent.mock.calls[0][0]
+      expect(instructions).toContain('## Voiceover')
+      expect(runStreamed.mock.calls[0][1]).toContain('- Voiceover: yes')
+      expect(outputType.safeParse(agentOutput([narratedScene(0, 12, 'Only', 'Hello.')])).success).toBe(true)
+      expect(outputType.safeParse(agentOutput([scene(0, 12, 'Only')])).success).toBe(false)
+    })
+
+    it('saves the trimmed voiceover and gives a scene that cannot say it the time the others have to spare', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput(
+          [
+            narratedScene(0, 3, 'Hook', ` ${words(13)} `),
+            narratedScene(3, 9, 'Screen', ''),
+            narratedScene(9, 12, 'End', ''),
+          ],
+          { durationSeconds: 12 }
+        ),
+      })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+      expect(storyboard.scenes.map(({ title, start, end, narration }) => [title, start, end, narration])).toEqual([
+        ['Hook', 0, 5, words(13)],
+        ['Screen', 5, 9.5, ''],
+        ['End', 9.5, 12, ''],
+      ])
+      expect(storyboard.durationSeconds).toBe(12)
+      expect(reply).toBe('Here is a first storyboard.')
+    })
+
+    it('keeps the timings and tells the user which scenes to shorten when the script does not fit', async () => {
+      getVideo.mockResolvedValue(narratedVideo)
+      runStreamed.mockResolvedValue({
+        finalOutput: agentOutput([narratedScene(0, 6, 'Hook', words(26)), narratedScene(6, 12, 'End', words(26))], {
+          durationSeconds: 12,
+        }),
+      })
+
+      startStoryboardDraft(VIDEO_ID, 7)
+      await settle()
+
+      expect(saveStoryboard).toHaveBeenCalledTimes(1)
+      const { storyboard, reply } = saveStoryboard.mock.calls[0][2]
+      expect(storyboard.scenes.map(({ start, end }) => [start, end])).toEqual([
+        [0, 6],
+        [6, 12],
+      ])
+      expect(storyboard.scenes.map(item => item.narration)).toEqual([words(26), words(26)])
+      expect(reply).toBe(
+        'Here is a first storyboard.\n\nThe voiceover of these scenes takes longer to say than the scene lasts, even after giving them the time the other scenes had to spare: 1. Hook, 2. End. Shorten their voiceover or give them more time, then generate the video.'
+      )
+    })
+  })
+
   it('saves the source files of each scene that exist in the repos of the brief', async () => {
     getVideo.mockResolvedValue(video({ brief: { ...video().brief, repos: ['acme/shop'] } }))
     filterExistingFiles.mockResolvedValue(['screens/cart'])

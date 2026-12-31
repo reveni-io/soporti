@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { STORYBOARD_INSTRUCTIONS, buildStoryboardPrompt, buildStoryboardTurnLimitMessage } from './storyboard-prompt.js'
+import {
+  STORYBOARD_INSTRUCTIONS,
+  buildStoryboardPrompt,
+  buildStoryboardTurnLimitMessage,
+  storyboardInstructions,
+} from './storyboard-prompt.js'
+import { NARRATION_WORDS_PER_SECOND } from './narration.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const GONE_ID = '22222222-2222-4222-8222-222222222222'
@@ -36,7 +43,58 @@ describe('STORYBOARD_INSTRUCTIONS', () => {
   })
 })
 
+describe('storyboardInstructions', () => {
+  it('gives the same instructions as before to a brief without a voiceover, saved before the option or with it off', () => {
+    expect(storyboardInstructions(video().brief)).toBe(STORYBOARD_INSTRUCTIONS)
+    expect(storyboardInstructions({ ...video().brief, voiceover: false })).toBe(STORYBOARD_INSTRUCTIONS)
+  })
+
+  it('asks for a script to be said aloud for every scene of a brief with a voiceover', () => {
+    const instructions = storyboardInstructions({ ...video().brief, voiceover: true })
+
+    expect(instructions.startsWith(STORYBOARD_INSTRUCTIONS)).toBe(true)
+    expect(instructions).toContain('## Voiceover')
+    expect(instructions).toContain("Write it in the brief's language, to be heard rather than read")
+    expect(instructions).toContain('with no markdown, emojis, lists, links or symbols the voice would spell out')
+    expect(instructions).toContain("never read the scene's `onScreenText` word for word")
+    expect(instructions).toContain(`the voice says about ${NARRATION_WORDS_PER_SECOND} words per second`)
+    expect(instructions).toContain(`keep it under ${MAX_NARRATION_LENGTH} characters`)
+    expect(instructions).toContain('Leave it empty for a scene with no voice')
+    expect(instructions).toContain(
+      'keep the `narration` of every scene they did not ask to change exactly as it is, word for word'
+    )
+  })
+})
+
 describe('buildStoryboardPrompt', () => {
+  it('says nothing of a voiceover for a brief without one', () => {
+    expect(buildStoryboardPrompt(video(), new Set())).not.toContain('Voiceover')
+  })
+
+  it('tells a brief with a voiceover to write the narration of every scene', () => {
+    const prompt = buildStoryboardPrompt(video({ brief: { ...video().brief, voiceover: true } }), new Set())
+
+    expect(prompt).toContain('- Pace: relaxed:')
+    expect(prompt).toContain('\n- Voiceover: yes, write the narration of every scene\n')
+  })
+
+  it('shows the current voiceover of every scene to a revision, so it can keep what nobody asked to change', () => {
+    const storyboard = {
+      durationSeconds: 30,
+      scenes: [{ id: 'aaaa1111', start: 0, end: 30, title: 'Only', narration: 'Share any report in one click.' }],
+    }
+    const prompt = buildStoryboardPrompt(
+      video({
+        brief: { ...video().brief, voiceover: true },
+        storyboard,
+        messages: [{ role: 'user', content: 'Make the title bigger.' }],
+      }),
+      new Set()
+    )
+
+    expect(prompt).toContain('"narration": "Share any report in one click."')
+  })
+
   it('describes the brief and asks for a first draft', () => {
     const prompt = buildStoryboardPrompt(video(), new Set())
 

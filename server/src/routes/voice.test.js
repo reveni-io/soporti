@@ -6,7 +6,14 @@ const transcribeSpeech = vi.fn()
 const synthesizeSpeech = vi.fn()
 const prepareSpeech = vi.fn()
 const isVoiceAvailable = vi.fn()
-vi.mock('../voice/client.js', () => ({ transcribeSpeech, synthesizeSpeech, prepareSpeech, isVoiceAvailable }))
+const isSpeechReady = vi.fn()
+vi.mock('../voice/client.js', () => ({
+  transcribeSpeech,
+  synthesizeSpeech,
+  prepareSpeech,
+  isVoiceAvailable,
+  isSpeechReady,
+}))
 
 const getVoiceAvatar = vi.fn()
 const getVoiceAvatarInfo = vi.fn()
@@ -31,6 +38,7 @@ function collectBinary(response, done) {
 beforeEach(() => {
   vi.clearAllMocks()
   isVoiceAvailable.mockResolvedValue(true)
+  isSpeechReady.mockResolvedValue(true)
   prepareSpeech.mockResolvedValue(undefined)
   getVoiceAvatarInfo.mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -41,13 +49,13 @@ afterEach(() => {
 })
 
 describe('GET /api/voice', () => {
-  it('reports whether voice mode is available and the avatar version', async () => {
+  it('reports whether voice mode is available, whether a voice can speak and the avatar version', async () => {
     getVoiceAvatarInfo.mockResolvedValue({ sha256: 'abc123', bytes: 10, updatedAt: new Date() })
 
     const res = await request(app).get('/api/voice')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ voice: { available: true, avatarVersion: 'abc123' } })
+    expect(res.body).toEqual({ voice: { available: true, speechReady: true, avatarVersion: 'abc123' } })
   })
 
   it('reports that voice mode is unavailable and that no avatar was uploaded', async () => {
@@ -55,7 +63,16 @@ describe('GET /api/voice', () => {
 
     const res = await request(app).get('/api/voice')
 
-    expect(res.body).toEqual({ voice: { available: false, avatarVersion: null } })
+    expect(res.body).toEqual({ voice: { available: false, speechReady: true, avatarVersion: null } })
+  })
+
+  it('reports that no voice can speak when none is set up', async () => {
+    isVoiceAvailable.mockResolvedValue(false)
+    isSpeechReady.mockResolvedValue(false)
+
+    const res = await request(app).get('/api/voice')
+
+    expect(res.body.voice).toMatchObject({ available: false, speechReady: false })
   })
 
   it('returns a generic 500 when the settings cannot be read', async () => {

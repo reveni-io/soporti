@@ -1,4 +1,5 @@
 import { FORMATS } from '../video/bundle.js'
+import { findLongNarrations, isNarrated, withNarrationSeconds } from '../video/narration.js'
 import { VIDEO_STAGE_PRODUCTION, VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING } from '../constants.js'
 
 const MS_PER_SECOND = 1000
@@ -87,6 +88,17 @@ export function toVideoSummary(video, versions = []) {
   }
 }
 
+function toStoryboardView(video) {
+  if (!video.storyboard || !isNarrated(video.brief)) {
+    return { storyboard: video.storyboard, storyboardNotices: video.storyboardNotices }
+  }
+
+  return {
+    storyboard: withNarrationSeconds(video.storyboard),
+    storyboardNotices: { ...video.storyboardNotices, longNarrations: findLongNarrations(video.storyboard.scenes) },
+  }
+}
+
 export function toVideoDetail(video, { versions = [], frames = [], queuePosition = null } = {}) {
   const framesByVersion = groupFrames(frames)
 
@@ -96,8 +108,7 @@ export function toVideoDetail(video, { versions = [], frames = [], queuePosition
     status: deriveStatus(video.stage, versions[0]),
     stage: video.stage,
     brief: video.brief,
-    storyboard: video.storyboard,
-    storyboardNotices: video.storyboardNotices,
+    ...toStoryboardView(video),
     storyboardError: video.storyboardError,
     parentVideoId: video.parentVideoId,
     messages: video.messages,

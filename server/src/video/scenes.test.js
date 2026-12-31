@@ -7,6 +7,7 @@ import {
   roundTime,
   withSceneIds,
 } from './scenes.js'
+import { MAX_NARRATION_LENGTH } from '../constants.js'
 
 const SCENE_ID_RE = /^[0-9a-f]{8}$/
 
@@ -93,6 +94,28 @@ describe('parseStoryboardEdit', () => {
         { id: 'hook', onScreenText: '', steps: 97 },
       ],
     })
+  })
+
+  it('takes the voiceover of a scene when it is sent and leaves it out when it is not', () => {
+    const result = parseStoryboardEdit({
+      scenes: [{ ...edit('cart', 'One click', 10), narration: 'Pay in one click.' }, edit('hook', '', 5)],
+    })
+
+    expect(result.value.map(item => item.narration)).toEqual(['Pay in one click.', undefined])
+  })
+
+  it('refuses a voiceover that is not text or is too long', () => {
+    expect(parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: null }] }).error).toBe(
+      'The voiceover of every scene must be text.'
+    )
+    expect(
+      parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(MAX_NARRATION_LENGTH + 1) }] })
+        .error
+    ).toBe(`The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).`)
+    expect(
+      parseStoryboardEdit({ scenes: [{ ...edit('hook', 'Hi', 10), narration: 'a'.repeat(MAX_NARRATION_LENGTH) }] })
+        .value
+    ).toHaveLength(1)
   })
 
   it('needs at least one scene', () => {
@@ -198,6 +221,32 @@ describe('applyStoryboardEdit', () => {
 
   it('refuses a scene that is not in the storyboard', () => {
     expect(apply([edit('ghost', 'Boo', 10)])).toEqual({ error: 'A scene of the edit is no longer in the storyboard.' })
+  })
+
+  it('changes the voiceover it is sent, keeps the stored one otherwise and never moves a length for it', () => {
+    const narrated = {
+      ...storyboard(),
+      scenes: storyboard().scenes.map(item => ({ ...item, narration: `Say ${item.id}` })),
+    }
+    const edits = [
+      { ...edit('hook', 'Refunds', 1), narration: 'A much longer voiceover than one second can hold.' },
+      edit('cart', 'One click', 4),
+    ]
+
+    const { value } = applyStoryboardEdit(narrated, parseStoryboardEdit({ scenes: edits }).value)
+
+    expect(value.scenes.map(({ id, start, end, narration }) => [id, start, end, narration])).toEqual([
+      ['hook', 0, 1, 'A much longer voiceover than one second can hold.'],
+      ['cart', 1, 5, 'Say cart'],
+    ])
+  })
+
+  it('adds no voiceover to a storyboard that has none', () => {
+    const edits = [{ ...edit('hook', 'Refunds', 10), narration: 'Read this aloud.' }]
+
+    const { value } = apply(edits)
+
+    expect(value.scenes[0]).not.toHaveProperty('narration')
   })
 })
 

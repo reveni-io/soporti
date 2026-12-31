@@ -158,6 +158,48 @@ describe('toVideoDetail', () => {
   })
 })
 
+describe('toVideoDetail with a voiceover', () => {
+  const hook = { id: 'a1', title: 'Hook', start: 0, end: 2, narration: 'Some orders you place every single month.' }
+  const end = { id: 'b2', title: 'End', start: 2, end: 10, narration: '' }
+  const video = {
+    id: 'v1',
+    title: 'Refunds',
+    stage: 'storyboard',
+    brief: { ...BRIEF, voiceover: true },
+    storyboard: { title: 'Refunds', scenes: [hook, end] },
+    storyboardNotices: { missingImages: ['Acme Pay'], missingLibraries: [] },
+    messages: [],
+  }
+
+  it('adds how long each scene takes to say and the scenes whose voiceover does not fit', () => {
+    const detail = toVideoDetail(video)
+
+    expect(detail.storyboard.scenes).toEqual([
+      { ...hook, narrationSeconds: 2.7 },
+      { ...end, narrationSeconds: 0 },
+    ])
+    expect(detail.storyboardNotices).toEqual({
+      missingImages: ['Acme Pay'],
+      missingLibraries: [],
+      longNarrations: ['1. Hook'],
+    })
+  })
+
+  it('leaves the storyboard and its notices as stored when the video has no voiceover', () => {
+    const detail = toVideoDetail({ ...video, brief: BRIEF })
+
+    expect(detail.storyboard).toBe(video.storyboard)
+    expect(detail.storyboardNotices).toBe(video.storyboardNotices)
+  })
+
+  it('has nothing to add while there is no storyboard yet', () => {
+    const detail = toVideoDetail({ ...video, storyboard: null, storyboardNotices: null })
+
+    expect(detail.storyboard).toBeNull()
+    expect(detail.storyboardNotices).toBeNull()
+  })
+})
+
 describe('toVideoDetail in production', () => {
   it('maps each version with its frames, newest first, and passes the queue position through', () => {
     const version = {

@@ -27,6 +27,9 @@ import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
 import { briefTitle, parseBrief } from '../video/brief.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
+import { findLongNarrations, isNarrated } from '../video/narration.js'
+import { describeUnfitNarrations } from '../video/storyboard-notices.js'
+import { isSpeechReady } from '../voice/client.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
@@ -58,6 +61,8 @@ const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its sto
 const BUSY_ERROR = 'The latest version is still being composed. Wait for it to finish or cancel it first.'
 const GENERATE_CONFLICT_ERROR = 'Only a video with an approved storyboard that is not in production can be generated.'
 const IDLE_ERROR = 'No version is queued or running.'
+const VOICEOVER_UNAVAILABLE_ERROR =
+  'A voiceover needs a voice to read it. Ask an admin to set up a voice provider in /admin → Voice, or turn the voiceover off.'
 const REQUEUE_CONFLICTS = {
   retry: 'Only a failed or cancelled version can be retried.',
   render: 'Only a version whose preview is ready and whose MP4 is gone can be rendered again, once it has stopped.',
@@ -130,6 +135,15 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
 
   startStoryboardDraft(video.id, userId)
   await sendDetail(res, 202, video.id, userId)
+}
+
+function longNarrationError(video) {
+  if (!isNarrated(video.brief)) return null
+
+  const long = findLongNarrations(video.storyboard.scenes)
+  if (long.length === 0) return null
+
+  return describeUnfitNarrations(long)
 }
 
 async function requestChange(req, res, request) {
@@ -205,6 +219,9 @@ router.post('/', async (req, res) => {
   try {
     const brief = await parseBrief(req.body?.brief, userId)
     if (brief.error) return res.status(400).json({ error: brief.error })
+    if (brief.value.voiceover && !(await isSpeechReady())) {
+      return res.status(422).json({ error: VOICEOVER_UNAVAILABLE_ERROR })
+    }
 
     const id = await createVideo(userId, { title: briefTitle(brief.value), brief: brief.value })
     startStoryboardDraft(id, userId)
@@ -277,12 +294,10 @@ router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
-    if (!(await startProduction(id, req.user.id))) {
-      const video = await getVideo(id, req.user.id)
-      if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
-
-      return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
-    }
+    const result = await startProduction(id, req.user.id, longNarrationError)
+    if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
+    if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
+    if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })
 
     wakeVideoRunner()
     await sendDetail(res, 202, id, req.user.id)

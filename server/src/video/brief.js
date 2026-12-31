@@ -12,6 +12,7 @@ const MAX_TITLE_LENGTH = 80
 const ELLIPSIS = '…'
 const SLASH = '/'
 const INVALID_PATH_ERROR = 'The folder must be a path inside the repo, like "apps/dashboard/src".'
+const INVALID_VOICEOVER_ERROR = '"voiceover" must be true or false.'
 const PATH_RE = /^[\w.-]+(\/[\w.-]+)*$/
 const DOT_SEGMENT_RE = /(^|\/)\.{1,2}(\/|$)/
 const WHITESPACE_RE = /\s+/g
@@ -68,6 +69,13 @@ function parsePath(value) {
   if (!PATH_RE.test(path) || DOT_SEGMENT_RE.test(path)) return { error: INVALID_PATH_ERROR }
 
   return { value: path }
+}
+
+function parseVoiceover(value) {
+  if (value === undefined) return { value: false }
+  if (typeof value !== 'boolean') return { error: INVALID_VOICEOVER_ERROR }
+
+  return { value }
 }
 
 function parseChoices(brief) {
@@ -131,7 +139,10 @@ function parseSyncFields(brief) {
   const choices = parseChoices(brief)
   if (choices.error) return choices
 
-  return { value: { idea: idea.value, path: path.value, ...choices.value } }
+  const voiceover = parseVoiceover(brief.voiceover)
+  if (voiceover.error) return voiceover
+
+  return { value: { idea: idea.value, path: path.value, ...choices.value, voiceover: voiceover.value } }
 }
 
 export async function parseBrief(brief, userId) {
@@ -146,7 +157,7 @@ export async function parseBrief(brief, userId) {
   const repos = await parseRepos(brief.repos)
   if (repos.error) return repos
 
-  const { idea, path, audience, language, format, durationSeconds, pace } = fields.value
+  const { idea, path, audience, language, format, durationSeconds, pace, voiceover } = fields.value
 
   return {
     value: {
@@ -159,6 +170,7 @@ export async function parseBrief(brief, userId) {
       durationSeconds,
       pace,
       attachments: attachments.value,
+      voiceover,
     },
   }
 }

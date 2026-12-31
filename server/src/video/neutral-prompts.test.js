@@ -33,6 +33,7 @@ const SOURCES = {
   missing: [{ repo: 'acme/shop', path: 'apps/web/reports/old' }],
 }
 const PACES = ['relaxed', 'normal', 'fast']
+const VOICEOVERS = [false, true]
 const STORYBOARD_PROMPTS_PER_BRIEF = 4
 const COMPOSITION_PROMPTS_PER_BRIEF = 6
 const COMPOSITION_VERSIONS = [
@@ -57,7 +58,7 @@ function exportedTexts(module, prefix) {
 function briefs() {
   return Object.keys(VIDEO_AUDIENCE_LABELS).flatMap(audience => {
     return Object.keys(storyboardPrompt.FORMAT_DESCRIPTIONS).flatMap(format => {
-      return PACES.map(pace => ({ ...BRIEF, audience, format, pace }))
+      return PACES.flatMap(pace => VOICEOVERS.map(voiceover => ({ ...BRIEF, audience, format, pace, voiceover })))
     })
   })
 }
@@ -98,6 +99,7 @@ function constantTexts() {
     ...exportedTexts(storyboardPrompt, 'storyboard-prompt.js'),
     ...exportedTexts(compositionPrompt, 'prompt.js'),
     ['buildStoryboardTurnLimitMessage', storyboardPrompt.buildStoryboardTurnLimitMessage(80)],
+    ['storyboardInstructions', storyboardPrompt.storyboardInstructions({ voiceover: true })],
     ['buildCompositionTurnLimitMessage', compositionPrompt.buildCompositionTurnLimitMessage(80)],
   ]
 }

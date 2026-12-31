@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
+import { MAX_NARRATION_LENGTH, MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
 
 const SCENE_ID_BYTES = 4
 const LEGACY_ID_PREFIX = 'scene-'
@@ -9,6 +9,8 @@ const TRAILING_HIGH_SURROGATE_RE = /[\uD800-\uDBFF]$/
 const MAX_SCENE_ID_LENGTH = 64
 const MIN_SCENE_STEPS = 1
 const MAX_SCENE_STEPS = MAX_VIDEO_DURATION_SECONDS * TIME_STEPS_PER_SECOND
+const NARRATION_NOT_TEXT_ERROR = 'The voiceover of every scene must be text.'
+const NARRATION_TOO_LONG_ERROR = `The voiceover of a scene is too long (max ${MAX_NARRATION_LENGTH} characters).`
 
 export function roundTime(seconds) {
   return Math.round(seconds * TIME_STEPS_PER_SECOND) / TIME_STEPS_PER_SECOND
@@ -35,14 +37,29 @@ export function assignSceneIds(scenes, knownIds = new Set()) {
   })
 }
 
-function capText(text) {
-  const cut = text.slice(0, MAX_ON_SCREEN_TEXT_LENGTH)
+export function toTimeSteps(seconds) {
+  return Math.round(seconds * TIME_STEPS_PER_SECOND)
+}
+
+export function layOutScenes(scenes, steps) {
+  let elapsed = 0
+
+  return scenes.map((scene, index) => {
+    const start = elapsed / TIME_STEPS_PER_SECOND
+    elapsed += steps[index]
+
+    return { ...scene, start, end: elapsed / TIME_STEPS_PER_SECOND }
+  })
+}
+
+export function capText(text, limit) {
+  const cut = text.slice(0, limit)
 
   return cut.replace(TRAILING_HIGH_SURROGATE_RE, '')
 }
 
 export function capSceneTexts(scenes) {
-  return scenes.map(scene => ({ ...scene, onScreenText: capText(scene.onScreenText) }))
+  return scenes.map(scene => ({ ...scene, onScreenText: capText(scene.onScreenText, MAX_ON_SCREEN_TEXT_LENGTH) }))
 }
 
 export function withSceneIds(storyboard) {
@@ -72,6 +89,14 @@ function parseOnScreenText(value) {
   return { value }
 }
 
+function parseNarration(value) {
+  if (value === undefined) return { value }
+  if (typeof value !== 'string') return { error: NARRATION_NOT_TEXT_ERROR }
+  if (value.length > MAX_NARRATION_LENGTH) return { error: NARRATION_TOO_LONG_ERROR }
+
+  return { value }
+}
+
 function parseSceneSteps(value) {
   const steps = Math.round(value * TIME_STEPS_PER_SECOND)
 
@@ -87,14 +112,19 @@ function parseSceneSteps(value) {
 function parseSceneEdit(scene) {
   if (!scene || typeof scene !== 'object') return { error: 'Every scene must be an object.' }
 
-  const fields = [parseSceneId(scene.id), parseOnScreenText(scene.onScreenText), parseSceneSteps(scene.durationSeconds)]
+  const fields = [
+    parseSceneId(scene.id),
+    parseOnScreenText(scene.onScreenText),
+    parseNarration(scene.narration),
+    parseSceneSteps(scene.durationSeconds),
+  ]
   const failed = fields.find(field => field.error)
 
   if (failed) return failed
 
-  const [id, onScreenText, steps] = fields.map(field => field.value)
+  const [id, onScreenText, narration, steps] = fields.map(field => field.value)
 
-  return { value: { id, onScreenText, steps } }
+  return { value: { id, onScreenText, narration, steps } }
 }
 
 function checkTotal(edits) {
@@ -128,18 +158,25 @@ export function parseStoryboardEdit(body) {
   return { value: edits }
 }
 
+function applySceneEdit(stored, edit) {
+  const scene = { ...stored, onScreenText: edit.onScreenText }
+
+  if (edit.narration === undefined || stored.narration === undefined) return scene
+
+  return { ...scene, narration: edit.narration }
+}
+
 export function applyStoryboardEdit(storyboard, edits) {
   const byId = new Map(storyboard.scenes.map(scene => [scene.id, scene]))
 
   if (edits.some(edit => !byId.has(edit.id))) return { error: 'A scene of the edit is no longer in the storyboard.' }
 
-  let elapsed = 0
-  const scenes = edits.map(edit => {
-    const start = elapsed / TIME_STEPS_PER_SECOND
-    elapsed += edit.steps
+  const steps = edits.map(edit => edit.steps)
+  const scenes = layOutScenes(
+    edits.map(edit => applySceneEdit(byId.get(edit.id), edit)),
+    steps
+  )
+  const total = steps.reduce((sum, step) => sum + step, 0)
 
-    return { ...byId.get(edit.id), onScreenText: edit.onScreenText, start, end: elapsed / TIME_STEPS_PER_SECOND }
-  })
-
-  return { value: { ...storyboard, durationSeconds: elapsed / TIME_STEPS_PER_SECOND, scenes } }
+  return { value: { ...storyboard, durationSeconds: total / TIME_STEPS_PER_SECOND, scenes } }
 }

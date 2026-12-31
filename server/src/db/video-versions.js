@@ -13,6 +13,7 @@ import {
   VIDEO_RESULT_CANCELLING,
   VIDEO_RESULT_CONFLICT,
   VIDEO_RESULT_IDLE,
+  VIDEO_RESULT_INVALID,
   VIDEO_RESULT_NOT_FOUND,
   VIDEO_RESULT_OK,
   VIDEO_ROLE_ASSISTANT,
@@ -25,6 +26,7 @@ import {
   VIDEO_STATUS_READY,
   VIDEO_STATUS_RUNNING,
 } from '../constants.js'
+import { withSceneIds } from '../video/scenes.js'
 
 const KEPT_VIDEOS_PER_VIDEO = 2
 const ACTIVE_STATUSES = [VIDEO_STATUS_QUEUED, VIDEO_STATUS_RUNNING]
@@ -117,20 +119,26 @@ function isComposing(version) {
   return version.status === VIDEO_STATUS_RUNNING && !version.previewReady
 }
 
-export async function startProduction(videoId, userId) {
+export async function startProduction(videoId, userId, check) {
   return getDb().transaction(async tx => {
-    const [started] = await tx
-      .update(videos)
-      .set({ stage: VIDEO_STAGE_PRODUCTION, updatedAt: new Date() })
-      .where(and(ownedVideo(videoId, userId), eq(videos.stage, VIDEO_STAGE_STORYBOARD), isNotNull(videos.storyboard)))
-      .returning({ id: videos.id })
-    if (!started) return false
+    const [video] = await tx
+      .select({ id: videos.id, stage: videos.stage, brief: videos.brief, storyboard: videos.storyboard })
+      .from(videos)
+      .where(ownedVideo(videoId, userId))
+      .for('update')
+      .limit(1)
+    if (!video) return { status: VIDEO_RESULT_NOT_FOUND }
+    if (video.stage !== VIDEO_STAGE_STORYBOARD || !video.storyboard) return { status: VIDEO_RESULT_CONFLICT }
 
+    const error = await check({ ...video, storyboard: withSceneIds(video.storyboard) })
+    if (error) return { status: VIDEO_RESULT_INVALID, error }
+
+    await tx.update(videos).set({ stage: VIDEO_STAGE_PRODUCTION, updatedAt: new Date() }).where(eq(videos.id, videoId))
     await tx
       .insert(videoVersions)
       .values({ videoId, version: 1, kind: VIDEO_KIND_COMPOSE, status: VIDEO_STATUS_QUEUED })
 
-    return true
+    return { status: VIDEO_RESULT_OK }
   })
 }
 
