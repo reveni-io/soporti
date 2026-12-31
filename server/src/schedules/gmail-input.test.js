@@ -60,6 +60,25 @@ describe('gmail input', () => {
     expect(getThread).not.toHaveBeenCalled()
   })
 
+  it('keeps every email of a thread when asked to, so a flow runs on each new email', async () => {
+    listMessageRefs.mockResolvedValue({
+      refs: [
+        { id: 'm3', threadId: 't1' },
+        { id: 'm2', threadId: 't2' },
+        { id: 'm1', threadId: 't1' },
+      ],
+      nextCursor: null,
+    })
+
+    const found = await findCandidates(7, SETTINGS, { since: SINCE, everyMessage: true })
+
+    expect(found.candidates).toEqual([
+      { key: 'gmail:t1:m3', ref: 't1' },
+      { key: 'gmail:t2:m2', ref: 't2' },
+      { key: 'gmail:t1:m1', ref: 't1' },
+    ])
+  })
+
   it('follows the list pages until there are no more', async () => {
     listMessageRefs
       .mockResolvedValueOnce({ refs: [{ id: 'm1', threadId: 't1' }], nextCursor: 'p2' })

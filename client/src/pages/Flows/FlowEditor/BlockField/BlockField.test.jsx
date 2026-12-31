@@ -4,14 +4,8 @@ import userEvent from '@testing-library/user-event'
 import BlockField from './BlockField.jsx'
 import { fieldsOf } from '../../block-fields.js'
 
-const TEAMS_URL_RE = /\/api\/user\/shortcut\/teams$/
-
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
-}
-
-function respond(body, status = 200) {
-  return { ok: status < 400, status, json: async () => body }
 }
 
 beforeEach(() => {
@@ -177,20 +171,17 @@ describe('BlockField', () => {
 
   it('picks the Shortcut team of a new story, and asks for the story only to comment on one', async () => {
     const onChange = vi.fn()
-
-    global.fetch = vi.fn().mockResolvedValue(respond({ teams: [{ id: 'team-1', name: 'Support' }] }))
+    const load = vi.fn()
+    const picks = { lists: { team: { config: { teams: [{ id: 'team-1', name: 'Support' }] }, error: null } }, load }
 
     const { rerender } = render(
-      <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} token="tok" onChange={onChange} />
+      <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} picks={picks} onChange={onChange} />
     )
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'Support')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Team' }), 'Support')
 
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(TEAMS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('team')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()

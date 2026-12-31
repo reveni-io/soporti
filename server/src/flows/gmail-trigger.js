@@ -49,7 +49,8 @@ function windowStart(since, watchedSince) {
 }
 
 export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
-  const window = { since: windowStart(since, watchedSince) }
+  const everyMessage = start.values.mode === FLOW_EACH_MESSAGE_MODE
+  const window = { since: windowStart(since, watchedSince), everyMessage }
   const { candidates, isTruncated } = await findCandidates(userId, { query: start.values.query }, window)
   const items = candidates.map(candidate => toItem(candidate, start.values.mode))
 

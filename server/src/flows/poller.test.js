@@ -490,6 +490,35 @@ describe('startFlowPoller', () => {
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
   })
 
+  it('holds an interrupted run that needs a model while there is none, and goes on with it once there is one', async () => {
+    const withoutModel = { blocks: [START, { id: 'b', type: 'slack_message' }], lines: [] }
+    const interrupted = [
+      { id: 11, flowId: 3, graph: FLOW.graph },
+      { id: 12, flowId: 4, graph: withoutModel },
+    ]
+    const resumedIds = []
+
+    isChannelConfigured.mockResolvedValue(false)
+    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
+      const runs = interrupted.filter(run => canResume(run))
+
+      resumedIds.push(runs.map(run => run.id))
+
+      return runs.map(run => ({ run, finished: Promise.resolve() }))
+    })
+
+    await startFlowPoller()
+    await vi.waitFor(() => expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1))
+
+    isChannelConfigured.mockResolvedValue(true)
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(resumedIds).toEqual([[12], [11]])
+  })
+
   it('counts the runs a restart interrupted in the three of their flow, so an answered run of that flow waits', async () => {
     const holding = new Promise(() => {})
     const resumed = [11, 12, 13].map(id => ({ run: { id, flowId: 3 }, finished: holding }))
@@ -514,6 +543,36 @@ describe('startFlowPoller', () => {
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted run 11:', 'Gone')
+    consoleError.mockRestore()
+  })
+
+  it('keeps the held runs when going on with them fails, and goes on with them at the next check', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const interrupted = [{ id: 11, flowId: 3, graph: FLOW.graph }]
+    const resumedIds = []
+
+    isChannelConfigured.mockResolvedValue(false)
+    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
+      const runs = interrupted.filter(run => canResume(run))
+
+      resumedIds.push(runs.map(run => run.id))
+
+      return runs.map(run => ({ run, finished: Promise.resolve() }))
+    })
+
+    await startFlowPoller()
+    await vi.waitFor(() => expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1))
+
+    isChannelConfigured.mockResolvedValue(true)
+    resumeInterruptedFlowRuns.mockRejectedValueOnce(new Error('DB down'))
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(resumedIds).toEqual([[], [11]])
+    expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(3)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with held runs:', 'DB down')
     consoleError.mockRestore()
   })
 

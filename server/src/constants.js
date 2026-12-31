@@ -34,6 +34,7 @@ export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
 export const FLOW_SPENT_PORT = 'spent'
 export const FLOW_MAX_BLOCKS = 30
+export const FLOW_MAX_LINES = 60
 export const FLOW_MAX_LOOP_TIMES = 5
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_STOPPED = 'stopped'

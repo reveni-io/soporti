@@ -3,13 +3,14 @@ import { checkContent } from '../guards/check.js'
 import { listUsableGuards } from '../guards/registry.js'
 
 const DEFAULT_REQUEST = 'Check this text before it goes out.'
+const NO_ANSWER_TEXT = 'no answer'
 
 function describeWarnings(result) {
   if (!result.review) return `It could not check it: ${result.reason}.`
 
   return result.review.rows
     .filter(row => row.flagged || row.unsure)
-    .map(row => `${row.question}: ${row.answer ?? 'no answer'}`)
+    .map(row => `${row.question}: ${row.answer ?? NO_ANSWER_TEXT}`)
     .join('\n')
 }
 

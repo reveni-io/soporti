@@ -15,6 +15,7 @@ import { continueAnsweredRun } from './poller.js'
 const ANSWER_ACTION_PREFIX = 'flow_ask_'
 const ANSWER_ACTION_RE = new RegExp(`^${ANSWER_ACTION_PREFIX}(${FLOW_YES_PORT}|${FLOW_NO_PORT})$`)
 const SECTION_MAX_LENGTH = 3000
+const SECTION_LINE_BREAKS = 2
 const CUT_MARK = '…'
 const CUT_ENTITY_RE = /&[a-z]{0,3}$/
 const WIDEST_FLOW_NAME = '&'.repeat(FLOW_NAME_MAX_LENGTH)
@@ -64,7 +65,12 @@ function headlineOf(flowName, ask) {
 }
 
 function roomFor(ask) {
-  return SECTION_MAX_LENGTH - headlineOf(WIDEST_FLOW_NAME, ask).length - linkTo(ask, OPEN_LABELS.cut).length - 2
+  return (
+    SECTION_MAX_LENGTH -
+    headlineOf(WIDEST_FLOW_NAME, ask).length -
+    linkTo(ask, OPEN_LABELS.cut).length -
+    SECTION_LINE_BREAKS
+  )
 }
 
 function isShownWhole(ask) {

@@ -89,6 +89,7 @@ describe('useFlowSave', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
 
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' }, turnedOff: true })))
+
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -118,6 +119,7 @@ describe('useFlowSave', () => {
     rerender({ draft: { name: 'Third', graph: { blocks: [], lines: [] } } })
 
     await act(async () => release(respond({ flow: { id: 3, name: 'Second', enabled: false }, turnedOff: true })))
+
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -330,6 +332,7 @@ describe('useFlowSave', () => {
     unmount()
 
     await act(async () => release(respond({ error: 'Unauthorized' }, 401)))
+
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(onLogout).toHaveBeenCalledTimes(1)

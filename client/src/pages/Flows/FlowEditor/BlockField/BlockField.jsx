@@ -43,7 +43,7 @@ const FIELD_INPUTS = {
   [FLOW_OUTPUTS_FIELD]: OutputsInput,
 }
 
-export default function BlockField({ field, values, data, about = {}, sources, token, onLogout, onChange }) {
+export default function BlockField({ field, values, data, about = {}, sources, picks, onChange }) {
   const FieldInput = FIELD_INPUTS[field.kind]
 
   if (field.shown && !field.shown(values)) return null
@@ -62,8 +62,7 @@ export default function BlockField({ field, values, data, about = {}, sources, t
         data={data}
         about={about}
         sources={sources}
-        token={token}
-        onLogout={onLogout}
+        picks={picks}
         onChange={handleChange}
       />
       {field.help && <p className="block-field__help">{field.help}</p>}

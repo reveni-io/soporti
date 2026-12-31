@@ -374,11 +374,15 @@ describe('markFlowRunContinued', () => {
 })
 
 describe('listInterruptedFlowRuns', () => {
-  it('returns the runs still marked as running', async () => {
-    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' } }
+  it('returns the runs still marked as running, with the graph they started with or the flow graph', async () => {
+    const row = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, graph: { blocks: [], lines: [] } }
+
     queue = [[row]]
 
     expect(await listInterruptedFlowRuns()).toEqual([row])
+    expect(calls.map(call => call.op)).toEqual(['select'])
+    expect(render(calls[0].columns.graph).sql).toBe('coalesce("flow_runs"."graph", "flows"."graph")')
+    expect(render(calls[0].steps.where)).toMatchObject({ sql: '"flow_runs"."status" = $1', params: ['running'] })
   })
 })
 

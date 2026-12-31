@@ -22,6 +22,7 @@ const pollingFlows = new Set()
 const itemFailures = new Map()
 const heldChecks = new Map()
 const gaveUpByFlow = new Map()
+const heldResumes = new Set()
 const runningByFlow = new Map()
 let intervalHandle = null
 
@@ -237,6 +238,7 @@ async function listFlowsToCheck(isModelReady) {
 export async function runFlowPollOnce() {
   const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
 
+  await resumeHeldRuns(isModelReady)
   await continueAnsweredRuns(isModelReady)
 
   const flows = await listFlowsToCheck(isModelReady)
@@ -252,13 +254,41 @@ function trackResumedRun({ run, finished }) {
   trackRun(run.flowId, settled)
 }
 
+function canResumeNow(run, isModelReady) {
+  if (isModelReady || !needsModel(run.graph)) return true
+
+  heldResumes.add(run.id)
+
+  return false
+}
+
+async function resumeRuns(canResume) {
+  const resumed = await resumeInterruptedFlowRuns(canResume)
+
+  resumed.forEach(trackResumedRun)
+}
+
 async function resumeInterruptedRuns() {
   try {
-    const resumed = await resumeInterruptedFlowRuns()
+    const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
 
-    resumed.forEach(trackResumedRun)
+    await resumeRuns(run => canResumeNow(run, isModelReady))
   } catch (err) {
     console.error('[flows] Failed to go on with interrupted runs:', err.message)
+  }
+}
+
+async function resumeHeldRuns(isModelReady) {
+  if (!isModelReady || heldResumes.size === 0) return
+
+  const held = new Set(heldResumes)
+
+  heldResumes.clear()
+  try {
+    await resumeRuns(run => held.has(run.id))
+  } catch (err) {
+    held.forEach(id => heldResumes.add(id))
+    console.error('[flows] Failed to go on with held runs:', err.message)
   }
 }
 
@@ -279,6 +309,7 @@ export function _resetFlowPollerForTests() {
   itemFailures.clear()
   heldChecks.clear()
   gaveUpByFlow.clear()
+  heldResumes.clear()
   runningByFlow.clear()
 }
 

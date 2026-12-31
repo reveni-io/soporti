@@ -349,6 +349,19 @@ describe('flow runs', () => {
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger: TRIGGER, graph: FLOW.graph, isTest: false })
   })
 
+  it('goes on only with the interrupted runs the caller lets through', async () => {
+    listInterruptedFlowRuns.mockResolvedValue([RUN, { ...RUN, id: 12 }])
+    findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
+    runFlowGraph.mockResolvedValue({ steps: STEPS, ending: null, asks: [] })
+
+    const resumed = await resumeInterruptedFlowRuns(run => run.id === 12)
+    await Promise.all(resumed.map(({ finished }) => finished))
+
+    expect(resumed.map(({ run }) => run.id)).toEqual([12])
+    expect(runFlowGraph).toHaveBeenCalledTimes(1)
+    expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, expect.objectContaining({ threadId: 'flow-run-12' }))
+  })
+
   it('goes on with the graph of the flow for a run stored without one', async () => {
     listInterruptedFlowRuns.mockResolvedValue([{ ...RUN, graph: null }])
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
@@ -455,6 +468,7 @@ describe('flow runs', () => {
 
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER, isTest: true })
     await finished
+
     claimAnsweredFlowRun.mockResolvedValueOnce(TEST_RUN)
     findFlowToRun.mockResolvedValue({ ...FLOW, userId: 7 })
     readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })

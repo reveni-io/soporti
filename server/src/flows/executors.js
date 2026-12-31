@@ -135,6 +135,7 @@ async function askABot(block, run) {
     readOnly: true,
     recorded: !run.isTest,
   }
+
   const { answer } = await askBot(request, conversationStore)
 
   return { values: { answer }, port: FLOW_OUT_PORT, got: message }

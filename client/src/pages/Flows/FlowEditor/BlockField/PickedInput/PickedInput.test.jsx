@@ -1,109 +1,96 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PickedInput from './PickedInput.jsx'
 import { fieldsOf } from '../../../block-fields.js'
 
-const VIEWS_URL_RE = /\/api\/user\/zendesk\/views$/
-const GUARDS_URL_RE = /\/api\/user\/guards$/
-const BOTS_URL_RE = /\/api\/bots$/
-
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
 }
 
-function respond(body, status = 200) {
-  return { ok: status < 400, status, json: async () => body }
-}
-
-beforeEach(() => {
-  vi.clearAllMocks()
-})
-
 describe('PickedInput', () => {
   it('picks a Zendesk view by name and keeps its id', async () => {
     const onChange = vi.fn()
+    const load = vi.fn()
+    const picks = { lists: { view: { config: { views: [{ id: 360001, title: 'Escalations' }] }, error: null } }, load }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
+    render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} picks={picks} onChange={onChange} />)
 
-    render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} token="tok" onChange={onChange} />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'Escalations')
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'View' }), 'Escalations')
-
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('view')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '360001', title: 'Escalations' })
   })
 
-  it('shows the view the block holds when it is no longer in Zendesk, not another one', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
+  it('shows the view the block holds when it is no longer in Zendesk, not another one', () => {
+    const picks = {
+      lists: { view: { config: { views: [{ id: 360001, title: 'Escalations' }] }, error: null } },
+      load: vi.fn(),
+    }
 
     render(
       <PickedInput
         field={fieldOf('zendesk_tickets', 'view')}
         value={{ id: '360009', title: 'Old queue' }}
-        token="tok"
+        picks={picks}
         onChange={vi.fn()}
       />
     )
 
-    const select = await screen.findByRole('combobox', { name: 'View' })
-
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
-    expect(select).toHaveDisplayValue('Old queue (no longer available)')
+    expect(screen.getByRole('combobox', { name: 'View' })).toHaveDisplayValue('Old queue (no longer available)')
     expect(screen.getByRole('option', { name: 'Escalations' }).selected).toBe(false)
   })
 
   it('picks one of the guards that can check a text', async () => {
     const onChange = vi.fn()
+    const load = vi.fn()
+    const picks = { lists: { guard: { config: { guards: [{ id: 'legal', name: 'Legal' }] }, error: null } }, load }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ guards: [{ id: 'legal', name: 'Legal' }] }))
+    render(<PickedInput field={fieldOf('guard', 'guard')} picks={picks} onChange={onChange} />)
 
-    render(<PickedInput field={fieldOf('guard', 'guard')} token="tok" onChange={onChange} />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Guard' }), 'Legal')
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Guard' }), 'Legal')
-
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(GUARDS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('guard')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: 'legal', title: 'Legal' })
   })
 
   it('picks one of your bots', async () => {
     const onChange = vi.fn()
+    const load = vi.fn()
+    const picks = { lists: { bot: { config: { bots: [{ id: 4, name: 'Ops' }] }, error: null } }, load }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
+    render(<PickedInput field={fieldOf('bot', 'bot')} value={null} picks={picks} onChange={onChange} />)
 
-    render(<PickedInput field={fieldOf('bot', 'bot')} value={null} token="tok" onChange={onChange} />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Bot' }), 'Ops')
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Bot' }), 'Ops')
-
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(BOTS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('bot')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '4', title: 'Ops' })
   })
 
-  it('says while the views load, and why they cannot be loaded', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
+  it('asks for the views, says while they load, and why they cannot be loaded', () => {
+    const load = vi.fn()
+    const field = fieldOf('zendesk_tickets', 'view')
 
-    render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} token="tok" onChange={vi.fn()} />)
+    const { rerender } = render(<PickedInput field={field} picks={{ lists: {}, load }} onChange={vi.fn()} />)
 
     expect(screen.getByText('Loading your views…')).toBeInTheDocument()
-    expect(await screen.findByText('Zendesk is not connected.')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith('view')
+
+    rerender(
+      <PickedInput
+        field={field}
+        picks={{ lists: { view: { config: null, error: 'Zendesk is not connected.' } }, load }}
+        onChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Zendesk is not connected.')).toBeInTheDocument()
   })
 })

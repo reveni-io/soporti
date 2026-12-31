@@ -60,6 +60,7 @@ const TICKET_MODE = 'ticket'
 const THREAD_MODE = 'thread'
 const SHORTCUT_BUG = 'bug'
 const SHORTCUT_FEATURE = 'feature'
+const NEW_EMAILS_TITLE = 'New emails'
 const ZENDESK_MODES = [TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]
@@ -183,7 +184,7 @@ const FLOW_BLOCKS = {
   [FLOW_GMAIL_REPLY_BLOCK]: {
     kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
     fields: {
       how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
       text: { label: 'Email', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
@@ -192,7 +193,7 @@ const FLOW_BLOCKS = {
   [FLOW_GMAIL_LABEL_BLOCK]: {
     kind: DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: 'New emails' },
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
     fields: {
       label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
       remove: { label: 'Take off', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH) },

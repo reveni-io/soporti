@@ -82,6 +82,10 @@ describe('getFlow', () => {
       params: [3, 7],
     })
     expect(await getFlow(3, 8)).toBeNull()
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 8],
+    })
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
   })
 })
@@ -169,6 +173,10 @@ describe('deleteFlow', () => {
       params: [3, 7],
     })
     expect(await deleteFlow(3, 8)).toBe(false)
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
+      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      params: [3, 8],
+    })
     expect(calls.map(call => call.op)).toEqual(['delete', 'delete'])
   })
 })

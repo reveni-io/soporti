@@ -82,6 +82,7 @@ describe('checkWithGuard', () => {
     })
 
     listUsableGuards.mockResolvedValue([])
+
     await expect(checkWithGuard(BLOCK, RUN)).rejects.toThrow('The Legal guard cannot check anything')
   })
 })

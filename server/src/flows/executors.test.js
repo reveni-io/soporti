@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../schedules/unattended-run.js', () => ({
-  loadCustomInstructions: vi.fn(),
-  runUnattended: vi.fn(),
-}))
+vi.mock('../schedules/unattended-run.js', () => {
+  return {
+    loadCustomInstructions: vi.fn(),
+    runUnattended: vi.fn(),
+  }
+})
 vi.mock('../slack/client.js', () => ({ postMessage: vi.fn() }))
 vi.mock('../gmail/client.js', () => ({ createDraft: vi.fn(), labelThreads: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('../bots/bot-requests.js', () => ({ askBot: vi.fn() }))

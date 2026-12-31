@@ -7,6 +7,7 @@ import { failedRunFixture, failedRunGraphFixture } from '../__fixtures__/failed-
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
 const GO_ON_LABEL = 'Go on from this block'
+const NOT_FAILED_ERROR = 'Only a run that failed at a block can go on from it.'
 const TOKEN = 'tok'
 
 function respond(body, status = 200) {
@@ -45,9 +46,7 @@ describe('GoOn', () => {
   })
 
   it('says why it could not go on, and logs out on 401', async () => {
-    global.fetch = vi
-      .fn()
-      .mockResolvedValue(respond({ error: 'Only a run that failed at a block can go on from it.' }, 409))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: NOT_FAILED_ERROR }, 409))
 
     const onLogout = vi.fn()
 
@@ -65,7 +64,7 @@ describe('GoOn', () => {
 
     await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
-    expect(await screen.findByText('Only a run that failed at a block can go on from it.')).toBeInTheDocument()
+    expect(await screen.findByText(NOT_FAILED_ERROR)).toBeInTheDocument()
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Expired.' }, 401))
 

@@ -22,6 +22,10 @@ const runColumns = {
 
 const resumeColumns = { ...runColumns, graph: flowRuns.graph }
 
+function graphAsStarted() {
+  return sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph)
+}
+
 export async function createFlowRun(flowId, { status, trigger, graph, isTest = false }) {
   const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, graph, isTest }).returning(runColumns)
 
@@ -251,7 +255,7 @@ export async function listAnsweredFlowRuns() {
     .select({
       id: flowRuns.id,
       flowId: flowRuns.flowId,
-      graph: sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph),
+      graph: graphAsStarted(),
     })
     .from(flowRuns)
     .leftJoin(flows, eq(flows.id, flowRuns.flowId))
@@ -270,5 +274,10 @@ export async function listWaitingFlowRunIds(flowId, userId) {
 }
 
 export async function listInterruptedFlowRuns() {
-  return getDb().select(resumeColumns).from(flowRuns).where(eq(flowRuns.status, FLOW_RUN_RUNNING)).orderBy(flowRuns.id)
+  return getDb()
+    .select({ ...runColumns, graph: graphAsStarted() })
+    .from(flowRuns)
+    .leftJoin(flows, eq(flows.id, flowRuns.flowId))
+    .where(eq(flowRuns.status, FLOW_RUN_RUNNING))
+    .orderBy(flowRuns.id)
 }

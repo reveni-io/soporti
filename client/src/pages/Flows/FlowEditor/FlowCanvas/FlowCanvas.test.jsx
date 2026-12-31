@@ -20,9 +20,14 @@ vi.mock('@xyflow/react', () => {
           <button
             type="button"
             onClick={() => {
-              const connection = { source: 'b', sourceHandle: 'out', target: 'a' }
+              const connections = [
+                { source: 'b', sourceHandle: 'out', target: 'a' },
+                { source: 'b', sourceHandle: 'out', target: 'c' },
+              ]
 
-              if (!isValidConnection(connection)) onConnect({ source: 'b', sourceHandle: 'out', target: 'c' })
+              connections
+                .filter(connection => isValidConnection(connection))
+                .forEach(connection => onConnect(connection))
             }}
           >
             Draw a line
@@ -70,12 +75,13 @@ describe('FlowCanvas', () => {
 
   it('refuses a line into the start and draws the others', async () => {
     const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const draft = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const review = { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: {} }
+    const nodes = [start, draft, review].map(toNode)
     const onConnect = vi.fn()
     const onPalette = vi.fn()
 
-    render(
-      <FlowCanvas nodes={[toNode(start)]} edges={[]} onConnect={onConnect} onPalette={onPalette} onAdd={vi.fn()} />
-    )
+    render(<FlowCanvas nodes={nodes} edges={[]} onConnect={onConnect} onPalette={onPalette} onAdd={vi.fn()} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw a line' }))
     await userEvent.click(screen.getByRole('button', { name: 'Drop a line on a block' }))

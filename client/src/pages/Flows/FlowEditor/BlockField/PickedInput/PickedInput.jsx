@@ -1,33 +1,33 @@
-import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import { getBots, getShortcutTeams, getUsableGuards, getZendeskViews } from '../../../../../services/services.js'
+import { useEffect } from 'react'
 import { FLOW_BOT_FIELD, FLOW_GUARD_FIELD, FLOW_TEAM_FIELD, FLOW_VIEW_FIELD } from '../../../../../constants.js'
 
 const PICKS = {
   [FLOW_VIEW_FIELD]: {
-    load: getZendeskViews,
     noun: 'view',
     list: config => config.views.map(view => ({ id: String(view.id), title: view.title })),
   },
   [FLOW_BOT_FIELD]: {
-    load: getBots,
     noun: 'bot',
     list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
   },
   [FLOW_GUARD_FIELD]: {
-    load: getUsableGuards,
     noun: 'guard',
     list: config => config.guards.map(guard => ({ id: guard.id, title: guard.name })),
   },
   [FLOW_TEAM_FIELD]: {
-    load: getShortcutTeams,
     noun: 'team',
     list: config => config.teams.map(team => ({ id: team.id, title: team.name })),
   },
 }
 
-export default function PickedInput({ field, value, token, onLogout, onChange }) {
+export default function PickedInput({ field, value, picks, onChange }) {
   const pick = PICKS[field.kind]
-  const { config, error } = useAuthedConfig(pick.load, token, onLogout)
+  const { lists, load } = picks
+  const { config, error } = lists[field.kind] ?? {}
+
+  useEffect(() => {
+    load(field.kind)
+  }, [load, field.kind])
 
   if (error) return <p className="alert alert--error">{error}</p>
   if (!config) return <p className="block-field__help">Loading your {pick.noun}s…</p>

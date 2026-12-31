@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_MAX_BLOCKS } from '../constants.js'
+import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
 const TICKETS = {
@@ -80,7 +80,7 @@ describe('parseFlowGraph', () => {
       { blocks: Array(FLOW_MAX_BLOCKS + 1).fill(TRIAGE), lines: [] },
       `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.`,
     ],
-    [{ blocks: [], lines: Array(61).fill(LINES[0]) }, 'A flow can have up to 60 lines.'],
+    [{ blocks: [], lines: Array(FLOW_MAX_LINES + 1).fill(LINES[0]) }, `A flow can have up to ${FLOW_MAX_LINES} lines.`],
   ])('rejects a flow of the wrong shape or size (%#)', (graph, message) => {
     expect(parseFlowGraph(graph).error).toBe(message)
   })

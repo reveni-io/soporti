@@ -57,6 +57,7 @@ vi.mock('@xyflow/react', async importOriginal => {
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
+const BOTS_URL_RE = /\/api\/bots$/
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
 
@@ -190,6 +191,50 @@ describe('FlowWorkbench', () => {
 
     expect(sourceLoads).toHaveLength(1)
     expect(sourceLoads[0][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+  })
+
+  it('loads a list to pick from once while the editor is open, and again the next time it opens', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    const blocks = [
+      { id: 'b', type: 'bot', title: 'Ask Ops', ref: 'ops', x: 0, y: 0, values: {} },
+      { id: 'c', type: 'bot', title: 'Ask Billing', ref: 'billing', x: 0, y: 0, values: {} },
+    ]
+
+    const botAnswers = [respond({ bots: [{ id: 4, name: 'Ops' }] })]
+
+    mockApi({ 'GET /api/bots': () => botAnswers.shift() ?? new Promise(() => {}) })
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Ops' }))
+
+    expect(await screen.findByRole('option', { name: 'Ops' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Billing' }))
+
+    expect(screen.queryByText('Loading your bots…')).toBeNull()
+    expect(screen.getByRole('option', { name: 'Ops' })).toBeInTheDocument()
+    expect(global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))).toHaveLength(1)
+
+    unmount()
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Billing' }))
+
+    expect(screen.getByText('Loading your bots…')).toBeInTheDocument()
+
+    const botLoads = global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))
+
+    expect(botLoads).toHaveLength(2)
+    expect(botLoads[1][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
   })
 
   it('says when an edit left a running flow incomplete and turned it off', async () => {

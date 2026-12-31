@@ -10,20 +10,25 @@ import { useFlowActions } from '../hooks/useFlowActions/useFlowActions.js'
 import { useFlowDrawing } from '../hooks/useFlowDrawing/useFlowDrawing.js'
 import { useFlowSave } from '../hooks/useFlowSave/useFlowSave.js'
 import { useFlowTest } from '../hooks/useFlowTest/useFlowTest.js'
+import { usePickLists } from '../hooks/usePickLists/usePickLists.js'
 import './FlowWorkbench.css'
 
 const NAME_MAX_LENGTH = 80
+const NOT_SAVED_PREFIX = 'Not saved: '
+const SAVING_STATUS = 'Saving…'
+const SAVED_STATUS = 'Saved'
 
 function describeSave({ isSaving, error }) {
-  if (error) return `Not saved: ${error}`
+  if (error) return `${NOT_SAVED_PREFIX}${error}`
 
-  return isSaving ? 'Saving…' : 'Saved'
+  return isSaving ? SAVING_STATUS : SAVED_STATUS
 }
 
 export default function FlowWorkbench({ flow, token, onLogout }) {
   const [name, setName] = useState(flow.name)
   const drawing = useFlowDrawing(flow.graph)
   const sources = useSourceNames(token, onLogout)
+  const picks = usePickLists(token, onLogout)
   const actions = useFlowActions({ flow, token, onLogout })
   const save = useFlowSave({
     token,
@@ -98,6 +103,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           block={selected}
           graph={drawing.graph}
           sources={sources}
+          picks={picks}
           token={token}
           onLogout={onLogout}
           onChange={drawing.changeBlock}

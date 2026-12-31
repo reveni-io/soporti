@@ -92,7 +92,10 @@ describe('findEmailItems', () => {
     })
     expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1', messageId: 'm2' }])
     expect(findCandidates).toHaveBeenCalledTimes(2)
-    expect(findCandidates).toHaveBeenCalledWith(7, { query: 'label:legal' }, { since: SINCE })
+    expect(findCandidates.mock.calls).toEqual([
+      [7, { query: 'label:legal' }, { since: SINCE, everyMessage: false }],
+      [7, { query: 'label:legal' }, { since: SINCE, everyMessage: true }],
+    ])
   })
 
   it('always covers what came since the last check, and looks back up to six hours more but not to before the flow was turned on or changed', async () => {

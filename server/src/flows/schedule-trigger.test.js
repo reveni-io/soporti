@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { buildScheduledTrigger, findScheduledItems } from './schedule-trigger.js'
 
-const WEEKLY_FRIDAY = { values: { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
-const LAST_FRIDAY = new Date('2026-12-11T12:00:00Z')
-
 describe('findScheduledItems', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -14,9 +11,11 @@ describe('findScheduledItems', () => {
   })
 
   it('starts the flow once when its time has come, with when it last ran', async () => {
+    const weeklyFriday = { values: { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
+
     vi.setSystemTime(new Date('2026-12-18T12:03:00Z'))
 
-    const result = await findScheduledItems(7, WEEKLY_FRIDAY, LAST_FRIDAY)
+    const result = await findScheduledItems(7, weeklyFriday, new Date('2026-12-11T12:00:00Z'))
 
     expect(result).toEqual({
       items: [
@@ -30,9 +29,12 @@ describe('findScheduledItems', () => {
   })
 
   it('waits and keeps the last check while its time has not come', async () => {
+    const weeklyFriday = { values: { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
+    const lastFriday = new Date('2026-12-11T12:00:00Z')
+
     vi.setSystemTime(new Date('2026-12-18T11:58:00Z'))
 
-    expect(await findScheduledItems(7, WEEKLY_FRIDAY, LAST_FRIDAY)).toEqual({ items: [], checkedUntil: LAST_FRIDAY })
+    expect(await findScheduledItems(7, weeklyFriday, lastFriday)).toEqual({ items: [], checkedUntil: lastFriday })
   })
 })
 

@@ -202,8 +202,9 @@ async function resumeRun(run) {
   if (flow) await advanceRun(flow, run)
 }
 
-export async function resumeInterruptedFlowRuns() {
+export async function resumeInterruptedFlowRuns(canResume = () => true) {
   const runs = await listInterruptedFlowRuns()
+  const resumable = runs.filter(candidate => !activeRuns.has(candidate.id) && canResume(candidate))
 
-  return runs.filter(candidate => !activeRuns.has(candidate.id)).map(run => ({ run, finished: resumeRun(run) }))
+  return resumable.map(run => ({ run, finished: resumeRun(run) }))
 }

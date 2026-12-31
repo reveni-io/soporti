@@ -15,6 +15,7 @@ export default function BlockInspector({
   block,
   graph,
   sources,
+  picks,
   token,
   onLogout,
   onChange,
@@ -57,8 +58,7 @@ export default function BlockInspector({
         data={data}
         about={about}
         sources={sources}
-        token={token}
-        onLogout={onLogout}
+        picks={picks}
         onChange={handleValuesChange}
       />
     )

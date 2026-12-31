@@ -6,6 +6,7 @@ import {
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
   FLOW_MAX_BLOCKS,
+  FLOW_MAX_LINES,
   FLOW_MAX_LOOP_TIMES,
   FLOW_NAME_RE,
   FLOW_WHOLE_REFERENCE_RE,
@@ -17,8 +18,8 @@ import {
 import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 import { listReferences, usesReferences } from './references.js'
 
-const BLOCK_ID_RE = /^[a-z0-9]{1,12}$/
-const MAX_LINES = 60
+const BLOCK_ID_MAX_LENGTH = 12
+const BLOCK_ID_RE = new RegExp(`^[a-z0-9]{1,${BLOCK_ID_MAX_LENGTH}}$`)
 const TITLE_MAX_LENGTH = 80
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
 const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
@@ -43,7 +44,7 @@ export function isStart(block) {
 function parseBlockShape(raw) {
   if (!isObject(raw)) return { error: 'Every block must be an object.' }
   if (typeof raw.id !== 'string' || !BLOCK_ID_RE.test(raw.id)) {
-    return { error: 'Every block needs an id of up to 12 lowercase letters or digits.' }
+    return { error: `Every block needs an id of up to ${BLOCK_ID_MAX_LENGTH} lowercase letters or digits.` }
   }
   if (!findBlock(raw.type)) return { error: `There is no block of type "${raw.type}".` }
 
@@ -193,7 +194,7 @@ export function parseFlowGraph(graph) {
     return { error: 'The flow needs a list of blocks and a list of lines.' }
   }
   if (graph.blocks.length > FLOW_MAX_BLOCKS) return { error: `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.` }
-  if (graph.lines.length > MAX_LINES) return { error: `A flow can have up to ${MAX_LINES} lines.` }
+  if (graph.lines.length > FLOW_MAX_LINES) return { error: `A flow can have up to ${FLOW_MAX_LINES} lines.` }
 
   const blocks = parseList(graph.blocks, parseBlock)
 
