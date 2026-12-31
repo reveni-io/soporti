@@ -120,7 +120,7 @@ describe('parseBrief', () => {
     expect(hidden).toEqual({ error: message })
     expect(missing).toEqual({ error: message })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 999999, { signal: undefined })
   })
 
   it('lets any other failure to read the pull request reach the caller', async () => {
