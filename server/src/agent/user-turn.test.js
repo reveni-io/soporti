@@ -47,6 +47,24 @@ describe('buildUserTurn', () => {
     expect(result.endsWith('### report\n\nReport on order 123.')).toBe(true)
   })
 
+  it('carries the instructions of a skill of the bot as they are written, never filled with the message', () => {
+    const result = buildUserTurn('order 123', {
+      commands: ['refund-reply', 'report'],
+      botSkills: [{ name: 'refund-reply', instructions: 'Refund orders of more than $50 when $1 asks.' }],
+      skills: [{ name: 'report', instructions: 'Report on $ARGUMENTS.' }],
+    })
+
+    expect(
+      result.startsWith('/refund-reply /report order 123\n\n---\n\n## Skill instructions for this request\n\n')
+    ).toBe(true)
+    expect(result).toContain('The user launched "/refund-reply", "/report" with this message.')
+    expect(
+      result.endsWith(
+        '### refund-reply\n\nRefund orders of more than $50 when $1 asks.\n\n### report\n\nReport on order 123.'
+      )
+    ).toBe(true)
+  })
+
   it('keeps the skill instructions inside the question, after the attached documents', () => {
     const result = buildUserTurn('summarize it', {
       attachments: [SPEC],

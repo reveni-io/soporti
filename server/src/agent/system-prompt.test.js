@@ -1462,6 +1462,14 @@ describe('buildBotPrompt with skills', () => {
     )
   })
 
+  it('tells the chat not to load again a skill of the bot that the user launched with /', () => {
+    const prompt = buildBotPrompt(BOT, { ...CHAT, skills: SKILLS })
+
+    expect(prompt).toContain(
+      'That holds when the launched skill is one of yours too: its latest version is already in the message, so do not load it again.'
+    )
+  })
+
   it('tells the chat when to save a skill, only from what the user says, and how to keep them', () => {
     const prompt = buildBotPrompt(SKILLED_BOT, { ...SKILLED_BOT_CHAT, skills: SKILLED_BOT_SKILLS })
 
@@ -1744,6 +1752,28 @@ describe('buildSkillRequestPrompt', () => {
     expect(prompt).toContain('A later message with a new request about something else is not covered by them')
     expect(prompt).not.toContain('new chat')
     expect(prompt).not.toContain('stay active')
+  })
+
+  it('never fills a skill of the bot with the message, so a "$50" in it stays as written', () => {
+    const botSkills = [{ name: 'refund-reply', instructions: 'Refund orders of more than $50 or $ARGUMENTS.' }]
+
+    const prompt = buildSkillRequestPrompt([], 'order 123', { botSkills })
+
+    expect(prompt).toContain('The user launched "/refund-reply" with this message.')
+    expect(prompt.endsWith('### refund-reply\n\nRefund orders of more than $50 or $ARGUMENTS.')).toBe(true)
+  })
+
+  it('puts a skill of the bot ahead of the skills of the user launched with the same message', () => {
+    const botSkills = [{ name: 'refund-reply', instructions: 'Refund orders of more than $50.' }]
+
+    const prompt = buildSkillRequestPrompt([REPORT], 'order 123', { botSkills })
+
+    expect(prompt).toContain('The user launched "/refund-reply", "/report" with this message.')
+    expect(
+      prompt.endsWith(
+        '### refund-reply\n\nRefund orders of more than $50.\n\n### report\n\nReport on order 123, item order then .'
+      )
+    ).toBe(true)
   })
 
   it('gives each skill launched with the message its own section, in order', () => {

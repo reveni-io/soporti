@@ -8,6 +8,7 @@ import { parseTimezone } from '../schedules/next-run.js'
 import { YOLO_SOURCE, buildSourcesFooter, isYoloMode } from '../agent/sources.js'
 import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
+import { getBotSkill } from '../db/bot-skills.js'
 import { getBot, listBots } from '../db/bots.js'
 import { bindBotRequests } from '../bots/bot-requests.js'
 import { bindRoutineLaunches } from '../bots/routine-launches.js'
@@ -35,6 +36,7 @@ import {
   MAX_SKILLS_PER_REQUEST,
   RUN_STATUS_ERROR,
   RUN_STATUS_OK,
+  SKILL_NAME_RE,
   UUID_RE,
   AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
@@ -158,6 +160,13 @@ function parseSkillIds(skillIds) {
     .slice(0, MAX_SKILLS_PER_REQUEST)
 }
 
+function parseBotSkill(value) {
+  if (value === undefined || value === null) return { value: null }
+  if (typeof value !== 'string' || !SKILL_NAME_RE.test(value)) return { error: 'Invalid bot skill name.' }
+
+  return { value }
+}
+
 function parseRequestId(value) {
   if (value === undefined || value === null) return { value: null }
   if (typeof value !== 'string' || !UUID_RE.test(value)) return { error: 'Invalid request ID.' }
@@ -187,6 +196,9 @@ function parseChatRequest(body) {
   const parsedMentions = parseMentionedBotIds(body.mentionedBotIds)
   if (parsedMentions.error) return parsedMentions
 
+  const parsedBotSkill = parseBotSkill(body.botSkill)
+  if (parsedBotSkill.error) return parsedBotSkill
+
   return {
     value: {
       requestId: parsedRequestId.value,
@@ -195,6 +207,7 @@ function parseChatRequest(body) {
       sources: parseSources(selectedSources, selectedRepos),
       profile,
       skillIds: parseSkillIds(skillIds),
+      botSkill: parsedBotSkill.value,
       attachments: parsedAttachments.value,
       timezone: parsedTimezone.value,
       botId: parsedBotId.value,
@@ -271,6 +284,15 @@ async function loadInvokedSkills(skillIds, userId) {
   })
 }
 
+function describeMissingBotSkill(name) {
+  return `This bot has no skill named "${name}" anymore: it may have been forgotten or renamed. Your message was sent without it.`
+}
+
+function logBotSkill({ botSkill, missingBotSkill }) {
+  if (botSkill) log('⚡', `Bot skill applied: ${botSkill.name}`)
+  if (missingBotSkill) log('⚠️', `Bot skill not found: ${missingBotSkill}`)
+}
+
 function logIncomingMessage(request, { conversationId, customInstructions, promptSkills, messageSkills, newSkills }) {
   console.log(`\n${'─'.repeat(60)}`)
   log('📩', `New message: "${request.message.slice(0, 120)}"`)
@@ -345,6 +367,11 @@ function createTurnStream(res) {
     sendEvent(res, { type: 'tool_end', tool: toolName, parent })
   }
 
+  function sendPart(part) {
+    parts.push(part)
+    sendEvent(res, { type: 'part', part })
+  }
+
   function queueBotSkill(event) {
     if (hasBotSkillPart([...parts, ...pendingParts], event)) return
 
@@ -358,9 +385,7 @@ function createTurnStream(res) {
       sendEvent(res, { type: 'artifact', ...artifact })
     }
     while (pendingParts.length > 0) {
-      const part = pendingParts.shift()
-      parts.push(part)
-      sendEvent(res, { type: 'part', part })
+      sendPart(pendingParts.shift())
     }
   }
 
@@ -369,6 +394,7 @@ function createTurnStream(res) {
     toolCalls,
     nestedUsage,
     sendText,
+    sendPart,
     startToolCall,
     finishToolCall,
     flushArtifacts,
@@ -436,8 +462,15 @@ async function runAgentTurnWithRetry(agent, agentInput, { session, previousRespo
   }
 }
 
-function buildUserParts(request, { newSkills, mentions }) {
+function launchedBotSkills({ botSkill }) {
+  return botSkill ? [botSkill] : []
+}
+
+function buildUserParts(request, context) {
+  const { newSkills, mentions } = context
+
   return [
+    ...launchedBotSkills(context).map(s => ({ type: 'skill', name: s.name })),
     ...newSkills.map(s => ({ type: 'skill', skillId: s.id, name: s.name })),
     ...mentions.map(mention => ({ type: 'bot_mention', botId: mention.id, name: mention.name })),
     ...request.attachments.map(a => ({
@@ -526,23 +559,37 @@ function loadCarriedSkillIds(conversationStore, { bot, conversationId }) {
   })
 }
 
+async function loadLaunchedBotSkill(request, { bot, userId }) {
+  if (!bot || !request.botSkill) return { botSkill: null, missingBotSkill: null }
+
+  const botSkill = await getBotSkill(request.botSkill, { botId: bot.id, userId }).catch(err => {
+    console.error('Failed to load the bot skill:', err)
+    return null
+  })
+
+  return { botSkill, missingBotSkill: botSkill ? null : request.botSkill }
+}
+
 async function loadTurnContext(conversationStore, request, { bot, conversationId, userId }) {
-  const [customInstructions, carriedSkillIds, mentions] = await Promise.all([
+  const [customInstructions, carriedSkillIds, mentions, launched] = await Promise.all([
     getCustomInstructions(userId).catch(err => {
       console.error('Failed to load custom instructions:', err)
       return null
     }),
     loadCarriedSkillIds(conversationStore, { bot, conversationId }),
     loadMentionedBots(request, userId),
+    loadLaunchedBotSkill(request, { bot, userId }),
   ])
 
   const activeSkillIds = [...new Set([...carriedSkillIds, ...request.skillIds])].slice(0, MAX_SKILLS_PER_REQUEST)
-  const activeSkills = await loadInvokedSkills(activeSkillIds, userId)
+  const invokedSkills = await loadInvokedSkills(activeSkillIds, userId)
+  const activeSkills = invokedSkills.filter(s => s.name !== launched.botSkill?.name)
   const newSkills = activeSkills.filter(s => request.skillIds.includes(s.id))
 
   return {
     customInstructions,
     newSkills,
+    ...launched,
     mentions,
     promptSkills: bot ? [] : activeSkills,
     messageSkills: bot ? newSkills : [],
@@ -690,11 +737,14 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
   const context = await loadTurnContext(conversationStore, request, { bot, conversationId, userId })
 
   logIncomingMessage(request, { conversationId, ...context })
+  logBotSkill(context)
 
+  const botSkills = launchedBotSkills(context)
   const agentInput = buildAgentInput(
     buildUserTurn(request.message, {
-      commands: context.newSkills.map(s => s.name),
+      commands: [...botSkills, ...context.newSkills].map(s => s.name),
       skills: context.messageSkills,
+      botSkills,
       attachments: request.attachments,
       mentions: context.mentions,
     }),
@@ -715,6 +765,10 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
     turnKey,
     sender,
   }
+  if (context.missingBotSkill) {
+    turnContext.turn.sendPart({ type: 'error', content: describeMissingBotSkill(context.missingBotSkill) })
+  }
+
   await withHeartbeat(res, () => {
     return inConversation(conversationStore, { bot, userId, resolved, res }, conversation => {
       return runChatTurn(turnContext, conversation)
