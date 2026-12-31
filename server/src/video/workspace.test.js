@@ -15,10 +15,11 @@ const { pool, filterExistingFiles, filterExistingFilesAt, readBinaryFile, readBi
 const { describeUnreadBranch, filterExistingFilesIn, readBinaryFileIn, withBriefWorkspace } =
   await import('./workspace.js')
 
+const REPO = 'acme/shop'
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
-  repos: ['acme/shop', 'acme/ui'],
-  source: { kind: 'pull-request', repo: 'acme/shop', number: PULL_REQUEST_NUMBER },
+  repos: [REPO, 'acme/ui'],
+  source: { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER },
 }
 const WORKTREE = `/tmp/soporti-repos/acme--shop--pr-${PULL_REQUEST_NUMBER}-abc123`
 
@@ -30,7 +31,7 @@ beforeEach(() => {
 
 describe('withBriefWorkspace', () => {
   it('reads every repo on its default branch when the brief has no pull request', async () => {
-    const result = await withBriefWorkspace({ repos: ['acme/shop'], source: null }, async workspace => workspace)
+    const result = await withBriefWorkspace({ repos: [REPO], source: null }, async workspace => workspace)
 
     expect(result.workspaceFor).toBeNull()
     expect(describeUnreadBranch(BRIEF, result)).toBeNull()
@@ -45,12 +46,12 @@ describe('withBriefWorkspace', () => {
     const paths = await withBriefWorkspace(BRIEF, async ({ workspaceFor }) => {
       expect(release).not.toHaveBeenCalled()
 
-      return [workspaceFor('acme/shop'), workspaceFor('acme/ui')]
+      return [workspaceFor(REPO), workspaceFor('acme/ui')]
     })
 
     expect(paths).toEqual([WORKTREE, null])
     expect(pool.acquireWorktree).toHaveBeenCalledTimes(1)
-    expect(pool.acquireWorktree).toHaveBeenCalledWith('acme/shop', PULL_REQUEST_NUMBER)
+    expect(pool.acquireWorktree).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
     expect(release).toHaveBeenCalledTimes(1)
   })
 
@@ -77,28 +78,28 @@ describe('withBriefWorkspace', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to check out the branch of a pull request:',
-      `acme/shop#${PULL_REQUEST_NUMBER}`,
+      `${REPO}#${PULL_REQUEST_NUMBER}`,
       'Worktree failed'
     )
     expect(describeUnreadBranch(BRIEF, workspace)).toBe(
-      `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read acme/shop as it is on its default branch.`
+      `Soporti could not read the branch of pull request #${PULL_REQUEST_NUMBER}, so it read ${REPO} as it is on its default branch.`
     )
   })
 })
 
 describe('reading files in a workspace', () => {
   it('reads the checked out branch of the repo it holds and the default branch of the others', async () => {
-    const workspaceFor = repo => (repo === 'acme/shop' ? WORKTREE : null)
+    const workspaceFor = repo => (repo === REPO ? WORKTREE : null)
 
     filterExistingFilesAt.mockResolvedValue(['src/a.ts'])
     filterExistingFiles.mockResolvedValue(['src/b.ts'])
     readBinaryFileAt.mockResolvedValue(Buffer.from('branch'))
     readBinaryFile.mockResolvedValue(Buffer.from('main'))
 
-    expect(await filterExistingFilesIn(workspaceFor, 'acme/shop', ['src/a.ts'])).toEqual(['src/a.ts'])
+    expect(await filterExistingFilesIn(workspaceFor, REPO, ['src/a.ts'])).toEqual(['src/a.ts'])
     expect(await filterExistingFilesIn(workspaceFor, 'acme/ui', ['src/b.ts'])).toEqual(['src/b.ts'])
-    expect(String(await readBinaryFileIn(workspaceFor, 'acme/shop', 'logo.svg', { maxBytes: 10 }))).toBe('branch')
-    expect(String(await readBinaryFileIn(null, 'acme/shop', 'logo.svg', { maxBytes: 10 }))).toBe('main')
+    expect(String(await readBinaryFileIn(workspaceFor, REPO, 'logo.svg', { maxBytes: 10 }))).toBe('branch')
+    expect(String(await readBinaryFileIn(null, REPO, 'logo.svg', { maxBytes: 10 }))).toBe('main')
 
     expect(filterExistingFilesAt).toHaveBeenCalledTimes(1)
     expect(filterExistingFilesAt).toHaveBeenCalledWith(WORKTREE, ['src/a.ts'])
@@ -107,6 +108,6 @@ describe('reading files in a workspace', () => {
     expect(readBinaryFileAt).toHaveBeenCalledTimes(1)
     expect(readBinaryFileAt).toHaveBeenCalledWith(WORKTREE, 'logo.svg', { maxBytes: 10 })
     expect(readBinaryFile).toHaveBeenCalledTimes(1)
-    expect(readBinaryFile).toHaveBeenCalledWith('acme/shop', 'logo.svg', { maxBytes: 10 })
+    expect(readBinaryFile).toHaveBeenCalledWith(REPO, 'logo.svg', { maxBytes: 10 })
   })
 })

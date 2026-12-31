@@ -5,7 +5,9 @@ vi.mock('../github/client.js', () => ({ getPullRequest: vi.fn(), getPullRequestD
 const { getPullRequest, getPullRequestDetails } = await import('../github/client.js')
 const { findPullRequestLink, loadPullRequest, resolvePullRequest } = await import('./pull-request.js')
 
-const SOURCE = { kind: 'pull-request', repo: 'acme/shop', number: 482 }
+const REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const SOURCE = { kind: 'pull-request', repo: REPO, number: PULL_REQUEST_NUMBER }
 
 function details(overrides = {}) {
   return {
@@ -49,17 +51,17 @@ describe('resolvePullRequest', () => {
   it('matches the repo whatever its case and keeps only the reference', async () => {
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
 
-    const result = await resolvePullRequest({ repo: 'Acme/Shop', number: 482 }, ['acme/api', 'acme/shop'])
+    const result = await resolvePullRequest({ repo: 'Acme/Shop', number: PULL_REQUEST_NUMBER }, ['acme/api', REPO])
 
     expect(result).toEqual({ value: SOURCE, title: 'Add recurring orders' })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
   })
 
   it('lets a refusal that is not about the link, such as a rate limit, reach the caller', async () => {
     getPullRequest.mockRejectedValue(Object.assign(new Error('API rate limit exceeded'), { status: 403 }))
 
-    await expect(resolvePullRequest({ repo: 'acme/shop', number: 482 }, ['acme/shop'])).rejects.toThrow(
+    await expect(resolvePullRequest({ repo: REPO, number: PULL_REQUEST_NUMBER }, [REPO])).rejects.toThrow(
       'API rate limit exceeded'
     )
   })
@@ -86,7 +88,7 @@ describe('loadPullRequest', () => {
       isFileListCut: false,
     })
     expect(getPullRequestDetails).toHaveBeenCalledTimes(1)
-    expect(getPullRequestDetails).toHaveBeenCalledWith('acme/shop', 482)
+    expect(getPullRequestDetails).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
   })
 
   it('cuts a long description and a long list of files, and says a merged pull request is merged', async () => {
@@ -121,7 +123,7 @@ describe('loadPullRequest', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[videos] Failed to read the pull request of a video:',
-      'acme/shop#482',
+      `${REPO}#${PULL_REQUEST_NUMBER}`,
       'Not Found'
     )
   })

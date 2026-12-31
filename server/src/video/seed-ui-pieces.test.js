@@ -12,9 +12,10 @@ const { listProjectFiles, readProjectFiles } = await import('../db/video-files.j
 const { listReadSources } = await import('../db/video-versions.js')
 const { listUiPieces, readUiPieces, deleteUiPieces, copyUiPiecesToVersion } = await import('../db/video-ui-pieces.js')
 const { seedUiPieces } = await import('./seed-ui-pieces.js')
-const { BYTES_PER_KB } = await import('../constants.js')
+const { BYTES_PER_KB, VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
 const TOKENS_FILE = 'ui/tokens.css'
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const BUTTON = { repo: REPO, path: 'src/components/button', sha: 'b'.repeat(64) }
@@ -430,7 +431,11 @@ describe('seedUiPieces', () => {
   it('never loads the pieces into a video made from a pull request, whose branch they were not drawn from', async () => {
     keptAs([piece('ui/button.js')])
 
-    const brief = { repos: [REPO], path: null, source: { kind: 'pull-request', repo: REPO, number: 482 } }
+    const brief = {
+      repos: [REPO],
+      path: null,
+      source: { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER },
+    }
 
     const seeded = await seedUiPieces(job({ video: { ...job().video, brief } }))
 

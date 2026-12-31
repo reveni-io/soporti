@@ -6,9 +6,15 @@ vi.mock('../db/attachment-images.js', () => ({ findOwnedAttachmentImageIds: vi.f
 const { listRepos, getPullRequest } = await import('../github/client.js')
 const { findOwnedAttachmentImageIds, getAttachmentImages } = await import('../db/attachment-images.js')
 const { parseBrief, briefTitle, loadAttachmentImages } = await import('./brief.js')
+const { VIDEO_SOURCE_PULL_REQUEST } = await import('../constants.js')
 
 const IMAGE_ID = '11111111-1111-4111-8111-111111111111'
 const NEW_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
+const REPO = 'acme/shop'
+const PULL_REQUEST_NUMBER = 482
+const PULL_REQUEST_LINK = `https://github.com/${REPO}/pull/${PULL_REQUEST_NUMBER}`
+const MIXED_CASE_LINK = `https://github.com/ACME/shop/pull/${PULL_REQUEST_NUMBER}`
+const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, number: PULL_REQUEST_NUMBER }
 
 function validBrief(overrides = {}) {
   return {
@@ -58,16 +64,16 @@ describe('parseBrief', () => {
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
 
     const result = await parseBrief(
-      validBrief({ idea: 'https://github.com/ACME/shop/pull/482 focus on the account page', repos: ['acme/api'] }),
+      validBrief({ idea: `${MIXED_CASE_LINK} focus on the account page`, repos: ['acme/api'] }),
       7
     )
 
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
     expect(result.value).toMatchObject({
-      idea: 'https://github.com/ACME/shop/pull/482 focus on the account page',
-      repos: ['acme/shop', 'acme/api'],
-      source: { kind: 'pull-request', repo: 'acme/shop', number: 482 },
+      idea: `${MIXED_CASE_LINK} focus on the account page`,
+      repos: [REPO, 'acme/api'],
+      source: PULL_REQUEST_SOURCE,
     })
     expect(result.sourceTitle).toBe('Add recurring orders')
   })
@@ -75,14 +81,14 @@ describe('parseBrief', () => {
   it('reads the repo of the pull request when no repo is picked', async () => {
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
 
-    const result = await parseBrief(validBrief({ idea: 'https://github.com/acme/shop/pull/482', repos: [] }), 7)
+    const result = await parseBrief(validBrief({ idea: PULL_REQUEST_LINK, repos: [] }), 7)
 
-    expect(result.value.repos).toEqual(['acme/shop'])
-    expect(result.value.source).toEqual({ kind: 'pull-request', repo: 'acme/shop', number: 482 })
+    expect(result.value.repos).toEqual([REPO])
+    expect(result.value.source).toEqual(PULL_REQUEST_SOURCE)
   })
 
   it('reads the repo of the pull request when the brief leaves the repos out', async () => {
-    const brief = validBrief({ idea: 'https://github.com/acme/shop/pull/482' })
+    const brief = validBrief({ idea: PULL_REQUEST_LINK })
 
     delete brief.repos
 
@@ -90,9 +96,9 @@ describe('parseBrief', () => {
 
     const result = await parseBrief(brief, 7)
 
-    expect(result.value.repos).toEqual(['acme/shop'])
+    expect(result.value.repos).toEqual([REPO])
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 482)
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER)
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
@@ -118,11 +124,11 @@ describe('parseBrief', () => {
   })
 
   it('counts the repo of the pull request towards the five repos', async () => {
-    listRepos.mockResolvedValue(['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'acme/shop'].map(fullName => ({ fullName })))
+    listRepos.mockResolvedValue(['a/1', 'a/2', 'a/3', 'a/4', 'a/5', REPO].map(fullName => ({ fullName })))
     getPullRequest.mockResolvedValue({ title: 'Add recurring orders', head: { ref: 'feat/recurring-orders' } })
 
     const result = await parseBrief(
-      validBrief({ idea: 'https://github.com/acme/shop/pull/3', repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5'] }),
+      validBrief({ idea: PULL_REQUEST_LINK, repos: ['a/1', 'a/2', 'a/3', 'a/4', 'a/5'] }),
       7
     )
 
