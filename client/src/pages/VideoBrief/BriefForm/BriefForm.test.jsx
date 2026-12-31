@@ -181,6 +181,46 @@ describe('BriefForm', () => {
     expect(await screen.findByText(refusal)).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('es')
     expect(saveCalls()).toHaveLength(1)
+    expect(JSON.parse(saveCalls()[0][1].body)).toEqual({ brief: { ...BRIEF, language: 'es' } })
+  })
+
+  it('keeps the voiceover switch of a voiced brief while speech is not ready, so it can be switched off', async () => {
+    const voiced = { ...VIDEO, brief: { ...BRIEF, voiceover: true } }
+    mockApi({
+      'GET /api/voice': respond({ voice: { available: false, speechReady: false } }),
+      [`PUT ${BRIEF_URL}`]: respond({ video: { ...voiced, brief: BRIEF } }),
+    })
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter>
+        <BriefForm video={voiced} token="tok" onLogout={logout} />
+      </MemoryRouter>
+    )
+
+    const toggle = screen.getByRole('switch', { name: 'Voiceover' })
+    expect(toggle).toBeChecked()
+
+    await user.click(toggle)
+
+    expect(screen.getByRole('switch', { name: 'Voiceover' })).not.toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() => expect(saveCalls()).toHaveLength(1))
+    expect(JSON.parse(saveCalls()[0][1].body)).toEqual({ brief: BRIEF })
+  })
+
+  it('hides the voiceover switch of a silent brief while speech is not ready', () => {
+    mockApi({ 'GET /api/voice': respond({ voice: { available: false, speechReady: false } }) })
+
+    render(
+      <MemoryRouter>
+        <BriefForm video={VIDEO} token="tok" onLogout={logout} />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByRole('switch', { name: 'Voiceover' })).toBeNull()
   })
 
   it('warns while the storyboard is drafted', () => {

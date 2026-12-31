@@ -117,7 +117,7 @@ export default function BriefForm({ video = null, token, onLogout }) {
           <div className="brief-form__options">
             <BriefOptions
               fields={fields}
-              canSpeak={voice?.speechReady === true}
+              canSpeak={voice?.speechReady === true || video?.brief.voiceover === true}
               isFilling={form.isFilling}
               isFilledIn={form.isFilledIn}
               onChange={form.setField}

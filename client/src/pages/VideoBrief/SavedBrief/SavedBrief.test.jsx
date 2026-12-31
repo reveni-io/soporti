@@ -90,5 +90,7 @@ describe('SavedBrief', () => {
     )
 
     await vi.waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+    expect(logout).toHaveBeenCalledWith()
+    expect(screen.queryByText('Unauthorized')).toBeNull()
   })
 })
