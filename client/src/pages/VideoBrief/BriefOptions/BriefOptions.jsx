@@ -1,17 +1,34 @@
 import { useId } from 'react'
+import Icon from '../../../common/Icon/Icon.jsx'
 import SegmentedControl from './SegmentedControl/SegmentedControl.jsx'
 import { AUDIENCE_OPTIONS, FORMAT_OPTIONS, LANGUAGE_OPTIONS, PACE_HINTS, PACE_OPTIONS } from '../brief-options.js'
 import { VIDEO_MAX_DURATION_SECONDS, VIDEO_MIN_DURATION_SECONDS } from '../../../constants.js'
 import './BriefOptions.css'
 
-export default function BriefOptions({ fields, canSpeak, onChange }) {
+const FILL_ICON_SIZE = 14
+
+function fillHint(isFilling, isFilledIn) {
+  if (isFilling) return 'Reading what you wrote…'
+  if (isFilledIn) return 'Filled in from what you wrote'
+
+  return null
+}
+
+export default function BriefOptions({ fields, canSpeak, isFilling, isFilledIn, onChange }) {
   const headingId = useId()
+  const hint = fillHint(isFilling, isFilledIn)
 
   return (
     <section className="card brief-options" aria-labelledby={headingId}>
-      <h2 id={headingId} className="brief-options__title">
-        Options
-      </h2>
+      <div>
+        <h2 id={headingId} className="brief-options__title">
+          Options
+        </h2>
+        <p className="brief-options__fill" role="status">
+          {hint && <Icon name="spark" size={FILL_ICON_SIZE} />}
+          {hint}
+        </p>
+      </div>
 
       <FormatField value={fields.format} onChange={value => onChange('format', value)} />
       <LengthField value={fields.durationSeconds} onChange={value => onChange('durationSeconds', value)} />

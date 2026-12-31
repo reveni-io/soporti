@@ -577,7 +577,7 @@ async function paginate(fetchPage) {
   return results
 }
 
-export async function listRepos() {
+export async function listRepos({ signal } = {}) {
   const octokit = await getOctokit()
   const results = []
   const perPage = 100
@@ -588,6 +588,7 @@ export async function listRepos() {
       per_page: perPage,
       page,
       sort: 'updated',
+      request: { signal },
     })
 
     for (const repo of data) {

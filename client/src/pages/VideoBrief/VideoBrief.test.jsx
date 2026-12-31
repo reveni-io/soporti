@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import VideoBrief from './VideoBrief.jsx'
@@ -129,6 +129,42 @@ describe('VideoBrief', () => {
     expect(createCall()).toHaveLength(0)
     expect(screen.queryByText('Studio page')).not.toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toHaveValue('api')
+  })
+
+  it('locks the brief while it waits for the deduction before creating the video', async () => {
+    let answerSuggestion
+
+    mockApi({
+      'POST /api/videos/brief-suggestion': new Promise(resolve => {
+        answerSuggestion = resolve
+      }),
+    })
+
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(ideaBox(), 'Reports')
+    await user.click(await screen.findByRole('checkbox', { name: /acme\/shop/ }))
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    expect(ideaBox()).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create storyboard' })).toBeDisabled()
+    expect(createCall()).toHaveLength(0)
+
+    answerSuggestion(respond({ suggestion: null }))
+
+    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(1)
+    expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({ idea: 'Reports', repos: ['acme/shop'] })
   })
 
   it('creates the video with the whole brief and opens its studio', async () => {
@@ -352,5 +388,47 @@ describe('VideoBrief', () => {
     await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+  })
+
+  it('fills the brief in from the sentence and asks which repo when more than one fits', async () => {
+    mockApi({
+      'POST /api/videos/brief-suggestion': respond({
+        suggestion: { fields: { format: '9:16', durationSeconds: 20 }, candidates: ['acme/shop', 'acme/api'] },
+      }),
+    })
+
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter initialEntries={['/videos/new']}>
+        <Routes>
+          <Route path="/videos" element={<p>Videos page</p>} />
+          <Route path="/videos/new" element={<VideoBrief />} />
+          <Route path="/videos/:id" element={<p>Studio page</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(ideaBox(), 'A 20 s vertical clip of the new checkout')
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    const question = await screen.findByRole('group', { name: 'Which of these is it about?' })
+
+    expect(within(question).getByText('Pick at least one repo.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Tall 9:16' })).toBeChecked()
+    expect(screen.getByText('Filled in from what you wrote')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(0)
+
+    await user.click(within(question).getByRole('button', { name: 'acme/api' }))
+    await user.click(screen.getByRole('button', { name: 'Create storyboard' }))
+
+    expect(await screen.findByText('Studio page')).toBeInTheDocument()
+    expect(createCall()).toHaveLength(1)
+    expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({
+      idea: 'A 20 s vertical clip of the new checkout',
+      repos: ['acme/api'],
+      format: '9:16',
+      durationSeconds: 20,
+    })
   })
 })

@@ -20,11 +20,8 @@ export default function VideoBrief() {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
   const { repos, loading: reposLoading, error: reposError } = useRepos(token, logout)
-  const { fields, errors, submitting, error, setField, toggleRepo, submit } = useBriefForm({
-    token,
-    onLogout: logout,
-    onCreated: handleCreated,
-  })
+  const form = useBriefForm({ token, onLogout: logout, onCreated: handleCreated })
+  const { fields, errors } = form
   const uploads = useBriefAttachments(token, logout)
   const voice = useAuthedResource(getVoiceConfig, { key: 'voice', token, initialValue: null })
 
@@ -34,7 +31,7 @@ export default function VideoBrief() {
 
   function handleSubmit(event) {
     event.preventDefault()
-    submit(uploads.attachments)
+    form.submit(uploads.attachments)
   }
 
   return (
@@ -54,32 +51,43 @@ export default function VideoBrief() {
         <div className="video-brief__end" />
       </header>
 
-      <form className="video-brief__body" onSubmit={handleSubmit} noValidate>
-        <div className="video-brief__main">
-          <IdeaPanel
-            idea={fields.idea}
-            error={errors.idea}
-            submitting={submitting}
-            uploads={uploads}
-            token={token}
-            onIdeaChange={value => setField('idea', value)}
-          />
-          {error && <p className="alert alert--error">{error}</p>}
-          <RepoPicker
-            repos={repos}
-            loading={reposLoading}
-            error={reposError}
-            selected={fields.repos}
-            path={fields.path}
-            selectionError={errors.repos}
-            onToggle={toggleRepo}
-            onPathChange={value => setField('path', value)}
-          />
-        </div>
+      <form onSubmit={handleSubmit} noValidate>
+        <fieldset className="video-brief__body" disabled={form.submitting}>
+          <div className="video-brief__main">
+            <IdeaPanel
+              idea={fields.idea}
+              error={errors.idea}
+              isCreating={form.isCreating}
+              uploads={uploads}
+              token={token}
+              onIdeaChange={form.setIdea}
+              onIdeaPaste={form.pasteIdea}
+            />
+            {form.error && <p className="alert alert--error">{form.error}</p>}
+            <RepoPicker
+              repos={repos}
+              loading={reposLoading}
+              error={reposError}
+              selected={fields.repos}
+              path={fields.path}
+              selectionError={errors.repos}
+              candidates={form.candidates}
+              isNoMatch={form.isNoRepoMatch}
+              onToggle={form.toggleRepo}
+              onPathChange={value => form.setField('path', value)}
+            />
+          </div>
 
-        <div className="video-brief__options">
-          <BriefOptions fields={fields} canSpeak={voice?.speechReady === true} onChange={setField} />
-        </div>
+          <div className="video-brief__options">
+            <BriefOptions
+              fields={fields}
+              canSpeak={voice?.speechReady === true}
+              isFilling={form.isFilling}
+              isFilledIn={form.isFilledIn}
+              onChange={form.setField}
+            />
+          </div>
+        </fieldset>
       </form>
     </div>
   )

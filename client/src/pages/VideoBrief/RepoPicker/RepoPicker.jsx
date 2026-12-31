@@ -13,7 +13,18 @@ function handleEnterKey(event) {
   if (event.key === ENTER_KEY) event.preventDefault()
 }
 
-export default function RepoPicker({ repos, loading, error, selected, path, selectionError, onToggle, onPathChange }) {
+export default function RepoPicker({
+  repos,
+  loading,
+  error,
+  selected,
+  path,
+  selectionError,
+  candidates,
+  isNoMatch,
+  onToggle,
+  onPathChange,
+}) {
   const [search, setSearch] = useState('')
   const headingId = useId()
   const query = search.trim().toLowerCase()
@@ -56,7 +67,13 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
         </label>
       </div>
 
-      {selectionError && <p className="repo-picker__error">{selectionError}</p>}
+      {candidates.length > 0 && (
+        <RepoQuestion candidates={candidates} selected={selected} error={selectionError} onToggle={onToggle} />
+      )}
+      {isNoMatch && selected.length === 0 && (
+        <p className="note repo-picker__note">None of your repos seems to fit what you wrote. Pick them below.</p>
+      )}
+      {selectionError && candidates.length === 0 && <p className="repo-picker__error">{selectionError}</p>}
 
       {selected.length > 0 && (
         <ul className="repo-picker__selected" aria-label="Selected repos">
@@ -78,6 +95,41 @@ export default function RepoPicker({ repos, loading, error, selected, path, sele
 
       <RepoOptions repos={visibleRepos} loading={loading} error={error} selected={selected} onToggle={onToggle} />
     </section>
+  )
+}
+
+function RepoQuestion({ candidates, selected, error, onToggle }) {
+  const titleId = useId()
+  const isFull = selected.length >= MAX_REPOS
+
+  return (
+    <div className="note note--accent repo-picker__question" role="group" aria-labelledby={titleId}>
+      <p id={titleId} className="repo-picker__question-title">
+        Which of these is it about?
+      </p>
+      <p className="repo-picker__question-hint">
+        What you wrote fits more than one repo. Pick one or more, or others below.
+      </p>
+      <div className="repo-picker__candidates">
+        {candidates.map(fullName => {
+          const isSelected = selected.includes(fullName)
+
+          return (
+            <button
+              key={fullName}
+              type="button"
+              className="chip chip--pill repo-picker__candidate"
+              aria-pressed={isSelected}
+              disabled={isFull && !isSelected}
+              onClick={() => onToggle(fullName)}
+            >
+              {fullName}
+            </button>
+          )
+        })}
+      </div>
+      {error && <p className="repo-picker__error">{error}</p>}
+    </div>
   )
 }
 

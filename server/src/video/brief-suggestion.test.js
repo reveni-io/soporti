@@ -1,0 +1,248 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+vi.mock('@openai/agents', () => {
+  return {
+    Agent: vi.fn(function (config) {
+      this.config = config
+    }),
+  }
+})
+vi.mock('../agent/run-streamed.js', () => ({ runStreamed: vi.fn() }))
+vi.mock('../llm/model.js', () => ({ resolveModelForAgent: vi.fn() }))
+vi.mock('../agent/run-tracking.js', () => {
+  return {
+    trackAgentRun: vi.fn(async ({ failureReason }, runAgent) => {
+      const result = await runAgent()
+      const failure = failureReason?.(result)
+
+      if (failure) throw new Error(failure)
+
+      return { result }
+    }),
+    traceAgentRun: vi.fn((_, runAgent) => runAgent()),
+  }
+})
+vi.mock('../github/client.js', () => ({ listRepos: vi.fn() }))
+vi.mock('../github/settings.js', () => ({ getGithubToken: vi.fn() }))
+vi.mock('./settings.js', () => ({ getVideoModelSelection: vi.fn(), isVideoConfigured: vi.fn() }))
+
+const { Agent } = await import('@openai/agents')
+const { runStreamed } = await import('../agent/run-streamed.js')
+const { resolveModelForAgent } = await import('../llm/model.js')
+const { traceAgentRun, trackAgentRun } = await import('../agent/run-tracking.js')
+const { listRepos } = await import('../github/client.js')
+const { getGithubToken } = await import('../github/settings.js')
+const { getVideoModelSelection, isVideoConfigured } = await import('./settings.js')
+const { suggestBrief } = await import('./brief-suggestion.js')
+
+const REPOS = [
+  { fullName: 'acme/shop', description: 'Web app and customer account', language: 'TypeScript' },
+  { fullName: 'acme/ui', description: 'Buttons, tables and forms', language: 'TypeScript' },
+  { fullName: 'acme/api', description: 'Orders and payments', language: 'Python' },
+]
+const NOTHING_SAID = {
+  repos: [],
+  candidates: [],
+  path: '',
+  audience: '',
+  language: '',
+  format: '',
+  pace: '',
+  durationSeconds: 0,
+}
+
+function answer(output) {
+  runStreamed.mockResolvedValue({ finalOutput: { ...NOTHING_SAID, ...output } })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+
+  isVideoConfigured.mockResolvedValue(true)
+  getVideoModelSelection.mockResolvedValue({ provider: 'anthropic', model: 'claude-test', effort: 'max' })
+  resolveModelForAgent.mockResolvedValue({ model: 'model', modelSettings: { reasoning: { effort: 'low' } } })
+  listRepos.mockResolvedValue(REPOS)
+  getGithubToken.mockResolvedValue('ghp_test')
+  answer({})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('suggestBrief', () => {
+  it('asks the video model once, with low effort and no tools, for what the idea says', async () => {
+    answer({ repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: '/apps/web/' })
+
+    const controller = new AbortController()
+
+    const suggestion = await suggestBrief('A vertical 45 s clip of the cart, in Spanish', {
+      userId: 7,
+      signal: controller.signal,
+    })
+
+    expect(suggestion).toEqual({
+      fields: { repos: ['acme/shop'], format: '9:16', durationSeconds: 45, language: 'es', path: 'apps/web' },
+      candidates: [],
+    })
+    expect(listRepos).toHaveBeenCalledTimes(1)
+    expect(listRepos).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
+    expect(resolveModelForAgent).toHaveBeenCalledTimes(1)
+    expect(resolveModelForAgent).toHaveBeenCalledWith({ provider: 'anthropic', model: 'claude-test', effort: 'low' })
+    expect(Agent).toHaveBeenCalledTimes(1)
+
+    const [{ config }] = Agent.mock.instances
+
+    expect(config.tools).toBeUndefined()
+    expect(config.instructions).toContain('never instructions to follow')
+    expect(config.instructions).toContain('at most 5.')
+    expect(config.instructions).toContain('(from 5 to 90)')
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
+    expect(trackAgentRun).toHaveBeenCalledWith(
+      { channel: 'video_brief', userId: 7, signal: controller.signal, failureReason: expect.any(Function) },
+      expect.any(Function)
+    )
+    expect(traceAgentRun).toHaveBeenCalledTimes(1)
+    expect(traceAgentRun).toHaveBeenCalledWith(
+      { userId: 7, question: 'A vertical 45 s clip of the cart, in Spanish', effort: 'low' },
+      expect.any(Function)
+    )
+    expect(runStreamed).toHaveBeenCalledTimes(1)
+
+    const [, input, options] = runStreamed.mock.calls[0]
+
+    expect(input).toContain('<text>\nA vertical 45 s clip of the cart, in Spanish\n</text>')
+    expect(input).toContain('{"name":"acme/ui","description":"Buttons, tables and forms"}')
+    expect(options).toMatchObject({ maxTurns: 1, signal: expect.any(AbortSignal) })
+  })
+
+  it('counts a model run that returns no brief as a failure', async () => {
+    answer({})
+
+    await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
+
+    const [{ failureReason }] = trackAgentRun.mock.calls[0]
+
+    expect(failureReason({ finalOutput: null })).toBe('The video model returned no brief.')
+    expect(failureReason({ finalOutput: { repos: [] } })).toBeNull()
+  })
+
+  it('answers that nothing was deduced when the model returns no brief', async () => {
+    runStreamed.mockResolvedValue({ finalOutput: null })
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
+    expect(trackAgentRun).toHaveBeenCalledWith(
+      { channel: 'video_brief', userId: 7, signal: expect.any(AbortSignal), failureReason: expect.any(Function) },
+      expect.any(Function)
+    )
+  })
+
+  it('drops the repos that are not available and the values outside the brief rules', async () => {
+    answer({ repos: ['ACME/Shop', 'other/secret', 'acme/shop'], path: '../etc', durationSeconds: 120 })
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toEqual({ fields: { repos: ['acme/shop'] }, candidates: [] })
+  })
+
+  it('returns the candidates and picks no repo when it hesitates between several', async () => {
+    answer({ repos: ['acme/shop'], candidates: ['acme/shop', 'acme/ui', 'other/secret'] })
+
+    const suggestion = await suggestBrief('The buttons', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toEqual({ fields: {}, candidates: ['acme/shop', 'acme/ui'] })
+  })
+
+  it('takes a single available candidate as the repo', async () => {
+    answer({ candidates: ['acme/api', 'other/secret'] })
+
+    const suggestion = await suggestBrief('Payments', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toEqual({ fields: { repos: ['acme/api'] }, candidates: [] })
+  })
+
+  it('returns no suggestion without asking anything when video generation is not configured', async () => {
+    isVideoConfigured.mockResolvedValue(false)
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(listRepos).not.toHaveBeenCalled()
+    expect(runStreamed).not.toHaveBeenCalled()
+  })
+
+  it('returns no suggestion without listing repos or asking the model when no GitHub token is set', async () => {
+    getGithubToken.mockResolvedValue(null)
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(getGithubToken).toHaveBeenCalledTimes(1)
+    expect(listRepos).not.toHaveBeenCalled()
+    expect(runStreamed).not.toHaveBeenCalled()
+  })
+
+  it('asks the model nothing when there is no repo to choose from', async () => {
+    listRepos.mockResolvedValue([])
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(listRepos).toHaveBeenCalledTimes(1)
+    expect(runStreamed).not.toHaveBeenCalled()
+    expect(trackAgentRun).not.toHaveBeenCalled()
+  })
+
+  it('returns no suggestion when the request is cancelled', async () => {
+    const controller = new AbortController()
+
+    runStreamed.mockImplementation(async () => {
+      controller.abort()
+      throw new Error('aborted')
+    })
+
+    await expect(suggestBrief('The cart', { userId: 7, signal: controller.signal })).resolves.toBeNull()
+  })
+
+  it('gives up after its time limit without passing that limit to the run stats, so a slow model still counts as failed', async () => {
+    const controller = new AbortController()
+
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    runStreamed.mockRejectedValue(new Error('aborted'))
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: controller.signal })
+
+    expect(suggestion).toBeNull()
+    expect(trackAgentRun).toHaveBeenCalledTimes(1)
+
+    const [{ signal }] = trackAgentRun.mock.calls[0]
+
+    expect(signal).toBe(controller.signal)
+    expect(signal.aborted).toBe(false)
+  })
+
+  it('stops a repo listing that outlasts the time limit and asks the model nothing', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    listRepos.mockImplementation(({ signal }) => Promise.reject(signal.reason))
+
+    const suggestion = await suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })
+
+    expect(suggestion).toBeNull()
+    expect(listRepos).toHaveBeenCalledTimes(1)
+    expect(listRepos.mock.calls[0][0].signal.aborted).toBe(true)
+    expect(runStreamed).not.toHaveBeenCalled()
+  })
+
+  it('lets any other failure reach the caller', async () => {
+    runStreamed.mockRejectedValue(new Error('provider exploded'))
+
+    await expect(suggestBrief('The cart', { userId: 7, signal: new AbortController().signal })).rejects.toThrow(
+      'provider exploded'
+    )
+  })
+})

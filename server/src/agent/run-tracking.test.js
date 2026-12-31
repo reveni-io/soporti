@@ -92,6 +92,19 @@ describe('trackAgentRun', () => {
     })
   })
 
+  it('records nothing for a run its caller cancelled, and still rethrows', async () => {
+    const controller = new AbortController()
+    const aborted = new Error('aborted')
+
+    controller.abort()
+
+    await expect(
+      trackAgentRun({ channel: 'video_brief', signal: controller.signal }, async () => Promise.reject(aborted))
+    ).rejects.toBe(aborted)
+
+    expect(recordAgentRun).not.toHaveBeenCalled()
+  })
+
   it('records a failed run and rethrows what the agent threw', async () => {
     const boom = new Error('model unavailable')
 

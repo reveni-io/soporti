@@ -26,7 +26,7 @@ describe('BentoSection', () => {
       'Your playbooks as /commands',
       'Ask for a chart, keep a live dashboard',
       'Ask for the fix, get a draft pull request',
-      'Product videos from a brief',
+      'Product videos from one sentence',
       'Specialists behind one assistant',
       'Soporti in your dock and in your pocket',
     ])
@@ -67,7 +67,7 @@ describe('BentoSection', () => {
   it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
     render(<BentoSection />)
 
-    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
 
     expect(card).toHaveTextContent(/that you can watch at once/i)
     expect(card).toHaveTextContent(/changes you write while it is made go into the next version/i)
@@ -77,7 +77,7 @@ describe('BentoSection', () => {
   it('says a voiced video offers its subtitles as an .srt file', () => {
     render(<BentoSection />)
 
-    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from a brief' }).closest('article')
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
 
     expect(card).toHaveTextContent(/with its subtitles as an \.srt file when the video has a voiceover/i)
   })

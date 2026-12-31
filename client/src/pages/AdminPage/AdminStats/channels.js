@@ -9,6 +9,7 @@ const CHANNEL_LABELS = {
   mcp: 'MCP',
   video_storyboard: 'Video storyboards',
   video: 'Video generation',
+  video_brief: 'Video briefs',
   analytics: 'Analytics charts',
 }
 

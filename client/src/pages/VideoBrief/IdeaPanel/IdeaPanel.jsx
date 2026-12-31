@@ -7,9 +7,13 @@ const IDEA_PLACEHOLDER = 'e.g. How a customer sets up an email template, from th
 const IDEA_ROWS = 3
 const IDEA_MAX_LENGTH = 4000
 
-export default function IdeaPanel({ idea, error, submitting, uploads, token, onIdeaChange }) {
+export default function IdeaPanel({ idea, error, isCreating, uploads, token, onIdeaChange, onIdeaPaste }) {
   const headingId = useId()
   const errorId = useId()
+
+  function handleIdeaPaste(event) {
+    onIdeaPaste(event.clipboardData.getData('text'))
+  }
 
   return (
     <section className="idea-panel" aria-labelledby={headingId}>
@@ -17,7 +21,9 @@ export default function IdeaPanel({ idea, error, submitting, uploads, token, onI
         <h2 id={headingId} className="idea-panel__heading">
           What do you want to show?
         </h2>
-        <p className="idea-panel__lead">Say it in one sentence, then pick the repos to read and the options.</p>
+        <p className="idea-panel__lead">
+          Say it in one sentence. Soporti fills in the rest, and you can change any of it.
+        </p>
       </div>
 
       <div className={`card idea-panel__box${error ? ' idea-panel__box--invalid' : ''}`}>
@@ -31,6 +37,7 @@ export default function IdeaPanel({ idea, error, submitting, uploads, token, onI
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
           onChange={event => onIdeaChange(event.target.value)}
+          onPaste={handleIdeaPaste}
         />
         {error && (
           <p id={errorId} className="idea-panel__error">
@@ -49,9 +56,9 @@ export default function IdeaPanel({ idea, error, submitting, uploads, token, onI
           <button
             type="submit"
             className="btn btn--primary idea-panel__submit"
-            disabled={submitting || uploads.isUploading}
+            disabled={isCreating || uploads.isUploading}
           >
-            {submitting ? 'Creating…' : 'Create storyboard'}
+            {isCreating ? 'Creating…' : 'Create storyboard'}
             <Icon name="arrow-right" />
           </button>
         </AttachmentField>

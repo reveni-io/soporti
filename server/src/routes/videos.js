@@ -27,8 +27,9 @@ import { cancelExport, requestExport } from '../db/video-exports.js'
 import { getFrameImage, loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { createOrRefreshVideoShare } from '../db/video-shares.js'
 import { toVideoDetail, toVideoSummary } from '../db/video-render.js'
-import { briefImageIds, briefTitle, parseAttachments, parseBrief } from '../video/brief.js'
+import { briefImageIds, briefTitle, parseAttachments, parseBrief, parseIdea } from '../video/brief.js'
 import { listBriefChanges, listStoryboardBriefChanges, redraftsStoryboard } from '../video/brief-changes.js'
+import { suggestBrief } from '../video/brief-suggestion.js'
 import { parseInstants, resolveInstants } from '../video/instants.js'
 import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard.js'
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
@@ -345,6 +346,25 @@ router.get('/', async (req, res) => {
   } catch (err) {
     console.error('Failed to list videos:', err)
     res.status(500).json({ error: 'Failed to load your videos.' })
+  }
+})
+
+router.post('/brief-suggestion', async (req, res) => {
+  const idea = parseIdea(req.body?.idea)
+
+  if (idea.error) return res.status(400).json({ error: idea.error })
+
+  const controller = new AbortController()
+
+  res.on('close', () => controller.abort())
+
+  try {
+    const suggestion = await suggestBrief(idea.value, { userId: req.user.id, signal: controller.signal })
+
+    res.json({ suggestion })
+  } catch (err) {
+    console.error('Failed to fill in a video brief:', err)
+    res.status(500).json({ error: 'Failed to fill in the brief.' })
   }
 })
 
