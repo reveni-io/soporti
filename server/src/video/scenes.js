@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { MAX_NARRATION_LENGTH, MAX_VIDEO_DURATION_SECONDS, MIN_VIDEO_DURATION_SECONDS } from '../constants.js'
+import {
+  MAX_NARRATION_LENGTH,
+  MAX_VIDEO_DURATION_SECONDS,
+  MIN_VIDEO_DURATION_SECONDS,
+  MS_PER_SECOND,
+} from '../constants.js'
 
 const SCENE_ID_BYTES = 4
 const LEGACY_ID_PREFIX = 'scene-'
@@ -39,6 +44,14 @@ export function assignSceneIds(scenes, knownIds = new Set()) {
 
 export function toTimeSteps(seconds) {
   return Math.round(seconds * TIME_STEPS_PER_SECOND)
+}
+
+export function msToTimeSteps(durationMs) {
+  return Math.ceil((durationMs * TIME_STEPS_PER_SECOND) / MS_PER_SECOND)
+}
+
+export function fromTimeSteps(steps) {
+  return steps / TIME_STEPS_PER_SECOND
 }
 
 export function layOutScenes(scenes, steps) {

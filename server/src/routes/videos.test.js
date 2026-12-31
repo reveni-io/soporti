@@ -39,6 +39,17 @@ vi.mock('../video/brief.js', () => ({ parseBrief: vi.fn(), briefTitle: vi.fn() }
 vi.mock('../video/storyboard.js', () => ({ startStoryboardDraft: vi.fn(), cancelStoryboardDraft: vi.fn() }))
 vi.mock('../video/runner.js', () => ({ cancelVideoVersion: vi.fn(), wakeVideoRunner: vi.fn() }))
 vi.mock('../voice/client.js', () => ({ isSpeechReady: vi.fn() }))
+vi.mock('../video/voiceover.js', async () => {
+  const { VoiceoverUnavailableError } = await vi.importActual('../video/voiceover.js')
+
+  return {
+    VoiceoverUnavailableError,
+    loadNarrationDurations: vi.fn(),
+    loadRecordedVoice: vi.fn(),
+    narrationDurations: vi.fn(),
+    readSceneVoice: vi.fn(),
+  }
+})
 
 const { listVideoSummaries, createVideo, getVideo, claimStoryboardDraft, editStoryboard, deleteVideo } =
   await import('../db/videos.js')
@@ -50,9 +61,13 @@ const { parseBrief, briefTitle } = await import('../video/brief.js')
 const { startStoryboardDraft, cancelStoryboardDraft } = await import('../video/storyboard.js')
 const { cancelVideoVersion, wakeVideoRunner } = await import('../video/runner.js')
 const { isSpeechReady } = await import('../voice/client.js')
+const { VoiceoverUnavailableError, loadNarrationDurations, loadRecordedVoice, narrationDurations, readSceneVoice } =
+  await import('../video/voiceover.js')
+const { SpeechProviderError } = await import('../voice/speech-error.js')
 const { default: videosRouter } = await import('./videos.js')
 
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
+const RECORDED = { voice: { provider: 'cartesia', id: 'voice-clara' }, stored: new Map() }
 const BRIEF = { idea: 'Share a report in one click', repos: ['acme/shop'], format: '16:9', durationSeconds: 30 }
 const TIMESTAMP = '2026-11-02T10:00:00.000Z'
 
@@ -84,6 +99,9 @@ describe('videos routes', () => {
     versions.listFrames.mockResolvedValue([])
     versions.listVersionSummaries.mockResolvedValue([])
     versions.listActiveVersionIds.mockResolvedValue([])
+    loadNarrationDurations.mockResolvedValue(new Map())
+    loadRecordedVoice.mockResolvedValue(RECORDED)
+    narrationDurations.mockReturnValue(new Map())
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -684,7 +702,7 @@ describe('videos routes', () => {
   describe('POST /:id/generate', () => {
     function startAgainst(video) {
       versions.startProduction.mockImplementation(async (_id, _userId, check) => {
-        const error = await check(video)
+        const error = check(video)
 
         return error ? { status: 'invalid', error } : { status: 'ok' }
       })
@@ -725,6 +743,43 @@ describe('videos routes', () => {
       expect(wakeVideoRunner).not.toHaveBeenCalled()
     })
 
+    it('judges the fit by the real length of the audio already recorded', async () => {
+      const storyboard = {
+        durationSeconds: 10,
+        scenes: [{ id: 'a1', title: 'Hook', start: 0, end: 2, narration: 'Some orders you place every single month.' }],
+      }
+      const video = videoRow({ brief: { ...BRIEF, voiceover: true }, storyboard })
+
+      startAgainst(video)
+      getVideo.mockResolvedValue(videoRow({ stage: 'production' }))
+      narrationDurations.mockReturnValue(new Map([['a1', 1950]]))
+
+      const res = await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(res.status).toBe(202)
+      expect(loadRecordedVoice).toHaveBeenCalledTimes(1)
+      expect(loadRecordedVoice).toHaveBeenCalledWith(VIDEO_ID)
+      expect(narrationDurations).toHaveBeenCalledTimes(1)
+      expect(narrationDurations).toHaveBeenCalledWith(video, RECORDED)
+    })
+
+    it('reads the recorded audio before production locks the video, never from inside the lock', async () => {
+      const order = []
+
+      loadRecordedVoice.mockImplementation(async () => {
+        order.push('read')
+        return RECORDED
+      })
+      versions.startProduction.mockImplementation(async () => {
+        order.push('lock')
+        return { status: 'conflict' }
+      })
+
+      await request(app).post(`/${VIDEO_ID}/generate`)
+
+      expect(order).toEqual(['read', 'lock'])
+    })
+
     it('starts a video whose voiceover fits every scene', async () => {
       const storyboard = {
         durationSeconds: 10,
@@ -762,6 +817,104 @@ describe('videos routes', () => {
       versions.startProduction.mockRejectedValue(new Error('boom'))
 
       expect((await request(app).post(`/${VIDEO_ID}/generate`)).status).toBe(500)
+    })
+  })
+
+  describe('GET /:id/scenes/:sceneId/voice', () => {
+    const narrated = videoRow({ brief: { ...BRIEF, voiceover: true } })
+
+    it('reads the stored script of the scene aloud as a WAV file', async () => {
+      getVideo.mockResolvedValue(narrated)
+      readSceneVoice.mockResolvedValue(Buffer.alloc(48_000))
+
+      const res = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
+      expect(res.status).toBe(200)
+      expect(res.headers['content-type']).toBe('audio/wav')
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.body.subarray(0, 4).toString('ascii')).toBe('RIFF')
+      expect(res.body.readUInt32LE(24)).toBe(24_000)
+      expect(res.body.length).toBe(44 + 48_000)
+      expect(getVideo).toHaveBeenCalledTimes(1)
+      expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
+      expect(readSceneVoice).toHaveBeenCalledTimes(1)
+      expect(readSceneVoice).toHaveBeenCalledWith(narrated, 'aaaa1111', { userId: 7 })
+    })
+
+    it('returns 404 for a video that is missing or owned by someone else, and for a scene with nothing to say', async () => {
+      getVideo.mockResolvedValueOnce(null).mockResolvedValueOnce(narrated)
+      readSceneVoice.mockResolvedValue(null)
+
+      const missing = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+      const silent = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
+      expect(missing.status).toBe(404)
+      expect(missing.body).toEqual({ error: 'Video not found.' })
+      expect(silent.status).toBe(404)
+      expect(silent.body).toEqual({ error: 'This scene has no voiceover to listen to.' })
+      expect(getVideo).toHaveBeenCalledTimes(2)
+      expect(getVideo).toHaveBeenCalledWith(VIDEO_ID, 7)
+      expect(readSceneVoice).toHaveBeenCalledTimes(1)
+      expect(readSceneVoice).toHaveBeenCalledWith(narrated, 'aaaa1111', { userId: 7 })
+    })
+
+    it('returns 400 for an invalid scene id', async () => {
+      const res = await request(app).get(`/${VIDEO_ID}/scenes/${'a'.repeat(65)}/voice`)
+
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid scene ID.' })
+      expect(getVideo).not.toHaveBeenCalled()
+    })
+
+    it('returns 422 when no voice can speak', async () => {
+      getVideo.mockResolvedValue(narrated)
+      readSceneVoice.mockRejectedValue(new VoiceoverUnavailableError())
+
+      const res = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
+      expect(res.status).toBe(422)
+      expect(res.body.error).toMatch(/No voice is set up to read the voiceover/)
+    })
+
+    it('returns 502 with the reason of the provider, or a generic one when it gives none', async () => {
+      const rejectedKey = new SpeechProviderError('401', { userMessage: 'Cartesia rejected the API key.' })
+      const timedOut = new SpeechProviderError('Cartesia did not answer within 30 seconds.')
+
+      getVideo.mockResolvedValue(narrated)
+      readSceneVoice.mockRejectedValueOnce(rejectedKey).mockRejectedValueOnce(timedOut)
+
+      const rejected = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+      const late = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
+      expect(rejected.status).toBe(502)
+      expect(rejected.body).toEqual({ error: 'Cartesia rejected the API key.' })
+      expect(late.status).toBe(502)
+      expect(late.body).toEqual({ error: 'The voice provider could not read the voiceover. Try again in a moment.' })
+      expect(consoleError).toHaveBeenCalledTimes(2)
+      expect(consoleError).toHaveBeenNthCalledWith(
+        1,
+        'Failed to read the voiceover of a scene with the voice provider:',
+        rejectedKey
+      )
+      expect(consoleError).toHaveBeenNthCalledWith(
+        2,
+        'Failed to read the voiceover of a scene with the voice provider:',
+        timedOut
+      )
+    })
+
+    it('returns a generic 500 for anything else', async () => {
+      const error = new Error('boom')
+
+      getVideo.mockResolvedValue(narrated)
+      readSceneVoice.mockRejectedValueOnce(error)
+
+      const failed = await request(app).get(`/${VIDEO_ID}/scenes/aaaa1111/voice`)
+
+      expect(failed.status).toBe(500)
+      expect(failed.body).toEqual({ error: 'Failed to read the voiceover aloud.' })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith('Failed to read the voiceover of a scene:', error)
     })
   })
 

@@ -5,12 +5,15 @@ import { getSpeechProviderId, isVoiceEnabled } from './settings.js'
 import { traceVoiceCall } from './tracing.js'
 import { transcriptionUsage } from './usage.js'
 import { pcmToWav } from './wav.js'
+import { SpeechProviderError } from './speech-error.js'
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TRANSCRIPTION_MODEL = 'gpt-transcribe'
 const TRANSCRIPTION_SPAN = 'Voice transcription'
 const SPEECH_SPAN = 'Voice speech'
 const PREVIEW_SPAN = 'Voice preview'
+const VOICEOVER_SPAN = 'Video voiceover'
+const EMPTY_SPEECH_ERROR = 'The voice provider sent no audio. Try again in a moment.'
 const WAV_CONTENT_TYPE = 'audio/wav'
 const SAMPLES = {
   es: 'Hola, así sueno cuando leo las respuestas en voz alta.',
@@ -102,10 +105,49 @@ async function speakTraced(provider, { spanName, text, language, voice, signal, 
   })
 }
 
+async function collectSpeech(provider, options) {
+  const chunks = []
+
+  await speakTraced(provider, { ...options, onAudio: chunk => chunks.push(chunk) })
+
+  return Buffer.concat(chunks)
+}
+
 export async function synthesizeSpeech(text, { signal, onAudio, userId, language }) {
   const provider = await activeSpeechProvider()
 
   return speakTraced(provider, { spanName: SPEECH_SPAN, text, language, signal, onAudio, userId })
+}
+
+export async function getActiveVoice() {
+  const provider = await activeSpeechProvider()
+
+  return { provider: provider.id, id: await provider.activeVoiceId() }
+}
+
+async function collectVoiceover(provider, options) {
+  try {
+    return await collectSpeech(provider, options)
+  } catch (error) {
+    if (error instanceof SpeechProviderError || options.signal?.aborted) throw error
+
+    throw new SpeechProviderError(error.message)
+  }
+}
+
+export async function recordSpeech(text, { voice, language, userId, signal }) {
+  const pcm = await collectVoiceover(getSpeechProvider(voice.provider), {
+    spanName: VOICEOVER_SPAN,
+    text,
+    language,
+    voice: { id: voice.id },
+    signal,
+    userId,
+  })
+
+  if (pcm.length === 0) throw new SpeechProviderError(EMPTY_SPEECH_ERROR, { userMessage: EMPTY_SPEECH_ERROR })
+
+  return pcm
 }
 
 export async function listVoices(providerId, filters) {
@@ -127,19 +169,16 @@ function sampleFor(voice) {
 
 async function speakSample(provider, voice, { signal, userId }) {
   const sample = sampleFor(voice)
-  const chunks = []
-
-  await speakTraced(provider, {
+  const pcm = await collectSpeech(provider, {
     spanName: PREVIEW_SPAN,
     text: sample.text,
     language: sample.language,
     voice,
     signal,
     userId,
-    onAudio: chunk => chunks.push(chunk),
   })
 
-  return { audio: pcmToWav(Buffer.concat(chunks), SPEECH_SAMPLE_RATE), contentType: WAV_CONTENT_TYPE }
+  return { audio: pcmToWav(pcm, SPEECH_SAMPLE_RATE), contentType: WAV_CONTENT_TYPE }
 }
 
 export async function previewVoice(providerId, voiceId, { signal, userId }) {

@@ -127,7 +127,27 @@ describe('findLongNarrations', () => {
   })
 })
 
+describe('findLongNarrations with recorded audio', () => {
+  it('judges a scene by the real length of its audio over the estimate, to the tenth above', () => {
+    const scenes = [scene('Hook', 0, 4, words(13)), scene('Screen', 4, 9, words(2)), scene('End', 9, 10, words(1))]
+    const durations = new Map([
+      ['hook', 3900],
+      ['screen', 5010],
+    ])
+
+    expect(findLongNarrations(scenes, durations)).toEqual(['2. Screen'])
+  })
+})
+
 describe('withNarrationSeconds', () => {
+  it('gives the real length of the scenes whose audio is recorded', () => {
+    const storyboard = { scenes: [scene('Hook', 0, 5, words(13)), scene('End', 5, 10, words(2))] }
+
+    const timed = withNarrationSeconds(storyboard, new Map([['hook', 4210]]))
+
+    expect(timed.scenes.map(item => item.narrationSeconds)).toEqual([4.3, 0.8])
+  })
+
   it('adds how long each script takes to say to its scene', () => {
     const storyboard = { title: 'Reports', scenes: [scene('Hook', 0, 5, words(13)), scene('End', 5, 10, '')] }
 

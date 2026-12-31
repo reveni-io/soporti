@@ -3,6 +3,8 @@ import {
   applyStoryboardEdit,
   assignSceneIds,
   capSceneTexts,
+  fromTimeSteps,
+  msToTimeSteps,
   parseStoryboardEdit,
   roundTime,
   withSceneIds,
@@ -42,6 +44,15 @@ describe('roundTime', () => {
   it('rounds to a tenth of a second', () => {
     expect(roundTime(9.66)).toBe(9.7)
     expect(roundTime(19.299999999999997)).toBe(19.3)
+  })
+})
+
+describe('msToTimeSteps', () => {
+  it('rounds a length in milliseconds up to the next tenth of a second, exactly', () => {
+    expect(msToTimeSteps(1100)).toBe(11)
+    expect(msToTimeSteps(1101)).toBe(12)
+    expect(msToTimeSteps(0)).toBe(0)
+    expect(fromTimeSteps(msToTimeSteps(1100))).toBe(1.1)
   })
 })
 

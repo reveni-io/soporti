@@ -18,6 +18,7 @@ import {
 import { buildStoryboardPrompt, buildStoryboardTurnLimitMessage, storyboardInstructions } from './storyboard-prompt.js'
 import { assignSceneIds, capSceneTexts, roundTime } from './scenes.js'
 import { capNarrations, findLongNarrations, fitNarrations, isNarrated } from './narration.js'
+import { loadNarrationDurations } from './voiceover.js'
 import {
   AGENT_CHANNEL_VIDEO_STORYBOARD,
   AGENT_RUN_TRACING,
@@ -111,12 +112,12 @@ async function normalizeStoryboard(storyboard, video) {
   return { ...storyboard, durationSeconds, scenes: await verifySceneSources(scenes, video.brief.repos) }
 }
 
-function draftReply(output, storyboard, brief) {
+async function draftReply(output, storyboard, video) {
   const reply = completeReply(output)
 
-  if (!isNarrated(brief)) return reply
+  if (!isNarrated(video.brief)) return reply
 
-  const long = findLongNarrations(storyboard.scenes)
+  const long = findLongNarrations(storyboard.scenes, await loadNarrationDurations({ ...video, storyboard }))
 
   return long.length > 0 ? `${reply}\n\n${describeLongNarrations(long)}` : reply
 }
@@ -202,7 +203,7 @@ async function draftStoryboard(videoId, userId, signal) {
     title: storyboard.title.trim() || video.title,
     storyboard,
     notices: storyboardNotices(output),
-    reply: draftReply(output, storyboard, video.brief),
+    reply: await draftReply(output, storyboard, video),
   }
 }
 

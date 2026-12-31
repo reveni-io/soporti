@@ -30,13 +30,23 @@ import { cancelStoryboardDraft, startStoryboardDraft } from '../video/storyboard
 import { applyStoryboardEdit, parseStoryboardEdit } from '../video/scenes.js'
 import { findLongNarrations, isNarrated } from '../video/narration.js'
 import { describeUnfitNarrations } from '../video/storyboard-notices.js'
+import {
+  VoiceoverUnavailableError,
+  loadNarrationDurations,
+  loadRecordedVoice,
+  narrationDurations,
+  readSceneVoice,
+} from '../video/voiceover.js'
 import { isSpeechReady } from '../voice/client.js'
+import { pcmToWav } from '../voice/wav.js'
+import { SpeechProviderError } from '../voice/speech-error.js'
 import { cancelVideoVersion, wakeVideoRunner } from '../video/runner.js'
 import { bundleProject } from '../video/bundle.js'
 import { loadKit } from '../video/kit.js'
 import { sendMp4 } from '../video/mp4-response.js'
 import { VideoProjectError } from '../video/project-error.js'
 import {
+  SPEECH_SAMPLE_RATE,
   UUID_RE,
   VIDEO_RESULT_CONFLICT,
   VIDEO_MESSAGE_MAX_LENGTH,
@@ -51,11 +61,13 @@ import {
 } from '../constants.js'
 
 const POSITIVE_INT_RE = /^[1-9]\d{0,8}$/
+const SCENE_ID_RE = /^[\w-]{1,64}$/
 const UNSAFE_FILENAME_RE = /[\\/:*?"<>|\p{Cc}]+/gu
 const WHITESPACE_RE = /\s+/g
 const DEFAULT_FILENAME = 'video'
 
 const NOT_FOUND_ERROR = 'Video not found.'
+const VOICE_PROVIDER_FAILED_ERROR = 'The voice provider could not read the voiceover. Try again in a moment.'
 const VERSION_NOT_FOUND_ERROR = 'Version not found.'
 const DRAFTING_CONFLICT_ERROR = 'The storyboard is still being drafted. Wait for it to finish.'
 const PRODUCTION_STORYBOARD_ERROR = 'The video is already in production: its storyboard cannot be drafted again.'
@@ -113,8 +125,9 @@ async function loadDetail(id, userId) {
   const frames = await listFrames(versions.map(version => version.id))
   const [latest] = versions
   const queuePosition = latest?.status === VIDEO_STATUS_QUEUED ? await getQueuePosition(latest.id) : null
+  const durations = await loadNarrationDurations(video)
 
-  return toVideoDetail(video, { versions, frames, queuePosition })
+  return toVideoDetail(video, { versions, frames, queuePosition, narrationDurations: durations })
 }
 
 async function sendDetail(res, status, id, userId) {
@@ -137,10 +150,11 @@ async function redraftStoryboard(req, res, { video, action, request = null }) {
   await sendDetail(res, 202, video.id, userId)
 }
 
-function longNarrationError(video) {
+function longNarrationError(video, recorded) {
   if (!isNarrated(video.brief)) return null
 
-  const long = findLongNarrations(video.storyboard.scenes)
+  const long = findLongNarrations(video.storyboard.scenes, narrationDurations(video, recorded))
+
   if (long.length === 0) return null
 
   return describeUnfitNarrations(long)
@@ -197,6 +211,12 @@ router.param('id', (req, res, next, id) => {
 
 router.param('version', (req, res, next, version) => {
   if (!POSITIVE_INT_RE.test(version)) return res.status(400).json({ error: 'Invalid version.' })
+
+  next()
+})
+
+router.param('sceneId', (req, res, next, sceneId) => {
+  if (!SCENE_ID_RE.test(sceneId)) return res.status(400).json({ error: 'Invalid scene ID.' })
 
   next()
 })
@@ -295,11 +315,36 @@ router.put('/:id/storyboard', async (req, res) => {
   }
 })
 
+router.get('/:id/scenes/:sceneId/voice', async (req, res) => {
+  try {
+    const video = await getVideo(req.params.id, req.user.id)
+
+    if (!video) return res.status(404).json({ error: NOT_FOUND_ERROR })
+
+    const pcm = await readSceneVoice(video, req.params.sceneId, { userId: req.user.id })
+
+    if (!pcm) return res.status(404).json({ error: 'This scene has no voiceover to listen to.' })
+
+    res.set('Cache-Control', 'no-store').type('audio/wav').send(pcmToWav(pcm, SPEECH_SAMPLE_RATE))
+  } catch (err) {
+    if (err instanceof VoiceoverUnavailableError) return res.status(422).json({ error: err.message })
+    if (err instanceof SpeechProviderError) {
+      console.error('Failed to read the voiceover of a scene with the voice provider:', err)
+      return res.status(502).json({ error: err.userMessage ?? VOICE_PROVIDER_FAILED_ERROR })
+    }
+
+    console.error('Failed to read the voiceover of a scene:', err)
+    res.status(500).json({ error: 'Failed to read the voiceover aloud.' })
+  }
+})
+
 router.post('/:id/generate', async (req, res) => {
   const { id } = req.params
 
   try {
-    const result = await startProduction(id, req.user.id, longNarrationError)
+    const recorded = await loadRecordedVoice(id)
+    const result = await startProduction(id, req.user.id, video => longNarrationError(video, recorded))
+
     if (result.status === VIDEO_RESULT_NOT_FOUND) return res.status(404).json({ error: NOT_FOUND_ERROR })
     if (result.status === VIDEO_RESULT_CONFLICT) return res.status(409).json({ error: GENERATE_CONFLICT_ERROR })
     if (result.status === VIDEO_RESULT_INVALID) return res.status(422).json({ error: result.error })

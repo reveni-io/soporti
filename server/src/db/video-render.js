@@ -94,18 +94,24 @@ export function toVideoSummary(video, versions = []) {
   }
 }
 
-function toStoryboardView(video) {
+function toStoryboardView(video, narrationDurations) {
   if (!video.storyboard || !isNarrated(video.brief)) {
     return { storyboard: video.storyboard, storyboardNotices: video.storyboardNotices }
   }
 
   return {
-    storyboard: withNarrationSeconds(video.storyboard),
-    storyboardNotices: { ...video.storyboardNotices, longNarrations: findLongNarrations(video.storyboard.scenes) },
+    storyboard: withNarrationSeconds(video.storyboard, narrationDurations),
+    storyboardNotices: {
+      ...video.storyboardNotices,
+      longNarrations: findLongNarrations(video.storyboard.scenes, narrationDurations),
+    },
   }
 }
 
-export function toVideoDetail(video, { versions = [], frames = [], queuePosition = null } = {}) {
+export function toVideoDetail(
+  video,
+  { versions = [], frames = [], queuePosition = null, narrationDurations = new Map() } = {}
+) {
   const framesByVersion = groupFrames(frames)
 
   return {
@@ -114,7 +120,7 @@ export function toVideoDetail(video, { versions = [], frames = [], queuePosition
     status: deriveStatus(video.stage, versions[0]),
     stage: video.stage,
     brief: video.brief,
-    ...toStoryboardView(video),
+    ...toStoryboardView(video, narrationDurations),
     storyboardError: video.storyboardError,
     pendingRequest: video.pendingRequest,
     parentVideoId: video.parentVideoId,
