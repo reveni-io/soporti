@@ -60,14 +60,14 @@ const db = await import('./video-exports.js')
 const VIDEO_ID = '3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601'
 const TARGET = { videoId: VIDEO_ID, userId: 7, version: 2 }
 const JOB = { id: 41, videoId: VIDEO_ID, version: 2 }
-const dialect = new PgDialect()
+const DIALECT = new PgDialect()
 
 function updates() {
   return calls.filter(call => call.op === 'update' && call.target === 'video_versions')
 }
 
 function boundValues(call) {
-  return dialect.sqlToQuery(call.steps.where).params
+  return DIALECT.sqlToQuery(call.steps.where).params
 }
 
 beforeEach(() => {
