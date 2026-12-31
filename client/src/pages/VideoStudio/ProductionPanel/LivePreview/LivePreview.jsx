@@ -1,19 +1,15 @@
 import { useVideoPreview } from '../../hooks/useVideoPreview/useVideoPreview.js'
 import { usePreviewPlayer } from '../../hooks/usePreviewPlayer/usePreviewPlayer.js'
 import { useTimelineInstants } from '../../hooks/useTimelineInstants/useTimelineInstants.js'
+import { useInstantCapture } from '../../hooks/useInstantCapture/useInstantCapture.js'
 import ScreenFrame from '../ScreenFrame/ScreenFrame.jsx'
 import VideoTimeline from './VideoTimeline/VideoTimeline.jsx'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { formatTimecode } from '../../format-timecode.js'
-import { findScene, toInstantSecond } from '../../instants.js'
 import { MS_PER_SECOND } from '../../../../constants.js'
 import './LivePreview.css'
 
 const SANDBOX = 'allow-scripts'
-
-function toSceneRef(scene) {
-  return scene ? { id: scene.id, title: scene.title } : null
-}
 
 export default function LivePreview({
   token,
@@ -29,12 +25,7 @@ export default function LivePreview({
   const { html, error } = useVideoPreview({ token, videoId, version, onLogout })
   const player = usePreviewPlayer()
   const pins = useTimelineInstants({ messages, drafts: comments.instants, version })
-  const second = toInstantSecond(player.time)
-
-  function handleComment() {
-    player.pause()
-    comments.add({ version, second, scene: toSceneRef(findScene(scenes, second)) })
-  }
+  const instant = useInstantCapture({ player, scenes, version, onCapture: comments.add })
 
   if (error) return <p className="alert alert--error">{error}</p>
   if (!html) {
@@ -56,10 +47,10 @@ export default function LivePreview({
           type="button"
           className="btn btn--secondary live-preview__comment"
           disabled={comments.isFull}
-          onClick={handleComment}
+          onClick={instant.capture}
         >
           <Icon name="plus" />
-          Comment at {formatTimecode(second)}
+          Comment at {formatTimecode(instant.second)}
         </button>
       </div>
 

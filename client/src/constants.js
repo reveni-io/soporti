@@ -223,6 +223,7 @@ export const VIDEO_FORMAT_NAMES = { '16:9': 'Wide', '1:1': 'Square', '9:16': 'Ta
 export const VIDEO_MAX_ATTACHMENTS = 5
 export const VIDEO_MAX_MESSAGE_INSTANTS = 5
 export const VIDEO_PREVIEW_SOURCE = 'soporti-preview'
+export const VIDEO_PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
 export const MS_PER_SECOND = 1000
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90

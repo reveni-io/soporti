@@ -15,6 +15,7 @@ describe('InstantChips', () => {
     const items = within(screen.getByRole('list', { name: 'Instants this message comments on' })).getAllByRole(
       'listitem'
     )
+
     expect(items.map(item => item.textContent)).toEqual(['0:04Hook', '0:22'])
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
