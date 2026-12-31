@@ -47,6 +47,7 @@ const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
 const LINK = `https://github.com/Acme/Shop/pull/${PULL_REQUEST_NUMBER} as a vertical clip`
 const SUGGESTION_TIMEOUT_MS = 20_000
+const LOOKUP_FAILED = 'Soporti could not open that link right now. Try again in a moment.'
 const NOTHING_SAID = {
   repos: [],
   candidates: [],
@@ -290,7 +291,7 @@ describe('suggestBrief', () => {
       expect(getPullRequest).toHaveBeenCalledTimes(1)
       expect(getPullRequest.mock.calls[0][2].signal.aborted).toBe(true)
       expect(answered.source).toBeNull()
-      expect(answered.sourceError).toBe('Soporti could not open that link right now. Try again in a moment.')
+      expect(answered.sourceError).toBe(LOOKUP_FAILED)
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('[videos] Failed to open the link of an idea:', expect.any(String))
     })
@@ -304,7 +305,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: null,
         source: null,
-        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+        sourceError: LOOKUP_FAILED,
       })
       expect(listRepos).toHaveBeenCalledTimes(1)
       expect(listRepos.mock.calls[0][0].signal.aborted).toBe(true)
@@ -322,7 +323,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: null,
         source: null,
-        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+        sourceError: LOOKUP_FAILED,
       })
       expect(getPullRequest).not.toHaveBeenCalled()
       expect(runStreamed).not.toHaveBeenCalled()
@@ -357,7 +358,7 @@ describe('suggestBrief', () => {
       expect(answered).toEqual({
         suggestion: { fields: { format: '9:16' }, candidates: [] },
         source: null,
-        sourceError: 'Soporti could not open that link right now. Try again in a moment.',
+        sourceError: LOOKUP_FAILED,
       })
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith(

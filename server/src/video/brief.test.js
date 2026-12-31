@@ -18,8 +18,7 @@ const PULL_REQUEST_SOURCE = { kind: VIDEO_SOURCE_PULL_REQUEST, repo: REPO, numbe
 const PULL_REQUEST_TITLE = 'Add recurring orders'
 const BRANCH = 'feat/recurring-orders'
 const MISSING_PULL_REQUEST_NUMBER = 999999
-const KEPT_REPO = 'acme/legacy'
-const KEPT_REPO_PULL_REQUEST_NUMBER = 7
+const NO_SIGNAL = { signal: undefined }
 
 function validBrief(overrides = {}) {
   return {
@@ -74,7 +73,7 @@ describe('parseBrief', () => {
     )
 
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, NO_SIGNAL)
     expect(result.value).toMatchObject({
       idea: `${MIXED_CASE_LINK} focus on the account page`,
       repos: [REPO, 'acme/api'],
@@ -103,7 +102,7 @@ describe('parseBrief', () => {
 
     expect(result.value.repos).toEqual([REPO])
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('gives the same answer whether the repo of the pull request cannot be read or the pull request does not exist', async () => {
@@ -120,7 +119,7 @@ describe('parseBrief', () => {
     expect(hidden).toEqual({ error: message })
     expect(missing).toEqual({ error: message })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 999999, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith(REPO, MISSING_PULL_REQUEST_NUMBER, NO_SIGNAL)
   })
 
   it('lets any other failure to read the pull request reach the caller', async () => {
@@ -203,7 +202,7 @@ describe('parseBrief', () => {
       number: KEPT_REPO_PULL_REQUEST_NUMBER,
     })
     expect(getPullRequest).toHaveBeenCalledTimes(1)
-    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, { signal: undefined })
+    expect(getPullRequest).toHaveBeenCalledWith('acme/legacy', 7, NO_SIGNAL)
   })
 
   it('keeps a repo the video already has when the catalog no longer lists it, and refuses a new one', async () => {

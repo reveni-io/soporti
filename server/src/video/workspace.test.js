@@ -20,6 +20,9 @@ const REPO = 'acme/shop'
 const OTHER_REPO = 'acme/ui'
 const LOGO = 'logo.svg'
 const READ_LIMIT = { maxBytes: 10 }
+const BRANCH_FILE = 'src/a.ts'
+const DEFAULT_BRANCH_FILE = 'src/b.ts'
+const FAILURE = 'aborted'
 const PULL_REQUEST_NUMBER = 482
 const BRIEF = {
   repos: [REPO, OTHER_REPO],

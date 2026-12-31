@@ -10,6 +10,7 @@ const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
   { fullName: 'acme/api', description: 'Backend', language: 'Python' },
 ]
+const PULL_REQUEST_LINK = 'https://example.com/acme/shop/pull/482'
 const logout = vi.fn()
 
 vi.mock('../../hooks/useAuth/useAuth.js', () => ({
@@ -454,7 +455,7 @@ describe('VideoBrief', () => {
     )
 
     await user.click(ideaBox())
-    await user.paste('https://example.com/acme/shop/pull/482')
+    await user.paste(PULL_REQUEST_LINK)
 
     expect(await screen.findByText('Add recurring orders')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
@@ -466,7 +467,7 @@ describe('VideoBrief', () => {
     expect(await screen.findByText('Studio page')).toBeInTheDocument()
     expect(createCall()).toHaveLength(1)
     expect(JSON.parse(createCall()[0][1].body).brief).toMatchObject({
-      idea: 'https://example.com/acme/shop/pull/482',
+      idea: PULL_REQUEST_LINK,
       repos: ['acme/shop'],
     })
   })

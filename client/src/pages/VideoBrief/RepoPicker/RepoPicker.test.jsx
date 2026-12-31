@@ -3,6 +3,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RepoPicker from './RepoPicker.jsx'
 
+const LOCKED_REPO = 'acme/shop'
+const OTHER_REPO = 'acme/api'
+const LOCKED_REPO_RE = /acme\/shop/
+const OTHER_REPO_RE = /acme\/api/
 const REPOS = [
   { fullName: 'acme/shop', description: 'Web app', language: 'TypeScript' },
   { fullName: 'acme/api', description: 'Backend', language: 'Python' },
@@ -150,8 +154,8 @@ describe('RepoPicker', () => {
         repos={REPOS}
         loading={false}
         error={null}
-        selected={['acme/shop', 'acme/api']}
-        lockedRepo="acme/shop"
+        selected={[LOCKED_REPO, OTHER_REPO]}
+        lockedRepo={LOCKED_REPO}
         path=""
         candidates={[]}
         isNoMatch={false}
@@ -160,11 +164,11 @@ describe('RepoPicker', () => {
       />
     )
 
-    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /acme\/shop/ })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: /acme\/api/ })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Remove acme/shop' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove acme/api' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: LOCKED_REPO_RE })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: LOCKED_REPO_RE })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: OTHER_REPO_RE })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: `Remove ${LOCKED_REPO}` })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Remove ${OTHER_REPO}` })).toBeInTheDocument()
     expect(screen.getByText('read for the pull request')).toBeInTheDocument()
   })
 

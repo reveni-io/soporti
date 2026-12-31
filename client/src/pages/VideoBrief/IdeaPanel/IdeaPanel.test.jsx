@@ -5,6 +5,7 @@ import IdeaPanel from './IdeaPanel.jsx'
 import { pullRequestSourceFixture } from '../__fixtures__/pull-request.js'
 
 const SENTENCE_PLACEHOLDER_RE = /^e\.g\. How a customer/
+const PULL_REQUEST_START = 'A pull request'
 const UPLOADS = { attachments: [], isUploading: false, error: null, addFiles: vi.fn(), removeAttachment: vi.fn() }
 
 describe('IdeaPanel', () => {
@@ -51,7 +52,7 @@ describe('IdeaPanel', () => {
     expect(card).toHaveTextContent(
       'Soporti reads the branch feat/recurring-orders, so the video shows what is not merged yet.'
     )
-    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: PULL_REQUEST_START })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'A sentence' })).toHaveAttribute('aria-pressed', 'false')
   })
 
@@ -75,14 +76,14 @@ describe('IdeaPanel', () => {
 
     expect(box.placeholder).toMatch(SENTENCE_PLACEHOLDER_RE)
 
-    await user.click(screen.getByRole('button', { name: 'A pull request' }))
+    await user.click(screen.getByRole('button', { name: PULL_REQUEST_START }))
 
     expect(box).toHaveFocus()
     expect(box).toHaveAttribute(
       'placeholder',
       'Paste the link of a pull request, and add what to focus on if you like.'
     )
-    expect(screen.getByRole('button', { name: 'A pull request' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: PULL_REQUEST_START })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
