@@ -1067,7 +1067,8 @@ describe('POST /api/chat', () => {
       tool: 'load_skill',
       input: { skill: 'disputes-summary' },
     })
-    const [, { uiMessages }] = conversationStore.saveTurn.mock.calls.at(-1)
+    expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+    const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
     expect(uiMessages.at(-1).parts).toEqual([
       expect.objectContaining({
         type: 'tool_call',

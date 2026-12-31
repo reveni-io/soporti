@@ -211,15 +211,20 @@ describe('runBotRoutine', () => {
   })
 
   it('labels the report with the skills the run used, saved or changed, between the routine and its text', async () => {
-    const used = { type: 'bot_skill', name: 'ticket-triage', action: 'used' }
-    runUnattended.mockResolvedValue({ answer: 'Two urgent.', text: 'Two urgent.', wrappedUp: false, botSkills: [used] })
+    const botSkills = [
+      { type: 'bot_skill', name: 'ticket-triage', action: 'used' },
+      { type: 'bot_skill', name: 'urgent-tag', action: 'saved' },
+      { type: 'bot_skill', name: 'refund-reply', action: 'updated' },
+    ]
+    runUnattended.mockResolvedValue({ answer: 'Two urgent.', text: 'Two urgent.', wrappedUp: false, botSkills })
     const store = makeStore()
 
     await runBotRoutine(ROUTINE, store)
 
+    expect(store.saveTurn).toHaveBeenCalledTimes(1)
     expect(store.saveTurn.mock.calls[0][1].uiMessages[0].parts).toEqual([
       { type: 'routine', routineId: 9, title: 'Ticket triage' },
-      used,
+      ...botSkills,
       { type: 'text', content: 'Two urgent.' },
     ])
   })
