@@ -270,7 +270,7 @@ async function loadInvokedSkills(skillIds, userId) {
   })
 }
 
-function logIncomingMessage(request, { conversationId, customInstructions, invokedSkills, newSkills }) {
+function logIncomingMessage(request, { conversationId, customInstructions, promptSkills, messageSkills, newSkills }) {
   console.log(`\n${'─'.repeat(60)}`)
   log('📩', `New message: "${request.message.slice(0, 120)}"`)
   log('📂', `Sources: ${request.sources.length > 0 ? request.sources.join(', ') : '(none selected)'}`)
@@ -281,8 +281,9 @@ function logIncomingMessage(request, { conversationId, customInstructions, invok
   if (request.attachments.length > 0) {
     log('📎', `Attachment(s): ${request.attachments.map(describeAttachment).join(', ')}`)
   }
-  if (invokedSkills.length > 0) {
-    const described = invokedSkills.map(s => (newSkills.includes(s) ? s.name : `${s.name} (carried over)`))
+  const appliedSkills = [...promptSkills, ...messageSkills]
+  if (appliedSkills.length > 0) {
+    const described = appliedSkills.map(s => (newSkills.includes(s) ? s.name : `${s.name} (carried over)`))
     log('⚡', `Skill(s) applied: ${described.join(', ')}`)
   }
 }
@@ -508,24 +509,36 @@ async function loadMentionedBots(request, userId) {
   }
 }
 
-async function loadTurnContext(conversationStore, request, { conversationId, userId }) {
+function loadCarriedSkillIds(conversationStore, { bot, conversationId }) {
+  if (bot) return []
+
+  return conversationStore.getInvokedSkillIds(conversationId).catch(err => {
+    console.error('Failed to load conversation skills:', err)
+    return []
+  })
+}
+
+async function loadTurnContext(conversationStore, request, { bot, conversationId, userId }) {
   const [customInstructions, carriedSkillIds, mentions] = await Promise.all([
     getCustomInstructions(userId).catch(err => {
       console.error('Failed to load custom instructions:', err)
       return null
     }),
-    conversationStore.getInvokedSkillIds(conversationId).catch(err => {
-      console.error('Failed to load conversation skills:', err)
-      return []
-    }),
+    loadCarriedSkillIds(conversationStore, { bot, conversationId }),
     loadMentionedBots(request, userId),
   ])
 
   const activeSkillIds = [...new Set([...carriedSkillIds, ...request.skillIds])].slice(0, MAX_SKILLS_PER_REQUEST)
-  const invokedSkills = await loadInvokedSkills(activeSkillIds, userId)
-  const newSkills = invokedSkills.filter(s => request.skillIds.includes(s.id))
+  const activeSkills = await loadInvokedSkills(activeSkillIds, userId)
+  const newSkills = activeSkills.filter(s => request.skillIds.includes(s.id))
 
-  return { customInstructions, invokedSkills, newSkills, mentions }
+  return {
+    customInstructions,
+    newSkills,
+    mentions,
+    promptSkills: bot ? [] : activeSkills,
+    messageSkills: bot ? newSkills : [],
+  }
 }
 
 async function runChatTurn(turnContext, { session, previousResponseId }) {
@@ -536,7 +549,7 @@ async function runChatTurn(turnContext, { session, previousResponseId }) {
   try {
     const agent = await createAgent(request.sources, request.profile, {
       customInstructions: context.customInstructions ?? '',
-      skills: context.invokedSkills,
+      skills: context.promptSkills,
       skillArguments: request.message,
       requestText: request.message,
       userId,
@@ -664,16 +677,14 @@ async function answerChat(conversationStore, { req, res, parsedRequest, turnKey 
 
   openEventStream(res, conversationId)
 
-  const context = await loadTurnContext(conversationStore, request, {
-    conversationId,
-    userId,
-  })
+  const context = await loadTurnContext(conversationStore, request, { bot, conversationId, userId })
 
   logIncomingMessage(request, { conversationId, ...context })
 
   const agentInput = buildAgentInput(
     buildUserTurn(request.message, {
       commands: context.newSkills.map(s => s.name),
+      skills: context.messageSkills,
       attachments: request.attachments,
       mentions: context.mentions,
     }),
