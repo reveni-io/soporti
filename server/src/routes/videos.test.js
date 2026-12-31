@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import { exampleProjectFixture } from '../video/__fixtures__/example-project.js'
-import { MAX_NARRATION_LENGTH } from '../constants.js'
+import { MAX_NARRATION_LENGTH, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 vi.mock('../db/videos.js', () => {
   return {
@@ -184,7 +184,13 @@ describe('videos routes', () => {
     it('fills in the brief from the idea and returns what it deduced and the pull request it links to', async () => {
       const answered = {
         suggestion: { fields: { repos: ['acme/shop'], format: '9:16' }, candidates: [] },
-        source: { kind: 'pull-request', repo: 'acme/shop', number: 4, title: 'Reports', branch: 'feat/reports' },
+        source: {
+          kind: VIDEO_SOURCE_PULL_REQUEST,
+          repo: 'acme/shop',
+          number: 4,
+          title: 'Reports',
+          branch: 'feat/reports',
+        },
         sourceError: null,
       }
 
