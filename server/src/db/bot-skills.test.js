@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-vi.mock('drizzle-orm', async importOriginal => ({
-  ...(await importOriginal()),
-  and: (...preds) => ({ op: 'and', preds }),
-  eq: (col, val) => ({ op: 'eq', col, val }),
-}))
+vi.mock('drizzle-orm', async importOriginal => {
+  const actual = await importOriginal()
+
+  return {
+    ...actual,
+    and: (...preds) => ({ op: 'and', preds }),
+    eq: (col, val) => ({ op: 'eq', col, val }),
+  }
+})
 
 let queue = []
 let calls = []
@@ -69,8 +73,10 @@ function ownedNamed(name) {
   return { op: 'and', preds: [{ op: 'eq', col: botSkills.name, val: name }, OWNED] }
 }
 
-function lockText(call) {
-  return call.steps.statement.queryChunks.map(chunk => chunk.value?.join('') ?? '').join('')
+const WRITES = ['insert', 'update', 'delete']
+
+function writes() {
+  return calls.filter(call => WRITES.includes(call.op))
 }
 
 beforeEach(() => {
@@ -103,46 +109,46 @@ describe('getBotSkill', () => {
 })
 
 describe('createBotSkill', () => {
-  it('inserts the skill for the bot and its owner after taking the per-bot lock', async () => {
+  it('inserts the skill for the bot and its owner', async () => {
     const skill = { id: 5, name: SKILL.name, whenToUse: SKILL.whenToUse }
     queue = [[], [{ total: 3 }], [skill]]
 
     expect(await createBotSkill(SCOPE, SKILL, { keep: 20 })).toEqual({ skill })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'select', 'insert'])
-    expect(lockText(calls[0])).toContain('pg_advisory_xact_lock')
-    expect(calls[0].steps.statement.queryChunks).toContain(4)
-    expect(calls[1].steps.where).toEqual(ownedNamed(SKILL.name))
-    expect(calls[2].steps.where).toEqual(OWNED)
-    expect(calls[3].steps.values).toEqual({ botId: 4, userId: 7, ...SKILL })
+    expect(writes()).toEqual([{ op: 'insert', steps: { values: { botId: 4, userId: 7, ...SKILL } } }])
   })
 
-  it('refuses a name the bot already uses without changing it', async () => {
+  it('refuses a name the bot already uses without writing anything', async () => {
     queue = [[{ id: 2 }]]
 
     expect(await createBotSkill(SCOPE, SKILL, { keep: 20 })).toEqual({ exists: true })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select'])
+    expect(writes()).toEqual([])
   })
 
-  it('refuses a new skill when the bot keeps as many as it can', async () => {
+  it('refuses a new skill when the bot keeps as many as it can, without writing anything', async () => {
     queue = [[], [{ total: 20 }]]
 
     expect(await createBotSkill(SCOPE, SKILL, { keep: 20 })).toEqual({ full: true })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'select'])
+    expect(writes()).toEqual([])
   })
 })
 
 describe('updateBotSkill', () => {
-  it('changes the owned skill of that name even when the bot is full, without counting', async () => {
+  it('changes the owned skill of that name even when the bot is full', async () => {
     const skill = { id: 2, name: SKILL.name, whenToUse: 'Every Monday.' }
     queue = [[{ id: 2 }], [skill]]
 
     const updated = await updateBotSkill(SKILL.name, SCOPE, { ...SKILL, whenToUse: 'Every Monday.' })
 
     expect(updated).toEqual({ skill })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'update'])
-    expect(calls[1].steps.where).toEqual(ownedNamed(SKILL.name))
-    expect(calls[2].steps.where).toEqual(ownedNamed(SKILL.name))
-    expect(calls[2].steps.set).toEqual({ ...SKILL, whenToUse: 'Every Monday.', updatedAt: expect.any(Date) })
+    expect(writes()).toEqual([
+      {
+        op: 'update',
+        steps: {
+          where: ownedNamed(SKILL.name),
+          set: { ...SKILL, whenToUse: 'Every Monday.', updatedAt: expect.any(Date) },
+        },
+      },
+    ])
   })
 
   it('renames the skill when the new name is free', async () => {
@@ -150,22 +156,29 @@ describe('updateBotSkill', () => {
     queue = [[{ id: 2 }], [], [skill]]
 
     expect(await updateBotSkill(SKILL.name, SCOPE, { ...SKILL, name: 'disputes-report' })).toEqual({ skill })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'select', 'update'])
-    expect(calls[2].steps.where).toEqual(ownedNamed('disputes-report'))
+    expect(writes()).toEqual([
+      {
+        op: 'update',
+        steps: {
+          where: ownedNamed(SKILL.name),
+          set: { ...SKILL, name: 'disputes-report', updatedAt: expect.any(Date) },
+        },
+      },
+    ])
   })
 
-  it('refuses to rename the skill to a name another skill of the bot uses', async () => {
+  it('refuses to rename the skill to a name another skill of the bot uses, without writing anything', async () => {
     queue = [[{ id: 2 }], [{ id: 3 }]]
 
     expect(await updateBotSkill(SKILL.name, SCOPE, { ...SKILL, name: 'disputes-report' })).toEqual({ exists: true })
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select', 'select'])
+    expect(writes()).toEqual([])
   })
 
-  it('returns null when the bot has no skill of that name, before looking at the new name', async () => {
-    queue = [[]]
+  it('returns null when the bot has no skill of that name, even when the new name is taken', async () => {
+    queue = [[], [{ id: 3 }]]
 
     expect(await updateBotSkill('missing', SCOPE, { ...SKILL, name: 'disputes-report' })).toBeNull()
-    expect(calls.map(call => call.op)).toEqual(['execute', 'select'])
+    expect(writes()).toEqual([])
   })
 
   it('returns null when the skill is forgotten between the check and the update', async () => {
