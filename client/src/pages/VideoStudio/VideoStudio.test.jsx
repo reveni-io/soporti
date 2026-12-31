@@ -338,6 +338,7 @@ describe('VideoStudio in production', () => {
   it('plays an exported version live and downloads its MP4, fetched with the token, only when asked', async () => {
     const user = userEvent.setup()
     const saved = []
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
       saved.push({ href: this.getAttribute('href'), download: this.download })
     })
@@ -386,7 +387,9 @@ describe('VideoStudio in production', () => {
 
     expect(await screen.findByTitle('Live preview of version 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download MP4' })).toBeEnabled()
+
     const picker = screen.getByRole('group', { name: 'Version' })
+
     expect(
       within(picker)
         .getAllByRole('button')
@@ -448,6 +451,7 @@ describe('VideoStudio in production', () => {
     )
 
     await user.click(await screen.findByRole('button', { name: 'Make a variant' }))
+
     const dialog = screen.getByRole('dialog', { name: 'Create a variant' })
     await user.type(within(dialog).getByRole('textbox', { name: 'What should change?' }), 'Brand it for Acme')
     await user.click(within(dialog).getByRole('button', { name: 'Create variant' }))
@@ -470,6 +474,7 @@ describe('VideoStudio in production', () => {
     )
 
     await user.click(await screen.findByRole('button', { name: 'Make a variant' }))
+
     const dialog = screen.getByRole('dialog', { name: 'Create a variant' })
     await user.type(within(dialog).getByRole('textbox', { name: 'What should change?' }), 'Brand it for Acme')
     await user.click(within(dialog).getByRole('button', { name: 'Create variant' }))

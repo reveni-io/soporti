@@ -19,6 +19,7 @@ beforeEach(() => {
 describe('useVideoDownload', () => {
   it('fetches the MP4 with the token only when asked and saves it under the given name', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => new Blob(['mp4']) })
+
     const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout: vi.fn() }))
 
     expect(global.fetch).not.toHaveBeenCalled()
@@ -36,6 +37,7 @@ describe('useVideoDownload', () => {
 
   it('says why the MP4 could not be fetched', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
+
     const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout: vi.fn() }))
 
     await act(() => result.current.download(1, 'refunds-v1.mp4'))
@@ -46,6 +48,7 @@ describe('useVideoDownload', () => {
 
   it('logs out on a 401 instead of showing an error', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Expired.' }) })
+
     const onLogout = vi.fn()
     const { result } = renderHook(() => useVideoDownload({ token: 'tok', videoId: VIDEO_ID, onLogout }))
 

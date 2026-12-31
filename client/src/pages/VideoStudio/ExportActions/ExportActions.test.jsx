@@ -22,6 +22,7 @@ describe('ExportActions', () => {
     const user = userEvent.setup()
     const actions = idleActions()
     const version = { ...readyVersionFixture, version: 2, hasVideo: false }
+
     render(
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
@@ -42,6 +43,7 @@ describe('ExportActions', () => {
       hasVideo: false,
       export: { status: 'running', progress: 62, etaSeconds: 150, error: null },
     }
+
     render(
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
@@ -78,10 +80,12 @@ describe('ExportActions', () => {
     const user = userEvent.setup()
     const actions = idleActions()
     const saved = []
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick() {
       saved.push(this.download)
     })
     const version = { ...readyVersionFixture, version: 2, hasVideo: true }
+
     render(
       <ExportActions video={VIDEO} version={version} token="tok" onLogout={vi.fn()} busy={false} actions={actions} />
     )
@@ -100,8 +104,11 @@ describe('ExportActions', () => {
 
   it('says why the MP4 could not be downloaded', async () => {
     const user = userEvent.setup()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
+
     const version = { ...readyVersionFixture, hasVideo: true }
+
     render(
       <ExportActions
         video={VIDEO}
@@ -121,7 +128,9 @@ describe('ExportActions', () => {
 
   it('drops the download error when another exported version is picked', async () => {
     const user = userEvent.setup()
+
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Disk gone.' }) })
+
     const first = { ...readyVersionFixture, version: 1, hasVideo: true }
     const second = { ...readyVersionFixture, version: 2, hasVideo: true }
 

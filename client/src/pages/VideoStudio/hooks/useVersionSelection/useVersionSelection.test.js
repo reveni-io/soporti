@@ -42,6 +42,7 @@ describe('useVersionSelection', () => {
     })
 
     act(() => result.current.select(1))
+
     const refreshed = { ...FIRST, hasVideo: true }
 
     rerender({ versions: [SECOND, refreshed] })
