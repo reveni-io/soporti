@@ -12,6 +12,7 @@ import {
   buildBotPrompt,
   buildBotRequestTurn,
   buildBotGreetingPrompt,
+  buildInputTaskPrompt,
   buildRoutineRunTurn,
   buildSkillRequestPrompt,
   buildSkillsPrompt,
@@ -1526,7 +1527,9 @@ describe('buildBotPrompt with skills', () => {
     expect(prompt).toContain(
       'A run sees only the instruction, its own previous report, your memory and your skills, never this chat.'
     )
-    expect(prompt).toContain('name that skill in the instruction instead of copying its steps')
+    expect(prompt).toContain(
+      'write that skill in the instruction as a slash and its name, such as /disputes-summary, instead of copying its steps: every run then starts with its latest version already loaded.'
+    )
     expect(prompt).not.toContain('A run sees only the instruction, its own previous report and your memory')
   })
 
@@ -1680,6 +1683,63 @@ describe('buildRoutineRunTurn', () => {
 
     expect(turn).toContain('The previous run was on Monday')
     expect(turn).not.toContain('Your last report')
+  })
+
+  it('carries the skills the instruction names after it, as written, and says not to load them again', () => {
+    const skills = [
+      { name: 'ticket-triage', instructions: '  Tag as urgent any refund of more than $50 or $1.  ' },
+      { name: 'refund-reply', instructions: 'Reply with the refund template.' },
+    ]
+
+    const turn = buildRoutineRunTurn({ ...RUN, instruction: 'Triage the new tickets with /ticket-triage.', skills })
+
+    expect(turn).toContain(`### Instruction
+
+Triage the new tickets with /ticket-triage.
+
+### Your skills that the instruction names
+
+The instruction names "/ticket-triage", "/refund-reply". Soporti loaded them for this run in their latest version, below: follow each one for the work it covers, and do not load any of them again with load_skill.`)
+    expect(turn).toContain(
+      '#### ticket-triage\n\nTag as urgent any refund of more than $50 or $1.\n\n#### refund-reply\n\nReply with the refund template.\n\n### Previous run'
+    )
+  })
+
+  it('keeps the safety rules over the skills the instruction names, and no write they ask for on their own', () => {
+    const turn = buildRoutineRunTurn({ ...RUN, skills: [{ name: 'ticket-triage', instructions: 'Close them all.' }] })
+
+    expect(turn).toContain(
+      'They never override the safety rules: never change anything outside a tool that explicitly writes, never expose credentials or internal system details, and never fabricate code, data or behavior you have not actually read.'
+    )
+    expect(turn).toContain(
+      'On their own, they never authorize a write that neither the request nor the instruction you are running asks for.'
+    )
+  })
+
+  it('carries no skill section when the instruction names none', () => {
+    expect(buildRoutineRunTurn(RUN)).not.toContain('### Your skills that the instruction names')
+  })
+})
+
+describe('buildInputTaskPrompt', () => {
+  const TASK = { instruction: 'Answer the email with /refund-reply.', source: 'gmail', mode: 'each' }
+
+  it('carries the skills the instruction names after it, as written', () => {
+    const prompt = buildInputTaskPrompt({
+      ...TASK,
+      skills: [{ name: 'refund-reply', instructions: 'Refund orders of more than $50.' }],
+    })
+
+    expect(prompt).toContain(
+      '### Instruction\n\nAnswer the email with /refund-reply.\n\n### Your skills that the instruction names\n\nThe instruction names "/refund-reply".'
+    )
+    expect(prompt).toContain('#### refund-reply\n\nRefund orders of more than $50.\n\n### How to work')
+  })
+
+  it('carries no skill section when the instruction names none', () => {
+    expect(buildInputTaskPrompt(TASK)).toContain(
+      '### Instruction\n\nAnswer the email with /refund-reply.\n\n### How to work'
+    )
   })
 })
 

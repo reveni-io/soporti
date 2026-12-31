@@ -11,6 +11,7 @@ import { isNothingToReport, loadCustomInstructions, runUnattended } from '../sch
 import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
 import { bindBotRequests } from './bot-requests.js'
 import { bindRoutineLaunches } from './routine-launches.js'
+import { describeMissingSkills, loadRoutineSkills, usedSkillEvents } from './routine-skills.js'
 import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
 const RETRYING_FAILURE = 'I could not run this routine. I will try again at its next scheduled time.'
@@ -32,11 +33,12 @@ function describePreviousRunTime(schedule) {
   }
 }
 
-function buildRoutineInput(schedule) {
+function buildRoutineInput(schedule, skills) {
   return buildRoutineRunTurn({
     title: schedule.title,
     schedule: describeRoutineSchedule(schedule),
     instruction: schedule.question,
+    skills,
     previousReport: schedule.lastResult,
     ...describePreviousRunTime(schedule),
   })
@@ -73,33 +75,49 @@ function routineTask(schedule, bot, { conversationStore, customInstructions, lau
   }
 }
 
-async function runRoutineAgent(schedule, { conversationId, task }) {
-  const outcome = await runUnattended({ ...task, input: buildRoutineInput(schedule) }, { conversationId })
-
-  return { ...outcome, notification: outcome.answer }
+function withNamedSkills(outcome, named) {
+  return {
+    ...outcome,
+    text: `${outcome.text}${describeMissingSkills(named.missing)}`,
+    botSkills: toBotSkillParts([...usedSkillEvents(named.skills), ...outcome.botSkills]),
+  }
 }
 
-async function runRoutineOnInput(schedule, collected, { conversationId, task }) {
+async function runRoutineAgent(schedule, { conversationId, task, named }) {
+  const input = buildRoutineInput(schedule, named.skills)
+  const outcome = await runUnattended({ ...task, input }, { conversationId })
+
+  return withNamedSkills({ ...outcome, notification: outcome.answer }, named)
+}
+
+async function runRoutineOnInput(schedule, collected, { conversationId, task, named }) {
   const botSkills = []
-  const outcome = await runInputItems(schedule, collected, async input => {
+  const runAgent = async input => {
     const run = await runUnattended({ ...task, input }, { conversationId })
     botSkills.push(...run.botSkills)
 
     return run
-  })
-
-  return {
-    answer: outcome.isNothingToDo ? NOTHING_TO_REPORT : outcome.report,
-    text: outcome.report,
-    notification: outcome.summary,
-    botSkills: toBotSkillParts(botSkills),
   }
+  const outcome = await runInputItems(schedule, collected, runAgent, { skills: named.skills })
+
+  return withNamedSkills(
+    {
+      answer: outcome.isNothingToDo ? NOTHING_TO_REPORT : outcome.report,
+      text: outcome.report,
+      notification: outcome.summary,
+      botSkills,
+    },
+    named
+  )
 }
 
 async function buildRunContext(schedule, bot, { conversationId, conversationStore, launch }) {
-  const customInstructions = await loadCustomInstructions(schedule.userId)
+  const [customInstructions, named] = await Promise.all([
+    loadCustomInstructions(schedule.userId),
+    loadRoutineSkills(schedule),
+  ])
 
-  return { conversationId, task: routineTask(schedule, bot, { conversationStore, customInstructions, launch }) }
+  return { conversationId, named, task: routineTask(schedule, bot, { conversationStore, customInstructions, launch }) }
 }
 
 async function runRoutine(schedule, bot, scope) {
