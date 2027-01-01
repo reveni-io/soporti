@@ -28,7 +28,7 @@ function wasRunning(ids) {
   return and(inArray(prReviews.id, ids), eq(prReviews.status, REVIEW_STATUS_RUNNING))
 }
 
-async function upsertPullRequest(tx, { repoFullName, prNumber, title }, now) {
+export async function upsertPullRequest(tx, { repoFullName, prNumber, title }, now) {
   const [row] = await tx
     .insert(reviewedPullRequests)
     .values({ repoFullName, prNumber, title: redactSecrets(title ?? '') })

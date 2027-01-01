@@ -10,7 +10,7 @@ export async function countCommitsSince(repoFullName, { pullRequestId, reviewedS
   await saveCommitsSinceReview({ pullRequestId, reviewedSha, headSha }, comparison)
 }
 
-async function countCommitsSinceReview(pullRequestId, { repoFullName, pr }) {
+export async function countCommitsSinceReview(pullRequestId, { repoFullName, pr }) {
   const reviewedSha = await findLastReviewedSha(pullRequestId)
 
   if (!reviewedSha) return

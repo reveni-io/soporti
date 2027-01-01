@@ -932,7 +932,7 @@ export const prReviews = pgTable(
       .references(() => reviewedPullRequests.id, { onDelete: 'cascade' }),
     status: text('status').notNull(),
     reason: text('reason'),
-    kind: text('kind').notNull(),
+    kind: text('kind'),
     requestedBy: text('requested_by'),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
@@ -959,6 +959,8 @@ export const prReviews = pgTable(
     stories: jsonb('stories').notNull().default([]),
     approved: boolean('approved'),
     reviewUrl: text('review_url'),
+    recovered: boolean('recovered').notNull().default(false),
+    textFindings: integer('text_findings'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [
@@ -974,10 +976,10 @@ export const prReviewFindings = pgTable(
     reviewId: integer('review_id')
       .notNull()
       .references(() => prReviews.id, { onDelete: 'cascade' }),
-    proposedSeverity: text('proposed_severity').notNull(),
+    proposedSeverity: text('proposed_severity'),
     finalSeverity: text('final_severity'),
     category: text('category').notNull(),
-    lens: text('lens').notNull(),
+    lens: text('lens'),
     path: text('path').notNull(),
     startLine: integer('start_line'),
     line: integer('line'),

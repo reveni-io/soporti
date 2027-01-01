@@ -292,6 +292,16 @@ describe('listReviewedPullRequests', () => {
     expect(shown).toMatchObject({ id: 3, status: 'failed', reason: 'model_unavailable' })
   })
 
+  it('shows the latest review by date, not the one saved last, as a review recovered from github is', async () => {
+    const recoveredAt = new Date('2026-12-15T10:00:00Z')
+    const shown = await shownReview([
+      review(1, 'done', { approved: true }),
+      review(9, 'done', { approved: false, requestedAt: recoveredAt, finishedAt: recoveredAt }),
+    ])
+
+    expect(shown).toMatchObject({ id: 1, approved: true })
+  })
+
   it('shows the latest cancelled review only when no review ever finished', async () => {
     const shown = await shownReview([review(1, 'cancelled'), review(4, 'cancelled', { reason: 'pr_closed' })])
 

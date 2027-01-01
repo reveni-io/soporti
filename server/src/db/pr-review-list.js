@@ -263,6 +263,7 @@ function rankOf(review) {
 
 function outranks(review, other) {
   if (rankOf(review) !== rankOf(other)) return rankOf(review) < rankOf(other)
+  if (review.requestedAt.getTime() !== other.requestedAt.getTime()) return review.requestedAt > other.requestedAt
 
   return review.id > other.id
 }
