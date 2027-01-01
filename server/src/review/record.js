@@ -1,4 +1,5 @@
 import { completeRunningReview, updateRunningReview, updateStoredPullRequest } from '../db/pr-reviews.js'
+import { saveReviewFindings } from '../db/pr-review-findings.js'
 import { createThrottledWriter } from '../progress/throttled-writer.js'
 import { sumUsage } from '../llm/usage.js'
 import { redactSecrets } from './output-guard.js'
@@ -140,6 +141,12 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     await trySaving('the pull request', () => updateStoredPullRequest(repoFullName, pr))
   }
 
+  async function findings(describe) {
+    if (!review) return
+
+    await trySaving('the findings', async () => saveReviewFindings(review, await describe()))
+  }
+
   async function finish(fields, write = updateRunningReview) {
     if (!review) return null
 
@@ -170,5 +177,18 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     writer.cancel()
   }
 
-  return { step, pullRequest, planPasses, startPass, planChecks, checkDone, addUsage, done, fail, cancel, abandon }
+  return {
+    step,
+    pullRequest,
+    planPasses,
+    startPass,
+    planChecks,
+    checkDone,
+    addUsage,
+    findings,
+    done,
+    fail,
+    cancel,
+    abandon,
+  }
 }

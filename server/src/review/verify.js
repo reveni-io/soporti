@@ -2,6 +2,9 @@ import config from '../config.js'
 import {
   AGENT_CHANNEL_PR_REVIEW_VERIFY,
   REVIEW_BLOCKING_SEVERITIES,
+  REVIEW_DROP_DUPLICATE,
+  REVIEW_DROP_OVER_LIMIT,
+  REVIEW_DROP_REJECTED,
   REVIEW_SEVERITIES,
   REVIEW_VERIFIER_FOCUSES,
 } from '../constants.js'
@@ -24,6 +27,7 @@ const DOWNGRADED = 'downgraded'
 const DROPPED = 'dropped'
 const UNVERIFIED = 'unverified'
 const SKIPPED = 'skipped'
+const NIT = 'nit'
 const CLUSTER_LINE_GAP = 3
 const MAX_VERIFIED_CLUSTERS = 30
 const MAX_VERIFIER_TURNS = 15
@@ -57,6 +61,7 @@ export async function verifyFindings(candidates, { logger = console, ...options 
 
   return {
     findings: [...outcomes.map(result => result.finding).filter(Boolean), ...nits],
+    outcomes: [...outcomes, ...nits.map(finding => unvoted(finding, { finding, outcome: NIT }))],
     stats: {
       proposed: entries.length,
       confirmed: countOutcome(CONFIRMED),
@@ -86,9 +91,15 @@ function skipOverflow(entries, logger) {
   }
 
   return [
-    ...blocking.map(({ finding }) => ({ finding, outcome: UNVERIFIED, unanimous: null })),
-    ...minors.map(() => ({ finding: null, outcome: SKIPPED, unanimous: null })),
+    ...blocking.map(({ finding }) => unvoted(finding, { finding, outcome: UNVERIFIED })),
+    ...minors.map(({ finding }) => {
+      return unvoted(finding, { finding: null, outcome: SKIPPED, dropReason: REVIEW_DROP_OVER_LIMIT })
+    }),
   ]
+}
+
+function unvoted(proposed, { finding, outcome, dropReason = null }) {
+  return { proposed, finding, outcome, unanimous: null, votes: [], dropReason }
 }
 
 function clusterEntries(entries) {
@@ -201,12 +212,20 @@ function renderSuggestion(finding) {
 }
 
 function decideCluster(cluster, verdictsByVerifier, logger) {
-  const decisions = new Map(
-    cluster.map(({ id }) => [id, tallyVotes(verdictsByVerifier.map(verdicts => verdicts.get(id)).filter(Boolean))])
-  )
+  const decisions = new Map(cluster.map(({ id }) => [id, tallyVotes(collectVotes(verdictsByVerifier, id))]))
   const kept = keepFindings(cluster, decisions)
 
   return cluster.map(entry => describeOutcome(entry, decisions.get(entry.id), kept.get(entry.id) ?? null, logger))
+}
+
+function collectVotes(verdictsByVerifier, id) {
+  return verdictsByVerifier
+    .map((verdicts, index) => withFocus(verdicts.get(id), REVIEW_VERIFIER_FOCUSES[index]))
+    .filter(Boolean)
+}
+
+function withFocus(verdict, focus) {
+  return verdict && { ...verdict, focus }
 }
 
 function tallyVotes(verdicts) {
@@ -311,23 +330,27 @@ function describeOutcome({ finding }, decision, kept, logger) {
 
   if (!decision) {
     logger.warn(`[review] No verifier gave a verdict for ${summary}; keeping it as proposed`)
-    return { finding, outcome: UNVERIFIED, unanimous: null }
+    return unvoted(finding, { finding, outcome: UNVERIFIED })
   }
 
-  const { unanimous } = decision
+  const voted = { proposed: finding, unanimous: decision.unanimous, votes: decision.verdicts, dropReason: null }
 
   if (!kept) {
     logger.log(`[review] Dropped ${summary}: ${describeDrop(decision)}`)
-    return { finding: null, outcome: DROPPED, unanimous }
+    return { ...voted, finding: null, outcome: DROPPED, dropReason: dropReasonOf(decision) }
   }
 
-  if (kept.severity === finding.severity) return { finding: kept, outcome: CONFIRMED, unanimous }
+  if (kept.severity === finding.severity) return { ...voted, finding: kept, outcome: CONFIRMED }
 
   const isRaised = severityRank(kept.severity) < severityRank(finding.severity)
   logger.log(
     `[review] ${isRaised ? 'Raised' : 'Downgraded'} ${summary} to ${kept.severity} by ${describeVotes(decision)} (${describeEvidence(kept)})`
   )
-  return { finding: kept, outcome: isRaised ? RAISED : DOWNGRADED, unanimous }
+  return { ...voted, finding: kept, outcome: isRaised ? RAISED : DOWNGRADED }
+}
+
+function dropReasonOf({ ballot }) {
+  return ballot === DUPLICATE_VERDICT ? REVIEW_DROP_DUPLICATE : REVIEW_DROP_REJECTED
 }
 
 function describeDrop(decision) {

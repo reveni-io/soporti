@@ -966,6 +966,33 @@ export const prReviews = pgTable(
   ]
 )
 
+export const prReviewFindings = pgTable(
+  'pr_review_findings',
+  {
+    id: serial('id').primaryKey(),
+    reviewId: integer('review_id')
+      .notNull()
+      .references(() => prReviews.id, { onDelete: 'cascade' }),
+    proposedSeverity: text('proposed_severity').notNull(),
+    finalSeverity: text('final_severity'),
+    category: text('category').notNull(),
+    lens: text('lens').notNull(),
+    path: text('path').notNull(),
+    startLine: integer('start_line'),
+    line: integer('line'),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    suggestion: text('suggestion'),
+    fixPrompt: text('fix_prompt').notNull(),
+    evidence: text('evidence'),
+    placement: text('placement').notNull(),
+    dropReason: text('drop_reason'),
+    checks: jsonb('checks').notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [index('pr_review_findings_review_idx').on(table.reviewId)]
+)
+
 export const reviewJobs = pgTable('review_jobs', {
   id: serial('id').primaryKey(),
   reviewId: integer('review_id').references(() => prReviews.id, { onDelete: 'set null' }),

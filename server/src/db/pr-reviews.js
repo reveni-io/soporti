@@ -20,7 +20,7 @@ import {
 
 const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
 
-function isCurrentRun({ id, attempt }) {
+export function isCurrentRun({ id, attempt }) {
   return and(eq(prReviews.id, id), eq(prReviews.status, REVIEW_STATUS_RUNNING), eq(prReviews.attempt, attempt))
 }
 

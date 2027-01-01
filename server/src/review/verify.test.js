@@ -750,3 +750,115 @@ describe('verifyFindings', () => {
     expect(mockRunReviewAgent).toHaveBeenCalledTimes(12)
   })
 })
+
+describe('verifyFindings outcomes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConfig.review.maxTurns = 50
+    mockBuildDiffTools.mockReturnValue({ tools: [{ name: 'get_file_diff' }], reviewedPaths: new Set() })
+    confirmEverything()
+  })
+
+  function outcomeOf(outcomes, title) {
+    return outcomes.find(outcome => outcome.proposed.title === title)
+  }
+
+  function focusesOf(outcome) {
+    return outcome.votes.map(vote => vote.focus)
+  }
+
+  it('reports every proposed finding once, with what it became, why it was dropped and the votes of each angle', async () => {
+    respondWith({
+      F1: verdict('F1'),
+      F2: verdict('F2', { verdict: 'downgraded', severity: 'minor' }),
+      F3: verdict('F3', { verdict: 'refuted', evidence: 'cart.js:20 already guards it.' }),
+      F4: verdict('F4', { verdict: 'duplicate', duplicateOf: 'F1' }),
+    })
+    const candidates = [
+      finding({ title: 'Confirmed.' }),
+      finding({ line: 12, title: 'Downgraded.' }),
+      finding({ line: 20, severity: 'minor', title: 'Refuted.' }),
+      finding({ line: 13, severity: 'minor', title: 'Repeated.' }),
+      finding({ line: 40, severity: 'nit', title: 'Nit.' }),
+    ]
+
+    const { outcomes } = await verifyFindings(candidates, scope())
+
+    expect(outcomes).toHaveLength(5)
+    expect(outcomeOf(outcomes, 'Confirmed.')).toMatchObject({
+      proposed: candidates[0],
+      finding: { title: 'Confirmed.', severity: 'major' },
+      dropReason: null,
+    })
+    expect(focusesOf(outcomeOf(outcomes, 'Confirmed.'))).toEqual(['call-path', 'reproduction', 'refutation'])
+    expect(outcomeOf(outcomes, 'Downgraded.')).toMatchObject({
+      proposed: { severity: 'major' },
+      finding: { severity: 'minor' },
+    })
+    expect(outcomeOf(outcomes, 'Refuted.')).toMatchObject({ finding: null, dropReason: 'rejected' })
+    expect(outcomeOf(outcomes, 'Refuted.').votes[0]).toMatchObject({
+      focus: 'call-path',
+      verdict: 'refuted',
+      evidence: 'cart.js:20 already guards it.',
+    })
+    expect(outcomeOf(outcomes, 'Repeated.')).toMatchObject({ finding: null, dropReason: 'duplicate' })
+    expect(outcomeOf(outcomes, 'Nit.')).toEqual({
+      proposed: candidates[4],
+      finding: candidates[4],
+      outcome: 'nit',
+      unanimous: null,
+      votes: [],
+      dropReason: null,
+    })
+  })
+
+  it('keeps the angle of each vote when a verifier did not answer', async () => {
+    voteWith({
+      'call-path': new Error('model unavailable'),
+      reproduction: { F1: verdict('F1') },
+      refutation: { F1: verdict('F1', { verdict: 'refuted' }) },
+    })
+
+    const { outcomes } = await verifyFindings([finding()], scope())
+
+    expect(outcomes[0].votes.map(({ focus, verdict: vote }) => [focus, vote])).toEqual([
+      ['reproduction', 'confirmed'],
+      ['refutation', 'refuted'],
+    ])
+  })
+
+  it('counts a finding no majority backs as rejected by the checks', async () => {
+    voteWith({
+      'call-path': { F1: verdict('F1', { verdict: 'refuted' }) },
+      reproduction: { F1: verdict('F1') },
+      refutation: { F1: verdict('F1', { checked: false }) },
+    })
+
+    const { outcomes } = await verifyFindings([finding()], scope())
+
+    expect(outcomes[0]).toMatchObject({ finding: null, dropReason: 'rejected' })
+    expect(outcomes[0].votes).toHaveLength(3)
+  })
+
+  it('reports the findings posted or dropped without votes: unanswered, and over the limit', async () => {
+    const majors = Array.from({ length: 30 }, (_, index) => finding({ line: 10 * (index + 1) }))
+    const overLimitMajor = finding({ path: 'src/cart.js', title: 'Over the limit, major.' })
+    const overLimitMinor = finding({ path: 'src/tax.js', severity: 'minor', title: 'Over the limit, minor.' })
+    respondWith({ F1: verdict('F1') })
+
+    const { outcomes } = await verifyFindings([...majors, overLimitMajor, overLimitMinor], scope())
+
+    expect(outcomes).toHaveLength(32)
+    expect(outcomeOf(outcomes, 'Over the limit, major.')).toMatchObject({
+      finding: overLimitMajor,
+      votes: [],
+      dropReason: null,
+    })
+    expect(outcomeOf(outcomes, 'Over the limit, minor.')).toMatchObject({
+      finding: null,
+      votes: [],
+      dropReason: 'over_limit',
+    })
+    expect(outcomes.filter(outcome => outcome.votes.length === 0 && outcome.finding)).toHaveLength(30)
+  })
+})
