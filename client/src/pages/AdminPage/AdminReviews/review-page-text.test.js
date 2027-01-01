@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { describeOutcome, describeSize, stepStates } from './review-page-text.js'
+import {
+  describeFound,
+  describeNoPasses,
+  describeOutcome,
+  describePassRows,
+  describePassesDone,
+  describeSize,
+  stepStates,
+} from './review-page-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const FINISHED_AT = '2027-01-01T11:58:00Z'
@@ -16,6 +24,21 @@ const REVIEW = {
   step: 'finding',
   approved: null,
   changedFiles: 42,
+  passes: [],
+}
+
+function pass(fields) {
+  return {
+    lens: 'security',
+    part: null,
+    parts: null,
+    paths: null,
+    status: 'waiting',
+    startedAt: null,
+    durationMs: null,
+    proposed: null,
+    ...fields,
+  }
 }
 
 describe('describeSize', () => {
@@ -123,5 +146,152 @@ describe('stepStates', () => {
     expect(stepStates({ ...REVIEW, status: 'cancelled', startedAt: null, step: null }).map(step => step.state)).toEqual(
       ['next', 'next', 'next', 'next', 'next']
     )
+  })
+})
+
+describe('describePassRows', () => {
+  it('names each pass, what it looks at, how it goes and what it found', () => {
+    const review = {
+      ...REVIEW,
+      passes: [
+        pass({ lens: 'overview', status: 'completed', durationMs: 48_000 }),
+        pass({
+          lens: 'correctness',
+          part: 1,
+          parts: 2,
+          paths: ['src/jobs/a.js', 'src/jobs/b.js'],
+          status: 'completed',
+          durationMs: 190_000,
+          proposed: 2,
+        }),
+        pass({
+          lens: 'correctness',
+          part: 2,
+          parts: 2,
+          paths: ['db/schema.sql', 'test/a.test.js'],
+          status: 'running',
+          startedAt: '2027-01-01T11:54:55Z',
+        }),
+        pass({ lens: 'security', status: 'failed', durationMs: 65_000 }),
+        pass({ lens: 'spec' }),
+      ],
+    }
+
+    expect(describePassRows(review, NOW)).toEqual([
+      {
+        key: 'overview-0',
+        name: 'Overview',
+        target: { text: 'Summary, risk and effort', folders: [] },
+        status: { text: 'Done in 48 s' },
+        found: null,
+      },
+      {
+        key: 'correctness-1',
+        name: 'Correctness, part 1 of 2',
+        target: { text: '2 files', folders: ['src/jobs'] },
+        status: { text: 'Done in 3 min 10 s' },
+        found: 2,
+      },
+      {
+        key: 'correctness-2',
+        name: 'Correctness, part 2 of 2',
+        target: { text: '2 files', folders: ['db', 'test'] },
+        status: { text: 'Running, 5 min 5 s', isLive: true },
+        found: null,
+      },
+      {
+        key: 'security-3',
+        name: 'Security',
+        target: { text: 'All 42 files', folders: [] },
+        status: { text: 'Failed after 1 min 5 s' },
+        found: null,
+      },
+      {
+        key: 'spec-4',
+        name: 'Spec',
+        target: { text: 'The story or epic it links to', folders: [] },
+        status: { text: 'Waiting', isMuted: true },
+        found: null,
+      },
+    ])
+  })
+
+  it('groups the standards passes in one row, one per file', () => {
+    const review = {
+      ...REVIEW,
+      passes: [
+        pass({ lens: 'standards', paths: ['a.js'], status: 'completed', proposed: 3 }),
+        pass({ lens: 'standards', paths: ['b.js'], status: 'completed', proposed: 1 }),
+        pass({ lens: 'standards', paths: ['c.js'], status: 'running', startedAt: '2027-01-01T11:59:00Z' }),
+      ],
+    }
+
+    expect(describePassRows(review, NOW)).toEqual([
+      {
+        key: 'standards',
+        name: 'Standards',
+        target: { text: 'Each file on its own', folders: [] },
+        status: { text: 'Running, 2 of 3 files', isLive: true },
+        found: 4,
+      },
+    ])
+  })
+
+  it('tells where the passes stopped when the review ended before they finished', () => {
+    const review = {
+      ...REVIEW,
+      status: 'cancelled',
+      finishedAt: '2027-01-01T11:58:00Z',
+      passes: [
+        pass({ lens: 'security', status: 'running', startedAt: '2027-01-01T11:56:00Z' }),
+        pass({ lens: 'spec' }),
+        pass({ lens: 'standards', paths: ['a.js'], status: 'completed', proposed: 0 }),
+        pass({ lens: 'standards', paths: ['b.js'] }),
+      ],
+    }
+
+    expect(describePassRows(review, NOW).map(row => row.status)).toEqual([
+      { text: 'Stopped at 2 min', isMuted: true },
+      { text: 'Not started', isMuted: true },
+      { text: 'Stopped at 1 of 2 files', isMuted: true },
+    ])
+  })
+
+  it('names no folder when the files of a part spread over more than two', () => {
+    const review = {
+      ...REVIEW,
+      passes: [pass({ lens: 'correctness', part: 1, parts: 2, paths: ['a/x.js', 'b/y.js', 'c/z.js'] })],
+    }
+
+    expect(describePassRows(review, NOW)[0].target).toEqual({ text: '3 files', folders: [] })
+  })
+})
+
+describe('describePassesDone', () => {
+  it('counts the passes that finished, well or not', () => {
+    expect(
+      describePassesDone([pass({ status: 'completed' }), pass({ status: 'failed' }), pass({ status: 'running' })])
+    ).toBe('2 of 3 passes done')
+  })
+})
+
+describe('describeFound', () => {
+  it('adds up what the passes found, still to be checked while it looks for problems', () => {
+    const passes = [pass({ status: 'completed', proposed: 2 }), pass({ status: 'completed', proposed: 5 })]
+
+    expect(describeFound({ ...REVIEW, passes })).toBe('7 possible problems so far, still to be checked')
+    expect(describeFound({ ...REVIEW, step: 'checking', passes })).toBe('7 possible problems found')
+    expect(describeFound({ ...REVIEW, status: 'done', passes: [pass({ status: 'completed', proposed: 1 })] })).toBe(
+      '1 possible problem found'
+    )
+  })
+})
+
+describe('describeNoPasses', () => {
+  it('says when the passes start, or that the review stopped before them', () => {
+    expect(describeNoPasses({ ...REVIEW, step: 'reading' })).toBe(
+      'The passes start once Soporti has read the pull request.'
+    )
+    expect(describeNoPasses({ ...REVIEW, status: 'failed' })).toBe('It stopped before looking for problems.')
   })
 })

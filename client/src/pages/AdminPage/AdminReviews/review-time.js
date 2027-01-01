@@ -49,6 +49,17 @@ export function formatDuration(ms) {
   return `${minutes} min`
 }
 
+export function formatPreciseDuration(ms) {
+  const totalSeconds = Math.floor(ms / MS_PER_SECOND)
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE)
+  const seconds = totalSeconds % SECONDS_PER_MINUTE
+
+  if (totalSeconds >= SECONDS_PER_HOUR) return formatDuration(ms)
+  if (minutes === 0) return `${seconds} s`
+
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`
+}
+
 export function formatElapsed(from, now) {
   return formatDuration(elapsedMs(from, now))
 }

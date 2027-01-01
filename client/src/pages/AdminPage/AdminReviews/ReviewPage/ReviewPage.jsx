@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { REVIEW_STATUS_DONE } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
+import ReviewPasses from '../ReviewPasses/ReviewPasses.jsx'
 import ReviewSteps from '../ReviewSteps/ReviewSteps.jsx'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
 import { useServerClock } from '../hooks/useServerClock/useServerClock.js'
@@ -63,6 +64,7 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
       )}
       {outcome && <Outcome text={outcome} review={review} />}
       <ReviewSteps review={review} />
+      <ReviewPasses review={review} now={now} />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import {
   REVIEW_STATUS_FAILED,
   REVIEW_STATUS_QUEUED,
   REVIEW_STATUS_RUNNING,
+  REVIEW_STEP_FINDING,
   REVIEW_STEP_STATE_NEXT,
   REVIEW_STEP_STATE_WAS,
   REVIEW_STEPS,
@@ -16,8 +17,16 @@ import {
   isUnfinished,
   stepIndex,
 } from './review-text.js'
-import { describeAgo } from './review-time.js'
+import { describeAgo, formatPreciseDuration } from './review-time.js'
 
+const STANDARDS_LENS = 'standards'
+const OVERVIEW_LENS = 'overview'
+const SPEC_LENS = 'spec'
+const PASS_WAITING = 'waiting'
+const PASS_RUNNING = 'running'
+const PASS_COMPLETED = 'completed'
+const PASS_FAILED = 'failed'
+const MAX_NAMED_FOLDERS = 2
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US')
 const NO_STEP_INDEX = -1
 const WAITING_AFTER_UPDATE =
@@ -25,6 +34,20 @@ const WAITING_AFTER_UPDATE =
 
 const STEP_NOW = 'now'
 const STEP_STOPPED = 'stopped'
+
+const LENS_NAMES = {
+  overview: 'Overview',
+  correctness: 'Correctness',
+  security: 'Security',
+  spec: 'Spec',
+  standards: 'Standards',
+}
+
+const FIXED_TARGETS = {
+  [OVERVIEW_LENS]: 'Summary, risk and effort',
+  [SPEC_LENS]: 'The story or epic it links to',
+  [STANDARDS_LENS]: 'Each file on its own',
+}
 
 export function describeSize({ changedFiles, additions, deletions }) {
   if (changedFiles == null) return null
@@ -93,4 +116,122 @@ export function stepStates(review) {
 
     return { ...step, state: index === current ? currentState : REVIEW_STEP_STATE_NEXT }
   })
+}
+
+function commonFolder(paths) {
+  const [first, ...rest] = paths.map(path => path.split('/').slice(0, -1))
+  const sharedLength = first.findIndex((segment, index) => rest.some(folders => folders[index] !== segment))
+
+  return (sharedLength === -1 ? first : first.slice(0, sharedLength)).join('/')
+}
+
+function namedFolders(paths) {
+  const folder = commonFolder(paths)
+  if (folder) return [folder]
+
+  const tops = [...new Set(paths.filter(path => path.includes('/')).map(path => path.split('/')[0]))]
+
+  return tops.length <= MAX_NAMED_FOLDERS ? tops : []
+}
+
+function describeAllFiles(changedFiles) {
+  return changedFiles == null ? 'All the files' : `All ${changedFiles} files`
+}
+
+function describeTarget(pass, changedFiles) {
+  if (FIXED_TARGETS[pass.lens]) return { text: FIXED_TARGETS[pass.lens], folders: [] }
+  if (!pass.paths?.length) return { text: describeAllFiles(changedFiles), folders: [] }
+
+  const files = pass.paths.length === 1 ? '1 file' : `${pass.paths.length} files`
+
+  return { text: files, folders: namedFolders(pass.paths) }
+}
+
+function describePassName(pass) {
+  const name = LENS_NAMES[pass.lens] ?? pass.lens
+
+  return pass.parts ? `${name}, part ${pass.part} of ${pass.parts}` : name
+}
+
+function describeSince(from, to) {
+  return formatPreciseDuration(new Date(to) - new Date(from))
+}
+
+function describeSingleStatus(pass, { review, now }) {
+  if (pass.status === PASS_COMPLETED) return { text: `Done in ${formatPreciseDuration(pass.durationMs)}` }
+  if (pass.status === PASS_FAILED) return { text: `Failed after ${formatPreciseDuration(pass.durationMs)}` }
+  if (pass.status === PASS_WAITING) return { text: isUnfinished(review) ? 'Waiting' : 'Not started', isMuted: true }
+  if (isUnfinished(review)) return { text: `Running, ${describeSince(pass.startedAt, now)}`, isLive: true }
+
+  return { text: `Stopped at ${describeSince(pass.startedAt, review.finishedAt)}`, isMuted: true }
+}
+
+function isSettled(pass) {
+  return pass.status === PASS_COMPLETED || pass.status === PASS_FAILED
+}
+
+function describeGroupStatus(passes, { review }) {
+  const settled = passes.filter(isSettled).length
+  const files = `${settled} of ${passes.length} files`
+  const isRunning = passes.some(pass => pass.status === PASS_RUNNING)
+
+  if (settled === passes.length) return { text: `Done, ${passes.length} files` }
+  if (isUnfinished(review)) return { text: `Running, ${files}`, isLive: isRunning }
+
+  return { text: `Stopped at ${files}`, isMuted: true }
+}
+
+function sumFound(passes) {
+  const counted = passes.filter(pass => pass.status === PASS_COMPLETED && pass.proposed != null)
+
+  return counted.length ? counted.reduce((sum, pass) => sum + pass.proposed, 0) : null
+}
+
+function describeSinglePass(pass, position, context) {
+  return {
+    key: `${pass.lens}-${position}`,
+    name: describePassName(pass),
+    target: describeTarget(pass, context.changedFiles),
+    status: describeSingleStatus(pass, context),
+    found: pass.lens === OVERVIEW_LENS ? null : sumFound([pass]),
+  }
+}
+
+function describeStandards(passes, context) {
+  return {
+    key: STANDARDS_LENS,
+    name: LENS_NAMES[STANDARDS_LENS],
+    target: describeTarget({ lens: STANDARDS_LENS }),
+    status: describeGroupStatus(passes, context),
+    found: sumFound(passes),
+  }
+}
+
+export function describePassRows(review, now) {
+  const context = { review, now, changedFiles: review.changedFiles }
+  const standards = review.passes.filter(pass => pass.lens === STANDARDS_LENS)
+  const rows = review.passes
+    .map((pass, position) => ({ pass, position }))
+    .filter(({ pass }) => pass.lens !== STANDARDS_LENS)
+    .map(({ pass, position }) => describeSinglePass(pass, position, context))
+
+  return standards.length ? [...rows, describeStandards(standards, context)] : rows
+}
+
+export function describeNoPasses(review) {
+  return isUnfinished(review)
+    ? 'The passes start once Soporti has read the pull request.'
+    : 'It stopped before looking for problems.'
+}
+
+export function describePassesDone(passes) {
+  return `${passes.filter(isSettled).length} of ${passes.length} passes done`
+}
+
+export function describeFound(review) {
+  const found = sumFound(review.passes.filter(pass => pass.lens !== OVERVIEW_LENS)) ?? 0
+  const problems = found === 1 ? '1 possible problem' : `${found} possible problems`
+  const isLooking = isUnfinished(review) && stepIndex(review.step) <= stepIndex(REVIEW_STEP_FINDING)
+
+  return isLooking ? `${problems} so far, still to be checked` : `${problems} found`
 }

@@ -114,6 +114,23 @@ describe('ReviewPage', () => {
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
   })
 
+  it('counts how long a pass runs from the clock of the server, not the one of the browser', async () => {
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
+
+    render(
+      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+        <Routes>
+          <Route
+            path="/admin/reviews/:reviewId"
+            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Running, 5 min 5 s')).toBeInTheDocument()
+  })
+
   it('polls while the review runs, then says it finished, links to it and stops', async () => {
     vi.useFakeTimers()
 
