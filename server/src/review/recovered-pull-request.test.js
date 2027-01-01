@@ -26,7 +26,19 @@ const UNTIL = new Date('2027-01-01T12:00:00Z')
 const FOOTER = '<sub>Automated review by Soporti</sub>'
 const FIRST_SHA = 'aaaaaaa1111111111111111111111111111111aa'
 const LAST_SHA = 'bbbbbbb2222222222222222222222222222222bb'
-const PULL_REQUEST = { number: 7, title: 'Fix the checkout total', state: 'open', updated_at: '2026-12-20T10:00:00Z' }
+const PULL_REQUEST = {
+  number: 7,
+  title: 'Fix the checkout total',
+  state: 'closed',
+  created_at: '2026-12-02T09:00:00Z',
+  updated_at: '2026-12-20T10:00:00Z',
+  merged_at: '2026-12-20T10:00:00Z',
+  closed_at: '2026-12-20T10:00:00Z',
+  additions: 12,
+  deletions: 3,
+  changed_files: 2,
+  head: { ref: 'fix/checkout-total', sha: LAST_SHA },
+}
 const THREADS = [{ id: 'PRRT_1', isResolved: true, resolvedBy: 'dana', hasAllComments: true, comments: [] }]
 const WALKTHROUGH = [
   '<!-- soporti:walkthrough -->\n## 📝 Walkthrough',

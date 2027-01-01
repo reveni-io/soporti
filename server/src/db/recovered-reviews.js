@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviewFindings, prReviews } from './schema.js'
 import { upsertPullRequest } from './pr-reviews.js'
@@ -66,13 +66,19 @@ function isSameFinding(stored, finding) {
   return stored.path === finding.path && singleLine(stored.title) === finding.title
 }
 
+function findStoredMatch(unlinked, finding) {
+  const sameLine = unlinked.findIndex(stored => isSameFinding(stored, finding) && stored.line === finding.line)
+
+  return sameLine >= 0 ? sameLine : unlinked.findIndex(stored => isSameFinding(stored, finding))
+}
+
 async function linkStoredFindings(tx, stored, findings) {
   const linkedIds = new Set(stored.map(finding => finding.githubCommentId).filter(Boolean))
   const unlinked = stored.filter(finding => finding.placement === REVIEW_FINDING_THREAD && !finding.githubCommentId)
   let linked = 0
 
   for (const finding of findings.filter(candidate => !linkedIds.has(candidate.githubCommentId))) {
-    const index = unlinked.findIndex(candidate => isSameFinding(candidate, finding))
+    const index = findStoredMatch(unlinked, finding)
     if (index < 0) continue
 
     const [match] = unlinked.splice(index, 1)
@@ -97,11 +103,13 @@ async function completeStoredReview(tx, reviewId, review) {
       id: prReviewFindings.id,
       placement: prReviewFindings.placement,
       path: prReviewFindings.path,
+      line: prReviewFindings.line,
       title: prReviewFindings.title,
       githubCommentId: prReviewFindings.githubCommentId,
     })
     .from(prReviewFindings)
     .where(eq(prReviewFindings.reviewId, reviewId))
+    .orderBy(asc(prReviewFindings.id))
 
   if (stored.length > 0) return completedWith(await linkStoredFindings(tx, stored, review.findings))
 

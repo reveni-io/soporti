@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 let results = []
 let calls = []
@@ -19,6 +20,7 @@ function makeChain(op, table) {
   const chain = {
     from: record('from'),
     where: record('where'),
+    orderBy: record('orderBy'),
     set: record('set'),
     values: record('values'),
     onConflictDoUpdate: record('onConflictDoUpdate'),
@@ -194,6 +196,27 @@ describe('saveRecoveredPullRequest', () => {
     expect(callsOf('update', prReviews)).toHaveLength(0)
   })
 
+  it('links findings that share a file and a title by their line first', async () => {
+    const title = 'The total goes negative on refunds.'
+    const stored = [
+      { id: 71, placement: 'thread', path: 'src/checkout.js', line: 11, title },
+      { id: 72, placement: 'thread', path: 'src/checkout.js', line: 40, title },
+    ]
+    results = [[{ id: 5 }], [{ id: 60, status: 'done', reviewUrl: REVIEW_URL }], stored]
+
+    await saveRecoveredPullRequest(PULL_REQUEST, [
+      recoveredReview({ findings: [finding({ githubCommentId: '9002', line: 40 }), finding({ line: 12 })] }),
+    ])
+
+    expect(callsOf('update', prReviewFindings).map(call => call.steps.set)).toEqual([
+      { githubCommentId: '9002' },
+      { githubCommentId: '9001' },
+    ])
+    expect(
+      callsOf('update', prReviewFindings).map(call => new PgDialect().sqlToQuery(call.steps.where).params)
+    ).toEqual([[72], [71]])
+  })
+
   it('leaves a stored review whose findings are already linked as it is', async () => {
     const stored = [{ id: 71, placement: 'thread', path: 'src/checkout.js', title: 'T.', githubCommentId: '9001' }]
     results = [[{ id: 5 }], [{ id: 60, status: 'done', reviewUrl: REVIEW_URL }], stored]
@@ -216,5 +239,12 @@ describe('saveRecoveredPullRequest', () => {
 
     expect(saved).toMatchObject({ reviews: 1, completed: 0 })
     expect(callsOf('insert', prReviews)).toHaveLength(1)
+    expect(callsOf('insert', prReviews)[0].steps.values).toMatchObject({
+      pullRequestId: 5,
+      status: 'done',
+      reviewUrl: REVIEW_URL,
+      requestedAt: PUBLISHED_AT,
+      recovered: true,
+    })
   })
 })
