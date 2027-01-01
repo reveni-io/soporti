@@ -166,6 +166,15 @@ describe('saveRecoveredPullRequest', () => {
     expect(callsOf('update', prReviews)[0].steps.set).toMatchObject({ textFindings: 2 })
   })
 
+  it('does not count as completed a stored review without findings when github has none either', async () => {
+    results = [[{ id: 5 }], [{ id: 60, status: 'done', reviewUrl: REVIEW_URL }], []]
+
+    const saved = await saveRecoveredPullRequest(PULL_REQUEST, [recoveredReview({ findings: [] })])
+
+    expect(saved).toMatchObject({ reviews: 0, completed: 0, findings: 0 })
+    expect(callsOf('insert', prReviewFindings)).toHaveLength(0)
+  })
+
   it('links the findings it saved without their comment, by file and title, and adds none', async () => {
     const stored = [
       { id: 70, placement: 'nitpick', path: 'src/checkout.js', title: 'The total goes negative on refunds.' },
@@ -191,7 +200,7 @@ describe('saveRecoveredPullRequest', () => {
 
     const saved = await saveRecoveredPullRequest(PULL_REQUEST, [recoveredReview()])
 
-    expect(saved).toMatchObject({ reviews: 0, completed: 1, findings: 0 })
+    expect(saved).toMatchObject({ reviews: 0, completed: 0, findings: 0 })
     expect(calls.filter(call => call.op !== 'select' && call.table !== reviewedPullRequests)).toHaveLength(0)
   })
 

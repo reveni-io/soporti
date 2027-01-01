@@ -87,6 +87,10 @@ async function linkStoredFindings(tx, stored, findings) {
   return linked
 }
 
+function completedWith(findings) {
+  return { reviews: 0, completed: findings > 0 ? 1 : 0, findings }
+}
+
 async function completeStoredReview(tx, reviewId, review) {
   const stored = await tx
     .select({
@@ -99,8 +103,7 @@ async function completeStoredReview(tx, reviewId, review) {
     .from(prReviewFindings)
     .where(eq(prReviewFindings.reviewId, reviewId))
 
-  if (stored.length > 0)
-    return { reviews: 0, completed: 1, findings: await linkStoredFindings(tx, stored, review.findings) }
+  if (stored.length > 0) return completedWith(await linkStoredFindings(tx, stored, review.findings))
 
   await insertFindings(tx, reviewId, review.findings)
   await tx
@@ -108,7 +111,7 @@ async function completeStoredReview(tx, reviewId, review) {
     .set({ textFindings: review.textFindings, updatedAt: new Date() })
     .where(eq(prReviews.id, reviewId))
 
-  return { reviews: 0, completed: 1, findings: review.findings.length }
+  return completedWith(review.findings.length)
 }
 
 export function saveRecoveredPullRequest(pullRequest, reviews) {
