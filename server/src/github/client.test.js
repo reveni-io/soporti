@@ -13,6 +13,7 @@ const mockCreateComment = vi.fn()
 const mockUpdateComment = vi.fn()
 const mockListComments = vi.fn()
 const mockListReviewComments = vi.fn()
+const mockListCommentsForReview = vi.fn()
 const mockUpdateReviewComment = vi.fn()
 const mockCreateReplyForReviewComment = vi.fn()
 const mockCreateForIssue = vi.fn()
@@ -53,6 +54,7 @@ vi.mock('@octokit/rest', () => ({
         listFiles: mockListFiles,
         createReview: mockCreateReview,
         listReviewComments: mockListReviewComments,
+        listCommentsForReview: mockListCommentsForReview,
         updateReviewComment: mockUpdateReviewComment,
         listReviews: mockListReviews,
         createReplyForReviewComment: mockCreateReplyForReviewComment,
@@ -91,6 +93,7 @@ const {
   updateIssueComment,
   listIssueComments,
   listReviewComments,
+  listCommentsOfReview,
   listPullRequestReviews,
   listReviewThreads,
   updateReviewComment,
@@ -810,6 +813,31 @@ describe('listReviewComments', () => {
       pull_number: 7,
       per_page: 100,
       page: 1,
+    })
+  })
+})
+
+describe('listCommentsOfReview', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('fetches the comments of one review across pages', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({ id: i }))
+    mockListCommentsForReview
+      .mockResolvedValueOnce({ data: firstPage })
+      .mockResolvedValueOnce({ data: [{ id: 100, path: 'src/cart.js' }] })
+
+    const comments = await listCommentsOfReview('acme-io/app', 7, 4100)
+
+    expect(comments).toHaveLength(101)
+    expect(comments.at(-1)).toEqual({ id: 100, path: 'src/cart.js' })
+    expect(mockListCommentsForReview).toHaveBeenCalledTimes(2)
+    expect(mockListCommentsForReview).toHaveBeenLastCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      pull_number: 7,
+      review_id: 4100,
+      per_page: 100,
+      page: 2,
     })
   })
 })

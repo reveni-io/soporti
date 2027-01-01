@@ -371,6 +371,14 @@ export async function listReviewComments(repoFullName, prNumber) {
   return paginate(page => octokit.pulls.listReviewComments({ owner, repo, pull_number: prNumber, per_page: 100, page }))
 }
 
+export async function listCommentsOfReview(repoFullName, prNumber, reviewId) {
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const review = { owner, repo, pull_number: prNumber, review_id: reviewId, per_page: 100 }
+
+  return paginate(page => octokit.pulls.listCommentsForReview({ ...review, page }))
+}
+
 export async function listPullRequestReviews(repoFullName, prNumber) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)

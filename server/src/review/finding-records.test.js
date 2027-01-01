@@ -90,13 +90,15 @@ describe('describeFindings', () => {
     expect(rows[6].checks).toEqual([])
   })
 
-  it('keeps what the finding was and what each check voted, from which angle and with which evidence', () => {
+  it('keeps what the finding was, the comment and thread it opened and what each check voted, from which angle and with which evidence', () => {
     const outcome = kept(finding({ startLine: 9, suggestion: 'return total - discount' }), { suggestion: null })
+    const posted = anchored(outcome.finding)
 
     const [row] = describeFindings({
       outcomes: [outcome],
-      placed: { inline: [anchored(outcome.finding)], outside: [], nits: [] },
+      placed: { inline: [posted], outside: [], nits: [] },
       isInlineInBody: false,
+      links: new Map([[posted, { githubCommentId: '4224005529', githubThreadId: 'PRRT_discount' }]]),
     })
 
     expect(row).toEqual({
@@ -114,6 +116,8 @@ describe('describeFindings', () => {
       evidence: 'src/cart.js:11 has no discount.',
       placement: 'thread',
       dropReason: null,
+      githubCommentId: '4224005529',
+      githubThreadId: 'PRRT_discount',
       checks: [
         {
           focus: 'call-path',
@@ -133,6 +137,22 @@ describe('describeFindings', () => {
         },
       ],
     })
+  })
+
+  it('keeps a finding with a thread without ids when its comment could not be linked', () => {
+    const linked = kept(finding())
+    const unlinked = kept(finding({ line: 12 }))
+    const placed = { inline: [anchored(linked.finding), anchored(unlinked.finding)], outside: [], nits: [] }
+    const links = new Map([[placed.inline[0], { githubCommentId: '1', githubThreadId: 'PRRT_one' }]])
+
+    const rows = describeFindings({ outcomes: [linked, unlinked], placed, isInlineInBody: false, links })
+
+    expect(
+      rows.map(({ placement, githubCommentId, githubThreadId }) => [placement, githubCommentId, githubThreadId])
+    ).toEqual([
+      ['thread', '1', 'PRRT_one'],
+      ['thread', null, null],
+    ])
   })
 
   it('saves the comments GitHub rejected as posted in the review text', () => {
