@@ -93,6 +93,8 @@ export const FLOW_GMAIL_REPLY_BLOCK = 'gmail_reply'
 export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
 
 export const FLOW_OPERATOR_IS = 'is'
+export const FLOW_OPERATOR_IS_NOT = 'is_not'
+export const FLOW_OPERATOR_CONTAINS = 'contains'
 export const FLOW_START_KIND = 'start'
 export const FLOW_TEXT_FIELD = 'text'
 export const FLOW_TIME_FIELD = 'time'
@@ -118,6 +120,7 @@ export const FLOW_WARN_PORT = 'warn'
 export const FLOW_INTEGRATION_PREFIX = 'integration:'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
+export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_GMAIL_SEND = 'send'
 
 export const FLOW_RUN_RUNNING = 'running'
@@ -319,6 +322,9 @@ export const VIDEO_MAX_MESSAGE_INSTANTS = 5
 export const VIDEO_PREVIEW_SOURCE = 'soporti-preview'
 export const VIDEO_PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
 export const MS_PER_SECOND = 1000
+export const MS_PER_MINUTE = 60 * MS_PER_SECOND
+export const MS_PER_HOUR = 60 * MS_PER_MINUTE
+export const MS_PER_DAY = 24 * MS_PER_HOUR
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90
 export const VIDEO_STEPS = { BRIEF: 'brief', STORYBOARD: 'storyboard', VIDEO: 'video' }

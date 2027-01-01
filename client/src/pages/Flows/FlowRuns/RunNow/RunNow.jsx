@@ -20,6 +20,8 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
     setTicket(event.target.value)
   }
 
+  const label = isStarting ? 'Starting…' : 'Run now'
+
   return (
     <form className="run-now" onSubmit={handleSubmit}>
       {needsTicket && (
@@ -33,7 +35,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
         />
       )}
       <button type="submit" className="btn btn--primary btn--sm" disabled={!canStart}>
-        {isStarting ? 'Starting…' : 'Run now'}
+        {label}
       </button>
       {error && <p className="alert alert--error run-now__error">{error}</p>}
     </form>

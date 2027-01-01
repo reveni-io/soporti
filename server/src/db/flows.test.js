@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
+import { FLOW_MAX_PER_USER } from '../constants.js'
 
 let queue = []
 let calls = []
@@ -105,11 +106,11 @@ describe('getFlow', () => {
 })
 
 describe('createFlow', () => {
-  it('inserts the flow for its owner with 19, counting their flows under a lock on the owner', async () => {
+  it('inserts the flow for an owner one under the limit, counting their flows under a lock on the owner', async () => {
     const graph = { blocks: [], lines: [] }
     const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    queue = [[{ id: 7 }], [{ total: 19 }], [row]]
+    queue = [[{ id: 7 }], [{ total: FLOW_MAX_PER_USER - 1 }], [row]]
 
     expect(await createFlow(7, { name: row.name, graph })).toEqual({ flow: row })
     expect(calls.map(call => call.op)).toEqual(['tx.select', 'tx.select', 'tx.insert'])
@@ -122,10 +123,10 @@ describe('createFlow', () => {
     expect(calls[2].steps.values).toEqual({ userId: 7, name: row.name, graph })
   })
 
-  it('makes no flow once its owner has 20', async () => {
+  it('makes no flow once its owner reaches the limit', async () => {
     const graph = { blocks: [], lines: [] }
 
-    queue = [[{ id: 7 }], [{ total: 20 }]]
+    queue = [[{ id: 7 }], [{ total: FLOW_MAX_PER_USER }]]
 
     expect(await createFlow(7, { name: 'Urgent tickets to Slack', graph })).toEqual({ limitReached: true })
     expect(calls.map(call => call.op)).toEqual(['tx.select', 'tx.select'])

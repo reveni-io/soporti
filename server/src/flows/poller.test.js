@@ -259,9 +259,11 @@ describe('runFlowPollOnce', () => {
     const second = runFlowPollOnce()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(2))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
 
     expect(checking).toBe(3)
     expect(findEnabledFlow).toHaveBeenCalledTimes(4)
+    expect(findEnabledFlow.mock.calls).toEqual([[3], [4], [5], [6]])
 
     releases.delete(30)
     while (checking > 0) {
@@ -295,6 +297,16 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(notifyFlowCannotCheck).toHaveBeenCalledTimes(2)
+    expect(notifyFlowCannotCheck.mock.calls).toEqual([
+      [
+        FLOW,
+        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is down',
+      ],
+      [
+        other,
+        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is down',
+      ],
+    ])
 
     findItems.mockClear()
 
@@ -319,6 +331,9 @@ describe('runFlowPollOnce', () => {
     expect(consoleError).not.toHaveBeenCalled()
     expect(findEnabledFlow.mock.calls).toEqual([[3], [4]])
     expect(findItems).toHaveBeenCalledTimes(1)
+    expect(findItems).toHaveBeenCalledWith(7, stillOn.graph.blocks[0], stillOn.triggerCheckedAt, {
+      watchedSince: stillOn.watchedSince,
+    })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
     expect(startFlowRun).toHaveBeenCalledWith(stillOn, { userId: 7, trigger: { id: '48213' } })
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), stillOn.triggerCheckedAt)
@@ -364,6 +379,7 @@ describe('runFlowPollOnce', () => {
     const polling = runFlowPollOnce()
 
     await vi.waitFor(() => expect(readItem).toHaveBeenCalledTimes(1))
+    expect(readItem).toHaveBeenCalledWith(7, { key: 'ticket:48213', ref: '48213' })
 
     expect(hasRoomForRun(3)).toBe(false)
 
@@ -652,7 +668,11 @@ describe('runFlowPollOnce', () => {
       [3, 'ticket:48213'],
     ])
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(3)
-    expect(setFlowCheckedAt.mock.calls.map(([, at]) => at === CHECKED_AT)).toEqual([true, true, false])
+    expect(setFlowCheckedAt.mock.calls).toEqual([
+      [3, CHECKED_AT, CHECKED_AT],
+      [3, CHECKED_AT, CHECKED_AT],
+      [3, expect.any(Date), CHECKED_AT],
+    ])
     expect(setFlowCheckedAt.mock.calls[2][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
     expect(consoleError).toHaveBeenCalledTimes(4)
     expect(consoleError.mock.calls).toEqual([
@@ -738,11 +758,11 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
     await runFlowPollOnce()
 
-    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next)).toEqual([
-      uncheckedSince,
-      uncheckedSince,
-      expect.any(Date),
-      uncheckedSince,
+    expect(setFlowCheckedAt.mock.calls).toEqual([
+      [3, uncheckedSince, CHECKED_AT],
+      [3, uncheckedSince, CHECKED_AT],
+      [3, expect.any(Date), CHECKED_AT],
+      [3, uncheckedSince, CHECKED_AT],
     ])
     expect(setFlowCheckedAt.mock.calls[2][1]).not.toEqual(uncheckedSince)
     expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
@@ -764,13 +784,14 @@ describe('runFlowPollOnce', () => {
 
     for (let check = 0; check < 5; check++) await runFlowPollOnce()
 
-    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next === uncheckedSince)).toEqual([
-      true,
-      true,
-      false,
-      true,
-      true,
+    expect(setFlowCheckedAt.mock.calls).toEqual([
+      [3, uncheckedSince, CHECKED_AT],
+      [3, uncheckedSince, CHECKED_AT],
+      [3, expect.any(Date), CHECKED_AT],
+      [3, uncheckedSince, CHECKED_AT],
+      [3, uncheckedSince, CHECKED_AT],
     ])
+    expect(setFlowCheckedAt.mock.calls[2][1]).not.toEqual(uncheckedSince)
   })
 
   it('leaves the owner alone when the flow changed while it was being checked, so the old view does not turn it off', async () => {
@@ -803,7 +824,11 @@ describe('runFlowPollOnce', () => {
 
     for (let check = 0; check < 3; check++) await runFlowPollOnce()
 
-    expect(setFlowCheckedAt.mock.calls.map(([, next]) => next)).toEqual([first, first, afterEdit])
+    expect(setFlowCheckedAt.mock.calls).toEqual([
+      [3, first, CHECKED_AT],
+      [3, first, CHECKED_AT],
+      [3, afterEdit, CHECKED_AT],
+    ])
     expect(notifyFlowMissed).not.toHaveBeenCalled()
   })
 
@@ -980,6 +1005,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
 
     const [[canResume]] = resumeInterruptedFlowRuns.mock.calls
 
@@ -1008,6 +1034,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1))
+    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
 
     isChannelConfigured.mockResolvedValue(true)
 
@@ -1015,6 +1042,7 @@ describe('startFlowPoller', () => {
     await runFlowPollOnce()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledWith(expect.any(Function))
     expect(resumedIds).toEqual([[12], [11]])
   })
 
@@ -1039,7 +1067,9 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
     expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1)
+    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
     expect(continueFlowRun).not.toHaveBeenCalled()
   })
 
@@ -1066,6 +1096,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
 
     await runFlowPollOnce()
 
@@ -1108,6 +1139,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
 
     expect(resumedIds).toEqual([[11, 12, 13]])
     expect(hasRoomForRun(3, { isTest: true })).toBe(false)
@@ -1144,11 +1176,13 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
 
     await runFlowPollOnce()
     await runFlowPollOnce()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledWith(expect.any(Function))
     expect(resumedIds).toEqual([[11]])
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'Connection lost')
@@ -1165,6 +1199,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+    expect(listEnabledFlows).toHaveBeenCalledWith()
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted run 11:', 'Gone')
 
@@ -1196,6 +1231,7 @@ describe('startFlowPoller', () => {
     await startFlowPoller()
 
     await vi.waitFor(() => expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1))
+    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
 
     isChannelConfigured.mockResolvedValue(true)
     resumeInterruptedFlowRuns.mockRejectedValueOnce(new Error('DB down'))
@@ -1205,6 +1241,7 @@ describe('startFlowPoller', () => {
 
     expect(resumedIds).toEqual([[], [11]])
     expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(3)
+    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with held runs:', 'DB down')
 

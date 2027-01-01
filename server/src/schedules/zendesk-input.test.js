@@ -135,6 +135,8 @@ describe('zendesk input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(listViewTickets).toHaveBeenCalledTimes(10)
+    expect(listViewTickets).toHaveBeenNthCalledWith(1, 7, '360001', null)
+    expect(listViewTickets).toHaveBeenLastCalledWith(7, '360001', 'next')
     expect(found.isTruncated).toBe(true)
     expect(found.notices).toEqual([
       'The view "[Legal] Tickets sin resolver" holds more than 1000 tickets: only the first 1000 Zendesk lists were checked, and this input skips the rest. Narrow the view so it holds fewer tickets.',

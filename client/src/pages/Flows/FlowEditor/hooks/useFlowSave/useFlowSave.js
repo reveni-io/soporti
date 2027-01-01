@@ -64,8 +64,10 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
   pendingRef.current = serialized
 
   const flush = useCallback(() => {
-    const write = queueRef.current.then(() => {
-      return writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef })
+    const write = queueRef.current.then(async () => {
+      await writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef })
+
+      if (isMountedRef.current) setStatus(SAVED)
     })
 
     queueRef.current = write.catch(() => null)
@@ -86,10 +88,6 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
     const timer = setTimeout(async () => {
       try {
         await flush()
-
-        if (!active || !isMountedRef.current) return
-
-        setStatus(SAVED)
       } catch (err) {
         if (isUnauthorized(err)) {
           callbacksRef.current.onLogout?.()

@@ -567,6 +567,38 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks, lines })).toBeNull()
   })
 
+  it('asks for a yes that shows the warnings of a guard before an email sends them', () => {
+    const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }
+    const guard = {
+      id: 'g',
+      type: 'guard',
+      title: 'Check it',
+      ref: 'guard',
+      values: { text: '@draft.answer', guard: { id: 'legal', title: 'Legal' } },
+    }
+    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const send = {
+      id: 's',
+      type: 'gmail_reply',
+      title: 'Send it',
+      ref: 'sent',
+      values: { how: 'send', text: '@guard.warnings' },
+    }
+    const lines = [
+      { from: 'm', port: 'out', to: 'a', max: null },
+      { from: 'a', port: 'out', to: 'g', max: null },
+      { from: 'g', port: 'warn', to: 'y', max: null },
+      { from: 'y', port: 'yes', to: 's', max: null },
+    ]
+    const showsWarnings = { ...yes, values: { text: '@guard.warnings' } }
+
+    expect(findFlowProblem({ blocks: [emails, agent, guard, yes, send], lines })).toBe(
+      '"Send it" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.'
+    )
+    expect(findFlowProblem({ blocks: [emails, agent, guard, showsWarnings, send], lines })).toBeNull()
+  })
+
   it('asks for a yes that shows what an email sends from each agent or bot that wrote it, before the email', () => {
     const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
     const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }

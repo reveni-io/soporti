@@ -48,6 +48,7 @@ function makeChain(op, columns) {
     as: name => aliased(chain, name),
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
+
   return chain
 }
 
@@ -190,10 +191,12 @@ describe('listFlowRuns', () => {
     queue = [[{ ...row, flowGraph: graph }]]
 
     expect(await listFlowRuns(3, 7)).toEqual({ graph, runs: [{ ...row, waitingAt: [] }] })
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 
   it('gives no graph when the flow has no runs', async () => {
     expect(await listFlowRuns(3, 7)).toEqual({ graph: null, runs: [] })
+    expect(calls.map(call => call.op)).toEqual(['select'])
   })
 
   it('gives each run the graph it ran with only when the flow changed since, and whether it went on', async () => {
@@ -282,6 +285,7 @@ describe('isFlowRunLive', () => {
 
     expect(await isFlowRunLive(11)).toBe(true)
     expect(await isFlowRunLive(11)).toBe(false)
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
     expect(render(calls[0].steps.where)).toMatchObject({
       sql: '("flow_runs"."id" = $1 and "flow_runs"."status" in ($2, $3))',
       params: [11, 'running', 'waiting'],
@@ -295,6 +299,7 @@ describe('waitFlowRun', () => {
 
     expect(await waitFlowRun(11, { steps: [{ blockId: 'a' }] })).toBe(true)
     expect(await waitFlowRun(11, { steps: [{ blockId: 'a' }] })).toBe(false)
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
     expect(calls[0].steps.set).toEqual({ status: 'waiting', steps: [{ blockId: 'a' }] })
     expect(render(calls[0].steps.where).params).toEqual([11, 'stopped'])
   })
@@ -321,7 +326,8 @@ describe('claimAnsweredFlowRun', () => {
     queue = [[row]]
 
     expect(await claimAnsweredFlowRun(11)).toEqual(row)
-    expect(calls.find(call => call.op === 'update').steps.set).toEqual({ status: 'running' })
+    expect(calls.map(call => call.op)).toEqual(['update', 'select'])
+    expect(calls[0].steps.set).toEqual({ status: 'running' })
   })
 
   it('returns null when another process took it or nobody answered', async () => {
@@ -331,6 +337,7 @@ describe('claimAnsweredFlowRun', () => {
 
     const [claim, answered] = calls
 
+    expect(calls.map(call => call.op)).toEqual(['update', 'select'])
     expect(render(claim.steps.where).sql).toBe('("flow_runs"."id" = $1 and "flow_runs"."status" = $2 and exists $3)')
     expect(render(claim.steps.where).params.slice(0, 2)).toEqual([11, 'waiting'])
     expect(render(answered.steps.where)).toEqual({
@@ -359,6 +366,7 @@ describe('listAnsweredFlowRuns', () => {
 
     const [runs, answered] = calls
 
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
     expect(Object.keys(runs.columns)).toEqual(['id', 'flowId', 'isTest', 'graph'])
     expect(render(runs.steps.where).sql).toBe('("flow_runs"."status" = $1 and exists $2)')
     expect(render(runs.steps.where).params[0]).toBe('waiting')
@@ -377,6 +385,7 @@ describe('markFlowRunContinued', () => {
 
     const [owned, mark] = calls
 
+    expect(calls.map(call => call.op)).toEqual(['select', 'update', 'select', 'update'])
     expect(mark.steps.set).toEqual({ continuedAt: expect.any(Date) })
     expect(render(mark.steps.where).sql).toBe(
       '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flow_runs"."status" = $3 and "flow_runs"."continued_at" is null and exists $4)'
@@ -407,6 +416,7 @@ describe('listWaitingFlowRunIds', () => {
     queue = [[{ id: 11 }, { id: 12 }]]
 
     expect(await listWaitingFlowRunIds(3, 1)).toEqual([11, 12])
+    expect(calls.map(call => call.op)).toEqual(['select'])
     expect(render(calls[0].steps.where)).toMatchObject({
       sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."status" = $3)',
       params: [3, 1, 'waiting'],
@@ -426,6 +436,7 @@ describe('getFlowRun', () => {
     })
     expect(render(sql`${calls[0].columns.graph}`).sql).toBe('"flow_runs"."graph"')
     expect(await getFlowRun(12, { flowId: 3, userId: 1, isTest: true })).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
   })
 })
 
@@ -437,6 +448,7 @@ describe('stopLiveFlowTests', () => {
 
     const [owned, stop] = calls
 
+    expect(calls.map(call => call.op)).toEqual(['select', 'update'])
     expect(stop.steps.set).toEqual({
       status: 'stopped',
       error: 'You stopped the test.',

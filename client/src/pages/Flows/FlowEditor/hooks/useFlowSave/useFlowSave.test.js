@@ -133,13 +133,14 @@ describe('useFlowSave', () => {
     expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Second', enabled: false }, { isTurnedOff: true })
   })
 
-  it('keeps saying it is saving when a change comes in while a save is on its way', async () => {
+  it('keeps saying it is saving when a change comes in while a save is on its way, until that change is saved too', async () => {
     let release
+    let releaseThird
 
     global.fetch = vi
       .fn()
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
-      .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
+      .mockImplementationOnce(() => new Promise(resolve => (releaseThird = resolve)))
 
     const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
@@ -154,6 +155,10 @@ describe('useFlowSave', () => {
     await act(async () => release(respond({ flow: { id: 3, name: 'Second' } })))
 
     expect(result.current.isSaving).toBe(true)
+
+    await act(async () => releaseThird(respond({ flow: { id: 3, name: 'Third' } })))
+
+    expect(result.current.isSaving).toBe(false)
 
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
@@ -175,6 +180,32 @@ describe('useFlowSave', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][1].body).toBe(
+      JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
+    )
+  })
+
+  it('stops saying a change was not saved once a save asked for right away writes it', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: 'Failed to save the flow.' }, 500))
+      .mockResolvedValueOnce(respond({ flow: { id: 3, name: 'Triage tickets' } }))
+
+    const { result, rerender } = renderHook(
+      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(result.current.error).toBe('Failed to save the flow.')
+
+    await act(() => result.current.flush())
+
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][1].body).toBe(
       JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
     )
   })

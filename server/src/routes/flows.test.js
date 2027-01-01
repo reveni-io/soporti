@@ -1244,6 +1244,7 @@ describe('flows routes', () => {
         .then(res => res)
 
       await vi.waitFor(() => expect(stopLiveFlowTests).toHaveBeenCalledTimes(1))
+      expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
 
       expect(trackRun).toHaveBeenCalledTimes(1)
       expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: true })
@@ -1504,6 +1505,7 @@ describe('flows routes with an API key', () => {
       expect(res.status).toBe(403)
       expect(res.body).toEqual({ error: 'API keys cannot manage or run flows.' })
     }
+
     expect(listFlows).not.toHaveBeenCalled()
     expect(createFlow).not.toHaveBeenCalled()
     expect(setFlowEnabled).not.toHaveBeenCalled()

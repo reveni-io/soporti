@@ -1,26 +1,9 @@
-import { nextOutputName } from '../../../block-fields.js'
+import { useOutputList } from '../../hooks/useOutputList/useOutputList.js'
 import OutputName from './OutputName/OutputName.jsx'
 import './OutputsInput.css'
 
 export default function OutputsInput({ value, onChange }) {
-  const names = value ?? []
-  const nextName = nextOutputName(names)
-
-  function handleRename(index, name) {
-    onChange(names.map((old, at) => (at === index ? name : old)))
-  }
-
-  function isTakenBy(index, candidate) {
-    return names.some((other, at) => at !== index && other === candidate)
-  }
-
-  function handleRemove(index) {
-    onChange(names.filter((_, at) => at !== index))
-  }
-
-  function handleAdd() {
-    onChange([...names, nextName])
-  }
+  const { names, nextName, rename, isTakenBy, remove, add } = useOutputList({ value, onChange })
 
   return (
     <div className="outputs-input">
@@ -29,11 +12,11 @@ export default function OutputsInput({ value, onChange }) {
           key={index}
           name={name}
           isTaken={candidate => isTakenBy(index, candidate)}
-          onRename={next => handleRename(index, next)}
-          onRemove={() => handleRemove(index)}
+          onRename={next => rename(index, next)}
+          onRemove={() => remove(index)}
         />
       ))}
-      <button type="button" className="chip chip--pill outputs-input__add" disabled={!nextName} onClick={handleAdd}>
+      <button type="button" className="chip chip--pill outputs-input__add" disabled={!nextName} onClick={add}>
         Add field
       </button>
     </div>

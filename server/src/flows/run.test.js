@@ -78,6 +78,7 @@ describe('flow runs', () => {
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
     const { run, finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(run).toEqual(createdRun)
@@ -123,6 +124,7 @@ describe('flow runs', () => {
     runFlowGraph.mockResolvedValue({ steps, ending: { status: 'stopped', reason: 'No tries.' }, asks: [] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
@@ -152,6 +154,7 @@ describe('flow runs', () => {
     finishFlowRun.mockResolvedValue(false)
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(executor).toHaveBeenCalledTimes(1)
@@ -191,6 +194,7 @@ describe('flow runs', () => {
     CHECKPOINTER.deleteThread.mockRejectedValueOnce(new Error('DB down'))
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger: { id: '48213' } })
+
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
@@ -229,6 +233,7 @@ describe('flow runs', () => {
     createFlowAsks.mockRejectedValueOnce(new Error('DB down'))
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(waitFlowRun).not.toHaveBeenCalled()
@@ -260,6 +265,7 @@ describe('flow runs', () => {
     runFlowGraph.mockResolvedValue({ steps, ending, asks: [ask] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(createFlowAsks).not.toHaveBeenCalled()
@@ -289,6 +295,7 @@ describe('flow runs', () => {
     finishFlowRun.mockRejectedValue(new Error('DB down'))
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger: { id: '48213' } })
+
     await finished
 
     expect(consoleError).toHaveBeenCalledTimes(2)
@@ -318,6 +325,7 @@ describe('flow runs', () => {
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger, start })
+
     await finished
 
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
@@ -348,6 +356,7 @@ describe('flow runs', () => {
     listUntoldFlowAsks.mockResolvedValue([created])
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(createFlowAsks).toHaveBeenCalledTimes(1)
@@ -678,6 +687,7 @@ describe('flow runs', () => {
     waitFlowRun.mockResolvedValue(false)
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger, isTest: true })
+
     await finished
 
     expect(waitFlowRun).toHaveBeenCalledTimes(1)
@@ -710,6 +720,7 @@ describe('flow runs', () => {
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [pause] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
     await finished
 
     expect(createFlowAsks).toHaveBeenCalledTimes(1)
@@ -747,6 +758,7 @@ describe('flow runs', () => {
       .mockResolvedValueOnce({ steps, ending: { status: 'stopped', reason: 'No tries.' }, asks: [] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger, isTest: true })
+
     await finished
 
     claimAnsweredFlowRun.mockResolvedValueOnce(testRun)

@@ -1,4 +1,4 @@
-import { FLOW_EACH_MESSAGE_MODE, ZENDESK_LOOK_BACK_MS } from '../constants.js'
+import { FLOW_EACH_MESSAGE_MODE, MS_PER_SECOND, ZENDESK_LOOK_BACK_MS } from '../constants.js'
 import { findCustomerMessages, isCustomerComment } from '../schedules/zendesk-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
 import { findComment, getNewestComments, getTicket } from '../zendesk/client.js'
@@ -7,7 +7,6 @@ import { windowStart } from './trigger-window.js'
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 
 const TICKET_KEY_PREFIX = 'ticket:'
-const SECOND_MS = 1000
 const VIEW_TOO_BIG =
   'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'
 
@@ -66,7 +65,7 @@ function uniqueItems(items) {
 }
 
 function wholeSecondOf(date) {
-  return new Date(Math.floor(date.getTime() / SECOND_MS) * SECOND_MS)
+  return new Date(Math.floor(date.getTime() / MS_PER_SECOND) * MS_PER_SECOND)
 }
 
 export async function findTicketItems(userId, start, since, { watchedSince = since } = {}) {

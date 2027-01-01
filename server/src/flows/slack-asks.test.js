@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FLOW_NAME_MAX_LENGTH } from '../constants.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
 vi.mock('../db/flow-asks.js', async importOriginal => {
@@ -21,6 +22,13 @@ const NOT_ALL_SHOWN_END_RE = /\|Not all of it shows in Slack: read it whole and 
 const ALREADY_ANSWERED_TEXT = 'This already has an answer.'
 const NOT_WHOLE_TEXT = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
 const SLACK_SECTION_MAX_LENGTH = 3000
+const TOO_LONG_TO_SHOW_WHOLE_LENGTH = 2900
+const FITS_WITH_ANY_NAME_LENGTH = 2400
+const FITS_ONLY_WITH_SHORT_NAME_LENGTH = 2600
+const UNDER_LIMIT_BEFORE_ESCAPING_LENGTH = 2440
+const ESCAPED_SIGNS_COUNT = 20
+const A_SECOND_MS = 1000
+const ANSWERED_BEFORE_DEADLINE_MS = 60_000
 
 function captureHandler() {
   const app = { action: vi.fn() }
@@ -129,7 +137,7 @@ describe('buildAskMessage', () => {
       userId: 9,
       kind: 'approval',
       title: 'You say yes',
-      text: 'x'.repeat(2900),
+      text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
       flowId: 3,
       isTest: false,
@@ -178,7 +186,7 @@ describe('buildAskMessage', () => {
       userId: 9,
       kind: 'approval',
       title: '<!channel>',
-      text: `${'x'.repeat(2440)}${'&'.repeat(20)}`,
+      text: `${'x'.repeat(UNDER_LIMIT_BEFORE_ESCAPING_LENGTH)}${'&'.repeat(ESCAPED_SIGNS_COUNT)}`,
       isEditable: true,
       flowId: 3,
       isTest: false,
@@ -244,6 +252,7 @@ describe('registerFlowAskActions', () => {
 
     expect(actionId.test('flow_ask_no')).toBe(true)
     expect(ack).toHaveBeenCalledTimes(1)
+    expect(ack).toHaveBeenCalledWith()
     expect(client.users.info).toHaveBeenCalledTimes(1)
     expect(client.users.info).toHaveBeenCalledWith({ user: 'U9' })
     expect(getFlowAsk).toHaveBeenCalledTimes(1)
@@ -275,15 +284,17 @@ describe('registerFlowAskActions', () => {
       flowName: 'Legal reply',
     }
     const [, handler] = captureHandler()
-    const text = 'x'.repeat(2400)
-    const widest = '&'.repeat(80)
+    const text = 'x'.repeat(FITS_WITH_ANY_NAME_LENGTH)
+    const widest = '&'.repeat(FLOW_NAME_MAX_LENGTH)
 
     findUserByEmail.mockResolvedValue({ id: 9 })
     getFlowAsk.mockResolvedValue({ ...approval, text, flowName: widest })
     answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
 
     expect(buildAskMessage(flow, { ...approval, text }).blocks).toHaveLength(2)
-    expect(buildAskMessage(flow, { ...approval, text: 'x'.repeat(2600) }).blocks).toHaveLength(1)
+    expect(
+      buildAskMessage(flow, { ...approval, text: 'x'.repeat(FITS_ONLY_WITH_SHORT_NAME_LENGTH) }).blocks
+    ).toHaveLength(1)
 
     const { respond } = await click(handler)
 
@@ -306,7 +317,7 @@ describe('registerFlowAskActions', () => {
       userId: 9,
       kind: 'approval',
       title: 'You say yes',
-      text: 'x'.repeat(2900),
+      text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
       flowId: 3,
       isTest: false,
@@ -373,7 +384,7 @@ describe('registerFlowAskActions', () => {
       userId: 9,
       kind: 'approval',
       title: 'You say yes',
-      text: 'x'.repeat(2900),
+      text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
       flowId: 3,
       isTest: false,
@@ -446,7 +457,7 @@ describe('registerFlowAskActions', () => {
 
   it('says the run ended when the button is pressed after it ended without an answer', async () => {
     const [, handler] = captureHandler()
-    const answeredAt = new Date(Date.now() - 1000)
+    const answeredAt = new Date(Date.now() - A_SECOND_MS)
 
     getFlowAsk.mockResolvedValue({
       id: 21,
@@ -477,8 +488,8 @@ describe('registerFlowAskActions', () => {
 
   it('says the question already has an answer when it is pressed again after the deadline', async () => {
     const [, handler] = captureHandler()
-    const expiresAt = new Date(Date.now() - 1000)
-    const answeredAt = new Date(expiresAt.getTime() - 60_000)
+    const expiresAt = new Date(Date.now() - A_SECOND_MS)
+    const answeredAt = new Date(expiresAt.getTime() - ANSWERED_BEFORE_DEADLINE_MS)
 
     getFlowAsk.mockResolvedValue({
       id: 21,
@@ -518,7 +529,7 @@ describe('registerFlowAskActions', () => {
       isTest: false,
       graph: { blocks: [], lines: [] },
       flowName: 'Legal reply',
-      expiresAt: new Date(Date.now() - 1000),
+      expiresAt: new Date(Date.now() - A_SECOND_MS),
     })
     answerFlowAsk.mockResolvedValue(null)
 

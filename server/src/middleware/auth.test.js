@@ -11,6 +11,8 @@ vi.mock('../db/api-keys.js', () => ({ findActiveApiKeyByHash, touchApiKeyLastUse
 const RESOURCE = 'https://soporti.test/api/mcp'
 const RESOURCE_METADATA_URL = 'https://soporti.test/.well-known/oauth-protected-resource/api/mcp'
 
+const REFUSAL = 'API keys cannot manage or run flows.'
+
 vi.mock('../oauth/metadata.js', () => ({
   mcpResourceUri: () => RESOURCE,
   protectedResourceMetadataUrl: () => RESOURCE_METADATA_URL,
@@ -217,17 +219,17 @@ describe('refuseApiKeys', () => {
     const res = mockRes()
     const next = vi.fn()
 
-    refuseApiKeys('API keys cannot manage or run flows.')(mockReq({ apiKey: { id: 9, sources: [] } }), res, next)
+    refuseApiKeys(REFUSAL)(mockReq({ apiKey: { id: 9, sources: [] } }), res, next)
 
     expect(res.statusCode).toBe(403)
-    expect(res._json).toEqual({ error: 'API keys cannot manage or run flows.' })
+    expect(res._json).toEqual({ error: REFUSAL })
     expect(next).not.toHaveBeenCalled()
   })
 
   it('lets a request made with a session through', () => {
     const next = vi.fn()
 
-    refuseApiKeys('API keys cannot manage or run flows.')(mockReq({ user: sampleUser }), mockRes(), next)
+    refuseApiKeys(REFUSAL)(mockReq({ user: sampleUser }), mockRes(), next)
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(next).toHaveBeenCalledWith()

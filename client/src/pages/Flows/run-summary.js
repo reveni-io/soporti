@@ -13,6 +13,10 @@ import {
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
 } from '../../constants.js'
 import { formatWhen, startTypeOf } from './block-catalog.js'
 import { portKey } from './flow-graph.js'
@@ -34,11 +38,6 @@ const STATUSES = {
   [FLOW_RUN_STOPPED]: { label: 'Stopped', tone: 'bad' },
   [FLOW_RUN_FAILED]: { label: 'Failed', tone: 'bad' },
 }
-
-const SECOND_MS = 1000
-const MINUTE_MS = 60_000
-const HOUR_MS = 3_600_000
-const DAY_MS = 86_400_000
 
 const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
 const NO_VALUES = 'Nothing'
@@ -100,12 +99,12 @@ export function describeStep(step, blocks) {
 }
 
 function formatSpan(ms) {
-  if (ms < SECOND_MS) return UNDER_A_SECOND
-  if (ms < MINUTE_MS) return `${Math.round(ms / SECOND_MS)} s`
-  if (ms < HOUR_MS) return `${Math.round(ms / MINUTE_MS)} min`
-  if (ms < DAY_MS) return `${Math.round(ms / HOUR_MS)} h`
+  if (ms < MS_PER_SECOND) return UNDER_A_SECOND
+  if (ms < MS_PER_MINUTE) return `${Math.round(ms / MS_PER_SECOND)} s`
+  if (ms < MS_PER_HOUR) return `${Math.round(ms / MS_PER_MINUTE)} min`
+  if (ms < MS_PER_DAY) return `${Math.round(ms / MS_PER_HOUR)} h`
 
-  return `${Math.round(ms / DAY_MS)} d`
+  return `${Math.round(ms / MS_PER_DAY)} d`
 }
 
 export function describeTime(step) {

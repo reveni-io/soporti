@@ -1,0 +1,40 @@
+import { describe, it, expect, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { useOutputList } from './useOutputList.js'
+
+describe('useOutputList', () => {
+  it('starts with no fields and adds the first free name', () => {
+    const onChange = vi.fn()
+
+    const { result } = renderHook(() => useOutputList({ value: undefined, onChange }))
+
+    expect(result.current.names).toEqual([])
+    expect(result.current.nextName).toBe('field_1')
+
+    result.current.add()
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(['field_1'])
+  })
+
+  it('renames and removes one field, leaving the others where they are', () => {
+    const onChange = vi.fn()
+
+    const { result } = renderHook(() => useOutputList({ value: ['reason', 'field_2', 'urgency'], onChange }))
+
+    result.current.rename(1, 'order')
+    result.current.remove(0)
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenNthCalledWith(1, ['reason', 'order', 'urgency'])
+    expect(onChange).toHaveBeenNthCalledWith(2, ['field_2', 'urgency'])
+  })
+
+  it('says a name is taken only when another field has it, and offers no name once there are three', () => {
+    const { result } = renderHook(() => useOutputList({ value: ['reason', 'urgency', 'order'], onChange: vi.fn() }))
+
+    expect(result.current.isTakenBy(0, 'urgency')).toBe(true)
+    expect(result.current.isTakenBy(0, 'reason')).toBe(false)
+    expect(result.current.nextName).toBeNull()
+  })
+})

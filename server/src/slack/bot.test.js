@@ -220,6 +220,7 @@ describe('Slack bot', () => {
       await findActionHandler(yes.action_id)({ ack, action: yes, body, client, respond })
 
       expect(ack).toHaveBeenCalledTimes(1)
+      expect(ack).toHaveBeenCalledWith()
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes' })
       expect(respond).toHaveBeenCalledTimes(1)

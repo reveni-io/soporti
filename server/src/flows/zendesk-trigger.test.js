@@ -11,6 +11,8 @@ const { findComment, getNewestComments, getTicket } = await import('../zendesk/c
 const { findCustomerMessages } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
+const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
+
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -196,11 +198,7 @@ describe('findTicketItems', () => {
       tooBig: null,
     })
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
-    expect(findCustomerMessages).toHaveBeenCalledWith(
-      7,
-      { views: [view], statuses: ['new', 'open', 'pending', 'hold'] },
-      { since }
-    )
+    expect(findCustomerMessages).toHaveBeenCalledWith(7, { views: [view], statuses: OPEN_STATUSES }, { since })
   })
 
   it('starts at the whole second, because Zendesk stamps messages to the second', async () => {
@@ -213,7 +211,7 @@ describe('findTicketItems', () => {
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
-      { views: [view], statuses: ['new', 'open', 'pending', 'hold'] },
+      { views: [view], statuses: OPEN_STATUSES },
       { since: new Date('2026-12-21T09:00:00.000Z') }
     )
   })
@@ -230,8 +228,8 @@ describe('findTicketItems', () => {
 
     expect(findCustomerMessages).toHaveBeenCalledTimes(2)
     expect(findCustomerMessages.mock.calls).toEqual([
-      [7, { views: [view], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:50:00Z') }],
-      [7, { views: [view], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:56:00Z') }],
+      [7, { views: [view], statuses: OPEN_STATUSES }, { since: new Date('2026-12-21T08:50:00Z') }],
+      [7, { views: [view], statuses: OPEN_STATUSES }, { since: new Date('2026-12-21T08:56:00Z') }],
     ])
   })
 

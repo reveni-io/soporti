@@ -8,6 +8,7 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_CUSTOMER_FIELD,
   FLOW_DAY_FIELD,
+  FLOW_EACH_MESSAGE_MODE,
   FLOW_FIRST_DAY,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
@@ -16,7 +17,9 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_GUARD_FIELD,
   FLOW_INTEGRATION_PREFIX,
+  FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_OUTPUTS_FIELD,
   FLOW_PICK_FIELD,
   FLOW_QUESTION_BLOCK,
@@ -45,10 +48,6 @@ import {
 
 const TIME_NONE = 'none'
 
-const OPERATOR_IS_NOT = 'is_not'
-const OPERATOR_CONTAINS = 'contains'
-
-const EACH_MESSAGE_MODE = 'message'
 const GMAIL_DRAFT = 'draft'
 
 const SHORTCUT_BUG = 'bug'
@@ -74,11 +73,11 @@ const WAIT_OPTIONS = [
 ]
 const MODE_OPTIONS = [
   { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
-  { value: EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
+  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
 ]
 const GMAIL_MODE_OPTIONS = [
   { value: FLOW_THREAD_MODE, name: 'Once per conversation' },
-  { value: EACH_MESSAGE_MODE, name: 'Each new email' },
+  { value: FLOW_EACH_MESSAGE_MODE, name: 'Each new email' },
 ]
 const GMAIL_ACTION_OPTIONS = [
   { value: GMAIL_DRAFT, name: 'Save a draft' },
@@ -86,8 +85,8 @@ const GMAIL_ACTION_OPTIONS = [
 ]
 const OPERATOR_OPTIONS = [
   { value: FLOW_OPERATOR_IS, name: 'is' },
-  { value: OPERATOR_IS_NOT, name: 'is not' },
-  { value: OPERATOR_CONTAINS, name: 'contains' },
+  { value: FLOW_OPERATOR_IS_NOT, name: 'is not' },
+  { value: FLOW_OPERATOR_CONTAINS, name: 'contains' },
 ]
 const SHORTCUT_OPTIONS = [
   { value: SHORTCUT_BUG, name: 'New bug' },

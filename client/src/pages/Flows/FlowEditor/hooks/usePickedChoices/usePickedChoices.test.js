@@ -37,9 +37,9 @@ describe('usePickedChoices', () => {
       show: vi.fn(),
     }
 
-    const { result: team } = renderHook(() =>
-      usePickedChoices({ kind: 'team', picks, value: { id: 'tm-1', title: 'Support' } })
-    )
+    const { result: team } = renderHook(() => {
+      return usePickedChoices({ kind: 'team', picks, value: { id: 'tm-1', title: 'Support' } })
+    })
     const { result: bot } = renderHook(() => usePickedChoices({ kind: 'bot', picks, value: null }))
 
     expect(team.current.options).toEqual([{ id: 'tm-1', title: 'Support' }])

@@ -97,6 +97,16 @@ describe('gmail input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(listMessageRefs).toHaveBeenCalledTimes(10)
+    expect(listMessageRefs).toHaveBeenNthCalledWith(1, 7, {
+      query: '(label:legal) after:1797321600 -from:me',
+      cursor: null,
+      isBulk: true,
+    })
+    expect(listMessageRefs).toHaveBeenLastCalledWith(7, {
+      query: '(label:legal) after:1797321600 -from:me',
+      cursor: 'more',
+      isBulk: true,
+    })
     expect(found.isTruncated).toBe(true)
     expect(found.notices).toEqual([
       'More than 5,000 emails match the search since the last run: only the newest ones were checked.',

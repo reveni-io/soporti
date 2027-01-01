@@ -11,6 +11,7 @@ const GET_FLOWS_ROUTE = 'GET /api/flows'
 const POST_FLOWS_ROUTE = 'POST /api/flows'
 const GET_ASKS_ROUTE = 'GET /api/flow-asks'
 const GET_TEMPLATES_ROUTE = 'GET /api/flows/templates'
+
 const TRIAGE_TEMPLATE_RE = /Triage and tell the team/
 const LEGAL_REPLIES_RE = /Legal replies/
 

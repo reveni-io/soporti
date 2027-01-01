@@ -5,6 +5,7 @@ import {
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
+  FLOW_GUARD_BLOCK,
   FLOW_MAX_BLOCKS,
   FLOW_MAX_LINES,
   FLOW_MAX_LOOP_TIMES,
@@ -24,6 +25,7 @@ const BLOCK_ID_RE = new RegExp(`^[a-z0-9]{1,${BLOCK_ID_MAX_LENGTH}}$`)
 const TITLE_MAX_LENGTH = 80
 
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
+const WRITER_BLOCK_TYPES = new Set([...MODEL_BLOCK_TYPES, FLOW_GUARD_BLOCK])
 const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
 
 const ECHOED_FIELD = 'text'
@@ -301,9 +303,9 @@ function showsAll(graph, written) {
 function isSentUnapproved(graph, { send, start }) {
   const blocksById = new Map(graph.blocks.map(block => [block.id, block]))
   const used = listUsedReferences(graph, send.values.text)
-  const models = graph.blocks.filter(block => MODEL_BLOCK_TYPES.has(block.type) && writtenBy(used, block).length > 0)
+  const writers = graph.blocks.filter(block => WRITER_BLOCK_TYPES.has(block.type) && writtenBy(used, block).length > 0)
 
-  return [start, ...models].some(writer => {
+  return [start, ...writers].some(writer => {
     const written = writer === start ? [] : writtenBy(used, writer)
     const approval = { blocksById, shows: showsAll(graph, written) }
 
