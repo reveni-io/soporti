@@ -82,6 +82,7 @@ function countsOf(run) {
 
 export function describeProgress(run, { isShort = false } = {}) {
   const counts = countsOf(run)
+
   if (!counts?.total) return describeStep(run.step)
 
   const texts = isShort ? SHORT_PROGRESS : LONG_PROGRESS

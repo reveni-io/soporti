@@ -20,6 +20,7 @@ export default function ReviewMark({ look }) {
   if (look === REVIEW_MARK_LIVE) return <span className="review-mark review-mark--live" aria-hidden="true" />
 
   const icon = ICONS[look]
+
   if (!icon) return null
 
   return (

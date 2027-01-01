@@ -6,6 +6,7 @@ import AdminReviews from './AdminReviews.jsx'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
+const API_PREFIX_RE = /^.*\/api/
 
 const RUNNING_REVIEW = {
   jobId: 7,
@@ -201,7 +202,7 @@ describe('AdminReviews', () => {
 
     await advance(POLL_INTERVAL_MS * 4)
     expect(global.fetch).toHaveBeenCalledTimes(6)
-    expect(global.fetch.mock.calls.map(([url]) => url.replace(/^.*\/api/, '/api'))).toEqual([
+    expect(global.fetch.mock.calls.map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
       '/api/admin/reviews/activity',
       '/api/admin/reviews?tab=open&page=1',
       '/api/admin/reviews/activity',
@@ -237,7 +238,7 @@ describe('AdminReviews', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByText('Translate the return portal')).toBeInTheDocument()
-    expect(listCalls().map(([url]) => url.replace(/^.*\/api/, '/api'))).toEqual([
+    expect(listCalls().map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
       '/api/admin/reviews?tab=open&page=1',
       '/api/admin/reviews?tab=closed&page=1',
       '/api/admin/reviews?tab=closed&page=1',

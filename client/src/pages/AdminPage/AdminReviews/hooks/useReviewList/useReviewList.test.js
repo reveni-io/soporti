@@ -1,0 +1,86 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { useReviewList } from './useReviewList.js'
+
+const CLOCK_AHEAD_MS = 60_000
+const IDLE_ACTIVITY = { concurrency: 1, webhookConfigured: true, running: [], waiting: [], lastFinishedAt: null }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function listBody(fields) {
+  return { pullRequests: [], counts: { open: 45, closed: 3, all: 48 }, total: 45, page: 1, pageSize: 20, ...fields }
+}
+
+function routeFetch(list) {
+  return vi.fn(async url => {
+    if (url.includes('/api/admin/reviews/activity')) {
+      return respond({ now: new Date(Date.now() + CLOCK_AHEAD_MS).toISOString(), ...IDLE_ACTIVITY })
+    }
+
+    return respond(await list(url))
+  })
+}
+
+function listUrls() {
+  return global.fetch.mock.calls.map(([url]) => url).filter(url => !url.includes('/activity'))
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('useReviewList', () => {
+  it('loads the open tab from its first page with what runs and how far the server clock is', async () => {
+    global.fetch = routeFetch(() => listBody())
+
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.tab).toBe('open')
+    expect(result.current.data.list.total).toBe(45)
+    expect(result.current.data.activity.running).toEqual([])
+    expect(Math.abs(result.current.data.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(1000)
+    expect(listUrls()).toHaveLength(1)
+    expect(listUrls()[0]).toContain('/api/admin/reviews?tab=open&page=1')
+  })
+
+  it('says it is updating while the picked tab loads and starts it from its first page', async () => {
+    const closed = {}
+    global.fetch = routeFetch(url => {
+      if (!url.includes('tab=closed')) return listBody()
+
+      return new Promise(resolve => {
+        closed.resolve = () => resolve(listBody({ total: 3 }))
+      })
+    })
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => result.current.setPage(2))
+    await waitFor(() => expect(result.current.isUpdating).toBe(false))
+
+    act(() => result.current.selectTab('closed'))
+
+    expect(result.current.tab).toBe('closed')
+    expect(result.current.isUpdating).toBe(true)
+    await waitFor(() => expect(listUrls()).toHaveLength(3))
+    expect(listUrls()[2]).toContain('tab=closed&page=1')
+    await act(async () => closed.resolve())
+    expect(result.current.isUpdating).toBe(false)
+    expect(result.current.data.list.total).toBe(3)
+  })
+
+  it('goes back to the last page when the list got shorter than the page it is on', async () => {
+    const totals = [45, 10]
+    global.fetch = routeFetch(() => listBody({ total: totals.shift() ?? 10 }))
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    act(() => result.current.setPage(3))
+
+    await waitFor(() => expect(listUrls()).toHaveLength(3))
+    expect(listUrls()[1]).toContain('tab=open&page=3')
+    expect(listUrls()[2]).toContain('tab=open&page=1')
+  })
+})

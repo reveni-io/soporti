@@ -3,6 +3,8 @@ import { describeOpened, describePlace, describeProgress, describeRowState, pull
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const RUN = { kind: 'review_requested', step: 'finding', passesDone: 6, passesTotal: 49, checksDone: 0, checksTotal: 0 }
+const PR = { reviewsDone: 1, commitsSinceReview: 0, hasCommitsSinceReview: false }
+const ACTIVITY = { running: [], waiting: [], now: NOW }
 
 describe('describeProgress', () => {
   it('counts the passes while looking for problems and the checks while checking the findings', () => {
@@ -41,9 +43,6 @@ describe('describeOpened', () => {
 })
 
 describe('describeRowState', () => {
-  const PR = { reviewsDone: 1, commitsSinceReview: 0, hasCommitsSinceReview: false }
-  const ACTIVITY = { running: [], waiting: [], now: NOW }
-
   function rowWith(review, fields = {}) {
     return { ...PR, ...fields, review: { id: 40, reason: null, approved: null, finishedAt: null, ...review } }
   }

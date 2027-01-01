@@ -29,13 +29,15 @@ export default function ReviewedPullRequests({ list, activity, now, tab, isUpdat
   }
 
   const options = TABS.map(entry => ({ value: entry.value, label: entry.label, count: list.counts[entry.value] }))
-  const rows = list.pullRequests.map(pr => ({
-    key: pr.id,
-    cells: [
-      <PullRequestCell key="pr" pr={pr} now={now} />,
-      <ReviewCell key="review" pr={pr} activity={activity} now={now} />,
-    ],
-  }))
+  const rows = list.pullRequests.map(pr => {
+    return {
+      key: pr.id,
+      cells: [
+        <PullRequestCell key="pr" pr={pr} now={now} />,
+        <ReviewCell key="review" pr={pr} activity={activity} now={now} />,
+      ],
+    }
+  })
   const tableClass = isUpdating ? 'card reviewed-prs__table reviewed-prs__table--updating' : 'card reviewed-prs__table'
 
   return (
