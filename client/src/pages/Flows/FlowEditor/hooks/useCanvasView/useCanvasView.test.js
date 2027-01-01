@@ -18,8 +18,10 @@ describe('useCanvasView', () => {
     const check = { id: 'b', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const reply = { id: 'c', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Note', ref: 'note', values: {} }
     const toCheck = { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }
+
     const nodes = [start, check, reply].map(toNode)
     const edges = [toCheck].map(toEdge)
+
     const marks = { blocks: { a: FLOW_RUN_DONE, b: FLOW_RUN_WAITING }, ports: new Set([`a:${FLOW_OUT_PORT}`]) }
 
     const { result } = renderHook(() => useCanvasView({ nodes, edges, marks, palette: null }))
@@ -34,6 +36,7 @@ describe('useCanvasView', () => {
     const check = { id: 'b', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const reply = { id: 'c', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Note', ref: 'note', values: {} }
     const toCheck = { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }
+
     const nodes = [start, check, reply].map(toNode)
     const edges = [toCheck].map(toEdge)
 

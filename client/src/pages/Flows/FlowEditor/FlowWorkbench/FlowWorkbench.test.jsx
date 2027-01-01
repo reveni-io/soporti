@@ -16,6 +16,7 @@ import {
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  FLOW_ZENDESK_TICKETS_TITLE,
 } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import { findUnsavedDraft, keepUnsavedDraft } from '../unsaved-drafts.js'
@@ -78,6 +79,7 @@ vi.mock('@xyflow/react', async importOriginal => {
 const FLOW_PATH = '/api/flows/3'
 const FLOW_TESTS_PATH = `${FLOW_PATH}/tests`
 const FLOW_TEST_PATH = `${FLOW_TESTS_PATH}/11`
+
 const INTEGRATIONS_PATH = '/api/integrations'
 const BOTS_PATH = '/api/bots'
 
@@ -91,7 +93,7 @@ const FLOW_OFF_INCOMPLETE_RE = /The flow is off: this change left it incomplete/
 const LEFT_INCOMPLETE_RE = /this change left it incomplete/
 const FLOW_OFF_RE = /The flow is off/
 const SLACK_MESSAGE_RE = /Slack message/
-const ZENDESK_TICKETS_RE = /Zendesk tickets/
+const ZENDESK_TICKETS_RE = new RegExp(FLOW_ZENDESK_TICKETS_TITLE)
 
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
@@ -731,11 +733,11 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }))
     await userEvent.click(screen.getByRole('button', { name: ZENDESK_TICKETS_RE }))
 
-    expect(screen.getByRole('button', { name: 'Zendesk tickets' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: FLOW_ZENDESK_TICKETS_TITLE })).toBeInTheDocument()
 
     await userEvent.click(undo)
 
-    expect(screen.queryByRole('button', { name: 'Zendesk tickets' })).toBeNull()
+    expect(screen.queryByRole('button', { name: FLOW_ZENDESK_TICKETS_TITLE })).toBeNull()
     expect(undo).toBeDisabled()
   })
 

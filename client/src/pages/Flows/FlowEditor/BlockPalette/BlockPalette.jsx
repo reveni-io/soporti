@@ -1,5 +1,5 @@
 import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
-import { FLOW_START_KIND } from '../../../../constants.js'
+import { FLOW_REFERENCE_PREFIX, FLOW_START_KIND } from '../../../../constants.js'
 import { BLOCK_TYPES, blockTypesOfKind, paletteKinds } from '../../block-catalog.js'
 import './BlockPalette.css'
 
@@ -37,7 +37,7 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
               key={block.id}
               definition={BLOCK_TYPES[block.type]}
               name={block.title}
-              hint={`@${block.ref}`}
+              hint={`${FLOW_REFERENCE_PREFIX}${block.ref}`}
               onClick={() => onPick(block.id)}
             />
           ))}

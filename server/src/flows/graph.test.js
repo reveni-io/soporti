@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_BLOCK_TITLE_MAX_LENGTH,
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
@@ -182,7 +183,7 @@ describe('parseFlowGraph', () => {
         y: 300,
         values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
       },
-      'Every block needs a name of up to 80 characters.',
+      `Every block needs a name of up to ${FLOW_BLOCK_TITLE_MAX_LENGTH} characters.`,
     ],
     [
       {

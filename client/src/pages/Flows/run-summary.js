@@ -42,9 +42,17 @@ const STATUS_TONES = {
 }
 
 const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
-const NO_VALUES = 'Nothing'
-const UNDER_A_SECOND = 'under 1 s'
 const WENT_OTHER_WAY = ' This run went the other way.'
+
+const NO_VALUES = 'Nothing'
+
+const UNDER_A_SECOND = 'under 1 s'
+const SPAN_UNITS = [
+  { below: MS_PER_MINUTE, size: MS_PER_SECOND, label: 's' },
+  { below: MS_PER_HOUR, size: MS_PER_MINUTE, label: 'min' },
+  { below: MS_PER_DAY, size: MS_PER_HOUR, label: 'h' },
+  { below: Infinity, size: MS_PER_DAY, label: 'd' },
+]
 
 const ENDED = new Set([FLOW_RUN_DONE, FLOW_RUN_STOPPED, FLOW_RUN_FAILED])
 
@@ -102,11 +110,10 @@ export function describeStep(step, blocks) {
 
 function formatSpan(ms) {
   if (ms < MS_PER_SECOND) return UNDER_A_SECOND
-  if (ms < MS_PER_MINUTE) return `${Math.round(ms / MS_PER_SECOND)} s`
-  if (ms < MS_PER_HOUR) return `${Math.round(ms / MS_PER_MINUTE)} min`
-  if (ms < MS_PER_DAY) return `${Math.round(ms / MS_PER_HOUR)} h`
 
-  return `${Math.round(ms / MS_PER_DAY)} d`
+  const unit = SPAN_UNITS.find(({ below }) => ms < below)
+
+  return `${Math.round(ms / unit.size)} ${unit.label}`
 }
 
 export function describeTime(step) {

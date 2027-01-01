@@ -16,7 +16,7 @@ import {
 
 vi.mock('@xyflow/react', () => {
   return {
-    ReactFlow: ({ nodes, onNodeClick }) => {
+    ReactFlow: function ReactFlow({ nodes, onNodeClick }) {
       return (
         <div>
           {nodes.map(node => (

@@ -247,6 +247,7 @@ describe('useFlowSave', () => {
 
     expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
 
     rerender({ draft: next })
@@ -322,6 +323,7 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
@@ -342,6 +344,7 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(kept) })
     expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
     expect(findUnsavedDraft(3)).toBeNull()
@@ -464,6 +467,7 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', keepalive: true })
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).name).toBe('Triage tickets')
     expect(onSaved).toHaveBeenCalledTimes(1)

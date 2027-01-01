@@ -180,7 +180,8 @@ export const FLOW_CHANGE_KEY_PREFIX = 'change:'
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
 
 export const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
-export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
+export const FLOW_REFERENCE_PREFIX = '@'
+export const FLOW_REFERENCE_PATTERN = `${FLOW_REFERENCE_PREFIX}(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
 
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,
@@ -375,10 +376,12 @@ export const VIDEO_MAX_ATTACHMENTS = 5
 export const VIDEO_MAX_MESSAGE_INSTANTS = 5
 export const VIDEO_PREVIEW_SOURCE = 'soporti-preview'
 export const VIDEO_PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
+
 export const MS_PER_SECOND = 1000
 export const MS_PER_MINUTE = 60 * MS_PER_SECOND
 export const MS_PER_HOUR = 60 * MS_PER_MINUTE
 export const MS_PER_DAY = 24 * MS_PER_HOUR
+
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90
 export const VIDEO_MAX_REPOS = 5

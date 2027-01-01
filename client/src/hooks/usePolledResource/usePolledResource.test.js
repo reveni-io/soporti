@@ -4,9 +4,12 @@ import { listVideos } from '../../services/services.js'
 import { usePolledResource } from './usePolledResource.js'
 
 const INTERVAL_MS = 1000
+
 const VIDEOS_URL_RE = /\/api\/videos$/
+
 const AUTHORIZATION = 'Bearer tok'
 const GET_OPTIONS = { method: 'GET', headers: { Authorization: AUTHORIZATION } }
+
 const LOAD_ERROR = 'Failed to load your videos'
 
 function isRunning(data) {

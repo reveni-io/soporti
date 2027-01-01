@@ -41,17 +41,20 @@ export const INVALID_RUN_ID = 'Invalid run ID.'
 
 export const FLOW_SPENT_PORT = 'spent'
 
+export const FLOW_NOT_FOUND = 'Flow not found.'
+
 export const FLOW_MAX_BLOCKS = 30
 export const FLOW_MAX_LINES = 60
+export const FLOW_MAX_LOOP_TIMES = 5
+export const FLOW_MAX_OUTPUTS = 3
+
 export const FLOW_MAX_RUNNING = 3
 export const FLOW_MAX_TESTING = 3
 export const FLOW_MAX_PER_USER = 20
-export const FLOW_NOT_FOUND = 'Flow not found.'
+export const FLOW_RUN_SLOT_MS = 30 * 60_000
+
 export const FLOW_TICKET_MAX_LENGTH = 200
 export const FLOW_SAMPLE_MAX_LENGTH = 5000
-export const FLOW_RUN_SLOT_MS = 30 * 60_000
-export const FLOW_MAX_LOOP_TIMES = 5
-export const FLOW_MAX_OUTPUTS = 3
 
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_DONE = 'done'

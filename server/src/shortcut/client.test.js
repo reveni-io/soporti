@@ -955,6 +955,14 @@ describe('postStory', () => {
     const story = await postStory({ name: 'Bug', description: 'x', storyType: 'bug', teamId: 'team-1' })
 
     expect(story).toEqual(CREATED_STORY)
+    expect(sentBody('POST')).toEqual({
+      name: 'Bug',
+      description: 'x',
+      story_type: 'bug',
+      group_id: 'team-1',
+      workflow_state_id: 500,
+      owner_ids: [],
+    })
     expect(requestedPaths().filter(path => STORY_LOOKUP_RE.test(path))).toEqual([])
   })
 })
@@ -970,6 +978,7 @@ describe('postComment', () => {
     mockApi([[COMMENTS_PATH, written, 'POST']])
 
     expect(await postComment({ storyId: COMMENTED_STORY_ID, text: 'Filed automatically' })).toEqual(written)
+    expect(sentBody('POST')).toEqual({ text: 'Filed automatically' })
     expect(requestedPaths()).toEqual([COMMENTS_PATH])
   })
 })

@@ -23,7 +23,7 @@ vi.mock('@xyflow/react', async () => {
   const { useState } = await import('react')
 
   return {
-    ReactFlow: ({ nodes, nodeTypes, onNodeClick, fitView }) => {
+    ReactFlow: function ReactFlow({ nodes, nodeTypes, onNodeClick, fitView }) {
       const [fitted] = useState(() => (fitView ? nodes.map(node => node.id).join(', ') : 'nothing'))
 
       return (

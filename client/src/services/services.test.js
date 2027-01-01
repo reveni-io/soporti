@@ -126,6 +126,7 @@ import {
   uploadVoiceAvatar,
   deleteVoiceAvatar,
 } from './services.js'
+import { CONFLICT_STATUS } from '../constants.js'
 
 const ORIGINAL_BASE = import.meta.env.VITE_API_URL
 const REJECTED_KEY =
@@ -268,8 +269,8 @@ describe('isUnauthorized', () => {
 })
 
 describe('isConflict', () => {
-  it('is true only for a 409', () => {
-    expect(isConflict(new ApiError('taken', 409))).toBe(true)
+  it('is true only for a conflict', () => {
+    expect(isConflict(new ApiError('taken', CONFLICT_STATUS))).toBe(true)
     expect(isConflict(new ApiError('nope', 404))).toBe(false)
     expect(isConflict(null)).toBe(false)
   })

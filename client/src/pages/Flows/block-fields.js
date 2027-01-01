@@ -28,6 +28,7 @@ import {
   FLOW_PICK_FIELD,
   FLOW_QUESTION_BLOCK,
   FLOW_REFERENCE_PATTERN,
+  FLOW_REFERENCE_PREFIX,
   FLOW_REF_FIELD,
   FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
@@ -314,7 +315,7 @@ function pauseFields(textLabel, lateHelp) {
 function mainReference(block) {
   const field = MAIN_FIELDS[block.type] ?? GIVES[block.type](block.values ?? {})[0]
 
-  return field ? `@${block.ref}.${field}` : ''
+  return field ? `${FLOW_REFERENCE_PREFIX}${block.ref}.${field}` : ''
 }
 
 export function sourceChoices(integrations, picked) {
@@ -414,5 +415,7 @@ export function dataFor(block, graph) {
 
   return graph.blocks
     .filter(other => earlier.has(other.id))
-    .flatMap(other => GIVES[other.type](other.values ?? {}).map(field => `@${other.ref}.${field}`))
+    .flatMap(other =>
+      GIVES[other.type](other.values ?? {}).map(field => `${FLOW_REFERENCE_PREFIX}${other.ref}.${field}`)
+    )
 }

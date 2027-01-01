@@ -11,6 +11,7 @@ import {
   FLOW_RUN_DONE,
   FLOW_RUN_WAITING,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  FLOW_ZENDESK_TICKETS_TITLE,
 } from '../../../../constants.js'
 
 vi.mock('@xyflow/react', () => {
@@ -58,7 +59,7 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
-const ZENDESK_TICKETS_RE = /Zendesk tickets/
+const ZENDESK_TICKETS_RE = new RegExp(FLOW_ZENDESK_TICKETS_TITLE)
 
 describe('FlowCanvas', () => {
   it('shows the blocks with the way out after the tries of the picked one', () => {
