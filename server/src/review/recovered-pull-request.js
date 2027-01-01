@@ -43,27 +43,30 @@ function describeReview({ review, read }, comments, reviewerLogin) {
     risk: null,
     effort: null,
     findings: readings
-      .filter(reading => reading.read.value)
+      .filter(reading => reading.read?.value)
       .map(({ id, read }) => ({ ...read.value, githubCommentId: id })),
-    skippedFindings: readings.filter(reading => reading.read.error).length,
+    skippedFindings: readings.filter(reading => reading.read?.error).length,
   }
 }
 
-async function readWalkthrough({ repoFullName, prNumber }, reviewerLogin) {
+async function readWalkthrough({ repoFullName, prNumber }, { reviewerLogin, logger }) {
   const comments = await listIssueComments(repoFullName, prNumber)
   const walkthrough = comments.find(comment => {
     return isSameLogin(comment.user?.login, reviewerLogin) && comment.body?.includes(REVIEW_WALKTHROUGH_MARKER)
   })
+  const read = walkthrough ? readPublishedWalkthrough(walkthrough.body) : null
 
-  return walkthrough ? readPublishedWalkthrough(walkthrough.body) : null
+  if (read?.error) logger.error(`[review] Could not read the walkthrough of ${repoFullName}#${prNumber}: ${read.error}`)
+
+  return read?.value ?? null
 }
 
-async function addWalkthrough(target, recovered, { lastOwn, reviewerLogin }) {
+async function addWalkthrough(target, recovered, { lastOwn, reviewerLogin, logger }) {
   const last = recovered.find(review => review.githubReviewId === String(lastOwn.review.id))
 
   if (!last) return
 
-  const walkthrough = await readWalkthrough(target, reviewerLogin)
+  const walkthrough = await readWalkthrough(target, { reviewerLogin, logger })
 
   if (walkthrough?.commit !== shortSha(last.headSha)) return
 
@@ -114,7 +117,7 @@ export async function recoverPullRequest(
   const recovered = readable.map(entry => describeReview(entry, comments, reviewerLogin))
   const counts = describeCounts(recovered, inWindow.length - readable.length)
 
-  await addWalkthrough(target, recovered, { lastOwn: own.at(-1), reviewerLogin })
+  await addWalkthrough(target, recovered, { lastOwn: own.at(-1), reviewerLogin, logger })
 
   const saved = await saveRecoveredPullRequest({ ...target, title: pullRequest.title }, recovered)
 

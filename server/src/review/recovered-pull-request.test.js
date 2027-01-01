@@ -92,6 +92,7 @@ const COMMENTS = [
   findingComment(9003, { user: { login: 'dana' } }),
   findingComment(9004, { body: 'Not a finding.' }),
   findingComment(9005, { pull_request_review_id: 999 }),
+  findingComment(9006, { body: '**🐛 Bug** | **🟣 Urgent**\n\n**Cannot be read.**' }),
 ]
 
 const logger = { error: vi.fn() }
@@ -211,6 +212,20 @@ describe('recoverPullRequest', () => {
     expect(reviews.map(review => review.githubReviewId)).toEqual(['101'])
     expect(reviews[0]).toMatchObject({ summary: null, risk: null, effort: null })
     expect(listIssueComments).not.toHaveBeenCalled()
+  })
+
+  it('logs a walkthrough it cannot read without its text and saves the last review without it', async () => {
+    listIssueComments.mockResolvedValue([
+      { user: { login: REVIEWER }, body: '<!-- soporti:walkthrough -->\n## 📝 Walkthrough\n\nSecret ghp_' },
+    ])
+
+    await recoverPullRequest({ repoFullName: 'acme/shop', pullRequest: PULL_REQUEST }, OPTIONS)
+
+    expect(saveRecoveredPullRequest.mock.calls[0][1][1]).toMatchObject({ summary: null, risk: null, effort: null })
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      '[review] Could not read the walkthrough of acme/shop#7: unknown merge risk'
+    )
   })
 
   it('keeps the walkthrough away when it describes another commit', async () => {
