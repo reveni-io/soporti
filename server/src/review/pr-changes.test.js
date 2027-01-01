@@ -152,7 +152,9 @@ describe('recordPullRequestChange', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
-      '[review] Failed to save the synchronize change of acme/shop#12:',
+      '[review] Failed to save the %s change of %s:',
+      'synchronize',
+      'acme/shop#12',
       expect.any(Error)
     )
   })

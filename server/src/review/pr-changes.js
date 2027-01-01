@@ -29,6 +29,6 @@ export async function recordPullRequestChange(change, { logger = console } = {})
     if (action === PR_ACTION_CLOSED && stored.state !== PR_STATE_OPEN) await dropWaitingReviewJobs(subject)
     if (action === PR_ACTION_SYNCHRONIZE) await countCommitsSinceReview(stored.id, change)
   } catch (err) {
-    logger.error(`[review] Failed to save the ${action} change of ${subject}:`, err)
+    logger.error('[review] Failed to save the %s change of %s:', action, subject, err)
   }
 }
