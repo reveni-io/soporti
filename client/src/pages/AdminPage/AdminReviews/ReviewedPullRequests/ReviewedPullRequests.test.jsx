@@ -124,7 +124,10 @@ describe('ReviewedPullRequests', () => {
   it('keeps the current rows on screen, marked as busy and without paging, while another tab or page loads', () => {
     render(
       <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })], { total: 45 })}
+        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })], {
+          total: 45,
+          page: 2,
+        })}
         activity={NO_ACTIVITY}
         now={NOW}
         tab="closed"
