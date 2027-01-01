@@ -895,7 +895,7 @@ describe('listReviewThreads', () => {
     }
   }
 
-  it('returns each thread with who resolved it, its location and every comment with its link and dates', async () => {
+  it('returns each thread with who resolved it, its location and every comment with its author association, link and dates', async () => {
     mockGraphql.mockResolvedValue(
       threadsPage([
         threadNode('PRRT_a', {
@@ -907,6 +907,7 @@ describe('listReviewThreads', () => {
               {
                 fullDatabaseId: '4224005529',
                 author: { login: 'soporti-bot' },
+                authorAssociation: 'NONE',
                 body: '**[major]** bug',
                 url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
                 createdAt: '2027-01-01T09:00:00Z',
@@ -915,6 +916,7 @@ describe('listReviewThreads', () => {
               {
                 fullDatabaseId: '4224005530',
                 author: { login: 'dev' },
+                authorAssociation: 'MEMBER',
                 body: 'fixed',
                 url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
                 createdAt: '2027-01-01T09:30:00Z',
@@ -948,6 +950,7 @@ describe('listReviewThreads', () => {
           {
             databaseId: '4224005529',
             author: 'soporti-bot',
+            authorAssociation: 'NONE',
             body: '**[major]** bug',
             url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
             createdAt: '2027-01-01T09:00:00Z',
@@ -956,6 +959,7 @@ describe('listReviewThreads', () => {
           {
             databaseId: '4224005530',
             author: 'dev',
+            authorAssociation: 'MEMBER',
             body: 'fixed',
             url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
             createdAt: '2027-01-01T09:30:00Z',
@@ -971,7 +975,17 @@ describe('listReviewThreads', () => {
         path: 'src/b.js',
         line: 4,
         hasAllComments: true,
-        comments: [{ databaseId: null, author: '', body: '', url: null, createdAt: null, updatedAt: null }],
+        comments: [
+          {
+            databaseId: null,
+            author: '',
+            authorAssociation: null,
+            body: '',
+            url: null,
+            createdAt: null,
+            updatedAt: null,
+          },
+        ],
       },
     ])
   })

@@ -89,7 +89,7 @@ beforeEach(() => {
 })
 
 describe('listWatchedPullRequests', () => {
-  it('watches the open PRs with a finding neither checked as fixed nor with a live reply, closed thread or not, and the closed ones not read since they closed', async () => {
+  it('watches the open PRs with a finding neither checked as fixed nor fixed or declined by its last deciding live reply, and the closed ones not read since they closed', async () => {
     results = [[{ id: 5, repoFullName: 'acme/shop', prNumber: 7 }]]
 
     const watched = await listWatchedPullRequests()
@@ -99,20 +99,24 @@ describe('listWatchedPullRequests', () => {
     expect(sql).toBe(
       '("pr_review_findings"."github_comment_id" is not null and ((' +
         '"reviewed_pull_requests"."state" = $1 and ' +
-        'case when "pr_review_findings"."fixed_checked_at" is not null then $2 ' +
-        'when exists (select 1 from "pr_review_finding_replies" where "pr_review_finding_replies"."finding_id" = "pr_review_findings"."id" and "pr_review_finding_replies"."deleted_at" is null) ' +
-        'then $3 when "pr_review_findings"."thread_resolved_at" is not null then $4 else $5 end not in ($6, $7)) or (' +
-        '"reviewed_pull_requests"."state" <> $8 and ("reviewed_pull_requests"."threads_read_at" is null or ' +
+        'case when "pr_review_findings"."fixed_checked_at" is not null then $2 else coalesce((' +
+        'select "pr_review_finding_replies"."decision" from "pr_review_finding_replies" ' +
+        'where "pr_review_finding_replies"."finding_id" = "pr_review_findings"."id" and "pr_review_finding_replies"."deleted_at" is null ' +
+        'and "pr_review_finding_replies"."decision" in ($3, $4) ' +
+        'order by "pr_review_finding_replies"."github_created_at" desc, "pr_review_finding_replies"."id" desc limit 1), ' +
+        'case when "pr_review_findings"."thread_resolved_at" is not null then $5 else $6 end) end not in ($7, $8)) or (' +
+        '"reviewed_pull_requests"."state" <> $9 and ("reviewed_pull_requests"."threads_read_at" is null or ' +
         '"reviewed_pull_requests"."threads_read_at" < "reviewed_pull_requests"."closed_at"))))'
     )
     expect(params).toEqual([
       'open',
       'fixed',
-      'answered',
+      'fixed',
+      'declined',
       'closed_unanswered',
       'unanswered',
       'fixed',
-      'answered',
+      'declined',
       'open',
     ])
   })

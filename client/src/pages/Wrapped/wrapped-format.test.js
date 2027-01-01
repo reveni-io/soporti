@@ -79,6 +79,7 @@ describe('formatNames with an older edition', () => {
 describe('channelLabel', () => {
   it('names the known channels and falls back to the id', () => {
     expect(channelLabel('pr_review')).toBe('Pull request reviews')
+    expect(channelLabel('pr_review_reply')).toBe('Review replies')
     expect(channelLabel('mcp')).toBe('MCP')
     expect(channelLabel('carrier_pigeon')).toBe('carrier_pigeon')
   })

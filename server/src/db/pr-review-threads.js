@@ -2,19 +2,19 @@ import { and, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullRequests } from './schema.js'
 import { upsertFindingReplies } from './pr-review-finding-replies.js'
-import { PR_STATE_OPEN } from '../constants.js'
+import { PR_STATE_OPEN, REVIEW_ANSWER_DECLINED, REVIEW_ANSWER_FIXED } from '../constants.js'
 
-const FINDING_FIXED = 'fixed'
-const FINDING_ANSWERED = 'answered'
 const FINDING_CLOSED_UNANSWERED = 'closed_unanswered'
 const FINDING_UNANSWERED = 'unanswered'
+const ANSWERS = [REVIEW_ANSWER_FIXED, REVIEW_ANSWER_DECLINED]
 
-const HAS_LIVE_REPLY = sql`exists (select 1 from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null)`
-const FINDING_ANSWER_STATE = sql`case when ${prReviewFindings.fixedCheckedAt} is not null then ${FINDING_FIXED} when ${HAS_LIVE_REPLY} then ${FINDING_ANSWERED} when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
+const LAST_ANSWER = sql`(select ${prReviewFindingReplies.decision} from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null and ${inArray(prReviewFindingReplies.decision, ANSWERS)} order by ${prReviewFindingReplies.githubCreatedAt} desc, ${prReviewFindingReplies.id} desc limit 1)`
+const NO_ANSWER_STATE = sql`case when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
+const FINDING_ANSWER_STATE = sql`case when ${prReviewFindings.fixedCheckedAt} is not null then ${REVIEW_ANSWER_FIXED} else coalesce(${LAST_ANSWER}, ${NO_ANSWER_STATE}) end`
 
 const IS_OPEN_AND_UNANSWERED = and(
   eq(reviewedPullRequests.state, PR_STATE_OPEN),
-  notInArray(FINDING_ANSWER_STATE, [FINDING_FIXED, FINDING_ANSWERED])
+  notInArray(FINDING_ANSWER_STATE, ANSWERS)
 )
 const IS_CLOSED_WITHOUT_LAST_READ = and(
   ne(reviewedPullRequests.state, PR_STATE_OPEN),

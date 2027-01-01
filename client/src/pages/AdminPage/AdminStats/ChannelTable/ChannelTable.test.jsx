@@ -32,6 +32,13 @@ describe('ChannelTable', () => {
     expect(screen.getAllByText('61.5s')).toHaveLength(2)
   })
 
+  it('names the runs that read the replies to review findings apart from the reviews', () => {
+    render(<ChannelTable rows={[ROW, { ...ROW, channel: 'pr_review_reply', runs: 15, inputTokens: 21_000 }]} />)
+
+    expect(screen.getByText('PR reviews')).toBeInTheDocument()
+    expect(screen.getByText('PR review replies')).toBeInTheDocument()
+  })
+
   it('falls back to the raw channel when it has no label', () => {
     render(<ChannelTable rows={[{ ...ROW, channel: 'future_channel' }]} />)
 

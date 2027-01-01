@@ -44,6 +44,7 @@ const REVIEW_THREADS_QUERY = `query ($owner: String!, $repo: String!, $number: I
             nodes {
               fullDatabaseId
               author { login }
+              authorAssociation
               body
               url
               createdAt
@@ -410,6 +411,7 @@ function summarizeThreadComment(comment) {
   return {
     databaseId: comment.fullDatabaseId ?? null,
     author: comment.author?.login ?? '',
+    authorAssociation: comment.authorAssociation ?? null,
     body: comment.body ?? '',
     url: comment.url ?? null,
     createdAt: comment.createdAt ?? null,

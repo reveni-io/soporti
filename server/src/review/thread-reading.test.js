@@ -23,6 +23,7 @@ function comment(databaseId, author, body = `comment by ${author}`) {
   return {
     databaseId,
     author,
+    authorAssociation: 'MEMBER',
     body,
     url: `https://github.com/acme/shop/pull/7#discussion_r${databaseId}`,
     createdAt: '2027-01-01T09:30:00Z',
@@ -75,6 +76,7 @@ describe('saveFindingThreads', () => {
           {
             githubCommentId: '4224005530',
             author: 'dev',
+            authorAssociation: 'MEMBER',
             body: 'It is intended, see the story.',
             url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
             githubCreatedAt: new Date('2027-01-01T09:30:00Z'),
