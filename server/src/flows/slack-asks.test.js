@@ -29,6 +29,8 @@ const UNDER_LIMIT_BEFORE_ESCAPING_LENGTH = 2440
 const ESCAPED_SIGNS_COUNT = 20
 const A_SECOND_MS = 1000
 const ANSWERED_BEFORE_DEADLINE_MS = 60_000
+const SHORT_LINES_PAST_LIMIT = 1333
+const KEY_LIKE_SECRET = `sk-${'a'.repeat(24)}`
 
 function captureHandler() {
   const app = { action: vi.fn() }
@@ -115,7 +117,7 @@ describe('buildAskMessage', () => {
       userId: 9,
       kind: 'question',
       title: 'You say yes',
-      text: 'ok\n'.repeat(1333),
+      text: 'ok\n'.repeat(SHORT_LINES_PAST_LIMIT),
       isEditable: true,
       flowId: 3,
       isTest: false,
@@ -153,7 +155,7 @@ describe('buildAskMessage', () => {
   })
 
   it('hides a secret written in the name of the flow or the block', () => {
-    const secret = `sk-${'a'.repeat(24)}`
+    const secret = KEY_LIKE_SECRET
     const flow = { id: 3, name: `Legal ${secret}` }
     const ask = {
       id: 21,
@@ -338,7 +340,7 @@ describe('registerFlowAskActions', () => {
   })
 
   it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
-    const text = `Send the key sk-${'a'.repeat(24)} to the customer?`
+    const text = `Send the key ${KEY_LIKE_SECRET} to the customer?`
     const flow = { id: 3, name: 'Legal reply' }
     const approval = {
       id: 21,
@@ -402,7 +404,7 @@ describe('registerFlowAskActions', () => {
 
   it('hides a secret written in the name of the flow when it says what was answered', async () => {
     const [, handler] = captureHandler()
-    const secret = `sk-${'a'.repeat(24)}`
+    const secret = KEY_LIKE_SECRET
 
     getFlowAsk.mockResolvedValue({
       id: 21,

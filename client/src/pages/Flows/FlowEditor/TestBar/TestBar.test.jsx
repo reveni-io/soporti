@@ -12,6 +12,8 @@ describe('TestBar', () => {
 
     const customer = screen.getByRole('textbox', { name: 'Customer' })
 
+    expect(screen.queryByRole('button', { name: 'Stop the test' })).toBeNull()
+
     await userEvent.clear(customer)
     await userEvent.type(customer, 'Marta')
     await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
@@ -43,6 +45,44 @@ describe('TestBar', () => {
     expect(screen.getByText('Failed.')).toBeInTheDocument()
     expect(onStart).toHaveBeenCalledTimes(1)
     expect(onStart).toHaveBeenCalledWith({})
+  })
+
+  it('keeps the focus on the button when a test starts and when it ends', async () => {
+    const onStart = vi.fn()
+    const onStop = vi.fn()
+
+    const { rerender } = render(
+      <TestBar startType={FLOW_SCHEDULE_BLOCK} test={null} isBusy={false} onStart={onStart} onStop={onStop} />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
+
+    rerender(
+      <TestBar
+        startType={FLOW_SCHEDULE_BLOCK}
+        test={{ run: { status: 'running' }, ask: null }}
+        isBusy={false}
+        onStart={onStart}
+        onStop={onStop}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Stop the test' })).toHaveFocus()
+
+    rerender(
+      <TestBar
+        startType={FLOW_SCHEDULE_BLOCK}
+        test={{ run: { status: 'done' }, ask: null }}
+        isBusy={false}
+        onStart={onStart}
+        onStop={onStop}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Test flow' })).toHaveFocus()
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(onStart).toHaveBeenCalledWith({})
+    expect(onStop).not.toHaveBeenCalled()
   })
 
   it('offers to stop the test while one is going, running or waiting for an answer, instead of starting another', async () => {

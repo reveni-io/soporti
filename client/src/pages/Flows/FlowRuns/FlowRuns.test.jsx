@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { FLOW_RUNS_POLL_MS } from '../../../constants.js'
 import { flowRunPath } from '../block-catalog.js'
 import FlowRuns from './FlowRuns.jsx'
 
@@ -37,8 +38,6 @@ vi.mock('@xyflow/react', async () => {
     useUpdateNodeInternals: () => vi.fn(),
   }
 })
-
-const RUNS_POLL_MS = 3000
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const TRIAGE_RE = /Triage/
@@ -571,7 +570,7 @@ describe('FlowRuns', () => {
     expect(detail).toBeEmptyDOMElement()
     expect(within(diagram).getByText('Fits a, b, c')).toBeInTheDocument()
 
-    await act(() => vi.advanceTimersByTimeAsync(RUNS_POLL_MS))
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_RUNS_POLL_MS))
 
     expect(await within(detail).findByText('Gave')).toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toBe(detail)

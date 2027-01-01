@@ -17,12 +17,14 @@ import {
   removeGoogleConnection,
   saveGoogleConnection,
 } from '../google-workspace/settings.js'
-import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 import { listViews as listZendeskViews } from '../zendesk/client.js'
 import { listTeams as listShortcutTeams } from '../shortcut/client.js'
 import { isShortcutConfigured } from '../shortcut/settings.js'
 import { listUsableGuards } from '../guards/registry.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
+
+const refuseFlowListsToApiKeys = refuseApiKeys('API keys cannot read what flows pick from.')
 
 const router = Router()
 
@@ -198,7 +200,7 @@ router.get('/zendesk/views', async (req, res) => {
   }
 })
 
-router.get('/shortcut/teams', async (_req, res) => {
+router.get('/shortcut/teams', refuseFlowListsToApiKeys, async (_req, res) => {
   try {
     if (!(await isShortcutConfigured())) return res.status(404).json({ error: SHORTCUT_NOT_SET_UP_ERROR })
 
@@ -211,7 +213,7 @@ router.get('/shortcut/teams', async (_req, res) => {
   }
 })
 
-router.get('/guards', async (_req, res) => {
+router.get('/guards', refuseFlowListsToApiKeys, async (_req, res) => {
   try {
     const guards = await listUsableGuards()
 

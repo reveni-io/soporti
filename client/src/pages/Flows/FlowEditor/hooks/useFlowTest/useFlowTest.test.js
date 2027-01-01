@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { FLOW_TEST_POLL_MS } from '../../../../../constants.js'
 import { useFlowTest } from './useFlowTest.js'
 
-const TWO_POLLS_MS = 3000
+const TWO_POLLS_MS = 2 * FLOW_TEST_POLL_MS
 const TESTS_PATH = '/api/flows/3/tests'
 const TEST_RUN_PATH = `${TESTS_PATH}/11`
 const START_TEST_ROUTE = `POST ${TESTS_PATH}`

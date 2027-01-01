@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import DeleteControl from '../../../../common/DeleteControl/DeleteControl.jsx'
-import { FLOW_VIEW_EDITOR } from '../../../../constants.js'
+import { FLOW_NAME_MAX_LENGTH, FLOW_VIEW_EDITOR } from '../../../../constants.js'
 import BlockInspector from '../BlockInspector/BlockInspector.jsx'
 import FlowCanvas from '../FlowCanvas/FlowCanvas.jsx'
 import FlowHeader from '../../FlowHeader/FlowHeader.jsx'
@@ -14,7 +14,6 @@ import { useFlowTest } from '../hooks/useFlowTest/useFlowTest.js'
 import { usePickLists } from '../hooks/usePickLists/usePickLists.js'
 import './FlowWorkbench.css'
 
-const NAME_MAX_LENGTH = 80
 const NOT_SAVED_PREFIX = 'Not saved: '
 const SAVING_STATUS = 'Saving…'
 const SAVED_STATUS = 'Saved'
@@ -61,7 +60,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           className="input flow-workbench__name"
           aria-label="Flow name"
           value={name}
-          maxLength={NAME_MAX_LENGTH}
+          maxLength={FLOW_NAME_MAX_LENGTH}
           onChange={handleNameChange}
         />
         <p className="flow-workbench__status" role="status">

@@ -122,6 +122,7 @@ export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
 export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_GMAIL_SEND = 'send'
+export const FLOW_GMAIL_DRAFT = 'draft'
 export const FLOW_SHORTCUT_BUG = 'bug'
 export const FLOW_SHORTCUT_FEATURE = 'feature'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
@@ -172,7 +173,15 @@ export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value
 export const FLOW_TIME_HOUR = 'hour'
 export const FLOW_TIME_DAY = 'day'
 export const FLOW_TIME_NONE = 'none'
+export const FLOW_NAME_MAX_LENGTH = 80
+export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
+
 export const FLOW_CUSTOMER_FIELD = 'customer'
+export const FLOW_SUBJECT_FIELD = 'subject'
+export const FLOW_BODY_FIELD = 'body'
+
+export const FLOW_RUNS_POLL_MS = 3000
+export const FLOW_TEST_POLL_MS = 1500
 
 export const FLOW_WAIT_TIMES = [
   { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },

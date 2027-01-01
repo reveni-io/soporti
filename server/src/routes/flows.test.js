@@ -765,6 +765,7 @@ describe('flows routes', () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
 
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getFlow.mockResolvedValue({
         ...flow,
         graph: {
@@ -1074,6 +1075,7 @@ describe('flows routes', () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
 
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getFlow.mockResolvedValue({
         ...flow,
         graph: {
@@ -1116,6 +1118,7 @@ describe('flows routes', () => {
 
     it('refuses a flow that cannot run, and returns 500 when it breaks', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getFlow
         .mockResolvedValueOnce({
           id: 3,

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { FLOW_NAME_MAX_LENGTH } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import { findUnsavedDraft, keepUnsavedDraft } from '../unsaved-drafts.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
@@ -112,6 +113,8 @@ describe('FlowWorkbench', () => {
     )
 
     const name = await screen.findByRole('textbox', { name: 'Flow name' })
+
+    expect(name).toHaveAttribute('maxLength', String(FLOW_NAME_MAX_LENGTH))
 
     await userEvent.type(name, ' to Slack')
 

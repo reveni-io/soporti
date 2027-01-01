@@ -1,10 +1,8 @@
 import { useCallback, useState } from 'react'
-import { FLOW_RUN_RUNNING } from '../../../../../constants.js'
+import { FLOW_RUN_RUNNING, FLOW_TEST_POLL_MS } from '../../../../../constants.js'
 import { getFlowTest, isUnauthorized, stopFlowTest, testFlow } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { describeTestStep, isTestLive, lastStepOf, markTest } from '../../flow-test.js'
-
-const POLL_MS = 1500
 
 export function useFlowTest({ token, flowId, flush, onLogout }) {
   const [runId, setRunId] = useState(null)
@@ -20,7 +18,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
   )
   const { data, replaceData, error, reload } = usePolledResource(fetchTest, {
     token,
-    intervalMs: POLL_MS,
+    intervalMs: FLOW_TEST_POLL_MS,
     shouldPoll: isTestLive,
     onLogout,
   })

@@ -1,10 +1,16 @@
 import { useState } from 'react'
-import { FLOW_CUSTOMER_FIELD, FLOW_GMAIL_EMAILS_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../../constants.js'
+import {
+  FLOW_BODY_FIELD,
+  FLOW_CUSTOMER_FIELD,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_SUBJECT_FIELD,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../../constants.js'
 
 const SAMPLE_TICKET = {
-  subject: 'My order arrived damaged',
+  [FLOW_SUBJECT_FIELD]: 'My order arrived damaged',
   [FLOW_CUSTOMER_FIELD]: 'Alex Kim',
-  body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
+  [FLOW_BODY_FIELD]: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
 }
 
 const SAMPLES = {
@@ -16,9 +22,9 @@ export function useTestSample(startType) {
   const [sample, setSample] = useState(SAMPLE_TICKET)
   const kind = SAMPLES[startType]
   const fields = [
-    { name: 'subject', label: 'Subject' },
+    { name: FLOW_SUBJECT_FIELD, label: 'Subject' },
     { name: FLOW_CUSTOMER_FIELD, label: kind?.person },
-    { name: 'body', label: 'Message' },
+    { name: FLOW_BODY_FIELD, label: 'Message' },
   ]
 
   function updateField(name, value) {

@@ -61,12 +61,13 @@ describe('runFlowGraph', () => {
     expect(ranBlocks(result)).toBe('abcde')
     expect(result.ending).toBeNull()
     expect(execute).toHaveBeenCalledTimes(5)
-    expect(execute).toHaveBeenLastCalledWith(blocks[4], {
-      ticket: { done: 'a' },
-      draft: { done: 'b' },
-      review: { done: 'c' },
-      holds: {},
-    })
+    expect(execute.mock.calls).toEqual([
+      [blocks[0], {}],
+      [blocks[1], { ticket: { done: 'a' } }],
+      [blocks[2], { ticket: { done: 'a' }, draft: { done: 'b' } }],
+      [blocks[3], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' } }],
+      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }],
+    ])
   })
 
   it('runs two blocks side by side and the block that joins them once', async () => {
@@ -140,7 +141,17 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('abcdef')
     expect(execute).toHaveBeenCalledTimes(6)
-    expect(execute).toHaveBeenLastCalledWith(blocks[5], expect.objectContaining({ holds: {}, note: { done: 'e' } }))
+    expect(execute.mock.calls).toEqual([
+      [blocks[0], {}],
+      [blocks[1], { ticket: { done: 'a' } }],
+      [blocks[2], { ticket: { done: 'a' } }],
+      [blocks[3], { ticket: { done: 'a' } }],
+      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }],
+      [
+        blocks[5],
+        { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {}, note: { done: 'e' } },
+      ],
+    ])
   })
 
   it('does not make a join wait for a way the flow did not take', async () => {
@@ -720,7 +731,11 @@ describe('runFlowGraph', () => {
 
     expect(ranBlocks(result)).toBe('acde')
     expect(execute).toHaveBeenCalledTimes(3)
-    expect(execute).toHaveBeenNthCalledWith(1, blocks[2], { ticket: { id: '7' } })
+    expect(execute.mock.calls).toEqual([
+      [blocks[2], { ticket: { id: '7' } }],
+      [blocks[3], { ticket: { id: '7' }, review: { seen: '7' } }],
+      [blocks[4], { ticket: { id: '7' }, review: { seen: '7' }, holds: {} }],
+    ])
     expect(result.steps[1]).toEqual({ blockId: 'c', port: 'out', values: { seen: '7' }, got: 'Read 7', took: 0 })
     expect(result.steps.at(-1).took).toBe(STEP_MS)
   })

@@ -39,6 +39,7 @@ describe('WaitingAsk', () => {
     expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
+    expect(global.fetch.mock.calls[0][1].method).toBe('POST')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'We will delete your data.' })
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })

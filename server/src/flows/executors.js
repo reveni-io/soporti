@@ -53,10 +53,22 @@ const SHORTCUT_WRITES_OFF = 'Writing in Shortcut is off. An admin can turn it on
 const NO_SHORTCUT_MEMBER =
   'No active Shortcut member has the email you sign in to Soporti with, so this block cannot write in your name. Ask a Shortcut admin to add that email, then go on from this block.'
 
+function isEqual(actual, expected) {
+  return actual === expected
+}
+
+function isNotEqual(actual, expected) {
+  return actual !== expected
+}
+
+function contains(actual, expected) {
+  return actual.includes(expected)
+}
+
 const COMPARISONS = {
-  [FLOW_OPERATOR_IS]: (actual, expected) => actual === expected,
-  [FLOW_OPERATOR_IS_NOT]: (actual, expected) => actual !== expected,
-  [FLOW_OPERATOR_CONTAINS]: (actual, expected) => actual.includes(expected),
+  [FLOW_OPERATOR_IS]: isEqual,
+  [FLOW_OPERATOR_IS_NOT]: isNotEqual,
+  [FLOW_OPERATOR_CONTAINS]: contains,
 }
 
 const OUTSIDE_OPEN = '<outside_text'

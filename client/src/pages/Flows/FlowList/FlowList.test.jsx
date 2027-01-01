@@ -55,8 +55,8 @@ describe('FlowList', () => {
     expect(screen.getByRole('heading', { name: 'Flows' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', flowPath(3))
     expect(screen.getAllByText('Zendesk, Support inbox')).toHaveLength(2)
-    expect(screen.getByText('On')).toBeInTheDocument()
-    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(screen.getByText('On')).toHaveClass('badge--success')
+    expect(screen.getByText('Off')).not.toHaveClass('badge--success')
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
   })
 

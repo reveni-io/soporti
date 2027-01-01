@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { FLOW_TEMPLATE_ID_BYTES, ID_RE } from '../constants.js'
+import { FLOW_NOT_FOUND, FLOW_TEMPLATE_ID_BYTES, ID_RE } from '../constants.js'
 import { getFlow } from '../db/flows.js'
 import { addFlowTemplate, removeFlowTemplate } from '../flows/templates.js'
 
@@ -28,7 +28,7 @@ router.post('/', async (req, res) => {
   try {
     const flow = await getFlow(value.flowId, req.user.id)
 
-    if (!flow) return res.status(404).json({ error: 'Flow not found.' })
+    if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
 
     res
       .status(201)

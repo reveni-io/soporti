@@ -3,6 +3,7 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_AREA_FIELD,
+  FLOW_BODY_FIELD,
   FLOW_BOT_BLOCK,
   FLOW_BOT_FIELD,
   FLOW_CONDITION_BLOCK,
@@ -10,6 +11,7 @@ import {
   FLOW_DAY_FIELD,
   FLOW_EACH_MESSAGE_MODE,
   FLOW_FIRST_DAY,
+  FLOW_GMAIL_DRAFT,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -33,6 +35,7 @@ import {
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SOURCES_FIELD,
+  FLOW_SUBJECT_FIELD,
   FLOW_TEAM_FIELD,
   FLOW_TEXT_FIELD,
   FLOW_THREAD_MODE,
@@ -50,12 +53,8 @@ import {
   SCHEDULE_WEEKLY,
 } from '../../constants.js'
 
-const GMAIL_DRAFT = 'draft'
-
 const ID_DATA = 'id'
 const URL_DATA = 'url'
-const SUBJECT_DATA = 'subject'
-const BODY_DATA = 'body'
 const FROM_DATA = 'from'
 const AT_DATA = 'at'
 const SINCE_DATA = 'since'
@@ -78,7 +77,7 @@ const GMAIL_MODE_OPTIONS = [
   { value: FLOW_EACH_MESSAGE_MODE, name: 'Each new email' },
 ]
 const GMAIL_ACTION_OPTIONS = [
-  { value: GMAIL_DRAFT, name: 'Save a draft' },
+  { value: FLOW_GMAIL_DRAFT, name: 'Save a draft' },
   { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
 const OPERATOR_OPTIONS = [
@@ -97,15 +96,15 @@ const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ va
 
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 
-const TICKET_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FLOW_CUSTOMER_FIELD, BODY_DATA]
-const EMAIL_FIELDS = [ID_DATA, URL_DATA, SUBJECT_DATA, FROM_DATA, BODY_DATA]
+const TICKET_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
+const EMAIL_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FROM_DATA, FLOW_BODY_FIELD]
 
 const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
 
 const MAIN_FIELDS = {
-  [FLOW_ZENDESK_TICKETS_BLOCK]: BODY_DATA,
-  [FLOW_GMAIL_EMAILS_BLOCK]: BODY_DATA,
+  [FLOW_ZENDESK_TICKETS_BLOCK]: FLOW_BODY_FIELD,
+  [FLOW_GMAIL_EMAILS_BLOCK]: FLOW_BODY_FIELD,
   [FLOW_SCHEDULE_BLOCK]: SINCE_DATA,
 }
 
@@ -115,16 +114,16 @@ const DATA_ABOUT = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: {
     [ID_DATA]: 'the ticket number',
     [URL_DATA]: 'the link to the ticket',
-    [SUBJECT_DATA]: 'the ticket subject',
+    [FLOW_SUBJECT_FIELD]: 'the ticket subject',
     [FLOW_CUSTOMER_FIELD]: 'the name of the customer',
-    [BODY_DATA]: 'the message of the customer that started the run',
+    [FLOW_BODY_FIELD]: 'the message of the customer that started the run',
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {
     [ID_DATA]: 'the id of the conversation',
     [URL_DATA]: 'the link to the conversation',
-    [SUBJECT_DATA]: 'the subject of the conversation',
+    [FLOW_SUBJECT_FIELD]: 'the subject of the conversation',
     [FROM_DATA]: 'who sent the newest email',
-    [BODY_DATA]: 'the newest email',
+    [FLOW_BODY_FIELD]: 'the newest email',
   },
   [FLOW_SCHEDULE_BLOCK]: {
     [AT_DATA]: 'when this run was due',

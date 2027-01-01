@@ -59,6 +59,7 @@ describe('flow asks routes', () => {
 
     it('returns 500 when they cannot be loaded', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       listOpenFlowAsks.mockRejectedValue(new Error('DB down'))
 
       expect((await request(app).get('/')).status).toBe(500)
@@ -268,6 +269,7 @@ describe('flow asks routes', () => {
 
     it('returns 500 when it cannot be loaded', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getFlowAsk.mockRejectedValue(new Error('DB down'))
 
       expect((await request(app).get('/21')).status).toBe(500)
@@ -769,6 +771,7 @@ describe('flow asks routes', () => {
 
     it('returns 500 when the answer cannot be saved', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       getFlowAsk.mockResolvedValue({
         id: 22,
         runId: 12,

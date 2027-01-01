@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { FLOW_RUNS_POLL_MS } from '../../../../../constants.js'
 import { useFlowRuns } from './useFlowRuns.js'
 
-const POLL_MS = 3000
-const THREE_POLLS_MS = 3 * POLL_MS
+const THREE_POLLS_MS = 3 * FLOW_RUNS_POLL_MS
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 
 function respond(body) {
@@ -27,7 +27,7 @@ describe('useFlowRuns', () => {
 
     await waitFor(() => expect(result.current.runs).toEqual([{ id: 1, status: 'running' }]))
 
-    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_RUNS_POLL_MS))
 
     expect(result.current.runs).toEqual([{ id: 1, status: 'done' }])
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(RUNS_URL_RE), {
@@ -56,7 +56,7 @@ describe('useFlowRuns', () => {
 
     await waitFor(() => expect(result.current.runs).toEqual([{ id: 1, status: 'waiting' }]))
 
-    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_RUNS_POLL_MS))
 
     expect(result.current.runs).toEqual([{ id: 1, status: 'done' }])
     expect(global.fetch).toHaveBeenCalledTimes(2)

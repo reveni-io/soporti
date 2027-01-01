@@ -437,6 +437,7 @@ describe('getFlowRun', () => {
     expect(render(sql`${calls[0].columns.graph}`).sql).toBe('"flow_runs"."graph"')
     expect(await getFlowRun(12, { flowId: 3, userId: 1, isTest: true })).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
+    expect(render(calls[1].steps.where).params).toEqual([12, 3, 1, true])
   })
 })
 

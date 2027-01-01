@@ -105,7 +105,7 @@ describe('usePolledResource', () => {
     await advance(INTERVAL_MS)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenLastCalledWith('/api/videos', {
+    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), {
       method: 'GET',
       headers: { Authorization: 'Bearer tok' },
     })
@@ -235,7 +235,7 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenLastCalledWith('/api/videos', {
+    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), {
       method: 'GET',
       headers: { Authorization: 'Bearer tok' },
     })

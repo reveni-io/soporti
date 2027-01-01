@@ -132,6 +132,7 @@ describe('runFlowPollOnce', () => {
 
   it('goes on with the next ticket when one cannot be read, gives it back and checks again from the same time', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     readItem.mockRejectedValueOnce(new Error('Zendesk is down'))
 
     await runFlowPollOnce()
@@ -150,6 +151,7 @@ describe('runFlowPollOnce', () => {
 
   it('gives a ticket back when its run cannot start', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     startFlowRun.mockRejectedValueOnce(new Error('DB down'))
 
     await runFlowPollOnce()
@@ -168,7 +170,8 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(startFlowRun).toHaveBeenCalledTimes(2)
-    expect(startFlowRun).toHaveBeenLastCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date), CHECKED_AT)
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
@@ -335,7 +338,8 @@ describe('runFlowPollOnce', () => {
       watchedSince: stillOn.watchedSince,
     })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
-    expect(startFlowRun).toHaveBeenCalledWith(stillOn, { userId: 7, trigger: { id: '48213' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, stillOn, { userId: 7, trigger: { id: '48213' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, stillOn, { userId: 7, trigger: { id: '48217' } })
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), stillOn.triggerCheckedAt)
 
     consoleError.mockRestore()
@@ -541,7 +545,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(continueFlowRun).toHaveBeenCalledTimes(4)
-    expect(continueFlowRun).toHaveBeenLastCalledWith(14)
+    expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13], [14]])
   })
 
   it('counts a run that goes on after an answer given on the web or in a direct message in the three of its flow', async () => {
@@ -728,7 +732,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(continueFlowRun).toHaveBeenCalledTimes(2)
-    expect(continueFlowRun).toHaveBeenLastCalledWith(12)
+    expect(continueFlowRun.mock.calls).toEqual([[11], [12]])
     await vi.waitFor(() => {
       expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'No saved state')
       expect(consoleError).toHaveBeenCalledTimes(1)
@@ -927,6 +931,7 @@ describe('runFlowPollOnce', () => {
 
   it('logs when what starts a flow cannot be checked', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     findItems.mockRejectedValue(new Error('Could not read the Zendesk view "Inbox"'))
 
     await runFlowPollOnce()
@@ -1192,6 +1197,7 @@ describe('startFlowPoller', () => {
 
   it('logs a resumed run that fails, without stopping the poller', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     resumeInterruptedFlowRuns.mockResolvedValue([
       { run: { id: 11, flowId: 3 }, finished: Promise.reject(new Error('Gone')) },
     ])
@@ -1250,6 +1256,7 @@ describe('startFlowPoller', () => {
 
   it('logs when going on with interrupted runs or a check fails', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     resumeInterruptedFlowRuns.mockRejectedValue(new Error('No saved state'))
     answerLateFlowAsks.mockRejectedValue(new Error('DB down'))
 

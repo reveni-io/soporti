@@ -1,6 +1,7 @@
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_BLOCK_TITLE_MAX_LENGTH,
   FLOW_BOT_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -22,7 +23,6 @@ import { listReferences, usesReferences } from './references.js'
 
 const BLOCK_ID_MAX_LENGTH = 12
 const BLOCK_ID_RE = new RegExp(`^[a-z0-9]{1,${BLOCK_ID_MAX_LENGTH}}$`)
-const TITLE_MAX_LENGTH = 80
 
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
 const WRITER_BLOCK_TYPES = new Set([...MODEL_BLOCK_TYPES, FLOW_GUARD_BLOCK])
@@ -55,8 +55,8 @@ function parseBlockShape(raw) {
 
   const title = typeof raw.title === 'string' ? raw.title.trim() : ''
 
-  if (!title || title.length > TITLE_MAX_LENGTH) {
-    return { error: `Every block needs a name of up to ${TITLE_MAX_LENGTH} characters.` }
+  if (!title || title.length > FLOW_BLOCK_TITLE_MAX_LENGTH) {
+    return { error: `Every block needs a name of up to ${FLOW_BLOCK_TITLE_MAX_LENGTH} characters.` }
   }
   if (typeof raw.ref !== 'string' || !FLOW_NAME_RE.test(raw.ref)) {
     return { error: `The short name of "${title}" must use lowercase letters, digits and underscores.` }

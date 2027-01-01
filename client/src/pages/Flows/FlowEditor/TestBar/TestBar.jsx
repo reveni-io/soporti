@@ -14,6 +14,16 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
     onStart(trigger)
   }
 
+  const isLive = isTestLive(test)
+  const status = describeTest(test)
+  const buttonType = isLive ? 'button' : 'submit'
+  const buttonClassName = isLive ? 'btn btn--secondary btn--sm' : 'btn btn--primary btn--sm'
+  const buttonLabel = isLive ? 'Stop the test' : 'Test flow'
+
+  function handleButtonClick() {
+    if (isLive) onStop()
+  }
+
   return (
     <form className="card card--floating test-bar" aria-label="Test the flow" onSubmit={handleSubmit}>
       {kind && (
@@ -33,17 +43,11 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
         </fieldset>
       )}
       <div className="test-bar__row">
-        {isTestLive(test) ? (
-          <button type="button" className="btn btn--secondary btn--sm" disabled={isBusy} onClick={() => onStop()}>
-            Stop the test
-          </button>
-        ) : (
-          <button type="submit" className="btn btn--primary btn--sm" disabled={isBusy}>
-            Test flow
-          </button>
-        )}
+        <button type={buttonType} className={buttonClassName} disabled={isBusy} onClick={handleButtonClick}>
+          {buttonLabel}
+        </button>
         <p className="test-bar__status" aria-live="polite">
-          {describeTest(test)}
+          {status}
         </p>
       </div>
       {error && <p className="alert alert--error">{error}</p>}

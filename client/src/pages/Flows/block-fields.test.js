@@ -171,6 +171,15 @@ describe('fieldsOf', () => {
       'Text',
     ])
   })
+
+  it('saves a draft or sends the Gmail reply, under the values the server takes', () => {
+    const [how] = fieldsOf('gmail_reply')
+
+    expect(how.options).toEqual([
+      { value: 'draft', name: 'Save a draft' },
+      { value: 'send', name: 'Send it' },
+    ])
+  })
 })
 
 describe('initialValues', () => {

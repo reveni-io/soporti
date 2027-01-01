@@ -5,6 +5,7 @@ import {
   FLOW_MAX_RUNNING,
   FLOW_MAX_TESTING,
   FLOW_NAME_MAX_LENGTH,
+  FLOW_NOT_FOUND,
   FLOW_RUN_WAITING,
   ID_RE,
   LLM_CHANNEL_BOTS,
@@ -37,7 +38,6 @@ const SAMPLE_MAX_LENGTH = 5000
 
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 
-const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
 

@@ -66,6 +66,7 @@ const {
 
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
 const ONE_MINUTE_MS = 60_000
+const ONE_SECOND_MS = 1000
 const ANSWERABLE_WHERE_RE =
   /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
 
@@ -167,6 +168,7 @@ describe('findOpenFlowAsk', () => {
       sql: '("flow_asks"."run_id" = $1 and "flows"."user_id" = $2 and "flow_asks"."answered_at" is null)',
       params: [11, 7],
     })
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where).params).toEqual([12, 7])
   })
 })
 
@@ -183,6 +185,7 @@ describe('getFlowAsk', () => {
     })
     expect(await getFlowAsk(21, 8)).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where).params).toEqual([21, 8, 'wait'])
   })
 
   it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
@@ -267,7 +270,7 @@ describe('findAnswerRefusal', () => {
     const past = new Date(Date.now() - ONE_MINUTE_MS)
 
     const answeredBefore = new Date(past.getTime() - ONE_MINUTE_MS)
-    const answeredAfter = new Date(past.getTime() + 1000)
+    const answeredAfter = new Date(past.getTime() + ONE_SECOND_MS)
 
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredBefore })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredAfter })).toBe(TIME_RAN_OUT)

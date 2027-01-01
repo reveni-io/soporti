@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { FLOW_BLOCK_TITLE_MAX_LENGTH } from '../../../../constants.js'
 import BlockInspector from './BlockInspector.jsx'
 
 const GIVES_BACK_RE = /gives back as reply\./
@@ -38,6 +39,11 @@ describe('BlockInspector', () => {
     const onChange = vi.fn()
 
     render(<BlockInspector block={holds} graph={graph} onChange={onChange} />)
+
+    expect(screen.getByRole('textbox', { name: 'Block name' })).toHaveAttribute(
+      'maxLength',
+      String(FLOW_BLOCK_TITLE_MAX_LENGTH)
+    )
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Block name' }), '!')
     await userEvent.click(screen.getByRole('button', { name: '@draft.reply' }))

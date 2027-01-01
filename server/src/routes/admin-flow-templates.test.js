@@ -88,7 +88,7 @@ describe('admin flow templates routes', () => {
 
       expect([deleted.status, missing.status, failed.status, invalid.status]).toEqual([204, 404, 500, 400])
       expect(removeFlowTemplate).toHaveBeenCalledTimes(3)
-      expect(removeFlowTemplate).toHaveBeenCalledWith('a1b2c3d4')
+      expect(removeFlowTemplate.mock.calls).toEqual([['a1b2c3d4'], ['ffffffff'], ['a1b2c3d4']])
     })
   })
 })

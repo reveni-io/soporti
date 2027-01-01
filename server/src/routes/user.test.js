@@ -482,6 +482,26 @@ describe('user Shortcut teams and guards routes', () => {
     expect(res.status).toBe(500)
     expect(res.body.error).toBe('Failed to load the guards.')
   })
+
+  it('refuses the Shortcut teams and the guards to an API key', async () => {
+    const keyed = express()
+    keyed.use((req, _res, next) => {
+      req.user = { id: 7 }
+      req.apiKey = { id: 3 }
+      next()
+    })
+    keyed.use('/', userRouter)
+
+    const teams = await request(keyed).get('/shortcut/teams')
+    const guards = await request(keyed).get('/guards')
+
+    expect([teams.status, guards.status]).toEqual([403, 403])
+    expect(teams.body.error).toBe('API keys cannot read what flows pick from.')
+    expect(guards.body.error).toBe('API keys cannot read what flows pick from.')
+    expect(isShortcutConfigured).not.toHaveBeenCalled()
+    expect(listTeams).not.toHaveBeenCalled()
+    expect(listUsableGuards).not.toHaveBeenCalled()
+  })
 })
 
 describe('user Google routes', () => {

@@ -62,12 +62,16 @@ function chooseNext(lines, { blockId, port, tries }) {
   return { targets, tries: nextTries, isStopped: false, leftBy }
 }
 
+function triesSpentReason(block) {
+  return `"${block.title}" used all its tries and nothing comes after.`
+}
+
+function failedReason(block, err) {
+  return `"${block.title}" failed: ${err.message}`
+}
+
 function stoppedEnding(block) {
-  return {
-    status: FLOW_RUN_STOPPED,
-    blockId: block.id,
-    reason: `"${block.title}" used all its tries and nothing comes after.`,
-  }
+  return { status: FLOW_RUN_STOPPED, blockId: block.id, reason: triesSpentReason(block) }
 }
 
 function stopAt(block, { status, step, reason }) {
@@ -139,7 +143,7 @@ async function runOnce(block, { state, lines, execute }) {
   } catch (err) {
     if (isGraphInterrupt(err)) throw err
 
-    const reason = `"${block.title}" failed: ${err.message}`
+    const reason = failedReason(block, err)
 
     return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), { startedAt })
   }

@@ -181,5 +181,8 @@ function LastRun({ flow }) {
 function FlowState({ flow }) {
   if (flow.lastRun?.status === FLOW_RUN_FAILED) return <span className="badge badge--warning">Failed</span>
 
-  return <span className={flow.enabled ? 'badge badge--success' : 'badge'}>{flow.enabled ? 'On' : 'Off'}</span>
+  const className = flow.enabled ? 'badge badge--success' : 'badge'
+  const label = flow.enabled ? 'On' : 'Off'
+
+  return <span className={className}>{label}</span>
 }

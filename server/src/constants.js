@@ -41,6 +41,7 @@ export const FLOW_MAX_LINES = 60
 export const FLOW_MAX_RUNNING = 3
 export const FLOW_MAX_TESTING = 3
 export const FLOW_MAX_PER_USER = 20
+export const FLOW_NOT_FOUND = 'Flow not found.'
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
 
@@ -105,6 +106,7 @@ export const FLOW_OPERATOR_IS_NOT = 'is_not'
 export const FLOW_OPERATOR_CONTAINS = 'contains'
 
 export const FLOW_NAME_MAX_LENGTH = 80
+export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 export const FLOW_TEMPLATE_ID_BYTES = 4
 
 export const MAX_SCHEDULES_PER_USER = 20
