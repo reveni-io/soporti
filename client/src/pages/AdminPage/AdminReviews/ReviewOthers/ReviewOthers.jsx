@@ -1,4 +1,5 @@
-import { describeOthers, listParts } from '../review-facts-text.js'
+import { Fragment } from 'react'
+import { describeOthers, listBusy } from '../review-facts-text.js'
 import { pullRequestName } from '../review-text.js'
 import './ReviewOthers.css'
 
@@ -32,15 +33,14 @@ export default function ReviewOthers({ review, activity, now }) {
 }
 
 function Busy({ lead, jobs }) {
-  const parts = listParts(jobs.map(pullRequestName))
-
   return (
     <>
       {` ${lead} `}
-      {parts.map((part, index) => (
-        <span key={index} className={part.type === 'element' ? 'review-others__mono' : undefined}>
-          {part.value}
-        </span>
+      {listBusy(jobs).map((part, index) => (
+        <Fragment key={index}>
+          {part.isQuestion && 'a question on '}
+          <span className={part.type === 'element' ? 'review-others__mono' : undefined}>{part.value}</span>
+        </Fragment>
       ))}
       .
     </>

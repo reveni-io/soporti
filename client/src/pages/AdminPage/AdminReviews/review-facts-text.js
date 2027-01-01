@@ -1,5 +1,5 @@
 import { REVIEW_STATUS_RUNNING } from '../../../constants.js'
-import { describeStart, isUnfinished } from './review-text.js'
+import { describeStart, isQuestion, isUnfinished, pullRequestName } from './review-text.js'
 import { formatElapsed, formatWhen } from './review-time.js'
 
 const SHORT_SHA_LENGTH = 7
@@ -14,6 +14,7 @@ const KIND_NAMES = {
 }
 
 function describeWait(review, now) {
+  if (review.restarts) return null
   if (review.startedAt) return { label: 'Waited', value: formatElapsed(review.requestedAt, review.startedAt) }
   if (isUnfinished(review)) return { label: 'Waiting for', value: formatElapsed(review.requestedAt, now) }
 
@@ -49,10 +50,10 @@ function describeConcurrency(concurrency) {
     : `Soporti reviews ${count} pull requests at a time.`
 }
 
-function describeBusyLead(count, isRunning) {
-  if (!isRunning) return 'Now it is reviewing'
+function describeBusyLead(busy, isRunning) {
+  if (isRunning) return busy.length === 1 ? 'The other one is' : 'The others are'
 
-  return count === 1 ? 'The other one is' : 'The others are'
+  return busy.some(isQuestion) ? 'Now it is working on' : 'Now it is reviewing'
 }
 
 export function describeOthers(review, { activity, now }) {
@@ -62,12 +63,19 @@ export function describeOthers(review, { activity, now }) {
   return {
     title: `${waiting.length} more waiting`,
     concurrency: describeConcurrency(activity.concurrency),
-    busyLead: busy.length ? describeBusyLead(busy.length, review.status === REVIEW_STATUS_RUNNING) : null,
+    busyLead: busy.length ? describeBusyLead(busy, review.status === REVIEW_STATUS_RUNNING) : null,
     busy,
     waiting: waiting.map(job => ({ ...job, wait: describeStart(job, now) ?? formatElapsed(job.requestedAt, now) })),
   }
 }
 
-export function listParts(names) {
-  return LIST_FORMAT.formatToParts(names)
+export function listBusy(jobs) {
+  const parts = LIST_FORMAT.formatToParts(jobs.map(pullRequestName))
+  const names = parts.filter(part => part.type === 'element')
+
+  return parts.map(part => {
+    if (part.type !== 'element') return part
+
+    return { ...part, isQuestion: isQuestion(jobs[names.indexOf(part)]) }
+  })
 }

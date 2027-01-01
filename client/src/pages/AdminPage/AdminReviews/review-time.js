@@ -7,6 +7,7 @@ const MS_PER_HOUR = MS_PER_SECOND * SECONDS_PER_HOUR
 const HOURS_PER_DAY = 24
 const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
 const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit' }
+const DAY_AND_CLOCK_OPTIONS = { ...CLOCK_OPTIONS, month: 'short', day: 'numeric' }
 
 function elapsedMs(from, to) {
   return Math.max(0, new Date(to) - new Date(from))
@@ -77,7 +78,7 @@ export function formatWhen(value, now) {
 
   if (date.toDateString() === new Date(now).toDateString()) return formatClock(value)
 
-  return date.toLocaleString([], { ...CLOCK_OPTIONS, month: 'short', day: 'numeric' })
+  return date.toLocaleString([], DAY_AND_CLOCK_OPTIONS)
 }
 
 export function capitalize(text) {
