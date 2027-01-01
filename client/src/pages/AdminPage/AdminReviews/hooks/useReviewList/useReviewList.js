@@ -49,6 +49,8 @@ export function useReviewList({ token, onLogout }) {
   }, [isUpdating, page, lastPage])
 
   function selectTab(next) {
+    if (next === tab) return
+
     setTab(next)
     setPage(FIRST_PAGE)
   }

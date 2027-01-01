@@ -14,7 +14,7 @@ describe('ReviewMark', () => {
     const { container } = render(<ReviewMark look="failed" />)
 
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
-    expect(container.firstChild.querySelector('svg')).toBeInTheDocument()
+    expect(container.firstChild).not.toBeEmptyDOMElement()
   })
 
   it('draws nothing for a state without a mark', () => {

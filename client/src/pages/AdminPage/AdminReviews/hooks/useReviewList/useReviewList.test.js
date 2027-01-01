@@ -71,6 +71,21 @@ describe('useReviewList', () => {
     expect(result.current.data.list.total).toBe(3)
   })
 
+  it('stays on the page it is on, without asking again, when the tab already shown is picked', async () => {
+    global.fetch = routeFetch(() => listBody())
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => result.current.setPage(2))
+    await waitFor(() => expect(listUrls()).toHaveLength(2))
+    await waitFor(() => expect(result.current.isUpdating).toBe(false))
+
+    act(() => result.current.selectTab('open'))
+
+    expect(result.current.isUpdating).toBe(false)
+    expect(listUrls()).toHaveLength(2)
+    expect(listUrls()[1]).toContain('tab=open&page=2')
+  })
+
   it('goes back to the last page when the list got shorter than the page it is on', async () => {
     const totals = [45, 10]
     global.fetch = routeFetch(() => listBody({ total: totals.shift() ?? 10 }))

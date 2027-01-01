@@ -24,11 +24,13 @@ describe('useServerClock', () => {
     act(() => {
       vi.advanceTimersByTime(29_000)
     })
+
     expect(result.current.now).toEqual(new Date('2027-01-01T12:00:00Z'))
 
     act(() => {
       vi.advanceTimersByTime(1000)
     })
+
     expect(result.current.now).toEqual(new Date('2027-01-01T12:00:30Z'))
   })
 })
