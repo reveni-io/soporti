@@ -403,13 +403,13 @@ export async function runReviewAgent({
 
   try {
     const trace = { sessionId: subject, question: `${name} on ${subject}` }
-    const { result, usage } = await trackAgentRun({ channel, subject, failureReason }, () =>
-      traceAgentRun(trace, runAgent)
-    )
+    const run = () => traceAgentRun(trace, runAgent)
+    const { result, usage } = await trackAgentRun({ channel, subject, failureReason }, run)
     onUsage?.({ modelId, usage })
 
     return { output: result.finalOutput, wrappedUp, unreadStandards: [...pending.keys()] }
   } catch (err) {
+    if (err.usage) onUsage?.({ modelId, usage: err.usage })
     if (err instanceof MaxTurnsExceededError) throw turnLimitError(maxTurns, err)
     throw err
   }

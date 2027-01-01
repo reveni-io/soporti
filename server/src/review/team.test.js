@@ -530,7 +530,25 @@ describe('runReviewTeam', () => {
         expect.objectContaining({ lens: 'standards', paths: ['src/b.js'], status: 'completed', proposed: 0 }),
       ])
     )
-    expect(mockRunReviewAgent.mock.calls.map(([options]) => options.onUsage)).toEqual(Array(6).fill(progress.addUsage))
+  })
+
+  it('hands the model and the tokens every pass reports to the progress', async () => {
+    const reported = {
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
+    }
+    const progress = { planPasses: vi.fn(), startPass: vi.fn(() => vi.fn()), addUsage: vi.fn() }
+    mockRunReviewAgent.mockImplementation(async options => {
+      options.onAnswerStart()
+      options.onUsage(reported)
+
+      return agentResult(answerFor(passOf([options]), passOf([options]) === 'overview' ? overviewOutput() : {}))
+    })
+
+    await runReviewTeam(teamOptions({ progress }))
+
+    expect(progress.addUsage).toHaveBeenCalledTimes(3)
+    expect(progress.addUsage.mock.calls).toEqual(Array(3).fill([reported]))
   })
 
   it('shards the correctness pass of a big PR into contiguous groups of files, ignoring generated ones', async () => {

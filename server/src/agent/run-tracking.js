@@ -63,7 +63,7 @@ export async function trackAgentRun(
     tools: [...toolNamesFromResult(result), ...toolNames(nestedToolCalls)],
   })
 
-  if (failure) throw new Error(failure)
+  if (failure) throw Object.assign(new Error(failure), { usage })
 
   return { result, durationMs, usage }
 }

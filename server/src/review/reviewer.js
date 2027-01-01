@@ -22,6 +22,7 @@ import {
   PR_HEAD_PLACEHOLDER,
   REVIEW_BLOCKING_SEVERITIES,
   REVIEW_CANCELLED_PR_CLOSED,
+  REVIEW_EVENT_APPROVE,
   REVIEW_PASS_FAILED,
   REVIEW_SEVERITIES,
   REVIEW_STEP_CHECKING,
@@ -137,7 +138,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     }
 
     record.step(REVIEW_STEP_POSTING)
-    const reviewers = event === 'APPROVE' ? null : reviewerSuggestion.read()
+    const reviewers = event === REVIEW_EVENT_APPROVE ? null : reviewerSuggestion.read()
     const walkthrough = renderWalkthrough({ ...review, ciStatus, reviewerLogin, reviewers })
     await upsertWalkthrough({ repoFullName, prNumber, reviewerLogin, body: walkthrough }, { logger })
 
@@ -182,8 +183,8 @@ function describeResult({ review, posted, workspace, ciStatus, spec }) {
     effort: overview?.effort ?? null,
     ciState: worstCheckState(ciStatus),
     standards: [...new Set(review.passes.flatMap(pass => pass.standardsPaths ?? []))],
-    stories: spec.stories.map(entry => entry.id),
-    approved: review.event === 'APPROVE',
+    stories: spec.stories.filter(entry => entry.story || entry.epic).map(entry => entry.id),
+    approved: review.event === REVIEW_EVENT_APPROVE,
     reviewUrl: posted.html_url ?? null,
   }
 }
@@ -256,7 +257,7 @@ function isLowRisk({ candidates, passes }, findings, { notReviewed, failedStanda
 }
 
 function resolveEvent({ overview }, lowRisk) {
-  return overview?.verdict === 'approve' && lowRisk ? 'APPROVE' : 'COMMENT'
+  return overview?.verdict === 'approve' && lowRisk ? REVIEW_EVENT_APPROVE : 'COMMENT'
 }
 
 function orderFindings(findings) {

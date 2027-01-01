@@ -1836,7 +1836,16 @@ describe('runReview record', () => {
   it('records the review as done once posted, with the link to it on GitHub and what it used', async () => {
     setupHappyPath()
     mockCreatePullRequestReview.mockResolvedValue({ id: 1, html_url: REVIEW_URL })
-    mockLoadSpec.mockResolvedValue({ configured: true, stories: [{ id: '4120', story: null }] })
+    mockLoadSpec.mockResolvedValue({
+      configured: true,
+      stories: [
+        {
+          id: '4120',
+          story: { name: 'Cart scroll', story_type: 'feature', state: 'Started', description: '', tasks: [] },
+        },
+        { id: '4121', story: null },
+      ],
+    })
     mockLoadCiStatus.mockResolvedValue({
       checks: [
         { name: 'lint', state: 'pending', result: 'queued', details: '' },

@@ -359,7 +359,24 @@ describe('verifyFindings', () => {
 
     expect(counted).toEqual({ total: 6, done: 6 })
     expect(progress.planChecks).toHaveBeenCalledTimes(1)
-    expect(mockRunReviewAgent.mock.calls.map(([options]) => options.onUsage)).toEqual(Array(6).fill(progress.addUsage))
+  })
+
+  it('hands the model and the tokens every verifier reports to the progress', async () => {
+    const reported = {
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
+    }
+    const progress = { planChecks: vi.fn(), checkDone: vi.fn(), addUsage: vi.fn() }
+    mockRunReviewAgent.mockImplementation(async ({ task, onUsage }) => {
+      onUsage(reported)
+
+      return verifierAnswer(entriesOf(task).map(({ id, severity }) => verdict(id, { severity })))
+    })
+
+    await verifyFindings([finding()], scope({ progress }))
+
+    expect(progress.addUsage).toHaveBeenCalledTimes(3)
+    expect(progress.addUsage.mock.calls).toEqual(Array(3).fill([reported]))
   })
 
   it('lets the verifiers that answered decide when one of them fails', async () => {

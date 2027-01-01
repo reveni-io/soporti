@@ -76,6 +76,26 @@ describe('trackAgentRun', () => {
     expect(recordAgentRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'ok' }))
   })
 
+  it('throws the reason of a failed validation with the usage it recorded', async () => {
+    const runResult = { finalOutput: '', state: { usage: { requests: 3, inputTokens: 900, outputTokens: 0 } } }
+
+    const failure = await trackAgentRun(
+      { channel: 'pr_review', failureReason: () => 'no output' },
+      async () => runResult
+    )
+      .then(() => null)
+      .catch(err => err)
+
+    expect(failure.message).toBe('no output')
+    expect(failure.usage).toEqual({
+      requests: 3,
+      inputTokens: 900,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+    })
+  })
+
   it('keeps the usage of a completed run that failed validation and throws the reason', async () => {
     const runResult = {
       finalOutput: '',
