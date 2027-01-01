@@ -23,6 +23,14 @@ describe('splitBlocks', () => {
     expect(splitBlocks(`Head\n\n${code}\n\nTail`)).toEqual(['Head', code, 'Tail'])
   })
 
+  it('does not open a fence on a line of inline code that starts with three backticks', () => {
+    expect(splitBlocks('```inline``` code\n\nSecond\n\n~~~ not `closed`\n\nInside')).toEqual([
+      '```inline``` code',
+      'Second',
+      '~~~ not `closed`\n\nInside',
+    ])
+  })
+
   it('reads windows line breaks and an empty text', () => {
     expect(splitBlocks('One\r\n\r\nTwo')).toEqual(['One', 'Two'])
     expect(splitBlocks(null)).toEqual([])

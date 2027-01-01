@@ -260,11 +260,23 @@ describe('readPublishedFinding', () => {
     expect(value.title).toBe('Leaks [redacted]')
   })
 
-  it('flags a comment it cannot read', () => {
-    const noPrompt = renderInlineComment(finding()).replace('In @src/checkout.js', 'In @src/other.js')
+  it('returns null for a comment that is not in the format of a finding', () => {
+    expect(readPublishedFinding('Thanks, fixed.', 'src/checkout.js')).toBeNull()
+    expect(readPublishedFinding('', 'src/checkout.js')).toBeNull()
+  })
 
-    expect(readPublishedFinding('Thanks, fixed.', 'src/checkout.js')).toEqual({ error: 'unknown badges or title' })
+  it('flags a finding it cannot read', () => {
+    const noPrompt = renderInlineComment(finding()).replace('In @src/checkout.js', 'In @src/other.js')
+    const unknownSeverity = renderInlineComment(finding()).replace('🟠 Major', '🟣 Urgent')
+
     expect(readPublishedFinding(noPrompt, 'src/checkout.js')).toEqual({ error: 'unknown prompt for AI agents' })
+    expect(readPublishedFinding(unknownSeverity, 'src/checkout.js')).toEqual({ error: 'unknown badges or title' })
+  })
+
+  it('reads a finding whose body quotes a line of inline code starting with three backticks', () => {
+    const posted = renderInlineComment(finding({ body: 'Use ```total``` here.\n\nThen return it.' }))
+
+    expect(readPublishedFinding(posted, 'src/checkout.js').value.body).toBe('Use ```total``` here.\n\nThen return it.')
   })
 })
 
@@ -277,10 +289,12 @@ describe('readPublishedWalkthrough', () => {
     const comment = renderWalkthrough(walkthrough({ reviewers: { login: 'ana', knowledge: 3, load: 1 } }))
 
     expect(readPublishedWalkthrough(comment)).toEqual({
-      commit: 'deadbee',
-      risk: 'low',
-      effort: 3,
-      summary: 'Recomputes the checkout total.\n\nIt now sums the items first.',
+      value: {
+        commit: 'deadbee',
+        risk: 'low',
+        effort: 3,
+        summary: 'Recomputes the checkout total.\n\nIt now sums the items first.',
+      },
     })
   })
 
@@ -288,10 +302,7 @@ describe('readPublishedWalkthrough', () => {
     const output = { overview: null, findings: [finding({ severity: 'critical', title: 'Deletes every order.' })] }
 
     expect(readPublishedWalkthrough(renderWalkthrough(walkthrough({ output, reviewerLogin: null })))).toEqual({
-      commit: 'deadbee',
-      risk: 'high',
-      effort: null,
-      summary: null,
+      value: { commit: 'deadbee', risk: 'high', effort: null, summary: null },
     })
   })
 
@@ -300,7 +311,7 @@ describe('readPublishedWalkthrough', () => {
 
     const comment = renderWalkthrough(walkthrough({ output: { overview, findings: [] } }))
 
-    expect(readPublishedWalkthrough(comment)).toMatchObject({
+    expect(readPublishedWalkthrough(comment).value).toMatchObject({
       risk: 'low',
       summary: '**Merge risk:** 🔴 High · quoted',
     })
@@ -308,6 +319,16 @@ describe('readPublishedWalkthrough', () => {
 
   it('returns null for a comment that is not a walkthrough', () => {
     expect(readPublishedWalkthrough('Thanks for the review')).toBeNull()
-    expect(readPublishedWalkthrough('<!-- soporti:walkthrough -->\n## 📝 Walkthrough\n\nCut short')).toBeNull()
+    expect(readPublishedWalkthrough('```\n<!-- soporti:walkthrough -->\n## 📝 Walkthrough\n```')).toBeNull()
+  })
+
+  it('flags a walkthrough it cannot read', () => {
+    const comment = renderWalkthrough(walkthrough())
+    const heading = '<!-- soporti:walkthrough -->\n## 📝 Walkthrough'
+
+    expect(readPublishedWalkthrough(`${heading}\n\nCut short`)).toEqual({ error: 'unknown merge risk' })
+    expect(readPublishedWalkthrough(comment.replace('Last reviewed commit', 'Reviewed'))).toEqual({
+      error: 'unknown last reviewed commit',
+    })
   })
 })

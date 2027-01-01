@@ -1,5 +1,5 @@
 const LINE_BREAK = /\r?\n/
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})/
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})\s*$/
 const DETAILS_OPEN_RE = /^<details( open)?>$/
 const DETAILS_CLOSE_RE = /^(<\/blockquote>)?<\/details>$/

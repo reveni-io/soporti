@@ -1,15 +1,23 @@
 import { readDetails, readFencedCode, splitBlocks } from './markdown-blocks.js'
 import { redactSecrets } from './output-guard.js'
-import { REVIEW_KIND_MENTION_COMMAND, REVIEW_KIND_SYNCHRONIZE, REVIEW_SEVERITIES } from '../constants.js'
+import {
+  REVIEW_KIND_LABELED,
+  REVIEW_KIND_MENTION_COMMAND,
+  REVIEW_KIND_REVIEW_REQUESTED,
+  REVIEW_KIND_SYNCHRONIZE,
+  REVIEW_SEVERITIES,
+  REVIEW_WALKTHROUGH_MARKER,
+} from '../constants.js'
 
 const REVIEW_FOOTER = '<sub>Automated review by Soporti</sub>'
-const WALKTHROUGH_HEADING_RE = /^<!-- soporti:walkthrough -->\n## 📝 Walkthrough$/
+const WALKTHROUGH_HEADING = `${REVIEW_WALKTHROUGH_MARKER}\n## 📝 Walkthrough`
 const APPROVED_HEADER_RE = /^✅ \*\*Approved\*\*:/
 const ACTIONABLE_HEADER_RE = /^\*\*Actionable comments posted: \d+\*\*/
 const TEXT_FINDING_SECTION_RE =
   /^(?:💬 Actionable comments|⚠️ Outside diff range comments|🧹 Nitpick comments) \((\d+)\)$/
 const REVIEW_INFO_SUMMARY = 'ℹ️ Review info'
 const TRIGGER_RE = /^- \*\*Trigger:\*\* (.+)$/m
+const BADGES_SHAPE_RE = /^\*\*[^*\n]+\*\* \| \*\*[^*\n]+\*\*$/
 const BADGES_RE = /^\*\*\S+ ([A-Za-z]+)\*\* \| \*\*\S+ ([A-Za-z]+)\*\*$/
 const TITLE_RE = /^\*\*(.+)\*\*$/
 const LOCATION_RE = /^(?: at line (\d+)| around lines (\d+) - (\d+))?: ([\s\S]+)$/
@@ -22,10 +30,10 @@ const PROMPT_SUMMARY = '🤖 Prompt for AI Agents'
 const FINDING_SECTIONS = new Set([EVIDENCE_SUMMARY, ...SUGGESTION_SUMMARIES, PROMPT_SUMMARY])
 const PROMPT_SEPARATOR = '\n\n'
 const KINDS_BY_TRIGGER = new Map([
-  ['label', 'labeled'],
+  ['label', REVIEW_KIND_LABELED],
   ['mention', REVIEW_KIND_MENTION_COMMAND],
   ['push', REVIEW_KIND_SYNCHRONIZE],
-  ['review request', 'review_requested'],
+  ['review request', REVIEW_KIND_REVIEW_REQUESTED],
 ])
 
 function unreadable(reason) {
@@ -97,7 +105,10 @@ function splitFindingBlocks(blocks) {
 export function readPublishedFinding(body, path) {
   const { text, sections } = splitFindingBlocks(splitBlocks(body))
   const [badges, heading, ...paragraphs] = text
-  const [, category, severity] = BADGES_RE.exec(badges ?? '') ?? []
+
+  if (!BADGES_SHAPE_RE.test(badges ?? '')) return null
+
+  const [, category, severity] = BADGES_RE.exec(badges) ?? []
   const title = TITLE_RE.exec(heading ?? '')?.[1]
   const prompt = readPrompt(
     sections.find(details => details.summary === PROMPT_SUMMARY),
@@ -132,14 +143,18 @@ export function readPublishedWalkthrough(body) {
   const riskAt = findRiskBlock(blocks)
   const commit = LAST_COMMIT_RE.exec(blocks.at(-1) ?? '')?.[1]
 
-  if (!WALKTHROUGH_HEADING_RE.test(blocks[0] ?? '') || riskAt < 1 || !commit) return null
+  if (blocks[0] !== WALKTHROUGH_HEADING) return null
+  if (riskAt < 1) return unreadable('unknown merge risk')
+  if (!commit) return unreadable('unknown last reviewed commit')
 
   const effort = EFFORT_RE.exec(blocks[riskAt])?.[1]
 
   return {
-    commit,
-    risk: MERGE_RISK_RE.exec(blocks[riskAt])[1].toLowerCase(),
-    effort: effort ? Number(effort) : null,
-    summary: effort ? redactSecrets(blocks.slice(1, riskAt).join('\n\n')) : null,
+    value: {
+      commit,
+      risk: MERGE_RISK_RE.exec(blocks[riskAt])[1].toLowerCase(),
+      effort: effort ? Number(effort) : null,
+      summary: effort ? redactSecrets(blocks.slice(1, riskAt).join('\n\n')) : null,
+    },
   }
 }
