@@ -116,7 +116,14 @@ export class RepoPool {
     }
 
     const localPath = join(this.basePath, repoFullName.replace('/', '--'))
-    entry = { localPath, refCount: 1, lastRelease: 0, clonePromise: null, ready: false }
+    entry = {
+      localPath,
+      refCount: 1,
+      lastRelease: 0,
+      clonePromise: null,
+      ready: false,
+      checkoutTurn: Promise.resolve(),
+    }
 
     entry.clonePromise = this._clone(repoFullName, localPath)
     this.entries.set(repoFullName, entry)
@@ -145,7 +152,7 @@ export class RepoPool {
     const localRef = `refs/reviews/pr-${pr}-${suffix}`
 
     try {
-      await checkoutWorktree(base.localPath, { sourceRef: `refs/pull/${pr}/head`, localRef, worktreePath })
+      await this._checkoutInTurn(repoFullName, { sourceRef: `refs/pull/${pr}/head`, localRef, worktreePath })
     } catch (err) {
       await deleteLocalRef(base.localPath, localRef)
       base.release()
@@ -169,7 +176,7 @@ export class RepoPool {
 
     try {
       const baseBranch = await readCheckedOutBranch(base.localPath)
-      await checkoutWorktree(base.localPath, {
+      await this._checkoutInTurn(repoFullName, {
         sourceRef: `refs/heads/${branch ?? baseBranch}`,
         localRef,
         worktreePath,
@@ -185,6 +192,15 @@ export class RepoPool {
         cause: err,
       })
     }
+  }
+
+  _checkoutInTurn(repoFullName, target) {
+    const entry = this.entries.get(repoFullName)
+    const turn = entry.checkoutTurn.then(() => checkoutWorktree(entry.localPath, target))
+
+    entry.checkoutTurn = turn.catch(() => {})
+
+    return turn
   }
 
   _withoutPaths(text) {
