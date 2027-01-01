@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useSourceNames } from './useSourceNames.js'
+import { FLOW_INTEGRATION_PREFIX } from '../../../../constants.js'
 
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 
@@ -16,11 +17,13 @@ describe('useSourceNames', () => {
 
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
 
-    expect(result.current.describeSources(['integration:notion'])).toBe('notion')
+    expect(result.current.describeSources([`${FLOW_INTEGRATION_PREFIX}notion`])).toBe('notion')
     expect(result.current.integrations).toBeNull()
-    await waitFor(() => expect(result.current.describeSources(['integration:notion'])).toBe('Notion'))
+    await waitFor(() => expect(result.current.describeSources([`${FLOW_INTEGRATION_PREFIX}notion`])).toBe('Notion'))
     expect(result.current.integrations).toEqual([{ id: 'notion', name: 'Notion', selectable: true }])
-    expect(result.current.describeSources(['integration:notion', 'integration:gone'])).toBe('Notion, gone')
+    expect(result.current.describeSources([`${FLOW_INTEGRATION_PREFIX}notion`, `${FLOW_INTEGRATION_PREFIX}gone`])).toBe(
+      'Notion, gone'
+    )
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringMatching(INTEGRATIONS_URL_RE),

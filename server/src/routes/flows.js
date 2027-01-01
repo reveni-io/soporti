@@ -261,6 +261,7 @@ router.post('/', refuseWhileImpersonating, async (req, res) => {
 })
 
 router.put('/:id', refuseWhileImpersonating, async (req, res) => {
+  const receivedAt = new Date()
   const { error, value } = parseFlowInput(req.body)
 
   if (error) return res.status(400).json({ error })
@@ -272,11 +273,15 @@ router.put('/:id', refuseWhileImpersonating, async (req, res) => {
 
     const isReady = !findFlowProblem(value.graph)
     const restartsTrigger = !isDeepStrictEqual(startSettingsOf(saved.graph), startSettingsOf(value.graph))
-    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady, restartsTrigger })
+    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady, restartsTrigger, receivedAt })
 
-    if (!flow) return res.status(404).json({ error: FLOW_NOT_FOUND })
+    if (flow) return res.json({ flow, turnedOff: saved.enabled && !isReady })
 
-    res.json({ flow, turnedOff: saved.enabled && !isReady })
+    const newer = await getFlow(req.flowId, req.user.id)
+
+    if (!newer) return res.status(404).json({ error: FLOW_NOT_FOUND })
+
+    res.json({ flow: newer, turnedOff: false })
   } catch (err) {
     console.error('Failed to update a flow:', err)
     res.status(500).json({ error: 'Failed to update the flow.' })

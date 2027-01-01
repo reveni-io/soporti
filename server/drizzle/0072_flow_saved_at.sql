@@ -1,0 +1,1 @@
+ALTER TABLE "flows" ADD COLUMN "saved_at" timestamp with time zone;

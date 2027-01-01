@@ -7,6 +7,7 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_FIRST_DAY,
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_COMMENT,
@@ -159,9 +160,9 @@ describe('BlockField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
 
     expect(onChange).toHaveBeenCalledTimes(3)
-    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: SCHEDULE_WEEKLY, day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: FLOW_FIRST_DAY })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: FLOW_FIRST_DAY })
+    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: SCHEDULE_WEEKLY, day: FLOW_FIRST_DAY })
   })
 
   it('moves the day to the first one when it switches between a day of the week and a day of the month', async () => {
@@ -179,8 +180,8 @@ describe('BlockField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: FLOW_FIRST_DAY })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: FLOW_FIRST_DAY })
   })
 
   it('leaves the day alone when the new cadence has none', async () => {

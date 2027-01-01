@@ -184,6 +184,7 @@ export const flows = pgTable(
     watchedSince: timestamp('watched_since', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    savedAt: timestamp('saved_at', { withTimezone: true }),
   },
   table => [index('flows_user_idx').on(table.userId)]
 )

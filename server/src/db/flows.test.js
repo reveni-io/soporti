@@ -65,6 +65,7 @@ const {
 } = await import('./flows.js')
 
 const OWNED_FLOW_SQL = '("flows"."id" = $1 and "flows"."user_id" = $2)'
+const NOT_SAVED_LATER_SQL = `(${OWNED_FLOW_SQL} and ("flows"."saved_at" is null or "flows"."saved_at" <= $3))`
 const CHECKED_AT_UNCHANGED_SQL = '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)'
 const OWNER_SQL = '"flows"."user_id" = $1'
 const FLOW_ID_SQL = '"flows"."id" = $1'
@@ -142,53 +143,69 @@ describe('createFlow', () => {
 })
 
 describe('updateFlow', () => {
-  it('saves the flow and leaves it on or off when it can run', async () => {
+  it('saves the flow and leaves it on or off when it can run, unless a save that arrived later is stored', async () => {
     const graph = { blocks: [], lines: [] }
     const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
+    const receivedAt = new Date()
 
     queue = [[row]]
 
-    expect(await updateFlow(3, 7, { name: row.name, graph, isReady: true })).toEqual(row)
+    expect(await updateFlow(3, 7, { name: row.name, graph, isReady: true, receivedAt })).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['update'])
-    expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt: expect.any(Date) })
+    expect(calls[0].steps.set).toEqual({ name: row.name, graph, savedAt: receivedAt, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: OWNED_FLOW_SQL,
-      params: [3, 7],
+      sql: NOT_SAVED_LATER_SQL,
+      params: [3, 7, receivedAt.toISOString()],
     })
   })
 
   it('turns the flow off when it cannot run', async () => {
     const graph = { blocks: [], lines: [] }
     const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
+    const receivedAt = new Date()
 
     queue = [[row]]
 
-    await updateFlow(3, 7, { name: row.name, graph, isReady: false })
+    await updateFlow(3, 7, { name: row.name, graph, isReady: false, receivedAt })
 
     expect(calls.map(call => call.op)).toEqual(['update'])
-    expect(calls[0].steps.set).toEqual({ name: row.name, graph, enabled: false, updatedAt: expect.any(Date) })
+    expect(calls[0].steps.set).toEqual({
+      name: row.name,
+      graph,
+      savedAt: receivedAt,
+      enabled: false,
+      updatedAt: expect.any(Date),
+    })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: OWNED_FLOW_SQL,
-      params: [3, 7],
+      sql: NOT_SAVED_LATER_SQL,
+      params: [3, 7, receivedAt.toISOString()],
     })
   })
 
   it('starts watching again from now when the start of the flow changed', async () => {
     const graph = { blocks: [], lines: [] }
     const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
+    const receivedAt = new Date()
 
     queue = [[row]]
 
-    await updateFlow(3, 7, { name: row.name, graph, isReady: true, restartsTrigger: true })
+    await updateFlow(3, 7, { name: row.name, graph, isReady: true, restartsTrigger: true, receivedAt })
 
     const { updatedAt, triggerCheckedAt, watchedSince } = calls[0].steps.set
 
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: OWNED_FLOW_SQL,
-      params: [3, 7],
+      sql: NOT_SAVED_LATER_SQL,
+      params: [3, 7, receivedAt.toISOString()],
     })
-    expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt, triggerCheckedAt, watchedSince })
+    expect(calls[0].steps.set).toEqual({
+      name: row.name,
+      graph,
+      savedAt: receivedAt,
+      updatedAt,
+      triggerCheckedAt,
+      watchedSince,
+    })
     expect(triggerCheckedAt).toBeInstanceOf(Date)
     expect(triggerCheckedAt).toBe(updatedAt)
     expect(watchedSince).toBe(updatedAt)

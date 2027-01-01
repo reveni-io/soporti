@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SendBack from './SendBack.jsx'
-import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL } from '../../../../constants.js'
+import { CONFLICT_STATUS, FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL } from '../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 const NOTE = 'Shorter.'
@@ -57,7 +57,7 @@ describe('SendBack', () => {
       canDraftAgain: true,
     }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: ANSWERED }, 409))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: ANSWERED }, CONFLICT_STATUS))
 
     render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
 

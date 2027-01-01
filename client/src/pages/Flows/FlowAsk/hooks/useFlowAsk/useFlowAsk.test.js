@@ -4,7 +4,7 @@ import { useFlowAsk } from './useFlowAsk.js'
 import { FLOW_YES_PORT } from '../../../../../constants.js'
 
 const ASK_ID = 5
-const ASK_URL_RE = /\/api\/flow-asks\/5$/
+const ASK_URL_RE = new RegExp(`/api/flow-asks/${ASK_ID}$`)
 
 describe('useFlowAsk', () => {
   it('loads one question and takes the answered one in its place', async () => {

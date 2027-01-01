@@ -3,7 +3,9 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useFlowAsks } from './useFlowAsks.js'
 
 const ASKS_URL = '/api/flow-asks'
+
 const POLL_INTERVAL_MS = 60_000
+
 const AUTHED = { headers: { Authorization: 'Bearer tok' } }
 
 afterEach(() => {

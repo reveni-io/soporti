@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { FLOW_APPROVAL_BLOCK, FLOW_YES_PORT } from '../constants.js'
 
 let registeredEventHandlers = {}
 let registeredCommandHandlers = {}
@@ -191,7 +192,7 @@ describe('Slack bot', () => {
         id: 21,
         runId: 11,
         userId: 9,
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Refund the order.',
         isEditable: false,
@@ -222,7 +223,7 @@ describe('Slack bot', () => {
       expect(ack).toHaveBeenCalledTimes(1)
       expect(ack).toHaveBeenCalledWith()
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes' })
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_YES_PORT })
       expect(respond).toHaveBeenCalledTimes(1)
       expect(respond).toHaveBeenCalledWith({
         replace_original: true,

@@ -6,6 +6,7 @@ import {
   FLOW_APPROVAL_BLOCK,
   FLOW_MAX_PER_USER,
   FLOW_NAME_MAX_LENGTH,
+  FLOW_NOT_FOUND,
   FLOW_OUT_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
@@ -72,7 +73,6 @@ const { default: flowsRouter } = await import('./flows.js')
 const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
 const FLOW_BUSY_TESTING = 'This flow already has 3 tests at work. Test it again when one of them ends.'
 const NO_START = 'Add a block that starts the flow.'
-const FLOW_NOT_FOUND = 'Flow not found.'
 const TICKET_UNREADABLE = 'Could not read that Zendesk ticket.'
 
 describe('flows routes', () => {
@@ -284,6 +284,7 @@ describe('flows routes', () => {
         graph: readyGraph,
         isReady: true,
         restartsTrigger: false,
+        receivedAt: expect.any(Date),
       })
     })
 
@@ -304,6 +305,7 @@ describe('flows routes', () => {
         graph: emptyGraph,
         isReady: false,
         restartsTrigger: false,
+        receivedAt: expect.any(Date),
       })
     })
 
@@ -379,6 +381,7 @@ describe('flows routes', () => {
         graph: { ...readyGraph, blocks: [otherView] },
         isReady: true,
         restartsTrigger: true,
+        receivedAt: expect.any(Date),
       })
     })
 
@@ -398,7 +401,7 @@ describe('flows routes', () => {
     it('returns 404 when the flow is deleted while it is saved', async () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
 
-      getFlow.mockResolvedValue(flow)
+      getFlow.mockResolvedValueOnce(flow).mockResolvedValueOnce(null)
       updateFlow.mockResolvedValue(null)
 
       const res = await request(app)
@@ -406,6 +409,27 @@ describe('flows routes', () => {
         .send({ name: flow.name, graph: { blocks: [], lines: [] } })
 
       expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: FLOW_NOT_FOUND })
+    })
+
+    it('keeps a save that arrived later and answers an older one with the flow as it is stored', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: { blocks: [], lines: [] } }
+      const newer = { ...flow, name: 'Urgent tickets to Slack, checked' }
+
+      getFlow.mockResolvedValueOnce(flow).mockResolvedValueOnce(newer)
+      updateFlow.mockResolvedValue(null)
+
+      const res = await request(app)
+        .put('/3')
+        .send({ name: flow.name, graph: { blocks: [], lines: [] } })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ flow: newer, turnedOff: false })
+      expect(getFlow).toHaveBeenCalledTimes(2)
+      expect(getFlow.mock.calls).toEqual([
+        [3, 1],
+        [3, 1],
+      ])
     })
 
     it('returns 500 when the DB fails', async () => {

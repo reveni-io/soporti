@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm'
 import { FLOW_MAX_PER_USER } from '../constants.js'
 import { getDb } from './index.js'
 import { flows, users } from './schema.js'
@@ -59,17 +59,22 @@ export async function createFlow(userId, { name, graph }) {
   })
 }
 
-function savedChanges({ name, graph, isReady, restartsTrigger }, now) {
-  const changes = isReady ? { name, graph, updatedAt: now } : { name, graph, enabled: false, updatedAt: now }
+function savedChanges({ name, graph, isReady, restartsTrigger, receivedAt }, now) {
+  const saved = { name, graph, savedAt: receivedAt, updatedAt: now }
+  const changes = isReady ? saved : { ...saved, enabled: false }
 
   return restartsTrigger ? { ...changes, triggerCheckedAt: now, watchedSince: now } : changes
+}
+
+function notSavedLater(receivedAt) {
+  return or(isNull(flows.savedAt), lte(flows.savedAt, receivedAt))
 }
 
 export async function updateFlow(id, userId, saved) {
   const [row] = await getDb()
     .update(flows)
     .set(savedChanges(saved, new Date()))
-    .where(ownedFlow(id, userId))
+    .where(and(ownedFlow(id, userId), notSavedLater(saved.receivedAt)))
     .returning(FLOW_COLUMNS)
 
   return row ?? null
