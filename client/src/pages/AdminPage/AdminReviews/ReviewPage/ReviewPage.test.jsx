@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
+import { idleReviewActivityFixture } from '../__fixtures__/review-activity.js'
 import ReviewPage from './ReviewPage.jsx'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
@@ -46,14 +47,7 @@ const REVIEW = {
   deletions: 420,
 }
 
-const ACTIVITY = {
-  now: SERVER_NOW,
-  concurrency: 1,
-  webhookConfigured: true,
-  running: [],
-  waiting: [],
-  lastFinishedAt: null,
-}
+const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
 
 function reviewPath(reviewId) {
   return generatePath(ROUTES.ADMIN_REVIEW, { reviewId })
@@ -127,9 +121,9 @@ describe('ReviewPage', () => {
     }
     const reviews = [REVIEW, done]
 
-    global.fetch = routeFetch(() =>
-      respond({ now: SERVER_NOW, review: reviews.length > 1 ? reviews.shift() : reviews[0] })
-    )
+    global.fetch = routeFetch(() => {
+      return respond({ now: SERVER_NOW, review: reviews.length > 1 ? reviews.shift() : reviews[0] })
+    })
 
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>

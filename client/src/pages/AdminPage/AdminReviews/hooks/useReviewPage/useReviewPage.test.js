@@ -45,6 +45,7 @@ describe('useReviewPage', () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
 
     const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+
     await advance(0)
 
     expect(result.current.data.review).toEqual(REVIEW)
@@ -61,6 +62,7 @@ describe('useReviewPage', () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: { ...REVIEW, status: 'cancelled' } }))
 
     const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+
     await advance(0)
     await advance(POLL_INTERVAL_MS * 2)
 
@@ -75,6 +77,7 @@ describe('useReviewPage', () => {
 
     const missing = renderHook(() => useReviewPage({ token: 'tok', reviewId: '999', onLogout: vi.fn() }))
     const invalid = renderHook(() => useReviewPage({ token: 'tok', reviewId: 'abc', onLogout: vi.fn() }))
+
     await advance(0)
 
     expect(missing.result.current.data.review).toBeNull()
@@ -92,6 +95,7 @@ describe('useReviewPage', () => {
     global.fetch = routeFetch(() => respond({ error: 'Failed to load the review.' }, 500))
 
     const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+
     await advance(0)
 
     expect(result.current.data).toBeNull()

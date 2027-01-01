@@ -11,6 +11,7 @@ beforeEach(() => {
 describe('fetchWithActivity', () => {
   it('loads what runs with the token beside the main resource and measures how far the server clock is', async () => {
     const serverNow = new Date(Date.now() + CLOCK_AHEAD_MS).toISOString()
+
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
