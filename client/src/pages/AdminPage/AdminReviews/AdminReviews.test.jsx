@@ -144,6 +144,7 @@ describe('AdminReviews', () => {
   it('counts the running time from the clock of the server, not the one of the browser', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.setSystemTime(new Date('2027-01-01T12:30:00Z'))
+
     global.fetch = routeFetch({ activity: () => respond(activityBody({ running: [RUNNING_REVIEW] })) })
 
     render(

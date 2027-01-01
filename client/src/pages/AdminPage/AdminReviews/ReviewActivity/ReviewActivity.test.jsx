@@ -144,15 +144,18 @@ describe('ReviewActivity', () => {
     render(<ReviewActivity activity={activityWith({ waiting: WAITING })} now={NOW} />)
 
     const toggle = screen.getByRole('button', { name: '2 waiting' })
+
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     await userEvent.click(toggle)
+
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(
       within(document.getElementById(toggle.getAttribute('aria-controls'))).getByRole('list', { name: 'Waiting' })
     ).toBeInTheDocument()
 
     await userEvent.click(toggle)
+
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 })

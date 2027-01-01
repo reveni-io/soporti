@@ -30,6 +30,7 @@ describe('useServerClock', () => {
     expect(result.current.now).toEqual(new Date('2027-01-01T12:00:03Z'))
 
     rerender({ isLive: false })
+
     act(() => {
       vi.advanceTimersByTime(29_000)
     })
