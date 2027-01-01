@@ -8,6 +8,7 @@ import ReviewPage from './ReviewPage.jsx'
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const REVIEW_PATH = '/api/admin/reviews/40'
 
 const REVIEW = {
   id: 40,
@@ -109,7 +110,7 @@ describe('ReviewPage', () => {
     expect(onLabel).toHaveBeenCalledTimes(2)
     expect(onLabel).toHaveBeenNthCalledWith(1, null)
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(reviewCalls()[0][0]).toContain('/api/admin/reviews/40')
+    expect(reviewCalls()[0][0]).toContain(REVIEW_PATH)
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
   })
 

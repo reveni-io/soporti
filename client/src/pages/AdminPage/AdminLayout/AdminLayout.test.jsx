@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
 import { ROUTES } from '../../../router/constants.js'
 
+const { NAMED_REVIEW_ID, REVIEW_NAME } = vi.hoisted(() => ({ NAMED_REVIEW_ID: '40', REVIEW_NAME: 'acme/shop#1284' }))
+const UNNAMED_REVIEW_ID = '41'
+
 vi.mock('../AdminStats/AdminStats.jsx', () => ({
   default: ({ setupStatus }) => <div data-testid="admin-stats">{setupStatus ? 'status loaded' : 'no status'}</div>,
 }))
@@ -28,7 +31,7 @@ vi.mock('../AdminReviews/ReviewPage/ReviewPage.jsx', async () => {
   function ReviewPage({ token, onLabel }) {
     const { reviewId } = useParams()
 
-    useEffect(() => onLabel(reviewId === '40' ? 'acme/shop#1284' : null), [onLabel, reviewId])
+    useEffect(() => onLabel(reviewId === NAMED_REVIEW_ID ? REVIEW_NAME : null), [onLabel, reviewId])
 
     return <div data-testid="review-page">{token}</div>
   }
@@ -228,7 +231,7 @@ describe('AdminLayout', () => {
 
   it('opens a review inside PR reviews with its own heading and its name in the breadcrumb', async () => {
     render(
-      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' })]}>
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: NAMED_REVIEW_ID })]}>
         <Routes>
           <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
         </Routes>
@@ -237,7 +240,7 @@ describe('AdminLayout', () => {
 
     expect(await screen.findByTestId('review-page')).toHaveTextContent('tok')
     expect(screen.queryByRole('heading', { level: 1, name: 'PR reviews' })).not.toBeInTheDocument()
-    expect(screen.getByText('acme/shop#1284')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText(REVIEW_NAME)).toHaveAttribute('aria-current', 'page')
     expect(
       within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'PR reviews' })
     ).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
@@ -245,7 +248,7 @@ describe('AdminLayout', () => {
 
   it('names a review that has not loaded yet as a review, with the way back to PR reviews', async () => {
     render(
-      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '41' })]}>
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: UNNAMED_REVIEW_ID })]}>
         <Routes>
           <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
         </Routes>

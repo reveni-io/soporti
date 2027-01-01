@@ -19,6 +19,7 @@ import {
 import { describeAgo } from './review-time.js'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US')
+const NO_STEP_INDEX = -1
 const WAITING_AFTER_UPDATE =
   'Soporti was updated in the middle of this review, so it waits to start again. Nothing was lost.'
 
@@ -78,7 +79,7 @@ export function describeOutcome(review, context) {
 
 function currentStepIndex(review) {
   if (review.status === REVIEW_STATUS_DONE) return REVIEW_STEPS.length
-  if (review.status === REVIEW_STATUS_QUEUED) return -1
+  if (review.status === REVIEW_STATUS_QUEUED || !review.startedAt) return NO_STEP_INDEX
 
   return Math.max(stepIndex(review.step), 0)
 }

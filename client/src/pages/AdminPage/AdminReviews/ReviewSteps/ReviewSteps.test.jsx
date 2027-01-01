@@ -11,7 +11,7 @@ function spokenText(element) {
 
 describe('ReviewSteps', () => {
   it('lists the five steps in order and marks the one running as the current step', () => {
-    render(<ReviewSteps review={{ status: 'running', step: 'finding' }} />)
+    render(<ReviewSteps review={{ status: 'running', startedAt: '2027-01-01T11:54:00Z', step: 'finding' }} />)
 
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
@@ -29,7 +29,7 @@ describe('ReviewSteps', () => {
   })
 
   it('marks the step where a review that ended early stopped', () => {
-    render(<ReviewSteps review={{ status: 'cancelled', step: 'reading' }} />)
+    render(<ReviewSteps review={{ status: 'cancelled', startedAt: '2027-01-01T11:54:00Z', step: 'reading' }} />)
 
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
@@ -39,7 +39,7 @@ describe('ReviewSteps', () => {
   })
 
   it('marks no current step once the review finished', () => {
-    render(<ReviewSteps review={{ status: 'done', step: 'posting' }} />)
+    render(<ReviewSteps review={{ status: 'done', startedAt: '2027-01-01T11:54:00Z', step: 'posting' }} />)
 
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
