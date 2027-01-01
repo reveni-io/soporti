@@ -56,6 +56,10 @@ vi.mock('../config.js', () => ({
   },
 }))
 
+const mockStartThreadWatch = vi.fn()
+const mockStopThreadWatch = vi.fn()
+vi.mock('./thread-watch.js', () => ({ startThreadWatch: mockStartThreadWatch, stopThreadWatch: mockStopThreadWatch }))
+
 const mockGetWebhookSecret = vi.fn(async () => 'hook-secret')
 vi.mock('../github/settings.js', () => ({
   getWebhookSecret: mockGetWebhookSecret,
@@ -256,6 +260,40 @@ describe('setupReviewWebhook', () => {
     expect(mockSaveReviewJob).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'synchronize', dedupeKey: 'acme-io/app#3@cafe123', delayMs: 1000 })
     )
+  })
+
+  it('starts watching the finding threads with the queue, with a login that waits for GitHub to resolve it', async () => {
+    let resolveLogin
+    mockGetAuthenticatedLogin.mockReturnValue(new Promise(resolve => (resolveLogin = resolve)))
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    const reviews = setupReviewWebhook(express(), { logger: silentLogger })
+    reviews.start()
+
+    expect(mockStartThreadWatch).toHaveBeenCalledTimes(1)
+    const [{ loadReviewerLogin, logger }] = mockStartThreadWatch.mock.calls[0]
+    const login = loadReviewerLogin()
+    resolveLogin('soporti-bot')
+
+    expect(logger).toBe(silentLogger)
+    await expect(login).resolves.toBe('soporti-bot')
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
+    expect(mockGetAuthenticatedLogin).toHaveBeenCalledTimes(1)
+
+    reviews.stop()
+
+    expect(mockStopThreadWatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands the thread watch no login when GitHub cannot resolve it, and asks again on the next round', async () => {
+    mockGetAuthenticatedLogin.mockRejectedValueOnce(new Error('github down')).mockResolvedValue('soporti-bot')
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    const [{ loadReviewerLogin }] = mockStartThreadWatch.mock.calls[0]
+
+    await expect(loadReviewerLogin()).resolves.toBeNull()
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
   })
 
   it('posts the failure comment on a PR whose review restarts kept cutting short', async () => {

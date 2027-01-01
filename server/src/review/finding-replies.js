@@ -6,16 +6,22 @@ import { GITHUB_REVIEW_COMMENT_EVENT } from '../constants.js'
 const DELETED_ACTION = 'deleted'
 const REPLY_ACTIONS = new Set(['created', 'edited', DELETED_ACTION])
 
-function describeReply(comment, { deletedAt }) {
+export function describeReply({ id, author, body, url, createdAt, updatedAt }, { deletedAt = null } = {}) {
   return {
-    githubCommentId: String(comment.id),
-    author: comment.user?.login ?? '',
-    body: redactSecrets(comment.body ?? ''),
-    url: comment.html_url ?? null,
-    githubCreatedAt: new Date(comment.created_at),
-    githubUpdatedAt: new Date(comment.updated_at),
+    githubCommentId: String(id),
+    author: author ?? '',
+    body: redactSecrets(body ?? ''),
+    url: url ?? null,
+    githubCreatedAt: new Date(createdAt),
+    githubUpdatedAt: new Date(updatedAt),
     deletedAt,
   }
+}
+
+function describeReviewComment(comment, options) {
+  const { id, user, body, html_url: url, created_at: createdAt, updated_at: updatedAt } = comment
+
+  return describeReply({ id, author: user?.login, body, url, createdAt, updatedAt }, options)
 }
 
 export function detectFindingReply({ eventName, payload, reviewerLogin }) {
@@ -29,7 +35,7 @@ export function detectFindingReply({ eventName, payload, reviewerLogin }) {
 
   const deletedAt = payload.action === DELETED_ACTION ? new Date() : null
 
-  return { inReplyToId: String(comment.in_reply_to_id), reply: describeReply(comment, { deletedAt }) }
+  return { inReplyToId: String(comment.in_reply_to_id), reply: describeReviewComment(comment, { deletedAt }) }
 }
 
 export async function recordFindingReply({ inReplyToId, reply }, { logger = console } = {}) {

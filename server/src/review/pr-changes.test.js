@@ -5,6 +5,7 @@ const mockUpdateStoredPullRequest = vi.fn()
 const mockFindLastReviewedSha = vi.fn()
 const mockSaveCommitsSinceReview = vi.fn()
 const mockDropWaitingReviewJobs = vi.fn()
+const mockReadFindingThreads = vi.fn()
 
 vi.mock('../github/client.js', () => ({ compareCommits: mockCompareCommits }))
 vi.mock('../db/pr-reviews.js', () => ({
@@ -13,6 +14,7 @@ vi.mock('../db/pr-reviews.js', () => ({
   saveCommitsSinceReview: mockSaveCommitsSinceReview,
 }))
 vi.mock('../db/review-jobs.js', () => ({ dropWaitingReviewJobs: mockDropWaitingReviewJobs }))
+vi.mock('./thread-reading.js', () => ({ readFindingThreads: mockReadFindingThreads }))
 
 const { countCommitsSince, recordPullRequestChange } = await import('./pr-changes.js')
 
@@ -88,6 +90,55 @@ describe('recordPullRequestChange', () => {
 
     expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
     expect(mockDropWaitingReviewJobs).not.toHaveBeenCalled()
+  })
+
+  it('reads the threads of a closed PR one last time in the background, without making the delivery wait', async () => {
+    let finishRead
+    mockReadFindingThreads.mockReturnValue(new Promise(resolve => (finishRead = resolve)))
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'merged' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed' }), { reviewerLogin: 'soporti-bot' })
+
+    expect(mockReadFindingThreads).toHaveBeenCalledTimes(1)
+    expect(mockReadFindingThreads).toHaveBeenCalledWith(
+      { id: 5, repoFullName: 'acme/shop', prNumber: 12 },
+      { reviewerLogin: 'soporti-bot' }
+    )
+    finishRead()
+  })
+
+  it('logs a last read that fails and leaves it to the next thread watch', async () => {
+    const logger = { warn: vi.fn(), error: vi.fn() }
+    mockReadFindingThreads.mockRejectedValue(new Error('GitHub is down'))
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'closed' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed' }), {
+      logger,
+      reviewerLogin: 'soporti-bot',
+    })
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(logger.error).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[review] Could not read the threads of the closed acme/shop#12 (GitHub is down); the next thread watch reads them'
+    )
+  })
+
+  it('leaves the last read of a closed PR to the thread watch while the reviewer login is unknown', async () => {
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'closed' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed' }))
+
+    expect(mockDropWaitingReviewJobs).toHaveBeenCalledTimes(1)
+    expect(mockReadFindingThreads).not.toHaveBeenCalled()
+  })
+
+  it('reads no threads of a PR that was reopened after a late close delivery', async () => {
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed' }), { reviewerLogin: 'soporti-bot' })
+
+    expect(mockReadFindingThreads).not.toHaveBeenCalled()
   })
 
   it('does nothing else for a PR Soporti never reviewed', async () => {

@@ -112,6 +112,9 @@ vi.mock('../db/pr-reviews.js', () => ({
 const mockSaveReviewFindings = vi.fn()
 vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
 
+const mockSaveFindingThreads = vi.fn()
+vi.mock('./thread-reading.js', () => ({ saveFindingThreads: mockSaveFindingThreads }))
+
 const { runReview } = await import('./reviewer.js')
 
 const REVIEW_RUN = { id: 40, attempt: 1 }
@@ -1890,6 +1893,20 @@ describe('runReview record', () => {
     ])
     expect(saveOrder).toBeGreaterThan(mockCreatePullRequestReview.mock.invocationCallOrder[0])
     expect(saveOrder).toBeLessThan(mockCompleteRunningReview.mock.invocationCallOrder[0])
+  })
+
+  it('saves the threads its history read under the stored PR before the team looks for findings', async () => {
+    setupHappyPath()
+    const reading = { readAt: new Date('2027-01-01T10:00:00Z'), threads: [{ id: 'PRRT_a', comments: [] }] }
+    mockLoadReviewHistory.mockResolvedValue({ ...reReviewHistory(), reading })
+
+    await runReview(trigger(), { logger: silentLogger, reviewerLogin: 'soporti-bot', review: REVIEW_RUN })
+
+    expect(mockSaveFindingThreads).toHaveBeenCalledTimes(1)
+    expect(mockSaveFindingThreads).toHaveBeenCalledWith(5, reading, { reviewerLogin: 'soporti-bot' })
+    expect(mockSaveFindingThreads.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRunReviewTeam.mock.invocationCallOrder[0]
+    )
   })
 
   it('links each finding with a thread to the comment its review posted and the thread that comment opened', async () => {
