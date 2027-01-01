@@ -23,17 +23,21 @@ import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const ID_RE = /^\d{1,9}$/
+
 const TICKET_MAX_LENGTH = 200
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const SAMPLE_MAX_LENGTH = 5000
+
 const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
+
 const TOO_MANY_REQUESTS_STATUS = 429
 const SERVER_ERROR_STATUS = 500
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Test it again when one of them ends.`
+
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
 

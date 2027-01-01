@@ -18,6 +18,7 @@ const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.j
 
 const ANSWER_LINK_END_RE = /\|Answer in Soporti>$/
 const NOT_ALL_SHOWN_END_RE = /\|Not all of it shows in Slack: read it whole and answer in Soporti>$/
+const ALREADY_ANSWERED_TEXT = 'This already has an answer.'
 
 const FLOW = { id: 3, name: 'Legal reply' }
 const APPROVAL = {
@@ -93,27 +94,6 @@ describe('buildAskMessage', () => {
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text).toContain('x…\n<')
     expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
-  })
-
-  it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
-    const text = `Send the key sk-${'a'.repeat(24)} to the customer?`
-    const [, handler] = captureHandler()
-    findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, text })
-
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text })
-    const { respond } = await click(handler)
-
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0].text.text).not.toContain('sk-aaaa')
-    expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
-    expect(answerFlowAsk).not.toHaveBeenCalled()
-    expect(respond).toHaveBeenCalledTimes(1)
-    expect(respond).toHaveBeenCalledWith({
-      response_type: 'ephemeral',
-      replace_original: false,
-      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
-    })
   })
 
   it('hides a secret written in the name of the flow or the block', () => {
@@ -215,6 +195,27 @@ describe('registerFlowAskActions', () => {
     })
   })
 
+  it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
+    const text = `Send the key sk-${'a'.repeat(24)} to the customer?`
+    const [, handler] = captureHandler()
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...APPROVAL, text })
+
+    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text })
+    const { respond } = await click(handler)
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].text.text).not.toContain('sk-aaaa')
+    expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
+    expect(answerFlowAsk).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      response_type: 'ephemeral',
+      replace_original: false,
+      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
+    })
+  })
+
   it('says a too long approval already has an answer when it has one', async () => {
     const [, handler] = captureHandler()
     findUserByEmail.mockResolvedValue({ id: 9 })
@@ -224,7 +225,7 @@ describe('registerFlowAskActions', () => {
     const { respond } = await click(handler)
 
     expect(respond).toHaveBeenCalledTimes(1)
-    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
   })
 
   it('hides a secret written in the name of the flow when it says what was answered', async () => {
@@ -253,7 +254,7 @@ describe('registerFlowAskActions', () => {
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
     expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
-    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
   })
 
   it('says the run ended when the button is pressed after it ended without an answer', async () => {
@@ -282,7 +283,7 @@ describe('registerFlowAskActions', () => {
     const { respond } = await click(handler, { port: 'yes' })
 
     expect(respond).toHaveBeenCalledTimes(1)
-    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: 'This already has an answer.' })
+    expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
   })
 
   it('says the time ran out when the button is pressed after the deadline', async () => {

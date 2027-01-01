@@ -126,9 +126,8 @@ export function describeRunning(flow) {
 
 export function markRun(run) {
   const steps = run.steps ?? []
-  const last = steps.at(-1)
   const reached = Object.fromEntries(steps.map(step => [step.blockId, step.error ? FLOW_RUN_FAILED : FLOW_RUN_DONE]))
-  const stopped = run.status === FLOW_RUN_STOPPED && last ? { [last.blockId]: FLOW_RUN_STOPPED } : {}
+  const stopped = Object.fromEntries(steps.filter(step => step.stopped).map(step => [step.blockId, FLOW_RUN_STOPPED]))
   const waiting = Object.fromEntries((run.waitingAt ?? []).map(blockId => [blockId, FLOW_RUN_WAITING]))
   const ports = new Set(steps.filter(step => step.port).map(step => portKey(step.blockId, step.port)))
 

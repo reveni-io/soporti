@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES } from '../constants.js'
+import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES, FLOW_MAX_LOOP_TIMES } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
 const TICKETS = {
@@ -111,7 +111,10 @@ describe('parseFlowGraph', () => {
     [{ from: 'b', port: 'out', to: 'b' }, 'A line cannot join "Triage" to itself.'],
     [{ from: 'b', port: 'out', to: 'a' }, 'No line can lead into "New tickets": it starts the flow.'],
     [{ from: 'c', port: 'out', to: 'd' }, '"Is it urgent?" has no way out called "out".'],
-    [{ from: 'c', port: 'no', to: 'b', max: 6 }, 'A line that goes back can do it between 1 and 5 times.'],
+    [
+      { from: 'c', port: 'no', to: 'b', max: FLOW_MAX_LOOP_TIMES + 1 },
+      `A line that goes back can do it between 1 and ${FLOW_MAX_LOOP_TIMES} times.`,
+    ],
     [{ from: 'c', port: 'spent', to: 'b', max: 2 }, 'The way out of "Is it urgent?" after its tries cannot go back.'],
   ])('rejects an invalid line (%#)', (line, message) => {
     expect(parseFlowGraph({ blocks: BLOCKS, lines: [line] }).error).toBe(message)

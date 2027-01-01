@@ -95,7 +95,13 @@ describe('flows routes', () => {
     it('returns the flows of the user with the last run of each', async () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const other = { ...flow, id: 9 }
-      const lastRun = { id: 11, status: 'done', error: null, blockId: 'c', startedAt: '2026-12-21T09:00:00.000Z' }
+      const lastRun = {
+        id: 11,
+        status: 'done',
+        error: null,
+        blockTitle: 'Slack message',
+        startedAt: '2026-12-21T09:00:00.000Z',
+      }
       listFlows.mockResolvedValue([flow, other])
       listLastFlowRuns.mockResolvedValue([{ ...lastRun, flowId: flow.id }])
 

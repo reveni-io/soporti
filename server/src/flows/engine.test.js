@@ -169,6 +169,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines: LINES }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcd')
+    expect(result.steps.map(step => Boolean(step.stopped))).toEqual([...Array(9).fill(false), true])
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',
@@ -389,6 +390,27 @@ describe('runFlowGraph', () => {
     expect(execute.mock.calls.map(([block]) => block.id).join('')).toBe('abcc')
   })
 
+  it('flags the block that stopped the run, not a block of another line that ended after it', async () => {
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'a', port: 'out', to: 'f', max: null },
+    ]
+    const execute = vi.fn(async block => {
+      if (block.id === 'b') return { values: {}, stop: UNANSWERED_REASON }
+
+      return { values: { done: block.id }, port: 'out' }
+    })
+
+    const result = await run({ blocks: BLOCKS, lines }, execute)
+
+    expect(result.steps.map(({ blockId, stopped }) => ({ blockId, stopped }))).toEqual([
+      { blockId: 'a', stopped: undefined },
+      { blockId: 'b', stopped: true },
+      { blockId: 'f', stopped: undefined },
+    ])
+    expect(result.ending).toEqual({ status: 'stopped', blockId: 'b', reason: UNANSWERED_REASON })
+  })
+
   it('stops where a block says so and passes on what blocks change in earlier ones', async () => {
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'b') return { values: { reply: 'Hi' }, port: 'out' }
@@ -401,7 +423,7 @@ describe('runFlowGraph', () => {
     const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
 
     expect(ranBlocks(result)).toBe('abcd')
-    expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' }, took: 0 })
+    expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' }, took: 0, stopped: true })
     expect(result.ending).toEqual({
       status: 'stopped',
       blockId: 'd',

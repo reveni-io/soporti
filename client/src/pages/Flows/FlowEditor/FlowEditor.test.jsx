@@ -3,6 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import FlowEditor from './FlowEditor.jsx'
 
+const FLOW_PATH = '/api/flows/3'
+const FLOWS_PATH = '/api/flows'
+const INTEGRATIONS_PATH = '/api/integrations'
+
 vi.mock('@xyflow/react', async importOriginal => {
   return {
     ...(await importOriginal()),
@@ -34,9 +38,9 @@ describe('FlowEditor', () => {
     expect(await screen.findByRole('textbox', { name: 'Flow name' })).toHaveValue('Urgent tickets')
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3))
     expect(global.fetch.mock.calls.map(([url]) => new URL(url, 'http://localhost').pathname)).toEqual([
-      '/api/flows/3',
-      '/api/flows',
-      '/api/integrations',
+      FLOW_PATH,
+      FLOWS_PATH,
+      INTEGRATIONS_PATH,
     ])
   })
 

@@ -20,11 +20,10 @@ const LIVE_LABELS = {
 function outcomeLabel(flow) {
   const run = flow.lastRun
   const verb = run.status === FLOW_RUN_FAILED ? FAILED_LABEL : STOPPED_LABEL
-  const title = flow.graph.blocks.find(block => block.id === run.blockId)?.title
 
   if (LIVE_LABELS[run.status]) return LIVE_LABELS[run.status]
 
-  return title ? `${verb} at “${title}”` : verb
+  return run.blockTitle ? `${verb} at “${run.blockTitle}”` : verb
 }
 
 export function describeLastRun(flow) {

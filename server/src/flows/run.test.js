@@ -52,13 +52,13 @@ const ASK = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, inte
 const RUN_BROKE =
   'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
 const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
-const checkpointer = { deleteThread: vi.fn() }
+const CHECKPOINTER = { deleteThread: vi.fn() }
 
 describe('flow runs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     createFlowRun.mockResolvedValue(RUN)
-    getFlowCheckpointer.mockResolvedValue(checkpointer)
+    getFlowCheckpointer.mockResolvedValue(CHECKPOINTER)
     createExecutor.mockReturnValue('execute')
     claimAnsweredFlowRun.mockResolvedValue(null)
     listUntoldFlowAsks.mockResolvedValue([])
@@ -86,15 +86,15 @@ describe('flow runs', () => {
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(FLOW.graph, {
       execute: expect.any(Function),
-      checkpointer,
+      checkpointer: CHECKPOINTER,
       threadId: 'flow-run-11',
       answers: undefined,
       start: null,
     })
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps: STEPS, error: null })
-    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(1)
-    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
   })
 
@@ -141,15 +141,15 @@ describe('flow runs', () => {
       ],
       error: RUN_GONE,
     })
-    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(1)
-    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
   })
 
   it('records a failure in plain words when the flow cannot run, and logs the error and when its state cannot be cleared', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     runFlowGraph.mockRejectedValue(new Error('Recursion limit reached'))
-    checkpointer.deleteThread.mockRejectedValueOnce(new Error('DB down'))
+    CHECKPOINTER.deleteThread.mockRejectedValueOnce(new Error('DB down'))
 
     const { finished } = await startFlowRun(FLOW, { userId: 7, trigger: TRIGGER })
     await finished
@@ -260,7 +260,7 @@ describe('flow runs', () => {
     expect(claimAnsweredFlowRun).toHaveBeenCalledTimes(1)
     expect(claimAnsweredFlowRun).toHaveBeenCalledWith(11)
     expect(finishFlowRun).not.toHaveBeenCalled()
-    expect(checkpointer.deleteThread).not.toHaveBeenCalled()
+    expect(CHECKPOINTER.deleteThread).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
 
@@ -423,9 +423,9 @@ describe('flow runs', () => {
     expect(closeFlowAsks).toHaveBeenCalledWith(11)
     expect(closeFlowAsks).toHaveBeenCalledWith(12)
 
-    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(2)
-    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
-    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-12')
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(2)
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-12')
   })
 
   it('clears the asks and the state of a test stopped while it ran, when it reaches a pause', async () => {
@@ -440,8 +440,8 @@ describe('flow runs', () => {
     expect(waitFlowRun).toHaveBeenCalledWith(11, { steps: STEPS })
     expect(closeFlowAsks).toHaveBeenCalledTimes(1)
     expect(closeFlowAsks).toHaveBeenCalledWith(11)
-    expect(checkpointer.deleteThread).toHaveBeenCalledTimes(1)
-    expect(checkpointer.deleteThread).toHaveBeenCalledWith('flow-run-11')
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
+    expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(claimAnsweredFlowRun).not.toHaveBeenCalled()
   })
 

@@ -15,7 +15,7 @@
 }
 
 .answer-form__actions .btn {
-  flex: 1 1 8rem;
+  flex: 1 1 var(--answer-form-action-basis);
 }
 
 .answer-form__muted {

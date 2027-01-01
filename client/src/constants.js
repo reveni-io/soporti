@@ -135,6 +135,9 @@ export const FLOW_VIEW_ASK = 'ask'
 export const FLOW_RUN_PARAM = 'run'
 export const FLOW_FIRST_DAY = 1
 
+export const FLOW_SAVE_DELAY_MS = 700
+export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
+
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,
   [SCHEDULE_EVERY_30_MINUTES]: 30,

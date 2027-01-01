@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
 import { isTemporaryFailure, isUnauthorized, updateFlow } from '../../../../../services/services.js'
 import { forgetUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 
-const SAVE_DELAY_MS = 700
-const KEEPALIVE_MAX_BYTES = 65_536
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
@@ -30,7 +29,7 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef,
 }
 
 function fitsKeepalive(body) {
-  return new TextEncoder().encode(body).length <= KEEPALIVE_MAX_BYTES
+  return new TextEncoder().encode(body).length <= FLOW_KEEPALIVE_MAX_BYTES
 }
 
 function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, callbacksRef }) {
@@ -100,7 +99,7 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
 
         setStatus({ isSaving: false, error: err.message })
       }
-    }, SAVE_DELAY_MS)
+    }, FLOW_SAVE_DELAY_MS)
 
     return () => {
       active = false

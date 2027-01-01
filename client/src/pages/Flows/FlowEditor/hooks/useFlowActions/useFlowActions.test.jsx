@@ -12,7 +12,7 @@ function respond(body, status = 200) {
 
 function RouterWrapper({ children }) {
   return (
-    <MemoryRouter initialEntries={['/flows/3']}>
+    <MemoryRouter initialEntries={[ROUTES.FLOW.replace(':flowId', '3')]}>
       <Routes>
         <Route path="*" element={children} />
       </Routes>

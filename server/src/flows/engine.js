@@ -259,6 +259,14 @@ function withPending(state, graph) {
   return steps.map(step => (step === failed ? { ...step, pending } : step))
 }
 
+function withStop(steps, ending) {
+  if (ending?.status !== FLOW_RUN_STOPPED) return steps
+
+  const stop = steps.findLast(step => step.blockId === ending.blockId)
+
+  return steps.map(step => (step === stop ? { ...step, stopped: true } : step))
+}
+
 function recursionLimitOf(graph) {
   const tries = graph.lines.reduce((sum, line) => sum + (line.max ?? 0), 0)
 
@@ -271,5 +279,5 @@ export async function runFlowGraph(graph, { execute, checkpointer, threadId, ans
   const state = await app.invoke(await chooseInput(app, config, { answers, start, lines: graph.lines }), config)
   const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
 
-  return { steps: withPending(state, graph), ending: state.ending, asks }
+  return { steps: withStop(withPending(state, graph), state.ending), ending: state.ending, asks }
 }

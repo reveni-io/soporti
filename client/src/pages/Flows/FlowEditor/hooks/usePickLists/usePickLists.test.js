@@ -27,12 +27,12 @@ describe('usePickLists', () => {
       result.current.show('view')
     })
 
-    await waitFor(() =>
+    await waitFor(() => {
       expect(result.current.lists.view).toEqual({
         config: { views: [{ id: 360001, title: 'Escalations' }] },
         error: null,
       })
-    )
+    })
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
   })
@@ -51,9 +51,9 @@ describe('usePickLists', () => {
       result.current.show('bot')
     })
 
-    await waitFor(() =>
+    await waitFor(() => {
       expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
-    )
+    })
 
     focusWindow()
 
@@ -83,6 +83,7 @@ describe('usePickLists', () => {
     focusWindow()
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(BOTS_URL_RE), AUTH_GET)
 
     act(() => {
       result.current.show('bot')
@@ -107,6 +108,7 @@ describe('usePickLists', () => {
     await act(async () => answer(respond({ views: [] })))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
     expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null })
   })
 
@@ -167,12 +169,12 @@ describe('usePickLists', () => {
     global.fetch.mockResolvedValueOnce(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
     focusWindow()
 
-    await waitFor(() =>
+    await waitFor(() => {
       expect(result.current.lists.view).toEqual({
         config: { views: [{ id: 360001, title: 'Escalations' }] },
         error: null,
       })
-    )
+    })
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
   })
@@ -203,6 +205,11 @@ describe('usePickLists', () => {
 
     await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] }))
     expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls).toEqual([
+      [expect.stringMatching(BOTS_URL_RE), AUTH_GET],
+      [expect.stringMatching(BOTS_URL_RE), AUTH_GET],
+      [expect.stringMatching(BOTS_URL_RE), AUTH_GET],
+    ])
   })
 
   it('logs out when the session is no longer valid', async () => {

@@ -216,7 +216,7 @@ describe('listFlowRuns', () => {
 })
 
 describe('listLastFlowRuns', () => {
-  it('names the block each last run got to, and the open ask it waits on', async () => {
+  it('names the block each last run got to, as the run saw it, and the open ask it waits on', async () => {
     const startedAt = new Date('2026-12-21T09:00:00Z')
     queue = [
       [
@@ -225,18 +225,27 @@ describe('listLastFlowRuns', () => {
           flowId: 3,
           status: 'waiting',
           error: null,
-          blockId: 'c',
+          blockTitle: 'Legal review',
           startedAt,
           askId: 8,
           askKind: 'approval',
         },
-        { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
+        { id: 12, flowId: 4, status: 'running', error: null, blockTitle: null, startedAt, askId: null, askKind: null },
       ],
     ]
 
     expect(await listLastFlowRuns(7)).toEqual([
-      { id: 11, flowId: 3, status: 'waiting', error: null, blockId: 'c', startedAt, askId: 8, askKind: 'approval' },
-      { id: 12, flowId: 4, status: 'running', error: null, blockId: null, startedAt, askId: null, askKind: null },
+      {
+        id: 11,
+        flowId: 3,
+        status: 'waiting',
+        error: null,
+        blockTitle: 'Legal review',
+        startedAt,
+        askId: 8,
+        askKind: 'approval',
+      },
+      { id: 12, flowId: 4, status: 'running', error: null, blockTitle: null, startedAt, askId: null, askKind: null },
     ])
   })
 
@@ -253,7 +262,9 @@ describe('listLastFlowRuns', () => {
       params: [false],
     })
     expect(lastRun.steps.limit).toBe(1)
-    expect(render(lastRun.columns.blockId.sql).sql).toBe(`"flow_runs"."steps" -> -1 ->> 'blockId'`)
+    expect(render(lastRun.columns.blockTitle.sql).sql).toBe(
+      `(select block ->> 'title' from jsonb_array_elements(coalesce("flow_runs"."graph", "flows"."graph") -> 'blocks') as block where block ->> 'id' = coalesce((select step ->> 'blockId' from jsonb_array_elements("flow_runs"."steps") with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1), "flow_runs"."steps" -> -1 ->> 'blockId'))`
+    )
     expect(Object.keys(lastRun.columns)).not.toContain('steps')
     expect(render(openAsk.steps.where)).toMatchObject({
       sql: '("flow_asks"."run_id" = "last_run"."id" and "flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null)',

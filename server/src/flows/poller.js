@@ -187,6 +187,7 @@ async function pollFlow(flow) {
   const results = []
 
   for (const item of found.items) results.push(await runItem(flow, source, item))
+
   await tellGaveUp(flow)
 
   const next = await nextCheckAt(flow, { since, checkedAt, found, results })

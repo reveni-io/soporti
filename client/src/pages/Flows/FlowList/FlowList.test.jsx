@@ -72,7 +72,11 @@ describe('FlowList', () => {
     mockApi({
       [GET_FLOWS_ROUTE]: respond({
         flows: [
-          { ...flow, graph, lastRun: { id: 11, status: 'failed', blockId: 'c', startedAt, askId: null } },
+          {
+            ...flow,
+            graph,
+            lastRun: { id: 11, status: 'failed', blockTitle: 'Slack message', startedAt, askId: null },
+          },
           {
             ...flow,
             id: 4,

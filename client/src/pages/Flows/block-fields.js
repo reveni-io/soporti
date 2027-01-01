@@ -141,6 +141,7 @@ const DATA_ABOUT = {
   [FLOW_GMAIL_REPLY_BLOCK]: { [LINK_DATA]: 'the link to the email' },
   [FLOW_GMAIL_LABEL_BLOCK]: { [LINK_DATA]: 'the link to the email' },
 }
+
 const BLOCK_FIELDS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: [
     { key: 'view', label: 'View', kind: FLOW_VIEW_FIELD },

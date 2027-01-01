@@ -110,13 +110,13 @@ describe('describeTime', () => {
 })
 
 describe('markRun', () => {
-  it('marks the block a run stopped at and the blocks it waits on', () => {
+  it('marks the block a run stopped at, none when it was stopped from outside, and the blocks it waits on', () => {
     const steps = [
       { blockId: 'a', port: 'out', values: {} },
       { blockId: 'b', values: {} },
     ]
 
-    expect(markRun({ status: 'stopped', steps })).toEqual({
+    expect(markRun({ status: 'stopped', steps: [steps[0], { ...steps[1], stopped: true }] })).toEqual({
       blocks: { a: 'done', b: 'stopped' },
       ports: new Set(['a:out']),
     })
@@ -125,6 +125,10 @@ describe('markRun', () => {
       b: 'done',
       c: 'waiting',
       d: 'waiting',
+    })
+    expect(markRun({ status: 'stopped', error: 'You stopped the test.', steps }).blocks).toEqual({
+      a: 'done',
+      b: 'done',
     })
     expect(markRun({ status: 'stopped', steps: [] })).toEqual({ blocks: {}, ports: new Set() })
   })

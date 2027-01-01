@@ -354,7 +354,12 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt.mock.calls.map(([, at]) => at === CHECKED_AT)).toEqual([true, true, false])
     expect(setFlowCheckedAt.mock.calls[2][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
     expect(consoleError).toHaveBeenCalledTimes(4)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Flow 3 skips ticket:48213 after 3 failed tries.')
+    expect(consoleError.mock.calls).toEqual([
+      ['[flows] Failed to run flow 3 on ticket:48213:', 'Ticket deleted'],
+      ['[flows] Failed to run flow 3 on ticket:48213:', 'Ticket deleted'],
+      ['[flows] Failed to run flow 3 on ticket:48213:', 'Ticket deleted'],
+      ['[flows] Flow 3 skips ticket:48213 after 3 failed tries.'],
+    ])
     expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
     expect(notifyFlowMissed).toHaveBeenCalledWith(
       FLOW,

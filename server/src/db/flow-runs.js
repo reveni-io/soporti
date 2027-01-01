@@ -63,12 +63,17 @@ export async function isFlowRunLive(id) {
 }
 
 function lastRunOfEachFlow(db) {
+  const endedStep = sql`(select step ->> 'blockId' from jsonb_array_elements(${flowRuns.steps}) with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1)`
+  const endedBlockId = sql`coalesce(${endedStep}, ${flowRuns.steps} -> -1 ->> 'blockId')`
+  const ranBlocks = sql`coalesce(${flowRuns.graph}, ${flows.graph}) -> 'blocks'`
+  const blockTitle = sql`(select block ->> 'title' from jsonb_array_elements(${ranBlocks}) as block where block ->> 'id' = ${endedBlockId})`
+
   return db
     .select({
       id: flowRuns.id,
       status: flowRuns.status,
       error: flowRuns.error,
-      blockId: sql`${flowRuns.steps} -> -1 ->> 'blockId'`.as('last_block_id'),
+      blockTitle: blockTitle.as('last_block_title'),
       startedAt: flowRuns.startedAt,
     })
     .from(flowRuns)
@@ -106,7 +111,7 @@ export async function listLastFlowRuns(userId) {
       flowId: flows.id,
       status: lastRun.status,
       error: lastRun.error,
-      blockId: lastRun.blockId,
+      blockTitle: lastRun.blockTitle,
       startedAt: lastRun.startedAt,
       askId: openAsk.id,
       askKind: openAsk.kind,

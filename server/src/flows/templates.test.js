@@ -92,6 +92,7 @@ describe('flow templates', () => {
       ],
       lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
     }
+
     getConfigValue.mockResolvedValue([{ ...STORED, graph }])
 
     const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph })
