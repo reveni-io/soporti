@@ -19,6 +19,8 @@ const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.j
 const ANSWER_LINK_END_RE = /\|Answer in Soporti>$/
 const NOT_ALL_SHOWN_END_RE = /\|Not all of it shows in Slack: read it whole and answer in Soporti>$/
 const ALREADY_ANSWERED_TEXT = 'This already has an answer.'
+const NOT_WHOLE_TEXT = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
+const SLACK_SECTION_MAX_LENGTH = 3000
 
 const FLOW = { id: 3, name: 'Legal reply' }
 const APPROVAL = {
@@ -30,6 +32,7 @@ const APPROVAL = {
   text: 'We will delete it.\nWithin 30 days.',
   isEditable: true,
   flowId: 3,
+  isTest: false,
   graph: { blocks: [], lines: [] },
   flowName: 'Legal reply',
 }
@@ -73,10 +76,14 @@ describe('buildAskMessage', () => {
   })
 
   it('sends a question to Soporti to be answered, and cuts what is too long for Slack', () => {
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'x'.repeat(3000) })
+    const { blocks } = buildAskMessage(FLOW, {
+      ...APPROVAL,
+      kind: 'question',
+      text: 'x'.repeat(SLACK_SECTION_MAX_LENGTH),
+    })
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(SLACK_SECTION_MAX_LENGTH)
     expect(blocks[0].text.text).toContain('x…\n<')
     expect(blocks[0].text.text).toMatch(ANSWER_LINK_END_RE)
   })
@@ -84,7 +91,7 @@ describe('buildAskMessage', () => {
   it('keeps a long text of many short lines within what Slack takes, quote marks included', () => {
     const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'ok\n'.repeat(1333) })
 
-    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(SLACK_SECTION_MAX_LENGTH)
     expect(blocks[0].text.text).toMatch(ANSWER_LINK_END_RE)
   })
 
@@ -116,7 +123,7 @@ describe('buildAskMessage', () => {
 
     expect(blocks[0].text.text).toContain('*&lt;!here&gt; Legal* needs a yes or a no from you at "&lt;!channel&gt;".')
     expect(blocks[0].text.text).toContain('x…\n<')
-    expect(blocks[0].text.text.length).toBeLessThanOrEqual(3000)
+    expect(blocks[0].text.text.length).toBeLessThanOrEqual(SLACK_SECTION_MAX_LENGTH)
   })
 
   it('shows links and mentions written in the approval as plain text', () => {
@@ -148,7 +155,7 @@ describe('registerFlowAskActions', () => {
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
     expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: APPROVAL.graph })
+    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: APPROVAL.graph, isTest: false })
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -191,7 +198,7 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
       replace_original: false,
-      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
+      text: NOT_WHOLE_TEXT,
     })
   })
 
@@ -212,7 +219,7 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledWith({
       response_type: 'ephemeral',
       replace_original: false,
-      text: 'Slack cannot show all of this. Read it whole and answer it in Soporti.',
+      text: NOT_WHOLE_TEXT,
     })
   })
 

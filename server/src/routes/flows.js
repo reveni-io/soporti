@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
 import {
   FLOW_MAX_RUNNING,
+  FLOW_MAX_TESTING,
   FLOW_NAME_MAX_LENGTH,
   FLOW_RUN_WAITING,
   ID_RE,
@@ -40,7 +41,9 @@ const INVALID_TEST_ID = 'Invalid test ID.'
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
-const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Test it again when one of them ends.`
+const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_TESTING} tests at work. Test it again when one of them ends.`
+const RUN_PLACE = { isTest: false }
+const TEST_PLACE = { isTest: true }
 
 const NO_MODEL =
   'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
@@ -114,13 +117,14 @@ async function goOnOnce(flow, { failed, start, userId }) {
   return startGoOnRun(flow, { failed, start, userId })
 }
 
-function startCounted(flowId, starting) {
+function startCounted(flowId, starting, place) {
   trackRun(
     flowId,
     starting.then(
       started => started?.finished,
       () => null
-    )
+    ),
+    place
   )
 
   return starting
@@ -315,9 +319,9 @@ router.post('/:id/runs', refuseWhileImpersonating, async (req, res) => {
     const { trigger, unreadable } = await readManualTrigger(source, { userId: req.user.id, ticket, start })
 
     if (unreadable) return res.status(422).json({ error: unreadable })
-    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
+    if (!hasRoomForRun(flow.id, RUN_PLACE)) return res.status(409).json({ error: FLOW_BUSY })
 
-    const { run } = await startCounted(flow.id, startFlowRun(flow, { userId: req.user.id, trigger }))
+    const { run } = await startCounted(flow.id, startFlowRun(flow, { userId: req.user.id, trigger }), RUN_PLACE)
 
     res.status(202).json({ run })
   } catch (err) {
@@ -347,9 +351,9 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
     const start = findGoOnStart(flow.graph, failed)
 
     if (!start) return res.status(409).json({ error: 'Only a run that failed at a block can go on from it.' })
-    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY })
+    if (!hasRoomForRun(flow.id, RUN_PLACE)) return res.status(409).json({ error: FLOW_BUSY })
 
-    const started = await startCounted(flow.id, goOnOnce(flow, { failed, start, userId: req.user.id }))
+    const started = await startCounted(flow.id, goOnOnce(flow, { failed, start, userId: req.user.id }), RUN_PLACE)
 
     if (!started) return res.status(409).json({ error: ALREADY_WENT_ON })
 
@@ -373,10 +377,10 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-    if (!hasRoomForRun(flow.id)) return res.status(409).json({ error: FLOW_BUSY_TESTING })
+    if (!hasRoomForRun(flow.id, TEST_PLACE)) return res.status(409).json({ error: FLOW_BUSY_TESTING })
 
     const trigger = source.readSample(sample)
-    const { run } = await startCounted(flow.id, startTest(flow, { userId: req.user.id, trigger }))
+    const { run } = await startCounted(flow.id, startTest(flow, { userId: req.user.id, trigger }), TEST_PLACE)
 
     res.status(202).json({ run })
   } catch (err) {

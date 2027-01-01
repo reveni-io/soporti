@@ -347,19 +347,19 @@ describe('listAnsweredFlowRuns', () => {
 
     queue = [
       [
-        { id: 11, flowId: 3, graph },
-        { id: 14, flowId: 4, graph },
+        { id: 11, flowId: 3, isTest: false, graph },
+        { id: 14, flowId: 4, isTest: true, graph },
       ],
     ]
 
     expect(await listAnsweredFlowRuns()).toEqual([
-      { id: 11, flowId: 3, graph },
-      { id: 14, flowId: 4, graph },
+      { id: 11, flowId: 3, isTest: false, graph },
+      { id: 14, flowId: 4, isTest: true, graph },
     ])
 
     const [runs, answered] = calls
 
-    expect(Object.keys(runs.columns)).toEqual(['id', 'flowId', 'graph'])
+    expect(Object.keys(runs.columns)).toEqual(['id', 'flowId', 'isTest', 'graph'])
     expect(render(runs.steps.where).sql).toBe('("flow_runs"."status" = $1 and exists $2)')
     expect(render(runs.steps.where).params[0]).toBe('waiting')
     expect(render(answered.steps.where).sql).toBe(

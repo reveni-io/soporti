@@ -5,6 +5,7 @@ import {
   FLOW_CANVAS_FIRST_X,
   FLOW_CANVAS_FIRST_Y,
   FLOW_CONDITION_BLOCK,
+  FLOW_DEFAULT_TRIES,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
@@ -27,7 +28,6 @@ import {
 } from '../../../constants.js'
 import { initialValues } from '../block-fields.js'
 
-const LOOP_TRIES = 2
 const ROW_HEIGHT = 160
 
 function place(type, { id, title, ref, column, row = 0, values }) {
@@ -169,7 +169,7 @@ function writeThenAttack() {
       line('b2', FLOW_OUT_PORT, 'b3'),
       line('b3', FLOW_OUT_PORT, 'b4'),
       line('b4', FLOW_YES_PORT, 'b5'),
-      line('b4', FLOW_NO_PORT, 'b2', LOOP_TRIES),
+      line('b4', FLOW_NO_PORT, 'b2', FLOW_DEFAULT_TRIES),
       line('b4', FLOW_SPENT_PORT, 'b6'),
     ],
   }
@@ -382,7 +382,7 @@ function legalReply() {
       line('b1', FLOW_OUT_PORT, 'b2'),
       line('b2', FLOW_OUT_PORT, 'b3'),
       line('b3', FLOW_PASS_PORT, 'b4'),
-      line('b3', FLOW_WARN_PORT, 'b2', LOOP_TRIES),
+      line('b3', FLOW_WARN_PORT, 'b2', FLOW_DEFAULT_TRIES),
       line('b4', FLOW_YES_PORT, 'b5'),
     ],
   }

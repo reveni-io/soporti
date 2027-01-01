@@ -1,5 +1,6 @@
+import { CONFLICT_STATUS } from '../constants.js'
+
 const GLB_CONTENT_TYPE = 'model/gltf-binary'
-const CONFLICT_STATUS = 409
 const TOO_MANY_REQUESTS_STATUS = 429
 const SERVER_ERROR_STATUS = 500
 

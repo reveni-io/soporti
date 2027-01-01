@@ -8,6 +8,7 @@ const SAMPLE_TICKET = {
   [FLOW_CUSTOMER_FIELD]: 'Alex Kim',
   body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
 }
+
 const SAMPLES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: { legend: 'Sample ticket', person: 'Customer' },
   [FLOW_GMAIL_EMAILS_BLOCK]: { legend: 'Sample email', person: 'From' },

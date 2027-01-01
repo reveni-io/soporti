@@ -2,7 +2,7 @@ import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
 import { listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
-import { FLOW_MAX_RUNNING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
+import { FLOW_MAX_RUNNING, FLOW_MAX_TESTING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
@@ -14,7 +14,7 @@ const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
 const MAX_FAILED_CHECKS = 3
 const MAX_LISTED_ITEMS = 5
-const HELD_MINUTES = (MAX_HELD_CHECKS * POLL_INTERVAL_MS) / 60_000
+const HELD_MINUTES = ((MAX_HELD_CHECKS - 1) * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 
 const pollingFlows = new Set()
@@ -24,6 +24,7 @@ const gaveUpByFlow = new Map()
 const heldResumes = new Map()
 const failedChecks = new Map()
 const runningByFlow = new Map()
+const testingByFlow = new Map()
 let intervalHandle = null
 let hasResumedInterrupted = false
 
@@ -75,15 +76,24 @@ async function countFailure(flow, item, err) {
   return true
 }
 
-export function hasRoomForRun(flowId) {
-  return (runningByFlow.get(flowId) ?? 0) < FLOW_MAX_RUNNING
+function placesOf(isTest) {
+  if (isTest) return { counts: testingByFlow, max: FLOW_MAX_TESTING }
+
+  return { counts: runningByFlow, max: FLOW_MAX_RUNNING }
 }
 
-function countRunning(flowId, change) {
-  const running = (runningByFlow.get(flowId) ?? 0) + change
+export function hasRoomForRun(flowId, { isTest = false } = {}) {
+  const { counts, max } = placesOf(isTest)
 
-  if (running > 0) runningByFlow.set(flowId, running)
-  else runningByFlow.delete(flowId)
+  return (counts.get(flowId) ?? 0) < max
+}
+
+function countRunning(flowId, change, { isTest = false } = {}) {
+  const { counts } = placesOf(isTest)
+  const running = (counts.get(flowId) ?? 0) + change
+
+  if (running > 0) counts.set(flowId, running)
+  else counts.delete(flowId)
 }
 
 function slotFreed(finished) {
@@ -98,13 +108,13 @@ function slotFreed(finished) {
   })
 }
 
-function holdPlace(flowId, finished) {
-  slotFreed(finished).then(() => countRunning(flowId, -1))
+function holdPlace(flowId, finished, place) {
+  slotFreed(finished).then(() => countRunning(flowId, -1, place))
 }
 
-export function trackRun(flowId, finished) {
-  countRunning(flowId, 1)
-  holdPlace(flowId, finished)
+export function trackRun(flowId, finished, place = {}) {
+  countRunning(flowId, 1, place)
+  holdPlace(flowId, finished, place)
 }
 
 async function startItem(flow, source, item) {
@@ -236,12 +246,14 @@ function logGoOnFailure(run, err) {
 }
 
 function goOnUnlessHeld(run, isModelReady) {
+  const place = { isTest: run.isTest }
+
   if (!isModelReady && needsModel(run.graph)) return
-  if (!hasRoomForRun(run.flowId)) return
+  if (!hasRoomForRun(run.flowId, place)) return
 
   const finished = continueFlowRun(run.id).catch(err => logGoOnFailure(run, err))
 
-  trackRun(run.flowId, finished)
+  trackRun(run.flowId, finished, place)
 }
 
 export async function continueAnsweredRun(run) {
@@ -287,13 +299,13 @@ function trackResumedRun({ run, finished }) {
     console.error(`[flows] Failed to go on with interrupted run ${run.id}:`, err.message)
   })
 
-  holdPlace(run.flowId, settled)
+  holdPlace(run.flowId, settled, { isTest: run.isTest })
 }
 
 function couldResume(run, isModelReady) {
   const isWaitingForModel = !isModelReady && needsModel(run.graph)
 
-  return !isWaitingForModel && hasRoomForRun(run.flowId)
+  return !isWaitingForModel && hasRoomForRun(run.flowId, { isTest: run.isTest })
 }
 
 function canResumeNow(run, isModelReady) {
@@ -303,7 +315,7 @@ function canResumeNow(run, isModelReady) {
     return false
   }
 
-  countRunning(run.flowId, 1)
+  countRunning(run.flowId, 1, { isTest: run.isTest })
 
   return true
 }
@@ -361,6 +373,7 @@ export function _resetFlowPollerForTests() {
   heldResumes.clear()
   failedChecks.clear()
   runningByFlow.clear()
+  testingByFlow.clear()
   hasResumedInterrupted = false
 }
 

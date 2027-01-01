@@ -2,6 +2,7 @@ import {
   FLOW_CANVAS_COLUMN_WIDTH,
   FLOW_CANVAS_FIRST_X,
   FLOW_CANVAS_FIRST_Y,
+  FLOW_DEFAULT_TRIES,
   FLOW_NODE_TYPE,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
@@ -22,7 +23,6 @@ const PORT_ROWS = {
   [FLOW_SPENT_PORT]: 2,
 }
 
-const DEFAULT_TRIES = 2
 const BLOCK_ID_BASE = 'b'
 const OUTPUT_HANDLE = 'source'
 
@@ -141,7 +141,7 @@ export function connectLine(lines, { source, sourceHandle, target }) {
 
   if (line.port === FLOW_SPENT_PORT || !goesBack(lines, line)) return line
 
-  return { ...line, max: DEFAULT_TRIES }
+  return { ...line, max: FLOW_DEFAULT_TRIES }
 }
 
 export function canConnect(nodes, lines, { source, sourceHandle, target }) {

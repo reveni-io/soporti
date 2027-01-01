@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ROUTES } from '../../router/constants.js'
-import { describeStart, flowAskPath, flowPath, flowRunPath } from './block-catalog.js'
+import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
 
 function graphWith(block) {
   return { blocks: [{ id: 'b', type: 'agent', values: {} }, block], lines: [] }
@@ -48,5 +48,22 @@ describe('flowAskPath', () => {
 describe('flowRunPath', () => {
   it('builds the link to a run of a flow', () => {
     expect(flowRunPath(3, 11)).toBe(`${ROUTES.FLOW_RUNS.replace(':flowId', '3')}?run=11`)
+  })
+})
+
+describe('paletteKinds', () => {
+  it('offers every kind of block, and hides the starts when picking what comes next', () => {
+    expect(paletteKinds(false).map(group => group.kind)).toEqual(['start', 'think', 'decide', 'pause', 'do'])
+    expect(paletteKinds(true).map(group => group.kind)).toEqual(['think', 'decide', 'pause', 'do'])
+  })
+})
+
+describe('blockTypesOfKind', () => {
+  it('lists the blocks of one kind with their definitions', () => {
+    const decides = blockTypesOfKind('decide')
+
+    expect(blockTypesOfKind('start').map(([type]) => type)).toEqual(['zendesk_tickets', 'gmail_emails', 'schedule'])
+    expect(decides.map(([type]) => type)).toEqual(['condition', 'guard'])
+    expect(decides.map(([, definition]) => definition.name)).toEqual(['If / else', 'Guard'])
   })
 })

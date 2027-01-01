@@ -86,6 +86,7 @@ export async function getFlowAsk(id, userId) {
   const [row] = await selectAsks({
     flowId: flows.id,
     ownerId: flows.userId,
+    isTest: flowRuns.isTest,
     graph: sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph),
     trigger: flowRuns.trigger,
     steps: flowRuns.steps,

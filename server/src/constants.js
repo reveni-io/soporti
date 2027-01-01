@@ -39,6 +39,7 @@ export const FLOW_SPENT_PORT = 'spent'
 export const FLOW_MAX_BLOCKS = 30
 export const FLOW_MAX_LINES = 60
 export const FLOW_MAX_RUNNING = 3
+export const FLOW_MAX_TESTING = 3
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
 
@@ -236,6 +237,7 @@ export const MERMAID_RENDER_COLORS = { bg: '#ffffff', fg: '#042503' }
 export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const SHARE_ID_BYTES = 16
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/
+
 export const ID_RE = /^\d{1,9}$/
 export const TOO_MANY_REQUESTS_STATUS = 429
 export const SERVER_ERROR_STATUS = 500

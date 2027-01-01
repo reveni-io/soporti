@@ -164,6 +164,7 @@ describe('flow runs', () => {
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('Recursion limit reached'))
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to clear the saved state of run 11:', 'DB down')
+
     consoleError.mockRestore()
   })
 
@@ -180,6 +181,7 @@ describe('flow runs', () => {
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps: STEPS, error: RUN_BROKE })
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('DB down'))
+
     consoleError.mockRestore()
   })
 
@@ -209,6 +211,7 @@ describe('flow runs', () => {
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('boom'))
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to store run 11:', expect.any(Error))
+
     consoleError.mockRestore()
     finishFlowRun.mockReset()
   })
@@ -261,6 +264,7 @@ describe('flow runs', () => {
     expect(claimAnsweredFlowRun).toHaveBeenCalledWith(11)
     expect(finishFlowRun).not.toHaveBeenCalled()
     expect(CHECKPOINTER.deleteThread).not.toHaveBeenCalled()
+
     vi.useRealTimers()
   })
 
@@ -277,6 +281,9 @@ describe('flow runs', () => {
     ).finished
 
     expect(createFlowAsks).toHaveBeenCalledTimes(2)
+    expect(createFlowAsks).toHaveBeenNthCalledWith(1, [
+      expect.objectContaining({ runId: 11, interruptId: 'i1', blockId: 'q' }),
+    ])
     expect(createFlowAsks).toHaveBeenLastCalledWith([
       expect.objectContaining({ runId: 11, interruptId: 'i1', blockId: 'q' }),
     ])
@@ -461,6 +468,7 @@ describe('flow runs', () => {
     expect(waitFlowRun).toHaveBeenCalledTimes(1)
     expect(waitFlowRun).toHaveBeenCalledWith(11, { steps: STEPS })
     expect(notifyFlowAsk).not.toHaveBeenCalled()
+
     vi.useRealTimers()
   })
 
@@ -498,6 +506,7 @@ describe('flow runs', () => {
     expect(listUntoldFlowAsks).not.toHaveBeenCalled()
     expect(notifyFlowAsk).not.toHaveBeenCalled()
     expect(notifyFlowEnded).not.toHaveBeenCalled()
+
     vi.useRealTimers()
   })
 })

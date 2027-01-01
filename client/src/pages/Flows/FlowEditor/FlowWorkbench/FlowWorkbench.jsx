@@ -48,6 +48,10 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     drawing.setPalette({ from, port })
   }
 
+  function handleNameChange(event) {
+    setName(event.target.value)
+  }
+
   return (
     <div className="flow-workbench">
       <FlowHeader flowId={flow.id} current={FLOW_VIEW_EDITOR} token={token} onLogout={onLogout}>
@@ -56,7 +60,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           aria-label="Flow name"
           value={name}
           maxLength={NAME_MAX_LENGTH}
-          onChange={event => setName(event.target.value)}
+          onChange={handleNameChange}
         />
         <p className="flow-workbench__status" role="status">
           {describeSave(save)}

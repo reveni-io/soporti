@@ -10,6 +10,7 @@ import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
 const FAILED_LABEL = 'Failed'
 const STOPPED_LABEL = 'Stopped'
+
 const ASK_LABELS = { [FLOW_ASK_APPROVAL]: 'Waiting for your yes', [FLOW_ASK_QUESTION]: 'Waiting for your answer' }
 const LIVE_LABELS = {
   [FLOW_RUN_RUNNING]: 'Running now',

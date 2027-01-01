@@ -202,6 +202,40 @@ describe('runFlowPollOnce', () => {
     await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
   })
 
+  it('keeps three places for the tests of a flow, apart from the three of its runs', () => {
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+
+    expect(hasRoomForRun(3)).toBe(false)
+    expect(hasRoomForRun(3, { isTest: true })).toBe(true)
+
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    expect(hasRoomForRun(4, { isTest: true })).toBe(true)
+  })
+
+  it('leaves the places of the runs of a flow free while its tests take all of theirs', () => {
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    expect(hasRoomForRun(3)).toBe(true)
+  })
+
+  it('frees the place of a test that ended among the tests of its flow', async () => {
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, Promise.resolve(), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    await vi.waitFor(() => expect(hasRoomForRun(3, { isTest: true })).toBe(true))
+  })
+
   it('frees the place of a ticket that could not be read', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -289,6 +323,21 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).toHaveBeenCalledTimes(3)
     expect(continueFlowRun.mock.calls).toEqual([[11], [12], [13]])
     expect(startFlowRun).not.toHaveBeenCalled()
+  })
+
+  it('goes on with a test answered in the side panel in the test places of its flow, while its runs take all three', async () => {
+    continueFlowRun.mockReturnValue(new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+
+    await continueAnsweredRun({ id: 21, flowId: 3, graph: FLOW.graph, isTest: true })
+    await continueAnsweredRun({ id: 22, flowId: 3, graph: FLOW.graph, isTest: true })
+    await continueAnsweredRun({ id: 23, flowId: 3, graph: FLOW.graph, isTest: true })
+    await continueAnsweredRun({ id: 24, flowId: 3, graph: FLOW.graph, isTest: true })
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(3)
+    expect(continueFlowRun.mock.calls).toEqual([[21], [22], [23]])
   })
 
   it('holds a run answered on the web or in a direct message while its flow needs a model and there is none', async () => {
@@ -443,7 +492,7 @@ describe('runFlowPollOnce', () => {
     expect(notifyFlowMissed).toHaveBeenCalledTimes(1)
     expect(notifyFlowMissed).toHaveBeenCalledWith(
       FLOW,
-      'Some tickets of its Zendesk view could not be read for 3 checks in a row, about 15 minutes, so a customer message from that time may not have started a run. Look for it in the view.'
+      'Some tickets of its Zendesk view could not be read for 3 checks in a row, about 10 minutes, so a customer message from that time may not have started a run. Look for it in the view.'
     )
   })
 
@@ -709,6 +758,36 @@ describe('startFlowPoller', () => {
     await runFlowPollOnce()
 
     expect(resumedIds).toEqual([[11, 12, 13], [14]])
+    expect(hasRoomForRun(3)).toBe(false)
+  })
+
+  it('goes on with the tests a restart interrupted in the test places of their flow, apart from its runs', async () => {
+    const interrupted = [11, 12, 13, 14].map(id => ({ id, flowId: 3, graph: FLOW.graph, isTest: true }))
+    const resumedIds = []
+    let endTests
+
+    const testsEnd = new Promise(resolve => (endTests = resolve))
+
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
+      const runs = interrupted.filter(run => !resumedIds.flat().includes(run.id) && canResume(run))
+
+      resumedIds.push(runs.map(run => run.id))
+
+      return runs.map(run => ({ run, finished: testsEnd }))
+    })
+
+    await startFlowPoller()
+    await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
+
+    expect(resumedIds).toEqual([[11, 12, 13]])
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+
+    endTests()
+
+    await vi.waitFor(() => expect(hasRoomForRun(3, { isTest: true })).toBe(true))
     expect(hasRoomForRun(3)).toBe(false)
   })
 

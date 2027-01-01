@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 
 let queue = []
@@ -65,6 +66,7 @@ const {
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
+const ONE_MINUTE_MS = 60_000
 const ANSWERABLE_WHERE_RE =
   /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
 
@@ -166,6 +168,14 @@ describe('getFlowAsk', () => {
     )
     expect(calls.map(call => call.op)).toEqual(['select'])
   })
+
+  it('says whether the ask is of a test, so its run goes on in the test places of its flow', async () => {
+    queue = [[ASK]]
+
+    await getFlowAsk(21, 9)
+
+    expect(new PgDialect().sqlToQuery(sql`${calls[0].columns.isTest}`).sql).toBe('"flow_runs"."is_test"')
+  })
 })
 
 describe('answerFlowAsk', () => {
@@ -197,16 +207,16 @@ describe('answerFlowAsk', () => {
 })
 
 describe('findAnswerRefusal', () => {
-  const past = new Date(Date.now() - 60_000)
+  const past = new Date(Date.now() - ONE_MINUTE_MS)
 
   it('says the time ran out only once the deadline has passed', () => {
     expect(findAnswerRefusal({ expiresAt: null })).toBeNull()
-    expect(findAnswerRefusal({ expiresAt: new Date(Date.now() + 60_000) })).toBeNull()
+    expect(findAnswerRefusal({ expiresAt: new Date(Date.now() + ONE_MINUTE_MS) })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: past })).toBe(TIME_RAN_OUT)
   })
 
   it('leaves a question answered before its deadline to the caller, and says when the deadline answered it', () => {
-    const answeredBefore = new Date(past.getTime() - 60_000)
+    const answeredBefore = new Date(past.getTime() - ONE_MINUTE_MS)
     const answeredAfter = new Date(past.getTime() + 1000)
 
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredBefore })).toBeNull()
@@ -260,7 +270,7 @@ describe('readFlowAnswers', () => {
 
     queue = [[{ interruptId: 'i1', answer: { port: 'yes' }, createdAt, answeredAt }]]
 
-    expect(await readFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 9_000_000 } })
+    expect(await readFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 150 * ONE_MINUTE_MS } })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."run_id" = $1 and "flow_asks"."answered_at" is not null and "flow_asks"."resumed_at" is null)',
       params: [11],

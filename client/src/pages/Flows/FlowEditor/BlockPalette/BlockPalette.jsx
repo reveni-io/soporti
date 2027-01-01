@@ -1,11 +1,9 @@
 import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
 import { FLOW_START_KIND } from '../../../../constants.js'
-import { BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
+import { BLOCK_TYPES, blockTypesOfKind, paletteKinds } from '../../block-catalog.js'
 import './BlockPalette.css'
 
 const TILE_ICON_SIZE = 16
-
-const TYPES = Object.entries(BLOCK_TYPES)
 
 const IN_FLOW_LABEL = 'Already in this flow'
 const NEXT_TITLE = 'What comes next?'
@@ -13,7 +11,7 @@ const ADD_TITLE = 'Add block'
 
 export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
   const title = isNext ? NEXT_TITLE : ADD_TITLE
-  const groups = isNext ? BLOCK_KINDS.filter(group => group.kind !== FLOW_START_KIND) : BLOCK_KINDS
+  const groups = paletteKinds(isNext)
 
   return (
     <div className="block-palette card card--floating" role="dialog" aria-label={title}>
@@ -53,7 +51,7 @@ function PaletteGroup({ group, isTaken, onAdd }) {
   return (
     <section className="block-palette__group" aria-label={group.name}>
       <p className="block-palette__group-name">{isTaken ? `${group.name}: this flow already has one` : group.name}</p>
-      {TYPES.filter(([, definition]) => definition.kind === group.kind).map(([type, definition]) => (
+      {blockTypesOfKind(group.kind).map(([type, definition]) => (
         <PaletteItem
           key={type}
           definition={definition}

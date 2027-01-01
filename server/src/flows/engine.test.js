@@ -11,23 +11,6 @@ const SHOPIFY_DOWN = 'Shopify is down'
 const STEP_MS = 1500
 const WAITED_MS = 90_000
 
-const BLOCKS = [
-  { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
-  { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
-  { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
-  { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
-  { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
-  { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
-]
-const LINES = [
-  { from: 'a', port: 'out', to: 'b', max: null },
-  { from: 'b', port: 'out', to: 'c', max: null },
-  { from: 'c', port: 'out', to: 'd', max: null },
-  { from: 'd', port: 'yes', to: 'e', max: null },
-  { from: 'd', port: 'no', to: 'b', max: 2 },
-]
-const SPENT_LINE = { from: 'd', port: 'spent', to: 'f', max: null }
-
 function executeWith(holds) {
   return vi.fn(async block => {
     if (block.type === 'condition') return { values: {}, port: holds ? 'yes' : 'no' }
@@ -56,14 +39,29 @@ describe('runFlowGraph', () => {
   })
 
   it('follows the way out each block chooses and hands it what earlier blocks gave back', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     const execute = executeWith(true)
 
-    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcde')
     expect(result.ending).toBeNull()
     expect(execute).toHaveBeenCalledTimes(5)
-    expect(execute).toHaveBeenLastCalledWith(BLOCKS[4], {
+    expect(execute).toHaveBeenLastCalledWith(blocks[4], {
       ticket: { done: 'a' },
       draft: { done: 'b' },
       review: { done: 'c' },
@@ -72,6 +70,14 @@ describe('runFlowGraph', () => {
   })
 
   it('runs two blocks side by side and the block that joins them once', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'a', port: 'out', to: 'c', max: null },
@@ -79,12 +85,20 @@ describe('runFlowGraph', () => {
       { from: 'c', port: 'out', to: 'e', max: null },
     ]
 
-    const result = await run({ blocks: BLOCKS, lines }, executeWith(true))
+    const result = await run({ blocks, lines }, executeWith(true))
 
     expect(ranBlocks(result)).toBe('abce')
   })
 
   it('runs a block that joins two ways of different lengths once, after both arrive', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'a', port: 'out', to: 'c', max: null },
@@ -94,15 +108,23 @@ describe('runFlowGraph', () => {
     ]
     const execute = executeWith(true)
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcde')
     expect(execute).toHaveBeenCalledTimes(5)
     expect(execute.mock.calls.filter(([block]) => block.id === 'e')).toHaveLength(1)
-    expect(execute).toHaveBeenLastCalledWith(BLOCKS[4], expect.objectContaining({ draft: { done: 'b' }, holds: {} }))
+    expect(execute).toHaveBeenLastCalledWith(blocks[4], expect.objectContaining({ draft: { done: 'b' }, holds: {} }))
   })
 
   it('runs a join that waits for another join once', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'a', port: 'out', to: 'c', max: null },
@@ -114,14 +136,22 @@ describe('runFlowGraph', () => {
     ]
     const execute = executeWith(true)
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcdef')
     expect(execute).toHaveBeenCalledTimes(6)
-    expect(execute).toHaveBeenLastCalledWith(BLOCKS[5], expect.objectContaining({ holds: {}, note: { done: 'e' } }))
+    expect(execute).toHaveBeenLastCalledWith(blocks[5], expect.objectContaining({ holds: {}, note: { done: 'e' } }))
   })
 
   it('does not make a join wait for a way the flow did not take', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'd', max: null },
       { from: 'd', port: 'yes', to: 'e', max: null },
@@ -129,14 +159,31 @@ describe('runFlowGraph', () => {
       { from: 'b', port: 'out', to: 'e', max: null },
     ]
 
-    const result = await run({ blocks: BLOCKS, lines }, executeWith(true))
+    const result = await run({ blocks, lines }, executeWith(true))
 
     expect(ranBlocks(result)).toBe('ade')
     expect(result.ending).toBeNull()
   })
 
   it('goes back as many times as the line allows and then takes the way out after the tries', async () => {
-    const result = await run({ blocks: BLOCKS, lines: [...LINES, SPENT_LINE] }, executeWith(false))
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'spent', to: 'f', max: null },
+    ]
+
+    const result = await run({ blocks, lines }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcdf')
     expect(result.steps.filter(step => step.blockId === 'd').map(step => step.port)).toEqual(['no', 'no', 'spent'])
@@ -144,6 +191,21 @@ describe('runFlowGraph', () => {
   })
 
   it('goes on from a failed block with the tries its loops already used', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     const earlier = ['a', 'b', 'c', 'd', 'b', 'c', 'd', 'b'].map((blockId, index) => {
       return { blockId, port: blockId === 'd' ? 'no' : 'out', values: { done: blockId, index } }
     })
@@ -151,7 +213,7 @@ describe('runFlowGraph', () => {
     const execute = executeWith(false)
 
     const result = await runFlowGraph(
-      { blocks: BLOCKS, lines: LINES },
+      { blocks, lines },
       { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, start }
     )
 
@@ -166,7 +228,23 @@ describe('runFlowGraph', () => {
   })
 
   it('stops and says why when the tries run out and nothing comes after', async () => {
-    const result = await run({ blocks: BLOCKS, lines: LINES }, executeWith(false))
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
+
+    const result = await run({ blocks, lines }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbcdbcd')
     expect(result.steps.map(step => Boolean(step.stopped))).toEqual([...Array(9).fill(false), true])
@@ -178,22 +256,52 @@ describe('runFlowGraph', () => {
   })
 
   it('keeps following a line that goes forward from the same way out once the tries run out', async () => {
-    const lines = [...LINES, { from: 'd', port: 'no', to: 'f', max: null }]
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'no', to: 'f', max: null },
+    ]
 
-    const result = await run({ blocks: BLOCKS, lines }, executeWith(false))
+    const result = await run({ blocks, lines }, executeWith(false))
 
     expect(ranBlocks(result)).toBe('abcdbfcdbfcdf')
     expect(result.ending).toBeNull()
   })
 
   it('stops at a block that fails and keeps what ran before', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     const execute = vi.fn(async block => {
       if (block.id === 'c') throw new Error(SHOPIFY_DOWN)
 
       return { values: {}, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(result.steps.at(-1)).toEqual({ blockId: 'c', error: SHOPIFY_DOWN, took: 0 })
     expect(ranBlocks(result)).toBe('abc')
@@ -230,6 +338,14 @@ describe('runFlowGraph', () => {
   })
 
   it('ends the whole run when one of two ways side by side fails', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'a', port: 'out', to: 'c', max: null },
@@ -241,7 +357,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abc')
     expect(execute).toHaveBeenCalledTimes(3)
@@ -256,7 +372,14 @@ describe('runFlowGraph', () => {
 
   it('goes on from the block that failed and from what the failure left to run on the other way', async () => {
     const graph = {
-      blocks: BLOCKS,
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+        { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+        { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+        { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+      ],
       lines: [
         { from: 'a', port: 'out', to: 'b', max: null },
         { from: 'b', port: 'out', to: 'c', max: null },
@@ -295,6 +418,14 @@ describe('runFlowGraph', () => {
   })
 
   it('keeps going back through a line that still has tries when another one from the same way out ran out', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'b', port: 'out', to: 'c', max: null },
@@ -308,7 +439,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcdbccdbd')
     expect(result.steps.filter(step => step.blockId === 'b')).toHaveLength(3)
@@ -316,7 +447,23 @@ describe('runFlowGraph', () => {
   })
 
   it('takes the way out after the tries only once every line back from that way out has run out', async () => {
-    const lines = [...LINES, { from: 'd', port: 'no', to: 'c', max: 1 }, SPENT_LINE]
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+      { from: 'd', port: 'no', to: 'c', max: 1 },
+      { from: 'd', port: 'spent', to: 'f', max: null },
+    ]
 
     let checks = 0
     const execute = vi.fn(async block => {
@@ -327,7 +474,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: checks > 2 ? 'yes' : 'no' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).not.toContain('f')
     expect(ranBlocks(result)).toContain('e')
@@ -336,7 +483,23 @@ describe('runFlowGraph', () => {
 
   it('waits for the answers to the blocks that ask and goes on with them, keeping what ran and how long it waited', async () => {
     const checkpointer = new MemorySaver()
-    const graph = { blocks: BLOCKS, lines: LINES }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+        { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+        { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+        { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'd', max: null },
+        { from: 'd', port: 'yes', to: 'e', max: null },
+        { from: 'd', port: 'no', to: 'b', max: 2 },
+      ],
+    }
     const execute = vi.fn(async block => {
       if (block.id === 'c') {
         return { values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) }, port: 'out', waited: WAITED_MS }
@@ -358,7 +521,23 @@ describe('runFlowGraph', () => {
   })
 
   it('keeps on the step that an agent ran out of turns', async () => {
-    const graph = { blocks: BLOCKS, lines: LINES }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+        { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+        { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+        { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'd', max: null },
+        { from: 'd', port: 'yes', to: 'e', max: null },
+        { from: 'd', port: 'no', to: 'b', max: 2 },
+      ],
+    }
     const execute = vi.fn(async block => {
       if (block.id === 'b') return { values: { urgency: 'low' }, port: 'out', wrappedUp: true }
       if (block.type === 'condition') return { values: {}, port: 'yes' }
@@ -374,7 +553,23 @@ describe('runFlowGraph', () => {
 
   it('goes on from where it was saved when it runs again without answers', async () => {
     const checkpointer = new MemorySaver()
-    const graph = { blocks: BLOCKS, lines: LINES }
+    const graph = {
+      blocks: [
+        { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+        { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+        { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+        { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: 'out', to: 'b', max: null },
+        { from: 'b', port: 'out', to: 'c', max: null },
+        { from: 'c', port: 'out', to: 'd', max: null },
+        { from: 'd', port: 'yes', to: 'e', max: null },
+        { from: 'd', port: 'no', to: 'b', max: 2 },
+      ],
+    }
     const execute = vi.fn(async block => {
       if (block.id === 'c') interrupt({ blockId: 'c' })
 
@@ -391,6 +586,14 @@ describe('runFlowGraph', () => {
   })
 
   it('flags the block that stopped the run, not a block of another line that ended after it', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
     const lines = [
       { from: 'a', port: 'out', to: 'b', max: null },
       { from: 'a', port: 'out', to: 'f', max: null },
@@ -401,7 +604,7 @@ describe('runFlowGraph', () => {
       return { values: { done: block.id }, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(result.steps.map(({ blockId, stopped }) => ({ blockId, stopped }))).toEqual([
       { blockId: 'a', stopped: undefined },
@@ -412,6 +615,21 @@ describe('runFlowGraph', () => {
   })
 
   it('stops where a block says so and passes on what blocks change in earlier ones', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'b') return { values: { reply: 'Hi' }, port: 'out' }
       if (block.id === 'c') return { values: {}, port: 'out', updates: { draft: { reply: 'Hello' } } }
@@ -420,7 +638,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcd')
     expect(result.steps.at(-1)).toEqual({ blockId: 'd', values: { seen: 'Hello' }, took: 0, stopped: true })
@@ -432,6 +650,21 @@ describe('runFlowGraph', () => {
   })
 
   it('goes back to the block a result names and on from there, keeping what it changed', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     let sentBack = false
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'e' && !sentBack) {
@@ -444,7 +677,7 @@ describe('runFlowGraph', () => {
       return { values: {}, port: 'out' }
     })
 
-    const result = await run({ blocks: BLOCKS, lines: LINES }, execute)
+    const result = await run({ blocks, lines }, execute)
 
     expect(ranBlocks(result)).toBe('abcdebcde')
     expect(result.steps[4]).toEqual({ blockId: 'e', port: 'again', values: { text: 'Hi' }, took: 0 })
@@ -453,6 +686,21 @@ describe('runFlowGraph', () => {
   })
 
   it('starts at the block it is told, with what earlier blocks gave, and says how long each block took', async () => {
+    const blocks = [
+      { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket' },
+      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft' },
+      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review' },
+      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds' },
+      { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note' },
+      { id: 'f', type: 'slack_message', title: 'Tell the team', ref: 'slack' },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b', max: null },
+      { from: 'b', port: 'out', to: 'c', max: null },
+      { from: 'c', port: 'out', to: 'd', max: null },
+      { from: 'd', port: 'yes', to: 'e', max: null },
+      { from: 'd', port: 'no', to: 'b', max: 2 },
+    ]
     const earlier = [{ blockId: 'a', port: 'out', values: { id: '7' } }]
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'e') vi.setSystemTime(Date.now() + STEP_MS)
@@ -463,13 +711,13 @@ describe('runFlowGraph', () => {
     const start = { blockIds: ['c'], outputs: { ticket: { id: '7' } }, steps: earlier }
 
     const result = await runFlowGraph(
-      { blocks: BLOCKS, lines: LINES },
+      { blocks, lines },
       { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, start }
     )
 
     expect(ranBlocks(result)).toBe('acde')
     expect(execute).toHaveBeenCalledTimes(3)
-    expect(execute).toHaveBeenNthCalledWith(1, BLOCKS[2], { ticket: { id: '7' } })
+    expect(execute).toHaveBeenNthCalledWith(1, blocks[2], { ticket: { id: '7' } })
     expect(result.steps[1]).toEqual({ blockId: 'c', port: 'out', values: { seen: '7' }, got: 'Read 7', took: 0 })
     expect(result.steps.at(-1).took).toBe(STEP_MS)
   })

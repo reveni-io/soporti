@@ -262,6 +262,7 @@ export async function listAnsweredFlowRuns() {
     .select({
       id: flowRuns.id,
       flowId: flowRuns.flowId,
+      isTest: flowRuns.isTest,
       graph: graphAsStarted(),
     })
     .from(flowRuns)

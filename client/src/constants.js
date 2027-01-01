@@ -12,6 +12,8 @@ export const SHARED_PARAM = 'shared'
 export const SHARE_CACHE_NAME = 'soporti-share-target'
 export const SHARE_PAYLOAD_PATH = '/share-target/payload'
 
+export const CONFLICT_STATUS = 409
+
 const SKILL_NAME_CHARS = '[a-z0-9-]'
 
 export const SKILL_NAME_MAX_LENGTH = 50
@@ -134,6 +136,7 @@ export const FLOW_VIEW_ASK = 'ask'
 
 export const FLOW_RUN_PARAM = 'run'
 export const FLOW_FIRST_DAY = 1
+export const FLOW_DEFAULT_TRIES = 2
 
 export const FLOW_SAVE_DELAY_MS = 700
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536

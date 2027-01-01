@@ -200,6 +200,14 @@ export const BLOCK_TYPES = {
   },
 }
 
+export function paletteKinds(isNext) {
+  return isNext ? BLOCK_KINDS.filter(group => group.kind !== FLOW_START_KIND) : BLOCK_KINDS
+}
+
+export function blockTypesOfKind(kind) {
+  return Object.entries(BLOCK_TYPES).filter(([, definition]) => definition.kind === kind)
+}
+
 export function flowPath(id) {
   return ROUTES.FLOW.replace(FLOW_ID_PARAM, id)
 }

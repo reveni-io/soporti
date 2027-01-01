@@ -142,7 +142,7 @@ async function saveAnswer(ask, port) {
 
   if (!answered) return findAnswerRefusal(ask) ?? ALREADY_ANSWERED
 
-  continueAnsweredRun({ id: ask.runId, flowId: ask.flowId, graph: ask.graph })
+  continueAnsweredRun({ id: ask.runId, flowId: ask.flowId, graph: ask.graph, isTest: ask.isTest })
 
   return `*${shown(ask.flowName)}*: ${ANSWERED[port]}`
 }

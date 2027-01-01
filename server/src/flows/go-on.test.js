@@ -14,6 +14,7 @@ const GRAPH = {
     { from: 'q', port: 'yes', to: 's', max: null },
   ],
 }
+
 const STEPS = [
   { blockId: 'a', port: 'out', values: { id: '7' } },
   { blockId: 'b', port: 'out', values: { reply: 'Hi', tone: 'warm' } },
