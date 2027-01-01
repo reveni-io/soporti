@@ -15,7 +15,7 @@ describe('useServerClock', () => {
   it('moves the local clock by the offset of the server, so a browser clock that is off does not matter', () => {
     const { result } = renderHook(() => useServerClock(-90_000))
 
-    expect(result.current).toEqual(new Date('2027-01-01T11:58:30Z'))
+    expect(result.current.now).toEqual(new Date('2027-01-01T11:58:30Z'))
   })
 
   it('moves forward every half minute without asking the server', () => {
@@ -24,11 +24,11 @@ describe('useServerClock', () => {
     act(() => {
       vi.advanceTimersByTime(29_000)
     })
-    expect(result.current).toEqual(new Date('2027-01-01T12:00:00Z'))
+    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:00Z'))
 
     act(() => {
       vi.advanceTimersByTime(1000)
     })
-    expect(result.current).toEqual(new Date('2027-01-01T12:00:30Z'))
+    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:30Z'))
   })
 })

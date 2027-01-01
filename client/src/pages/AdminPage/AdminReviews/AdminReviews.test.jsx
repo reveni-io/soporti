@@ -201,6 +201,47 @@ describe('AdminReviews', () => {
 
     await advance(POLL_INTERVAL_MS * 4)
     expect(global.fetch).toHaveBeenCalledTimes(6)
+    expect(global.fetch.mock.calls.map(([url]) => url.replace(/^.*\/api/, '/api'))).toEqual([
+      '/api/admin/reviews/activity',
+      '/api/admin/reviews?tab=open&page=1',
+      '/api/admin/reviews/activity',
+      '/api/admin/reviews?tab=open&page=1',
+      '/api/admin/reviews/activity',
+      '/api/admin/reviews?tab=open&page=1',
+    ])
+    expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
+  })
+
+  it('keeps the rows it shows and tries again when the picked tab fails to load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const closed = { ...REVIEWED_PR, id: 9, title: 'Translate the return portal', state: 'merged' }
+    const results = [
+      respond(listBody()),
+      respond({ error: 'Database is down.' }, 500),
+      respond(listBody({ pullRequests: [closed] })),
+    ]
+    global.fetch = routeFetch({ list: () => results.shift() })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: /Merged and closed/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database is down.')
+    expect(screen.getByText('Refund the shipping cost on partial returns')).toBeInTheDocument()
+
+    await advance(POLL_INTERVAL_MS)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Translate the return portal')).toBeInTheDocument()
+    expect(listCalls().map(([url]) => url.replace(/^.*\/api/, '/api'))).toEqual([
+      '/api/admin/reviews?tab=open&page=1',
+      '/api/admin/reviews?tab=closed&page=1',
+      '/api/admin/reviews?tab=closed&page=1',
+    ])
   })
 
   it('tells that reviews are off while the GitHub webhook has no secret', async () => {

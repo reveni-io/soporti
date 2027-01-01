@@ -3,12 +3,18 @@ import { render } from '@testing-library/react'
 import ReviewMark from './ReviewMark.jsx'
 
 describe('ReviewMark', () => {
-  it('draws a live dot for a review in progress and an icon for the states that have one', () => {
-    const { container: live } = render(<ReviewMark look="live" />)
-    const { container: failed } = render(<ReviewMark look="failed" />)
+  it('draws a plain dot for a review in progress, hidden from screen readers since the label says it', () => {
+    const { container } = render(<ReviewMark look="live" />)
 
-    expect(live.querySelector('.review-mark--live')).toHaveAttribute('aria-hidden', 'true')
-    expect(failed.querySelector('.review-mark--failed svg')).toBeInTheDocument()
+    expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
+    expect(container.firstChild).toBeEmptyDOMElement()
+  })
+
+  it('draws an icon for a finished or waiting review, hidden from screen readers since the label says it', () => {
+    const { container } = render(<ReviewMark look="failed" />)
+
+    expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
+    expect(container.firstChild.querySelector('svg')).toBeInTheDocument()
   })
 
   it('draws nothing for a state without a mark', () => {

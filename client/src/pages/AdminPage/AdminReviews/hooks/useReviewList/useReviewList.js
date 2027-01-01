@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
+import { REVIEWED_PR_TAB_OPEN } from '../../../../../constants.js'
 import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
 
 const POLL_INTERVAL_MS = 5000
 const FIRST_PAGE = 1
-const DEFAULT_TAB = 'open'
 
 function isActive(activity) {
   return activity.running.length + activity.waiting.length > 0
@@ -15,7 +15,7 @@ function lastPageOf(list) {
 }
 
 export function useReviewList({ token, onLogout }) {
-  const [tab, setTab] = useState(DEFAULT_TAB)
+  const [tab, setTab] = useState(REVIEWED_PR_TAB_OPEN)
   const [page, setPage] = useState(FIRST_PAGE)
 
   const fetchScreen = useCallback(
@@ -30,14 +30,18 @@ export function useReviewList({ token, onLogout }) {
     [tab, page]
   )
 
+  function isShowing(screen) {
+    return screen.tab === tab && screen.page === page
+  }
+
   const { data, loading, error } = usePolledResource(fetchScreen, {
     token,
     intervalMs: POLL_INTERVAL_MS,
-    shouldPoll: screen => isActive(screen.activity),
+    shouldPoll: screen => isActive(screen.activity) || !isShowing(screen),
     onLogout,
   })
 
-  const isUpdating = Boolean(data) && (data.tab !== tab || data.page !== page)
+  const isUpdating = Boolean(data) && !isShowing(data)
   const lastPage = data ? lastPageOf(data.list) : FIRST_PAGE
 
   useEffect(() => {

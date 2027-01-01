@@ -1,4 +1,5 @@
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
+import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../../../../constants.js'
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
@@ -6,9 +7,13 @@ import './ReviewedPullRequests.css'
 
 const HEADERS = ['Pull request', 'Review']
 const TABS = [
-  { value: 'open', label: 'Open', empty: 'No open pull request has been reviewed.' },
-  { value: 'closed', label: 'Merged and closed', empty: 'No reviewed pull request has been merged or closed yet.' },
-  { value: 'all', label: 'All', empty: 'No pull request has been reviewed.' },
+  { value: REVIEWED_PR_TAB_OPEN, label: 'Open', empty: 'No open pull request has been reviewed.' },
+  {
+    value: REVIEWED_PR_TAB_CLOSED,
+    label: 'Merged and closed',
+    empty: 'No reviewed pull request has been merged or closed yet.',
+  },
+  { value: REVIEWED_PR_TAB_ALL, label: 'All', empty: 'No pull request has been reviewed.' },
 ]
 
 export default function ReviewedPullRequests({ list, activity, now, tab, isUpdating, onSelectTab, onPage }) {

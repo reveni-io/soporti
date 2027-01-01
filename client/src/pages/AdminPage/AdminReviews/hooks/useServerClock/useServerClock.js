@@ -11,5 +11,5 @@ export function useServerClock(offsetMs) {
     return () => clearInterval(timer)
   }, [])
 
-  return new Date(Date.now() + offsetMs)
+  return { now: new Date(Date.now() + offsetMs) }
 }

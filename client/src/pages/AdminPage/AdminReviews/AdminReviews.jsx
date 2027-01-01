@@ -7,7 +7,7 @@ import './AdminReviews.css'
 
 export default function AdminReviews({ token, onLogout }) {
   const { data, loading, error, tab, selectTab, setPage, isUpdating } = useReviewList({ token, onLogout })
-  const now = useServerClock(data?.clockOffsetMs ?? 0)
+  const { now } = useServerClock(data?.clockOffsetMs ?? 0)
 
   if (loading) return <p className="admin__muted">Loading...</p>
   if (!data) return <p className="alert alert--error">{error}</p>

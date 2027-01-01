@@ -1,3 +1,11 @@
+import {
+  REVIEW_MARK_APPROVED,
+  REVIEW_MARK_CANCELLED,
+  REVIEW_MARK_FAILED,
+  REVIEW_MARK_LIVE,
+  REVIEW_MARK_QUEUED,
+  REVIEW_MARK_REVIEWED,
+} from '../../../constants.js'
 import { capitalize, describeAgo, formatDuration } from './review-time.js'
 
 const REVIEW_STATUS_QUEUED = 'queued'
@@ -5,11 +13,14 @@ const REVIEW_STATUS_RUNNING = 'running'
 const REVIEW_STATUS_DONE = 'done'
 const REVIEW_STATUS_FAILED = 'failed'
 
+const REVIEW_STEP_FINDING = 'finding'
+const REVIEW_STEP_CHECKING = 'checking'
+
 const REVIEW_STEPS = [
   { id: 'code', label: 'Getting the code' },
   { id: 'reading', label: 'Reading the pull request' },
-  { id: 'finding', label: 'Looking for problems' },
-  { id: 'checking', label: 'Checking the findings' },
+  { id: REVIEW_STEP_FINDING, label: 'Looking for problems' },
+  { id: REVIEW_STEP_CHECKING, label: 'Checking the findings' },
   { id: 'posting', label: 'Posting' },
 ]
 
@@ -31,15 +42,24 @@ const CANCEL_REASONS = {
   pr_closed: 'The pull request was closed before its turn',
 }
 
-const LONG_PROGRESS = {
-  finding: (done, total) => `Looking for problems, ${done} of ${total} passes done`,
-  checking: (done, total) => `Checking the findings, ${done} of ${total} done`,
+function describePassesDone(done, total) {
+  return `Looking for problems, ${done} of ${total} passes done`
 }
 
-const SHORT_PROGRESS = {
-  finding: (done, total) => `${done} of ${total} passes`,
-  checking: (done, total) => `${done} of ${total} findings checked`,
+function describeChecksDone(done, total) {
+  return `Checking the findings, ${done} of ${total} done`
 }
+
+function describePassesShort(done, total) {
+  return `${done} of ${total} passes`
+}
+
+function describeChecksShort(done, total) {
+  return `${done} of ${total} findings checked`
+}
+
+const LONG_PROGRESS = { [REVIEW_STEP_FINDING]: describePassesDone, [REVIEW_STEP_CHECKING]: describeChecksDone }
+const SHORT_PROGRESS = { [REVIEW_STEP_FINDING]: describePassesShort, [REVIEW_STEP_CHECKING]: describeChecksShort }
 
 export function pullRequestUrl({ repoFullName, prNumber }) {
   return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
@@ -54,8 +74,8 @@ function describeStep(step) {
 }
 
 function countsOf(run) {
-  if (run.step === 'finding') return { done: run.passesDone, total: run.passesTotal }
-  if (run.step === 'checking') return { done: run.checksDone, total: run.checksTotal }
+  if (run.step === REVIEW_STEP_FINDING) return { done: run.passesDone, total: run.passesTotal }
+  if (run.step === REVIEW_STEP_CHECKING) return { done: run.checksDone, total: run.checksTotal }
 
   return null
 }
@@ -105,13 +125,13 @@ function describeCommitsSince(pr) {
 function describeRunning(pr, { running }) {
   const run = running.find(job => job.reviewId === pr.review.id)
 
-  return { look: 'live', label: 'Reviewing', detail: run ? describeProgress(run, { isShort: true }) : null }
+  return { look: REVIEW_MARK_LIVE, label: 'Reviewing', detail: run ? describeProgress(run, { isShort: true }) : null }
 }
 
 function describeQueued(pr, { waiting, now }) {
   const job = waiting.find(entry => entry.reviewId === pr.review.id)
 
-  return { look: 'queued', label: 'Queued', detail: job ? describeWait(job, now) : null }
+  return { look: REVIEW_MARK_QUEUED, label: 'Queued', detail: job ? describeWait(job, now) : null }
 }
 
 function describeDone(pr, { now }) {
@@ -120,7 +140,7 @@ function describeDone(pr, { now }) {
   const { approved } = pr.review
 
   return {
-    look: approved ? 'approved' : 'reviewed',
+    look: approved ? REVIEW_MARK_APPROVED : REVIEW_MARK_REVIEWED,
     label: approved ? 'Approved' : 'Reviewed',
     detail: capitalize(parts.join(', ')),
   }
@@ -128,7 +148,7 @@ function describeDone(pr, { now }) {
 
 function describeFailed(pr, { now }) {
   return {
-    look: 'failed',
+    look: REVIEW_MARK_FAILED,
     label: 'Failed',
     detail: capitalize(describeAgo(pr.review.finishedAt, now)),
     note: FAILURE_REASONS[pr.review.reason] ?? UNKNOWN_FAILURE,
@@ -140,7 +160,7 @@ function describeCancelled(pr, { now }) {
   const { finishedAt, requestedAt, reason } = pr.review
 
   return {
-    look: 'cancelled',
+    look: REVIEW_MARK_CANCELLED,
     label: 'Cancelled',
     detail: capitalize(describeAgo(finishedAt ?? requestedAt, now)),
     note: CANCEL_REASONS[reason] ?? null,
