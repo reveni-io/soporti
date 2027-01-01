@@ -6,7 +6,7 @@ import { PR_ACTION_CLOSED, PR_ACTION_SYNCHRONIZE, PR_STATE_OPEN } from '../const
 export async function countCommitsSince(repoFullName, { pullRequestId, reviewedSha, headSha }) {
   const comparison = await compareCommits(repoFullName, reviewedSha, headSha)
 
-  await saveCommitsSinceReview({ pullRequestId, headSha }, comparison)
+  await saveCommitsSinceReview({ pullRequestId, reviewedSha, headSha }, comparison)
 }
 
 async function countCommitsSinceReview(pullRequestId, { repoFullName, pr }) {

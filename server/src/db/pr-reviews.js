@@ -194,28 +194,43 @@ export async function updateStoredPullRequest(repoFullName, pr) {
   return stored ?? null
 }
 
+function doneReviewOf(pullRequestId) {
+  return and(
+    eq(prReviews.pullRequestId, pullRequestId),
+    eq(prReviews.status, REVIEW_STATUS_DONE),
+    isNotNull(prReviews.headSha)
+  )
+}
+
 export async function findLastReviewedSha(pullRequestId) {
   const [last] = await getDb()
     .select({ headSha: prReviews.headSha })
     .from(prReviews)
-    .where(
-      and(
-        eq(prReviews.pullRequestId, pullRequestId),
-        eq(prReviews.status, REVIEW_STATUS_DONE),
-        isNotNull(prReviews.headSha)
-      )
-    )
+    .where(doneReviewOf(pullRequestId))
     .orderBy(desc(prReviews.finishedAt))
     .limit(1)
 
   return last?.headSha ?? null
 }
 
-export async function saveCommitsSinceReview({ pullRequestId, headSha }, comparison) {
+function isLastReviewedSha(pullRequestId, reviewedSha) {
+  const latestDone = sql`where ${doneReviewOf(pullRequestId)} order by ${prReviews.finishedAt} desc limit 1`
+  const lastReviewedSha = sql`(select ${prReviews.headSha} from ${prReviews} ${latestDone})`
+
+  return sql`${lastReviewedSha} = ${reviewedSha}`
+}
+
+export async function saveCommitsSinceReview({ pullRequestId, reviewedSha, headSha }, comparison) {
   await getDb()
     .update(reviewedPullRequests)
     .set({ ...describeCommitsSince(comparison), updatedAt: new Date() })
-    .where(and(eq(reviewedPullRequests.id, pullRequestId), eq(reviewedPullRequests.headSha, headSha)))
+    .where(
+      and(
+        eq(reviewedPullRequests.id, pullRequestId),
+        eq(reviewedPullRequests.headSha, headSha),
+        isLastReviewedSha(pullRequestId, reviewedSha)
+      )
+    )
 }
 
 export async function cancelClosedPullRequestReviews(tx, ids) {

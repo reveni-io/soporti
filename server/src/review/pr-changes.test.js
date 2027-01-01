@@ -40,7 +40,7 @@ describe('countCommitsSince', () => {
     expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledTimes(1)
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(
-      { pullRequestId: 5, headSha: 'c0ffee1' },
+      { pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' },
       {
         status: 'ahead',
         aheadBy: 1,
@@ -110,7 +110,7 @@ describe('recordPullRequestChange', () => {
     expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledTimes(1)
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(
-      { pullRequestId: 5, headSha: 'c0ffee1' },
+      { pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' },
       {
         status: 'ahead',
         aheadBy: 2,

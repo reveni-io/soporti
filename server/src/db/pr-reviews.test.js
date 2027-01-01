@@ -266,7 +266,7 @@ describe('saveCommitsSinceReview', () => {
     ['records that there are some after a rebase, without a count', { status: 'diverged', aheadBy: 2 }, null, true],
     ['counts none after a force-push back to an older commit', { status: 'behind', aheadBy: 0 }, 0, false],
   ])('%s', async (_label, comparison, commitsSinceReview, hasCommitsSinceReview) => {
-    await saveCommitsSinceReview({ pullRequestId: 5, headSha: 'c0ffee1' }, comparison)
+    await saveCommitsSinceReview({ pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' }, comparison)
 
     const [update] = updatesOf(reviewedPullRequests)
 
@@ -274,11 +274,15 @@ describe('saveCommitsSinceReview', () => {
     expect(update.steps.set).toEqual({ commitsSinceReview, hasCommitsSinceReview, updatedAt: NOW })
   })
 
-  it('writes the count only while the PR is still on the head it was measured to', async () => {
-    await saveCommitsSinceReview({ pullRequestId: 5, headSha: 'c0ffee1' }, { status: 'ahead', aheadBy: 1 })
+  it('writes the count only while the PR is still on the head it was measured to and its last done review is the base', async () => {
+    const counted = { pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' }
+
+    await saveCommitsSinceReview(counted, { status: 'ahead', aheadBy: 1 })
+
+    const [update] = updatesOf(reviewedPullRequests)
 
     expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
-    expect(boundValues(updatesOf(reviewedPullRequests)[0])).toEqual([5, 'c0ffee1'])
+    expect(boundValues(update)).toEqual([5, 'c0ffee1', 5, 'done', 'b71e04d'])
   })
 })
 
@@ -308,8 +312,10 @@ describe('completeRunningReview', () => {
 
     const [review] = updatesOf(prReviews)
     const [pr] = updatesOf(reviewedPullRequests)
-    const locked = calls.find(call => call.op === 'select')
+    const selects = calls.filter(call => call.op === 'select')
+    const [locked] = selects
 
+    expect(selects).toHaveLength(1)
     expect(updatesOf(prReviews)).toHaveLength(1)
     expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(moved).toBeNull()
