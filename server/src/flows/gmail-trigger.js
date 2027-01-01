@@ -11,6 +11,10 @@ const NOT_FROM_ME = '-from:me'
 const THREAD_KEY_PREFIX = 'thread:'
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
 
+function describeNoMatch(query) {
+  return `No email from someone else matches "${query}".`
+}
+
 export class NoEmailMatchError extends Error {}
 
 export async function readEmailTrigger(userId, { threadId, messageId }) {
@@ -32,7 +36,7 @@ export async function readNewestEmail(userId, start) {
   const query = `(${start.values.query}) ${NOT_FROM_ME}`
   const { messages } = await searchMessages(userId, { query, maxResults: 1 })
 
-  if (messages.length === 0) throw new NoEmailMatchError(`No email from someone else matches "${start.values.query}".`)
+  if (messages.length === 0) throw new NoEmailMatchError(describeNoMatch(start.values.query))
 
   return readEmailTrigger(userId, { threadId: messages[0].threadId, messageId: messages[0].id })
 }

@@ -12,7 +12,7 @@ import {
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueAnsweredRun } from '../flows/poller.js'
-import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 
@@ -97,6 +97,8 @@ function toAskView(ask, userId) {
 }
 
 const router = Router()
+
+router.use(refuseApiKeys('API keys cannot read or answer flow questions.'))
 
 router.get('/', async (req, res) => {
   try {

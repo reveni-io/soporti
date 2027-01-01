@@ -240,6 +240,7 @@ describe('callSlack', () => {
 describe('postDirectBlocks', () => {
   it('posts the blocks with the text as what Slack shows in notifications', async () => {
     const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: 'Send it?' } }]
+
     mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
 
     const result = await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })
@@ -266,6 +267,7 @@ describe('postDirectBlocks', () => {
         ],
       },
     ]
+
     mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
 
     await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })

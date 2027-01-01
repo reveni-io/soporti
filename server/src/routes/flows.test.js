@@ -5,7 +5,6 @@ import request from 'supertest'
 vi.mock('../db/flows.js', () => {
   return {
     listFlows: vi.fn(),
-    countFlows: vi.fn(),
     getFlow: vi.fn(),
     createFlow: vi.fn(),
     updateFlow: vi.fn(),
@@ -33,8 +32,7 @@ vi.mock('../flows/poller.js', () => ({ hasRoomForRun: vi.fn(), trackRun: vi.fn()
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 
-const { listFlows, getFlow, countFlows, createFlow, updateFlow, setFlowEnabled, deleteFlow } =
-  await import('../db/flows.js')
+const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
 const {
   clearFlowRunContinued,
   getFlowRun,
@@ -67,7 +65,6 @@ describe('flows routes', () => {
     isChannelConfigured.mockResolvedValue(true)
     markFlowRunContinued.mockResolvedValue(true)
     hasRoomForRun.mockReturnValue(true)
-    countFlows.mockResolvedValue(0)
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -85,6 +82,7 @@ describe('flows routes', () => {
         about: 'Answers legal emails.',
         graph: { blocks: [], lines: [] },
       }
+
       listFlowTemplates.mockResolvedValueOnce([template]).mockRejectedValueOnce(new Error('down'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -109,6 +107,7 @@ describe('flows routes', () => {
         blockTitle: 'Slack message',
         startedAt: '2026-12-21T09:00:00.000Z',
       }
+
       listFlows.mockResolvedValue([flow, other])
       listLastFlowRuns.mockResolvedValue([{ ...lastRun, flowId: flow.id }])
 
@@ -178,7 +177,7 @@ describe('flows routes', () => {
       const emptyGraph = { blocks: [], lines: [] }
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: emptyGraph }
 
-      createFlow.mockResolvedValue(flow)
+      createFlow.mockResolvedValue({ flow })
 
       const res = await request(app).post('/').send({ name: '  Urgent tickets to Slack ', graph: emptyGraph })
 
@@ -186,26 +185,19 @@ describe('flows routes', () => {
       expect(res.body.flow).toEqual(flow)
       expect(createFlow).toHaveBeenCalledTimes(1)
       expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
-      expect(countFlows).toHaveBeenCalledTimes(1)
-      expect(countFlows).toHaveBeenCalledWith(1)
     })
 
-    it('refuses a new flow once its owner has 20, and makes one with 19', async () => {
+    it('refuses a new flow when its owner already has 20', async () => {
       const emptyGraph = { blocks: [], lines: [] }
-      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: emptyGraph }
 
-      countFlows.mockResolvedValueOnce(20).mockResolvedValueOnce(19)
-      createFlow.mockResolvedValue(flow)
+      createFlow.mockResolvedValue({ limitReached: true })
 
-      const full = await request(app).post('/').send({ name: 'Urgent tickets to Slack', graph: emptyGraph })
-      const made = await request(app).post('/').send({ name: 'Urgent tickets to Slack', graph: emptyGraph })
+      const res = await request(app).post('/').send({ name: 'Urgent tickets to Slack', graph: emptyGraph })
 
-      expect(full.status).toBe(422)
-      expect(full.body).toEqual({
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({
         error: 'You can have up to 20 flows. Delete one you no longer use to make another.',
       })
-      expect(made.status).toBe(201)
-      expect(countFlows.mock.calls).toEqual([[1], [1]])
       expect(createFlow).toHaveBeenCalledTimes(1)
       expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
     })
@@ -256,6 +248,7 @@ describe('flows routes', () => {
         title: 'Tickets',
         values: { mode: 'ticket', view: { title: 'Support inbox', id: '360001' } },
       }
+
       getFlow.mockResolvedValue({ ...flow, graph: { ...readyGraph, blocks: [stored] } })
       updateFlow.mockResolvedValue({ ...flow, graph: readyGraph })
 
@@ -350,6 +343,7 @@ describe('flows routes', () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const [start] = readyGraph.blocks
       const otherView = { ...start, values: { ...start.values, view: { id: '360002', title: 'Refunds' } } }
+
       getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       updateFlow.mockResolvedValue(flow)
 
@@ -463,6 +457,7 @@ describe('flows routes', () => {
         y: 0,
         values: { prompt: 'Read it', sources: [], outputs: ['urgency'] },
       }
+
       getFlow.mockResolvedValue({ ...flow, graph: { ...readyGraph, blocks: [...readyGraph.blocks, agent] } })
       isChannelConfigured.mockResolvedValue(false)
 
@@ -768,6 +763,7 @@ describe('flows routes', () => {
 
     it('says when the ticket cannot be read', async () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getFlow.mockResolvedValue({
         ...flow,
@@ -799,6 +795,7 @@ describe('flows routes', () => {
 
     it('fails with a server error, not a bad ticket, when Zendesk is down or cannot be reached', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
       const readyGraph = {
         blocks: [
           {
@@ -1026,6 +1023,7 @@ describe('flows routes', () => {
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(404)
 
       const res = await request(app).post('/3/runs/11/go-on')
+
       expect(res.status).toBe(409)
       expect(res.body.error).toBe('Only a run that failed at a block can go on from it.')
       expect(startFlowRun).not.toHaveBeenCalled()
@@ -1074,6 +1072,7 @@ describe('flows routes', () => {
 
     it('lets the run go on again when the newer run could not start', async () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getFlow.mockResolvedValue({
         ...flow,
@@ -1109,6 +1108,7 @@ describe('flows routes', () => {
       expect(clearFlowRunContinued).toHaveBeenCalledTimes(1)
       expect(clearFlowRunContinued).toHaveBeenCalledWith(11, 1)
       expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: false })
       await expect(trackRun.mock.calls[0][1]).resolves.toBeNull()
 
       consoleError.mockRestore()
@@ -1292,6 +1292,7 @@ describe('flows routes', () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const sample = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
       const start = { ...readyGraph.blocks[0], values: { mode: 'ticket' } }
+
       getFlow.mockResolvedValue({ ...flow, graph: { blocks: [start], lines: [] } })
 
       const res = await request(app).post('/3/tests').send({ sample: sample })
@@ -1469,5 +1470,44 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(500)
     })
+  })
+})
+
+describe('flows routes with an API key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('refuses every flow route, so a key cannot make, turn on, run or delete a flow', async () => {
+    const keyApp = express()
+
+    keyApp.use(express.json())
+    keyApp.use((req, _res, next) => {
+      req.user = { id: 1 }
+      req.apiKey = { id: 9, sources: ['integration:notion'] }
+      next()
+    })
+    keyApp.use('/', flowsRouter)
+
+    const responses = await Promise.all([
+      request(keyApp).get('/'),
+      request(keyApp)
+        .post('/')
+        .send({ name: 'Flow', graph: { blocks: [], lines: [] } }),
+      request(keyApp).patch('/3').send({ enabled: true }),
+      request(keyApp).post('/3/runs').send({}),
+      request(keyApp).post('/3/tests').send({}),
+      request(keyApp).delete('/3'),
+    ])
+
+    for (const res of responses) {
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'API keys cannot manage or run flows.' })
+    }
+    expect(listFlows).not.toHaveBeenCalled()
+    expect(createFlow).not.toHaveBeenCalled()
+    expect(setFlowEnabled).not.toHaveBeenCalled()
+    expect(startFlowRun).not.toHaveBeenCalled()
+    expect(deleteFlow).not.toHaveBeenCalled()
   })
 })

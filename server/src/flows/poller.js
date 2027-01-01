@@ -1,9 +1,10 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
-import { listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
+import { findEnabledFlow, listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
 import { FLOW_MAX_RUNNING, FLOW_MAX_TESTING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
+import { createSemaphore } from '../documents/semaphore.js'
 import { isStart, needsModel } from './graph.js'
 import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.js'
 import { notifyFlowCannotCheck, notifyFlowMissed, notifyFlowTurnedOff } from './notify.js'
@@ -14,6 +15,7 @@ const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
 const MAX_FAILED_CHECKS = 3
 const MAX_LISTED_ITEMS = 5
+const CHECK_CONCURRENCY = 3
 const HELD_MINUTES = ((MAX_HELD_CHECKS - 1) * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 
@@ -25,6 +27,7 @@ const heldResumes = new Map()
 const failedChecks = new Map()
 const runningByFlow = new Map()
 const testingByFlow = new Map()
+let checkSlots = createSemaphore(CHECK_CONCURRENCY)
 let intervalHandle = null
 let hasResumedInterrupted = false
 
@@ -225,10 +228,18 @@ async function countFailedCheck(flow, err) {
   if (failed === MAX_FAILED_CHECKS) await notifyFlowCannotCheck(flow, cannotCheckReason(err))
 }
 
-async function pollFlowOnce(flow) {
-  if (pollingFlows.has(flow.id)) return
+function canCheck(flow, isModelReady) {
+  return isModelReady || !needsModel(flow.graph)
+}
 
-  pollingFlows.add(flow.id)
+async function hasWhatItNeeds(flow) {
+  return !needsModel(flow.graph) || isChannelConfigured(LLM_CHANNEL_BOTS)
+}
+
+async function checkFlow(listed) {
+  const flow = await findEnabledFlow(listed.id)
+
+  if (!flow || !(await hasWhatItNeeds(flow))) return
 
   try {
     await pollFlow(flow)
@@ -236,8 +247,19 @@ async function pollFlowOnce(flow) {
   } catch (err) {
     console.error(`[flows] Failed to check what starts flow ${flow.id}:`, err.message)
     await countFailedCheck(flow, err)
+  }
+}
+
+async function pollFlowOnce(listed) {
+  const release = await checkSlots.acquire()
+
+  try {
+    await checkFlow(listed)
+  } catch (err) {
+    console.error(`[flows] Failed to check flow ${listed.id}:`, err.message)
   } finally {
-    pollingFlows.delete(flow.id)
+    pollingFlows.delete(listed.id)
+    release()
   }
 }
 
@@ -275,9 +297,7 @@ async function continueAnsweredRuns(isModelReady) {
 async function listFlowsToCheck(isModelReady) {
   const flows = await listEnabledFlows()
 
-  if (isModelReady) return flows
-
-  return flows.filter(flow => !needsModel(flow.graph))
+  return flows.filter(flow => canCheck(flow, isModelReady))
 }
 
 export async function runFlowPollOnce() {
@@ -288,10 +308,12 @@ export async function runFlowPollOnce() {
   await continueAnsweredRuns(isModelReady)
 
   const flows = await listFlowsToCheck(isModelReady)
+  const waiting = flows.filter(flow => !pollingFlows.has(flow.id))
 
   forgetUncheckedStreaks(flows)
+  waiting.forEach(flow => pollingFlows.add(flow.id))
 
-  await Promise.all(flows.map(pollFlowOnce))
+  await Promise.all(waiting.map(pollFlowOnce))
 }
 
 function trackResumedRun({ run, finished }) {
@@ -367,6 +389,8 @@ export async function startFlowPoller() {
 }
 
 export function _resetFlowPollerForTests() {
+  pollingFlows.clear()
+  checkSlots = createSemaphore(CHECK_CONCURRENCY)
   itemFailures.clear()
   heldChecks.clear()
   gaveUpByFlow.clear()

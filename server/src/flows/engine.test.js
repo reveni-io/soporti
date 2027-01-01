@@ -394,6 +394,7 @@ describe('runFlowGraph', () => {
       return { values: { done: block.id }, port: 'out' }
     })
     const failed = await run(graph, failing)
+
     const start = findGoOnStart(graph, { status: 'failed', steps: failed.steps })
     const execute = executeWith(true)
 
@@ -510,7 +511,9 @@ describe('runFlowGraph', () => {
     })
 
     const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'asks' })
+
     const answers = { [paused.asks[0].interruptId]: 'yes' }
+
     const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'asks', answers })
 
     expect(paused.asks).toEqual([{ blockId: 'c', text: 'Is it right?', interruptId: expect.any(String) }])

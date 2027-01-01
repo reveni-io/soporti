@@ -24,6 +24,7 @@ beforeEach(() => {
 describe('findTriggerSource', () => {
   it('reads the Zendesk ticket and message of each item, and the ticket asked for when run by hand', async () => {
     readTicketTrigger.mockImplementation(async (_userId, ref) => ({ id: ref }))
+
     const source = findTriggerSource(graphStartingWith('zendesk_tickets'))
 
     expect(source.needsTicket).toBe(true)
@@ -48,6 +49,7 @@ describe('findTriggerSource', () => {
       return { id: `${threadId}/${messageId}` }
     })
     readNewestEmail.mockResolvedValue({ id: 'newest' })
+
     const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
     const source = findTriggerSource(graphStartingWith('gmail_emails'))
 

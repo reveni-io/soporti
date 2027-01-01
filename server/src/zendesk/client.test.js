@@ -339,18 +339,21 @@ describe('getTicket', () => {
     const comments = jsonResponse({ comments: [], users: [], meta: { has_more: false } })
 
     routeFetch({ '/tickets/123.json': jsonResponse({ error: 'Down' }, 503), '/tickets/123/comments.json': comments })
+
     await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503 })
 
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'Slow down' }, TOO_MANY_REQUESTS_STATUS),
       '/tickets/123/comments.json': comments,
     })
+
     await expect(getTicket(7, '123')).rejects.toMatchObject({ status: TOO_MANY_REQUESTS_STATUS })
 
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'RecordNotFound' }, 404),
       '/tickets/123/comments.json': comments,
     })
+
     await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 404 })
   })
 

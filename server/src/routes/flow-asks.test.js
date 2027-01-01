@@ -801,3 +801,36 @@ describe('flow asks routes', () => {
     })
   })
 })
+
+describe('flow asks routes with an API key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('refuses to list, read or answer a question, so a key cannot approve what a flow writes', async () => {
+    const keyApp = express()
+
+    keyApp.use(express.json())
+    keyApp.use((req, _res, next) => {
+      req.user = { id: 9 }
+      req.apiKey = { id: 4, sources: ['integration:notion'] }
+      next()
+    })
+    keyApp.use('/', flowAsksRouter)
+
+    const responses = await Promise.all([
+      request(keyApp).get('/'),
+      request(keyApp).get('/5'),
+      request(keyApp).post('/5/answer').send({ approved: true }),
+    ])
+
+    for (const res of responses) {
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'API keys cannot read or answer flow questions.' })
+    }
+    expect(listOpenFlowAsks).not.toHaveBeenCalled()
+    expect(getFlowAsk).not.toHaveBeenCalled()
+    expect(answerFlowAsk).not.toHaveBeenCalled()
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
+  })
+})

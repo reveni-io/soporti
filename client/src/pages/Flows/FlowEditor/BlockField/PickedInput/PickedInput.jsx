@@ -1,38 +1,11 @@
-import { useEffect } from 'react'
-import { FLOW_BOT_FIELD, FLOW_GUARD_FIELD, FLOW_TEAM_FIELD, FLOW_VIEW_FIELD } from '../../../../../constants.js'
+import { usePickedChoices } from '../../hooks/usePickedChoices/usePickedChoices.js'
 import './PickedInput.css'
 
-const PICKS = {
-  [FLOW_VIEW_FIELD]: {
-    noun: 'view',
-    list: config => config.views.map(view => ({ id: String(view.id), title: view.title })),
-  },
-  [FLOW_BOT_FIELD]: {
-    noun: 'bot',
-    list: config => config.bots.map(bot => ({ id: String(bot.id), title: bot.name })),
-  },
-  [FLOW_GUARD_FIELD]: {
-    noun: 'guard',
-    list: config => config.guards.map(guard => ({ id: guard.id, title: guard.name })),
-  },
-  [FLOW_TEAM_FIELD]: {
-    noun: 'team',
-    list: config => config.teams.map(team => ({ id: team.id, title: team.name })),
-  },
-}
-
 export default function PickedInput({ field, value, picks, onChange }) {
-  const pick = PICKS[field.kind]
-  const { lists, show } = picks
-  const { config, error } = lists[field.kind] ?? {}
-
-  useEffect(() => show(field.kind), [show, field.kind])
+  const { noun, error, isLoading, options, isGone } = usePickedChoices({ kind: field.kind, picks, value })
 
   if (error) return <p className="alert alert--error">{error}</p>
-  if (!config) return <p className="picked-input__loading">Loading your {pick.noun}s…</p>
-
-  const options = pick.list(config)
-  const isGone = Boolean(value?.id) && !options.some(option => option.id === value.id)
+  if (isLoading) return <p className="picked-input__loading">Loading your {noun}s…</p>
 
   function handlePick(event) {
     onChange(options.find(option => option.id === event.target.value))
@@ -41,7 +14,7 @@ export default function PickedInput({ field, value, picks, onChange }) {
   return (
     <select className="input" aria-label={field.label} value={value?.id ?? ''} onChange={handlePick}>
       <option value="" disabled>
-        Pick a {pick.noun}
+        Pick a {noun}
       </option>
       {isGone && <option value={value.id}>{value.title || value.id} (no longer available)</option>}
       {options.map(option => (

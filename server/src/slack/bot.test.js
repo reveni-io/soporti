@@ -186,6 +186,7 @@ describe('Slack bot', () => {
     it('answers a flow question from the buttons it registers on its app', async () => {
       const { answerFlowAsk, getFlowAsk } = await import('../db/flow-asks.js')
       const { findUserByEmail } = await import('../db/users.js')
+
       const ask = {
         id: 21,
         runId: 11,
@@ -200,9 +201,11 @@ describe('Slack bot', () => {
       }
       const yes = { action_id: 'flow_ask_yes', value: '21' }
       const body = { user: { id: 'U9' } }
+
       const client = {
         users: { info: vi.fn().mockResolvedValue({ user: { profile: { email: 'lead@example.com' } } }) },
       }
+
       const ack = vi.fn()
       const respond = vi.fn()
 

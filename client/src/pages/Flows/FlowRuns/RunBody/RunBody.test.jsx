@@ -21,6 +21,9 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
+const STEPS_LABEL = 'Steps'
+const DETAIL_LABEL = 'What the block got and gave'
+
 const CHARGED_TWICE_RE = /Charged twice/
 const URGENT_STEP_RE = /Is it urgent\?/
 const BROKEN_ORDER_RE = /My order arrived broken/
@@ -103,7 +106,7 @@ describe('RunBody', () => {
       />
     )
 
-    const steps = screen.getByRole('region', { name: 'Steps' })
+    const steps = screen.getByRole('region', { name: STEPS_LABEL })
 
     expect(within(steps).getByRole('button', { name: NEW_TICKETS_STEP_RE })).toHaveAttribute('aria-pressed', 'true')
     expect(within(steps).getByRole('button', { name: URGENT_STEP_RE })).toHaveTextContent('Went to YesWaited 34 s')
@@ -140,7 +143,7 @@ describe('RunBody', () => {
       />
     )
 
-    const steps = screen.getByRole('region', { name: 'Steps' })
+    const steps = screen.getByRole('region', { name: STEPS_LABEL })
 
     expect(within(steps).getByRole('button', { name: TRIAGE_STEP_RE })).toHaveTextContent(
       'Took 12 sRan out of turns, so it answered with what it had'
@@ -177,7 +180,7 @@ describe('RunBody', () => {
       />
     )
 
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: DETAIL_LABEL })
 
     expect(within(detail).getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
     expect(detail).toHaveTextContent('GotCharged twiceLooked atNotion, ShopifyGaveurgency: high')
@@ -211,7 +214,7 @@ describe('RunBody', () => {
       />
     )
 
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: DETAIL_LABEL })
 
     expect(detail).toHaveTextContent('Tell the teamErrorSlack said not_in_channel.')
     expect(within(detail).queryByText('Gave')).not.toBeInTheDocument()
@@ -244,7 +247,7 @@ describe('RunBody', () => {
     )
 
     expect(screen.getByText('No block has finished yet.')).toBeInTheDocument()
-    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toBeEmptyDOMElement()
+    expect(screen.getByRole('complementary', { name: DETAIL_LABEL })).toBeEmptyDOMElement()
   })
 
   it('names the blocks a finished run never reached', () => {
@@ -310,7 +313,9 @@ describe('RunBody', () => {
       </RunBody>
     )
 
-    expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Zendesk said no.Go on from here')
+    expect(screen.getByRole('region', { name: STEPS_LABEL })).toHaveTextContent(
+      'Failed: Zendesk said no.Go on from here'
+    )
 
     await userEvent.click(within(screen.getByRole('region', { name: 'Flow' })).getByRole('button', { name: 'Open a' }))
 

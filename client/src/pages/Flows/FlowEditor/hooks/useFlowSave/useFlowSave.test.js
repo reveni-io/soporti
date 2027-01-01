@@ -45,7 +45,7 @@ describe('useFlowSave', () => {
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
     })
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { turnedOff: false })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { isTurnedOff: false })
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
 
@@ -96,7 +96,7 @@ describe('useFlowSave', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Triage'])
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' }, { turnedOff: true })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' }, { isTurnedOff: true })
     expect(result.current.isSaving).toBe(false)
   })
 
@@ -130,7 +130,7 @@ describe('useFlowSave', () => {
       body: JSON.stringify({ name: 'Third', graph: { blocks: [], lines: [] } }),
     })
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Second', enabled: false }, { turnedOff: true })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Second', enabled: false }, { isTurnedOff: true })
   })
 
   it('keeps saying it is saving when a change comes in while a save is on its way', async () => {
@@ -268,7 +268,7 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', keepalive: true })
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).name).toBe('Triage tickets')
     expect(onSaved).toHaveBeenCalledTimes(1)
-    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { turnedOff: true })
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { isTurnedOff: true })
   })
 
   it('logs out when the session is gone on the save made as the page is left', async () => {
@@ -387,6 +387,7 @@ describe('useFlowSave', () => {
     closing.unmount()
 
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)

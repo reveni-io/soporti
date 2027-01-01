@@ -126,6 +126,7 @@ describe('createExecutor', () => {
       triage: { urgency: ' High ', summary: 'Two items missing.' },
       _notes: { triage: 'Shorter, please.' },
     }
+
     const redrafted = await createExecutor(run)({ ...block, ref: 'triage' }, noted)
     await createExecutor(run)({ ...block, ref: 'triage' }, noted)
 
@@ -383,6 +384,7 @@ describe('createExecutor', () => {
     await expect(createExecutor(run)(block, outputs)).rejects.toThrow('Posting notes in Zendesk is off.')
 
     getZendeskConnection.mockResolvedValue(null)
+
     await expect(createExecutor(run)(block, outputs)).rejects.toThrow('Settings → Connections')
     expect(postInternalNote).not.toHaveBeenCalled()
   })
@@ -602,6 +604,7 @@ describe('createExecutor', () => {
       )
 
       areShortcutWritesEnabled.mockResolvedValue(false)
+
       await expect(createExecutor(run)(block, outputs)).rejects.toThrow('Writing in Shortcut is off.')
       expect(postComment).not.toHaveBeenCalled()
     })
@@ -623,6 +626,7 @@ describe('createExecutor', () => {
       ticket: { id: '48213', customer: 'Marta', body: 'Two items are missing.' },
       triage: { urgency: ' High ', summary: 'Two items missing.' },
     }
+
     createDraft.mockResolvedValue({ url: 'https://mail.google.com/mail/#drafts/d1' })
     sendEmail.mockResolvedValue({ url: 'https://mail.google.com/mail/#all/t1' })
 
@@ -833,6 +837,7 @@ describe('createExecutor', () => {
     }
     const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
     const wait = { id: 'w', type: 'wait', title: 'Wait a bit', values: { time: 'hour' } }
+
     interrupt.mockReturnValue({ late: true, waited: 3_600_000 })
 
     expect(await createExecutor(run)(wait, outputs)).toEqual({ values: {}, port: 'out', waited: 3_600_000 })
@@ -1016,6 +1021,7 @@ describe('createExecutor', () => {
         triage: { urgency: ' High ', summary: 'Two items missing.' },
         _notes: { triage: 'Shorter.' },
       }
+
       interrupt.mockReturnValue({ late: true })
 
       const result = await createExecutor({ userId: 7, trigger, graph })(approval, outputs)
@@ -1090,6 +1096,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
       const block = ask('question', { text: 'Do we refund @ticket.customer?' })
+
       interrupt.mockReturnValueOnce({ text: 'Yes, in full.', waited: 60_000 }).mockReturnValueOnce({ late: true })
 
       expect(await createExecutor(run)(block, outputs)).toEqual({
@@ -1144,6 +1151,7 @@ describe('createExecutor', () => {
         triage: { urgency: ' High ', summary: 'Two items missing.' },
         _notes: { triage: 'Shorter.', other: 'Kinder.' },
       }
+
       interrupt.mockReturnValue({ port: 'yes' })
 
       expect(await createExecutor({ userId: 7, trigger, graph })(approval, outputs)).toEqual({
@@ -1177,6 +1185,7 @@ describe('createExecutor', () => {
         ],
         lines: [{ from: 't', port: 'out', to: 'q', max: null }],
       }
+
       interrupt.mockReturnValue({ port: 'again', note: 'Shorter.' })
 
       expect(await createExecutor({ userId: 7, trigger, graph })(approval, outputs)).toEqual({

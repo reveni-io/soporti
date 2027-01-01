@@ -123,6 +123,7 @@ describe('askBot', () => {
     expect(result.answer).toBe(OUTCOME.answer)
 
     await new Promise(resolve => setTimeout(resolve, 0))
+
     expect(store.saveTurn).not.toHaveBeenCalled()
     expect(incrementBotUnread).not.toHaveBeenCalled()
   })

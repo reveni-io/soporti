@@ -91,6 +91,7 @@ describe('notifyFlowAsk', () => {
 
   it('logs when Slack fails and still sends the notification', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+
     const flow = { id: 3, name: 'Urgent tickets' }
     const ask = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 

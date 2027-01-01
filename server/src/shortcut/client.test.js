@@ -920,7 +920,9 @@ describe('updateStory', () => {
 describe('postStory', () => {
   it('gives back the story Shortcut wrote without reading the epics or iterations, which could fail after the write', async () => {
     mockApi([['/stories', CREATED_STORY, 'POST']])
+
     const answer = mockFetch.getMockImplementation()
+
     mockFetch.mockImplementation(async (url, options) => {
       if (STORY_LOOKUP_RE.test(toPath(url))) throw new Error('Shortcut is down')
 
@@ -937,6 +939,7 @@ describe('postStory', () => {
 describe('postComment', () => {
   it('gives back the comment Shortcut wrote without reading the members, which could fail after the write', async () => {
     const written = { id: 99, author_id: 'user-1', app_url: 'https://app.shortcut.com/story/4321#comment-99' }
+
     mockApi([['/stories/4321/comments', written, 'POST']])
 
     expect(await postComment({ storyId: 4321, text: 'Filed automatically' })).toEqual(written)

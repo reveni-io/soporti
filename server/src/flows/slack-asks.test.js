@@ -348,6 +348,7 @@ describe('registerFlowAskActions', () => {
     getFlowAsk.mockResolvedValue({ ...approval, text })
 
     const { blocks } = buildAskMessage(flow, { ...approval, text })
+
     const { respond } = await click(handler)
 
     expect(blocks).toHaveLength(1)
@@ -535,11 +536,15 @@ describe('registerFlowAskActions', () => {
 
   it('refuses someone who was not asked, and says so when the answer cannot be saved', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     const [, handler] = captureHandler()
+
     findUserByEmail.mockResolvedValueOnce(null)
 
     const refused = await click(handler)
+
     getFlowAsk.mockRejectedValueOnce(new Error('DB down'))
+
     const failed = await click(handler)
 
     expect(refused.respond).toHaveBeenCalledTimes(1)

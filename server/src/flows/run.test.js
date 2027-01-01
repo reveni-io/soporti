@@ -174,6 +174,7 @@ describe('flow runs', () => {
 
   it('records a failure in plain words when the flow cannot run, and logs the error and when its state cannot be cleared', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     const flow = {
       id: 3,
       name: 'Urgent tickets',
@@ -208,6 +209,7 @@ describe('flow runs', () => {
 
   it('keeps the steps a run took when it breaks after them, so its runs page shows how far it got', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     const trigger = { id: '48213' }
     const flow = {
       id: 3,
@@ -270,6 +272,7 @@ describe('flow runs', () => {
 
   it('logs when the end of the run cannot be stored', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     const flow = {
       id: 3,
       name: 'Urgent tickets',

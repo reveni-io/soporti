@@ -1,4 +1,5 @@
 import {
+  BROWSER_TIMEZONE,
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_AREA_FIELD,
@@ -291,7 +292,7 @@ const GIVES = {
 const INITIAL_VALUES = {
   [FLOW_AGENT_BLOCK]: previousData => ({ prompt: previousData, outputs: [ANSWER_DATA] }),
   [FLOW_WAIT_BLOCK]: () => ({ time: FLOW_TIME_DAY }),
-  [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: BROWSER_TIMEZONE }),
 }
 
 function pickRepeats(values, repeats) {

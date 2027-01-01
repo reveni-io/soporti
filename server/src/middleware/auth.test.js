@@ -20,6 +20,7 @@ const {
   createImpersonationSession,
   createSession,
   getSessionUser,
+  refuseApiKeys,
   refuseWhileImpersonating,
   requireAuth,
   requireAdmin,
@@ -205,6 +206,28 @@ describe('refuseWhileImpersonating', () => {
     const next = vi.fn()
 
     refuseWhileImpersonating(mockReq({ user: sampleUser }), mockRes(), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(next).toHaveBeenCalledWith()
+  })
+})
+
+describe('refuseApiKeys', () => {
+  it('refuses a request made with an API key with 403 and the reason it is given', () => {
+    const res = mockRes()
+    const next = vi.fn()
+
+    refuseApiKeys('API keys cannot manage or run flows.')(mockReq({ apiKey: { id: 9, sources: [] } }), res, next)
+
+    expect(res.statusCode).toBe(403)
+    expect(res._json).toEqual({ error: 'API keys cannot manage or run flows.' })
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('lets a request made with a session through', () => {
+    const next = vi.fn()
+
+    refuseApiKeys('API keys cannot manage or run flows.')(mockReq({ user: sampleUser }), mockRes(), next)
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(next).toHaveBeenCalledWith()

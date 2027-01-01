@@ -8,7 +8,7 @@ const SAVING = { isSaving: true, error: null }
 
 async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef }) {
   let written = null
-  let turnedOff = false
+  let isTurnedOff = false
 
   isBusyRef.current = true
   try {
@@ -18,13 +18,13 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef,
 
       savedRef.current = sent
       written = response.flow
-      turnedOff = turnedOff || Boolean(response.turnedOff)
+      isTurnedOff = isTurnedOff || Boolean(response.turnedOff)
     }
 
     forgetUnsavedDraft(flowId)
   } finally {
     isBusyRef.current = false
-    if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written, { turnedOff })
+    if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written, { isTurnedOff })
   }
 }
 
@@ -43,7 +43,7 @@ function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, 
 
       if (!isMountedRef.current) return
 
-      callbacksRef.current.onSaved?.(response.flow, { turnedOff: Boolean(response.turnedOff) })
+      callbacksRef.current.onSaved?.(response.flow, { isTurnedOff: Boolean(response.turnedOff) })
     })
     .catch(err => {
       if (isUnauthorized(err)) callbacksRef.current.onLogout?.()

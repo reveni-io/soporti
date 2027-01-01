@@ -50,11 +50,11 @@ function GuardPanel({ guard }) {
 function WrotePanel({ ask }) {
   if (!ask.wrote && !ask.flowId) return null
 
+  const writer = ask.wrote?.who ? `${ask.wrote.who} wrote` : 'They wrote'
+
   return (
     <section className="flow-ask__panel" aria-label="What started it">
-      {ask.wrote && (
-        <h2 className="flow-ask__panel-title">{ask.wrote.who ? `${ask.wrote.who} wrote` : 'They wrote'}</h2>
-      )}
+      {ask.wrote && <h2 className="flow-ask__panel-title">{writer}</h2>}
       {ask.wrote && <p className="flow-ask__quote">{ask.wrote.text}</p>}
       {ask.flowId && <Link to={flowRunPath(ask.flowId, ask.runId)}>See every step of this run</Link>}
     </section>

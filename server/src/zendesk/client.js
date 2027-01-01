@@ -219,6 +219,7 @@ export async function getCommentsSince(userId, ticketId, since) {
     const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
 
     found.push(...fresh)
+
     if (fresh.length < comments.length) break
   }
 

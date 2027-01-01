@@ -21,7 +21,7 @@ import {
   markFlowRunContinued,
   stopLiveFlowTests,
 } from '../db/flow-runs.js'
-import { countFlows, createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
+import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { NoEmailMatchError } from '../flows/gmail-trigger.js'
 import { findFlowProblem, isStart, needsModel, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
@@ -30,7 +30,7 @@ import { forgetFlowRuns, startFlowRun } from '../flows/run.js'
 import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { isChannelConfigured } from '../llm/model.js'
-import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 
 const TICKET_MAX_LENGTH = 200
 const SAMPLE_MAX_LENGTH = 5000
@@ -202,6 +202,8 @@ function parseIdParam(req, res, next, raw) {
 
 const router = Router()
 
+router.use(refuseApiKeys('API keys cannot manage or run flows.'))
+
 router.param('id', parseIdParam)
 
 router.get('/', async (req, res) => {
@@ -244,9 +246,11 @@ router.post('/', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
-    if ((await countFlows(req.user.id)) >= FLOW_MAX_PER_USER) return res.status(422).json({ error: TOO_MANY_FLOWS })
+    const { flow, limitReached } = await createFlow(req.user.id, value)
 
-    res.status(201).json({ flow: await createFlow(req.user.id, value) })
+    if (limitReached) return res.status(422).json({ error: TOO_MANY_FLOWS })
+
+    res.status(201).json({ flow })
   } catch (err) {
     console.error('Failed to create a flow:', err)
     res.status(500).json({ error: 'Failed to create the flow.' })

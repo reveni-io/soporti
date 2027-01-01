@@ -30,6 +30,7 @@ vi.mock('./middleware/auth.js', () => ({
   requireAdmin: vi.fn((_req, _res, next) => next()),
   createSession: vi.fn(() => 'valid-token-123'),
   refuseWhileImpersonating: vi.fn((_req, _res, next) => next()),
+  refuseApiKeys: vi.fn(() => (_req, _res, next) => next()),
 }))
 
 vi.mock('./langfuse/tracing.js', () => ({

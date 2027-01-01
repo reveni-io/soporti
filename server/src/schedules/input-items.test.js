@@ -314,6 +314,7 @@ describe('collectInputItems', () => {
 
   it('never moves the window back before where the last run left it, when a ticket keeps failing', async () => {
     const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:30:00Z' }
+
     zendeskInput.findCandidates.mockResolvedValue(found([], { uncheckedSince: new Date('2026-12-15T09:20:00Z') }))
 
     await collectInputItems(schedule, NOW)

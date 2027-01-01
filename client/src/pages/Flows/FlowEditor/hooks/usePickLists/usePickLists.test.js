@@ -71,6 +71,7 @@ describe('usePickLists', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ bots: [{ id: 4, name: 'Ops' }] }))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+
     let hide
 
     act(() => {
@@ -134,6 +135,7 @@ describe('usePickLists', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
+
     let hide
 
     act(() => {
@@ -198,6 +200,7 @@ describe('usePickLists', () => {
     focusWindow()
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
+
     await act(async () => {})
 
     expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })

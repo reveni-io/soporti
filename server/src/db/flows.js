@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import { FLOW_MAX_PER_USER } from '../constants.js'
 import { getDb } from './index.js'
-import { flows } from './schema.js'
+import { flows, users } from './schema.js'
 
 const FLOW_COLUMNS = {
   id: flows.id,
@@ -8,6 +9,15 @@ const FLOW_COLUMNS = {
   enabled: flows.enabled,
   graph: flows.graph,
   updatedAt: flows.updatedAt,
+}
+
+const CHECKED_FLOW_COLUMNS = {
+  id: flows.id,
+  userId: flows.userId,
+  name: flows.name,
+  graph: flows.graph,
+  triggerCheckedAt: flows.triggerCheckedAt,
+  watchedSince: flows.watchedSince,
 }
 
 export function flowsOfUser(userId) {
@@ -22,25 +32,31 @@ export async function listFlows(userId) {
   return getDb().select(FLOW_COLUMNS).from(flows).where(flowsOfUser(userId)).orderBy(flows.name, flows.id)
 }
 
-export async function countFlows(userId) {
-  const [row] = await getDb()
-    .select({ total: sql`count(*)::int` })
-    .from(flows)
-    .where(flowsOfUser(userId))
-
-  return row?.total ?? 0
-}
-
 export async function getFlow(id, userId) {
   const [row] = await getDb().select(FLOW_COLUMNS).from(flows).where(ownedFlow(id, userId)).limit(1)
 
   return row ?? null
 }
 
-export async function createFlow(userId, { name, graph }) {
-  const [row] = await getDb().insert(flows).values({ userId, name, graph }).returning(FLOW_COLUMNS)
+async function lockOwnerAndCountFlows(tx, userId) {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update')
 
-  return row
+  const [row] = await tx
+    .select({ total: sql`count(*)::int` })
+    .from(flows)
+    .where(flowsOfUser(userId))
+
+  return row.total
+}
+
+export async function createFlow(userId, { name, graph }) {
+  return getDb().transaction(async tx => {
+    if ((await lockOwnerAndCountFlows(tx, userId)) >= FLOW_MAX_PER_USER) return { limitReached: true }
+
+    const [flow] = await tx.insert(flows).values({ userId, name, graph }).returning(FLOW_COLUMNS)
+
+    return { flow }
+  })
 }
 
 function savedChanges({ name, graph, isReady, restartsTrigger }, now) {
@@ -88,18 +104,17 @@ export async function deleteFlow(id, userId) {
 }
 
 export async function listEnabledFlows() {
-  return getDb()
-    .select({
-      id: flows.id,
-      userId: flows.userId,
-      name: flows.name,
-      graph: flows.graph,
-      triggerCheckedAt: flows.triggerCheckedAt,
-      watchedSince: flows.watchedSince,
-    })
+  return getDb().select(CHECKED_FLOW_COLUMNS).from(flows).where(eq(flows.enabled, true)).orderBy(flows.id)
+}
+
+export async function findEnabledFlow(id) {
+  const [row] = await getDb()
+    .select(CHECKED_FLOW_COLUMNS)
     .from(flows)
-    .where(eq(flows.enabled, true))
-    .orderBy(flows.id)
+    .where(and(eq(flows.id, id), eq(flows.enabled, true)))
+    .limit(1)
+
+  return row ?? null
 }
 
 function unchangedSinceRead(id, readAt) {

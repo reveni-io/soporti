@@ -37,8 +37,8 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsToggling(false)
   }
 
-  function takeSaved(saved, { turnedOff }) {
-    if (turnedOff) setNotice(TURNED_OFF_NOTICE)
+  function takeSaved(saved, { isTurnedOff }) {
+    if (isTurnedOff) setNotice(TURNED_OFF_NOTICE)
 
     setEnabled(saved.enabled)
   }
