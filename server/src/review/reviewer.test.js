@@ -1909,6 +1909,8 @@ describe('runReview record', () => {
 
     expect(mockListCommentsOfReview).toHaveBeenCalledTimes(1)
     expect(mockListCommentsOfReview).toHaveBeenCalledWith('acme-io/app', 7, 4100)
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
     expect(
       savedFindings().map(({ title, githubCommentId, githubThreadId }) => [title, githubCommentId, githubThreadId])
     ).toEqual([
@@ -1923,6 +1925,8 @@ describe('runReview record', () => {
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
     expect(savedFindings()).toEqual([
       expect.objectContaining({ placement: 'thread', githubCommentId: null, githubThreadId: null }),
     ])
