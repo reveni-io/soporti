@@ -158,7 +158,7 @@ describe('createReviewRecord', () => {
     await record.done({ headSha: HEAD_SHA, summary: 'Saves the scroll.', approved: false })
     await vi.advanceTimersByTimeAsync(5000)
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toEqual({
       step: 'posting',
       steps: [{ name: 'posting', startedAt: START_ISO, durationMs: 8000 }],
@@ -242,7 +242,8 @@ describe('createReviewRecord', () => {
   it('redacts secrets from the summary before storing it', async () => {
     await createReviewRecord(RUN).done({ summary: 'Reads ghp_abcdefghijklmnopqrstuvwxyz0123 from the env.' })
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite().summary).toBe('Reads [redacted] from the env.')
   })
 
