@@ -81,8 +81,10 @@ describe('createReviewRecord', () => {
     const waiting = { status: 'waiting', startedAt: null, durationMs: null, proposed: null }
 
     record.planPasses([overview, shard, security])
+
     const endOverview = record.startPass(0)
     const endShard = record.startPass(1)
+
     await vi.advanceTimersByTimeAsync(52_000)
     endOverview({ status: 'completed', proposed: null })
     await vi.advanceTimersByTimeAsync(1000)

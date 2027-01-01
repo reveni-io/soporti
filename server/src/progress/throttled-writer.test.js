@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createThrottledWriter } from './throttled-writer.js'
 
+const INTERVAL_MS = 1000
+
 describe('createThrottledWriter', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -13,13 +15,13 @@ describe('createThrottledWriter', () => {
 
   it('writes at once the first time and at most once per interval after that', async () => {
     const write = vi.fn(async () => {})
-    const writer = createThrottledWriter(write, { intervalMs: 1000 })
+    const writer = createThrottledWriter(write, { intervalMs: INTERVAL_MS })
 
     writer.schedule()
     await vi.advanceTimersByTimeAsync(0)
     writer.schedule()
     writer.schedule()
-    await vi.advanceTimersByTimeAsync(999)
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1)
 
     expect(write).toHaveBeenCalledTimes(1)
 
@@ -34,7 +36,7 @@ describe('createThrottledWriter', () => {
       .fn()
       .mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve)))
       .mockResolvedValue(undefined)
-    const writer = createThrottledWriter(write, { intervalMs: 1000 })
+    const writer = createThrottledWriter(write, { intervalMs: INTERVAL_MS })
 
     writer.schedule()
     await vi.advanceTimersByTimeAsync(0)
@@ -51,7 +53,7 @@ describe('createThrottledWriter', () => {
 
   it('flushes the pending write on close and ignores what is scheduled after it', async () => {
     const write = vi.fn(async () => {})
-    const writer = createThrottledWriter(write, { intervalMs: 1000 })
+    const writer = createThrottledWriter(write, { intervalMs: INTERVAL_MS })
 
     writer.schedule()
     await vi.advanceTimersByTimeAsync(0)
@@ -65,7 +67,7 @@ describe('createThrottledWriter', () => {
 
   it('drops the pending write on cancel and ignores what is scheduled after it', async () => {
     const write = vi.fn(async () => {})
-    const writer = createThrottledWriter(write, { intervalMs: 1000 })
+    const writer = createThrottledWriter(write, { intervalMs: INTERVAL_MS })
 
     writer.schedule()
     await vi.advanceTimersByTimeAsync(0)

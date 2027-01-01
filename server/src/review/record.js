@@ -70,6 +70,7 @@ export function createReviewRecord(review, { logger = console } = {}) {
     if (state.stepStartedMs === null) return
 
     const durationMs = Date.now() - state.stepStartedMs
+
     state.steps = state.steps.map((entry, index) => {
       if (index !== state.steps.length - 1) return entry
 

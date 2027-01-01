@@ -43,7 +43,9 @@ export async function verifyFindings(candidates, { logger = console, ...options 
   const skipped = skipOverflow(clusters.slice(MAX_VERIFIED_CLUSTERS).flat(), logger)
 
   const runs = verifiedClusters.flatMap(cluster => REVIEW_VERIFIER_FOCUSES.map(focus => ({ cluster, focus })))
+
   scope.progress?.planChecks(runs.length)
+
   const verdicts = await mapWithLeader(runs, MAX_PARALLEL_VERIFICATIONS, (run, onAnswerStart) =>
     runVerifier(run, scope, onAnswerStart)
   )

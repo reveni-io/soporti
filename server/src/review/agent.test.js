@@ -764,16 +764,23 @@ describe('runReviewAgent', () => {
     expect(options.logger.warn).not.toHaveBeenCalled()
   })
 
-  it('records the tokens of the wrap-up call with the run it belongs to', async () => {
+  it('records the tokens of the wrap-up call with the run it belongs to and hands them to the caller', async () => {
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
     mockRunStreamed.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(async (agent, input, { context }) => {
       context.usage.requests += 1
       context.usage.inputTokens += 90_000
       context.usage.outputTokens += 2000
       return { finalOutput: WRAPPED_UP_OUTPUT }
     })
+    const onUsage = vi.fn()
 
-    await runReviewAgent(agentRun())
+    await runReviewAgent(agentRun({ onUsage }))
 
+    expect(onUsage).toHaveBeenCalledTimes(1)
+    expect(onUsage).toHaveBeenCalledWith({
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 43, inputTokens: 940_000, outputTokens: 12_000, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    })
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
     expect(recordAgentRun).toHaveBeenCalledWith({
       channel: 'pr_review',

@@ -18,6 +18,7 @@ export function createThrottledWriter(write, { intervalMs }) {
     if (state.closed || state.timer) return
 
     const wait = Math.max(0, state.lastWrite + intervalMs - Date.now())
+
     state.timer = setTimeout(enqueue, wait)
   }
 
