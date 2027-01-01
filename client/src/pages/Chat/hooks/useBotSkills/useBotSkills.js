@@ -4,7 +4,7 @@ import { useBotCollection } from '../useBotCollection/useBotCollection.js'
 const NO_SKILLS = []
 
 export function useBotSkills(token, botId, onLogout) {
-  const { data, loading, error, isBusy, actionError, perform } = useBotCollection(getBotSkills, {
+  const { data, loading, error, isBusy, actionError, perform, reload } = useBotCollection(getBotSkills, {
     token,
     botId,
     onLogout,
@@ -14,5 +14,5 @@ export function useBotSkills(token, botId, onLogout) {
     return perform(() => deleteBotSkill(token, botId, name))
   }
 
-  return { skills: data?.skills ?? NO_SKILLS, loading, error, isBusy, actionError, remove }
+  return { skills: data?.skills ?? NO_SKILLS, loading, error, isBusy, actionError, remove, reload }
 }

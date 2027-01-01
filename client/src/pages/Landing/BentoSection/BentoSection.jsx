@@ -52,7 +52,7 @@ export default function BentoSection() {
           icon="zap"
           kicker="Skills"
           title="Your playbooks as /commands"
-          description="Save a triage checklist or a review rubric once, then run it with its name. Autocomplete included."
+          description="Save a triage checklist or a review rubric once, then run it with its name. Autocomplete included, and in a bot’s chat it lists the skills that bot saved first."
           index={2}
         >
           <SkillsPreview />
