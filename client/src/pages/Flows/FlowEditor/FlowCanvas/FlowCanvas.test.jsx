@@ -7,6 +7,15 @@ import { toEdge, toNode } from '../../flow-graph.js'
 vi.mock('@xyflow/react', () => {
   return {
     ReactFlow: function ReactFlow({ nodes, edges, nodeTypes, isValidConnection, onConnect, onConnectEnd }) {
+      function handleDrawLine() {
+        const connections = [
+          { source: 'b', sourceHandle: 'out', target: 'a' },
+          { source: 'b', sourceHandle: 'out', target: 'c' },
+        ]
+
+        connections.filter(connection => isValidConnection(connection)).forEach(connection => onConnect(connection))
+      }
+
       return (
         <div data-testid="flow">
           {edges.map(edge => {
@@ -17,19 +26,7 @@ vi.mock('@xyflow/react', () => {
 
             return <NodeComponent key={node.id} data={node.data} selected={node.selected} />
           })}
-          <button
-            type="button"
-            onClick={() => {
-              const connections = [
-                { source: 'b', sourceHandle: 'out', target: 'a' },
-                { source: 'b', sourceHandle: 'out', target: 'c' },
-              ]
-
-              connections
-                .filter(connection => isValidConnection(connection))
-                .forEach(connection => onConnect(connection))
-            }}
-          >
+          <button type="button" onClick={handleDrawLine}>
             Draw a line
           </button>
           <button

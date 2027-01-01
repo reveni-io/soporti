@@ -90,6 +90,19 @@ describe('parseBlockValues on a block that picks something', () => {
     })
   })
 
+  it('files a bug or a feature, or comments on a story, and nothing else', () => {
+    const story = { type: 'shortcut_story', title: 'File it' }
+
+    expect(['bug', 'feature', 'comment'].map(how => parseBlockValues(story, { how }).value?.how)).toEqual([
+      'bug',
+      'feature',
+      'comment',
+    ])
+    expect(parseBlockValues(story, { how: 'chore' })).toEqual({
+      error: '"What to do" in "File it" must be one of: bug, feature, comment.',
+    })
+  })
+
   it('only takes a guard that exists as the guard of a Guard block', () => {
     const guard = { type: 'guard', title: 'Legal check' }
 

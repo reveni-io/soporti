@@ -27,6 +27,9 @@ import {
   FLOW_REFERENCE_PATTERN,
   FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_BUG,
+  FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_FEATURE,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SOURCES_FIELD,
@@ -37,6 +40,7 @@ import {
   FLOW_TIME_DAY,
   FLOW_TIME_FIELD,
   FLOW_TIME_HOUR,
+  FLOW_TIME_NONE,
   FLOW_VIEW_FIELD,
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
@@ -46,13 +50,7 @@ import {
   SCHEDULE_WEEKLY,
 } from '../../constants.js'
 
-const TIME_NONE = 'none'
-
 const GMAIL_DRAFT = 'draft'
-
-const SHORTCUT_BUG = 'bug'
-const SHORTCUT_FEATURE = 'feature'
-const SHORTCUT_COMMENT = 'comment'
 
 const ID_DATA = 'id'
 const URL_DATA = 'url'
@@ -69,7 +67,7 @@ const LINK_DATA = 'link'
 const WAIT_LIMITS = [FLOW_TIME_DAY, FLOW_TIME_HOUR]
 const WAIT_OPTIONS = [
   ...WAIT_LIMITS.map(limit => FLOW_WAIT_TIMES.find(time => time.value === limit)),
-  { value: TIME_NONE, name: 'No limit' },
+  { value: FLOW_TIME_NONE, name: 'No limit' },
 ]
 const MODE_OPTIONS = [
   { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
@@ -89,9 +87,9 @@ const OPERATOR_OPTIONS = [
   { value: FLOW_OPERATOR_CONTAINS, name: 'contains' },
 ]
 const SHORTCUT_OPTIONS = [
-  { value: SHORTCUT_BUG, name: 'New bug' },
-  { value: SHORTCUT_FEATURE, name: 'New feature' },
-  { value: SHORTCUT_COMMENT, name: 'Comment on a story' },
+  { value: FLOW_SHORTCUT_BUG, name: 'New bug' },
+  { value: FLOW_SHORTCUT_FEATURE, name: 'New feature' },
+  { value: FLOW_SHORTCUT_COMMENT, name: 'Comment on a story' },
 ]
 
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
@@ -229,13 +227,13 @@ const BLOCK_FIELDS = {
   [FLOW_ZENDESK_NOTE_BLOCK]: [{ key: 'text', label: 'Note', kind: FLOW_AREA_FIELD }],
   [FLOW_SHORTCUT_STORY_BLOCK]: [
     { key: 'how', label: 'What to do', kind: FLOW_PICK_FIELD, options: SHORTCUT_OPTIONS },
-    { key: 'team', label: 'Team', kind: FLOW_TEAM_FIELD, shown: values => values.how !== SHORTCUT_COMMENT },
+    { key: 'team', label: 'Team', kind: FLOW_TEAM_FIELD, shown: values => values.how !== FLOW_SHORTCUT_COMMENT },
     {
       key: 'story',
       label: 'Story',
       kind: FLOW_TEXT_FIELD,
       help: 'Its number or link, or a field like @triage.story.',
-      shown: values => values.how === SHORTCUT_COMMENT,
+      shown: values => values.how === FLOW_SHORTCUT_COMMENT,
     },
     {
       key: 'text',

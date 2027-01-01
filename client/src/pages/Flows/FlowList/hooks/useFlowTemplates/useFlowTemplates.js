@@ -9,7 +9,7 @@ const NO_TEMPLATES = []
 const SHARED_TEMPLATE_USES = 'Shared in Soporti'
 
 function withOwnTimezone(block) {
-  if (block.type !== FLOW_SCHEDULE_BLOCK || block.values.timezone) return block
+  if (block.type !== FLOW_SCHEDULE_BLOCK) return block
 
   return { ...block, values: { ...block.values, ...initialValues(FLOW_SCHEDULE_BLOCK) } }
 }

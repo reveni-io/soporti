@@ -7,16 +7,6 @@ const { readTicketTrigger } = await import('./zendesk-trigger.js')
 const { readEmailTrigger, readNewestEmail } = await import('./gmail-trigger.js')
 const { findTriggerSource } = await import('./triggers.js')
 
-function graphStartingWith(type) {
-  return {
-    blocks: [
-      { id: 'b', type: 'agent' },
-      { id: 'a', type },
-    ],
-    lines: [],
-  }
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -25,7 +15,15 @@ describe('findTriggerSource', () => {
   it('reads the Zendesk ticket and message of each item, and the ticket asked for when run by hand', async () => {
     readTicketTrigger.mockImplementation(async (_userId, ref) => ({ id: ref }))
 
-    const source = findTriggerSource(graphStartingWith('zendesk_tickets'))
+    const graph = {
+      blocks: [
+        { id: 'b', type: 'agent' },
+        { id: 'a', type: 'zendesk_tickets' },
+      ],
+      lines: [],
+    }
+
+    const source = findTriggerSource(graph)
 
     expect(source.needsTicket).toBe(true)
     expect(await source.readItem(7, { key: 'ticket:48213', ref: '48213', messageId: '901' })).toEqual({ id: '48213' })
@@ -51,7 +49,15 @@ describe('findTriggerSource', () => {
     readNewestEmail.mockResolvedValue({ id: 'newest' })
 
     const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
-    const source = findTriggerSource(graphStartingWith('gmail_emails'))
+    const graph = {
+      blocks: [
+        { id: 'b', type: 'agent' },
+        { id: 'a', type: 'gmail_emails' },
+      ],
+      lines: [],
+    }
+
+    const source = findTriggerSource(graph)
 
     expect(source.needsTicket).toBe(false)
     expect(source.needsSample).toBe(true)
@@ -69,7 +75,15 @@ describe('findTriggerSource', () => {
   })
 
   it('gives a scheduled flow the time it is due, and now when run by hand', async () => {
-    const source = findTriggerSource(graphStartingWith('schedule'))
+    const graph = {
+      blocks: [
+        { id: 'b', type: 'agent' },
+        { id: 'a', type: 'schedule' },
+      ],
+      lines: [],
+    }
+
+    const source = findTriggerSource(graph)
     const trigger = { at: '2026-12-18T12:00:00.000Z', since: '' }
 
     expect(source.needsTicket).toBe(false)

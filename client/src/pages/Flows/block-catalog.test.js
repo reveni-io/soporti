@@ -2,30 +2,56 @@ import { describe, it, expect } from 'vitest'
 import { ROUTES } from '../../router/constants.js'
 import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
 
-function graphWith(block) {
-  return { blocks: [{ id: 'b', type: 'agent', values: {} }, block], lines: [] }
-}
-
 describe('describeStart', () => {
   it('names the Zendesk view a flow starts from', () => {
     const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }
 
-    expect(describeStart(graphWith(start))).toBe('Zendesk, Support inbox')
-    expect(describeStart(graphWith({ ...start, values: {} }))).toBe('Zendesk, no view yet')
+    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+      'Zendesk, Support inbox'
+    )
+    expect(
+      describeStart({
+        blocks: [
+          { id: 'b', type: 'agent', values: {} },
+          { ...start, values: {} },
+        ],
+        lines: [],
+      })
+    ).toBe('Zendesk, no view yet')
   })
 
   it('says when a scheduled flow runs', () => {
     const start = { id: 'a', type: 'schedule', values: { repeats: 'weekdays', at: '09:00' } }
 
-    expect(describeStart(graphWith(start))).toBe('Weekdays at 09:00')
-    expect(describeStart(graphWith({ ...start, values: undefined }))).toBe('Every hour at --:--')
+    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+      'Weekdays at 09:00'
+    )
+    expect(
+      describeStart({
+        blocks: [
+          { id: 'b', type: 'agent', values: {} },
+          { ...start, values: undefined },
+        ],
+        lines: [],
+      })
+    ).toBe('Every hour at --:--')
   })
 
   it('names the Gmail search a flow starts from', () => {
     const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
 
-    expect(describeStart(graphWith(start))).toBe('Gmail, label:legal')
-    expect(describeStart(graphWith({ ...start, values: {} }))).toBe('Gmail, no search yet')
+    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+      'Gmail, label:legal'
+    )
+    expect(
+      describeStart({
+        blocks: [
+          { id: 'b', type: 'agent', values: {} },
+          { ...start, values: {} },
+        ],
+        lines: [],
+      })
+    ).toBe('Gmail, no search yet')
   })
 
   it('says when nothing starts the flow yet', () => {

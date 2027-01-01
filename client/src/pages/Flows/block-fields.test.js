@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
 
+const NOTION = 'integration:notion'
+const ZENDESK = 'integration:zendesk'
+const SENTRY = 'integration:sentry'
+
 describe('dataFor', () => {
   it('offers what the blocks before it give', () => {
     const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
@@ -152,6 +156,21 @@ describe('fieldsOf', () => {
         .map(field => field.label)
     ).toEqual(['Can read', 'Gives back'])
   })
+
+  it('asks for the team of a new story, and for the story of a comment instead', () => {
+    const fields = fieldsOf('shortcut_story')
+
+    expect(fields.filter(field => field.shown?.({ how: 'bug' }) ?? true).map(field => field.label)).toEqual([
+      'What to do',
+      'Team',
+      'Text',
+    ])
+    expect(fields.filter(field => field.shown?.({ how: 'comment' }) ?? true).map(field => field.label)).toEqual([
+      'What to do',
+      'Story',
+      'Text',
+    ])
+  })
 })
 
 describe('initialValues', () => {
@@ -207,37 +226,28 @@ describe('describeData', () => {
 
 describe('toggleSource', () => {
   it('turns a source off or on, and saves every source picked as no limit', () => {
-    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+    const allSources = [NOTION, ZENDESK, SENTRY]
 
-    expect(toggleSource(allSources, { source: 'integration:sentry', allSources })).toEqual([
-      'integration:notion',
-      'integration:zendesk',
-    ])
+    expect(toggleSource(allSources, { source: SENTRY, allSources })).toEqual([NOTION, ZENDESK])
     expect(
-      toggleSource(['integration:notion', 'integration:zendesk'], {
-        source: 'integration:sentry',
+      toggleSource([NOTION, ZENDESK], {
+        source: SENTRY,
         allSources,
       })
     ).toEqual([])
   })
 
   it('keeps at least one source on', () => {
-    const allSources = ['integration:notion', 'integration:zendesk', 'integration:sentry']
+    const allSources = [NOTION, ZENDESK, SENTRY]
 
-    expect(toggleSource(['integration:notion'], { source: 'integration:notion', allSources })).toBeNull()
+    expect(toggleSource([NOTION], { source: NOTION, allSources })).toBeNull()
   })
 
   it('keeps a saved source that is not a choice, and never takes it as every source', () => {
-    const choices = ['integration:notion', 'integration:sentry']
-    const saved = ['integration:notion', 'integration:gone', 'integration:sentry']
+    const choices = [NOTION, SENTRY]
+    const saved = [NOTION, 'integration:gone', SENTRY]
 
-    expect(toggleSource(saved, { source: 'integration:notion', allSources: choices })).toEqual([
-      'integration:gone',
-      'integration:sentry',
-    ])
-    expect(toggleSource(['owner/repo'], { source: 'integration:notion', allSources: choices })).toEqual([
-      'owner/repo',
-      'integration:notion',
-    ])
+    expect(toggleSource(saved, { source: NOTION, allSources: choices })).toEqual(['integration:gone', SENTRY])
+    expect(toggleSource(['owner/repo'], { source: NOTION, allSources: choices })).toEqual(['owner/repo', NOTION])
   })
 })

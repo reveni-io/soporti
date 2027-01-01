@@ -48,9 +48,11 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
 }
 
 function PaletteGroup({ group, isTaken, onAdd }) {
+  const label = isTaken ? `${group.name}: this flow already has one` : group.name
+
   return (
     <section className="block-palette__group" aria-label={group.name}>
-      <p className="block-palette__group-name">{isTaken ? `${group.name}: this flow already has one` : group.name}</p>
+      <p className="block-palette__group-name">{label}</p>
       {blockTypesOfKind(group.kind).map(([type, definition]) => (
         <PaletteItem
           key={type}

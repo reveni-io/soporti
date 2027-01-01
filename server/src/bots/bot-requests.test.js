@@ -16,6 +16,7 @@ const LEGAL = { id: 5, name: 'Legal', description: 'Answer the disputes.', profi
 const TRIAGER = { id: 4, name: 'Ticket triager' }
 const SESSION = { id: 'legal-session' }
 const MESSAGE = 'Draft a reply to dispute 4821.'
+const READ_ONLY_OUTPUT = 'text'
 const REQUEST = { userId: 7, timezone: 'Europe/Madrid', from: TRIAGER, botId: 5, message: MESSAGE }
 const OUTCOME = {
   answer: 'Reply drafted for dispute 4821.',
@@ -108,7 +109,7 @@ describe('askBot', () => {
     expect(runUnattended).toHaveBeenCalledTimes(1)
     expect(runUnattended.mock.calls[0][0]).toMatchObject({
       handlingRequest: null,
-      readOnlyOutputType: 'text',
+      readOnlyOutputType: READ_ONLY_OUTPUT,
       canWriteMemory: false,
     })
   })
@@ -119,7 +120,10 @@ describe('askBot', () => {
     const result = await askBot({ ...REQUEST, readOnly: true, recorded: false }, store)
 
     expect(runUnattended).toHaveBeenCalledTimes(1)
-    expect(runUnattended.mock.calls[0][0]).toMatchObject({ readOnlyOutputType: 'text', canWriteMemory: false })
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({
+      readOnlyOutputType: READ_ONLY_OUTPUT,
+      canWriteMemory: false,
+    })
     expect(result.answer).toBe(OUTCOME.answer)
 
     await new Promise(resolve => setTimeout(resolve, 0))

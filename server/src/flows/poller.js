@@ -16,6 +16,7 @@ const MAX_HELD_CHECKS = 3
 const MAX_FAILED_CHECKS = 3
 const MAX_LISTED_ITEMS = 5
 const CHECK_CONCURRENCY = 3
+
 const HELD_MINUTES = ((MAX_HELD_CHECKS - 1) * POLL_INTERVAL_MS) / 60_000
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 

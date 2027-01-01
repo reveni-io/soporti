@@ -43,6 +43,7 @@ describe('AdminFlowTemplates', () => {
     const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
     const flow = { id: 3, name: 'Ops digest', graph }
     let templates = [template]
+    let finishSharing
 
     mockApi({
       [`GET ${FLOW_TEMPLATES_PATH}`]: () => respond({ templates }),
@@ -50,7 +51,7 @@ describe('AdminFlowTemplates', () => {
       [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: () => {
         templates = [template, { ...template, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
 
-        return respond({ template: templates[1] }, 201)
+        return new Promise(resolve => (finishSharing = () => resolve(respond({ template: templates[1] }, 201))))
       },
     })
 
@@ -62,6 +63,10 @@ describe('AdminFlowTemplates', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
+
+    expect(await screen.findByRole('button', { name: 'Sharing...' })).toBeDisabled()
+
+    finishSharing()
 
     expect(await screen.findByRole('cell', { name: 'Sums up the day.' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What it does' })).toHaveValue('')

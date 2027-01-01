@@ -91,6 +91,8 @@ function ShareForm({ flows, flowsError, sharing }) {
     setAbout(event.target.value)
   }
 
+  const shareLabel = saving ? 'Sharing...' : 'Share with everyone'
+
   return (
     <>
       {error && <p className="alert alert--error">{error}</p>}
@@ -119,7 +121,7 @@ function ShareForm({ flows, flowsError, sharing }) {
           disabled={saving}
         />
         <button className="btn btn--primary" type="submit" disabled={saving || !canShare}>
-          {saving ? 'Sharing...' : 'Share with everyone'}
+          {shareLabel}
         </button>
       </form>
     </>

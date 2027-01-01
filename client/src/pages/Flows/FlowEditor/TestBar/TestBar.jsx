@@ -1,37 +1,17 @@
-import { useState } from 'react'
-import { FLOW_CUSTOMER_FIELD, FLOW_GMAIL_EMAILS_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
 import { describeTest, isTestLive } from '../flow-test.js'
+import { useTestSample } from '../hooks/useTestSample/useTestSample.js'
 import './TestBar.css'
 
-const SAMPLE_TICKET = {
-  subject: 'My order arrived damaged',
-  [FLOW_CUSTOMER_FIELD]: 'Alex Kim',
-  body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
-}
-
-const SAMPLES = {
-  [FLOW_ZENDESK_TICKETS_BLOCK]: { legend: 'Sample ticket', person: 'Customer' },
-  [FLOW_GMAIL_EMAILS_BLOCK]: { legend: 'Sample email', person: 'From' },
-}
-
 export default function TestBar({ startType, test, isBusy, error, onStart, onStop }) {
-  const [sample, setSample] = useState(SAMPLE_TICKET)
-  const kind = SAMPLES[startType]
-  const fields = [
-    { name: 'subject', label: 'Subject' },
-    { name: FLOW_CUSTOMER_FIELD, label: kind?.person },
-    { name: 'body', label: 'Message' },
-  ]
+  const { kind, fields, sample, updateField, trigger } = useTestSample(startType)
 
   function handleFieldChange(event) {
-    const { name, value } = event.target
-
-    setSample(current => ({ ...current, [name]: value }))
+    updateField(event.target.name, event.target.value)
   }
 
   function handleSubmit(event) {
     event.preventDefault()
-    onStart(kind ? sample : {})
+    onStart(trigger)
   }
 
   return (

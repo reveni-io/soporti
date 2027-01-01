@@ -8,6 +8,7 @@ let calls = []
 function makeChain(op, columns) {
   const call = { op, columns, steps: {} }
   calls.push(call)
+
   const chain = {
     from: () => chain,
     where: condition => {

@@ -45,6 +45,7 @@ export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
 
 export const FLOW_RUN_RUNNING = 'running'
+export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
@@ -90,6 +91,8 @@ export const FLOWS_PATH = '/flows'
 export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`
 
 export const FLOW_GMAIL_SEND = 'send'
+export const FLOW_SHORTCUT_BUG = 'bug'
+export const FLOW_SHORTCUT_FEATURE = 'feature'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
 
 export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)

@@ -51,6 +51,9 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     setName(event.target.value)
   }
 
+  const saveStatus = describeSave(save)
+  const switchLabel = actions.enabled ? 'On' : 'Off'
+
   return (
     <div className="flow-workbench">
       <FlowHeader flowId={flow.id} current={FLOW_VIEW_EDITOR} token={token} onLogout={onLogout}>
@@ -62,7 +65,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           onChange={handleNameChange}
         />
         <p className="flow-workbench__status" role="status">
-          {describeSave(save)}
+          {saveStatus}
         </p>
         <button
           type="button"
@@ -72,7 +75,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           disabled={actions.isToggling}
           onClick={() => actions.toggle(save.flush)}
         >
-          {actions.enabled ? 'On' : 'Off'}
+          {switchLabel}
         </button>
         <button type="button" className="btn btn--secondary btn--sm" disabled={!drawing.canUndo} onClick={drawing.undo}>
           Undo

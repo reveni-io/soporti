@@ -303,7 +303,7 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
-      text: `*${'&amp;'.repeat(80)}*: You said yes. The flow goes on through Yes.`,
+      text: `*${'&amp;'.repeat(FLOW_NAME_MAX_LENGTH)}*: You said yes. The flow goes on through Yes.`,
     })
   })
 

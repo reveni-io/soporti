@@ -7,16 +7,6 @@ const { checkContent } = await import('../guards/check.js')
 const { listUsableGuards } = await import('../guards/registry.js')
 const { checkWithGuard, summarizeGuardChecks } = await import('./guard-checks.js')
 
-function review(rows) {
-  return {
-    guard: 'Legal',
-    status: 'checked',
-    reason: null,
-    warnings: rows.filter(row => row.flagged).length,
-    review: { rows },
-  }
-}
-
 describe('checkWithGuard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -31,7 +21,13 @@ describe('checkWithGuard', () => {
     }
     const legal = { id: 'legal', name: 'Legal', questions: 3 }
 
-    checkContent.mockResolvedValue(review([{ question: 'Legal basis?', answer: 'yes', flagged: false }]))
+    checkContent.mockResolvedValue({
+      guard: 'Legal',
+      status: 'checked',
+      reason: null,
+      warnings: 0,
+      review: { rows: [{ question: 'Legal basis?', answer: 'yes', flagged: false }] },
+    })
 
     const result = await checkWithGuard(block, run)
 
@@ -50,13 +46,19 @@ describe('checkWithGuard', () => {
       fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
     }
 
-    checkContent.mockResolvedValue(
-      review([
-        { question: 'Gives the legal basis?', answer: 'no', flagged: true },
-        { question: 'Promises a date?', answer: null, unsure: true },
-        { question: 'Polite?', answer: 'yes' },
-      ])
-    )
+    checkContent.mockResolvedValue({
+      guard: 'Legal',
+      status: 'checked',
+      reason: null,
+      warnings: 1,
+      review: {
+        rows: [
+          { question: 'Gives the legal basis?', answer: 'no', flagged: true },
+          { question: 'Promises a date?', answer: null, unsure: true },
+          { question: 'Polite?', answer: 'yes' },
+        ],
+      },
+    })
 
     const result = await checkWithGuard(block, run)
 

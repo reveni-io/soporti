@@ -41,7 +41,7 @@ describe('useFlowTemplates', () => {
     expect(builtIn).toEqual(FLOW_TEMPLATES)
   })
 
-  it('gives a shared schedule the time zone of whoever makes the flow, and keeps one the template set', async () => {
+  it('gives every shared schedule the time zone of whoever makes the flow, and keeps when it runs', async () => {
     const graph = {
       blocks: [
         { id: 'a', type: 'schedule', values: { repeats: 'weekdays', at: '09:00', timezone: '' } },
@@ -66,9 +66,9 @@ describe('useFlowTemplates', () => {
       method: 'GET',
       headers: { Authorization: 'Bearer tok' },
     })
-    expect(result.current.templates[0].build().blocks.map(block => block.values.timezone)).toEqual([
-      Intl.DateTimeFormat().resolvedOptions().timeZone,
-      'America/Lima',
+    expect(result.current.templates[0].build().blocks.map(block => block.values)).toEqual([
+      { repeats: 'weekdays', at: '09:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { repeats: 'weekdays', at: '18:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     ])
   })
 

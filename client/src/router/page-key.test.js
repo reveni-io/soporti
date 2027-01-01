@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { ROUTES } from './constants.js'
 import { pageKey } from './page-key.js'
 
 describe('pageKey', () => {
@@ -26,10 +27,10 @@ describe('pageKey', () => {
   })
 
   it('keeps the list of flows and each flow on the same page', () => {
-    expect(pageKey('/flows')).toBe('flows')
-    expect(pageKey('/flows/3')).toBe('flows')
-    expect(pageKey('/flows/3/runs')).toBe('flows')
-    expect(pageKey('/flows/asks/5')).toBe('flows')
+    expect(pageKey(ROUTES.FLOWS)).toBe('flows')
+    expect(pageKey(ROUTES.FLOW.replace(':flowId', '3'))).toBe('flows')
+    expect(pageKey(ROUTES.FLOW_RUNS.replace(':flowId', '3'))).toBe('flows')
+    expect(pageKey(ROUTES.FLOW_ASK.replace(':askId', '5'))).toBe('flows')
   })
 
   it('keeps every admin section on the same page', () => {
