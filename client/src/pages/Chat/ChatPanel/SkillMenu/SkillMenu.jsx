@@ -2,10 +2,6 @@ import { useEffect, useRef } from 'react'
 
 const EMPTY_TEXT = 'No matching skills'
 
-function groupOffsets(groups) {
-  return groups.map((_, index) => groups.slice(0, index).reduce((total, group) => total + group.skills.length, 0))
-}
-
 export default function SkillMenu({ groups, activeIndex, onSelect }) {
   if (groups.length === 0) {
     return (
@@ -15,24 +11,16 @@ export default function SkillMenu({ groups, activeIndex, onSelect }) {
     )
   }
 
-  const offsets = groupOffsets(groups)
-
   return (
     <div className="chat__skill-menu" role="listbox" aria-label="Skills">
-      {groups.map((group, index) => (
-        <SkillGroup
-          key={group.key}
-          group={group}
-          offset={offsets[index]}
-          activeIndex={activeIndex}
-          onSelect={onSelect}
-        />
+      {groups.map(group => (
+        <SkillGroup key={group.key} group={group} activeIndex={activeIndex} onSelect={onSelect} />
       ))}
     </div>
   )
 }
 
-function SkillGroup({ group, offset, activeIndex, onSelect }) {
+function SkillGroup({ group, activeIndex, onSelect }) {
   return (
     <ul className="chat__skill-menu-group" role="group" aria-label={group.title ?? undefined}>
       {group.title && (
@@ -41,7 +29,7 @@ function SkillGroup({ group, offset, activeIndex, onSelect }) {
         </li>
       )}
       {group.skills.map((skill, index) => (
-        <SkillOption key={skill.id} skill={skill} isActive={offset + index === activeIndex} onSelect={onSelect} />
+        <SkillOption key={skill.id} skill={skill} isActive={group.offset + index === activeIndex} onSelect={onSelect} />
       ))}
     </ul>
   )

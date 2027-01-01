@@ -309,7 +309,7 @@ describe('ChatComposer', () => {
   })
 
   it('shows the skill menu only while it is open', () => {
-    const skillGroups = [{ key: 'user', title: null, skills: [{ id: 1, name: 'trace-order' }] }]
+    const skillGroups = [{ key: 'user', title: null, offset: 0, skills: [{ id: 1, name: 'trace-order' }] }]
     const { rerender } = render(<ChatComposer {...BASE_PROPS} skillGroups={skillGroups} />)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
 

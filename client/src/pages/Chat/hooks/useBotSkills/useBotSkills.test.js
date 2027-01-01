@@ -84,4 +84,41 @@ describe('useBotSkills', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(result.current.actionError).toBeNull()
   })
+
+  it('loads the list again on demand', async () => {
+    const saved = { ...SKILL, id: 3, name: 'refund-reply' }
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ skills: [SKILL] }))
+      .mockResolvedValue(respond({ skills: [SKILL, saved] }))
+
+    const { result } = renderHook(() => useBotSkills('tok', 3, vi.fn()))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await act(async () => {
+      await result.current.reload()
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/bots/3/skills')
+    expect(result.current.skills).toEqual([SKILL, saved])
+  })
+
+  it('shows none of the skills of the bot opened before while the skills of the new one load', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ skills: [SKILL] }))
+      .mockReturnValue(new Promise(() => {}))
+
+    const { result, rerender } = renderHook(({ botId }) => useBotSkills('tok', botId, vi.fn()), {
+      initialProps: { botId: 3 },
+    })
+    await waitFor(() => expect(result.current.skills).toEqual([SKILL]))
+
+    rerender({ botId: 4 })
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/bots/4/skills')
+    expect(result.current.skills).toEqual([])
+  })
 })

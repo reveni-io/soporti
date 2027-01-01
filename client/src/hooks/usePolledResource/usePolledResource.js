@@ -7,6 +7,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
   const [error, setError] = useState(null)
   const onLogoutRef = useRef(onLogout)
   const isMountedRef = useRef(true)
+  const latestRefreshRef = useRef(null)
   onLogoutRef.current = onLogout
 
   const isPolling = Boolean(token) && data !== null && shouldPoll(data)
@@ -31,6 +32,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
     },
     [fetchResource, token]
   )
+  latestRefreshRef.current = refresh
 
   useEffect(() => {
     isMountedRef.current = true
@@ -43,7 +45,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
   const reload = useCallback(async () => {
     if (!token) return
 
-    await refresh(() => isMountedRef.current)
+    await refresh(() => isMountedRef.current && latestRefreshRef.current === refresh)
   }, [token, refresh])
 
   useEffect(() => {

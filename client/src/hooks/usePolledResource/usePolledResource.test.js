@@ -194,6 +194,33 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(READY)
   })
 
+  it('ignores a reload that lands after the resource it fetched was replaced by another', async () => {
+    const OTHER = { videos: [{ id: 'b', status: 'ready' }] }
+    let resolveReload
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(READY))
+      .mockReturnValueOnce(new Promise(resolve => (resolveReload = resolve)))
+      .mockResolvedValue(respond(OTHER))
+
+    const { result, rerender } = renderHook(
+      ({ fetchResource }) =>
+        usePolledResource(fetchResource, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false }),
+      { initialProps: { fetchResource: listVideos } }
+    )
+    await advance(0)
+    const pending = result.current.reload()
+    rerender({ fetchResource: currentToken => listVideos(currentToken) })
+    await advance(0)
+    resolveReload(respond(RUNNING))
+    await act(async () => {
+      await pending
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(result.current.data).toEqual(OTHER)
+  })
+
   it('does not fetch without a token', async () => {
     global.fetch = vi.fn()
 

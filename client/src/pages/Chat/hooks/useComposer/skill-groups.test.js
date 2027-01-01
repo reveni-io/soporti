@@ -34,14 +34,14 @@ describe('groupSkills', () => {
   it('titles the two groups when both have skills', () => {
     const skills = launchableSkills(USER_SKILLS, BOT_SKILLS)
 
-    expect(groupSkills(skills).map(group => [group.key, group.title, group.skills.length])).toEqual([
-      ['bot', "This bot's skills", 1],
-      ['user', 'Your skills', 1],
+    expect(groupSkills(skills).map(group => [group.key, group.title, group.skills.length, group.offset])).toEqual([
+      ['bot', "This bot's skills", 1, 0],
+      ['user', 'Your skills', 1, 1],
     ])
   })
 
   it('leaves the title out when there is a single group', () => {
-    expect(groupSkills(USER_SKILLS)).toEqual([{ key: 'user', title: null, skills: USER_SKILLS }])
+    expect(groupSkills(USER_SKILLS)).toEqual([{ key: 'user', title: null, offset: 0, skills: USER_SKILLS }])
   })
 
   it('returns no group without skills', () => {

@@ -134,6 +134,7 @@ describe('useComposer', () => {
       {
         key: 'user',
         title: null,
+        offset: 0,
         skills: [
           { id: 1, name: 'triage-ticket', description: 'Triage a ticket' },
           { id: 2, name: 'trace-order' },
@@ -175,6 +176,7 @@ describe('useComposer', () => {
         {
           key: 'bot',
           title: null,
+          offset: 0,
           skills: [{ id: 1, name: 'refund-reply', description: 'Answer a refund request.', isBotSkill: true }],
         },
       ])

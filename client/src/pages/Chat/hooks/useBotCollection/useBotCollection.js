@@ -9,7 +9,10 @@ function neverPoll() {
 }
 
 export function useBotCollection(fetchCollection, { token, botId, onLogout }) {
-  const fetchForBot = useCallback(currentToken => fetchCollection(currentToken, botId), [fetchCollection, botId])
+  const fetchForBot = useCallback(
+    async currentToken => ({ ...(await fetchCollection(currentToken, botId)), botId }),
+    [fetchCollection, botId]
+  )
   const { data, loading, error, reload } = usePolledResource(fetchForBot, {
     token,
     intervalMs: NO_POLL_INTERVAL_MS,
@@ -23,5 +26,13 @@ export function useBotCollection(fetchCollection, { token, botId, onLogout }) {
     if (isDone) await reload()
   }
 
-  return { data, loading, error, isBusy: action.saving, actionError: action.error, perform }
+  return {
+    data: data?.botId === botId ? data : null,
+    loading,
+    error,
+    isBusy: action.saving,
+    actionError: action.error,
+    perform,
+    reload,
+  }
 }

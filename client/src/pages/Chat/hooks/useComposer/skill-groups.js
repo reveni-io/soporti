@@ -17,13 +17,20 @@ export function launchedSkill(skill) {
   return { id: skill.id, name: skill.name }
 }
 
+function withOffsets(groups) {
+  return groups.map((group, index) => ({
+    ...group,
+    offset: groups.slice(0, index).reduce((total, previous) => total + previous.skills.length, 0),
+  }))
+}
+
 export function groupSkills(skills) {
   const groups = [
     { ...BOT_GROUP, skills: skills.filter(skill => skill.isBotSkill) },
     { ...USER_GROUP, skills: skills.filter(skill => !skill.isBotSkill) },
   ].filter(group => group.skills.length > 0)
 
-  if (groups.length > 1) return groups
+  if (groups.length > 1) return withOffsets(groups)
 
-  return groups.map(group => ({ ...group, title: null }))
+  return withOffsets(groups.map(group => ({ ...group, title: null })))
 }

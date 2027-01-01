@@ -18,7 +18,13 @@ describe('SkillMenu', () => {
   })
 
   it('lists the skills of a single group with their descriptions and no title', () => {
-    render(<SkillMenu groups={[{ key: 'user', title: null, skills: SKILLS }]} activeIndex={0} onSelect={vi.fn()} />)
+    render(
+      <SkillMenu
+        groups={[{ key: 'user', title: null, offset: 0, skills: SKILLS }]}
+        activeIndex={0}
+        onSelect={vi.fn()}
+      />
+    )
 
     expect(screen.getByText('/triage-ticket')).toBeInTheDocument()
     expect(screen.getByText('Triage a support ticket')).toBeInTheDocument()
@@ -28,8 +34,8 @@ describe('SkillMenu', () => {
 
   it('shows each group under its title, the skills of the bot first', () => {
     const groups = [
-      { key: 'bot', title: "This bot's skills", skills: [BOT_SKILL] },
-      { key: 'user', title: 'Your skills', skills: SKILLS },
+      { key: 'bot', title: "This bot's skills", offset: 0, skills: [BOT_SKILL] },
+      { key: 'user', title: 'Your skills', offset: 1, skills: SKILLS },
     ]
     render(<SkillMenu groups={groups} activeIndex={0} onSelect={vi.fn()} />)
 
@@ -46,8 +52,8 @@ describe('SkillMenu', () => {
 
   it('marks the active option counting across the groups', () => {
     const groups = [
-      { key: 'bot', title: "This bot's skills", skills: [BOT_SKILL] },
-      { key: 'user', title: 'Your skills', skills: SKILLS },
+      { key: 'bot', title: "This bot's skills", offset: 0, skills: [BOT_SKILL] },
+      { key: 'user', title: 'Your skills', offset: 1, skills: SKILLS },
     ]
     render(<SkillMenu groups={groups} activeIndex={2} onSelect={vi.fn()} />)
 
@@ -58,8 +64,8 @@ describe('SkillMenu', () => {
 
   it('scrolls the active option into view when the arrows move to it', () => {
     const groups = [
-      { key: 'bot', title: "This bot's skills", skills: [BOT_SKILL] },
-      { key: 'user', title: 'Your skills', skills: SKILLS },
+      { key: 'bot', title: "This bot's skills", offset: 0, skills: [BOT_SKILL] },
+      { key: 'user', title: 'Your skills', offset: 1, skills: SKILLS },
     ]
     const { rerender } = render(<SkillMenu groups={groups} activeIndex={0} onSelect={vi.fn()} />)
     Element.prototype.scrollIntoView.mockClear()
@@ -74,7 +80,13 @@ describe('SkillMenu', () => {
   it('selects a skill without stealing focus from the textarea', async () => {
     const onSelect = vi.fn()
     const user = userEvent.setup()
-    render(<SkillMenu groups={[{ key: 'user', title: null, skills: SKILLS }]} activeIndex={0} onSelect={onSelect} />)
+    render(
+      <SkillMenu
+        groups={[{ key: 'user', title: null, offset: 0, skills: SKILLS }]}
+        activeIndex={0}
+        onSelect={onSelect}
+      />
+    )
 
     await user.click(screen.getByText('/trace-order'))
 
