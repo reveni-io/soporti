@@ -36,6 +36,7 @@ describe('useInstructionMenus', () => {
     const { result } = renderHook(() =>
       useInstruction({ token: 'tok', onLogout: vi.fn(), bot: BOT, bots: [BOT, ODD_NAMED] })
     )
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
     expect(global.fetch.mock.calls[0][0]).toBe('/api/bots/3/skills')
 
@@ -49,9 +50,11 @@ describe('useInstructionMenus', () => {
     const { result } = renderHook(() =>
       useInstruction({ token: 'tok', onLogout: vi.fn(), bot: BOT, bots: [BOT, ODD_NAMED] })
     )
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
 
     type(result, '@Legal(/re')
+
     expect(result.current.menus.skillCommands.isOpen).toBe(true)
     expect(result.current.menus.isMentionMenuOpen).toBe(true)
     expect(result.current.menus.isSkillMenuOpen).toBe(false)
@@ -63,11 +66,13 @@ describe('useInstructionMenus', () => {
     expect(result.current.value).toBe('@Legal(/refunds ')
   })
 
-  it('closes every menu on blur', async () => {
+  it('closes every menu when dismissed, which the editor does when the field loses focus', async () => {
     const { result } = renderHook(() =>
       useInstruction({ token: 'tok', onLogout: vi.fn(), bot: BOT, bots: [BOT, ODD_NAMED] })
     )
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+
     type(result, '/')
 
     act(() => {

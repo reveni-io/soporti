@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 function findQuery(text, caret, queryRe) {
   const match = text.slice(0, caret).match(queryRe)
+
   if (!match) return null
 
   const query = match[1]
@@ -22,6 +23,7 @@ export function useCaretMenu({ value, onChange, textareaRef, queryRe, tailRe, te
 
   useEffect(() => {
     const textarea = textareaRef.current
+
     if (pendingCaret.current === null || !textarea) return
 
     textarea.focus()
@@ -61,6 +63,7 @@ export function useCaretMenu({ value, onChange, textareaRef, queryRe, tailRe, te
 
   function handleKeyDown(event) {
     const action = keyActions[event.key]
+
     if (!isOpen || !action) return false
 
     event.preventDefault()

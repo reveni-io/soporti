@@ -40,6 +40,10 @@ function serveBotSkills(skills) {
   global.fetch = vi.fn(url => Promise.resolve(url.endsWith('/skills') ? respond({ skills }) : respond({ ok: true })))
 }
 
+function skillReads() {
+  return global.fetch.mock.calls.filter(([url]) => url.endsWith('/skills')).map(([url]) => url)
+}
+
 function writes() {
   return global.fetch.mock.calls
     .filter(([url]) => !url.endsWith('/skills'))
@@ -190,9 +194,10 @@ describe('RoutineEditor', () => {
       const onChanged = vi.fn()
       const user = userEvent.setup()
       render(<Harness onChanged={onChanged} />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
 
       const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+
       await user.type(instruction, ' Sort them with /')
       const menu = await screen.findByRole('listbox', { name: 'Skills' })
       expect(within(menu).getByRole('group')).not.toHaveAccessibleName()
@@ -219,9 +224,10 @@ describe('RoutineEditor', () => {
       serveBotSkills(BOT_SKILLS)
       const user = userEvent.setup()
       render(<Harness bots={BOTS} />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
 
       const instruction = screen.getByRole('textbox', { name: 'Instruction' })
+
       await user.type(instruction, ' /re')
       expect(await screen.findByRole('listbox', { name: 'Skills' })).toBeInTheDocument()
       expect(screen.queryByRole('listbox', { name: 'Bots to mention' })).not.toBeInTheDocument()
@@ -245,7 +251,7 @@ describe('RoutineEditor', () => {
       serveBotSkills(BOT_SKILLS)
       const user = userEvent.setup()
       render(<Harness />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
 
       await user.type(screen.getByRole('textbox', { name: 'Instruction' }), ' Check https://status.example.com/')
 
