@@ -1,18 +1,25 @@
 import { describe, it, expect } from 'vitest'
 import { ROUTES } from '../../router/constants.js'
 import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+  SCHEDULE_WEEKDAYS,
+} from '../../constants.js'
 
 describe('describeStart', () => {
   it('names the Zendesk view a flow starts from', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }
 
-    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+    expect(describeStart({ blocks: [{ id: 'b', type: FLOW_AGENT_BLOCK, values: {} }, start], lines: [] })).toBe(
       'Zendesk, Support inbox'
     )
     expect(
       describeStart({
         blocks: [
-          { id: 'b', type: 'agent', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, values: {} },
           { ...start, values: {} },
         ],
         lines: [],
@@ -21,15 +28,15 @@ describe('describeStart', () => {
   })
 
   it('says when a scheduled flow runs', () => {
-    const start = { id: 'a', type: 'schedule', values: { repeats: 'weekdays', at: '09:00' } }
+    const start = { id: 'a', type: FLOW_SCHEDULE_BLOCK, values: { repeats: SCHEDULE_WEEKDAYS, at: '09:00' } }
 
-    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+    expect(describeStart({ blocks: [{ id: 'b', type: FLOW_AGENT_BLOCK, values: {} }, start], lines: [] })).toBe(
       'Weekdays at 09:00'
     )
     expect(
       describeStart({
         blocks: [
-          { id: 'b', type: 'agent', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, values: {} },
           { ...start, values: undefined },
         ],
         lines: [],
@@ -38,15 +45,15 @@ describe('describeStart', () => {
   })
 
   it('names the Gmail search a flow starts from', () => {
-    const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
+    const start = { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK, values: { query: 'label:legal' } }
 
-    expect(describeStart({ blocks: [{ id: 'b', type: 'agent', values: {} }, start], lines: [] })).toBe(
+    expect(describeStart({ blocks: [{ id: 'b', type: FLOW_AGENT_BLOCK, values: {} }, start], lines: [] })).toBe(
       'Gmail, label:legal'
     )
     expect(
       describeStart({
         blocks: [
-          { id: 'b', type: 'agent', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, values: {} },
           { ...start, values: {} },
         ],
         lines: [],

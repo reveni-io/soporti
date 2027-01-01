@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { FLOW_VIEW_ASK, FLOW_VIEW_RUNS } from '../../constants.js'
+import { FLOW_ASK_QUESTION, FLOW_RUN_DONE, FLOW_VIEW_ASK, FLOW_VIEW_RUNS } from '../../constants.js'
 import Flows from './Flows.jsx'
 
 vi.mock('../../hooks/useAuth/useAuth.js', () => ({ useAuth: () => ({ token: 'tok', logout: vi.fn() }) }))
@@ -44,7 +44,7 @@ describe('Flows', () => {
   it('shows the runs of the flow it is given', async () => {
     const run = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'Charged twice' },
       steps: [],
@@ -69,7 +69,7 @@ describe('Flows', () => {
   it('shows the question of the link', async () => {
     const ask = {
       id: 5,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       text: 'Do we refund?',
       flowName: 'Refunds',
       createdAt: '2026-12-18',

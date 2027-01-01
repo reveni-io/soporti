@@ -72,18 +72,23 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           aria-checked={actions.enabled}
           className="chip chip--pill flow-workbench__switch"
           disabled={actions.isToggling}
-          onClick={() => actions.toggle(save.flush)}
+          onClick={() => actions.handleToggle(save.flush)}
         >
           {switchLabel}
         </button>
-        <button type="button" className="btn btn--secondary btn--sm" disabled={!drawing.canUndo} onClick={drawing.undo}>
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm"
+          disabled={!drawing.canUndo}
+          onClick={drawing.handleUndo}
+        >
           Undo
         </button>
         <DeleteControl
           label="Delete flow"
           question="Delete this flow and its runs?"
           busy={actions.isDeleting}
-          onDelete={actions.remove}
+          onDelete={actions.handleRemove}
         />
       </FlowHeader>
       {actions.notice && <p className="alert alert--error flow-workbench__notice">{actions.notice}</p>}
@@ -91,22 +96,22 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
         <FlowCanvas
           nodes={drawing.nodes}
           edges={drawing.edges}
-          onNodesChange={drawing.changeNodes}
-          onEdgesChange={drawing.changeEdges}
+          onNodesChange={drawing.handleNodesChange}
+          onEdgesChange={drawing.handleEdgesChange}
           marks={testing.marks}
           palette={drawing.palette}
-          onConnect={drawing.connect}
+          onConnect={drawing.handleConnect}
           onPalette={drawing.setPalette}
-          onAdd={drawing.add}
-          onPick={drawing.pick}
+          onAdd={drawing.handleAdd}
+          onPick={drawing.handlePick}
         >
           <TestBar
             startType={drawing.startType}
             test={testing.test}
             isBusy={testing.isBusy}
             error={testing.error}
-            onStart={testing.start}
-            onStop={testing.stop}
+            onStart={testing.handleStart}
+            onStop={testing.handleStop}
           />
         </FlowCanvas>
         <BlockInspector
@@ -117,10 +122,10 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           picks={picks}
           token={token}
           onLogout={onLogout}
-          onChange={drawing.changeBlock}
-          onRemove={drawing.removeBlock}
-          onRemoveLine={drawing.removeLine}
-          onSetTries={drawing.setTries}
+          onChange={drawing.handleBlockChange}
+          onRemove={drawing.handleBlockRemove}
+          onRemoveLine={drawing.handleLineRemove}
+          onSetTries={drawing.handleTriesChange}
           onConnectFrom={handleConnectFrom}
           test={testing.forBlock(selected)}
         />

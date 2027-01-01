@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RunNow from './RunNow.jsx'
+import { FLOW_RUN_RUNNING, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const SCHEDULED_RUNS_URL_RE = /\/api\/flows\/4\/runs$/
@@ -16,10 +17,10 @@ beforeEach(() => {
 
 describe('RunNow', () => {
   it('runs a flow that starts with Zendesk on the ticket given', async () => {
-    const zendeskFlow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets' }] } }
+    const zendeskFlow = { id: 3, graph: { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK }] } }
     const onStarted = vi.fn()
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: 'running' } }, 202))
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 7, status: FLOW_RUN_RUNNING } }, 202))
 
     render(<RunNow flow={zendeskFlow} token="tok" onStarted={onStarted} />)
 
@@ -33,12 +34,12 @@ describe('RunNow', () => {
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '48213' })
     expect(onStarted).toHaveBeenCalledTimes(1)
-    expect(onStarted).toHaveBeenCalledWith({ id: 7, status: 'running' })
+    expect(onStarted).toHaveBeenCalledWith({ id: 7, status: FLOW_RUN_RUNNING })
     expect(screen.getByRole('textbox', { name: 'Zendesk ticket' })).toHaveValue('')
   })
 
   it('runs a scheduled flow without asking for a ticket, and says why it could not', async () => {
-    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
+    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }] } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Fill in "At" in "Every Friday".' }, 422))
 
@@ -57,7 +58,7 @@ describe('RunNow', () => {
   })
 
   it('logs out when the session is gone, without an error or a run', async () => {
-    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule' }] } }
+    const scheduledFlow = { id: 4, graph: { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }] } }
     const onLogout = vi.fn()
     const onStarted = vi.fn()
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FLOW_EACH_MESSAGE_MODE, FLOW_THREAD_MODE } from '../constants.js'
 
 vi.mock('../gmail/client.js', () => ({ getThread: vi.fn(), searchMessages: vi.fn() }))
 vi.mock('../schedules/gmail-input.js', () => ({ findCandidates: vi.fn() }))
@@ -70,7 +71,7 @@ describe('readNewestEmail', () => {
   })
 
   it('reads the newest email from someone else that matches the search', async () => {
-    const start = { values: { query: 'label:legal', mode: 'thread' } }
+    const start = { values: { query: 'label:legal', mode: FLOW_THREAD_MODE } }
 
     searchMessages.mockResolvedValue({ messages: [{ id: 'm2', threadId: 't1' }] })
     getThread.mockResolvedValue({
@@ -91,7 +92,7 @@ describe('readNewestEmail', () => {
   })
 
   it('says when no email matches', async () => {
-    const start = { values: { query: 'label:legal', mode: 'thread' } }
+    const start = { values: { query: 'label:legal', mode: FLOW_THREAD_MODE } }
 
     searchMessages.mockResolvedValue({ messages: [] })
 
@@ -114,8 +115,8 @@ describe('findEmailItems', () => {
       uncheckedSince: null,
     })
 
-    const perThread = await findEmailItems(7, { values: { query: 'label:legal', mode: 'thread' } }, since)
-    const perEmail = await findEmailItems(7, { values: { query: 'label:legal', mode: 'message' } }, since)
+    const perThread = await findEmailItems(7, { values: { query: 'label:legal', mode: FLOW_THREAD_MODE } }, since)
+    const perEmail = await findEmailItems(7, { values: { query: 'label:legal', mode: FLOW_EACH_MESSAGE_MODE } }, since)
 
     expect(perThread).toEqual({
       items: [{ key: 'thread:t1', ref: 't1', messageId: 'm2' }],
@@ -131,7 +132,7 @@ describe('findEmailItems', () => {
   })
 
   it('always covers what came since the last check, and looks back up to six hours more but not to before the flow was turned on or changed', async () => {
-    const start = { values: { query: 'label:legal', mode: 'thread' } }
+    const start = { values: { query: 'label:legal', mode: FLOW_THREAD_MODE } }
     const since = new Date('2026-12-21T09:00:00Z')
 
     findCandidates.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
@@ -150,7 +151,7 @@ describe('findEmailItems', () => {
 
   it('says the search is too big for a flow when it matched more emails than it could check', async () => {
     const notice = 'More than 5,000 emails match the search since the last run: only the newest ones were checked.'
-    const start = { values: { query: 'label:legal', mode: 'thread' } }
+    const start = { values: { query: 'label:legal', mode: FLOW_THREAD_MODE } }
     const since = new Date('2026-12-21T09:00:00Z')
 
     findCandidates.mockResolvedValue({

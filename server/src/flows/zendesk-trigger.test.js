@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FLOW_EACH_MESSAGE_MODE, FLOW_TICKET_MODE } from '../constants.js'
 
 vi.mock('../zendesk/client.js', () => ({ findComment: vi.fn(), getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', async importOriginal => {
@@ -190,7 +191,7 @@ describe('findTicketItems', () => {
       uncheckedSince: null,
     })
 
-    const result = await findTicketItems(7, { values: { view, mode: 'ticket' } }, since)
+    const result = await findTicketItems(7, { values: { view, mode: FLOW_TICKET_MODE } }, since)
 
     expect(result).toEqual({
       items: [{ key: 'ticket:48213', ref: '48213', messageId: '902' }],
@@ -206,7 +207,7 @@ describe('findTicketItems', () => {
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
-    await findTicketItems(7, { values: { view, mode: 'message' } }, new Date('2026-12-21T09:00:00.700Z'))
+    await findTicketItems(7, { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }, new Date('2026-12-21T09:00:00.700Z'))
 
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
@@ -219,7 +220,7 @@ describe('findTicketItems', () => {
   it('looks back 10 minutes for messages the view listed late, but never before the flow started watching', async () => {
     const view = { id: '360001', title: 'Support inbox' }
     const since = new Date('2026-12-21T09:00:00Z')
-    const start = { values: { view, mode: 'message' } }
+    const start = { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
@@ -236,7 +237,7 @@ describe('findTicketItems', () => {
   it('tries again from its checkpoint, not from the earlier start it read from, when a ticket could not be read', async () => {
     const view = { id: '360001', title: 'Support inbox' }
     const since = new Date('2026-12-21T09:00:00Z')
-    const start = { values: { view, mode: 'message' } }
+    const start = { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }
     const lookedBackTo = new Date('2026-12-21T08:50:00Z')
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: lookedBackTo })
@@ -259,7 +260,7 @@ describe('findTicketItems', () => {
       uncheckedSince: since,
     })
 
-    const result = await findTicketItems(7, { values: { view, mode: 'message' } }, since)
+    const result = await findTicketItems(7, { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }, since)
 
     expect(result).toEqual({
       items: [
@@ -283,7 +284,7 @@ describe('findTicketItems', () => {
       uncheckedSince: null,
     })
 
-    const found = await findTicketItems(7, { values: { view, mode: 'ticket' } }, since)
+    const found = await findTicketItems(7, { values: { view, mode: FLOW_TICKET_MODE } }, since)
 
     expect(found.tooBig).toBe(
       'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'

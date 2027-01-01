@@ -2,6 +2,17 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RunBody from './RunBody.jsx'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../constants.js'
 
 vi.mock('@xyflow/react', () => {
   return {
@@ -32,16 +43,22 @@ const TRIAGE_STEP_RE = /Triage/
 
 describe('RunBody', () => {
   it('lists the runs with the one shown pressed, and opens another when it is picked', async () => {
-    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }], lines: [] }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
       steps: [],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
-    const done = { ...broken, id: 8, status: 'done', error: null, trigger: { subject: 'My order arrived broken' } }
+    const done = {
+      ...broken,
+      id: 8,
+      status: FLOW_RUN_DONE,
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+    }
     const onPickRun = vi.fn()
 
     render(
@@ -76,18 +93,18 @@ describe('RunBody', () => {
   it('shows each block that ran with where it went and how long it waited, and picks one', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-        { id: 'c', type: 'condition', title: 'Is it urgent?' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+        { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
       ],
       lines: [],
     }
-    const first = { blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }
+    const first = { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }
     const run = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'Charged twice' },
-      steps: [first, { blockId: 'c', port: 'yes', values: {}, waited: 34_000 }],
+      steps: [first, { blockId: 'c', port: FLOW_YES_PORT, values: {}, waited: 34_000 }],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
     const onPickStep = vi.fn()
@@ -119,13 +136,15 @@ describe('RunBody', () => {
   })
 
   it('says on the step of an agent that ran out of turns that it answered with what it had', () => {
-    const graph = { blocks: [{ id: 'b', type: 'agent', title: 'Triage' }], lines: [] }
+    const graph = { blocks: [{ id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' }], lines: [] }
     const run = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'b', port: 'out', values: { summary: 'Charged twice.' }, took: 12_400, wrappedUp: true }],
+      steps: [
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { summary: 'Charged twice.' }, took: 12_400, wrappedUp: true },
+      ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
 
@@ -152,13 +171,13 @@ describe('RunBody', () => {
 
   it('shows what the picked block got, the sources its agent read and what it gave', () => {
     const graph = {
-      blocks: [{ id: 'b', type: 'agent', title: 'Triage', values: { sources: ['notion', 'shopify'] } }],
+      blocks: [{ id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', values: { sources: ['notion', 'shopify'] } }],
       lines: [],
     }
-    const step = { blockId: 'b', port: 'out', got: 'Charged twice', values: { urgency: 'high' } }
+    const step = { blockId: 'b', port: FLOW_OUT_PORT, got: 'Charged twice', values: { urgency: 'high' } }
     const run = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'Charged twice' },
       steps: [step],
@@ -189,11 +208,11 @@ describe('RunBody', () => {
   })
 
   it('shows why a block failed in place of what it gave', () => {
-    const graph = { blocks: [{ id: 'd', type: 'slack_message', title: 'Tell the team' }], lines: [] }
+    const graph = { blocks: [{ id: 'd', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team' }], lines: [] }
     const step = { blockId: 'd', error: 'Slack said not_in_channel.' }
     const run = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
       steps: [step],
@@ -222,10 +241,10 @@ describe('RunBody', () => {
   })
 
   it('keeps an empty place for what a block gave while no block has finished', () => {
-    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }], lines: [] }
     const run = {
       id: 8,
-      status: 'running',
+      status: FLOW_RUN_RUNNING,
       error: null,
       trigger: { subject: 'Charged twice' },
       steps: [],
@@ -253,15 +272,15 @@ describe('RunBody', () => {
   it('names the blocks a finished run never reached', () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-        { id: 'b', type: 'agent', title: 'Triage' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
       ],
       lines: [],
     }
-    const step = { blockId: 'a', port: 'out', values: {} }
+    const step = { blockId: 'a', port: FLOW_OUT_PORT, values: {} }
     const run = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'Charged twice' },
       steps: [step],
@@ -286,10 +305,10 @@ describe('RunBody', () => {
   })
 
   it('opens what a block gave when it is picked on the diagram, and shows what it is handed under the status', async () => {
-    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'New tickets' }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }], lines: [] }
     const run = {
       id: 8,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Zendesk said no.',
       trigger: { subject: 'Charged twice' },
       steps: [],

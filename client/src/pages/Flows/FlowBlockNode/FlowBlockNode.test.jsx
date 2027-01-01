@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import FlowBlockNode from './FlowBlockNode.jsx'
+import { FLOW_CONDITION_BLOCK, FLOW_GUARD_BLOCK, FLOW_SCHEDULE_BLOCK } from '../../../constants.js'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
 
@@ -20,7 +21,7 @@ vi.mock('@xyflow/react', () => {
 
 describe('FlowBlockNode', () => {
   it('shows the block with a dot for each way out, labelled when there are several', () => {
-    const block = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'urgent' }
+    const block = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'urgent' }
     const ports = [
       { id: 'yes', label: 'Yes' },
       { id: 'no', label: 'No' },
@@ -37,7 +38,7 @@ describe('FlowBlockNode', () => {
   })
 
   it('has no way in when it starts the flow', () => {
-    const block = { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run' }
+    const block = { id: 'a', type: FLOW_SCHEDULE_BLOCK, title: 'Every Friday', ref: 'run' }
 
     const { container } = render(<FlowBlockNode data={{ block, ports: [{ id: 'out', label: '' }] }} selected />)
 
@@ -47,7 +48,7 @@ describe('FlowBlockNode', () => {
   })
 
   it('measures its dots again only when one is added or taken away, so the lines meet them and the first fit holds', () => {
-    const block = { id: 'g', type: 'guard', title: 'Legal guard', ref: 'guard' }
+    const block = { id: 'g', type: FLOW_GUARD_BLOCK, title: 'Legal guard', ref: 'guard' }
     const ports = [
       { id: 'pass', label: 'Passes' },
       { id: 'warn', label: 'Warns' },
@@ -73,7 +74,7 @@ describe('FlowBlockNode', () => {
   })
 
   it('measures its dots again when they change name but not number, as when the same id is another block', () => {
-    const block = { id: 'g', type: 'condition', title: 'Is it urgent?', ref: 'urgent' }
+    const block = { id: 'g', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'urgent' }
 
     updateNodeInternals.mockClear()
 
@@ -95,7 +96,7 @@ describe('FlowBlockNode', () => {
       <FlowBlockNode
         id="g"
         data={{
-          block: { ...block, type: 'guard' },
+          block: { ...block, type: FLOW_GUARD_BLOCK },
           ports: [
             { id: 'pass', label: 'Passes' },
             { id: 'warn', label: 'Warns' },
@@ -113,7 +114,7 @@ describe('FlowBlockNode', () => {
   })
 
   it('shows how the block did in the last test', () => {
-    const block = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'urgent' }
+    const block = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'urgent' }
 
     const { rerender } = render(<FlowBlockNode data={{ block, ports: [], mark: 'done' }} selected={false} />)
 

@@ -1,7 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
+import {
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_RUN_DONE,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../constants.js'
 import TestBar from './TestBar.jsx'
 
 describe('TestBar', () => {
@@ -60,7 +67,7 @@ describe('TestBar', () => {
     rerender(
       <TestBar
         startType={FLOW_SCHEDULE_BLOCK}
-        test={{ run: { status: 'running' }, ask: null }}
+        test={{ run: { status: FLOW_RUN_RUNNING }, ask: null }}
         isBusy={false}
         onStart={onStart}
         onStop={onStop}
@@ -72,7 +79,7 @@ describe('TestBar', () => {
     rerender(
       <TestBar
         startType={FLOW_SCHEDULE_BLOCK}
-        test={{ run: { status: 'done' }, ask: null }}
+        test={{ run: { status: FLOW_RUN_DONE }, ask: null }}
         isBusy={false}
         onStart={onStart}
         onStop={onStop}
@@ -92,7 +99,7 @@ describe('TestBar', () => {
     const { rerender } = render(
       <TestBar
         startType={FLOW_SCHEDULE_BLOCK}
-        test={{ run: { status: 'running' }, ask: null }}
+        test={{ run: { status: FLOW_RUN_RUNNING }, ask: null }}
         isBusy={false}
         onStart={onStart}
         onStop={onStop}
@@ -109,7 +116,7 @@ describe('TestBar', () => {
     rerender(
       <TestBar
         startType={FLOW_SCHEDULE_BLOCK}
-        test={{ run: { status: 'waiting' }, ask: { id: 21, blockId: 'q', title: 'You say yes' } }}
+        test={{ run: { status: FLOW_RUN_WAITING }, ask: { id: 21, blockId: 'q', title: 'You say yes' } }}
         isBusy
         onStart={onStart}
         onStop={onStop}

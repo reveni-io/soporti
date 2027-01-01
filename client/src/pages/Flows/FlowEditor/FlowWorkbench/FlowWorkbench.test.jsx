@@ -2,7 +2,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { FLOW_NAME_MAX_LENGTH } from '../../../../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_NAME_MAX_LENGTH,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_SPENT_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import { findUnsavedDraft, keepUnsavedDraft } from '../unsaved-drafts.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
@@ -40,13 +54,17 @@ vi.mock('@xyflow/react', async importOriginal => {
               {node.data.block.title}
             </button>
           ))}
-          <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: 'out', target: 'b' })}>
+          <button type="button" onClick={() => onConnect({ source: 'a', sourceHandle: FLOW_OUT_PORT, target: 'b' })}>
             Draw a line
           </button>
           <button
             type="button"
             onClick={() => {
-              onConnectEnd(null, { toNode: null, fromNode: { id: 'a' }, fromHandle: { id: 'out', type: 'source' } })
+              onConnectEnd(null, {
+                toNode: null,
+                fromNode: { id: 'a' },
+                fromHandle: { id: FLOW_OUT_PORT, type: 'source' },
+              })
             }}
           >
             Drop a line
@@ -195,8 +213,24 @@ describe('FlowWorkbench', () => {
   it('shows each block its own field names when you pick another block', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
-      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
-      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
+      {
+        id: 'b',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Write the reply',
+        ref: 'draft',
+        x: 0,
+        y: 0,
+        values: { outputs: ['answer'] },
+      },
+      {
+        id: 'c',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Try to break it',
+        ref: 'review',
+        x: 0,
+        y: 0,
+        values: { outputs: ['answer'] },
+      },
     ]
 
     mockApi({ [`GET ${INTEGRATIONS_PATH}`]: respond({ integrations: [] }) })
@@ -222,8 +256,24 @@ describe('FlowWorkbench', () => {
   it('loads the sources once for the whole editor, whichever agent is picked', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
-      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['answer'] } },
-      { id: 'c', type: 'agent', title: 'Try to break it', ref: 'review', x: 0, y: 0, values: { outputs: ['answer'] } },
+      {
+        id: 'b',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Write the reply',
+        ref: 'draft',
+        x: 0,
+        y: 0,
+        values: { outputs: ['answer'] },
+      },
+      {
+        id: 'c',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Try to break it',
+        ref: 'review',
+        x: 0,
+        y: 0,
+        values: { outputs: ['answer'] },
+      },
     ]
 
     mockApi({
@@ -255,8 +305,8 @@ describe('FlowWorkbench', () => {
   it('loads a list to pick from once while the editor is open, and again the next time it opens', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
-      { id: 'b', type: 'bot', title: 'Ask Ops', ref: 'ops', x: 0, y: 0, values: {} },
-      { id: 'c', type: 'bot', title: 'Ask Billing', ref: 'billing', x: 0, y: 0, values: {} },
+      { id: 'b', type: FLOW_BOT_BLOCK, title: 'Ask Ops', ref: 'ops', x: 0, y: 0, values: {} },
+      { id: 'c', type: FLOW_BOT_BLOCK, title: 'Ask Billing', ref: 'billing', x: 0, y: 0, values: {} },
     ]
 
     const botAnswers = [respond({ bots: [{ id: 4, name: 'Ops' }] })]
@@ -456,8 +506,8 @@ describe('FlowWorkbench', () => {
   it('saves the blocks added and the lines drawn', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
-      { id: 'a', type: 'schedule', title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
-      { id: 'b', type: 'agent', title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
+      { id: 'a', type: FLOW_SCHEDULE_BLOCK, title: 'Every Friday', ref: 'run', x: 48, y: 200, values: {} },
+      { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Sum it up', ref: 'agent', x: 328, y: 200, values: {} },
     ]
 
     mockApi({
@@ -479,23 +529,31 @@ describe('FlowWorkbench', () => {
     expect(JSON.parse(callsTo('PUT')[0][1].body).graph).toEqual({
       blocks: [
         ...blocks,
-        { id: 'b2', type: 'slack_message', title: 'Slack message', ref: 'slack', x: 608, y: 200, values: {} },
+        { id: 'b2', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Slack message', ref: 'slack', x: 608, y: 200, values: {} },
       ],
-      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+      lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }],
     })
   })
 
   it('saves what the inspector changes in the picked block and its lines', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
     const blocks = [
-      { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: { outputs: ['reply'] } },
-      { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', x: 0, y: 0, values: {} },
-      { id: 'e', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 0, y: 0, values: {} },
+      {
+        id: 'b',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Write the reply',
+        ref: 'draft',
+        x: 0,
+        y: 0,
+        values: { outputs: ['reply'] },
+      },
+      { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', x: 0, y: 0, values: {} },
+      { id: 'e', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team', ref: 'slack', x: 0, y: 0, values: {} },
     ]
     const lines = [
-      { from: 'b', port: 'out', to: 'd', max: null },
-      { from: 'd', port: 'no', to: 'b', max: 2 },
-      { from: 'd', port: 'spent', to: 'e', max: null },
+      { from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null },
+      { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 },
+      { from: 'd', port: FLOW_SPENT_PORT, to: 'e', max: null },
     ]
 
     mockApi({
@@ -567,17 +625,25 @@ describe('FlowWorkbench', () => {
 
   it('tests the flow on a sample ticket and shows what each block gave', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
-    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 0,
+      y: 0,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }] }
     const steps = [
-      { blockId: 'a', port: 'out', values: { subject: 'My order arrived damaged' } },
-      { blockId: 'b', port: 'out', values: { reply: 'Sorry about the mug.' } },
+      { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived damaged' } },
+      { blockId: 'b', port: FLOW_OUT_PORT, values: { reply: 'Sorry about the mug.' } },
     ]
 
     mockApi({
-      [`POST ${FLOW_TESTS_PATH}`]: respond({ run: { id: 11, status: 'running', steps: null } }),
-      [`GET ${FLOW_TEST_PATH}`]: respond({ run: { id: 11, status: 'done', steps }, ask: null }),
+      [`POST ${FLOW_TESTS_PATH}`]: respond({ run: { id: 11, status: FLOW_RUN_RUNNING, steps: null } }),
+      [`GET ${FLOW_TEST_PATH}`]: respond({ run: { id: 11, status: FLOW_RUN_DONE, steps }, ask: null }),
     })
 
     render(
@@ -603,16 +669,24 @@ describe('FlowWorkbench', () => {
 
   it('stops a running test from the bar and shows that it stopped', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
-    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
-    let run = { id: 11, status: 'running', steps: null, error: null }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 0,
+      y: 0,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }] }
+    let run = { id: 11, status: FLOW_RUN_RUNNING, steps: null, error: null }
 
     mockApi({
       [`POST ${FLOW_TESTS_PATH}`]: respond({ run }),
       [`GET ${FLOW_TEST_PATH}`]: () => respond({ run, ask: null }),
       [`DELETE ${FLOW_TESTS_PATH}`]: () => {
-        run = { ...run, status: 'stopped', error: 'You stopped the test.' }
+        run = { ...run, status: FLOW_RUN_STOPPED, error: 'You stopped the test.' }
         return respond({ ok: true })
       },
     })
@@ -662,9 +736,17 @@ describe('FlowWorkbench', () => {
 
   it('undoes moving a block and deleting a line', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
-    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 0,
+      y: 0,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 280, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }] }
 
     mockApi({
       [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
@@ -692,8 +774,16 @@ describe('FlowWorkbench', () => {
 
   it('adds what comes next from a dropped line, or links a block already there', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 48, y: 200, values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 48,
+      y: 200,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
 
     mockApi({
       [`PUT ${FLOW_PATH}`]: options => respond({ flow: { ...flow, ...JSON.parse(options.body) } }),
@@ -716,7 +806,9 @@ describe('FlowWorkbench', () => {
     await userEvent.click(within(screen.getByRole('region', { name: 'Already in this flow' })).getByRole('button'))
 
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(1))
-    expect(JSON.parse(callsTo('PUT')[0][1].body).graph.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
+    expect(JSON.parse(callsTo('PUT')[0][1].body).graph.lines).toEqual([
+      { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+    ])
 
     await userEvent.click(screen.getByRole('button', { name: 'New tickets' }))
     await userEvent.click(screen.getByRole('button', { name: 'Connect to another block' }))
@@ -728,10 +820,10 @@ describe('FlowWorkbench', () => {
     expect(screen.queryByRole('dialog', { name: 'What comes next?' })).toBeNull()
     await waitFor(() => expect(callsTo('PUT')).toHaveLength(2))
     expect(JSON.parse(callsTo('PUT')[1][1].body).graph).toMatchObject({
-      blocks: [start, agent, { id: 'b2', type: 'slack_message', x: 328, y: 200 }],
+      blocks: [start, agent, { id: 'b2', type: FLOW_SLACK_MESSAGE_BLOCK, x: 328, y: 200 }],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'a', port: 'out', to: 'b2', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b2', max: null },
       ],
     })
   })

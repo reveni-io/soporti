@@ -359,10 +359,11 @@ describe('runFlowGraph', () => {
       .slice(1)
       .map((check, index) => ({ from: checks[index].id, port: FLOW_SPENT_PORT, to: check.id, max: null }))
     const lines = [...forward, ...back, ...spent]
-    const execute = vi.fn(async block => ({
-      values: {},
-      port: block.type === FLOW_CONDITION_BLOCK ? FLOW_NO_PORT : FLOW_OUT_PORT,
-    }))
+    const execute = vi.fn(async block => {
+      const port = block.type === FLOW_CONDITION_BLOCK ? FLOW_NO_PORT : FLOW_OUT_PORT
+
+      return { values: {}, port }
+    })
 
     const result = await run({ blocks: [trigger, ...agents, ...checks], lines }, execute)
 

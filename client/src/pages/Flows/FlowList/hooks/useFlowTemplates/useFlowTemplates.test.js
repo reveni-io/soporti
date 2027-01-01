@@ -2,12 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useFlowTemplates } from './useFlowTemplates.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
+import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, SCHEDULE_WEEKDAYS } from '../../../../../constants.js'
 
 const TEMPLATES_URL_RE = /\/api\/flows\/templates$/
 
 describe('useFlowTemplates', () => {
   it('puts the flows an admin shared before the ones that come with Soporti', async () => {
-    const graph = { blocks: [{ id: 'a', type: 'gmail_emails', values: {} }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK, values: {} }], lines: [] }
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -44,8 +45,12 @@ describe('useFlowTemplates', () => {
   it('gives every shared schedule the time zone of whoever makes the flow, and keeps when it runs', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'schedule', values: { repeats: 'weekdays', at: '09:00', timezone: '' } },
-        { id: 'b', type: 'schedule', values: { repeats: 'weekdays', at: '18:00', timezone: 'America/Lima' } },
+        { id: 'a', type: FLOW_SCHEDULE_BLOCK, values: { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: '' } },
+        {
+          id: 'b',
+          type: FLOW_SCHEDULE_BLOCK,
+          values: { repeats: SCHEDULE_WEEKDAYS, at: '18:00', timezone: 'America/Lima' },
+        },
       ],
       lines: [],
     }
@@ -67,8 +72,8 @@ describe('useFlowTemplates', () => {
       headers: { Authorization: 'Bearer tok' },
     })
     expect(result.current.templates[0].build().blocks.map(block => block.values)).toEqual([
-      { repeats: 'weekdays', at: '09:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      { repeats: 'weekdays', at: '18:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { repeats: SCHEDULE_WEEKDAYS, at: '18:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     ])
   })
 

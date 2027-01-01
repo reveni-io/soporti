@@ -11,6 +11,7 @@ import {
   FLOW_TICKET_MAX_LENGTH,
   ID_RE,
   LLM_CHANNEL_BOTS,
+  RUN_NOT_FOUND,
   SERVER_ERROR_STATUS,
   TOO_MANY_REQUESTS_STATUS,
 } from '../constants.js'
@@ -355,7 +356,7 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
       isTest: false,
     })
 
-    if (!failed) return res.status(404).json({ error: 'Run not found.' })
+    if (!failed) return res.status(404).json({ error: RUN_NOT_FOUND })
 
     const start = findGoOnStart(flow.graph, failed)
 

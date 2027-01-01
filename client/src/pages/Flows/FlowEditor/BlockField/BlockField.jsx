@@ -91,7 +91,7 @@ function TimeInput({ field, value, onChange }) {
 }
 
 function AreaInput({ field, value, data, about, onChange }) {
-  const { text, used, insert } = useReferenceInsert({ value, about, onChange })
+  const { text, used, handleInsert } = useReferenceInsert({ value, about, onChange })
 
   function handleAreaChange(event) {
     onChange(event.target.value)
@@ -115,7 +115,7 @@ function AreaInput({ field, value, data, about, onChange }) {
               type="button"
               className="block-field__data"
               title={about[reference]}
-              onClick={() => insert(reference)}
+              onClick={() => handleInsert(reference)}
             >
               {reference}
             </button>

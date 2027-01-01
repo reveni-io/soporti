@@ -8,7 +8,7 @@ export function useRunNow({ flow, token, onLogout, onStarted }) {
   const [error, setError] = useState(null)
   const needsTicket = startsFromTicket(flow.graph)
 
-  async function start() {
+  async function handleStart() {
     setIsStarting(true)
     setError(null)
 
@@ -35,6 +35,6 @@ export function useRunNow({ flow, token, onLogout, onStarted }) {
     isStarting,
     canStart: !isStarting && (!needsTicket || ticket.trim() !== ''),
     error,
-    start,
+    handleStart,
   }
 }

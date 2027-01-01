@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockPalette from './BlockPalette.jsx'
+import { FLOW_APPROVAL_BLOCK } from '../../../../constants.js'
 
 const APPROVAL_RE = /Ask for a yes/
 const SCHEDULE_RE = /Schedule/
@@ -18,7 +19,7 @@ describe('BlockPalette', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(onAdd).toHaveBeenCalledTimes(1)
-    expect(onAdd).toHaveBeenCalledWith('approval')
+    expect(onAdd).toHaveBeenCalledWith(FLOW_APPROVAL_BLOCK)
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalledWith()
   })

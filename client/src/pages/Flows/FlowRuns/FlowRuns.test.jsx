@@ -2,7 +2,19 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { FLOW_RUNS_POLL_MS } from '../../../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_OUT_PORT,
+  FLOW_RUNS_POLL_MS,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../constants.js'
 import { flowRunPath } from '../block-catalog.js'
 import FlowRuns from './FlowRuns.jsx'
 
@@ -84,30 +96,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -141,30 +153,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -199,30 +211,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -230,7 +242,7 @@ describe('FlowRuns', () => {
       ...broken,
       id: 7,
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'Charged twice' }, took: 20 },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' }, took: 20 },
         { blockId: 'b', error: 'The model timed out.', got: 'Triage Charged twice', took: 61_000 },
       ],
     }
@@ -242,7 +254,7 @@ describe('FlowRuns', () => {
       ],
       lines: [],
     }
-    const started = { ...done, id: 10, status: 'running', steps: failed.steps.slice(0, 1) }
+    const started = { ...done, id: 10, status: FLOW_RUN_RUNNING, steps: failed.steps.slice(0, 1) }
     let runs = [failed]
 
     mockApi({
@@ -290,27 +302,27 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
     let runs = [done]
-    const started = { ...done, id: 10, status: 'running', steps: [], trigger: { subject: 'Size question' } }
+    const started = { ...done, id: 10, status: FLOW_RUN_RUNNING, steps: [], trigger: { subject: 'Size question' } }
 
     mockApi({
       [GET_FLOW]: respond({ flow }),
@@ -347,22 +359,22 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -401,26 +413,26 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
-    const waiting = { ...done, id: 6, status: 'waiting', steps: done.steps.slice(0, 2), waitingAt: ['c'] }
+    const waiting = { ...done, id: 6, status: FLOW_RUN_WAITING, steps: done.steps.slice(0, 2), waitingAt: ['c'] }
 
     mockApi({
       [GET_FLOW]: respond({ flow }),
@@ -458,9 +470,9 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
@@ -487,9 +499,9 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
@@ -527,29 +539,29 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
 
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
-    const started = { ...done, status: 'running', steps: [] }
+    const started = { ...done, status: FLOW_RUN_RUNNING, steps: [] }
     const finished = { ...started, steps: done.steps.slice(0, 1) }
     const responses = [respond({ graph: flow.graph, runs: [started] })]
 
@@ -585,30 +597,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -647,30 +659,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -695,30 +707,30 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
@@ -748,26 +760,29 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
-    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets saved in another tab' }], lines: [] }
+    const graph = {
+      blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'Tickets saved in another tab' }],
+      lines: [],
+    }
 
     mockApi({
       [GET_FLOW]: respond({ flow }),
@@ -791,23 +806,23 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const asItRan = {
-      blocks: [...flow.graph.blocks, { id: 'x', type: 'slack_message', title: 'Tell the team' }],
+      blocks: [...flow.graph.blocks, { id: 'x', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team' }],
       lines: [],
     }
     const failed = { ...broken, graph: asItRan, steps: [...broken.steps, { blockId: 'x', error: 'Slack is down.' }] }
@@ -835,26 +850,26 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const done = {
       id: 8,
-      status: 'done',
+      status: FLOW_RUN_DONE,
       error: null,
       trigger: { subject: 'My order arrived broken' },
       steps: [
-        { blockId: 'a', port: 'out', values: { subject: 'My order arrived broken' } },
-        { blockId: 'b', port: 'out', values: { urgency: 'high', summary: 'Two items missing.' } },
-        { blockId: 'c', port: 'yes', values: {} },
+        { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'My order arrived broken' } },
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { urgency: 'high', summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_YES_PORT, values: {} },
       ],
       startedAt: '2026-12-18T11:00:00.000Z',
     }
-    const graph = { blocks: [{ id: 'a', type: 'zendesk_tickets', title: 'Tickets as they were' }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'Tickets as they were' }], lines: [] }
     const old = { ...done, graph, steps: done.steps.slice(0, 1) }
 
     mockApi({
@@ -880,19 +895,19 @@ describe('FlowRuns', () => {
       name: 'Urgent tickets to Slack',
       graph: {
         blocks: [
-          { id: 'a', type: 'zendesk_tickets', title: 'New tickets' },
-          { id: 'b', type: 'agent', title: 'Triage' },
-          { id: 'c', type: 'condition', title: 'Is it urgent?' },
+          { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage' },
+          { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' },
         ],
         lines: [],
       },
     }
     const broken = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       error: 'Slack said not_in_channel.',
       trigger: { subject: 'Charged twice' },
-      steps: [{ blockId: 'a', port: 'out', values: { subject: 'Charged twice' } }],
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Charged twice' } }],
       startedAt: '2026-12-18T12:20:00.000Z',
     }
     const steps = [...broken.steps, { blockId: 'b', error: 'The model timed out.' }]

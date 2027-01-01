@@ -1,18 +1,25 @@
 import { describe, it, expect } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useBlockInspectorView } from './useBlockInspectorView.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../../constants.js'
 
 describe('useBlockInspectorView', () => {
   it('gives what the earlier blocks hand over, what each field holds and where the block goes', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const graph = {
       blocks: [start, agent, check],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
 
@@ -28,20 +35,20 @@ describe('useBlockInspectorView', () => {
     ])
     expect(result.current.about['@ticket.body']).toBe('the message of the customer that started the run')
     expect(result.current.about['@triage.urgency']).toBe('what “Triage” gives back as urgency')
-    expect(result.current.lines.back).toEqual({ from: 'c', port: 'no', to: 'b', max: 2 })
+    expect(result.current.lines.back).toEqual({ from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 })
     expect(result.current.lines.ports.map(port => port.id)).toEqual(['yes', 'no'])
   })
 
   it('words where each way out goes, what is left to connect and what happens once the tries run out', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const graph = {
       blocks: [start, agent, check],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
 
@@ -58,15 +65,15 @@ describe('useBlockInspectorView', () => {
   })
 
   it('words a block with one way out without naming it', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const graph = {
       blocks: [start, agent, check],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
 
@@ -81,15 +88,15 @@ describe('useBlockInspectorView', () => {
   })
 
   it('puts the fields an agent seldom needs apart from the ones it always does', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const graph = {
       blocks: [start, agent, check],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
 
@@ -100,15 +107,15 @@ describe('useBlockInspectorView', () => {
   })
 
   it('gives nothing when no block is picked', () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', values: {} }
-    const agent = { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
-    const check = { id: 'c', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
+    const start = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket', values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', values: { outputs: ['urgency'] } }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'check', values: {} }
     const graph = {
       blocks: [start, agent, check],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
 

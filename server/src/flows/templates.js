@@ -6,12 +6,11 @@ import {
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_TEMPLATES_KEY,
   FLOW_TEMPLATE_ID_BYTES,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../constants.js'
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
-
-const TEMPLATES_KEY = 'flow_templates'
 
 const PERSONAL_VALUES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: { view: null },
@@ -40,7 +39,7 @@ function toTemplate(template) {
 }
 
 export async function listFlowTemplates() {
-  const templates = (await getConfigValue(TEMPLATES_KEY)) ?? []
+  const templates = (await getConfigValue(FLOW_TEMPLATES_KEY)) ?? []
 
   return templates.map(toTemplate)
 }
@@ -57,7 +56,7 @@ export function addFlowTemplate({ name, about, graph }) {
   return oneChangeAtATime(async () => {
     const template = toTemplate({ id: randomBytes(FLOW_TEMPLATE_ID_BYTES).toString('hex'), name, about, graph })
 
-    await setConfigValue(TEMPLATES_KEY, [...(await listFlowTemplates()), template])
+    await setConfigValue(FLOW_TEMPLATES_KEY, [...(await listFlowTemplates()), template])
 
     return template
   })
@@ -70,7 +69,7 @@ export function removeFlowTemplate(id) {
 
     if (kept.length === templates.length) return false
 
-    await setConfigValue(TEMPLATES_KEY, kept)
+    await setConfigValue(FLOW_TEMPLATES_KEY, kept)
 
     return true
   })

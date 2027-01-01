@@ -12,6 +12,20 @@ import {
   runStatus,
   runTitle,
 } from './run-summary.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
+  FLOW_RUN_WAITING,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../constants.js'
 
 describe('runTitle', () => {
   it('names a run after its ticket, its schedule or its number', () => {
@@ -25,12 +39,12 @@ describe('runTitle', () => {
 
 describe('runStatus', () => {
   it('says how a run went, with why it stopped', () => {
-    expect(runStatus({ status: 'done', error: null })).toEqual({ label: 'Done', tone: 'good' })
-    expect(runStatus({ status: 'failed', error: 'Slack said not_in_channel.' })).toEqual({
+    expect(runStatus({ status: FLOW_RUN_DONE, error: null })).toEqual({ label: 'Done', tone: 'good' })
+    expect(runStatus({ status: FLOW_RUN_FAILED, error: 'Slack said not_in_channel.' })).toEqual({
       label: 'Failed: Slack said not_in_channel.',
       tone: 'bad',
     })
-    expect(runStatus({ status: 'waiting', error: null })).toEqual({ label: 'Waiting', tone: 'live' })
+    expect(runStatus({ status: FLOW_RUN_WAITING, error: null })).toEqual({ label: 'Waiting', tone: 'live' })
   })
 })
 
@@ -57,8 +71,8 @@ describe('formatValues', () => {
 
 describe('findAgentOfStep', () => {
   it('finds the agent that took a step, and nothing for a step of another block', () => {
-    const agent = { id: 'b', type: 'agent', values: { sources: ['zendesk'] } }
-    const blocks = [agent, { id: 'c', type: 'condition', values: {} }]
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, values: { sources: ['zendesk'] } }
+    const blocks = [agent, { id: 'c', type: FLOW_CONDITION_BLOCK, values: {} }]
 
     expect(findAgentOfStep({ blockId: 'b' }, blocks)).toEqual(agent)
     expect(findAgentOfStep({ blockId: 'c' }, blocks)).toBeNull()
@@ -70,14 +84,14 @@ describe('describeStep', () => {
   it('says which way a block went, or the first thing it gave', () => {
     const blocks = [{ id: 'c', title: 'Is it urgent?' }]
 
-    expect(describeStep({ blockId: 'c', port: 'yes', values: {} }, blocks)).toEqual({
+    expect(describeStep({ blockId: 'c', port: FLOW_YES_PORT, values: {} }, blocks)).toEqual({
       title: 'Is it urgent?',
       told: 'Went to Yes',
     })
-    expect(describeStep({ blockId: 'c', port: 'out', values: { summary: 'Two items missing.' } }, blocks).told).toBe(
-      'Two items missing.'
-    )
-    expect(describeStep({ blockId: 'c', port: 'out', values: {} }, blocks).told).toBe('')
+    expect(
+      describeStep({ blockId: 'c', port: FLOW_OUT_PORT, values: { summary: 'Two items missing.' } }, blocks).told
+    ).toBe('Two items missing.')
+    expect(describeStep({ blockId: 'c', port: FLOW_OUT_PORT, values: {} }, blocks).told).toBe('')
   })
 
   it('names a block that was removed from the flow after the run', () => {
@@ -114,37 +128,37 @@ describe('describeTime', () => {
 describe('markRun', () => {
   it('marks the block a run stopped at, none when it was stopped from outside, and the blocks it waits on', () => {
     const steps = [
-      { blockId: 'a', port: 'out', values: {} },
+      { blockId: 'a', port: FLOW_OUT_PORT, values: {} },
       { blockId: 'b', values: {} },
     ]
 
-    expect(markRun({ status: 'stopped', steps: [steps[0], { ...steps[1], stopped: true }] })).toEqual({
-      blocks: { a: 'done', b: 'stopped' },
-      ports: new Set(['a:out']),
+    expect(markRun({ status: FLOW_RUN_STOPPED, steps: [steps[0], { ...steps[1], stopped: true }] })).toEqual({
+      blocks: { a: FLOW_RUN_DONE, b: FLOW_RUN_STOPPED },
+      ports: new Set([`a:${FLOW_OUT_PORT}`]),
     })
-    expect(markRun({ status: 'waiting', steps, waitingAt: ['c', 'd'] }).blocks).toEqual({
-      a: 'done',
-      b: 'done',
-      c: 'waiting',
-      d: 'waiting',
+    expect(markRun({ status: FLOW_RUN_WAITING, steps, waitingAt: ['c', 'd'] }).blocks).toEqual({
+      a: FLOW_RUN_DONE,
+      b: FLOW_RUN_DONE,
+      c: FLOW_RUN_WAITING,
+      d: FLOW_RUN_WAITING,
     })
-    expect(markRun({ status: 'stopped', error: 'You stopped the test.', steps }).blocks).toEqual({
-      a: 'done',
-      b: 'done',
+    expect(markRun({ status: FLOW_RUN_STOPPED, error: 'You stopped the test.', steps }).blocks).toEqual({
+      a: FLOW_RUN_DONE,
+      b: FLOW_RUN_DONE,
     })
-    expect(markRun({ status: 'stopped', steps: [] })).toEqual({ blocks: {}, ports: new Set() })
+    expect(markRun({ status: FLOW_RUN_STOPPED, steps: [] })).toEqual({ blocks: {}, ports: new Set() })
   })
 })
 
 describe('describeRunning', () => {
   it('says whether the flow runs on its own and how', () => {
-    const ticketGraph = { blocks: [{ id: 'a', type: 'zendesk_tickets' }] }
-    const scheduleGraph = { blocks: [{ id: 'a', type: 'schedule' }] }
+    const ticketGraph = { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK }] }
+    const scheduleGraph = { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }] }
 
     expect(describeRunning({ enabled: false, graph: ticketGraph })).toBe('Off, it runs only when you run it')
     expect(describeRunning({ enabled: true, graph: ticketGraph })).toBe('On, looks for new tickets every 5 minutes')
     expect(describeRunning({ enabled: true, graph: scheduleGraph })).toBe('On, runs on its schedule')
-    expect(describeRunning({ enabled: true, graph: { blocks: [{ id: 'a', type: 'gmail_emails' }] } })).toBe(
+    expect(describeRunning({ enabled: true, graph: { blocks: [{ id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK }] } })).toBe(
       'On, looks for new emails every 5 minutes'
     )
   })
@@ -160,13 +174,13 @@ describe('describeNotReached', () => {
 
     const steps = [{ blockId: 'a' }, { blockId: 'c' }]
 
-    expect(describeNotReached({ status: 'done', steps }, blocks)).toBe(
+    expect(describeNotReached({ status: FLOW_RUN_DONE, steps }, blocks)).toBe(
       'Not reached: “Slack message”. This run went the other way.'
     )
-    expect(describeNotReached({ status: 'failed', steps: [{ blockId: 'a' }] }, blocks)).toBe(
+    expect(describeNotReached({ status: FLOW_RUN_FAILED, steps: [{ blockId: 'a' }] }, blocks)).toBe(
       'Not reached: “Slack message”, “Zendesk note”.'
     )
-    expect(describeNotReached({ status: 'running', steps: null }, blocks)).toBe('')
-    expect(describeNotReached({ status: 'done', steps: [...steps, { blockId: 'b' }] }, blocks)).toBe('')
+    expect(describeNotReached({ status: FLOW_RUN_RUNNING, steps: null }, blocks)).toBe('')
+    expect(describeNotReached({ status: FLOW_RUN_DONE, steps: [...steps, { blockId: 'b' }] }, blocks)).toBe('')
   })
 })

@@ -30,7 +30,7 @@ export function useFlowDrawing(initialGraph) {
     setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
   }
 
-  function add(type) {
+  function handleAdd(type) {
     history.remember()
 
     const from = palette?.from ? palette : null
@@ -41,30 +41,30 @@ export function useFlowDrawing(initialGraph) {
     setPalette(null)
   }
 
-  function pick(target) {
+  function handlePick(target) {
     history.remember()
     addLine({ source: palette.from, sourceHandle: palette.port, target })
     setPalette(null)
   }
 
-  function changeBlock(block) {
+  function handleBlockChange(block) {
     history.remember(`${CHANGE_KEY_PREFIX}${block.id}`)
     setNodes(current => current.map(node => (node.id === block.id ? { ...node, data: { ...node.data, block } } : node)))
   }
 
-  function removeBlock(id) {
+  function handleBlockRemove(id) {
     history.remember()
     setNodes(current => current.filter(node => node.id !== id))
     setEdges(current => dropLooseLines(current.filter(edge => edge.source !== id && edge.target !== id)))
     closePaletteOf([id])
   }
 
-  function removeLine(line) {
+  function handleLineRemove(line) {
     history.remember()
     setEdges(current => dropLooseLines(current.filter(edge => edge.data.line !== line)))
   }
 
-  function setTries(blockId, max) {
+  function handleTriesChange(blockId, max) {
     const isChanging = edges.some(edge => edge.source === blockId && edge.data.line.max && edge.data.line.max !== max)
 
     if (!isChanging) return
@@ -73,12 +73,12 @@ export function useFlowDrawing(initialGraph) {
     setEdges(current => withTries(current, blockId, max))
   }
 
-  function connect(connection) {
+  function handleConnect(connection) {
     history.remember()
     addLine(connection)
   }
 
-  function changeNodes(changes) {
+  function handleNodesChange(changes) {
     const moved = changes.find(change => change.type === 'position')
     const isDropped = changes.some(change => change.type === 'position' && change.dragging === false)
     const removed = changes.filter(change => change.type === 'remove').map(change => change.id)
@@ -93,7 +93,7 @@ export function useFlowDrawing(initialGraph) {
     if (isDropped) history.endGesture()
   }
 
-  function changeEdges(changes) {
+  function handleEdgesChange(changes) {
     if (changes.some(change => change.type === 'remove')) history.remember()
 
     setEdges(current => dropLooseLines(applyEdgeChanges(changes, current)))
@@ -108,15 +108,15 @@ export function useFlowDrawing(initialGraph) {
     palette,
     setPalette,
     canUndo: history.canUndo,
-    undo: history.undo,
-    add,
-    pick,
-    changeBlock,
-    removeBlock,
-    removeLine,
-    setTries,
-    connect,
-    changeNodes,
-    changeEdges,
+    handleUndo: history.handleUndo,
+    handleAdd,
+    handlePick,
+    handleBlockChange,
+    handleBlockRemove,
+    handleLineRemove,
+    handleTriesChange,
+    handleConnect,
+    handleNodesChange,
+    handleEdgesChange,
   }
 }

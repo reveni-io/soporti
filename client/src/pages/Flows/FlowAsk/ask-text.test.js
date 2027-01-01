@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { describeAnswer, describeGuardTries, describeNext } from './ask-text.js'
+import { FLOW_AGAIN_PORT, FLOW_YES_PORT } from '../../../constants.js'
 
 describe('describeAnswer', () => {
   it('says what happens after each answer', () => {
-    expect(describeAnswer({ port: 'yes' })).toBe('You said yes. The flow goes on through Yes.')
-    expect(describeAnswer({ port: 'again', note: 'Shorter.' })).toBe(
+    expect(describeAnswer({ port: FLOW_YES_PORT })).toBe('You said yes. The flow goes on through Yes.')
+    expect(describeAnswer({ port: FLOW_AGAIN_PORT, note: 'Shorter.' })).toBe(
       'Back with the agent. It writes another draft with your note, and you get a new notice.'
     )
     expect(describeAnswer({ text: 'Within 30 days.' })).toBe('The flow goes on with your answer.')

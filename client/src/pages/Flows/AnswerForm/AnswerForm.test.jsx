@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnswerForm from './AnswerForm.jsx'
+import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT } from '../../../constants.js'
 
 const CONFLICT_STATUS = 409
 const UNAUTHORIZED_STATUS = 401
@@ -18,7 +19,7 @@ describe('AnswerForm', () => {
   it('says no to what it can only read', async () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will confirm the deletion within 30 days.',
       isEditable: false,
@@ -26,7 +27,7 @@ describe('AnswerForm', () => {
     }
     const onAnswered = vi.fn()
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: 'no' } } }))
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: FLOW_NO_PORT } } }))
 
     render(<AnswerForm ask={approval} token="tok" onLogout={vi.fn()} onAnswered={onAnswered} />)
 
@@ -35,21 +36,27 @@ describe('AnswerForm', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByText('We will confirm the deletion within 30 days.')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_NO_PORT })
     expect(onAnswered).toHaveBeenCalledTimes(1)
-    expect(onAnswered).toHaveBeenCalledWith({ ...approval, answer: { port: 'no' } })
+    expect(onAnswered).toHaveBeenCalledWith({ ...approval, answer: { port: FLOW_NO_PORT } })
   })
 
   it('says why the answer was not taken, and logs out when the session is gone', async () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will confirm the deletion within 30 days.',
       isEditable: false,
       expiresAt: null,
     }
-    const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund without the box?', isEditable: true }
+    const question = {
+      ...approval,
+      id: 6,
+      kind: FLOW_ASK_QUESTION,
+      text: 'Do we refund without the box?',
+      isEditable: true,
+    }
     const onLogout = vi.fn()
 
     global.fetch = vi

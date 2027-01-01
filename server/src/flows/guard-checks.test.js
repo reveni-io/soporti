@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { FLOW_AGENT_BLOCK, FLOW_GUARD_BLOCK, FLOW_OUT_PORT, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_PASS_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../constants.js'
 
 vi.mock('../guards/check.js', () => ({ checkContent: vi.fn() }))
 vi.mock('../guards/registry.js', () => ({ listUsableGuards: vi.fn() }))
@@ -31,7 +39,7 @@ describe('checkWithGuard', () => {
       status: 'checked',
       reason: null,
       warnings: 0,
-      review: { rows: [{ question: 'Legal basis?', answer: 'yes', flagged: false }] },
+      review: { rows: [{ question: 'Legal basis?', answer: FLOW_YES_PORT, flagged: false }] },
     })
 
     const result = await checkWithGuard(block, run)
@@ -62,16 +70,16 @@ describe('checkWithGuard', () => {
       warnings: 1,
       review: {
         rows: [
-          { question: 'Gives the legal basis?', answer: 'no', flagged: true },
+          { question: 'Gives the legal basis?', answer: FLOW_NO_PORT, flagged: true },
           { question: 'Promises a date?', answer: null, unsure: true },
-          { question: 'Polite?', answer: 'yes' },
+          { question: 'Polite?', answer: FLOW_YES_PORT },
         ],
       },
     })
 
     const result = await checkWithGuard(block, run)
 
-    expect(result.port).toBe('warn')
+    expect(result.port).toBe(FLOW_WARN_PORT)
     expect(result.values.warnings).toBe('Gives the legal basis?: no\nPromises a date?: no answer')
     expect(checkContent).toHaveBeenCalledTimes(1)
     expect(checkContent.mock.calls[0][1].request).toBe('Check this text before it goes out.')

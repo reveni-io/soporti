@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoOn from './GoOn.jsx'
 import { failedRunFixture, failedRunGraphFixture } from '../__fixtures__/failed-run.js'
+import { FLOW_RUN_DONE, FLOW_RUN_RUNNING } from '../../../../constants.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
@@ -17,7 +18,7 @@ function respond(body, status = 200) {
 
 describe('GoOn', () => {
   it('starts a run from the block that failed', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: FLOW_RUN_RUNNING } }, 202))
 
     const onStarted = vi.fn()
 
@@ -39,7 +40,7 @@ describe('GoOn', () => {
     await userEvent.click(screen.getByRole('button', { name: GO_ON_LABEL }))
 
     expect(onStarted).toHaveBeenCalledTimes(1)
-    expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
+    expect(onStarted).toHaveBeenCalledWith({ id: 10, status: FLOW_RUN_RUNNING })
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(GO_ON_URL_RE)
     expect(global.fetch.mock.calls[0][1].method).toBe('POST')
@@ -78,7 +79,7 @@ describe('GoOn', () => {
       <GoOn
         flowId={3}
         graph={failedRunGraphFixture}
-        run={{ ...failedRunFixture, status: 'done' }}
+        run={{ ...failedRunFixture, status: FLOW_RUN_DONE }}
         token={TOKEN}
         onLogout={onLogout}
         onStarted={vi.fn()}
@@ -89,7 +90,7 @@ describe('GoOn', () => {
   })
 
   it('lets you go on again when the run it started fails at the same block', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: FLOW_RUN_RUNNING } }, 202))
 
     const onStarted = vi.fn()
 
@@ -126,7 +127,7 @@ describe('GoOn', () => {
     expect(global.fetch.mock.calls[1][0]).toMatch(NEXT_GO_ON_URL_RE)
     expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
     expect(onStarted).toHaveBeenCalledTimes(2)
-    expect(onStarted).toHaveBeenLastCalledWith({ id: 10, status: 'running' })
+    expect(onStarted).toHaveBeenLastCalledWith({ id: 10, status: FLOW_RUN_RUNNING })
   })
 
   it('keeps saying why it could not go on once the reloaded run shows it already went on', async () => {

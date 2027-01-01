@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminFlowTemplates from './AdminFlowTemplates.jsx'
+import { FLOW_AGENT_BLOCK, FLOW_GMAIL_EMAILS_BLOCK } from '../../../constants.js'
 
 const TEST_ORIGIN = 'http://localhost'
 const FLOWS_PATH = '/api/flows'
@@ -35,8 +36,8 @@ describe('AdminFlowTemplates', () => {
   it('lists the flows shared with everyone and shares another one of yours', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'gmail_emails' },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -80,8 +81,8 @@ describe('AdminFlowTemplates', () => {
   it('stops sharing a flow once you confirm, and says why sharing failed', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'gmail_emails' },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -149,7 +150,7 @@ describe('AdminFlowTemplates', () => {
       id: 'a1b2c3d4',
       name: 'Legal replies',
       about: 'Answers legal emails.',
-      graph: { blocks: [{ id: 'a', type: 'gmail_emails' }], lines: [] },
+      graph: { blocks: [{ id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK }], lines: [] },
     }
 
     mockApi({

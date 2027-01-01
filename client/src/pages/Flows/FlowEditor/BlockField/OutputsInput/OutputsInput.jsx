@@ -3,7 +3,7 @@ import OutputName from './OutputName/OutputName.jsx'
 import './OutputsInput.css'
 
 export default function OutputsInput({ value, onChange }) {
-  const { names, nextName, rename, isTakenBy, remove, add } = useOutputList({ value, onChange })
+  const { names, nextName, handleRename, isTakenBy, handleRemove, handleAdd } = useOutputList({ value, onChange })
 
   return (
     <div className="outputs-input">
@@ -12,11 +12,11 @@ export default function OutputsInput({ value, onChange }) {
           key={index}
           name={name}
           isTaken={candidate => isTakenBy(index, candidate)}
-          onRename={next => rename(index, next)}
-          onRemove={() => remove(index)}
+          onRename={next => handleRename(index, next)}
+          onRemove={() => handleRemove(index)}
         />
       ))}
-      <button type="button" className="chip chip--pill outputs-input__add" disabled={!nextName} onClick={add}>
+      <button type="button" className="chip chip--pill outputs-input__add" disabled={!nextName} onClick={handleAdd}>
         Add field
       </button>
     </div>

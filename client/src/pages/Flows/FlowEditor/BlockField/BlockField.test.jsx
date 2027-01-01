@@ -3,6 +3,19 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BlockField from './BlockField.jsx'
 import { fieldsOf } from '../../block-fields.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  SCHEDULE_DAILY,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_WEEKLY,
+} from '../../../../constants.js'
 
 const ABOUT_LINE_RE = /^is /
 const CUSTOMER_MESSAGE_ABOUT_RE = /is the last message of the customer\./
@@ -21,7 +34,7 @@ describe('BlockField', () => {
 
     render(
       <BlockField
-        field={fieldOf('slack_message', 'text')}
+        field={fieldOf(FLOW_SLACK_MESSAGE_BLOCK, 'text')}
         values={{ text: 'Urgent:' }}
         data={['@triage.summary']}
         onChange={onChange}
@@ -40,7 +53,7 @@ describe('BlockField', () => {
   it('says what each field a text uses holds', () => {
     render(
       <BlockField
-        field={fieldOf('agent', 'prompt')}
+        field={fieldOf(FLOW_AGENT_BLOCK, 'prompt')}
         values={{ prompt: '@ticket.body Is it urgent? @ticket.body @gone.text' }}
         data={['@ticket.body', '@ticket.subject']}
         about={{ '@ticket.body': 'the last message of the customer', '@ticket.subject': 'the ticket subject' }}
@@ -58,7 +71,7 @@ describe('BlockField', () => {
   it('says who answers', async () => {
     const onChange = vi.fn()
 
-    render(<BlockField field={fieldOf('question', 'who')} values={{}} data={[]} onChange={onChange} />)
+    render(<BlockField field={fieldOf(FLOW_QUESTION_BLOCK, 'who')} values={{}} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('textbox', { name: 'Who answers' }))
     await userEvent.paste('ana@example.com')
@@ -70,7 +83,7 @@ describe('BlockField', () => {
   it('picks one option, with the first one picked until another is', async () => {
     const onChange = vi.fn()
 
-    render(<BlockField field={fieldOf('approval', 'wait')} values={{}} data={[]} onChange={onChange} />)
+    render(<BlockField field={fieldOf(FLOW_APPROVAL_BLOCK, 'wait')} values={{}} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'No limit' }))
 
@@ -83,7 +96,7 @@ describe('BlockField', () => {
 
   it('looks at a field an earlier block gives, or says to join one first', async () => {
     const onChange = vi.fn()
-    const field = fieldOf('condition', 'field')
+    const field = fieldOf(FLOW_CONDITION_BLOCK, 'field')
 
     const { rerender } = render(<BlockField field={field} values={{}} data={['@triage.urgency']} onChange={onChange} />)
 
@@ -99,90 +112,90 @@ describe('BlockField', () => {
 
   it('asks for the day only when the schedule is weekly or monthly', async () => {
     const onChange = vi.fn()
-    const field = fieldOf('schedule', 'day')
+    const field = fieldOf(FLOW_SCHEDULE_BLOCK, 'day')
 
     const { rerender, container } = render(
-      <BlockField field={field} values={{ repeats: 'daily' }} data={[]} onChange={onChange} />
+      <BlockField field={field} values={{ repeats: SCHEDULE_DAILY }} data={[]} onChange={onChange} />
     )
 
     expect(container).toBeEmptyDOMElement()
 
-    rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 1 }} data={[]} onChange={onChange} />)
+    rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 1 }} data={[]} onChange={onChange} />)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
 
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenLastCalledWith({ repeats: 'weekly', day: 5 })
+    expect(onChange).toHaveBeenLastCalledWith({ repeats: SCHEDULE_WEEKLY, day: 5 })
 
-    rerender(<BlockField field={field} values={{ repeats: 'monthly' }} data={[]} onChange={onChange} />)
+    rerender(<BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY }} data={[]} onChange={onChange} />)
 
     expect(screen.getAllByRole('option')).toHaveLength(28)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '15')
 
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenLastCalledWith({ repeats: 'monthly', day: 15 })
+    expect(onChange).toHaveBeenLastCalledWith({ repeats: SCHEDULE_MONTHLY, day: 15 })
   })
 
   it('moves the day to the first one when the new cadence reads a day, even after a cadence without one', async () => {
     const onChange = vi.fn()
-    const field = fieldOf('schedule', 'repeats')
+    const field = fieldOf(FLOW_SCHEDULE_BLOCK, 'repeats')
 
     const { rerender } = render(
-      <BlockField field={field} values={{ repeats: 'monthly', day: 28 }} data={[]} onChange={onChange} />
+      <BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY, day: 28 }} data={[]} onChange={onChange} />
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
 
-    rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+    rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 0 }} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
 
-    rerender(<BlockField field={field} values={{ repeats: 'daily', day: 3 }} data={[]} onChange={onChange} />)
+    rerender(<BlockField field={field} values={{ repeats: SCHEDULE_DAILY, day: 3 }} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
 
     expect(onChange).toHaveBeenCalledTimes(3)
-    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: 'weekly', day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: 'weekly', day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(3, { repeats: SCHEDULE_WEEKLY, day: 1 })
   })
 
   it('moves the day to the first one when it switches between a day of the week and a day of the month', async () => {
     const onChange = vi.fn()
-    const field = fieldOf('schedule', 'repeats')
+    const field = fieldOf(FLOW_SCHEDULE_BLOCK, 'repeats')
 
     const { rerender } = render(
-      <BlockField field={field} values={{ repeats: 'monthly', day: 5 }} data={[]} onChange={onChange} />
+      <BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY, day: 5 }} data={[]} onChange={onChange} />
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
 
-    rerender(<BlockField field={field} values={{ repeats: 'weekly', day: 3 }} data={[]} onChange={onChange} />)
+    rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 3 }} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: 'weekly', day: 1 })
-    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: 'monthly', day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: 1 })
+    expect(onChange).toHaveBeenNthCalledWith(2, { repeats: SCHEDULE_MONTHLY, day: 1 })
   })
 
   it('leaves the day alone when the new cadence has none', async () => {
     const onChange = vi.fn()
-    const field = fieldOf('schedule', 'repeats')
+    const field = fieldOf(FLOW_SCHEDULE_BLOCK, 'repeats')
 
-    render(<BlockField field={field} values={{ repeats: 'weekly', day: 0 }} data={[]} onChange={onChange} />)
+    render(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 0 }} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Every day' }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ repeats: 'daily', day: 0 })
+    expect(onChange).toHaveBeenCalledWith({ repeats: SCHEDULE_DAILY, day: 0 })
   })
 
   it('sets the time a schedule runs at', async () => {
     const onChange = vi.fn()
 
-    render(<BlockField field={fieldOf('schedule', 'at')} values={{}} data={[]} onChange={onChange} />)
+    render(<BlockField field={fieldOf(FLOW_SCHEDULE_BLOCK, 'at')} values={{}} data={[]} onChange={onChange} />)
 
     await userEvent.click(screen.getByLabelText('At'))
     await userEvent.paste('09:30')
@@ -197,7 +210,13 @@ describe('BlockField', () => {
     const picks = { lists: { team: { config: { teams: [{ id: 'team-1', name: 'Support' }] }, error: null } }, show }
 
     const { rerender } = render(
-      <BlockField field={fieldOf('shortcut_story', 'team')} values={{}} data={[]} picks={picks} onChange={onChange} />
+      <BlockField
+        field={fieldOf(FLOW_SHORTCUT_STORY_BLOCK, 'team')}
+        values={{}}
+        data={[]}
+        picks={picks}
+        onChange={onChange}
+      />
     )
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Team' }), 'Support')
@@ -210,8 +229,8 @@ describe('BlockField', () => {
 
     rerender(
       <BlockField
-        field={fieldOf('shortcut_story', 'story')}
-        values={{ how: 'comment' }}
+        field={fieldOf(FLOW_SHORTCUT_STORY_BLOCK, 'story')}
+        values={{ how: FLOW_SHORTCUT_COMMENT }}
         data={[]}
         onChange={onChange}
       />

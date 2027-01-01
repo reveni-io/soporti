@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useAnswerAsk } from './useAnswerAsk.js'
+import { FLOW_ASK_APPROVAL, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../constants.js'
 
 const ASK_ID = 21
 const ANSWER_URL = `/api/flow-asks/${ASK_ID}/answer`
@@ -11,7 +12,7 @@ function respond(body, status = 200) {
 
 describe('useAnswerAsk', () => {
   it('sends the answer and hands back the answered ask', async () => {
-    const ask = { id: ASK_ID, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+    const ask = { id: ASK_ID, kind: FLOW_ASK_APPROVAL, answer: { port: FLOW_YES_PORT, text: 'Done within 30 days.' } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
@@ -19,40 +20,45 @@ describe('useAnswerAsk', () => {
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'yes', text: 'Done within 30 days.' }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT, text: 'Done within 30 days.' }))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toBe(ANSWER_URL)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'Done within 30 days.' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+      answer: FLOW_YES_PORT,
+      text: 'Done within 30 days.',
+    })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)
     expect(result.current.error).toBeNull()
   })
 
   it('is no longer sending once the answer is taken', async () => {
-    const ask = { id: ASK_ID, kind: 'approval', answer: { port: 'yes' } }
+    const ask = { id: ASK_ID, kind: FLOW_ASK_APPROVAL, answer: { port: FLOW_YES_PORT } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'yes' }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
     expect(result.current.isSending).toBe(false)
   })
 
   it('leaves out the text when it cannot change', async () => {
-    const ask = { id: ASK_ID, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+    const ask = { id: ASK_ID, kind: FLOW_ASK_APPROVAL, answer: { port: FLOW_YES_PORT, text: 'Done within 30 days.' } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'no', text: 'Done within 30 days.', isEditable: false }))
+    await act(() =>
+      result.current.answer(ASK_ID, { port: FLOW_NO_PORT, text: 'Done within 30 days.', isEditable: false })
+    )
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_NO_PORT })
   })
 
   it('says why the answer was not taken and lets the person try again', async () => {
@@ -62,14 +68,14 @@ describe('useAnswerAsk', () => {
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'yes' }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
     expect(result.current).toMatchObject({ error: 'This question already has an answer.', isSending: false })
     expect(onAnswered).not.toHaveBeenCalled()
   })
 
   it('clears the last error when the person answers again', async () => {
-    const ask = { id: ASK_ID, kind: 'approval', answer: { port: 'yes', text: 'Done within 30 days.' } }
+    const ask = { id: ASK_ID, kind: FLOW_ASK_APPROVAL, answer: { port: FLOW_YES_PORT, text: 'Done within 30 days.' } }
 
     global.fetch = vi
       .fn()
@@ -80,8 +86,8 @@ describe('useAnswerAsk', () => {
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'yes' }))
-    await act(() => result.current.answer(ASK_ID, { port: 'yes' }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
     expect(result.current.error).toBeNull()
     expect(onAnswered).toHaveBeenCalledTimes(1)
@@ -95,7 +101,7 @@ describe('useAnswerAsk', () => {
 
     const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout, onAnswered: vi.fn() }))
 
-    await act(() => result.current.answer(ASK_ID, { port: 'yes' }))
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()

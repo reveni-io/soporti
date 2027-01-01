@@ -3,10 +3,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SourcesInput from './SourcesInput.jsx'
 import { fieldsOf } from '../../../block-fields.js'
+import { FLOW_AGENT_BLOCK } from '../../../../../constants.js'
 
 describe('SourcesInput', () => {
   it('lets the agent read every source a person can pick until some are turned off', async () => {
-    const sourcesField = fieldsOf('agent').find(field => field.key === 'sources')
+    const sourcesField = fieldsOf(FLOW_AGENT_BLOCK).find(field => field.key === 'sources')
     const onChange = vi.fn()
     const integrations = [
       { id: 'shopify', name: 'Shopify', selectable: true },
@@ -48,7 +49,7 @@ describe('SourcesInput', () => {
   })
 
   it('says why the sources cannot be loaded', () => {
-    const sourcesField = fieldsOf('agent').find(field => field.key === 'sources')
+    const sourcesField = fieldsOf(FLOW_AGENT_BLOCK).find(field => field.key === 'sources')
 
     render(
       <SourcesInput

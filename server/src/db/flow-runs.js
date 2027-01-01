@@ -1,11 +1,17 @@
 import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
-import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import {
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
+  FLOW_RUN_WAITING,
+  FLOW_STOPPED_TEST,
+  FLOW_WAIT_BLOCK,
+} from '../constants.js'
 import { flowsOfUser } from './flows.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
-const STOPPED_TEST = 'You stopped the test.'
 
 const LIVE_STATUSES = [FLOW_RUN_RUNNING, FLOW_RUN_WAITING]
 
@@ -206,7 +212,7 @@ export async function stopLiveFlowTests(flowId, userId) {
 
   const rows = await db
     .update(flowRuns)
-    .set({ status: FLOW_RUN_STOPPED, error: STOPPED_TEST, finishedAt: new Date() })
+    .set({ status: FLOW_RUN_STOPPED, error: FLOW_STOPPED_TEST, finishedAt: new Date() })
     .where(
       and(
         eq(flowRuns.flowId, flowId),

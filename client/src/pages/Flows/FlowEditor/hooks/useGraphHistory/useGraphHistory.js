@@ -24,7 +24,7 @@ export function useGraphHistory({ nodes, edges, setNodes, setEdges }) {
     lastKey.current = null
   }
 
-  function undo() {
+  function handleUndo() {
     const previous = snapshots.at(-1)
 
     if (!previous) return
@@ -36,5 +36,5 @@ export function useGraphHistory({ nodes, edges, setNodes, setEdges }) {
     setEdges(previous.lines.map(toEdge))
   }
 
-  return { remember, endGesture, undo, canUndo: snapshots.length > 0 }
+  return { remember, endGesture, handleUndo, canUndo: snapshots.length > 0 }
 }

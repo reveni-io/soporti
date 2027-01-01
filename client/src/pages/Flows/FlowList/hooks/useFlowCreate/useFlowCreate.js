@@ -9,7 +9,7 @@ export function useFlowCreate({ token, onLogout }) {
   const [isCreating, setIsCreating] = useState(false)
   const navigate = useNavigate()
 
-  async function create(draft, { isTemplate = false } = {}) {
+  async function handleCreate(draft, { isTemplate = false } = {}) {
     setIsCreating(true)
     setError(null)
     setIsTemplateError(isTemplate)
@@ -30,5 +30,5 @@ export function useFlowCreate({ token, onLogout }) {
     }
   }
 
-  return { error, isTemplateError, isCreating, create }
+  return { error, isTemplateError, isCreating, handleCreate }
 }

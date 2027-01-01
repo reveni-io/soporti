@@ -7,23 +7,23 @@ import {
   FLOW_BOT_BLOCK,
   FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
+  FLOW_DO_KIND,
   FLOW_EACH_MESSAGE_MODE,
-  FLOW_THREAD_MODE,
-  FLOW_TICKET_MODE,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
   FLOW_GUARD_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_MAX_OUTPUTS,
   FLOW_NAME_RE,
-  FLOW_WHOLE_REFERENCE_RE,
   FLOW_NO_PORT,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
+  FLOW_PAUSE_KIND,
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_BUG,
@@ -33,9 +33,12 @@ import {
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
+  FLOW_THREAD_MODE,
+  FLOW_TICKET_MODE,
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
   FLOW_WARN_PORT,
+  FLOW_WHOLE_REFERENCE_RE,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -45,8 +48,8 @@ import {
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
-  SCHEDULE_WEEKDAY_MAX,
   SCHEDULE_WEEKDAYS,
+  SCHEDULE_WEEKDAY_MAX,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
 import { isGuardId } from '../jev/documents.js'
@@ -59,10 +62,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const DEFAULT_DAY = 1
 const MONTH_DAY_MIN = 1
 const SHORT_TEXT_MAX_LENGTH = 200
-const MAX_OUTPUTS = 3
-
-const PAUSE_KIND = 'pause'
-const DO_KIND = 'do'
 
 const NEW_EMAILS_TITLE = 'New emails'
 const ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
@@ -142,24 +141,24 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_APPROVAL_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     ports: [FLOW_YES_PORT, FLOW_NO_PORT],
     fields: pauseFields('What they see'),
   },
   [FLOW_QUESTION_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     ports: [FLOW_OUT_PORT],
     fields: pauseFields('Question'),
   },
   [FLOW_WAIT_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
     },
   },
   [FLOW_SLACK_MESSAGE_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       channel: { label: 'Channel', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
@@ -167,7 +166,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_ZENDESK_NOTE_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: ZENDESK_TICKETS_TITLE },
     fields: {
@@ -175,7 +174,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_SHORTCUT_STORY_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
       how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
@@ -193,7 +192,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_GMAIL_REPLY_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
     fields: {
@@ -202,7 +201,7 @@ const FLOW_BLOCKS = {
     },
   },
   [FLOW_GMAIL_LABEL_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
     fields: {
@@ -247,8 +246,8 @@ function parseSources(value) {
 
 function parseOutputs(value) {
   if (value === undefined || value === null) return { value: [] }
-  if (!Array.isArray(value) || value.length > MAX_OUTPUTS) {
-    return { error: `must be a list of up to ${MAX_OUTPUTS} names` }
+  if (!Array.isArray(value) || value.length > FLOW_MAX_OUTPUTS) {
+    return { error: `must be a list of up to ${FLOW_MAX_OUTPUTS} names` }
   }
   if (!value.every(name => typeof name === 'string' && FLOW_NAME_RE.test(name))) {
     return { error: 'must use lowercase letters, digits and underscores, starting with a letter' }

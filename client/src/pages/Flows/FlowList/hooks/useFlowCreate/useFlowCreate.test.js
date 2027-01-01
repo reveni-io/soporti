@@ -25,7 +25,7 @@ describe('useFlowCreate', () => {
 
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout: vi.fn() }), ROUTER)
 
-    await act(() => result.current.creator.create(draft))
+    await act(() => result.current.creator.handleCreate(draft))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOWS_URL_RE)
@@ -46,13 +46,13 @@ describe('useFlowCreate', () => {
 
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout }), ROUTER)
 
-    await act(() => result.current.creator.create(draft))
+    await act(() => result.current.creator.handleCreate(draft))
 
     expect(result.current.creator.error).toBe('Failed.')
     expect(result.current.creator.isTemplateError).toBe(false)
     expect(result.current.path).toBe(ROUTES.FLOWS)
 
-    await act(() => result.current.creator.create(draft))
+    await act(() => result.current.creator.handleCreate(draft))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
@@ -66,7 +66,7 @@ describe('useFlowCreate', () => {
 
     const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout: vi.fn() }), ROUTER)
 
-    await act(() => result.current.creator.create(draft, { isTemplate: true }))
+    await act(() => result.current.creator.handleCreate(draft, { isTemplate: true }))
 
     expect(result.current.creator.error).toBe(refusal)
     expect(result.current.creator.isTemplateError).toBe(true)

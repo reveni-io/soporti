@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { usePickLists } from './usePickLists.js'
+import { FLOW_BOT_FIELD, FLOW_GUARD_FIELD, FLOW_TEAM_FIELD, FLOW_VIEW_FIELD } from '../../../../../constants.js'
 
 const VIEWS_URL_RE = /\/api\/user\/zendesk\/views$/
 const BOTS_URL_RE = /\/api\/bots$/
@@ -23,12 +24,12 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('view')
-      result.current.show('view')
+      result.current.show(FLOW_VIEW_FIELD)
+      result.current.show(FLOW_VIEW_FIELD)
     })
 
     await waitFor(() => {
-      expect(result.current.lists.view).toEqual({
+      expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({
         config: { views: [{ id: 360001, title: 'Escalations' }] },
         error: null,
       })
@@ -48,21 +49,24 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('bot')
+      result.current.show(FLOW_BOT_FIELD)
     })
 
     await waitFor(() => {
-      expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
+      expect(result.current.lists[FLOW_BOT_FIELD]).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
     })
 
     focusWindow()
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
+    expect(result.current.lists[FLOW_BOT_FIELD]).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
 
     await act(async () => answerAgain(respond({ bots: [{ id: 5, name: 'Billing' }] })))
 
-    expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 5, name: 'Billing' }] }, error: null })
+    expect(result.current.lists[FLOW_BOT_FIELD]).toEqual({
+      config: { bots: [{ id: 5, name: 'Billing' }] },
+      error: null,
+    })
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(BOTS_URL_RE), AUTH_GET)
   })
@@ -75,10 +79,12 @@ describe('usePickLists', () => {
     let hide
 
     act(() => {
-      hide = result.current.show('bot')
+      hide = result.current.show(FLOW_BOT_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] }))
+    await waitFor(() =>
+      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
+    )
 
     hide()
     focusWindow()
@@ -87,7 +93,7 @@ describe('usePickLists', () => {
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(BOTS_URL_RE), AUTH_GET)
 
     act(() => {
-      result.current.show('bot')
+      result.current.show(FLOW_BOT_FIELD)
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -102,7 +108,7 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('view')
+      result.current.show(FLOW_VIEW_FIELD)
     })
     focusWindow()
 
@@ -110,7 +116,7 @@ describe('usePickLists', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
-    expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null })
+    expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: { views: [] }, error: null })
   })
 
   it('loads the bots, the guards and the Shortcut teams from their own lists', async () => {
@@ -119,9 +125,9 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('bot')
-      result.current.show('guard')
-      result.current.show('team')
+      result.current.show(FLOW_BOT_FIELD)
+      result.current.show(FLOW_GUARD_FIELD)
+      result.current.show(FLOW_TEAM_FIELD)
     })
 
     await waitFor(() => expect(Object.keys(result.current.lists)).toHaveLength(3))
@@ -139,19 +145,21 @@ describe('usePickLists', () => {
     let hide
 
     act(() => {
-      hide = result.current.show('view')
+      hide = result.current.show(FLOW_VIEW_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists.view).toEqual({ config: null, error: 'Zendesk is not connected.' }))
+    await waitFor(() =>
+      expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: null, error: 'Zendesk is not connected.' })
+    )
 
     global.fetch.mockResolvedValue(respond({ views: [] }))
     hide()
 
     act(() => {
-      result.current.show('view')
+      result.current.show(FLOW_VIEW_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists.view).toEqual({ config: { views: [] }, error: null }))
+    await waitFor(() => expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: { views: [] }, error: null }))
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
@@ -163,16 +171,16 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('view')
+      result.current.show(FLOW_VIEW_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists.view?.error).toBe('Zendesk is not connected.'))
+    await waitFor(() => expect(result.current.lists[FLOW_VIEW_FIELD]?.error).toBe('Zendesk is not connected.'))
 
     global.fetch.mockResolvedValueOnce(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
     focusWindow()
 
     await waitFor(() => {
-      expect(result.current.lists.view).toEqual({
+      expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({
         config: { views: [{ id: 360001, title: 'Escalations' }] },
         error: null,
       })
@@ -192,10 +200,12 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
     act(() => {
-      result.current.show('bot')
+      result.current.show(FLOW_BOT_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] }))
+    await waitFor(() =>
+      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
+    )
 
     focusWindow()
 
@@ -203,11 +213,13 @@ describe('usePickLists', () => {
 
     await act(async () => {})
 
-    expect(result.current.lists.bot).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
+    expect(result.current.lists[FLOW_BOT_FIELD]).toEqual({ config: { bots: [{ id: 4, name: 'Ops' }] }, error: null })
 
     focusWindow()
 
-    await waitFor(() => expect(result.current.lists.bot?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] }))
+    await waitFor(() =>
+      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] })
+    )
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls).toEqual([
       [expect.stringMatching(BOTS_URL_RE), AUTH_GET],
@@ -224,7 +236,7 @@ describe('usePickLists', () => {
     const { result } = renderHook(() => usePickLists('tok', onLogout))
 
     act(() => {
-      result.current.show('bot')
+      result.current.show(FLOW_BOT_FIELD)
     })
 
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))

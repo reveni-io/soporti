@@ -279,7 +279,7 @@ describe('flow asks routes', () => {
       })
       answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_YES_PORT, text: 'Sorry about that.' } })
 
-      const res = await request(app).post('/21/answer').send({ answer: 'yes', text: ' Sorry about that. ' })
+      const res = await request(app).post('/21/answer').send({ answer: FLOW_YES_PORT, text: ' Sorry about that. ' })
 
       expect(res.status).toBe(200)
       expect(res.body.ask.answer).toEqual({ port: FLOW_YES_PORT, text: 'Sorry about that.' })
@@ -321,7 +321,7 @@ describe('flow asks routes', () => {
       })
       answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
-      const res = await request(app).post('/21/answer').send({ answer: 'no' })
+      const res = await request(app).post('/21/answer').send({ answer: FLOW_NO_PORT })
 
       expect(res.status).toBe(200)
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
@@ -360,7 +360,7 @@ describe('flow asks routes', () => {
       })
       answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
-      const res = await request(app).post('/21/answer').send({ answer: 'no', text: ' ' })
+      const res = await request(app).post('/21/answer').send({ answer: FLOW_NO_PORT, text: ' ' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
@@ -401,7 +401,7 @@ describe('flow asks routes', () => {
       })
       answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
-      const res = await request(app).post('/21/answer').send({ answer: 'no', text: 'ignored' })
+      const res = await request(app).post('/21/answer').send({ answer: FLOW_NO_PORT, text: 'ignored' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
@@ -440,7 +440,7 @@ describe('flow asks routes', () => {
       })
       answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_AGAIN_PORT, note: 'Shorter.' } })
 
-      const res = await request(app).post('/21/answer').send({ answer: 'again', note: ' Shorter. ' })
+      const res = await request(app).post('/21/answer').send({ answer: FLOW_AGAIN_PORT, note: ' Shorter. ' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
@@ -552,7 +552,7 @@ describe('flow asks routes', () => {
           text: 'Sorry!',
           isEditable: true,
         },
-        { answer: 'yes', text: '' },
+        { answer: FLOW_YES_PORT, text: '' },
         'Write an answer.',
       ],
       [
@@ -565,7 +565,7 @@ describe('flow asks routes', () => {
           text: 'Sorry!',
           isEditable: true,
         },
-        { answer: 'again', note: ' ' },
+        { answer: FLOW_AGAIN_PORT, note: ' ' },
         'Write what to change.',
       ],
       [
@@ -578,7 +578,7 @@ describe('flow asks routes', () => {
           text: 'Sorry!',
           isEditable: true,
         },
-        { answer: 'again', note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
+        { answer: FLOW_AGAIN_PORT, note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
         `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).`,
       ],
       [
@@ -591,7 +591,7 @@ describe('flow asks routes', () => {
           text: 'Sorry!',
           isEditable: false,
         },
-        { answer: 'again', note: 'Shorter.' },
+        { answer: FLOW_AGAIN_PORT, note: 'Shorter.' },
         'Only a draft written by an agent can go back to it.',
       ],
       [

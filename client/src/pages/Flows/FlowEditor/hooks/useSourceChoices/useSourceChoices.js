@@ -3,7 +3,7 @@ import { sourceChoices, toggleSource } from '../../../block-fields.js'
 export function useSourceChoices({ integrations, value, onChange }) {
   const { options, allSources, on } = sourceChoices(integrations ?? [], value ?? [])
 
-  function toggle(source) {
+  function handleToggle(source) {
     const next = toggleSource(on, { source, allSources })
 
     if (next) onChange(next)
@@ -13,5 +13,5 @@ export function useSourceChoices({ integrations, value, onChange }) {
     return on.includes(source)
   }
 
-  return { options, isPicked, toggle }
+  return { options, isPicked, handleToggle }
 }

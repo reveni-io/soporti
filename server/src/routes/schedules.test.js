@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
+import { RUN_NOT_FOUND } from '../constants.js'
 
 vi.mock('../db/schedules.js', () => ({
   listSchedules: vi.fn(),
@@ -935,7 +936,7 @@ describe('schedules routes', () => {
       const res = await request(app).get(`/3/runs/${RUN_ID}`)
 
       expect(res.status).toBe(404)
-      expect(res.body.error).toBe('Run not found.')
+      expect(res.body.error).toBe(RUN_NOT_FOUND)
     })
 
     it('returns 500 when the run fails to load', async () => {

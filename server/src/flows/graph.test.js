@@ -6,19 +6,23 @@ import {
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GMAIL_SEND,
   FLOW_GUARD_BLOCK,
   FLOW_MAX_BLOCKS,
   FLOW_MAX_LINES,
   FLOW_MAX_LOOP_TIMES,
   FLOW_NO_PORT,
+  FLOW_OPERATOR_IS,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
+  FLOW_TICKET_MODE,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  GMAIL_WRITE_DRAFT,
 } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
@@ -31,7 +35,7 @@ describe('parseFlowGraph', () => {
       ref: 'ticket',
       x: 48,
       y: 300,
-      values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
     }
     const triage = {
       id: 'b',
@@ -61,7 +65,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
       },
       {
         id: 'b',
@@ -79,7 +83,7 @@ describe('parseFlowGraph', () => {
         ref: 'urgent',
         x: 576,
         y: 300,
-        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       },
       {
         id: 'd',
@@ -231,7 +235,7 @@ describe('parseFlowGraph', () => {
           ref: 'urgent',
           x: 576,
           y: 300,
-          values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+          values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
         },
       ],
       'Two blocks have the same id.',
@@ -254,7 +258,7 @@ describe('parseFlowGraph', () => {
           ref: 'triage',
           x: 576,
           y: 300,
-          values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+          values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
         },
       ],
       'Two blocks have the short name "triage".',
@@ -268,7 +272,7 @@ describe('parseFlowGraph', () => {
           ref: 'ticket',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
         },
         {
           id: 'z',
@@ -277,7 +281,7 @@ describe('parseFlowGraph', () => {
           ref: 'other',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
         },
       ],
       'A flow can only have one block that starts it.',
@@ -309,7 +313,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
       },
       {
         id: 'b',
@@ -327,7 +331,7 @@ describe('parseFlowGraph', () => {
         ref: 'urgent',
         x: 576,
         y: 300,
-        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       },
       {
         id: 'd',
@@ -413,7 +417,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
       },
       {
         id: 'b',
@@ -431,7 +435,7 @@ describe('parseFlowGraph', () => {
         ref: 'urgent',
         x: 576,
         y: 300,
-        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       },
       {
         id: 'd',
@@ -487,7 +491,7 @@ describe('findFlowProblem', () => {
           ref: 'ticket',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
         },
         {
           id: 'd',
@@ -513,14 +517,14 @@ describe('findFlowProblem', () => {
       ref: 'ticket',
       x: 48,
       y: 300,
-      values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
     }
     const reply = {
       id: 'r',
       type: FLOW_GMAIL_REPLY_BLOCK,
       title: 'Answer',
       ref: 'reply',
-      values: { how: 'draft', text: 'Hi' },
+      values: { how: GMAIL_WRITE_DRAFT, text: 'Hi' },
     }
     const label = {
       id: 'l',
@@ -547,7 +551,7 @@ describe('findFlowProblem', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
       },
       {
         id: 'b',
@@ -565,7 +569,7 @@ describe('findFlowProblem', () => {
         ref: 'urgent',
         x: 576,
         y: 300,
-        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
       },
       {
         id: 'd',
@@ -624,7 +628,7 @@ describe('findFlowProblem', () => {
       type: FLOW_GMAIL_REPLY_BLOCK,
       title: 'Send it',
       ref: 'sent',
-      values: { how: 'send', text: '@guard.warnings' },
+      values: { how: FLOW_GMAIL_SEND, text: '@guard.warnings' },
     }
     const lines = [
       { from: 'm', port: FLOW_OUT_PORT, to: 'a', max: null },
@@ -667,9 +671,9 @@ describe('findFlowProblem', () => {
       type: FLOW_GMAIL_REPLY_BLOCK,
       title: 'Send it',
       ref: 'sent',
-      values: { how: 'send', text: '@draft.answer' },
+      values: { how: FLOW_GMAIL_SEND, text: '@draft.answer' },
     }
-    const thanks = { ...send, values: { how: 'send', text: 'We got your email.' } }
+    const thanks = { ...send, values: { how: FLOW_GMAIL_SEND, text: 'We got your email.' } }
     const blocks = [emails, agent, yes, send]
     const straight = [
       { from: 'm', port: FLOW_OUT_PORT, to: 'a', max: null },
@@ -696,7 +700,7 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks: [emails, yesFirst, agent, send], lines: agentAfterYes })).toBe(problem)
 
     const recheck = { ...yes, id: 'q', ref: 'recheck', values: { text: '@draft.answer' } }
-    const echoed = { ...send, values: { how: 'send', text: '@recheck.text' } }
+    const echoed = { ...send, values: { how: FLOW_GMAIL_SEND, text: '@recheck.text' } }
     const toRecheck = [...agentAfterYes.slice(0, 2), { from: 'a', port: FLOW_OUT_PORT, to: 'q', max: null }]
 
     expect(
@@ -713,13 +717,13 @@ describe('findFlowProblem', () => {
     ).toBeNull()
     expect(
       findFlowProblem({
-        blocks: [emails, yesFirst, agent, { ...send, values: { how: 'send', text: 'Thanks @email.from' } }],
+        blocks: [emails, yesFirst, agent, { ...send, values: { how: FLOW_GMAIL_SEND, text: 'Thanks @email.from' } }],
         lines: agentAfterYes,
       })
     ).toBeNull()
     expect(
       findFlowProblem({
-        blocks: [emails, yesFirst, { ...send, values: { how: 'send', text: '@check.text' } }],
+        blocks: [emails, yesFirst, { ...send, values: { how: FLOW_GMAIL_SEND, text: '@check.text' } }],
         lines: [
           { from: 'm', port: FLOW_OUT_PORT, to: 'y', max: null },
           { from: 'y', port: FLOW_NO_PORT, to: 's', max: null },
@@ -728,7 +732,7 @@ describe('findFlowProblem', () => {
     ).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughYes })).toBeNull()
 
-    const greets = { ...send, values: { how: 'send', text: 'Hi @email.from,\n\n@draft.answer' } }
+    const greets = { ...send, values: { how: FLOW_GMAIL_SEND, text: 'Hi @email.from,\n\n@draft.answer' } }
     const showsNote = { ...yes, id: 'q', ref: 'again', values: { text: 'Still fine? @check.note' } }
 
     expect(findFlowProblem({ blocks: [emails, agent, yes, greets], lines: throughYes })).toBeNull()
@@ -767,7 +771,7 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks: [emails, agent, thanks], lines: straight })).toBeNull()
     expect(
       findFlowProblem({
-        blocks: [emails, agent, { ...send, values: { how: 'draft', text: '@draft.answer' } }],
+        blocks: [emails, agent, { ...send, values: { how: GMAIL_WRITE_DRAFT, text: '@draft.answer' } }],
         lines: straight,
       })
     ).toBeNull()

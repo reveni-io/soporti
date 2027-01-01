@@ -29,15 +29,15 @@ export function useImportFlow({ onImport }) {
   const [text, setText] = useState('')
   const [error, setError] = useState(null)
 
-  function open() {
+  function handleOpen() {
     setIsOpen(true)
   }
 
-  function close() {
+  function handleClose() {
     setIsOpen(false)
   }
 
-  function submit() {
+  function handleImport() {
     const { error: problem, value } = parseFlowJson(text)
 
     setError(problem ?? null)
@@ -48,5 +48,5 @@ export function useImportFlow({ onImport }) {
     onImport(value)
   }
 
-  return { isOpen, open, close, text, setText, error, submit }
+  return { isOpen, handleOpen, handleClose, text, setText, error, handleImport }
 }

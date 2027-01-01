@@ -28,6 +28,10 @@ import {
 } from '../../../constants.js'
 import { initialValues } from '../block-fields.js'
 
+const HIGH_URGENCY = 'high'
+const AGREED_VERDICT = 'agree'
+const FOUND_ANSWER = 'yes'
+
 const ROW_HEIGHT = 160
 
 function place(type, { id, title, ref, column, row = 0, values }) {
@@ -76,8 +80,7 @@ function triageAndTell() {
         ref: 'triage',
         column: 1,
         values: {
-          prompt:
-            'Read this ticket from @ticket.customer.\n\n@ticket.subject\n@ticket.body\n\nSay how urgent it is (high, medium or low) and sum it up in one sentence.',
+          prompt: `Read this ticket from @ticket.customer.\n\n@ticket.subject\n@ticket.body\n\nSay how urgent it is (${HIGH_URGENCY}, medium or low) and sum it up in one sentence.`,
           outputs: ['urgency', 'summary'],
         },
       }),
@@ -86,7 +89,7 @@ function triageAndTell() {
         title: 'Is it urgent?',
         ref: 'urgent',
         column: 2,
-        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
+        values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: HIGH_URGENCY },
       }),
       place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b4',
@@ -135,8 +138,7 @@ function writeThenAttack() {
         ref: 'review',
         column: 2,
         values: {
-          prompt:
-            'Try to prove this reply wrong with what the sources say.\n\n@draft.reply\n\nSay agree if it holds, or disagree and list the problems.',
+          prompt: `Try to prove this reply wrong with what the sources say.\n\n@draft.reply\n\nSay ${AGREED_VERDICT} if it holds, or disagree and list the problems.`,
           outputs: ['verdict', 'problems'],
         },
       }),
@@ -145,7 +147,7 @@ function writeThenAttack() {
         title: 'Do they agree?',
         ref: 'agreed',
         column: 3,
-        values: { field: '@review.verdict', operator: FLOW_OPERATOR_IS, value: 'agree' },
+        values: { field: '@review.verdict', operator: FLOW_OPERATOR_IS, value: AGREED_VERDICT },
       }),
       place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b5',
@@ -286,8 +288,7 @@ function lookItUp() {
         ref: 'lookup',
         column: 1,
         values: {
-          prompt:
-            'Answer this ticket with what the docs say.\n\n@ticket.subject\n@ticket.body\n\nSay found yes if they answer it, or no if they do not.',
+          prompt: `Answer this ticket with what the docs say.\n\n@ticket.subject\n@ticket.body\n\nSay found ${FOUND_ANSWER} if they answer it, or no if they do not.`,
           outputs: ['answer', 'found'],
         },
       }),
@@ -296,7 +297,7 @@ function lookItUp() {
         title: 'Did the docs say?',
         ref: 'said',
         column: 2,
-        values: { field: '@lookup.found', operator: FLOW_OPERATOR_IS, value: 'yes' },
+        values: { field: '@lookup.found', operator: FLOW_OPERATOR_IS, value: FOUND_ANSWER },
       }),
       place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b4',

@@ -19,14 +19,15 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_GUARD_FIELD,
   FLOW_INTEGRATION_PREFIX,
+  FLOW_MAX_OUTPUTS,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
   FLOW_OUTPUTS_FIELD,
   FLOW_PICK_FIELD,
   FLOW_QUESTION_BLOCK,
-  FLOW_REF_FIELD,
   FLOW_REFERENCE_PATTERN,
+  FLOW_REF_FIELD,
   FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_BUG,
@@ -99,7 +100,6 @@ const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answ
 const TICKET_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
 const EMAIL_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FROM_DATA, FLOW_BODY_FIELD]
 
-const MAX_OUTPUTS = 3
 const OUTPUT_NAME_BASE = 'field_'
 
 const MAIN_FIELDS = {
@@ -321,9 +321,9 @@ export function sourceChoices(integrations, picked) {
 }
 
 export function nextOutputName(names) {
-  if (names.length >= MAX_OUTPUTS) return null
+  if (names.length >= FLOW_MAX_OUTPUTS) return null
 
-  const candidates = Array.from({ length: MAX_OUTPUTS + 1 }, (_, at) => `${OUTPUT_NAME_BASE}${at + 1}`)
+  const candidates = Array.from({ length: FLOW_MAX_OUTPUTS + 1 }, (_, at) => `${OUTPUT_NAME_BASE}${at + 1}`)
 
   return candidates.find(name => !names.includes(name))
 }

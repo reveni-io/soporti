@@ -26,7 +26,7 @@ export default function FlowList({ token, onLogout }) {
   const { templates, loading: templatesLoading } = useFlowTemplates(token, onLogout)
 
   function handleTemplatePick(template) {
-    creator.create({ name: template.name, graph: template.build() }, { isTemplate: true })
+    creator.handleCreate({ name: template.name, graph: template.build() }, { isTemplate: true })
   }
 
   return (
@@ -44,12 +44,12 @@ export default function FlowList({ token, onLogout }) {
           </p>
         </div>
         <div className="flow-list__actions">
-          <ImportFlow isBusy={creator.isCreating} onImport={creator.create} />
+          <ImportFlow isBusy={creator.isCreating} onImport={creator.handleCreate} />
           <button
             type="button"
             className="btn btn--primary"
             disabled={creator.isCreating}
-            onClick={() => creator.create(NEW_FLOW)}
+            onClick={() => creator.handleCreate(NEW_FLOW)}
           >
             New flow
           </button>

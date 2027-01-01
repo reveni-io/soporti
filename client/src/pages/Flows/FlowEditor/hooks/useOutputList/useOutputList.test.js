@@ -11,7 +11,7 @@ describe('useOutputList', () => {
     expect(result.current.names).toEqual([])
     expect(result.current.nextName).toBe('field_1')
 
-    result.current.add()
+    result.current.handleAdd()
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith(['field_1'])
@@ -22,8 +22,8 @@ describe('useOutputList', () => {
 
     const { result } = renderHook(() => useOutputList({ value: ['reason', 'field_2', 'urgency'], onChange }))
 
-    result.current.rename(1, 'order')
-    result.current.remove(0)
+    result.current.handleRename(1, 'order')
+    result.current.handleRemove(0)
 
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, ['reason', 'order', 'urgency'])

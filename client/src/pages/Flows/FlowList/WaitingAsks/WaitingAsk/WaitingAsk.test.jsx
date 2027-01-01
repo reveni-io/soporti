@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import WaitingAsk from './WaitingAsk.jsx'
 import { flowAskPath } from '../../../block-catalog.js'
+import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 
@@ -15,7 +16,7 @@ describe('WaitingAsk', () => {
   it('answers a yes right from the list and sends what the flow wrote', async () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will delete your data.',
       isEditable: true,
@@ -23,7 +24,7 @@ describe('WaitingAsk', () => {
       createdAt: '2026-12-18T17:20:00.000Z',
     }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: 'yes' } } }))
+    global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: FLOW_YES_PORT } } }))
 
     render(
       <MemoryRouter>
@@ -40,14 +41,17 @@ describe('WaitingAsk', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].method).toBe('POST')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes', text: 'We will delete your data.' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+      answer: FLOW_YES_PORT,
+      text: 'We will delete your data.',
+    })
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
   it('sends only the no when the text cannot change, and says when it fails', async () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will delete your data.',
       isEditable: true,
@@ -71,21 +75,21 @@ describe('WaitingAsk', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'no' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_NO_PORT })
     expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled()
   })
 
   it('links a question to its page instead of answering it here', () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will delete your data.',
       isEditable: true,
       flowName: 'Legal',
       createdAt: '2026-12-18T17:20:00.000Z',
     }
-    const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund?' }
+    const question = { ...approval, id: 6, kind: FLOW_ASK_QUESTION, text: 'Do we refund?' }
 
     render(
       <MemoryRouter>

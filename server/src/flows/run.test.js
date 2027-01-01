@@ -5,8 +5,10 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
+  FLOW_RUN_BROKE,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_GONE,
   FLOW_RUN_RUNNING,
   FLOW_RUN_STOPPED,
   FLOW_WAIT_BLOCK,
@@ -55,9 +57,6 @@ const { createExecutor } = await import('./executors.js')
 const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
 const { continueFlowRun, forgetFlowRuns, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
 
-const RUN_BROKE =
-  'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
-const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 const CHECKPOINTER = { deleteThread: vi.fn() }
 
 describe('flow runs', () => {
@@ -186,9 +185,9 @@ describe('flow runs', () => {
       status: FLOW_RUN_STOPPED,
       steps: [
         { values: {}, port: FLOW_OUT_PORT },
-        { values: {}, stop: RUN_GONE },
+        { values: {}, stop: FLOW_RUN_GONE },
       ],
-      error: RUN_GONE,
+      error: FLOW_RUN_GONE,
     })
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
@@ -218,11 +217,11 @@ describe('flow runs', () => {
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: FLOW_RUN_BROKE })
     expect(notifyFlowEnded).toHaveBeenCalledTimes(1)
     expect(notifyFlowEnded).toHaveBeenCalledWith(
       { id: 3, name: 'Urgent tickets', graph: flow.graph, userId: 7 },
-      { runId: 11, status: FLOW_RUN_FAILED, reason: RUN_BROKE }
+      { runId: 11, status: FLOW_RUN_FAILED, reason: FLOW_RUN_BROKE }
     )
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('Recursion limit reached'))
@@ -258,7 +257,7 @@ describe('flow runs', () => {
 
     expect(waitFlowRun).not.toHaveBeenCalled()
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, steps, error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, steps, error: FLOW_RUN_BROKE })
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('DB down'))
 
@@ -500,7 +499,7 @@ describe('flow runs', () => {
 
     expect(markFlowAnswersUsed).not.toHaveBeenCalled()
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: FLOW_RUN_BROKE })
   })
 
   it('puts a claimed run back to waiting when its answers cannot be read, so a later poll takes it again', async () => {

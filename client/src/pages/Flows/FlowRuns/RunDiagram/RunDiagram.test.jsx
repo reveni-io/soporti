@@ -2,6 +2,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RunDiagram from './RunDiagram.jsx'
+import {
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_STOPPED,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../constants.js'
 
 vi.mock('@xyflow/react', () => {
   return {
@@ -36,22 +44,46 @@ vi.mock('@xyflow/react', () => {
 
 describe('RunDiagram', () => {
   it('shows the flow with each block marked and the lines the run took, and picks a block', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
-    const slack = { id: 's', type: 'slack_message', title: 'Tell the team', ref: 'slack', x: 280, y: 0, values: {} }
-    const note = { id: 'n', type: 'zendesk_note', title: 'Leave a note', ref: 'note', x: 280, y: 120, values: {} }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 0,
+      y: 0,
+      values: {},
+    }
+    const slack = {
+      id: 's',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Tell the team',
+      ref: 'slack',
+      x: 280,
+      y: 0,
+      values: {},
+    }
+    const note = {
+      id: 'n',
+      type: FLOW_ZENDESK_NOTE_BLOCK,
+      title: 'Leave a note',
+      ref: 'note',
+      x: 280,
+      y: 120,
+      values: {},
+    }
     const onPickBlock = vi.fn()
     const graph = {
       blocks: [start, slack, note],
       lines: [
-        { from: 'a', port: 'out', to: 's', max: null },
-        { from: 's', port: 'out', to: 'n', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 's', max: null },
+        { from: 's', port: FLOW_OUT_PORT, to: 'n', max: null },
       ],
     }
 
     render(
       <RunDiagram
         graph={graph}
-        marks={{ blocks: { a: 'done', s: 'stopped' }, ports: new Set(['a:out']) }}
+        marks={{ blocks: { a: FLOW_RUN_DONE, s: FLOW_RUN_STOPPED }, ports: new Set([`a:${FLOW_OUT_PORT}`]) }}
         onPickBlock={onPickBlock}
       />
     )

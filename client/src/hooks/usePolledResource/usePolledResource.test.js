@@ -369,8 +369,9 @@ describe('usePolledResource', () => {
       .mockResolvedValue(respond(other))
 
     const { result, rerender } = renderHook(
-      ({ fetchResource }) =>
-        usePolledResource(fetchResource, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false }),
+      ({ fetchResource }) => {
+        return usePolledResource(fetchResource, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false })
+      },
       { initialProps: { fetchResource: listVideos } }
     )
     await advance(0)

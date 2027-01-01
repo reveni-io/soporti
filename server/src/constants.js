@@ -36,6 +36,8 @@ export const SCHEDULE_STATUS_OK = 'ok'
 export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
 
+export const RUN_NOT_FOUND = 'Run not found.'
+
 export const FLOW_SPENT_PORT = 'spent'
 
 export const FLOW_MAX_BLOCKS = 30
@@ -48,12 +50,18 @@ export const FLOW_TICKET_MAX_LENGTH = 200
 export const FLOW_SAMPLE_MAX_LENGTH = 5000
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
+export const FLOW_MAX_OUTPUTS = 3
 
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
+
+export const FLOW_STOPPED_TEST = 'You stopped the test.'
+export const FLOW_RUN_BROKE =
+  'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
+export const FLOW_RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 
 export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
 export const FLOW_WAIT_TIMES = { ten_minutes: 600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 }
@@ -77,6 +85,8 @@ export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
 export const FLOW_START_KIND = 'start'
 export const FLOW_THINK_KIND = 'think'
 export const FLOW_DECIDE_KIND = 'decide'
+export const FLOW_PAUSE_KIND = 'pause'
+export const FLOW_DO_KIND = 'do'
 
 export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_TICKET_MODE = 'ticket'
@@ -93,6 +103,7 @@ export const FLOW_PASS_PORT = 'pass'
 export const FLOW_WARN_PORT = 'warn'
 
 export const FLOW_NOTES_KEY = '_notes'
+export const FLOW_TEMPLATES_KEY = 'flow_templates'
 
 export const FLOWS_PATH = '/flows'
 export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`

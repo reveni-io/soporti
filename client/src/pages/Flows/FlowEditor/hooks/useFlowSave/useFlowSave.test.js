@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
+import { FLOW_AGENT_BLOCK, FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
 import { findUnsavedDraft } from '../../unsaved-drafts.js'
 import { useFlowSave } from './useFlowSave.js'
 
@@ -326,7 +326,7 @@ describe('useFlowSave', () => {
 
   it('saves a flow too big for a request that outlives the page with an ordinary one when the tab closes', async () => {
     const graph = {
-      blocks: [{ id: 'a', type: 'agent', values: { prompt: 'x'.repeat(OVER_KEEPALIVE_LIMIT) } }],
+      blocks: [{ id: 'a', type: FLOW_AGENT_BLOCK, values: { prompt: 'x'.repeat(OVER_KEEPALIVE_LIMIT) } }],
       lines: [],
     }
 

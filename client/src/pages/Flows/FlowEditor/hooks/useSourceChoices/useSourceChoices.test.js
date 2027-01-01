@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
+import { FLOW_INTEGRATION_PREFIX } from '../../../../../constants.js'
 import { useSourceChoices } from './useSourceChoices.js'
+
+const SHOPIFY = `${FLOW_INTEGRATION_PREFIX}shopify`
+const NOTION = `${FLOW_INTEGRATION_PREFIX}notion`
 
 describe('useSourceChoices', () => {
   it('offers the sources a person can pick, all of them on until some are turned off', () => {
@@ -14,15 +18,15 @@ describe('useSourceChoices', () => {
     const { result } = renderHook(() => useSourceChoices({ integrations, value: undefined, onChange }))
 
     expect(result.current.options).toEqual([
-      { value: 'integration:shopify', name: 'Shopify' },
-      { value: 'integration:notion', name: 'Notion' },
+      { value: SHOPIFY, name: 'Shopify' },
+      { value: NOTION, name: 'Notion' },
     ])
-    expect(result.current.isPicked('integration:notion')).toBe(true)
+    expect(result.current.isPicked(NOTION)).toBe(true)
 
-    result.current.toggle('integration:notion')
+    result.current.handleToggle(NOTION)
 
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith(['integration:shopify'])
+    expect(onChange).toHaveBeenCalledWith([SHOPIFY])
   })
 
   it('stores every source as none picked, and never turns off the last one', () => {
@@ -32,12 +36,12 @@ describe('useSourceChoices', () => {
     ]
     const onChange = vi.fn()
 
-    const { result } = renderHook(() => useSourceChoices({ integrations, value: ['integration:shopify'], onChange }))
+    const { result } = renderHook(() => useSourceChoices({ integrations, value: [SHOPIFY], onChange }))
 
-    expect(result.current.isPicked('integration:notion')).toBe(false)
+    expect(result.current.isPicked(NOTION)).toBe(false)
 
-    result.current.toggle('integration:shopify')
-    result.current.toggle('integration:notion')
+    result.current.handleToggle(SHOPIFY)
+    result.current.handleToggle(NOTION)
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith([])

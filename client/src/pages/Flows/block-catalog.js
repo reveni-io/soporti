@@ -17,7 +17,11 @@ import {
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_DECIDE_KIND,
+  FLOW_DO_KIND,
+  FLOW_PAUSE_KIND,
   FLOW_START_KIND,
+  FLOW_THINK_KIND,
   FLOW_WAIT_BLOCK,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
@@ -26,11 +30,6 @@ import {
   SCHEDULE_HOURLY,
 } from '../../constants.js'
 import { ROUTES } from '../../router/constants.js'
-
-const THINK_KIND = 'think'
-const DECIDE_KIND = 'decide'
-const PAUSE_KIND = 'pause'
-const DO_KIND = 'do'
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 
@@ -65,13 +64,13 @@ function describeScheduleStart(values) {
 export const BLOCK_KINDS = [
   { kind: FLOW_START_KIND, name: 'Starts', about: 'Starts the flow. A flow has one of these.' },
   {
-    kind: THINK_KIND,
+    kind: FLOW_THINK_KIND,
     name: 'Thinks',
     about: 'Only reads. Writing anywhere is the job of the blocks that do things.',
   },
-  { kind: DECIDE_KIND, name: 'Decides', about: 'Chooses which line the flow follows.' },
-  { kind: PAUSE_KIND, name: 'Waits', about: 'The flow stops here and goes on later, even days later.' },
-  { kind: DO_KIND, name: 'Does', about: 'Writes outside Soporti, with exactly this text.' },
+  { kind: FLOW_DECIDE_KIND, name: 'Decides', about: 'Chooses which line the flow follows.' },
+  { kind: FLOW_PAUSE_KIND, name: 'Waits', about: 'The flow stops here and goes on later, even days later.' },
+  { kind: FLOW_DO_KIND, name: 'Does', about: 'Writes outside Soporti, with exactly this text.' },
 ]
 
 export const BLOCK_TYPES = {
@@ -101,7 +100,7 @@ export const BLOCK_TYPES = {
     ref: 'run',
   },
   [FLOW_AGENT_BLOCK]: {
-    kind: THINK_KIND,
+    kind: FLOW_THINK_KIND,
     name: 'Agent',
     hint: 'Reads your sources and answers with the fields you ask for',
     icon: 'bot',
@@ -109,7 +108,7 @@ export const BLOCK_TYPES = {
     ref: 'agent',
   },
   [FLOW_BOT_BLOCK]: {
-    kind: THINK_KIND,
+    kind: FLOW_THINK_KIND,
     name: 'Ask a bot',
     hint: 'Hands the work to one of your bots, with its memory',
     icon: 'bot',
@@ -117,7 +116,7 @@ export const BLOCK_TYPES = {
     ref: 'bot',
   },
   [FLOW_CONDITION_BLOCK]: {
-    kind: DECIDE_KIND,
+    kind: FLOW_DECIDE_KIND,
     name: 'If / else',
     hint: 'Compares a field and picks a line. It calls no model.',
     icon: 'help-circle',
@@ -125,7 +124,7 @@ export const BLOCK_TYPES = {
     ref: 'check',
   },
   [FLOW_GUARD_BLOCK]: {
-    kind: DECIDE_KIND,
+    kind: FLOW_DECIDE_KIND,
     name: 'Guard',
     hint: 'A guard checks the text before it goes on, and it passes or warns',
     icon: 'shield',
@@ -133,7 +132,7 @@ export const BLOCK_TYPES = {
     ref: 'guard',
   },
   [FLOW_APPROVAL_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     name: 'Ask for a yes',
     hint: 'Shows someone what is about to go out, and they can edit it',
     icon: 'check',
@@ -141,7 +140,7 @@ export const BLOCK_TYPES = {
     ref: 'approval',
   },
   [FLOW_QUESTION_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     name: 'Ask a question',
     hint: 'Someone writes the answer and the next blocks use it',
     icon: 'help-center',
@@ -149,7 +148,7 @@ export const BLOCK_TYPES = {
     ref: 'question',
   },
   [FLOW_WAIT_BLOCK]: {
-    kind: PAUSE_KIND,
+    kind: FLOW_PAUSE_KIND,
     name: 'Wait',
     hint: 'Goes on after some time',
     icon: 'clock',
@@ -157,7 +156,7 @@ export const BLOCK_TYPES = {
     ref: 'wait',
   },
   [FLOW_SLACK_MESSAGE_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     name: 'Slack message',
     hint: 'Posts in a channel as the bot',
     icon: 'compose',
@@ -165,7 +164,7 @@ export const BLOCK_TYPES = {
     ref: 'slack',
   },
   [FLOW_ZENDESK_NOTE_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     name: 'Zendesk note',
     hint: 'Leaves an internal note in the ticket',
     icon: 'edit',
@@ -173,7 +172,7 @@ export const BLOCK_TYPES = {
     ref: 'note',
   },
   [FLOW_SHORTCUT_STORY_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     name: 'Shortcut story',
     hint: 'Files a story or comments on one, in your name',
     icon: 'shortcut',
@@ -182,7 +181,7 @@ export const BLOCK_TYPES = {
     ref: 'story',
   },
   [FLOW_GMAIL_REPLY_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     name: 'Gmail reply',
     hint: 'Answers the email that started the flow, as a draft or sent',
     icon: 'gmail',
@@ -191,7 +190,7 @@ export const BLOCK_TYPES = {
     ref: 'reply',
   },
   [FLOW_GMAIL_LABEL_BLOCK]: {
-    kind: DO_KIND,
+    kind: FLOW_DO_KIND,
     name: 'Gmail label',
     hint: 'Puts a label on the email that started the flow',
     icon: 'gmail',

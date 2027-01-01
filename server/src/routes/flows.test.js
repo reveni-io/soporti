@@ -13,7 +13,9 @@ import {
   FLOW_RUN_WAITING,
   FLOW_SAMPLE_MAX_LENGTH,
   FLOW_TICKET_MAX_LENGTH,
+  FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  RUN_NOT_FOUND,
 } from '../constants.js'
 
 vi.mock('../db/flows.js', () => {
@@ -252,7 +254,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -263,7 +265,7 @@ describe('flows routes', () => {
         ...start,
         x: 0,
         title: 'Tickets',
-        values: { mode: 'ticket', view: { title: 'Support inbox', id: '360001' } },
+        values: { mode: FLOW_TICKET_MODE, view: { title: 'Support inbox', id: '360001' } },
       }
 
       getFlow.mockResolvedValue({ ...flow, graph: { ...readyGraph, blocks: [stored] } })
@@ -313,7 +315,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -352,7 +354,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -459,7 +461,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -499,7 +501,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -550,7 +552,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -612,7 +614,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -665,7 +667,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -699,7 +701,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -741,7 +743,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -794,7 +796,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -823,7 +825,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -858,7 +860,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -892,7 +894,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -918,7 +920,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -957,7 +959,7 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
@@ -1026,7 +1028,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -1038,7 +1040,10 @@ describe('flows routes', () => {
 
       expect(bad.status).toBe(400)
       expect(bad.body).toEqual({ error: 'Invalid run ID.' })
-      expect((await request(app).post('/3/runs/11/go-on')).status).toBe(404)
+      const missing = await request(app).post('/3/runs/11/go-on')
+
+      expect(missing.status).toBe(404)
+      expect(missing.body).toEqual({ error: RUN_NOT_FOUND })
 
       const res = await request(app).post('/3/runs/11/go-on')
 
@@ -1061,7 +1066,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -1104,7 +1109,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -1172,7 +1177,7 @@ describe('flows routes', () => {
               ref: 'ticket',
               x: 48,
               y: 300,
-              values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+              values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
             },
           ],
           lines: [],
@@ -1212,7 +1217,7 @@ describe('flows routes', () => {
                 ref: 'ticket',
                 x: 48,
                 y: 300,
-                values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+                values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
               },
             ],
             lines: [],
@@ -1308,14 +1313,14 @@ describe('flows routes', () => {
             ref: 'ticket',
             x: 48,
             y: 300,
-            values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+            values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
           },
         ],
         lines: [],
       }
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const sample = { subject: 'My order arrived broken', customer: 'Alex', body: 'The box was crushed.' }
-      const start = { ...readyGraph.blocks[0], values: { mode: 'ticket' } }
+      const start = { ...readyGraph.blocks[0], values: { mode: FLOW_TICKET_MODE } }
 
       getFlow.mockResolvedValue({ ...flow, graph: { blocks: [start], lines: [] } })
 

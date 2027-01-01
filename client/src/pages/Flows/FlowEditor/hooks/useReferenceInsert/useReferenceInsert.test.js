@@ -28,15 +28,15 @@ describe('useReferenceInsert', () => {
       initialProps: { value: undefined },
     })
 
-    result.current.insert(REPLY)
+    result.current.handleInsert(REPLY)
 
     rerender({ value: 'Check' })
 
-    result.current.insert(REPLY)
+    result.current.handleInsert(REPLY)
 
     rerender({ value: 'Check ' })
 
-    result.current.insert(REPLY)
+    result.current.handleInsert(REPLY)
 
     expect(result.current.text).toBe('Check ')
     expect(onChange).toHaveBeenCalledTimes(3)

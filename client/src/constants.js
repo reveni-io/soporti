@@ -100,7 +100,13 @@ export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
 export const FLOW_OPERATOR_IS = 'is'
 export const FLOW_OPERATOR_IS_NOT = 'is_not'
 export const FLOW_OPERATOR_CONTAINS = 'contains'
+
 export const FLOW_START_KIND = 'start'
+export const FLOW_THINK_KIND = 'think'
+export const FLOW_DECIDE_KIND = 'decide'
+export const FLOW_PAUSE_KIND = 'pause'
+export const FLOW_DO_KIND = 'do'
+
 export const FLOW_TEXT_FIELD = 'text'
 export const FLOW_TIME_FIELD = 'time'
 export const FLOW_AREA_FIELD = 'area'
@@ -123,11 +129,14 @@ export const FLOW_PASS_PORT = 'pass'
 export const FLOW_WARN_PORT = 'warn'
 
 export const FLOW_INTEGRATION_PREFIX = 'integration:'
+
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
 export const FLOW_EACH_MESSAGE_MODE = 'message'
+
 export const FLOW_GMAIL_SEND = 'send'
 export const FLOW_GMAIL_DRAFT = 'draft'
+
 export const FLOW_SHORTCUT_BUG = 'bug'
 export const FLOW_SHORTCUT_FEATURE = 'feature'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
@@ -181,6 +190,7 @@ export const FLOW_TIME_NONE = 'none'
 
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
+export const FLOW_MAX_OUTPUTS = 3
 
 export const FLOW_CUSTOMER_FIELD = 'customer'
 export const FLOW_SUBJECT_FIELD = 'subject'

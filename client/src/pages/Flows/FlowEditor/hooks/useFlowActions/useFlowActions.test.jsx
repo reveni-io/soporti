@@ -41,7 +41,7 @@ describe('useFlowActions', () => {
 
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
-    await act(() => result.current.toggle(flush))
+    await act(() => result.current.handleToggle(flush))
 
     expect(order).toEqual(['flush', 'patch'])
     expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -66,11 +66,11 @@ describe('useFlowActions', () => {
       wrapper: RouterWrapper,
     })
 
-    await act(() => result.current.toggle(flush))
+    await act(() => result.current.handleToggle(flush))
 
     expect(result.current.notice).toBe('Add a block that starts the flow.')
 
-    await act(() => result.current.toggle(flush))
+    await act(() => result.current.handleToggle(flush))
 
     const turnOn = {
       method: 'PATCH',
@@ -127,7 +127,7 @@ describe('useFlowActions', () => {
 
     const { result } = renderHook(() => useActionsAndPath({ flow, token: 'tok' }), { wrapper: RouterWrapper })
 
-    await act(() => result.current.remove())
+    await act(() => result.current.handleRemove())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOW_URL_RE), {

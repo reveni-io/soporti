@@ -2,12 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { toEdge, toNode } from '../../../flow-graph.js'
 import { useGraphHistory } from './useGraphHistory.js'
+import { FLOW_AGENT_BLOCK, FLOW_OUT_PORT, FLOW_SCHEDULE_BLOCK } from '../../../../../constants.js'
 
 describe('useGraphHistory', () => {
   it('puts the drawing back as it was before the last change', () => {
-    const start = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
-    const agent = { id: 'b2', type: 'agent', title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
-    const line = { from: 'b1', port: 'out', to: 'b2', max: null }
+    const start = { id: 'b1', type: FLOW_SCHEDULE_BLOCK, title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
+    const agent = { id: 'b2', type: FLOW_AGENT_BLOCK, title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
+    const line = { from: 'b1', port: FLOW_OUT_PORT, to: 'b2', max: null }
     const setNodes = vi.fn()
     const setEdges = vi.fn()
 
@@ -25,7 +26,7 @@ describe('useGraphHistory', () => {
 
     rerender({ nodes: [toNode(start), toNode({ ...agent, title: 'Look again' })], edges: [toEdge(line)] })
 
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(setNodes).toHaveBeenCalledTimes(1)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(start), toNode(agent)])
@@ -33,7 +34,7 @@ describe('useGraphHistory', () => {
     expect(setEdges).toHaveBeenLastCalledWith([toEdge(line)])
     expect(result.current.canUndo).toBe(true)
 
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(setNodes).toHaveBeenCalledTimes(2)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
@@ -41,7 +42,7 @@ describe('useGraphHistory', () => {
     expect(setEdges).toHaveBeenLastCalledWith([])
     expect(result.current.canUndo).toBe(false)
 
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(setNodes).toHaveBeenCalledTimes(2)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
@@ -50,7 +51,7 @@ describe('useGraphHistory', () => {
   })
 
   it('takes several changes of the same kind in a row as one', () => {
-    const start = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
+    const start = { id: 'b1', type: FLOW_SCHEDULE_BLOCK, title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
     const setNodes = vi.fn()
 
     const { result } = renderHook(() => {
@@ -59,7 +60,7 @@ describe('useGraphHistory', () => {
 
     act(() => result.current.remember('change:b1'))
     act(() => result.current.remember('change:b1'))
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(result.current.canUndo).toBe(false)
     expect(setNodes).toHaveBeenCalledTimes(1)
@@ -67,9 +68,9 @@ describe('useGraphHistory', () => {
   })
 
   it('takes one gesture that changes blocks and lines as one step, and two gestures as two', () => {
-    const start = { id: 'b1', type: 'schedule', title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
-    const agent = { id: 'b2', type: 'agent', title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
-    const line = { from: 'b1', port: 'out', to: 'b2', max: null }
+    const start = { id: 'b1', type: FLOW_SCHEDULE_BLOCK, title: 'Every day', ref: 'morning', x: 48, y: 200, values: {} }
+    const agent = { id: 'b2', type: FLOW_AGENT_BLOCK, title: 'Look', ref: 'look', x: 328, y: 200, values: {} }
+    const line = { from: 'b1', port: FLOW_OUT_PORT, to: 'b2', max: null }
     const setNodes = vi.fn()
     const setEdges = vi.fn()
 
@@ -88,7 +89,7 @@ describe('useGraphHistory', () => {
 
     rerender({ nodes: [toNode({ ...start, title: 'Every hour' })], edges: [] })
 
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(setNodes).toHaveBeenCalledTimes(1)
     expect(setNodes).toHaveBeenLastCalledWith([toNode(start)])
@@ -96,7 +97,7 @@ describe('useGraphHistory', () => {
     expect(setEdges).toHaveBeenLastCalledWith([])
     expect(result.current.canUndo).toBe(true)
 
-    act(() => result.current.undo())
+    act(() => result.current.handleUndo())
 
     expect(result.current.canUndo).toBe(false)
     expect(setNodes).toHaveBeenCalledTimes(2)

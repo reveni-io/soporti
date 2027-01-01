@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { buildScheduledTrigger, findScheduledItems } from './schedule-trigger.js'
+import { SCHEDULE_WEEKLY } from '../constants.js'
 
 describe('findScheduledItems', () => {
   beforeEach(() => {
@@ -11,7 +12,7 @@ describe('findScheduledItems', () => {
   })
 
   it('starts the flow once when its time has come, with when it last ran', async () => {
-    const weeklyFriday = { values: { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
+    const weeklyFriday = { values: { repeats: SCHEDULE_WEEKLY, day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
 
     vi.setSystemTime(new Date('2026-12-18T12:03:00Z'))
 
@@ -29,7 +30,7 @@ describe('findScheduledItems', () => {
   })
 
   it('waits and keeps the last check while its time has not come', async () => {
-    const weeklyFriday = { values: { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
+    const weeklyFriday = { values: { repeats: SCHEDULE_WEEKLY, day: 5, at: '13:00', timezone: 'Europe/Madrid' } }
     const lastFriday = new Date('2026-12-11T12:00:00Z')
 
     vi.setSystemTime(new Date('2026-12-18T11:58:00Z'))

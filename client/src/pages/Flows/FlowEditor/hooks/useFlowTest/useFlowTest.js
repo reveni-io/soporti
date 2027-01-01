@@ -40,7 +40,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     }
   }
 
-  function start(sample) {
+  function handleStart(sample) {
     return act(async () => {
       await flush()
       const { run } = await testFlow(token, flowId, sample)
@@ -50,7 +50,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     })
   }
 
-  function stop() {
+  function handleStop() {
     return act(async () => {
       await stopFlowTest(token, flowId)
       await reload()
@@ -76,8 +76,8 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     marks: markTest(data),
     error: actionError ?? error,
     isBusy,
-    start,
-    stop,
+    handleStart,
+    handleStop,
     markAnswered,
     forBlock,
   }

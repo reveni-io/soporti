@@ -3,16 +3,28 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_EACH_MESSAGE_MODE,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GUARD_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_OPERATOR_CONTAINS,
+  FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_BUG,
+  FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_FEATURE,
   FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_THREAD_MODE,
+  FLOW_TICKET_MODE,
   FLOW_WAIT_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  SCHEDULE_HOURLY,
+  SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
   SCHEDULE_WEEKDAY_MAX,
+  SCHEDULE_WEEKLY,
 } from '../constants.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
 
@@ -23,8 +35,8 @@ describe('parseBlockValues', () => {
     const tickets = { type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }
 
     expect(parseBlockValues(agent, undefined)).toEqual({ value: { prompt: '', sources: [], outputs: [] } })
-    expect(parseBlockValues(condition, {})).toEqual({ value: { field: '', operator: 'is', value: '' } })
-    expect(parseBlockValues(tickets, {})).toEqual({ value: { view: null, mode: 'ticket' } })
+    expect(parseBlockValues(condition, {})).toEqual({ value: { field: '', operator: FLOW_OPERATOR_IS, value: '' } })
+    expect(parseBlockValues(tickets, {})).toEqual({ value: { view: null, mode: FLOW_TICKET_MODE } })
   })
 
   it('keeps valid values and drops keys the block does not have', () => {
@@ -39,17 +51,20 @@ describe('parseBlockValues', () => {
   it('keeps the id and the trimmed title of a Zendesk view', () => {
     const tickets = { type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }
 
-    const result = parseBlockValues(tickets, { view: { id: 360001, title: '  Support inbox ' }, mode: 'message' })
+    const result = parseBlockValues(tickets, {
+      view: { id: 360001, title: '  Support inbox ' },
+      mode: FLOW_EACH_MESSAGE_MODE,
+    })
 
-    expect(result).toEqual({ value: { view: { id: '360001', title: 'Support inbox' }, mode: 'message' } })
+    expect(result).toEqual({ value: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_EACH_MESSAGE_MODE } })
   })
 
   it('runs a Gmail flow once per conversation or for each new email, the values the editor saves', () => {
     const emails = { type: FLOW_GMAIL_EMAILS_BLOCK, title: 'New emails' }
 
-    expect(parseBlockValues(emails, { query: 'label:legal', mode: 'thread' }).value.mode).toBe('thread')
-    expect(parseBlockValues(emails, { query: 'label:legal', mode: 'message' }).value.mode).toBe('message')
-    expect(parseBlockValues(emails, { query: 'label:legal', mode: 'ticket' }).error).toBe(
+    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_THREAD_MODE }).value.mode).toBe('thread')
+    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_EACH_MESSAGE_MODE }).value.mode).toBe('message')
+    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_TICKET_MODE }).error).toBe(
       '"Run the flow" in "New emails" must be one of: thread, message.'
     )
   })
@@ -57,9 +72,13 @@ describe('parseBlockValues', () => {
   it('keeps a reference to a field of another block', () => {
     const condition = { type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?' }
 
-    const result = parseBlockValues(condition, { field: '@triage.urgency', operator: 'is_not', value: 'high' })
+    const result = parseBlockValues(condition, {
+      field: '@triage.urgency',
+      operator: FLOW_OPERATOR_IS_NOT,
+      value: 'high',
+    })
 
-    expect(result).toEqual({ value: { field: '@triage.urgency', operator: 'is_not', value: 'high' } })
+    expect(result).toEqual({ value: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS_NOT, value: 'high' } })
   })
 
   it.each([
@@ -146,7 +165,7 @@ describe('parseBlockValues on a block that picks something', () => {
 describe('parseBlockValues on a schedule', () => {
   it('keeps a valid time, day and time zone', () => {
     const schedule = { type: FLOW_SCHEDULE_BLOCK, title: 'Every Friday' }
-    const values = { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' }
+    const values = { repeats: SCHEDULE_WEEKLY, day: 5, at: '13:00', timezone: 'Europe/Madrid' }
 
     expect(parseBlockValues(schedule, values)).toEqual({ value: values })
   })
@@ -154,7 +173,9 @@ describe('parseBlockValues on a schedule', () => {
   it('fills the fields left out', () => {
     const schedule = { type: FLOW_SCHEDULE_BLOCK, title: 'Every Friday' }
 
-    expect(parseBlockValues(schedule, {})).toEqual({ value: { repeats: 'hourly', day: 1, at: '', timezone: '' } })
+    expect(parseBlockValues(schedule, {})).toEqual({
+      value: { repeats: SCHEDULE_HOURLY, day: 1, at: '', timezone: '' },
+    })
   })
 
   it.each([
@@ -169,11 +190,11 @@ describe('parseBlockValues on a schedule', () => {
     ],
     [{ timezone: 'Mars/Olympus' }, '"Time zone" in "Every Friday" must be a time zone like Europe/Madrid.'],
     [
-      { repeats: 'weekly', day: SCHEDULE_WEEKDAY_MAX + 1 },
+      { repeats: SCHEDULE_WEEKLY, day: SCHEDULE_WEEKDAY_MAX + 1 },
       `"Day" in "Every Friday" must be a day of the week, from 0 (Sunday) to ${SCHEDULE_WEEKDAY_MAX}.`,
     ],
     [
-      { repeats: 'monthly', day: 0 },
+      { repeats: SCHEDULE_MONTHLY, day: 0 },
       `"Day" in "Every Friday" must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}.`,
     ],
   ])('rejects an invalid value (%#)', (values, message) => {
@@ -232,10 +253,13 @@ describe('findMissingValue', () => {
     const condition = { type: FLOW_CONDITION_BLOCK, title: 'Urgent?' }
 
     expect(
-      findMissingValue({ ...condition, values: { field: '@ticket.subject', operator: 'contains', value: '' } })
+      findMissingValue({
+        ...condition,
+        values: { field: '@ticket.subject', operator: FLOW_OPERATOR_CONTAINS, value: '' },
+      })
     ).toBe('Fill in "Value" in "Urgent?".')
     expect(
-      findMissingValue({ ...condition, values: { field: '@ticket.subject', operator: 'is', value: '' } })
+      findMissingValue({ ...condition, values: { field: '@ticket.subject', operator: FLOW_OPERATOR_IS, value: '' } })
     ).toBeNull()
   })
 
@@ -243,20 +267,22 @@ describe('findMissingValue', () => {
     const story = { type: FLOW_SHORTCUT_STORY_BLOCK, title: 'File it' }
     const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
 
-    expect(findMissingValue({ ...story, values: { how: 'bug', team: null, story: '', text: 'Broken' } })).toBe(
-      'Fill in "Team" in "File it".'
-    )
-    expect(findMissingValue({ ...story, values: { how: 'comment', team: null, story: '', text: 'More' } })).toBe(
-      'Fill in "Story" in "File it".'
-    )
-    expect(findMissingValue({ ...story, values: { how: 'feature', team, story: '', text: 'Idea' } })).toBeNull()
+    expect(
+      findMissingValue({ ...story, values: { how: FLOW_SHORTCUT_BUG, team: null, story: '', text: 'Broken' } })
+    ).toBe('Fill in "Team" in "File it".')
+    expect(
+      findMissingValue({ ...story, values: { how: FLOW_SHORTCUT_COMMENT, team: null, story: '', text: 'More' } })
+    ).toBe('Fill in "Story" in "File it".')
+    expect(
+      findMissingValue({ ...story, values: { how: FLOW_SHORTCUT_FEATURE, team, story: '', text: 'Idea' } })
+    ).toBeNull()
   })
 
   it('returns null when every required field has a value', () => {
     const block = {
       type: FLOW_CONDITION_BLOCK,
       title: 'Is it urgent?',
-      values: { field: '@triage.urgency', operator: 'is', value: '' },
+      values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: '' },
     }
 
     expect(findMissingValue(block)).toBeNull()

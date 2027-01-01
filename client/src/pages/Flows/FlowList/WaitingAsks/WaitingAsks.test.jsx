@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { flowAskPath } from '../../block-catalog.js'
 import WaitingAsks from './WaitingAsks.jsx'
+import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../../constants.js'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
 
@@ -10,7 +11,7 @@ describe('WaitingAsks', () => {
   it('lists everything that waits for you', () => {
     const approval = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will delete your data.',
       isEditable: true,
@@ -19,7 +20,7 @@ describe('WaitingAsks', () => {
     }
     const question = {
       id: 6,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       title: 'Ask',
       text: 'Do we refund?',
       flowName: 'Refunds',

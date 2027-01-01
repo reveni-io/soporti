@@ -6,11 +6,11 @@ const JSON_ROWS = 12
 const EXAMPLE = '{ "name": "Legal replies", "graph": { "blocks": [], "lines": [] } }'
 
 export default function ImportFlow({ isBusy, onImport }) {
-  const { isOpen, open, close, text, setText, error, submit } = useImportFlow({ onImport })
+  const { isOpen, handleOpen, handleClose, text, setText, error, handleImport } = useImportFlow({ onImport })
 
   function handleSubmit(event) {
     event.preventDefault()
-    submit()
+    handleImport()
   }
 
   function handleTextChange(event) {
@@ -19,11 +19,11 @@ export default function ImportFlow({ isBusy, onImport }) {
 
   return (
     <>
-      <button type="button" className="btn btn--secondary" disabled={isBusy} onClick={open}>
+      <button type="button" className="btn btn--secondary" disabled={isBusy} onClick={handleOpen}>
         Import JSON
       </button>
       {isOpen && (
-        <ModalFrame title="Import a flow" className="import-flow" onClose={close}>
+        <ModalFrame title="Import a flow" className="import-flow" onClose={handleClose}>
           <form className="import-flow__form" onSubmit={handleSubmit}>
             <p className="import-flow__help">
               Paste the JSON of a flow: its name and its graph, with the blocks and the lines between them. It opens as

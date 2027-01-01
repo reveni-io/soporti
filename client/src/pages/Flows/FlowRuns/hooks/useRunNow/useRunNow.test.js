@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useRunNow } from './useRunNow.js'
+import { FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../../constants.js'
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 
@@ -14,7 +15,7 @@ describe('useRunNow', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 8 } }, 202))
 
-    const flow = { id: 3, graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: {} }], lines: [] } }
+    const flow = { id: 3, graph: { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: {} }], lines: [] } }
 
     const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout: vi.fn(), onStarted }))
 
@@ -25,7 +26,7 @@ describe('useRunNow', () => {
 
     expect(result.current.canStart).toBe(true)
 
-    await act(() => result.current.start())
+    await act(() => result.current.handleStart())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
@@ -45,18 +46,18 @@ describe('useRunNow', () => {
       .mockResolvedValueOnce(respond({ error: 'The flow is not ready.' }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
 
-    const flow = { id: 4, graph: { blocks: [{ id: 'a', type: 'schedule', values: {} }], lines: [] } }
+    const flow = { id: 4, graph: { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK, values: {} }], lines: [] } }
 
     const { result } = renderHook(() => useRunNow({ flow, token: 'tok', onLogout, onStarted }))
 
     expect(result.current.canStart).toBe(true)
 
-    await act(() => result.current.start())
+    await act(() => result.current.handleStart())
 
     expect(result.current.error).toBe('The flow is not ready.')
     expect(result.current.isStarting).toBe(false)
 
-    await act(() => result.current.start())
+    await act(() => result.current.handleStart())
 
     expect(result.current.error).toBeNull()
     expect(onLogout).toHaveBeenCalledTimes(1)

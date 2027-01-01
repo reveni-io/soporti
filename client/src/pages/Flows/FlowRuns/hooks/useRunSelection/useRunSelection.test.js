@@ -26,15 +26,15 @@ describe('useRunSelection', () => {
     expect(result.current.run).toBe(first)
     expect(result.current.step).toBe(first.steps[0])
 
-    act(() => result.current.pickBlock('a'))
+    act(() => result.current.handleBlockPick('a'))
 
     expect(result.current.step).toBe(first.steps[2])
 
-    act(() => result.current.pickBlock('z'))
+    act(() => result.current.handleBlockPick('z'))
 
     expect(result.current.step).toBe(first.steps[2])
 
-    act(() => result.current.pickRun(second.id))
+    act(() => result.current.handleRunPick(second.id))
 
     expect(result.current.run).toBe(second)
     expect(result.current.step).toBe(second.steps[0])
@@ -60,7 +60,7 @@ describe('useRunSelection', () => {
       wrapper: routerAt(RUNS_PATH),
     })
 
-    act(() => result.current.pickStep(1))
+    act(() => result.current.handleStepPick(1))
 
     rerender({ runs: [newer, first], reload: vi.fn() })
 
@@ -91,7 +91,7 @@ describe('useRunSelection', () => {
       wrapper: routerAt(RUNS_PATH),
     })
 
-    act(() => result.current.pickStep(2))
+    act(() => result.current.handleStepPick(2))
 
     rerender({ runs: [{ ...first, steps: first.steps.slice(0, 1) }], reload: vi.fn() })
 
@@ -114,7 +114,7 @@ describe('useRunSelection', () => {
       wrapper: routerAt(RUNS_PATH),
     })
 
-    await act(() => result.current.takeStarted(started))
+    await act(() => result.current.handleStarted(started))
 
     rerender({ runs: [first, started], reload })
 

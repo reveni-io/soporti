@@ -7,17 +7,21 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GMAIL_SEND,
   FLOW_GUARD_BLOCK,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_BUG,
+  FLOW_SHORTCUT_COMMENT,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_WAIT_BLOCK,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  GMAIL_WRITE_DRAFT,
 } from '../constants.js'
 
 vi.mock('../schedules/unattended-run.js', () => {
@@ -498,7 +502,7 @@ describe('createExecutor', () => {
       const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
       const block = {
         type: FLOW_SHORTCUT_STORY_BLOCK,
-        values: { how: 'bug', team, text: 'Missing items\n@triage.summary' },
+        values: { how: FLOW_SHORTCUT_BUG, team, text: 'Missing items\n@triage.summary' },
       }
 
       const result = await createExecutor(run)(block, outputs)
@@ -538,7 +542,7 @@ describe('createExecutor', () => {
       const block = {
         type: FLOW_SHORTCUT_STORY_BLOCK,
         values: {
-          how: 'bug',
+          how: FLOW_SHORTCUT_BUG,
           team: { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' },
           text: 'Missing items',
         },
@@ -573,14 +577,14 @@ describe('createExecutor', () => {
       const story = {
         type: FLOW_SHORTCUT_STORY_BLOCK,
         values: {
-          how: 'bug',
+          how: FLOW_SHORTCUT_BUG,
           team: { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' },
           text: 'Broken\n@ticket.body',
         },
       }
       const comment = {
         type: FLOW_SHORTCUT_STORY_BLOCK,
-        values: { how: 'comment', story: '812', text: '@ticket.body' },
+        values: { how: FLOW_SHORTCUT_COMMENT, story: '812', text: '@ticket.body' },
       }
 
       await createExecutor(run)(story, outputs)
@@ -616,7 +620,11 @@ describe('createExecutor', () => {
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
       const block = {
         type: FLOW_SHORTCUT_STORY_BLOCK,
-        values: { how: 'comment', story: 'https://app.shortcut.com/x/story/812/missing', text: '@triage.summary' },
+        values: {
+          how: FLOW_SHORTCUT_COMMENT,
+          story: 'https://app.shortcut.com/x/story/812/missing',
+          text: '@triage.summary',
+        },
       }
 
       const result = await createExecutor(run)(block, outputs)
@@ -643,7 +651,10 @@ describe('createExecutor', () => {
         },
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
-      const block = { type: FLOW_SHORTCUT_STORY_BLOCK, values: { how: 'comment', story: 'the big one', text: 'More' } }
+      const block = {
+        type: FLOW_SHORTCUT_STORY_BLOCK,
+        values: { how: FLOW_SHORTCUT_COMMENT, story: 'the big one', text: 'More' },
+      }
       const startsWithDigits = { ...block, values: { ...block.values, story: '2 open questions' } }
 
       await expect(createExecutor(run)(block, outputs)).rejects.toThrow('"the big one" is not a Shortcut story')
@@ -678,10 +689,10 @@ describe('createExecutor', () => {
     createDraft.mockResolvedValue({ url: 'https://mail.google.com/mail/#drafts/d1' })
     sendEmail.mockResolvedValue({ url: 'https://mail.google.com/mail/#all/t1' })
 
-    const draft = { type: FLOW_GMAIL_REPLY_BLOCK, values: { how: 'draft', text: 'Hello, @triage.summary' } }
+    const draft = { type: FLOW_GMAIL_REPLY_BLOCK, values: { how: GMAIL_WRITE_DRAFT, text: 'Hello, @triage.summary' } }
 
     const drafted = await createExecutor(run)(draft, outputs)
-    const sent = await createExecutor(run)({ ...draft, values: { ...draft.values, how: 'send' } }, outputs)
+    const sent = await createExecutor(run)({ ...draft, values: { ...draft.values, how: FLOW_GMAIL_SEND } }, outputs)
 
     expect(drafted).toEqual({ values: { link: 'https://mail.google.com/mail/#drafts/d1' }, port: FLOW_OUT_PORT })
     expect(sent).toEqual({ values: { link: 'https://mail.google.com/mail/#all/t1' }, port: FLOW_OUT_PORT })
@@ -845,7 +856,7 @@ describe('createExecutor', () => {
     const story = await execute(
       {
         type: FLOW_SHORTCUT_STORY_BLOCK,
-        values: { how: 'bug', team: { id: '5f1c2b3a-0000-4000-8000-000000000001' }, text: '@ticket.body' },
+        values: { how: FLOW_SHORTCUT_BUG, team: { id: '5f1c2b3a-0000-4000-8000-000000000001' }, text: '@ticket.body' },
       },
       outputs
     )
@@ -928,7 +939,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      await createExecutor(run)(ask('approval', { who: 'lead@example.com', text: 'Go?' }), outputs)
+      await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { who: 'lead@example.com', text: 'Go?' }), outputs)
 
       expect(findUserByEmail).not.toHaveBeenCalled()
       expect(interrupt).toHaveBeenCalledTimes(1)
@@ -952,7 +963,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const result = await createExecutor(run)(ask('approval', { text: '@triage.summary' }), outputs)
+      const result = await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' }), outputs)
 
       expect(interrupt).toHaveBeenCalledTimes(1)
       expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: 'Two items missing.', isEditable: true })
@@ -981,7 +992,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const result = await createExecutor(run)(ask('approval', { text: '@ticket.body' }), outputs)
+      const result = await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { text: '@ticket.body' }), outputs)
 
       expect(interrupt).toHaveBeenCalledTimes(1)
       expect(interrupt).toHaveBeenCalledWith({ blockId: 'q', userId: 7, text: trigger.body, isEditable: false })
@@ -1005,7 +1016,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const result = await createExecutor(run)(ask('approval', { text: '@triage.summary' }), outputs)
+      const result = await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' }), outputs)
 
       expect(result).toEqual({
         values: { text: 'Two items missing.' },
@@ -1032,7 +1043,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const result = await createExecutor(run)(ask('approval', { text: '@triage.summary' }), outputs)
+      const result = await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' }), outputs)
 
       expect(result).toEqual({
         values: { text: 'Two items missing.' },
@@ -1061,7 +1072,7 @@ describe('createExecutor', () => {
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
       const result = await createExecutor(run)(
-        ask('approval', { who: 'lead@example.com', text: 'Refund @ticket.customer?' }),
+        ask(FLOW_APPROVAL_BLOCK, { who: 'lead@example.com', text: 'Refund @ticket.customer?' }),
         outputs
       )
 
@@ -1074,7 +1085,7 @@ describe('createExecutor', () => {
 
     it('takes no answer in time as a no, which answers the draft and drops its note like Go on does', async () => {
       const trigger = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
-      const approval = ask('approval', { text: '@triage.summary' })
+      const approval = ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' })
       const graph = {
         blocks: [
           { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket' },
@@ -1114,7 +1125,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const result = await createExecutor(run)(ask('approval', { text: '@triage.summary' }), outputs)
+      const result = await createExecutor(run)(ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' }), outputs)
 
       expect(result).toEqual({
         values: { text: 'Two items missing.' },
@@ -1139,7 +1150,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      const run = createExecutor(flowRun)(ask('question', { who: 'gone@example.com', text: 'Why?' }), outputs)
+      const run = createExecutor(flowRun)(ask(FLOW_QUESTION_BLOCK, { who: 'gone@example.com', text: 'Why?' }), outputs)
 
       await expect(run).rejects.toThrow('the email in “Who answers” is not one Soporti knows')
       await expect(run).rejects.not.toThrow('gone@example.com')
@@ -1162,7 +1173,7 @@ describe('createExecutor', () => {
         },
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
-      const block = ask('question', { text: 'Do we refund @ticket.customer?' })
+      const block = ask(FLOW_QUESTION_BLOCK, { text: 'Do we refund @ticket.customer?' })
 
       interrupt.mockReturnValueOnce({ text: 'Yes, in full.', waited: 60_000 }).mockReturnValueOnce({ late: true })
 
@@ -1196,7 +1207,7 @@ describe('createExecutor', () => {
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
 
-      expect(await createExecutor(run)(ask('question', { text: 'Why?' }), outputs)).toEqual({
+      expect(await createExecutor(run)(ask(FLOW_QUESTION_BLOCK, { text: 'Why?' }), outputs)).toEqual({
         values: {},
         stop: 'Whoever answers "You say yes" stopped the run there.',
       })
@@ -1204,7 +1215,7 @@ describe('createExecutor', () => {
 
     it('drops the note of the agent once the person answers the draft it wrote again', async () => {
       const trigger = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
-      const approval = ask('approval', { text: '@triage.summary' })
+      const approval = ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' })
       const graph = {
         blocks: [
           { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket' },
@@ -1243,7 +1254,7 @@ describe('createExecutor', () => {
         },
       }
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
-      const approval = ask('approval', { text: '@triage.summary' })
+      const approval = ask(FLOW_APPROVAL_BLOCK, { text: '@triage.summary' })
       const graph = {
         blocks: [
           { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket' },

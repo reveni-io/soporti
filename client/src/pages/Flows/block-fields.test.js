@@ -1,27 +1,50 @@
 import { describe, it, expect } from 'vitest'
 import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_INTEGRATION_PREFIX,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_QUESTION_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_BUG,
+  FLOW_SHORTCUT_COMMENT,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_TIME_DAY,
+  FLOW_WAIT_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../constants.js'
 
-const NOTION = 'integration:notion'
-const ZENDESK = 'integration:zendesk'
-const SENTRY = 'integration:sentry'
+const NOTION = `${FLOW_INTEGRATION_PREFIX}notion`
+const ZENDESK = `${FLOW_INTEGRATION_PREFIX}zendesk`
+const SENTRY = `${FLOW_INTEGRATION_PREFIX}sentry`
 
 describe('dataFor', () => {
   it('offers what the blocks before it give', () => {
-    const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, ref: 'holds', values: {} }
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
-        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
-        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket', values: {} },
+        { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', values: { outputs: ['reply'] } },
+        { id: 'c', type: FLOW_AGENT_BLOCK, ref: 'review', values: { outputs: ['verdict'] } },
         holds,
-        { id: 'e', type: 'slack_message', ref: 'slack', values: {} },
+        { id: 'e', type: FLOW_SLACK_MESSAGE_BLOCK, ref: 'slack', values: {} },
       ],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'out', to: 'd', max: null },
-        { from: 'd', port: 'no', to: 'b', max: 2 },
-        { from: 'a', port: 'out', to: 'e', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_OUT_PORT, to: 'd', max: null },
+        { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'e', max: null },
       ],
     }
 
@@ -37,22 +60,22 @@ describe('dataFor', () => {
   })
 
   it('offers what comes back along a line that goes back, but never its own fields', () => {
-    const draft = { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }
-    const side = { id: 'e', type: 'slack_message', ref: 'slack', values: {} }
+    const draft = { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', values: { outputs: ['reply'] } }
+    const side = { id: 'e', type: FLOW_SLACK_MESSAGE_BLOCK, ref: 'slack', values: {} }
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket', values: {} },
         draft,
-        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
-        { id: 'd', type: 'condition', ref: 'holds', values: {} },
+        { id: 'c', type: FLOW_AGENT_BLOCK, ref: 'review', values: { outputs: ['verdict'] } },
+        { id: 'd', type: FLOW_CONDITION_BLOCK, ref: 'holds', values: {} },
         side,
       ],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'c', max: null },
-        { from: 'c', port: 'out', to: 'd', max: null },
-        { from: 'd', port: 'no', to: 'b', max: 2 },
-        { from: 'a', port: 'out', to: 'e', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_OUT_PORT, to: 'd', max: null },
+        { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'e', max: null },
       ],
     }
 
@@ -62,22 +85,22 @@ describe('dataFor', () => {
   })
 
   it('offers what comes back along a line that goes back to a block only another such line brings in', () => {
-    const holds = { id: 'x', type: 'condition', ref: 'holds', values: {} }
+    const holds = { id: 'x', type: FLOW_CONDITION_BLOCK, ref: 'holds', values: {} }
     const graph = {
       blocks: [
-        { id: 'a', type: 'agent', ref: 'first', values: { outputs: ['topic'] } },
-        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
+        { id: 'a', type: FLOW_AGENT_BLOCK, ref: 'first', values: { outputs: ['topic'] } },
+        { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', values: { outputs: ['reply'] } },
         holds,
-        { id: 'c', type: 'agent', ref: 'review', values: { outputs: ['verdict'] } },
-        { id: 'd', type: 'agent', ref: 'check', values: { outputs: ['note'] } },
-        { id: 'e', type: 'agent', ref: 'retry', values: { outputs: ['reason'] } },
+        { id: 'c', type: FLOW_AGENT_BLOCK, ref: 'review', values: { outputs: ['verdict'] } },
+        { id: 'd', type: FLOW_AGENT_BLOCK, ref: 'check', values: { outputs: ['note'] } },
+        { id: 'e', type: FLOW_AGENT_BLOCK, ref: 'retry', values: { outputs: ['reason'] } },
       ],
       lines: [
-        { from: 'a', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'x', max: null },
-        { from: 'c', port: 'out', to: 'a', max: 2 },
-        { from: 'd', port: 'out', to: 'c', max: null },
-        { from: 'e', port: 'out', to: 'd', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'x', max: null },
+        { from: 'c', port: FLOW_OUT_PORT, to: 'a', max: 2 },
+        { from: 'd', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'e', port: FLOW_OUT_PORT, to: 'd', max: 2 },
       ],
     }
 
@@ -92,24 +115,24 @@ describe('dataFor', () => {
 
   it('names what each kind of block gives', () => {
     const types = [
-      'gmail_emails',
-      'schedule',
-      'question',
-      'approval',
-      'wait',
-      'slack_message',
-      'zendesk_note',
-      'gmail_reply',
-      'gmail_label',
-      'shortcut_story',
-      'guard',
-      'bot',
-      'agent',
+      FLOW_GMAIL_EMAILS_BLOCK,
+      FLOW_SCHEDULE_BLOCK,
+      FLOW_QUESTION_BLOCK,
+      FLOW_APPROVAL_BLOCK,
+      FLOW_WAIT_BLOCK,
+      FLOW_SLACK_MESSAGE_BLOCK,
+      FLOW_ZENDESK_NOTE_BLOCK,
+      FLOW_GMAIL_REPLY_BLOCK,
+      FLOW_GMAIL_LABEL_BLOCK,
+      FLOW_SHORTCUT_STORY_BLOCK,
+      FLOW_GUARD_BLOCK,
+      FLOW_BOT_BLOCK,
+      FLOW_AGENT_BLOCK,
     ]
     const chain = types.map((type, index) => ({ id: `n${index}`, type, ref: type, values: {} }))
     const lines = chain
       .slice(1)
-      .map((block, index) => ({ from: chain[index].id, port: 'out', to: block.id, max: null }))
+      .map((block, index) => ({ from: chain[index].id, port: FLOW_OUT_PORT, to: block.id, max: null }))
 
     expect(dataFor(chain.at(-1), { blocks: chain, lines })).toEqual([
       '@gmail_emails.id',
@@ -133,10 +156,10 @@ describe('dataFor', () => {
   })
 
   it('offers nothing to the block that starts the flow', () => {
-    const ticket = { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} }
+    const ticket = { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket', values: {} }
     const graph = {
-      blocks: [ticket, { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } }],
-      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+      blocks: [ticket, { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', values: { outputs: ['reply'] } }],
+      lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }],
     }
 
     expect(dataFor(ticket, graph)).toEqual([])
@@ -145,35 +168,35 @@ describe('dataFor', () => {
 
 describe('fieldsOf', () => {
   it('lists what a person answers and how long the flow waits', () => {
-    expect(fieldsOf('approval').map(field => field.label)).toEqual(['Who answers', 'What they see', 'Wait for'])
-    expect(fieldsOf('question').map(field => field.label)).toEqual(['Who answers', 'Question', 'Wait for'])
+    expect(fieldsOf(FLOW_APPROVAL_BLOCK).map(field => field.label)).toEqual([
+      'Who answers',
+      'What they see',
+      'Wait for',
+    ])
+    expect(fieldsOf(FLOW_QUESTION_BLOCK).map(field => field.label)).toEqual(['Who answers', 'Question', 'Wait for'])
   })
 
   it('leaves what an agent reads and gives back to the advanced options', () => {
     expect(
-      fieldsOf('agent')
+      fieldsOf(FLOW_AGENT_BLOCK)
         .filter(field => field.isAdvanced)
         .map(field => field.label)
     ).toEqual(['Can read', 'Gives back'])
   })
 
   it('asks for the team of a new story, and for the story of a comment instead', () => {
-    const fields = fieldsOf('shortcut_story')
+    const fields = fieldsOf(FLOW_SHORTCUT_STORY_BLOCK)
 
-    expect(fields.filter(field => field.shown?.({ how: 'bug' }) ?? true).map(field => field.label)).toEqual([
-      'What to do',
-      'Team',
-      'Text',
-    ])
-    expect(fields.filter(field => field.shown?.({ how: 'comment' }) ?? true).map(field => field.label)).toEqual([
-      'What to do',
-      'Story',
-      'Text',
-    ])
+    expect(fields.filter(field => field.shown?.({ how: FLOW_SHORTCUT_BUG }) ?? true).map(field => field.label)).toEqual(
+      ['What to do', 'Team', 'Text']
+    )
+    expect(
+      fields.filter(field => field.shown?.({ how: FLOW_SHORTCUT_COMMENT }) ?? true).map(field => field.label)
+    ).toEqual(['What to do', 'Story', 'Text'])
   })
 
   it('saves a draft or sends the Gmail reply, under the values the server takes', () => {
-    const [how] = fieldsOf('gmail_reply')
+    const [how] = fieldsOf(FLOW_GMAIL_REPLY_BLOCK)
 
     expect(how.options).toEqual([
       { value: 'draft', name: 'Save a draft' },
@@ -184,29 +207,29 @@ describe('fieldsOf', () => {
 
 describe('initialValues', () => {
   it('starts a schedule in the time zone of the browser, and other blocks empty', () => {
-    expect(initialValues('schedule')).toEqual({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-    expect(initialValues('wait')).toEqual({ time: 'day' })
-    expect(initialValues('condition')).toEqual({})
+    expect(initialValues(FLOW_SCHEDULE_BLOCK)).toEqual({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    expect(initialValues(FLOW_WAIT_BLOCK)).toEqual({ time: FLOW_TIME_DAY })
+    expect(initialValues(FLOW_CONDITION_BLOCK)).toEqual({})
   })
 
   it('starts an agent that gives back an answer, with the field it is given in its prompt', () => {
-    expect(initialValues('agent')).toEqual({ prompt: '', outputs: ['answer'] })
-    expect(initialValues('agent', '@ticket.body')).toEqual({ prompt: '@ticket.body', outputs: ['answer'] })
+    expect(initialValues(FLOW_AGENT_BLOCK)).toEqual({ prompt: '', outputs: ['answer'] })
+    expect(initialValues(FLOW_AGENT_BLOCK, '@ticket.body')).toEqual({ prompt: '@ticket.body', outputs: ['answer'] })
   })
 })
 
 describe('dataBefore', () => {
   it('names the main field a block gives, or that of the blocks before it when it gives none', () => {
-    const holds = { id: 'd', type: 'condition', ref: 'holds', values: {} }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, ref: 'holds', values: {} }
     const graph = {
       blocks: [
-        { id: 's', type: 'schedule', ref: 'run', values: {} },
-        { id: 'b', type: 'agent', ref: 'draft', values: { outputs: ['reply'] } },
+        { id: 's', type: FLOW_SCHEDULE_BLOCK, ref: 'run', values: {} },
+        { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', values: { outputs: ['reply'] } },
         holds,
       ],
       lines: [
-        { from: 's', port: 'out', to: 'b', max: null },
-        { from: 'b', port: 'out', to: 'd', max: null },
+        { from: 's', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null },
       ],
     }
 
@@ -219,9 +242,9 @@ describe('dataBefore', () => {
 describe('describeData', () => {
   it('says what a field holds, in words for the fixed ones and by its name for those of an agent', () => {
     const blocks = [
-      { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
-      { id: 'b', type: 'agent', ref: 'draft', title: 'Draft', values: { outputs: ['reply'] } },
-      { id: 'c', type: 'schedule', ref: 'morning', values: {} },
+      { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, ref: 'ticket', values: {} },
+      { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Draft', values: { outputs: ['reply'] } },
+      { id: 'c', type: FLOW_SCHEDULE_BLOCK, ref: 'morning', values: {} },
     ]
 
     expect(describeData('@ticket.body', blocks)).toBe('the message of the customer that started the run')

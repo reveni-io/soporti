@@ -26,7 +26,7 @@ export function useFlowActions({ flow, token, onLogout }) {
     }
   }
 
-  async function toggle(flush) {
+  async function handleToggle(flush) {
     setIsToggling(true)
     await tryAction(async () => {
       await flush()
@@ -43,7 +43,7 @@ export function useFlowActions({ flow, token, onLogout }) {
     setEnabled(saved.enabled)
   }
 
-  async function remove() {
+  async function handleRemove() {
     setIsDeleting(true)
     await tryAction(async () => {
       await deleteFlow(token, flow.id)
@@ -52,5 +52,5 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsDeleting(false)
   }
 
-  return { enabled, notice, isDeleting, isToggling, toggle, remove, takeSaved }
+  return { enabled, notice, isDeleting, isToggling, handleToggle, handleRemove, takeSaved }
 }

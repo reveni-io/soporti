@@ -9,6 +9,7 @@ import {
   FLOW_RUN_RUNNING,
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
+  FLOW_STOPPED_TEST,
   FLOW_WAIT_BLOCK,
 } from '../constants.js'
 
@@ -496,7 +497,7 @@ describe('stopLiveFlowTests', () => {
     expect(calls.map(call => call.op)).toEqual(['select', 'update'])
     expect(stop.steps.set).toEqual({
       status: FLOW_RUN_STOPPED,
-      error: 'You stopped the test.',
+      error: FLOW_STOPPED_TEST,
       finishedAt: expect.any(Date),
     })
     expect(render(stop.steps.where).sql).toBe(

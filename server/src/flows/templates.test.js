@@ -7,7 +7,10 @@ import {
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_TEMPLATES_KEY,
+  FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  SCHEDULE_WEEKDAYS,
 } from '../constants.js'
 
 vi.mock('../db/app-config.js', () => ({ getConfigValue: vi.fn(), setConfigValue: vi.fn() }))
@@ -15,7 +18,6 @@ vi.mock('../db/app-config.js', () => ({ getConfigValue: vi.fn(), setConfigValue:
 const { getConfigValue, setConfigValue } = await import('../db/app-config.js')
 const { addFlowTemplate, listFlowTemplates, removeFlowTemplate } = await import('./templates.js')
 
-const TEMPLATES_KEY = 'flow_templates'
 const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
 
 beforeEach(() => {
@@ -36,7 +38,7 @@ describe('flow templates', () => {
     expect(await listFlowTemplates()).toEqual([])
     expect(await listFlowTemplates()).toEqual([template])
     expect(getConfigValue).toHaveBeenCalledTimes(2)
-    expect(getConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY)
+    expect(getConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY)
   })
 
   it('adds a template with a new id after the ones already shared', async () => {
@@ -54,7 +56,7 @@ describe('flow templates', () => {
       graph,
     })
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [template, added])
+    expect(setConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY, [template, added])
   })
 
   it('keeps every template when two admins share one at the same time', async () => {
@@ -75,8 +77,8 @@ describe('flow templates', () => {
 
     expect(setConfigValue).toHaveBeenCalledTimes(2)
     expect(setConfigValue.mock.calls).toEqual([
-      [TEMPLATES_KEY, [template, added[0]]],
-      [TEMPLATES_KEY, [template, ...added]],
+      [FLOW_TEMPLATES_KEY, [template, added[0]]],
+      [FLOW_TEMPLATES_KEY, [template, ...added]],
     ])
     expect(stored).toEqual([template, ...added])
   })
@@ -96,7 +98,10 @@ describe('flow templates', () => {
 
     expect(results.map(result => result.status)).toEqual(['rejected', 'fulfilled'])
     expect(setConfigValue).toHaveBeenCalledTimes(2)
-    expect(setConfigValue).toHaveBeenLastCalledWith(TEMPLATES_KEY, [])
+    expect(setConfigValue.mock.calls).toEqual([
+      [FLOW_TEMPLATES_KEY, []],
+      [FLOW_TEMPLATES_KEY, []],
+    ])
   })
 
   it('removes a template and says when there was none with that id', async () => {
@@ -112,7 +117,7 @@ describe('flow templates', () => {
     expect(await removeFlowTemplate('a1b2c3d4')).toBe(true)
     expect(await removeFlowTemplate('ffffffff')).toBe(false)
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [])
+    expect(setConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY, [])
   })
 
   it('keeps out the picks and the people that belong to whoever shared the flow', async () => {
@@ -121,7 +126,7 @@ describe('flow templates', () => {
         {
           id: 'a',
           type: FLOW_ZENDESK_TICKETS_BLOCK,
-          values: { view: { id: '360001', title: 'Urgent' }, mode: 'ticket' },
+          values: { view: { id: '360001', title: 'Urgent' }, mode: FLOW_TICKET_MODE },
         },
         { id: 'b', type: FLOW_BOT_BLOCK, values: { bot: { id: '7', title: 'Legal bot' }, prompt: 'Check it' } },
         { id: 'c', type: FLOW_GUARD_BLOCK, values: { guard: { id: 'pii', title: 'PII' }, text: '@b.answer' } },
@@ -132,7 +137,11 @@ describe('flow templates', () => {
         },
         { id: 'e', type: FLOW_APPROVAL_BLOCK, values: { who: 'lead@example.com', text: 'Send it?' } },
         { id: 'f', type: FLOW_SLACK_MESSAGE_BLOCK, values: { channel: 'support', text: 'Done' } },
-        { id: 'g', type: FLOW_SCHEDULE_BLOCK, values: { repeats: 'weekdays', at: '09:00', timezone: 'Europe/Madrid' } },
+        {
+          id: 'g',
+          type: FLOW_SCHEDULE_BLOCK,
+          values: { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: 'Europe/Madrid' },
+        },
       ],
       lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }],
     }
@@ -143,13 +152,13 @@ describe('flow templates', () => {
     const [listed] = await listFlowTemplates()
 
     expect(added.graph.blocks.map(block => block.values)).toEqual([
-      { view: null, mode: 'ticket' },
+      { view: null, mode: FLOW_TICKET_MODE },
       { bot: null, prompt: 'Check it' },
       { guard: null, text: '@b.answer' },
       { how: 'file', team: null, text: 'x' },
       { who: '', text: 'Send it?' },
       { channel: 'support', text: 'Done' },
-      { repeats: 'weekdays', at: '09:00', timezone: '' },
+      { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: '' },
     ])
     expect(added.graph.lines).toEqual(graph.lines)
     expect(listed.graph).toEqual(added.graph)

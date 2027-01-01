@@ -6,6 +6,17 @@ import { ROUTES } from '../../../router/constants.js'
 import { flowAskPath, flowPath, flowRunsPath } from '../block-catalog.js'
 import FlowList from './FlowList.jsx'
 import { FLOW_TEMPLATES } from './flow-templates.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_ASK_APPROVAL,
+  FLOW_ASK_QUESTION,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_WAITING,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../constants.js'
 
 const GET_FLOWS_ROUTE = 'GET /api/flows'
 const POST_FLOWS_ROUTE = 'POST /api/flows'
@@ -39,7 +50,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
 
     mockApi({
@@ -65,10 +78,14 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
     const startedAt = '2026-12-21T09:00:00.000Z'
-    const graph = { blocks: [...flow.graph.blocks, { id: 'c', type: 'slack_message', title: 'Slack message' }] }
+    const graph = {
+      blocks: [...flow.graph.blocks, { id: 'c', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Slack message' }],
+    }
 
     mockApi({
       [GET_FLOWS_ROUTE]: respond({
@@ -76,13 +93,13 @@ describe('FlowList', () => {
           {
             ...flow,
             graph,
-            lastRun: { id: 11, status: 'failed', blockTitle: 'Slack message', startedAt, askId: null },
+            lastRun: { id: 11, status: FLOW_RUN_FAILED, blockTitle: 'Slack message', startedAt, askId: null },
           },
           {
             ...flow,
             id: 4,
             name: 'Legal',
-            lastRun: { id: 12, status: 'waiting', startedAt, askId: 8, askKind: 'approval' },
+            lastRun: { id: 12, status: FLOW_RUN_WAITING, startedAt, askId: 8, askKind: FLOW_ASK_APPROVAL },
           },
           { ...flow, id: 5, name: 'Release notes', lastRun: null },
         ],
@@ -110,7 +127,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
     const createdAt = '2026-12-18T17:20:00.000Z'
 
@@ -118,8 +137,15 @@ describe('FlowList', () => {
       [GET_FLOWS_ROUTE]: respond({ flows: [flow] }),
       [GET_ASKS_ROUTE]: respond({
         asks: [
-          { id: 5, kind: 'approval', title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
-          { id: 6, kind: 'question', title: 'Ask the team', text: 'Do we refund?', flowName: 'Refunds', createdAt },
+          { id: 5, kind: FLOW_ASK_APPROVAL, title: 'Send this reply?', text: 'Hi', flowName: 'Legal', createdAt },
+          {
+            id: 6,
+            kind: FLOW_ASK_QUESTION,
+            title: 'Ask the team',
+            text: 'Do we refund?',
+            flowName: 'Refunds',
+            createdAt,
+          },
         ],
       }),
     })
@@ -179,7 +205,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
     let answerTemplates = null
 
@@ -216,7 +244,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
 
     mockApi({
@@ -248,7 +278,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
     let answerPost = null
 
@@ -290,7 +322,9 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
 
     mockApi({
@@ -329,7 +363,7 @@ describe('FlowList', () => {
       'slack_message',
       'zendesk_note',
     ])
-    expect(created.graph.lines).toContainEqual({ from: 'b3', port: 'yes', to: 'b4', max: null })
+    expect(created.graph.lines).toContainEqual({ from: 'b3', port: FLOW_YES_PORT, to: 'b4', max: null })
   })
 
   it('says next to the templates why one could not be started, where the person clicked', async () => {
@@ -361,12 +395,14 @@ describe('FlowList', () => {
       id: 3,
       name: 'Urgent tickets to Slack',
       enabled: true,
-      graph: { blocks: [{ id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Support inbox' } } }] },
+      graph: {
+        blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Support inbox' } } }],
+      },
     }
     const graph = {
       blocks: [
-        { id: 'a', type: 'gmail_emails' },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }

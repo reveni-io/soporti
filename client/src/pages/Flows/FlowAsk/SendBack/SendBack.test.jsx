@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SendBack from './SendBack.jsx'
+import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL } from '../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 
@@ -13,13 +14,13 @@ describe('SendBack', () => {
   it('sends the draft back to its agent with the note written', async () => {
     const ask = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'Hi',
       isEditable: true,
       canDraftAgain: true,
     }
-    const answered = { ...ask, answer: { port: 'again', note: 'Shorter.' } }
+    const answered = { ...ask, answer: { port: FLOW_AGAIN_PORT, note: 'Shorter.' } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: answered }))
 
@@ -39,13 +40,13 @@ describe('SendBack', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'again', note: 'Shorter.' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_AGAIN_PORT, note: 'Shorter.' })
   })
 
   it('says why the draft could not go back', async () => {
     const ask = {
       id: 5,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'Hi',
       isEditable: true,

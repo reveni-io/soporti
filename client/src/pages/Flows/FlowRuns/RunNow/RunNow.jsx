@@ -4,7 +4,7 @@ import './RunNow.css'
 const TICKET_MAX_LENGTH = 200
 
 export default function RunNow({ flow, token, onLogout, onStarted }) {
-  const { needsTicket, ticket, setTicket, isStarting, canStart, error, start } = useRunNow({
+  const { needsTicket, ticket, setTicket, isStarting, canStart, error, handleStart } = useRunNow({
     flow,
     token,
     onLogout,
@@ -13,7 +13,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
 
   function handleSubmit(event) {
     event.preventDefault()
-    start()
+    handleStart()
   }
 
   function handleTicketChange(event) {

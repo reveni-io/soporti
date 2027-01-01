@@ -4,6 +4,7 @@ import {
   FLOW_BOT_BLOCK,
   FLOW_RUN_SLOT_MS,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
   LLM_CHANNEL_BOTS,
 } from '../constants.js'
@@ -50,7 +51,11 @@ const FLOW = {
   userId: 7,
   graph: {
     blocks: [
-      { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+      {
+        id: 'a',
+        type: FLOW_ZENDESK_TICKETS_BLOCK,
+        values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+      },
       { id: 'b', type: FLOW_AGENT_BLOCK },
     ],
     lines: [],
@@ -113,7 +118,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
 
     await runFlowPollOnce()
@@ -371,7 +376,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
 
     isChannelConfigured.mockResolvedValue(false)
@@ -538,7 +543,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
     const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
 
@@ -570,7 +575,11 @@ describe('runFlowPollOnce', () => {
   it('counts a run that goes on after an answer given on the web or in a direct message in the three of its flow', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -592,7 +601,11 @@ describe('runFlowPollOnce', () => {
   it('goes on with a test answered in the side panel in the test places of its flow, while its runs take all three', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -616,7 +629,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
     const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
     const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
@@ -635,7 +648,11 @@ describe('runFlowPollOnce', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -740,7 +757,11 @@ describe('runFlowPollOnce', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -887,7 +908,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
 
     findItems.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
@@ -941,7 +962,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
 
     findItems.mockRejectedValue(new Error('Zendesk is not connected.'))
@@ -981,7 +1002,7 @@ describe('runFlowPollOnce', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
     const withoutModel = {
       id: 4,
@@ -1033,7 +1054,11 @@ describe('startFlowPoller', () => {
   it('goes on with the runs a restart interrupted, checks the flows and does not start twice', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -1057,7 +1082,7 @@ describe('startFlowPoller', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
     }
     const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
     const interrupted = [
@@ -1094,7 +1119,11 @@ describe('startFlowPoller', () => {
     const holding = new Promise(() => {})
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -1121,7 +1150,11 @@ describe('startFlowPoller', () => {
     const ends = []
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -1158,7 +1191,11 @@ describe('startFlowPoller', () => {
   it('goes on with the tests a restart interrupted in the test places of their flow, apart from its runs', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -1199,7 +1236,11 @@ describe('startFlowPoller', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
@@ -1256,7 +1297,11 @@ describe('startFlowPoller', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
         { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],

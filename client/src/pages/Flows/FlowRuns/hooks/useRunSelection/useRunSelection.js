@@ -15,26 +15,26 @@ export function useRunSelection({ runs, reload }) {
   const index = pickedStep.runId === run?.id ? pickedStep.index : 0
   const step = steps[Math.min(index, steps.length - 1)] ?? null
 
-  function pickRun(id) {
+  function handleRunPick(id) {
     setSearchParams({ [FLOW_RUN_PARAM]: String(id) }, { replace: true })
   }
 
-  function pickStep(stepIndex) {
-    if (pickedRunId !== run.id) pickRun(run.id)
+  function handleStepPick(stepIndex) {
+    if (pickedRunId !== run.id) handleRunPick(run.id)
 
     setPickedStep({ runId: run.id, index: stepIndex })
   }
 
-  function pickBlock(blockId) {
+  function handleBlockPick(blockId) {
     const stepIndex = steps.findLastIndex(other => other.blockId === blockId)
 
-    if (stepIndex >= 0) pickStep(stepIndex)
+    if (stepIndex >= 0) handleStepPick(stepIndex)
   }
 
-  async function takeStarted(started) {
+  async function handleStarted(started) {
     await reload()
-    pickRun(started.id)
+    handleRunPick(started.id)
   }
 
-  return { run, isPickedMissing, step, pickRun, pickStep, pickBlock, takeStarted }
+  return { run, isPickedMissing, step, handleRunPick, handleStepPick, handleBlockPick, handleStarted }
 }

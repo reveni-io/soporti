@@ -37,7 +37,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
       <FlowHeader flowId={flow.id} current={FLOW_VIEW_RUNS} token={token} onLogout={onLogout}>
         <h1 className="flow-runs__name">{flow.name}</h1>
         <span className="flow-runs__muted">{runningText}</span>
-        <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.takeStarted} />
+        <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.handleStarted} />
       </FlowHeader>
       {runsError && <p className="alert alert--error flow-runs__notice">{runsError}</p>}
       {selection.isPickedMissing && <p className="note flow-runs__notice">{MISSING_RUN}</p>}
@@ -48,9 +48,9 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         graph={graph}
         hasRunsError={Boolean(runsError)}
         describeSources={describeSources}
-        onPickRun={selection.pickRun}
-        onPickStep={selection.pickStep}
-        onPickBlock={selection.pickBlock}
+        onPickRun={selection.handleRunPick}
+        onPickStep={selection.handleStepPick}
+        onPickBlock={selection.handleBlockPick}
       >
         {run && (
           <GoOn
@@ -60,7 +60,7 @@ export default function FlowRuns({ flowId, token, onLogout }) {
             graph={flowGraph}
             token={token}
             onLogout={onLogout}
-            onStarted={selection.takeStarted}
+            onStarted={selection.handleStarted}
             onStale={reload}
           />
         )}

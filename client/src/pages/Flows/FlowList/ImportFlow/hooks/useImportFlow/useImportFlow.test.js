@@ -8,15 +8,15 @@ describe('useImportFlow', () => {
 
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
-    act(() => result.current.open())
+    act(() => result.current.handleOpen())
     act(() => result.current.setText('{ "name": '))
-    act(() => result.current.submit())
+    act(() => result.current.handleImport())
 
     expect(result.current.error).toBe('That is not valid JSON.')
     expect(result.current.isOpen).toBe(true)
 
     act(() => result.current.setText('{ "name": "Legal replies", "graph": { "blocks": [] } }'))
-    act(() => result.current.submit())
+    act(() => result.current.handleImport())
 
     expect(result.current.error).toBe('The JSON needs a graph with "blocks" and "lines".')
     expect(onImport).not.toHaveBeenCalled()
@@ -27,9 +27,9 @@ describe('useImportFlow', () => {
 
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
-    act(() => result.current.open())
+    act(() => result.current.handleOpen())
     act(() => result.current.setText('{ "name": "  Legal replies ", "graph": { "blocks": [], "lines": [] } }'))
-    act(() => result.current.submit())
+    act(() => result.current.handleImport())
 
     expect(onImport).toHaveBeenCalledTimes(1)
     expect(onImport).toHaveBeenCalledWith({ name: 'Legal replies', graph: { blocks: [], lines: [] } })
@@ -43,7 +43,7 @@ describe('useImportFlow', () => {
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.setText('{ "blocks": [], "lines": [] }'))
-    act(() => result.current.submit())
+    act(() => result.current.handleImport())
 
     expect(onImport).toHaveBeenCalledTimes(1)
     expect(onImport).toHaveBeenCalledWith({ name: 'Imported flow', graph: { blocks: [], lines: [] } })
@@ -54,8 +54,8 @@ describe('useImportFlow', () => {
 
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
-    act(() => result.current.open())
-    act(() => result.current.close())
+    act(() => result.current.handleOpen())
+    act(() => result.current.handleClose())
 
     expect(result.current.isOpen).toBe(false)
     expect(onImport).not.toHaveBeenCalled()

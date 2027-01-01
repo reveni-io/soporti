@@ -2,6 +2,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useGoOn } from './useGoOn.js'
 import { failedRunFixture, failedRunGraphFixture } from '../../__fixtures__/failed-run.js'
+import {
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_ZENDESK_NOTE_BLOCK,
+} from '../../../../../constants.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 
@@ -20,7 +28,7 @@ describe('useGoOn', () => {
 
     expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
 
-    rerender({ run: { ...failedRunFixture, status: 'done' } })
+    rerender({ run: { ...failedRunFixture, status: FLOW_RUN_DONE } })
 
     expect(result.current.block).toBeNull()
 
@@ -29,7 +37,10 @@ describe('useGoOn', () => {
     expect(result.current.block).toBeNull()
 
     rerender({
-      run: { ...failedRunFixture, steps: [...failedRunFixture.steps, { blockId: 'b', port: 'out', values: {} }] },
+      run: {
+        ...failedRunFixture,
+        steps: [...failedRunFixture.steps, { blockId: 'b', port: FLOW_OUT_PORT, values: {} }],
+      },
     })
 
     expect(result.current.block).toEqual(failedRunGraphFixture.blocks[0])
@@ -58,14 +69,14 @@ describe('useGoOn', () => {
   it('names the block the run ended at when two blocks failed side by side', () => {
     const graph = {
       blocks: [
-        { id: 'n', type: 'zendesk_note', title: 'Zendesk note' },
-        { id: 's', type: 'slack_message', title: 'Slack message' },
+        { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Zendesk note' },
+        { id: 's', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Slack message' },
       ],
       lines: [],
     }
     const run = {
       id: 9,
-      status: 'failed',
+      status: FLOW_RUN_FAILED,
       steps: [
         { blockId: 'n', error: 'Zendesk is down.' },
         { blockId: 's', error: 'Slack said not_in_channel.' },
@@ -116,7 +127,7 @@ describe('useGoOn', () => {
   it('hands over the run it started and is ready to go on again', async () => {
     const goOnRequest = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
+    global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: FLOW_RUN_RUNNING } }, 202))
 
     const onStarted = vi.fn()
 
@@ -127,7 +138,7 @@ describe('useGoOn', () => {
     await act(() => result.current.handleGoOn())
 
     expect(onStarted).toHaveBeenCalledTimes(1)
-    expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })
+    expect(onStarted).toHaveBeenCalledWith({ id: 10, status: FLOW_RUN_RUNNING })
     expect(result.current.isStarting).toBe(false)
     expect(result.current.error).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImportFlow from './ImportFlow.jsx'
+import { FLOW_SCHEDULE_BLOCK } from '../../../../constants.js'
 
 async function paste(text) {
   await userEvent.clear(screen.getByRole('textbox', { name: 'Flow JSON' }))
@@ -27,8 +28,21 @@ describe('ImportFlow', () => {
     expect(onImport).not.toHaveBeenCalled()
   })
 
+  it('closes without importing when the window is dismissed', async () => {
+    const onImport = vi.fn()
+
+    render(<ImportFlow onImport={onImport} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import JSON' }))
+    await paste('{ "name": "Legal replies", "graph": { "blocks": [], "lines": [] } }')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(onImport).not.toHaveBeenCalled()
+  })
+
   it('imports a flow with its name, or a bare graph with a name of its own, and closes', async () => {
-    const graph = { blocks: [{ id: 'a', type: 'schedule' }], lines: [] }
+    const graph = { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }], lines: [] }
     const onImport = vi.fn()
 
     render(<ImportFlow onImport={onImport} />)

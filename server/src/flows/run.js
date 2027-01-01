@@ -1,7 +1,9 @@
 import {
   FLOW_ASK_WAITS,
+  FLOW_RUN_BROKE,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_GONE,
   FLOW_RUN_RUNNING,
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
@@ -31,10 +33,6 @@ import { summarizeGuardChecks } from './guard-checks.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 
 const ERROR_MAX_LENGTH = 500
-const RUN_BROKE =
-  'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
-
-const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 
 const activeRuns = new Set()
 
@@ -118,7 +116,7 @@ export async function forgetFlowRuns(runIds) {
 
 function whileLive(execute, runId) {
   return async function executeWhileLive(block, outputs) {
-    if (!(await isFlowRunLive(runId))) return { values: {}, stop: RUN_GONE }
+    if (!(await isFlowRunLive(runId))) return { values: {}, stop: FLOW_RUN_GONE }
 
     return execute(block, outputs)
   }
@@ -126,7 +124,7 @@ function whileLive(execute, runId) {
 
 async function failRun(flow, run, { err, steps }) {
   console.error(`[flows] Failed to run flow ${flow.id}:`, err)
-  await endRun(flow, run, { status: FLOW_RUN_FAILED, steps, error: RUN_BROKE })
+  await endRun(flow, run, { status: FLOW_RUN_FAILED, steps, error: FLOW_RUN_BROKE })
 }
 
 async function settleRun(flow, run, { answers, steps, ending, asks }) {

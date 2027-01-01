@@ -1,7 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FLOW_BLOCK_TITLE_MAX_LENGTH } from '../../../../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_ASK_APPROVAL,
+  FLOW_BLOCK_TITLE_MAX_LENGTH,
+  FLOW_CONDITION_BLOCK,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_SPENT_PORT,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+} from '../../../../constants.js'
 import BlockInspector from './BlockInspector.jsx'
 
 const GIVES_BACK_RE = /gives back as reply\./
@@ -9,14 +19,20 @@ const ANSWER_URL_RE = /\/api\/flow-asks\/21\/answer$/
 
 describe('BlockInspector', () => {
   it('asks to pick a block when none is picked', () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
 
     render(<BlockInspector block={null} graph={graph} />)
@@ -27,14 +43,20 @@ describe('BlockInspector', () => {
   })
 
   it('renames the block and changes its fields with what earlier blocks give', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onChange = vi.fn()
 
@@ -55,9 +77,21 @@ describe('BlockInspector', () => {
   })
 
   it('keeps what an agent reads and gives back in its advanced options, and says what its prompt uses', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const check = { id: 'f', type: 'agent', title: 'Check it', ref: 'check', values: { prompt: '@draft.reply Right?' } }
-    const graph = { blocks: [triage, check], lines: [{ from: 'b', port: 'out', to: 'f', max: null }] }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const check = {
+      id: 'f',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Check it',
+      ref: 'check',
+      values: { prompt: '@draft.reply Right?' },
+    }
+    const graph = { blocks: [triage, check], lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'f', max: null }] }
     const sources = { integrations: [{ id: 'notion', name: 'Notion', selectable: true }], error: null }
 
     render(<BlockInspector block={check} graph={graph} sources={sources} token="tok" onChange={vi.fn()} />)
@@ -77,14 +111,20 @@ describe('BlockInspector', () => {
   })
 
   it('says where each way out goes and removes a line', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onRemoveLine = vi.fn()
 
@@ -101,14 +141,20 @@ describe('BlockInspector', () => {
   })
 
   it('chooses how many times a line goes back and what happens after', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onSetTries = vi.fn()
 
@@ -121,7 +167,7 @@ describe('BlockInspector', () => {
     expect(onSetTries).toHaveBeenCalledWith('d', 3)
     expect(screen.getByText('After 2: the run stops and tells you')).toBeInTheDocument()
 
-    const spent = { from: 'd', port: 'spent', to: 'e', max: null }
+    const spent = { from: 'd', port: FLOW_SPENT_PORT, to: 'e', max: null }
 
     rerender(
       <BlockInspector block={holds} graph={{ ...graph, lines: [...graph.lines, spent] }} onSetTries={onSetTries} />
@@ -131,14 +177,20 @@ describe('BlockInspector', () => {
   })
 
   it('says the flow ends when nothing follows, and deletes the block', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onRemove = vi.fn()
 
@@ -153,14 +205,20 @@ describe('BlockInspector', () => {
   })
 
   it('connects a way out to another block', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onConnectFrom = vi.fn()
 
@@ -173,14 +231,20 @@ describe('BlockInspector', () => {
   })
 
   it('shows what the block gave in the last test', () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
 
     render(<BlockInspector block={note} graph={graph} test={{ ask: null, note: 'Not sent, this is a test.' }} />)
@@ -189,17 +253,29 @@ describe('BlockInspector', () => {
   })
 
   it('answers what the test waits for', async () => {
-    const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
-    const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
-    const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
-    const yes = { from: 'd', port: 'yes', to: 'e', max: null }
-    const back = { from: 'd', port: 'no', to: 'b', max: 2 }
+    const triage = {
+      id: 'b',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write the reply',
+      ref: 'draft',
+      values: { outputs: ['reply'] },
+    }
+    const holds = { id: 'd', type: FLOW_CONDITION_BLOCK, title: 'Does it hold?', ref: 'holds', values: {} }
+    const note = { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note', values: {} }
+    const yes = { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null }
+    const back = { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 }
     const graph = {
       blocks: [triage, holds, note],
-      lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
+      lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'd', max: null }, yes, back],
     }
     const onAnswered = vi.fn()
-    const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
+    const ask = {
+      id: 21,
+      kind: FLOW_ASK_APPROVAL,
+      title: 'Send this reply?',
+      text: 'Sorry about the mug.',
+      isEditable: false,
+    }
 
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
@@ -212,7 +288,7 @@ describe('BlockInspector', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_YES_PORT })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)
     expect(screen.queryByRole('button', { name: 'Stop the test' })).toBeNull()

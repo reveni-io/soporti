@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import FlowAsk from './FlowAsk.jsx'
 import { flowRunPath, formatWhen } from '../block-catalog.js'
 import { ROUTES } from '../../../router/constants.js'
+import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_YES_PORT } from '../../../constants.js'
 
 const SPACES_RE = /\s+/g
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
@@ -39,7 +40,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 5,
       runId: 11,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will confirm the deletion within 30 days.',
       isEditable: true,
@@ -71,7 +72,7 @@ describe('FlowAsk', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
-    expect(postedBodies()).toEqual([{ answer: 'yes', text: 'Done within 30 days.' }])
+    expect(postedBodies()).toEqual([{ answer: FLOW_YES_PORT, text: 'Done within 30 days.' }])
     expect(global.fetch.mock.calls.at(-1)[0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls.at(-1)[1].headers.Authorization).toBe('Bearer tok')
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
@@ -82,7 +83,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 6,
       runId: 11,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       title: 'Ask the team',
       text: 'Do we refund without the box?',
       isEditable: false,
@@ -121,7 +122,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 5,
       runId: 11,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will confirm the deletion within 30 days.',
       isEditable: true,
@@ -153,7 +154,7 @@ describe('FlowAsk', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
     await userEvent.click(screen.getByRole('button', { name: 'Draft it again' }))
 
-    expect(postedBodies()).toEqual([{ answer: 'again', note: 'Shorter.' }])
+    expect(postedBodies()).toEqual([{ answer: FLOW_AGAIN_PORT, note: 'Shorter.' }])
     expect(await screen.findByRole('status')).toHaveTextContent('Back with the agent.')
     expect(screen.getByRole('status')).toHaveTextContent('Shorter.')
     expect(screen.queryByRole('form', { name: 'Ask for another draft' })).toBeNull()
@@ -163,7 +164,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 6,
       runId: 11,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       title: 'Ask the team',
       text: 'Do we refund without the box?',
       isEditable: false,
@@ -203,7 +204,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 6,
       runId: 11,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       title: 'Ask the team',
       text: 'Do we refund without the box?',
       isEditable: false,
@@ -237,7 +238,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 6,
       runId: 11,
-      kind: 'question',
+      kind: FLOW_ASK_QUESTION,
       title: 'Ask the team',
       text: 'Do we refund without the box?',
       isEditable: false,
@@ -281,7 +282,7 @@ describe('FlowAsk', () => {
     const ask = {
       id: 5,
       runId: 11,
-      kind: 'approval',
+      kind: FLOW_ASK_APPROVAL,
       title: 'Send this reply?',
       text: 'We will confirm the deletion within 30 days.',
       isEditable: true,

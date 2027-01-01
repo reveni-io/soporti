@@ -4,7 +4,7 @@ export function useOutputList({ value, onChange }) {
   const names = value ?? []
   const nextName = nextOutputName(names)
 
-  function rename(index, name) {
+  function handleRename(index, name) {
     onChange(names.map((old, at) => (at === index ? name : old)))
   }
 
@@ -12,13 +12,13 @@ export function useOutputList({ value, onChange }) {
     return names.some((other, at) => at !== index && other === candidate)
   }
 
-  function remove(index) {
+  function handleRemove(index) {
     onChange(names.filter((_, at) => at !== index))
   }
 
-  function add() {
+  function handleAdd() {
     onChange([...names, nextName])
   }
 
-  return { names, nextName, rename, isTakenBy, remove, add }
+  return { names, nextName, handleRename, isTakenBy, handleRemove, handleAdd }
 }

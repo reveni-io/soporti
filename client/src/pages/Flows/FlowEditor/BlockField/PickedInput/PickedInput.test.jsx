@@ -3,6 +3,14 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PickedInput from './PickedInput.jsx'
 import { fieldsOf } from '../../../block-fields.js'
+import {
+  FLOW_BOT_BLOCK,
+  FLOW_BOT_FIELD,
+  FLOW_GUARD_BLOCK,
+  FLOW_GUARD_FIELD,
+  FLOW_VIEW_FIELD,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../../../../../constants.js'
 
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
@@ -14,12 +22,12 @@ describe('PickedInput', () => {
     const show = vi.fn()
     const picks = { lists: { view: { config: { views: [{ id: 360001, title: 'Escalations' }] }, error: null } }, show }
 
-    render(<PickedInput field={fieldOf('zendesk_tickets', 'view')} picks={picks} onChange={onChange} />)
+    render(<PickedInput field={fieldOf(FLOW_ZENDESK_TICKETS_BLOCK, 'view')} picks={picks} onChange={onChange} />)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'Escalations')
 
     expect(show).toHaveBeenCalledTimes(1)
-    expect(show).toHaveBeenCalledWith('view')
+    expect(show).toHaveBeenCalledWith(FLOW_VIEW_FIELD)
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '360001', title: 'Escalations' })
   })
@@ -32,7 +40,7 @@ describe('PickedInput', () => {
 
     render(
       <PickedInput
-        field={fieldOf('zendesk_tickets', 'view')}
+        field={fieldOf(FLOW_ZENDESK_TICKETS_BLOCK, 'view')}
         value={{ id: '360009', title: 'Old queue' }}
         picks={picks}
         onChange={vi.fn()}
@@ -48,12 +56,12 @@ describe('PickedInput', () => {
     const show = vi.fn()
     const picks = { lists: { guard: { config: { guards: [{ id: 'legal', name: 'Legal' }] }, error: null } }, show }
 
-    render(<PickedInput field={fieldOf('guard', 'guard')} picks={picks} onChange={onChange} />)
+    render(<PickedInput field={fieldOf(FLOW_GUARD_BLOCK, 'guard')} picks={picks} onChange={onChange} />)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Guard' }), 'Legal')
 
     expect(show).toHaveBeenCalledTimes(1)
-    expect(show).toHaveBeenCalledWith('guard')
+    expect(show).toHaveBeenCalledWith(FLOW_GUARD_FIELD)
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: 'legal', title: 'Legal' })
   })
@@ -63,12 +71,12 @@ describe('PickedInput', () => {
     const show = vi.fn()
     const picks = { lists: { bot: { config: { bots: [{ id: 4, name: 'Ops' }] }, error: null } }, show }
 
-    render(<PickedInput field={fieldOf('bot', 'bot')} value={null} picks={picks} onChange={onChange} />)
+    render(<PickedInput field={fieldOf(FLOW_BOT_BLOCK, 'bot')} value={null} picks={picks} onChange={onChange} />)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Bot' }), 'Ops')
 
     expect(show).toHaveBeenCalledTimes(1)
-    expect(show).toHaveBeenCalledWith('bot')
+    expect(show).toHaveBeenCalledWith(FLOW_BOT_FIELD)
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ id: '4', title: 'Ops' })
   })
@@ -76,13 +84,13 @@ describe('PickedInput', () => {
   it('shows the views while it is on screen, says while they load, and why they cannot be loaded', () => {
     const hide = vi.fn()
     const show = vi.fn(() => hide)
-    const field = fieldOf('zendesk_tickets', 'view')
+    const field = fieldOf(FLOW_ZENDESK_TICKETS_BLOCK, 'view')
 
     const { rerender, unmount } = render(<PickedInput field={field} picks={{ lists: {}, show }} onChange={vi.fn()} />)
 
     expect(screen.getByText('Loading your views…')).toBeInTheDocument()
     expect(show).toHaveBeenCalledTimes(1)
-    expect(show).toHaveBeenCalledWith('view')
+    expect(show).toHaveBeenCalledWith(FLOW_VIEW_FIELD)
 
     rerender(
       <PickedInput
