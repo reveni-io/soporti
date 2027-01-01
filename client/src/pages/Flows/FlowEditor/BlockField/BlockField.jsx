@@ -28,6 +28,7 @@ const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((name, index) => ({ value: index, nam
 const MONTH_DAY_OPTIONS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, index) => {
   return { value: index + FLOW_FIRST_DAY, name: String(index + FLOW_FIRST_DAY) }
 })
+
 const FIELD_INPUTS = {
   [FLOW_TEXT_FIELD]: TextInput,
   [FLOW_TIME_FIELD]: TimeInput,

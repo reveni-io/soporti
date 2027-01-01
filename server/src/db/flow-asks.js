@@ -10,7 +10,7 @@ const FLOW_ASK_CLOSED = 'The run ended before anyone answered, so your answer no
 const LATE_ANSWER = { late: true }
 const CLOSED_ANSWER = { closed: true }
 
-const askColumns = {
+const ASK_COLUMNS = {
   id: flowAsks.id,
   runId: flowAsks.runId,
   userId: flowAsks.userId,
@@ -27,7 +27,7 @@ const askColumns = {
 
 function selectAsks(extraColumns = {}) {
   return getDb()
-    .select({ ...askColumns, flowName: flows.name, ...extraColumns })
+    .select({ ...ASK_COLUMNS, flowName: flows.name, ...extraColumns })
     .from(flowAsks)
     .innerJoin(flowRuns, eq(flowRuns.id, flowAsks.runId))
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
@@ -39,7 +39,7 @@ export async function createFlowAsks(asks) {
 
 export async function listUntoldFlowAsks(runId) {
   return getDb()
-    .select(askColumns)
+    .select(ASK_COLUMNS)
     .from(flowAsks)
     .where(
       and(
@@ -129,7 +129,7 @@ export async function answerFlowAsk(id, userId, answer) {
     .update(flowAsks)
     .set({ answer, answeredAt: now })
     .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), isNull(flowAsks.answeredAt), isAnswerable(now)))
-    .returning(askColumns)
+    .returning(ASK_COLUMNS)
 
   return row ?? null
 }

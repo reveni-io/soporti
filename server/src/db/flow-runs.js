@@ -8,7 +8,7 @@ const RUNS_PAGE_SIZE = 50
 const STOPPED_TEST = 'You stopped the test.'
 const LIVE_STATUSES = [FLOW_RUN_RUNNING, FLOW_RUN_WAITING]
 
-const runColumns = {
+const RUN_COLUMNS = {
   id: flowRuns.id,
   flowId: flowRuns.flowId,
   status: flowRuns.status,
@@ -21,14 +21,14 @@ const runColumns = {
   continuedAt: flowRuns.continuedAt,
 }
 
-const resumeColumns = { ...runColumns, graph: flowRuns.graph }
+const RESUME_COLUMNS = { ...RUN_COLUMNS, graph: flowRuns.graph }
 
 function graphAsStarted() {
   return sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph)
 }
 
 export async function createFlowRun(flowId, { status, trigger, graph, isTest = false }) {
-  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, graph, isTest }).returning(runColumns)
+  const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, graph, isTest }).returning(RUN_COLUMNS)
 
   return row
 }
@@ -136,7 +136,7 @@ async function listWaitingBlocks(runIds) {
 export async function listFlowRuns(flowId, userId) {
   const graphIfChanged = sql`nullif(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph)
   const rows = await getDb()
-    .select({ ...runColumns, graph: graphIfChanged, flowGraph: flows.graph })
+    .select({ ...RUN_COLUMNS, graph: graphIfChanged, flowGraph: flows.graph })
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.isTest, false)))
@@ -153,7 +153,7 @@ export async function listFlowRuns(flowId, userId) {
 
 export async function getFlowRun(id, { flowId, userId, isTest }) {
   const [row] = await getDb()
-    .select(resumeColumns)
+    .select(RESUME_COLUMNS)
     .from(flowRuns)
     .innerJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(and(eq(flowRuns.id, id), eq(flowRuns.flowId, flowId), flowsOfUser(userId), eq(flowRuns.isTest, isTest)))
@@ -243,7 +243,7 @@ export async function claimAnsweredFlowRun(id) {
     .update(flowRuns)
     .set({ status: FLOW_RUN_RUNNING })
     .where(and(eq(flowRuns.id, id), eq(flowRuns.status, FLOW_RUN_WAITING), exists(unusedAnswersOf(db, id))))
-    .returning(resumeColumns)
+    .returning(RESUME_COLUMNS)
 
   return row ?? null
 }
@@ -282,7 +282,7 @@ export async function listWaitingFlowRunIds(flowId, userId) {
 
 export async function listInterruptedFlowRuns() {
   return getDb()
-    .select({ ...runColumns, graph: graphAsStarted() })
+    .select({ ...RUN_COLUMNS, graph: graphAsStarted() })
     .from(flowRuns)
     .leftJoin(flows, eq(flows.id, flowRuns.flowId))
     .where(eq(flowRuns.status, FLOW_RUN_RUNNING))

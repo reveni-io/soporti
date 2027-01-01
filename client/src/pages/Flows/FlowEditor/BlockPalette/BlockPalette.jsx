@@ -4,7 +4,9 @@ import { BLOCK_KINDS, BLOCK_TYPES } from '../../block-catalog.js'
 import './BlockPalette.css'
 
 const TILE_ICON_SIZE = 16
+
 const TYPES = Object.entries(BLOCK_TYPES)
+
 const IN_FLOW_LABEL = 'Already in this flow'
 const NEXT_TITLE = 'What comes next?'
 const ADD_TITLE = 'Add block'

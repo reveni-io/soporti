@@ -9,7 +9,7 @@ vi.mock('@xyflow/react', () => {
       return (
         <div>
           {edges.map(edge => {
-            return <span key={edge.id} data-testid={`line-${edge.id}`} data-animated={edge.animated} />
+            return <span key={edge.id}>{`Line ${edge.id}: ${edge.animated ? 'taken' : 'not taken'}`}</span>
           })}
           {nodes.map(node => {
             const NodeComponent = nodeTypes[node.type]
@@ -61,8 +61,8 @@ describe('RunDiagram', () => {
     expect(screen.getByRole('region', { name: 'Flow' })).toHaveTextContent('Leave a note')
     expect(screen.getByText('Done')).toBeInTheDocument()
     expect(screen.getByText('Stopped')).toBeInTheDocument()
-    expect(screen.getByTestId('line-a out s')).toHaveAttribute('data-animated', 'true')
-    expect(screen.getByTestId('line-s out n')).toHaveAttribute('data-animated', 'false')
+    expect(screen.getByText('Line a out s: taken')).toBeInTheDocument()
+    expect(screen.getByText('Line s out n: not taken')).toBeInTheDocument()
     expect(onPickBlock).toHaveBeenCalledTimes(1)
     expect(onPickBlock).toHaveBeenCalledWith('s')
   })

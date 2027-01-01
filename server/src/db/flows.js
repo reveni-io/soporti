@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { flows } from './schema.js'
 
-const flowColumns = {
+const FLOW_COLUMNS = {
   id: flows.id,
   name: flows.name,
   enabled: flows.enabled,
@@ -19,17 +19,17 @@ function ownedFlow(id, userId) {
 }
 
 export async function listFlows(userId) {
-  return getDb().select(flowColumns).from(flows).where(flowsOfUser(userId)).orderBy(flows.name, flows.id)
+  return getDb().select(FLOW_COLUMNS).from(flows).where(flowsOfUser(userId)).orderBy(flows.name, flows.id)
 }
 
 export async function getFlow(id, userId) {
-  const [row] = await getDb().select(flowColumns).from(flows).where(ownedFlow(id, userId)).limit(1)
+  const [row] = await getDb().select(FLOW_COLUMNS).from(flows).where(ownedFlow(id, userId)).limit(1)
 
   return row ?? null
 }
 
 export async function createFlow(userId, { name, graph }) {
-  const [row] = await getDb().insert(flows).values({ userId, name, graph }).returning(flowColumns)
+  const [row] = await getDb().insert(flows).values({ userId, name, graph }).returning(FLOW_COLUMNS)
 
   return row
 }
@@ -45,7 +45,7 @@ export async function updateFlow(id, userId, saved) {
     .update(flows)
     .set(savedChanges(saved, new Date()))
     .where(ownedFlow(id, userId))
-    .returning(flowColumns)
+    .returning(FLOW_COLUMNS)
 
   return row ?? null
 }
@@ -67,7 +67,7 @@ export async function setFlowEnabled(id, userId, enabled) {
       updatedAt: now,
     })
     .where(ownedFlow(id, userId))
-    .returning(flowColumns)
+    .returning(FLOW_COLUMNS)
 
   return row ?? null
 }
@@ -115,7 +115,7 @@ export async function turnFlowOff(id, readAt) {
 
 export async function findFlowToRun(id) {
   const [row] = await getDb()
-    .select({ ...flowColumns, userId: flows.userId })
+    .select({ ...FLOW_COLUMNS, userId: flows.userId })
     .from(flows)
     .where(eq(flows.id, id))
     .limit(1)

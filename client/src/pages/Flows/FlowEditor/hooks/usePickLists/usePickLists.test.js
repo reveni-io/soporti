@@ -176,6 +176,7 @@ describe('usePickLists', () => {
       })
     })
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIEWS_URL_RE), AUTH_GET)
   })
 

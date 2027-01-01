@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnswerForm from './AnswerForm.jsx'
 
+const CONFLICT_STATUS = 409
+const UNAUTHORIZED_STATUS = 401
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
@@ -49,7 +52,9 @@ describe('AnswerForm', () => {
     const question = { ...approval, id: 6, kind: 'question', text: 'Do we refund without the box?', isEditable: true }
     const onLogout = vi.fn()
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
 
     render(<AnswerForm ask={question} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
 
@@ -58,7 +63,7 @@ describe('AnswerForm', () => {
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
 
-    global.fetch = vi.fn().mockResolvedValue(respond({}, 401))
+    global.fetch = vi.fn().mockResolvedValue(respond({}, UNAUTHORIZED_STATUS))
 
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
 

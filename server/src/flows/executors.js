@@ -224,10 +224,14 @@ async function replyByEmail(block, run) {
   return { values: { link: written.url }, port: FLOW_OUT_PORT }
 }
 
+function notAStory(text) {
+  return `"${text}" is not a Shortcut story: write its number, like 12345.`
+}
+
 function readStoryId(text) {
   const match = STORY_ID_RE.exec(text.trim())
 
-  if (!match) throw new Error(`"${text}" is not a Shortcut story: write its number, like 12345.`)
+  if (!match) throw new Error(notAStory(text))
 
   return Number(match[1] ?? match[2])
 }
@@ -336,9 +340,17 @@ async function askQuestion(block, run) {
   return { ...readAnswer(block, answer), waited: answer.waited }
 }
 
+function noAnswerInTime(block) {
+  return `"${block.title}" got no answer in time.`
+}
+
+function stoppedByWhoAnswers(block) {
+  return `Whoever answers "${block.title}" stopped the run there.`
+}
+
 function readAnswer(block, answer) {
-  if (answer.late) return { values: {}, stop: `"${block.title}" got no answer in time.` }
-  if (answer.stop) return { values: {}, stop: `Whoever answers "${block.title}" stopped the run there.` }
+  if (answer.late) return { values: {}, stop: noAnswerInTime(block) }
+  if (answer.stop) return { values: {}, stop: stoppedByWhoAnswers(block) }
 
   return { values: { answer: answer.text }, port: FLOW_OUT_PORT }
 }

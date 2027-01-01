@@ -9,6 +9,7 @@ import { useCanvasView } from '../hooks/useCanvasView/useCanvasView.js'
 import './FlowCanvas.css'
 
 const NODE_TYPES = { [FLOW_NODE_TYPE]: FlowBlockNode }
+
 const ADD_ICON_SIZE = 16
 
 export default function FlowCanvas({

@@ -9,6 +9,7 @@ export function useFlowActions({ flow, token, onLogout }) {
   const [enabled, setEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isToggling, setIsToggling] = useState(false)
   const navigate = useNavigate()
 
   async function tryAction(action) {
@@ -25,13 +26,15 @@ export function useFlowActions({ flow, token, onLogout }) {
     }
   }
 
-  function toggle(flush) {
-    return tryAction(async () => {
+  async function toggle(flush) {
+    setIsToggling(true)
+    await tryAction(async () => {
       await flush()
       const { flow: saved } = await setFlowEnabled(token, flow.id, !enabled)
 
       setEnabled(saved.enabled)
     })
+    setIsToggling(false)
   }
 
   function takeSaved(saved, { turnedOff }) {
@@ -49,5 +52,5 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsDeleting(false)
   }
 
-  return { enabled, notice, isDeleting, toggle, remove, takeSaved }
+  return { enabled, notice, isDeleting, isToggling, toggle, remove, takeSaved }
 }

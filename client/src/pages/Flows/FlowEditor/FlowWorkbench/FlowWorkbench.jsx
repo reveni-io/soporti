@@ -66,6 +66,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           role="switch"
           aria-checked={actions.enabled}
           className="chip chip--pill flow-workbench__switch"
+          disabled={actions.isToggling}
           onClick={() => actions.toggle(save.flush)}
         >
           {actions.enabled ? 'On' : 'Off'}

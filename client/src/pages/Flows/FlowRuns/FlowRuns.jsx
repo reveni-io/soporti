@@ -30,11 +30,13 @@ export default function FlowRuns({ flowId, token, onLogout }) {
   if (loading || runsLoading) return <p className="flow-runs__wait">Loading...</p>
   if (error) return <p className="alert alert--error flow-runs__notice">{error}</p>
 
+  const runningText = describeRunning(flow)
+
   return (
     <div className="flow-runs">
       <FlowHeader flowId={flow.id} current={FLOW_VIEW_RUNS} token={token} onLogout={onLogout}>
         <h1 className="flow-runs__name">{flow.name}</h1>
-        <span className="flow-runs__muted">{describeRunning(flow)}</span>
+        <span className="flow-runs__muted">{runningText}</span>
         <RunNow flow={flow} token={token} onLogout={onLogout} onStarted={selection.takeStarted} />
       </FlowHeader>
       {runsError && <p className="alert alert--error flow-runs__notice">{runsError}</p>}

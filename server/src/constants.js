@@ -48,7 +48,7 @@ export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
 
 export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
-export const FLOW_WAIT_TIMES = { day: 86_400_000, ten_minutes: 600_000, hour: 3_600_000, week: 604_800_000 }
+export const FLOW_WAIT_TIMES = { ten_minutes: 600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 }
 
 export const FLOW_WAIT_BLOCK = 'wait'
 export const FLOW_APPROVAL_BLOCK = 'approval'
@@ -234,6 +234,8 @@ export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const SHARE_ID_BYTES = 16
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/
 export const ID_RE = /^\d{1,9}$/
+export const TOO_MANY_REQUESTS_STATUS = 429
+export const SERVER_ERROR_STATUS = 500
 
 export const MCP_ENDPOINT_PATH = '/api/mcp'
 export const PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`

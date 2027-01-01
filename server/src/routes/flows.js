@@ -1,6 +1,14 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
-import { FLOW_MAX_RUNNING, FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, ID_RE, LLM_CHANNEL_BOTS } from '../constants.js'
+import {
+  FLOW_MAX_RUNNING,
+  FLOW_NAME_MAX_LENGTH,
+  FLOW_RUN_WAITING,
+  ID_RE,
+  LLM_CHANNEL_BOTS,
+  SERVER_ERROR_STATUS,
+  TOO_MANY_REQUESTS_STATUS,
+} from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
   getFlowRun,
@@ -29,9 +37,6 @@ const SAMPLE_MAX_LENGTH = 5000
 const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
-
-const TOO_MANY_REQUESTS_STATUS = 429
-const SERVER_ERROR_STATUS = 500
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`

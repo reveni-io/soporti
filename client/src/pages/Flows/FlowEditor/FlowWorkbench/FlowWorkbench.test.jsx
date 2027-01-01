@@ -61,6 +61,7 @@ const FLOW_TESTS_PATH = `${FLOW_PATH}/tests`
 const FLOW_TEST_PATH = `${FLOW_TESTS_PATH}/11`
 const INTEGRATIONS_PATH = '/api/integrations'
 const BOTS_PATH = '/api/bots'
+
 const FLOW_ID_PARAM = ':flowId'
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW_TESTS_URL_RE = /\/api\/flows\/3\/tests$/
@@ -185,6 +186,7 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'On' }))
 
     expect(await screen.findByText('Add a block that starts the flow.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'On' })).toBeEnabled()
   })
 
   it('shows each block its own field names when you pick another block', async () => {
@@ -397,6 +399,37 @@ describe('FlowWorkbench', () => {
     expect(callsTo('PUT')).toHaveLength(1)
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
+  })
+
+  it('ignores a second click on the switch until the first one is answered', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    let answerPatch
+
+    mockApi({
+      [`PATCH ${FLOW_PATH}`]: () => {
+        return new Promise(resolve => {
+          answerPatch = () => resolve(respond({ flow: { ...flow, enabled: true } }))
+        })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
+
+    expect(screen.getByRole('switch', { name: 'Off' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Off' }))
+    await act(async () => answerPatch())
+
+    expect(await screen.findByRole('switch', { name: 'On' })).toBeEnabled()
+    expect(callsTo('PATCH')).toHaveLength(1)
+    expect(callsTo('PATCH')[0][0]).toMatch(FLOW_URL_RE)
+    expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
   })
 
   it('logs out when the session is gone while turning it on', async () => {

@@ -90,6 +90,7 @@ describe('listUntoldFlowAsks', () => {
     expect(await listUntoldFlowAsks(11)).toEqual([ASK])
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+
     expect(sql).toContain('"flow_asks"."answered_at" is null')
     expect(sql).toContain('"flow_asks"."notified_at" is null')
     expect(sql).toContain('"flow_asks"."kind" <> $2')
@@ -188,6 +189,7 @@ describe('answerFlowAsk', () => {
     expect(await answerFlowAsk(21, 9, { port: 'yes' })).toBeNull()
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+
     expect(sql).toContain('("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3)')
     expect(params[2]).toBe(calls[0].steps.set.answeredAt.toISOString())
     expect(calls.map(call => call.op)).toEqual(['update'])
@@ -273,6 +275,7 @@ describe('markFlowAnswersUsed', () => {
     await markFlowAnswersUsed(11, ['i1', 'i2'])
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
+
     expect(calls[0].steps.set).toEqual({ resumedAt: expect.any(Date) })
     expect(sql).toContain('"flow_asks"."interrupt_id" in ($2, $3)')
     expect(params).toEqual([11, 'i1', 'i2'])

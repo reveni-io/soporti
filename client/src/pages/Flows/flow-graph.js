@@ -13,6 +13,7 @@ import { BLOCK_TYPES, isStartBlock } from './block-catalog.js'
 import { dataBefore, initialValues } from './block-fields.js'
 
 const ROW_HEIGHT = 120
+
 const PORT_ROWS = {
   [FLOW_YES_PORT]: -1,
   [FLOW_NO_PORT]: 1,
