@@ -1,12 +1,14 @@
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import { REVIEW_MARK_LIVE } from '../../../../constants.js'
-import { describeFound, describeNoPasses, describePassRows, describePassesDone } from '../review-page-text.js'
+import { describeFound, describeNoPasses, describePassRows, describePassesDone, passesOf } from '../review-page-text.js'
 import './ReviewPasses.css'
 
 const TITLE_ID = 'review-passes-title'
 
 export default function ReviewPasses({ review, now }) {
-  if (review.passes.length === 0) {
+  const passes = passesOf(review)
+
+  if (passes.length === 0) {
     return (
       <section className="card review-passes review-passes--empty">
         <p className="review-passes__muted">{describeNoPasses(review)}</p>
@@ -18,7 +20,7 @@ export default function ReviewPasses({ review, now }) {
     <section className="card review-passes" aria-labelledby={TITLE_ID}>
       <div className="review-passes__head">
         <h2 id={TITLE_ID} className="review-passes__title">
-          {describePassesDone(review.passes)}
+          {describePassesDone(passes)}
         </h2>
         <p className="review-passes__muted">{describeFound(review)}</p>
       </div>

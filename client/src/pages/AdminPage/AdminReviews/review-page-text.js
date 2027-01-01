@@ -218,10 +218,15 @@ function describeStandards(passes, context) {
   }
 }
 
+export function passesOf(review) {
+  return review.status === REVIEW_STATUS_QUEUED ? [] : review.passes
+}
+
 export function describePassRows(review, now) {
   const context = { review, now, changedFiles: review.changedFiles }
-  const standards = review.passes.filter(pass => pass.lens === STANDARDS_LENS)
-  const rows = review.passes
+  const passes = passesOf(review)
+  const standards = passes.filter(pass => pass.lens === STANDARDS_LENS)
+  const rows = passes
     .map((pass, position) => ({ pass, position }))
     .filter(({ pass }) => pass.lens !== STANDARDS_LENS)
     .map(({ pass, position }) => describeSinglePass(pass, position, context))
@@ -240,7 +245,7 @@ export function describePassesDone(passes) {
 }
 
 export function describeFound(review) {
-  const found = sumFound(review.passes.filter(pass => pass.lens !== OVERVIEW_LENS)) ?? 0
+  const found = sumFound(passesOf(review).filter(pass => pass.lens !== OVERVIEW_LENS)) ?? 0
   const problems = found === 1 ? '1 possible problem' : `${found} possible problems`
   const isLooking = isUnfinished(review) && stepIndex(review.step) <= stepIndex(REVIEW_STEP_FINDING)
 

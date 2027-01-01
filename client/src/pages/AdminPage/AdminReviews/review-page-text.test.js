@@ -6,6 +6,7 @@ import {
   describePassRows,
   describePassesDone,
   describeSize,
+  passesOf,
   stepStates,
 } from './review-page-text.js'
 
@@ -309,6 +310,18 @@ describe('describeFound', () => {
     expect(describeFound({ ...REVIEW, step: 'checking', passes })).toBe('7 possible problems found')
     expect(describeFound({ ...REVIEW, status: 'done', passes: [pass({ status: 'completed', proposed: 1 })] })).toBe(
       '1 possible problem found'
+    )
+  })
+})
+
+describe('passesOf', () => {
+  it('gives no passes while the review waits, even those of a run that an update interrupted', () => {
+    const passes = [pass({ status: 'running', startedAt: '2027-01-01T11:50:00Z' })]
+
+    expect(passesOf({ ...REVIEW, status: 'queued', restarts: 1, passes })).toEqual([])
+    expect(passesOf({ ...REVIEW, passes })).toEqual(passes)
+    expect(describeFound({ ...REVIEW, status: 'queued', passes: [pass({ status: 'completed', proposed: 3 })] })).toBe(
+      '0 possible problems so far, still to be checked'
     )
   })
 })

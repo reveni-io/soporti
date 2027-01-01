@@ -116,4 +116,12 @@ describe('ReviewPasses', () => {
     expect(screen.getByText('The passes start once Soporti has read the pull request.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
+
+  it('leaves out the passes of a run that an update of Soporti interrupted while the review waits to start again', () => {
+    render(<ReviewPasses review={{ ...REVIEW, status: 'queued', startedAt: null, restarts: 1 }} now={NOW} />)
+
+    expect(screen.getByText('The passes start once Soporti has read the pull request.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Running/)).not.toBeInTheDocument()
+  })
 })
