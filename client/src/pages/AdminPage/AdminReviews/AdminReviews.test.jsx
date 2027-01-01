@@ -234,7 +234,7 @@ describe('AdminReviews', () => {
     expect(screen.getByRole('combobox', { name: 'Repository' })).toHaveValue('acme/api')
   })
 
-  it('shows only the pull requests of the repository picked, from the first page', async () => {
+  it('asks for the first page of the repository picked', async () => {
     global.fetch = routeFetch({ list: () => respond(listBody({ repos: ['acme/api', 'acme/shop'] })) })
 
     render(
