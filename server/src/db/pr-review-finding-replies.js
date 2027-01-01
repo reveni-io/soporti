@@ -2,20 +2,19 @@ import { desc, eq, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings } from './schema.js'
 
-const replies = prReviewFindingReplies
-const IS_NEWER_EDIT = sql`excluded.github_updated_at >= ${replies.githubUpdatedAt}`
+const IS_NEWER_EDIT = sql`excluded.github_updated_at >= ${prReviewFindingReplies.githubUpdatedAt}`
 
 function upsertFindingReplies(handle, rows) {
   return handle
-    .insert(replies)
+    .insert(prReviewFindingReplies)
     .values(rows)
     .onConflictDoUpdate({
-      target: replies.githubCommentId,
+      target: prReviewFindingReplies.githubCommentId,
       set: {
-        body: sql`case when ${IS_NEWER_EDIT} then excluded.body else ${replies.body} end`,
-        url: sql`coalesce(excluded.url, ${replies.url})`,
-        githubUpdatedAt: sql`greatest(excluded.github_updated_at, ${replies.githubUpdatedAt})`,
-        deletedAt: sql`coalesce(${replies.deletedAt}, excluded.deleted_at)`,
+        body: sql`case when ${IS_NEWER_EDIT} then excluded.body else ${prReviewFindingReplies.body} end`,
+        url: sql`coalesce(excluded.url, ${prReviewFindingReplies.url})`,
+        githubUpdatedAt: sql`greatest(excluded.github_updated_at, ${prReviewFindingReplies.githubUpdatedAt})`,
+        deletedAt: sql`coalesce(${prReviewFindingReplies.deletedAt}, excluded.deleted_at)`,
         updatedAt: new Date(),
       },
     })
