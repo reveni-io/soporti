@@ -61,7 +61,7 @@ export const REVIEWS_SECTION = {
   icon: 'pull-request',
   description: 'Every pull request Soporti reviews, what it is reviewing right now and what waits its turn.',
   Component: AdminReviews,
-  subpage: { route: ROUTES.ADMIN_REVIEW, Component: ReviewPage },
+  subpage: { route: ROUTES.ADMIN_REVIEW, Component: ReviewPage, label: 'Review' },
 }
 
 export const INTEGRATIONS_SECTION = {

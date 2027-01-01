@@ -80,7 +80,7 @@ function currentStepIndex(review) {
   if (review.status === REVIEW_STATUS_DONE) return REVIEW_STEPS.length
   if (review.status === REVIEW_STATUS_QUEUED) return -1
 
-  return stepIndex(review.step)
+  return Math.max(stepIndex(review.step), 0)
 }
 
 export function stepStates(review) {

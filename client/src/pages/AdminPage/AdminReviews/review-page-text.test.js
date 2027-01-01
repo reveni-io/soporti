@@ -100,4 +100,21 @@ describe('stepStates', () => {
       'next',
     ])
   })
+
+  it('puts a review on its first step until it names one, running or stopped', () => {
+    expect(stepStates({ ...REVIEW, status: 'running', step: null }).map(step => step.state)).toEqual([
+      'now',
+      'next',
+      'next',
+      'next',
+      'next',
+    ])
+    expect(stepStates({ ...REVIEW, status: 'cancelled', step: null }).map(step => step.state)).toEqual([
+      'stopped',
+      'next',
+      'next',
+      'next',
+      'next',
+    ])
+  })
 })

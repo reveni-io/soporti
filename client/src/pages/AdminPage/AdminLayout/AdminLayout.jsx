@@ -50,7 +50,7 @@ export default function AdminLayout({ token, user, onLogout }) {
       <div className="admin-layout__main">
         <AdminTopbar
           section={section}
-          subpageLabel={isOnSubpage ? subpageLabel : null}
+          subpageLabel={isOnSubpage ? (subpageLabel ?? section.subpage.label) : null}
           onOpenMenu={() => setIsMenuOpen(true)}
         />
 

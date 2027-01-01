@@ -23,9 +23,12 @@ vi.mock('../AdminGuards/AdminGuards.jsx', () => ({
 
 vi.mock('../AdminReviews/ReviewPage/ReviewPage.jsx', async () => {
   const { useEffect } = await import('react')
+  const { useParams } = await import('react-router-dom')
 
   function ReviewPage({ token, onLabel }) {
-    useEffect(() => onLabel('acme/shop#1284'), [onLabel])
+    const { reviewId } = useParams()
+
+    useEffect(() => onLabel(reviewId === '40' ? 'acme/shop#1284' : null), [onLabel, reviewId])
 
     return <div data-testid="review-page">{token}</div>
   }
@@ -238,6 +241,27 @@ describe('AdminLayout', () => {
     expect(
       within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'PR reviews' })
     ).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+  })
+
+  it('names a review that has not loaded yet as a review, with the way back to PR reviews', async () => {
+    render(
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '41' })]}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const breadcrumb = within(await screen.findByRole('navigation', { name: 'Breadcrumb' }))
+
+    expect(await screen.findByTestId('review-page')).toBeInTheDocument()
+    expect(breadcrumb.getAllByRole('listitem').map(crumb => crumb.textContent)).toEqual([
+      'Admin',
+      'PR reviews',
+      'Review',
+    ])
+    expect(breadcrumb.getByText('Review')).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumb.getByRole('link', { name: 'PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

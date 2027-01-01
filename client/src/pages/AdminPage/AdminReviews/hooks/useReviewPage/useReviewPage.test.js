@@ -7,6 +7,8 @@ const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const REVIEW_PATH = '/api/admin/reviews/40'
+const MISSING_REVIEW_PATH = '/api/admin/reviews/999'
+const INVALID_REVIEW_PATH = '/api/admin/reviews/abc'
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
 const REVIEW = { id: 40, status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
 
@@ -90,8 +92,8 @@ describe('useReviewPage', () => {
     expect(missing.result.current.isLive).toBe(false)
     expect(reviewUrls()).toHaveLength(2)
     expect(reviewUrls().sort()).toEqual([
-      expect.stringContaining('/api/admin/reviews/999'),
-      expect.stringContaining('/api/admin/reviews/abc'),
+      expect.stringContaining(MISSING_REVIEW_PATH),
+      expect.stringContaining(INVALID_REVIEW_PATH),
     ])
   })
 
