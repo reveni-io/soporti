@@ -110,6 +110,7 @@ export async function requeueInterruptedReviews(tx, { requeuedIds, abandonedIds 
       .set({ status: REVIEW_STATUS_QUEUED, restarts, startedAt: null, updatedAt: now })
       .where(wasRunning(requeuedIds))
   }
+
   if (abandonedIds.length > 0) {
     await tx
       .update(prReviews)

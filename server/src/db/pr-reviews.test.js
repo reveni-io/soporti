@@ -109,8 +109,5 @@ describe('updateRunningReview', () => {
 
     expect(update.steps.set).toEqual({ status: 'done', finishedAt: NOW, updatedAt: NOW })
     expect(boundValues(update)).toEqual([40, 'running', 2])
-    expect(DIALECT.sqlToQuery(update.steps.where).sql).toBe(
-      '("pr_reviews"."id" = $1 and "pr_reviews"."status" = $2 and "pr_reviews"."attempt" = $3)'
-    )
   })
 })

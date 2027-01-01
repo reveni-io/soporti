@@ -48,6 +48,7 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
 
   const channel = eventName === 'issue_comment' ? 'issue' : 'review_thread'
   const pr = { number: prNumber, title: resolveTitle(payload) }
+
   if (isReviewCommand(comment, reviewerLogin)) return buildReviewCommand(channel, repoFullName, pr, comment)
   if (channel === 'issue') return buildMention(channel, repoFullName, pr, comment)
 
