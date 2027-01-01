@@ -209,7 +209,7 @@ describe('createReviewRecord', () => {
     await expect(record.done({ headSha: 'b71e04d' })).resolves.toBeUndefined()
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
-      '[review] Failed to save the new commits of review 40:',
+      `[review] Failed to save the new commits of review ${RUN.id}:`,
       expect.any(Error)
     )
   })
@@ -234,7 +234,7 @@ describe('createReviewRecord', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
-      '[review] Failed to save the pull request of review 40:',
+      `[review] Failed to save the pull request of review ${RUN.id}:`,
       expect.any(Error)
     )
   })
