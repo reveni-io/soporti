@@ -300,7 +300,8 @@
   box-shadow: var(--focus-ring), var(--shadow-card-hover);
 }
 
-.composer__mention-menu {
+.composer__mention-menu,
+.composer__skill-menu {
   position: absolute;
   bottom: calc(100% + var(--sp2));
   left: 0;

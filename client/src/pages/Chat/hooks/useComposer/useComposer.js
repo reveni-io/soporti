@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SKILL_COMMAND_RE } from '../../../../constants.js'
 import { useBotMentions } from '../useBotMentions/useBotMentions.js'
-import { groupSkills, launchableSkills, launchedSkill } from './skill-groups.js'
+import { groupSkills, launchableSkills, launchedSkill } from '../../skill-groups.js'
 
 const MAX_TEXTAREA_HEIGHT = 200
 
