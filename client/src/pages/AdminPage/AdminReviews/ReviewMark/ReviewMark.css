@@ -1,0 +1,51 @@
+.review-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.review-mark--approved {
+  color: var(--accent-strong);
+}
+
+.review-mark--failed {
+  color: var(--warning-text);
+}
+
+.review-mark--live {
+  position: relative;
+  width: var(--sp2);
+  height: var(--sp2);
+  margin: 0 var(--sp1);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-strong);
+}
+
+.review-mark--live::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--sp1) * -1);
+  border: 2px solid var(--accent-strong);
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  animation: review-mark-ring 1.8s ease-out infinite;
+}
+
+@keyframes review-mark-ring {
+  from {
+    transform: scale(0.5);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-mark--live::after {
+    animation: none;
+  }
+}

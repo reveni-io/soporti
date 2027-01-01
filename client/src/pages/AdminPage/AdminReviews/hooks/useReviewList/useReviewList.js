@@ -1,0 +1,53 @@
+import { useCallback, useEffect, useState } from 'react'
+import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
+import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
+
+const POLL_INTERVAL_MS = 5000
+const FIRST_PAGE = 1
+const DEFAULT_TAB = 'open'
+
+function isActive(activity) {
+  return activity.running.length + activity.waiting.length > 0
+}
+
+function lastPageOf(list) {
+  return Math.max(FIRST_PAGE, Math.ceil(list.total / list.pageSize))
+}
+
+export function useReviewList({ token, onLogout }) {
+  const [tab, setTab] = useState(DEFAULT_TAB)
+  const [page, setPage] = useState(FIRST_PAGE)
+
+  const fetchScreen = useCallback(
+    async authToken => {
+      const [activity, list] = await Promise.all([
+        getReviewActivity(authToken),
+        listReviewedPullRequests(authToken, { tab, page }),
+      ])
+
+      return { activity, list, tab, page, clockOffsetMs: Date.parse(activity.now) - Date.now() }
+    },
+    [tab, page]
+  )
+
+  const { data, loading, error } = usePolledResource(fetchScreen, {
+    token,
+    intervalMs: POLL_INTERVAL_MS,
+    shouldPoll: screen => isActive(screen.activity),
+    onLogout,
+  })
+
+  const isUpdating = Boolean(data) && (data.tab !== tab || data.page !== page)
+  const lastPage = data ? lastPageOf(data.list) : FIRST_PAGE
+
+  useEffect(() => {
+    if (!isUpdating && page > lastPage) setPage(lastPage)
+  }, [isUpdating, page, lastPage])
+
+  function selectTab(next) {
+    setTab(next)
+    setPage(FIRST_PAGE)
+  }
+
+  return { data, loading, error, tab, selectTab, setPage, isUpdating }
+}

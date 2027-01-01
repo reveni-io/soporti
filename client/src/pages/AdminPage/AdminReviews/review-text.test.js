@@ -1,0 +1,145 @@
+import { describe, it, expect } from 'vitest'
+import { describeOpened, describePlace, describeProgress, describeRowState, pullRequestUrl } from './review-text.js'
+
+const NOW = new Date('2027-01-01T12:00:00Z')
+const RUN = { kind: 'review_requested', step: 'finding', passesDone: 6, passesTotal: 49, checksDone: 0, checksTotal: 0 }
+
+describe('describeProgress', () => {
+  it('counts the passes while looking for problems and the checks while checking the findings', () => {
+    const checking = { ...RUN, step: 'checking', checksDone: 2, checksTotal: 5 }
+
+    expect(describeProgress(RUN)).toBe('Looking for problems, 6 of 49 passes done')
+    expect(describeProgress(RUN, { isShort: true })).toBe('6 of 49 passes')
+    expect(describeProgress(checking)).toBe('Checking the findings, 2 of 5 done')
+    expect(describeProgress(checking, { isShort: true })).toBe('2 of 5 findings checked')
+  })
+
+  it('names the step when there is nothing to count', () => {
+    expect(describeProgress({ ...RUN, step: 'code' })).toBe('Getting the code')
+    expect(describeProgress({ ...RUN, passesTotal: 0 })).toBe('Looking for problems')
+    expect(describeProgress({ ...RUN, step: null })).toBe('Starting')
+  })
+})
+
+describe('describePlace', () => {
+  it('names the place in line', () => {
+    expect(describePlace(1)).toBe('Next in line')
+    expect(describePlace(3)).toBe('Third in line')
+    expect(describePlace(12)).toBe('Number 12 in line')
+  })
+})
+
+describe('describeOpened', () => {
+  it('says when the pull request was merged, closed or opened', () => {
+    const pr = { state: 'open', openedAt: '2026-12-31T10:00:00Z', mergedAt: null, closedAt: null }
+
+    expect(describeOpened(pr, NOW)).toBe('opened yesterday')
+    expect(describeOpened({ ...pr, state: 'merged', mergedAt: '2027-01-01T07:00:00Z' }, NOW)).toBe('merged 5 h ago')
+    expect(describeOpened({ ...pr, state: 'closed', closedAt: '2027-01-01T11:00:00Z' }, NOW)).toBe('closed 1 h ago')
+    expect(describeOpened({ ...pr, openedAt: null }, NOW)).toBeNull()
+  })
+})
+
+describe('describeRowState', () => {
+  const PR = { reviewsDone: 1, commitsSinceReview: 0, hasCommitsSinceReview: false }
+  const ACTIVITY = { running: [], waiting: [], now: NOW }
+
+  function rowWith(review, fields = {}) {
+    return { ...PR, ...fields, review: { id: 40, reason: null, approved: null, finishedAt: null, ...review } }
+  }
+
+  it('shows a running review with its progress from the queue', () => {
+    const running = [{ ...RUN, reviewId: 40 }]
+
+    expect(describeRowState(rowWith({ status: 'running' }), { ...ACTIVITY, running })).toEqual({
+      look: 'live',
+      label: 'Reviewing',
+      detail: '6 of 49 passes',
+    })
+    expect(describeRowState(rowWith({ status: 'running' }), ACTIVITY).detail).toBeNull()
+  })
+
+  it('shows a queued review with its place', () => {
+    const waiting = [{ reviewId: 40, position: 2, startsAt: '2027-01-01T11:59:00Z' }]
+
+    expect(describeRowState(rowWith({ status: 'queued' }), { ...ACTIVITY, waiting })).toEqual({
+      look: 'queued',
+      label: 'Queued',
+      detail: 'Second in line',
+    })
+  })
+
+  it('says when a push that waits for more pushes starts', () => {
+    const waiting = [{ reviewId: 40, position: 1, startsAt: '2027-01-01T12:01:30Z' }]
+
+    expect(describeRowState(rowWith({ status: 'queued' }), { ...ACTIVITY, waiting }).detail).toBe('Starts in 1 min')
+  })
+
+  it('shows when a review was posted, how many there are and the commits since', () => {
+    const finishedAt = '2027-01-01T11:00:00Z'
+
+    expect(describeRowState(rowWith({ status: 'done', finishedAt }), ACTIVITY)).toEqual({
+      look: 'reviewed',
+      label: 'Reviewed',
+      detail: '1 h ago',
+    })
+    expect(
+      describeRowState(
+        rowWith(
+          { status: 'done', approved: true, finishedAt: '2026-12-31T10:00:00Z' },
+          { reviewsDone: 2, commitsSinceReview: 3, hasCommitsSinceReview: true }
+        ),
+        ACTIVITY
+      )
+    ).toEqual({ look: 'approved', label: 'Approved', detail: 'Yesterday, 2 reviews, 3 commits since' })
+    expect(
+      describeRowState(
+        rowWith({ status: 'done', finishedAt }, { commitsSinceReview: 1, hasCommitsSinceReview: true }),
+        ACTIVITY
+      ).detail
+    ).toBe('1 h ago, 1 commit since')
+  })
+
+  it('says the pull request changed without a count when its history was rewritten', () => {
+    const row = rowWith(
+      { status: 'done', finishedAt: '2027-01-01T11:00:00Z' },
+      { commitsSinceReview: null, hasCommitsSinceReview: true }
+    )
+
+    expect(describeRowState(row, ACTIVITY).detail).toBe('1 h ago, force-pushed since')
+  })
+
+  it('shows a failed review with its reason', () => {
+    const failedAt = '2027-01-01T11:20:00Z'
+
+    expect(
+      describeRowState(rowWith({ status: 'failed', reason: 'model_unavailable', finishedAt: failedAt }), ACTIVITY)
+    ).toEqual({
+      look: 'failed',
+      label: 'Failed',
+      detail: '40 min ago',
+      note: 'The model did not answer',
+      isWarning: true,
+    })
+    expect(describeRowState(rowWith({ status: 'failed', reason: 'other', finishedAt: failedAt }), ACTIVITY).note).toBe(
+      'Something went wrong'
+    )
+  })
+
+  it('shows a cancelled review with why it was cancelled', () => {
+    const row = rowWith({ status: 'cancelled', reason: 'pr_closed', finishedAt: '2027-01-01T11:59:50Z' })
+
+    expect(describeRowState(row, ACTIVITY)).toEqual({
+      look: 'cancelled',
+      label: 'Cancelled',
+      detail: 'Just now',
+      note: 'The pull request was closed before its turn',
+    })
+  })
+})
+
+describe('pullRequestUrl', () => {
+  it('links the pull request on GitHub', () => {
+    expect(pullRequestUrl({ repoFullName: 'acme/shop', prNumber: 12 })).toBe('https://github.com/acme/shop/pull/12')
+  })
+})

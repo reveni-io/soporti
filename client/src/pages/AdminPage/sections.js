@@ -12,6 +12,7 @@ import AdminIntegrations from './AdminIntegrations/AdminIntegrations.jsx'
 import AdminLangfuse from './AdminLangfuse/AdminLangfuse.jsx'
 import AdminLlm from './AdminLlm/AdminLlm.jsx'
 import AdminNotion from './AdminNotion/AdminNotion.jsx'
+import AdminReviews from './AdminReviews/AdminReviews.jsx'
 import AdminSendcloud from './AdminSendcloud/AdminSendcloud.jsx'
 import AdminSentry from './AdminSentry/AdminSentry.jsx'
 import AdminShopify from './AdminShopify/AdminShopify.jsx'
@@ -50,6 +51,14 @@ export const DASHBOARD_SECTION = {
   icon: 'layout',
   description: 'How Soporti is being used, and what still needs setting up.',
   Component: AdminStats,
+}
+
+export const REVIEWS_SECTION = {
+  path: 'reviews',
+  label: 'PR reviews',
+  icon: 'pull-request',
+  description: 'Every pull request Soporti reviews, what it is reviewing right now and what waits its turn.',
+  Component: AdminReviews,
 }
 
 export const INTEGRATIONS_SECTION = {
@@ -95,6 +104,7 @@ const INTEGRATION_SECTIONS = INTEGRATION_CATALOG.map(integration => ({
 
 export const SECTIONS = [
   DASHBOARD_SECTION,
+  REVIEWS_SECTION,
   INTEGRATIONS_SECTION,
   ...SECTION_GROUPS.flatMap(group => group.sections),
   ...INTEGRATION_SECTIONS,

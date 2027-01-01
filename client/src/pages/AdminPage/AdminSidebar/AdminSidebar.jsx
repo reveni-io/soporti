@@ -6,7 +6,7 @@ import { useAdminNav } from '../hooks/useAdminNav/useAdminNav.js'
 import { summarizeIntegrations } from '../integration-catalog.js'
 import { isSectionActive } from '../navigation.js'
 import { sectionHref } from '../section-href.js'
-import { DASHBOARD_SECTION, INTEGRATIONS_SECTION, SECTION_GROUPS } from '../sections.js'
+import { DASHBOARD_SECTION, INTEGRATIONS_SECTION, REVIEWS_SECTION, SECTION_GROUPS } from '../sections.js'
 import './AdminSidebar.css'
 
 const NAV_INDICATOR_TRANSITION_NAME = 'admin-nav-indicator'
@@ -95,6 +95,9 @@ function SidebarNavContent({ results, currentSection, setupStatus, isGroupOpen, 
       <ul className="admin-sidebar__list">
         <li>
           <SidebarLink section={DASHBOARD_SECTION} currentSection={currentSection} onNavigate={onNavigate} />
+        </li>
+        <li>
+          <SidebarLink section={REVIEWS_SECTION} currentSection={currentSection} onNavigate={onNavigate} />
         </li>
         <li>
           <SidebarLink section={INTEGRATIONS_SECTION} currentSection={currentSection} onNavigate={onNavigate}>

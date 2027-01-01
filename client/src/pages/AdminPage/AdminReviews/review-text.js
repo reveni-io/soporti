@@ -1,0 +1,161 @@
+import { capitalize, describeAgo, formatDuration } from './review-time.js'
+
+const REVIEW_STATUS_QUEUED = 'queued'
+const REVIEW_STATUS_RUNNING = 'running'
+const REVIEW_STATUS_DONE = 'done'
+const REVIEW_STATUS_FAILED = 'failed'
+
+const REVIEW_STEPS = [
+  { id: 'code', label: 'Getting the code' },
+  { id: 'reading', label: 'Reading the pull request' },
+  { id: 'finding', label: 'Looking for problems' },
+  { id: 'checking', label: 'Checking the findings' },
+  { id: 'posting', label: 'Posting' },
+]
+
+const GITHUB_URL = 'https://github.com'
+const PR_STATE_OPEN = 'open'
+const STARTING = 'Starting'
+const PLACE_WORDS = ['Next', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth']
+
+const FAILURE_REASONS = {
+  model_unavailable: 'The model did not answer',
+  github_unavailable: 'GitHub did not answer',
+  turn_limit: 'It ran out of turns',
+  restarts: 'Soporti restarted too many times in the middle',
+}
+const UNKNOWN_FAILURE = 'Something went wrong'
+
+const CANCEL_REASONS = {
+  superseded: 'A newer request took its place',
+  pr_closed: 'The pull request was closed before its turn',
+}
+
+const LONG_PROGRESS = {
+  finding: (done, total) => `Looking for problems, ${done} of ${total} passes done`,
+  checking: (done, total) => `Checking the findings, ${done} of ${total} done`,
+}
+
+const SHORT_PROGRESS = {
+  finding: (done, total) => `${done} of ${total} passes`,
+  checking: (done, total) => `${done} of ${total} findings checked`,
+}
+
+export function pullRequestUrl({ repoFullName, prNumber }) {
+  return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
+}
+
+export function pullRequestName({ repoFullName, prNumber }) {
+  return `${repoFullName}#${prNumber}`
+}
+
+function describeStep(step) {
+  return REVIEW_STEPS.find(entry => entry.id === step)?.label ?? STARTING
+}
+
+function countsOf(run) {
+  if (run.step === 'finding') return { done: run.passesDone, total: run.passesTotal }
+  if (run.step === 'checking') return { done: run.checksDone, total: run.checksTotal }
+
+  return null
+}
+
+export function describeProgress(run, { isShort = false } = {}) {
+  const counts = countsOf(run)
+  if (!counts?.total) return describeStep(run.step)
+
+  const texts = isShort ? SHORT_PROGRESS : LONG_PROGRESS
+
+  return texts[run.step](counts.done, counts.total)
+}
+
+export function describePlace(position) {
+  const word = PLACE_WORDS[position - 1]
+
+  return word ? `${word} in line` : `Number ${position} in line`
+}
+
+function describeStart(job, now) {
+  const waitMs = new Date(job.startsAt) - now
+
+  return waitMs > 0 ? `starts in ${formatDuration(waitMs)}` : null
+}
+
+function describeWait(job, now) {
+  const start = describeStart(job, now)
+
+  return start ? capitalize(start) : describePlace(job.position)
+}
+
+export function describeOpened(pr, now) {
+  if (pr.mergedAt) return `merged ${describeAgo(pr.mergedAt, now)}`
+  if (pr.state !== PR_STATE_OPEN && pr.closedAt) return `closed ${describeAgo(pr.closedAt, now)}`
+  if (pr.openedAt) return `opened ${describeAgo(pr.openedAt, now)}`
+
+  return null
+}
+
+function describeCommitsSince(pr) {
+  if (!pr.hasCommitsSinceReview) return null
+  if (pr.commitsSinceReview === null) return 'force-pushed since'
+
+  return pr.commitsSinceReview === 1 ? '1 commit since' : `${pr.commitsSinceReview} commits since`
+}
+
+function describeRunning(pr, { running }) {
+  const run = running.find(job => job.reviewId === pr.review.id)
+
+  return { look: 'live', label: 'Reviewing', detail: run ? describeProgress(run, { isShort: true }) : null }
+}
+
+function describeQueued(pr, { waiting, now }) {
+  const job = waiting.find(entry => entry.reviewId === pr.review.id)
+
+  return { look: 'queued', label: 'Queued', detail: job ? describeWait(job, now) : null }
+}
+
+function describeDone(pr, { now }) {
+  const reviews = pr.reviewsDone > 1 ? `${pr.reviewsDone} reviews` : null
+  const parts = [describeAgo(pr.review.finishedAt, now), reviews, describeCommitsSince(pr)].filter(Boolean)
+  const { approved } = pr.review
+
+  return {
+    look: approved ? 'approved' : 'reviewed',
+    label: approved ? 'Approved' : 'Reviewed',
+    detail: capitalize(parts.join(', ')),
+  }
+}
+
+function describeFailed(pr, { now }) {
+  return {
+    look: 'failed',
+    label: 'Failed',
+    detail: capitalize(describeAgo(pr.review.finishedAt, now)),
+    note: FAILURE_REASONS[pr.review.reason] ?? UNKNOWN_FAILURE,
+    isWarning: true,
+  }
+}
+
+function describeCancelled(pr, { now }) {
+  const { finishedAt, requestedAt, reason } = pr.review
+
+  return {
+    look: 'cancelled',
+    label: 'Cancelled',
+    detail: capitalize(describeAgo(finishedAt ?? requestedAt, now)),
+    note: CANCEL_REASONS[reason] ?? null,
+  }
+}
+
+const ROW_STATES = {
+  [REVIEW_STATUS_RUNNING]: describeRunning,
+  [REVIEW_STATUS_QUEUED]: describeQueued,
+  [REVIEW_STATUS_DONE]: describeDone,
+  [REVIEW_STATUS_FAILED]: describeFailed,
+}
+
+export function describeRowState(pr, context) {
+  const describe = ROW_STATES[pr.review.status] ?? describeCancelled
+
+  return describe(pr, context)
+}
