@@ -1,0 +1,44 @@
+.admin-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp6);
+}
+
+.admin-reviews__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp1);
+  padding: var(--sp6);
+}
+
+.admin-reviews__notice-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.admin-reviews__muted {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.admin-reviews__notice-action {
+  margin-top: var(--sp3);
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .admin-reviews {
+    gap: var(--sp4);
+  }
+
+  .admin-reviews__notice {
+    padding: var(--sp4);
+  }
+
+  .admin-reviews__notice-action {
+    min-height: var(--touch-target);
+  }
+}

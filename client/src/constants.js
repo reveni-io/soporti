@@ -256,5 +256,16 @@ export const LEGAL_REPLY_SENT_EVENT = 'soporti:legal-reply-sent'
 
 export const PERCENT = 100
 
+export const REVIEWED_PR_TAB_OPEN = 'open'
+export const REVIEWED_PR_TAB_CLOSED = 'closed'
+export const REVIEWED_PR_TAB_ALL = 'all'
+
+export const REVIEW_MARK_LIVE = 'live'
+export const REVIEW_MARK_QUEUED = 'queued'
+export const REVIEW_MARK_APPROVED = 'approved'
+export const REVIEW_MARK_REVIEWED = 'reviewed'
+export const REVIEW_MARK_FAILED = 'failed'
+export const REVIEW_MARK_CANCELLED = 'cancelled'
+
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'

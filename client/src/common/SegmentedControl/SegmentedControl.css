@@ -38,6 +38,13 @@
   color: var(--text-primary);
 }
 
+.segmented__count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
 .segmented__option:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

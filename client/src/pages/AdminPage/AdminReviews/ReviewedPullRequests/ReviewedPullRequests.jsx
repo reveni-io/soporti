@@ -1,0 +1,93 @@
+import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
+import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../../../../constants.js'
+import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
+import ReviewMark from '../ReviewMark/ReviewMark.jsx'
+import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
+import './ReviewedPullRequests.css'
+
+const HEADERS = ['Pull request', 'Review']
+const TABS = [
+  { value: REVIEWED_PR_TAB_OPEN, label: 'Open', empty: 'No open pull request has been reviewed.' },
+  {
+    value: REVIEWED_PR_TAB_CLOSED,
+    label: 'Merged and closed',
+    empty: 'No reviewed pull request has been merged or closed yet.',
+  },
+  { value: REVIEWED_PR_TAB_ALL, label: 'All', empty: 'No pull request has been reviewed.' },
+]
+
+export default function ReviewedPullRequests({ list, activity, now, tab, shownTab, isUpdating, onSelectTab, onPage }) {
+  if (list.counts.all === 0) {
+    return (
+      <section className="card reviewed-prs__none">
+        <h2 className="reviewed-prs__none-title">No reviews yet</h2>
+        <p className="reviewed-prs__none-text">
+          Request a review from the Soporti user on any pull request, or mention it in a comment.
+        </p>
+      </section>
+    )
+  }
+
+  const options = TABS.map(entry => ({ value: entry.value, label: entry.label, count: list.counts[entry.value] }))
+  const rows = list.pullRequests.map(pr => {
+    return {
+      key: pr.id,
+      cells: [
+        <PullRequestCell key="pr" pr={pr} now={now} />,
+        <ReviewCell key="review" pr={pr} activity={activity} now={now} />,
+      ],
+    }
+  })
+  const tableClass = isUpdating ? 'card reviewed-prs__table reviewed-prs__table--updating' : 'card reviewed-prs__table'
+
+  return (
+    <section className="reviewed-prs" aria-label="Pull requests">
+      <SegmentedControl label="Which pull requests" options={options} value={tab} onChange={onSelectTab} />
+      <div className={tableClass} aria-busy={isUpdating}>
+        <PaginatedTable
+          headers={HEADERS}
+          rows={rows}
+          page={list.page}
+          pageSize={list.pageSize}
+          total={list.total}
+          onPage={onPage}
+          empty={TABS.find(entry => entry.value === shownTab).empty}
+          isBusy={isUpdating}
+        />
+      </div>
+    </section>
+  )
+}
+
+function PullRequestCell({ pr, now }) {
+  const opened = describeOpened(pr, now)
+
+  return (
+    <div className="reviewed-prs__cell">
+      <a className="reviewed-prs__title" href={pullRequestUrl(pr)} target="_blank" rel="noreferrer">
+        {pr.title || pullRequestName(pr)}
+      </a>
+      <span className="reviewed-prs__muted reviewed-prs__line">
+        <span className="reviewed-prs__mono">{pullRequestName(pr)}</span>
+        {opened && <span>{opened}</span>}
+      </span>
+    </div>
+  )
+}
+
+function ReviewCell({ pr, activity, now }) {
+  const state = describeRowState(pr, { running: activity.running, waiting: activity.waiting, now })
+
+  return (
+    <div className="reviewed-prs__cell">
+      <span className="reviewed-prs__state">
+        <ReviewMark look={state.look} />
+        <span>{state.label}</span>
+      </span>
+      {state.detail && <span className="reviewed-prs__muted">{state.detail}</span>}
+      {state.note && (
+        <span className={state.isWarning ? 'reviewed-prs__warning' : 'reviewed-prs__muted'}>{state.note}</span>
+      )}
+    </div>
+  )
+}

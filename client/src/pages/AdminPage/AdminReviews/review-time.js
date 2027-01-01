@@ -1,0 +1,53 @@
+import { MS_PER_SECOND } from '../../../constants.js'
+
+const SECONDS_PER_MINUTE = 60
+const SECONDS_PER_HOUR = 3600
+const MS_PER_MINUTE = MS_PER_SECOND * SECONDS_PER_MINUTE
+const MS_PER_HOUR = MS_PER_SECOND * SECONDS_PER_HOUR
+const HOURS_PER_DAY = 24
+const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
+
+function elapsedMs(from, to) {
+  return Math.max(0, new Date(to) - new Date(from))
+}
+
+function startOfDay(value) {
+  const date = new Date(value)
+
+  date.setHours(0, 0, 0, 0)
+
+  return date
+}
+
+function calendarDaysBetween(from, to) {
+  return Math.round((startOfDay(to) - startOfDay(from)) / MS_PER_DAY)
+}
+
+export function describeAgo(value, now) {
+  const elapsed = elapsedMs(value, now)
+  const hours = Math.floor(elapsed / MS_PER_HOUR)
+  const minutes = Math.floor(elapsed / MS_PER_MINUTE)
+  const days = calendarDaysBetween(value, now)
+
+  if (minutes < 1) return 'just now'
+  if (hours < 1) return `${minutes} min ago`
+  if (hours < HOURS_PER_DAY || days === 0) return `${hours} h ago`
+
+  return days === 1 ? 'yesterday' : `${days} days ago`
+}
+
+export function formatDuration(ms) {
+  const totalSeconds = Math.floor(ms / MS_PER_SECOND)
+  const hours = Math.floor(totalSeconds / SECONDS_PER_HOUR)
+  const minutes = Math.floor((totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
+  const seconds = totalSeconds % SECONDS_PER_MINUTE
+
+  if (hours > 0) return `${hours} h ${minutes} min`
+  if (minutes === 0) return `${seconds} s`
+
+  return `${minutes} min`
+}
+
+export function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

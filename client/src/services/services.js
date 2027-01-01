@@ -159,6 +159,16 @@ export function getAdminStats(token, hours) {
   return request(`/api/admin/stats?hours=${hours}`, { token, errorMessage: 'Failed to load the stats' })
 }
 
+export function getReviewActivity(token) {
+  return request('/api/admin/reviews/activity', { token, errorMessage: 'Failed to load the reviews in progress' })
+}
+
+export function listReviewedPullRequests(token, { tab, page }) {
+  const params = new URLSearchParams({ tab, page: String(page) })
+
+  return request(`/api/admin/reviews?${params}`, { token, errorMessage: 'Failed to load the pull requests' })
+}
+
 export function getWrapped(token) {
   return request('/api/wrapped', { token, errorMessage: 'Could not load your Wrapped.' })
 }

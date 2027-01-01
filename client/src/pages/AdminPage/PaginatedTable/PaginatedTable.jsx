@@ -1,4 +1,4 @@
-export default function PaginatedTable({ headers, rows, page, pageSize, total, onPage, empty }) {
+export default function PaginatedTable({ headers, rows, page, pageSize, total, onPage, empty, isBusy }) {
   if (total === 0) return <p className="admin__muted">{empty}</p>
 
   const pages = Math.max(1, Math.ceil(total / pageSize))
@@ -37,7 +37,7 @@ export default function PaginatedTable({ headers, rows, page, pageSize, total, o
             className="btn btn--secondary btn--sm"
             type="button"
             onClick={() => onPage(page - 1)}
-            disabled={page === 1}
+            disabled={isBusy || page === 1}
           >
             Previous
           </button>
@@ -48,7 +48,7 @@ export default function PaginatedTable({ headers, rows, page, pageSize, total, o
             className="btn btn--secondary btn--sm"
             type="button"
             onClick={() => onPage(page + 1)}
-            disabled={page === pages}
+            disabled={isBusy || page === pages}
           >
             Next
           </button>

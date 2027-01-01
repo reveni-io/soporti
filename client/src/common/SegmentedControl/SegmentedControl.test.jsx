@@ -27,4 +27,18 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith('support')
   })
+
+  it('shows the count next to an option that has one', () => {
+    const options = [
+      { value: 'open', label: 'Open', count: 12 },
+      { value: 'all', label: 'All', count: 0 },
+      { value: 'none', label: 'None' },
+    ]
+
+    render(<SegmentedControl label="Which pull requests" options={options} value="open" onChange={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'Open 12' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'All 0' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'None' })).toBeInTheDocument()
+  })
 })
