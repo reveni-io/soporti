@@ -261,6 +261,14 @@ export const REVIEWED_PR_TAB_CLOSED = 'closed'
 export const REVIEWED_PR_TAB_ALL = 'all'
 export const REVIEWED_PR_SEARCH_MAX_LENGTH = 200
 
+export const REVIEW_POLL_INTERVAL_MS = 5000
+
+export const REVIEW_STATUS_QUEUED = 'queued'
+export const REVIEW_STATUS_RUNNING = 'running'
+export const REVIEW_STATUS_DONE = 'done'
+export const REVIEW_STATUS_FAILED = 'failed'
+export const REVIEW_STATUS_CANCELLED = 'cancelled'
+
 export const REVIEW_MARK_LIVE = 'live'
 export const REVIEW_MARK_QUEUED = 'queued'
 export const REVIEW_MARK_APPROVED = 'approved'

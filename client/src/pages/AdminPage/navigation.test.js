@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findSection, isSectionActive, searchSections, sectionTrail } from './navigation.js'
+import { findSection, isSectionActive, isSubpage, searchSections, sectionTrail } from './navigation.js'
 import { DASHBOARD_SECTION, INTEGRATIONS_SECTION } from './sections.js'
 
 describe('findSection', () => {
@@ -12,6 +12,14 @@ describe('findSection', () => {
   it('falls back to the dashboard for the root and unknown paths', () => {
     expect(findSection('/admin')).toBe(DASHBOARD_SECTION)
     expect(findSection('/admin/nonexistent')).toBe(DASHBOARD_SECTION)
+  })
+})
+
+describe('isSubpage', () => {
+  it('tells a page inside a section that has them from the section itself', () => {
+    expect(isSubpage('/admin/reviews/40')).toBe(true)
+    expect(isSubpage('/admin/reviews')).toBe(false)
+    expect(isSubpage('/admin/guards/legal')).toBe(false)
   })
 })
 

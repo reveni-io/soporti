@@ -1,6 +1,10 @@
 import {
   MS_PER_SECOND,
   PERCENT,
+  REVIEW_STATUS_DONE,
+  REVIEW_STATUS_FAILED,
+  REVIEW_STATUS_QUEUED,
+  REVIEW_STATUS_RUNNING,
   REVIEW_MARK_APPROVED,
   REVIEW_MARK_CANCELLED,
   REVIEW_MARK_FAILED,
@@ -11,12 +15,8 @@ import {
   REVIEW_STEP_FINDING,
   REVIEW_STEPS,
 } from '../../../constants.js'
-import { capitalize, describeAgo, formatDuration } from './review-time.js'
+import { capitalize, describeAgo, formatClock, formatDuration } from './review-time.js'
 
-const REVIEW_STATUS_QUEUED = 'queued'
-const REVIEW_STATUS_RUNNING = 'running'
-const REVIEW_STATUS_DONE = 'done'
-const REVIEW_STATUS_FAILED = 'failed'
 const REVIEW_KIND_MENTION = 'mention'
 
 const GITHUB_URL = 'https://github.com'
@@ -59,6 +59,18 @@ const SHORT_PROGRESS = { [REVIEW_STEP_FINDING]: describePassesShort, [REVIEW_STE
 
 export function isUnfinished(review) {
   return review.status === REVIEW_STATUS_QUEUED || review.status === REVIEW_STATUS_RUNNING
+}
+
+export function describeFailure(reason) {
+  return FAILURE_REASONS[reason] ?? UNKNOWN_FAILURE
+}
+
+export function describeCancel(reason) {
+  return CANCEL_REASONS[reason] ?? null
+}
+
+export function describeRestart(startedAt) {
+  return `Started again at ${formatClock(startedAt)}, after an update of Soporti. Nothing was lost.`
 }
 
 export function pullRequestUrl({ repoFullName, prNumber }) {
@@ -188,7 +200,7 @@ function describeFailed(pr, { now }) {
     look: REVIEW_MARK_FAILED,
     label: 'Failed',
     detail: capitalize(describeAgo(pr.review.finishedAt, now)),
-    note: FAILURE_REASONS[pr.review.reason] ?? UNKNOWN_FAILURE,
+    note: describeFailure(pr.review.reason),
     isWarning: true,
   }
 }
@@ -200,7 +212,7 @@ function describeCancelled(pr, { now }) {
     look: REVIEW_MARK_CANCELLED,
     label: 'Cancelled',
     detail: capitalize(describeAgo(finishedAt ?? requestedAt, now)),
-    note: CANCEL_REASONS[reason] ?? null,
+    note: describeCancel(reason),
   }
 }
 

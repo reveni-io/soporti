@@ -8,6 +8,15 @@ export function findSection(pathname) {
   return SECTIONS.find(section => section.path === path) ?? DASHBOARD_SECTION
 }
 
+export function isSubpage(pathname) {
+  const depth = pathname
+    .slice(ROUTES.ADMIN.length + 1)
+    .split('/')
+    .filter(Boolean).length
+
+  return depth > 1 && Boolean(findSection(pathname).subpage)
+}
+
 function isIntegration(section) {
   return Boolean(section.category)
 }

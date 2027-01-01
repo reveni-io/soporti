@@ -19,6 +19,19 @@ describe('AdminTopbar', () => {
     expect(crumbs[2]).toHaveAttribute('aria-current', 'page')
   })
 
+  it('links a page inside a section back to the section and names the page', () => {
+    render(
+      <MemoryRouter>
+        <AdminTopbar section={findSection('/admin/reviews/40')} subpageLabel="acme/shop#1284" onOpenMenu={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getAllByRole('listitem')
+    expect(crumbs.map(crumb => crumb.textContent)).toEqual(['Admin', 'PR reviews', 'acme/shop#1284'])
+    expect(screen.getByRole('link', { name: 'PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+    expect(crumbs[2]).toHaveAttribute('aria-current', 'page')
+  })
+
   it('links an integration back to the catalog', () => {
     render(
       <MemoryRouter>

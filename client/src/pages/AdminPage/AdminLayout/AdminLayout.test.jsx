@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
@@ -19,6 +19,18 @@ vi.mock('../AdminAuthentication/AdminAuthentication.jsx', () => ({
 vi.mock('../AdminGuards/AdminGuards.jsx', () => ({
   default: () => <div data-testid="admin-guards" />,
 }))
+
+vi.mock('../AdminReviews/ReviewPage/ReviewPage.jsx', async () => {
+  const { useEffect } = await import('react')
+
+  function ReviewPage({ token, onLabel }) {
+    useEffect(() => onLabel('acme/shop#1284'), [onLabel])
+
+    return <div data-testid="review-page">{token}</div>
+  }
+
+  return { default: ReviewPage }
+})
 
 vi.mock('../AdminSentry/AdminSentry.jsx', () => ({
   default: ({ token }) => <div data-testid="admin-sentry">{token}</div>,
@@ -208,6 +220,23 @@ describe('AdminLayout', () => {
     )
 
     expect(await screen.findByTestId('admin-stats')).toBeInTheDocument()
+  })
+
+  it('opens a review inside PR reviews with its own heading and its name in the breadcrumb', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByTestId('review-page')).toHaveTextContent('tok')
+    expect(screen.queryByRole('heading', { level: 1, name: 'PR reviews' })).not.toBeInTheDocument()
+    expect(screen.getByText('acme/shop#1284')).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'PR reviews' })
+    ).toHaveAttribute('href', '/admin/reviews')
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

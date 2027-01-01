@@ -9,7 +9,7 @@ import AdminNavIcon from '../AdminNavIcon/AdminNavIcon.jsx'
 import AdminSidebar from '../AdminSidebar/AdminSidebar.jsx'
 import AdminTopbar from '../AdminTopbar/AdminTopbar.jsx'
 import SetupBadge from '../SetupBadge/SetupBadge.jsx'
-import { findSection } from '../navigation.js'
+import { findSection, isSubpage } from '../navigation.js'
 import { sectionHref } from '../section-href.js'
 import { DASHBOARD_SECTION, SECTIONS } from '../sections.js'
 import './AdminLayout.css'
@@ -20,6 +20,8 @@ export default function AdminLayout({ token, user, onLogout }) {
   const location = useLocation()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const section = findSection(location.pathname)
+  const [subpageLabel, setSubpageLabel] = useState(null)
+  const isOnSubpage = isSubpage(location.pathname)
   const setupStatus = useAuthedResource(getAdminSetupStatus, {
     key: 'status',
     token,
@@ -46,18 +48,29 @@ export default function AdminLayout({ token, user, onLogout }) {
       )}
 
       <div className="admin-layout__main">
-        <AdminTopbar section={section} onOpenMenu={() => setIsMenuOpen(true)} />
+        <AdminTopbar
+          section={section}
+          subpageLabel={isOnSubpage ? subpageLabel : null}
+          onOpenMenu={() => setIsMenuOpen(true)}
+        />
 
         <main className="admin-layout__content">
           <ScreenTransition key={location.pathname}>
             <div className="admin-layout__page">
-              <PageHeader section={section} setupStatus={setupStatus} />
+              {!isOnSubpage && <PageHeader section={section} setupStatus={setupStatus} />}
               <Routes>
                 {SECTIONS.map(entry => (
                   <Route
                     key={entry.path}
                     path={entry.path}
                     element={<entry.Component token={token} onLogout={onLogout} setupStatus={setupStatus} />}
+                  />
+                ))}
+                {SECTIONS.filter(entry => entry.subpage).map(entry => (
+                  <Route
+                    key={`${entry.path}/${entry.subpage.path}`}
+                    path={`${entry.path}/${entry.subpage.path}`}
+                    element={<entry.subpage.Component token={token} onLogout={onLogout} onLabel={setSubpageLabel} />}
                   />
                 ))}
                 <Route path="jev" element={<Navigate to={ROUTES.ADMIN_GUARDS} replace />} />

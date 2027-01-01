@@ -3,14 +3,22 @@ import Icon from '../../../common/Icon/Icon.jsx'
 import ThemeToggle from '../../../common/ThemeToggle/ThemeToggle.jsx'
 import { ROUTES } from '../../../router/constants.js'
 import { sectionTrail } from '../navigation.js'
+import { sectionHref } from '../section-href.js'
 import './AdminTopbar.css'
 
 const MENU_ICON_SIZE = 20
 const BACK_ICON_SIZE = 16
 const ROOT_CRUMB = 'Admin'
 
-export default function AdminTopbar({ section, onOpenMenu }) {
+function trailOf(section, subpageLabel) {
   const trail = sectionTrail(section)
+  if (!subpageLabel) return trail
+
+  return [...trail, { label: section.label, href: sectionHref(section) }]
+}
+
+export default function AdminTopbar({ section, subpageLabel, onOpenMenu }) {
+  const trail = trailOf(section, subpageLabel)
 
   return (
     <div className="admin-topbar">
@@ -27,7 +35,7 @@ export default function AdminTopbar({ section, onOpenMenu }) {
             </li>
           ))}
           <li className="admin-topbar__crumb admin-topbar__crumb--current" aria-current="page">
-            {section.label}
+            {subpageLabel ?? section.label}
           </li>
         </ol>
       </nav>
