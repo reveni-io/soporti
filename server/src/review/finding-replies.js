@@ -1,8 +1,8 @@
 import { saveFindingReply } from '../db/pr-review-finding-replies.js'
 import { isSameLogin } from '../github/sanitize.js'
 import { redactSecrets } from './output-guard.js'
+import { GITHUB_REVIEW_COMMENT_EVENT } from '../constants.js'
 
-const REVIEW_COMMENT_EVENT = 'pull_request_review_comment'
 const DELETED_ACTION = 'deleted'
 const REPLY_ACTIONS = new Set(['created', 'edited', DELETED_ACTION])
 
@@ -19,7 +19,7 @@ function describeReply(comment, { deletedAt }) {
 }
 
 export function detectFindingReply({ eventName, payload, reviewerLogin }) {
-  if (eventName !== REVIEW_COMMENT_EVENT || !REPLY_ACTIONS.has(payload?.action)) return null
+  if (eventName !== GITHUB_REVIEW_COMMENT_EVENT || !REPLY_ACTIONS.has(payload?.action)) return null
   if (!reviewerLogin) return null
 
   const comment = payload.comment
