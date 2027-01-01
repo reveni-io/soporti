@@ -36,11 +36,11 @@ const STEP_NOW = 'now'
 const STEP_STOPPED = 'stopped'
 
 const LENS_NAMES = {
-  overview: 'Overview',
+  [OVERVIEW_LENS]: 'Overview',
   correctness: 'Correctness',
   security: 'Security',
-  spec: 'Spec',
-  standards: 'Standards',
+  [SPEC_LENS]: 'Spec',
+  [STANDARDS_LENS]: 'Standards',
 }
 
 const FIXED_TARGETS = {
@@ -137,6 +137,10 @@ function namedFolders(paths) {
   return tops.length <= MAX_NAMED_FOLDERS ? tops : []
 }
 
+function countFiles(count) {
+  return count === 1 ? '1 file' : `${count} files`
+}
+
 function describeAllFiles(changedFiles) {
   if (changedFiles == null) return 'All the files'
 
@@ -147,7 +151,7 @@ function describeTarget(pass, changedFiles) {
   if (FIXED_TARGETS[pass.lens]) return { text: FIXED_TARGETS[pass.lens], folders: [] }
   if (!pass.paths?.length) return { text: describeAllFiles(changedFiles), folders: [] }
 
-  const files = pass.paths.length === 1 ? '1 file' : `${pass.paths.length} files`
+  const files = countFiles(pass.paths.length)
 
   return { text: files, folders: namedFolders(pass.paths) }
 }
@@ -176,13 +180,15 @@ function isSettled(pass) {
 }
 
 function describeGroupDone(total, failed) {
-  return failed ? { text: `Done, ${total} files, ${failed} failed` } : { text: `Done, ${total} files` }
+  const done = `Done, ${countFiles(total)}`
+
+  return failed ? { text: `${done}, ${failed} failed` } : { text: done }
 }
 
 function describeGroupStatus(passes, { review }) {
   const settled = passes.filter(isSettled).length
   const failed = passes.filter(pass => pass.status === PASS_FAILED).length
-  const files = `${settled} of ${passes.length} files`
+  const files = `${settled} of ${countFiles(passes.length)}`
   const isRunning = passes.some(pass => pass.status === PASS_RUNNING)
 
   if (settled === passes.length) return describeGroupDone(passes.length, failed)
@@ -235,9 +241,10 @@ export function describePassRows(review, now) {
 }
 
 export function describeNoPasses(review) {
-  return isUnfinished(review)
-    ? 'The passes start once Soporti has read the pull request.'
-    : 'It stopped before looking for problems.'
+  if (isUnfinished(review)) return 'The passes start once Soporti has read the pull request.'
+  if (review.status === REVIEW_STATUS_DONE) return 'No passes were recorded for this review.'
+
+  return 'It stopped before looking for problems.'
 }
 
 export function describePassesDone(passes) {

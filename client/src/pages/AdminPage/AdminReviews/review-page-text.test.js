@@ -292,6 +292,18 @@ describe('describePassRows', () => {
     expect(describePassRows(paused, NOW)[0].status).toEqual({ text: 'Waiting, 1 of 2 files done', isMuted: true })
     expect(describePassRows(failed, NOW)[0].status).toEqual({ text: 'Done, 2 files, 1 failed' })
   })
+
+  it('counts a standards group of one file in the singular', () => {
+    const standards = status => pass({ lens: 'standards', paths: ['a.js'], status, durationMs: 1000 })
+
+    expect(describePassRows({ ...REVIEW, passes: [standards('completed')] }, NOW)[0].status).toEqual({
+      text: 'Done, 1 file',
+    })
+    expect(describePassRows({ ...REVIEW, status: 'failed', passes: [standards('waiting')] }, NOW)[0].status).toEqual({
+      text: 'Stopped at 0 of 1 file',
+      isMuted: true,
+    })
+  })
 })
 
 describe('describePassesDone', () => {
@@ -327,10 +339,11 @@ describe('passesOf', () => {
 })
 
 describe('describeNoPasses', () => {
-  it('says when the passes start, or that the review stopped before them', () => {
+  it('says when the passes start, that the review stopped before them or that a finished one has none on record', () => {
     expect(describeNoPasses({ ...REVIEW, step: 'reading' })).toBe(
       'The passes start once Soporti has read the pull request.'
     )
     expect(describeNoPasses({ ...REVIEW, status: 'failed' })).toBe('It stopped before looking for problems.')
+    expect(describeNoPasses({ ...REVIEW, status: 'done' })).toBe('No passes were recorded for this review.')
   })
 })
