@@ -1907,6 +1907,7 @@ describe('runReview record', () => {
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
+    expect(mockListCommentsOfReview).toHaveBeenCalledTimes(1)
     expect(mockListCommentsOfReview).toHaveBeenCalledWith('acme-io/app', 7, 4100)
     expect(
       savedFindings().map(({ title, githubCommentId, githubThreadId }) => [title, githubCommentId, githubThreadId])

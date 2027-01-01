@@ -63,7 +63,9 @@ describe('linkFindingThreads', () => {
 
     const links = await linkFindingThreads({ ...TARGET, inline: [discount, rounding] }, { logger: logger() })
 
+    expect(mockListCommentsOfReview).toHaveBeenCalledTimes(1)
     expect(mockListCommentsOfReview).toHaveBeenCalledWith('acme/shop', 7, 4100)
+    expect(mockListReviewThreads).toHaveBeenCalledTimes(1)
     expect(mockListReviewThreads).toHaveBeenCalledWith('acme/shop', 7)
     expect(links.get(discount)).toEqual({ githubCommentId: '4224005529', githubThreadId: 'PRRT_discount' })
     expect(links.get(rounding)).toEqual({ githubCommentId: '4224005530', githubThreadId: 'PRRT_rounding' })
