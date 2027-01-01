@@ -27,6 +27,7 @@ import AdminVoice from './AdminVoice/AdminVoice.jsx'
 import AdminWebSearch from './AdminWebSearch/AdminWebSearch.jsx'
 import AdminWrapped from './AdminWrapped/AdminWrapped.jsx'
 import { INTEGRATION_CATALOG } from './integration-catalog.js'
+import { ROUTES } from '../../router/constants.js'
 
 const INTEGRATION_COMPONENTS = {
   github: AdminGithub,
@@ -60,7 +61,7 @@ export const REVIEWS_SECTION = {
   icon: 'pull-request',
   description: 'Every pull request Soporti reviews, what it is reviewing right now and what waits its turn.',
   Component: AdminReviews,
-  subpage: { path: ':reviewId', Component: ReviewPage },
+  subpage: { route: ROUTES.ADMIN_REVIEW, Component: ReviewPage },
 }
 
 export const INTEGRATIONS_SECTION = {

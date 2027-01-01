@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { useReviewPage } from './useReviewPage.js'
+
+const SERVER_NOW = '2027-01-01T12:00:00.000Z'
+const POLL_INTERVAL_MS = 5000
+const ACTIVITY = {
+  now: SERVER_NOW,
+  concurrency: 1,
+  webhookConfigured: true,
+  running: [],
+  waiting: [],
+  lastFinishedAt: null,
+}
+const REVIEW = { id: 40, status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function routeFetch(review) {
+  return vi.fn(async url => {
+    if (url.includes('/api/admin/reviews/activity')) return respond(ACTIVITY)
+
+    return review()
+  })
+}
+
+function reviewUrls() {
+  return global.fetch.mock.calls.map(([url]) => url).filter(url => !url.includes('/activity'))
+}
+
+function advance(ms) {
+  return act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('useReviewPage', () => {
+  it('loads the review with what runs and keeps polling while it runs', async () => {
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
+
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    await advance(0)
+
+    expect(result.current.data.review).toEqual(REVIEW)
+    expect(result.current.data.activity).toEqual(ACTIVITY)
+    expect(result.current.isLive).toBe(true)
+    expect(reviewUrls()).toHaveLength(1)
+    expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
+    await advance(POLL_INTERVAL_MS)
+    expect(reviewUrls()).toHaveLength(2)
+  })
+
+  it('stops polling once the review has ended', async () => {
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: { ...REVIEW, status: 'cancelled' } }))
+
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    await advance(0)
+    await advance(POLL_INTERVAL_MS * 2)
+
+    expect(result.current.isLive).toBe(false)
+    expect(reviewUrls()).toHaveLength(1)
+  })
+
+  it('gives no review for an id that does not exist or is not valid, without an error', async () => {
+    const statuses = [404, 400]
+    global.fetch = routeFetch(() => respond({ error: 'Review not found.' }, statuses.shift()))
+
+    const missing = renderHook(() => useReviewPage({ token: 'tok', reviewId: '999', onLogout: vi.fn() }))
+    const invalid = renderHook(() => useReviewPage({ token: 'tok', reviewId: 'abc', onLogout: vi.fn() }))
+    await advance(0)
+
+    expect(missing.result.current.data.review).toBeNull()
+    expect(invalid.result.current.data.review).toBeNull()
+    expect(missing.result.current.error).toBeFalsy()
+    expect(missing.result.current.isLive).toBe(false)
+    expect(reviewUrls()).toHaveLength(2)
+  })
+
+  it('reports any other failure as an error', async () => {
+    global.fetch = routeFetch(() => respond({ error: 'Failed to load the review.' }, 500))
+
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    await advance(0)
+
+    expect(result.current.data).toBeNull()
+    expect(result.current.error).toBe('Failed to load the review.')
+  })
+})

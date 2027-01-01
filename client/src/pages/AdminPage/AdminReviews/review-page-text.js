@@ -29,6 +29,7 @@ export function describeSize({ changedFiles, additions, deletions }) {
   if (changedFiles == null) return null
 
   const files = changedFiles === 1 ? '1 file' : `${NUMBER_FORMAT.format(changedFiles)} files`
+
   if (additions == null || deletions == null) return files
 
   return `${files}, +${NUMBER_FORMAT.format(additions)} −${NUMBER_FORMAT.format(deletions)}`

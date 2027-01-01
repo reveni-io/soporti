@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { describeOutcome, describeSize, stepStates } from './review-page-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
+const RESTART_TEXT_RE = /^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/
 
 const REVIEW = {
   id: 40,
@@ -32,7 +33,7 @@ describe('describeOutcome', () => {
   it('tells that a review started again after an update of Soporti', () => {
     const outcome = describeOutcome({ ...REVIEW, restarts: 1 }, { now: NOW, waiting: [] })
 
-    expect(outcome).toMatch(/^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/)
+    expect(outcome).toMatch(RESTART_TEXT_RE)
   })
 
   it('tells the place of a queued review, and why it waits again after an update', () => {

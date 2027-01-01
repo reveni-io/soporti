@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
+import { ROUTES } from '../../../router/constants.js'
 
 vi.mock('../AdminStats/AdminStats.jsx', () => ({
   default: ({ setupStatus }) => <div data-testid="admin-stats">{setupStatus ? 'status loaded' : 'no status'}</div>,
@@ -236,7 +237,7 @@ describe('AdminLayout', () => {
     expect(screen.getByText('acme/shop#1284')).toHaveAttribute('aria-current', 'page')
     expect(
       within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'PR reviews' })
-    ).toHaveAttribute('href', '/admin/reviews')
+    ).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

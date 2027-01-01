@@ -68,8 +68,8 @@ export default function AdminLayout({ token, user, onLogout }) {
                 ))}
                 {SECTIONS.filter(entry => entry.subpage).map(entry => (
                   <Route
-                    key={`${entry.path}/${entry.subpage.path}`}
-                    path={`${entry.path}/${entry.subpage.path}`}
+                    key={entry.subpage.route}
+                    path={entry.subpage.route.slice(ROUTES.ADMIN.length + 1)}
                     element={<entry.subpage.Component token={token} onLogout={onLogout} onLabel={setSubpageLabel} />}
                   />
                 ))}

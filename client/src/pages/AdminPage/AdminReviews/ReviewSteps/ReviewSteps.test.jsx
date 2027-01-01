@@ -2,11 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import ReviewSteps from './ReviewSteps.jsx'
 
-const REVIEW = { status: 'running', step: 'finding' }
-
 describe('ReviewSteps', () => {
   it('lists the five steps in order and marks the one running as the current step', () => {
-    render(<ReviewSteps review={REVIEW} />)
+    render(<ReviewSteps review={{ status: 'running', step: 'finding' }} />)
 
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 

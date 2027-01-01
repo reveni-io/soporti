@@ -106,6 +106,8 @@ describe('ReviewPage', () => {
       'https://github.com/acme/shop/pull/1284'
     )
     await vi.waitFor(() => expect(onLabel).toHaveBeenLastCalledWith('acme/shop#1284'))
+    expect(onLabel).toHaveBeenCalledTimes(2)
+    expect(onLabel).toHaveBeenNthCalledWith(1, null)
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(reviewCalls()[0][0]).toContain('/api/admin/reviews/40')
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
@@ -166,6 +168,8 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('heading', { name: 'There is no such review' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to PR reviews' })).toHaveAttribute('href', '/admin/reviews')
     expect(onLabel).toHaveBeenLastCalledWith('Review not found')
+    expect(onLabel).toHaveBeenCalledTimes(2)
+    expect(onLabel).toHaveBeenNthCalledWith(1, null)
 
     await advance(POLL_INTERVAL_MS * 2)
     expect(reviewCalls()).toHaveLength(1)

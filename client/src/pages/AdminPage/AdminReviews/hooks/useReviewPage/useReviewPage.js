@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
 import { REVIEW_POLL_INTERVAL_MS } from '../../../../../constants.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
-import { getReview, getReviewActivity } from '../../../../../services/services.js'
+import { getReview } from '../../../../../services/services.js'
+import { fetchWithActivity } from '../../fetch-with-activity.js'
 import { isUnfinished } from '../../review-text.js'
 
 const MISSING_STATUSES = [400, 404]
@@ -25,9 +26,9 @@ function isLive(screen) {
 export function useReviewPage({ token, reviewId, onLogout }) {
   const fetchScreen = useCallback(
     async authToken => {
-      const [review, activity] = await Promise.all([findReview(authToken, reviewId), getReviewActivity(authToken)])
+      const screen = await fetchWithActivity(authToken, () => findReview(authToken, reviewId))
 
-      return { review, activity, clockOffsetMs: Date.parse(activity.now) - Date.now() }
+      return { review: screen.main, activity: screen.activity, clockOffsetMs: screen.clockOffsetMs }
     },
     [reviewId]
   )

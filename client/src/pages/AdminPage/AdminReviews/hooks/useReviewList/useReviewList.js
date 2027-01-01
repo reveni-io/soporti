@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { REVIEWED_PR_TAB_OPEN, REVIEW_POLL_INTERVAL_MS } from '../../../../../constants.js'
-import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
+import { listReviewedPullRequests } from '../../../../../services/services.js'
+import { fetchWithActivity } from '../../fetch-with-activity.js'
 import { isUnfinished } from '../../review-text.js'
 import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
 
@@ -46,12 +47,9 @@ export function useReviewList({ token, onLogout }) {
 
   const fetchScreen = useCallback(
     async authToken => {
-      const [activity, list] = await Promise.all([
-        getReviewActivity(authToken),
-        listReviewedPullRequests(authToken, filters),
-      ])
+      const screen = await fetchWithActivity(authToken, () => listReviewedPullRequests(authToken, filters))
 
-      return { activity, list, filters, clockOffsetMs: Date.parse(activity.now) - Date.now() }
+      return { activity: screen.activity, list: screen.main, filters, clockOffsetMs: screen.clockOffsetMs }
     },
     [filters]
   )

@@ -12,6 +12,7 @@ const ROOT_CRUMB = 'Admin'
 
 function trailOf(section, subpageLabel) {
   const trail = sectionTrail(section)
+
   if (!subpageLabel) return trail
 
   return [...trail, { label: section.label, href: sectionHref(section) }]
