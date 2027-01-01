@@ -99,6 +99,7 @@ const REVIEW_COLUMNS = {
   model: prReviews.model,
   approved: prReviews.approved,
   reviewUrl: prReviews.reviewUrl,
+  recovered: prReviews.recovered,
   repoFullName: reviewedPullRequests.repoFullName,
   prNumber: reviewedPullRequests.prNumber,
   title: reviewedPullRequests.title,

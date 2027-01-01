@@ -6,6 +6,7 @@ import { ReviewQueue } from './queue.js'
 import { postReviewFailure, runReview } from './reviewer.js'
 import { postMentionFailure, runMention } from './mention.js'
 import { startThreadWatch, stopThreadWatch } from './thread-watch.js'
+import { startReviewRecovery, stopReviewRecovery } from './review-recovery.js'
 import { REVIEW_KIND_MENTION } from '../constants.js'
 
 export function setupReviewWebhook(app, { logger = console } = {}) {
@@ -81,10 +82,12 @@ export function setupReviewWebhook(app, { logger = console } = {}) {
     start() {
       queue.start()
       startThreadWatch({ loadReviewerLogin: resolveReviewerLogin, logger })
+      startReviewRecovery({ loadReviewerLogin: resolveReviewerLogin, logger })
     },
     stop() {
       queue.stop()
       stopThreadWatch()
+      stopReviewRecovery()
     },
   }
 }
