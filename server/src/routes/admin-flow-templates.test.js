@@ -9,10 +9,6 @@ const { getFlow } = await import('../db/flows.js')
 const { addFlowTemplate, removeFlowTemplate } = await import('../flows/templates.js')
 const { default: router } = await import('./admin-flow-templates.js')
 
-const GRAPH = { blocks: [{ id: 'a', type: 'schedule' }], lines: [] }
-const FLOW = { id: 3, name: 'Legal replies', graph: GRAPH }
-const TEMPLATE = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }
-
 describe('admin flow templates routes', () => {
   let app
 
@@ -30,20 +26,23 @@ describe('admin flow templates routes', () => {
 
   describe('POST /', () => {
     it('shares a copy of one of your flows with everyone', async () => {
-      getFlow.mockResolvedValue(FLOW)
-      addFlowTemplate.mockResolvedValue(TEMPLATE)
+      const graph = { blocks: [{ id: 'a', type: 'schedule' }], lines: [] }
+      const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
+
+      getFlow.mockResolvedValue({ id: 3, name: 'Legal replies', graph })
+      addFlowTemplate.mockResolvedValue(template)
 
       const res = await request(app).post('/').send({ flowId: 3, about: '  Answers legal emails. ' })
 
       expect(res.status).toBe(201)
-      expect(res.body).toEqual({ template: TEMPLATE })
+      expect(res.body).toEqual({ template })
       expect(getFlow).toHaveBeenCalledTimes(1)
       expect(getFlow).toHaveBeenCalledWith(3, 1)
       expect(addFlowTemplate).toHaveBeenCalledTimes(1)
       expect(addFlowTemplate).toHaveBeenCalledWith({
         name: 'Legal replies',
         about: 'Answers legal emails.',
-        graph: GRAPH,
+        graph,
       })
     })
 
@@ -59,7 +58,11 @@ describe('admin flow templates routes', () => {
     })
 
     it('returns 404 for a flow that is not yours and 500 when saving fails', async () => {
-      getFlow.mockResolvedValueOnce(null).mockResolvedValueOnce(FLOW)
+      getFlow.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        id: 3,
+        name: 'Legal replies',
+        graph: { blocks: [{ id: 'a', type: 'schedule' }], lines: [] },
+      })
       addFlowTemplate.mockRejectedValue(new Error('down'))
 
       const missing = await request(app).post('/').send({ flowId: 9, about: 'Answers.' })

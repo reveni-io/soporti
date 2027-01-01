@@ -22,6 +22,15 @@ export async function listFlows(userId) {
   return getDb().select(FLOW_COLUMNS).from(flows).where(flowsOfUser(userId)).orderBy(flows.name, flows.id)
 }
 
+export async function countFlows(userId) {
+  const [row] = await getDb()
+    .select({ total: sql`count(*)::int` })
+    .from(flows)
+    .where(flowsOfUser(userId))
+
+  return row?.total ?? 0
+}
+
 export async function getFlow(id, userId) {
   const [row] = await getDb().select(FLOW_COLUMNS).from(flows).where(ownedFlow(id, userId)).limit(1)
 

@@ -7,6 +7,10 @@ const REMOVE_ICON_SIZE = 14
 export default function OutputName({ name, isTaken, onRename, onRemove }) {
   const { text, isInvalid, handleChange } = useOutputName({ name, isTaken, onRename })
 
+  function handleNameChange(event) {
+    handleChange(event.target.value)
+  }
+
   return (
     <div>
       <div className="output-name">
@@ -15,7 +19,7 @@ export default function OutputName({ name, isTaken, onRename, onRemove }) {
           aria-label="Field name"
           aria-invalid={isInvalid}
           value={text}
-          onChange={event => handleChange(event.target.value)}
+          onChange={handleNameChange}
         />
         <button
           type="button"

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
 import {
+  FLOW_MAX_PER_USER,
   FLOW_MAX_RUNNING,
   FLOW_MAX_TESTING,
   FLOW_NAME_MAX_LENGTH,
@@ -20,7 +21,7 @@ import {
   markFlowRunContinued,
   stopLiveFlowTests,
 } from '../db/flow-runs.js'
-import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
+import { countFlows, createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { NoEmailMatchError } from '../flows/gmail-trigger.js'
 import { findFlowProblem, isStart, needsModel, parseFlowGraph } from '../flows/graph.js'
 import { findGoOnStart } from '../flows/go-on.js'
@@ -32,8 +33,9 @@ import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
 const TICKET_MAX_LENGTH = 200
-const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const SAMPLE_MAX_LENGTH = 5000
+
+const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 
 const FLOW_NOT_FOUND = 'Flow not found.'
 const INVALID_RUN_ID = 'Invalid run ID.'
@@ -42,6 +44,8 @@ const INVALID_TEST_ID = 'Invalid test ID.'
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_TESTING} tests at work. Test it again when one of them ends.`
+const TOO_MANY_FLOWS = `You can have up to ${FLOW_MAX_PER_USER} flows. Delete one you no longer use to make another.`
+
 const RUN_PLACE = { isTest: false }
 const TEST_PLACE = { isTest: true }
 
@@ -240,6 +244,8 @@ router.post('/', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
+    if ((await countFlows(req.user.id)) >= FLOW_MAX_PER_USER) return res.status(422).json({ error: TOO_MANY_FLOWS })
+
     res.status(201).json({ flow: await createFlow(req.user.id, value) })
   } catch (err) {
     console.error('Failed to create a flow:', err)

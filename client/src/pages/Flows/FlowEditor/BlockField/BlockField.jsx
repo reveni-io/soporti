@@ -24,6 +24,7 @@ import { useReferenceInsert } from '../hooks/useReferenceInsert/useReferenceInse
 import './BlockField.css'
 
 const AREA_ROWS = 5
+
 const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((name, index) => ({ value: index, name }))
 const MONTH_DAY_OPTIONS = Array.from({ length: SCHEDULE_MONTH_DAY_MAX }, (_, index) => {
   return { value: index + FLOW_FIRST_DAY, name: String(index + FLOW_FIRST_DAY) }
@@ -72,30 +73,29 @@ export default function BlockField({ field, values, data, about = {}, sources, p
 }
 
 function TextInput({ field, value, onChange }) {
-  return (
-    <input
-      className="input"
-      aria-label={field.label}
-      value={value ?? ''}
-      onChange={event => onChange(event.target.value)}
-    />
-  )
+  function handleTextChange(event) {
+    onChange(event.target.value)
+  }
+
+  return <input className="input" aria-label={field.label} value={value ?? ''} onChange={handleTextChange} />
 }
 
 function TimeInput({ field, value, onChange }) {
+  function handleTimeChange(event) {
+    onChange(event.target.value)
+  }
+
   return (
-    <input
-      type="time"
-      className="input"
-      aria-label={field.label}
-      value={value ?? ''}
-      onChange={event => onChange(event.target.value)}
-    />
+    <input type="time" className="input" aria-label={field.label} value={value ?? ''} onChange={handleTimeChange} />
   )
 }
 
 function AreaInput({ field, value, data, about, onChange }) {
   const { text, used, insert } = useReferenceInsert({ value, about, onChange })
+
+  function handleAreaChange(event) {
+    onChange(event.target.value)
+  }
 
   return (
     <>
@@ -104,7 +104,7 @@ function AreaInput({ field, value, data, about, onChange }) {
         rows={AREA_ROWS}
         aria-label={field.label}
         value={text}
-        onChange={event => onChange(event.target.value)}
+        onChange={handleAreaChange}
       />
       {data.length > 0 && (
         <div className="block-field__row">

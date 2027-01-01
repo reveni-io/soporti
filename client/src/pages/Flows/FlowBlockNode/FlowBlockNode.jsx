@@ -6,13 +6,13 @@ import {
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
   FLOW_START_KIND,
+  PERCENT,
 } from '../../../constants.js'
 import { BLOCK_TYPES } from '../block-catalog.js'
 import { useRefreshedPorts } from '../hooks/useRefreshedPorts/useRefreshedPorts.js'
 import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16
-const PERCENT = 100
 
 const MARKS = {
   [FLOW_RUN_DONE]: { label: 'Done', className: 'badge badge--success' },

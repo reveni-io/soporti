@@ -331,6 +331,30 @@ describe('FlowList', () => {
     expect(created.graph.lines).toContainEqual({ from: 'b3', port: 'yes', to: 'b4', max: null })
   })
 
+  it('says next to the templates why one could not be started, where the person clicked', async () => {
+    const refusal = 'You can have up to 20 flows. Delete one you no longer use to make another.'
+
+    mockApi({ [GET_FLOWS_ROUTE]: respond({ flows: [] }), [POST_FLOWS_ROUTE]: respond({ error: refusal }, 422) })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const templates = within(await screen.findByRole('region', { name: 'Start from one that works' }))
+
+    await userEvent.click(templates.getByRole('button', { name: TRIAGE_TEMPLATE_RE }))
+
+    expect(await templates.findByText(refusal)).toBeInTheDocument()
+    expect(screen.getAllByText(refusal)).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'New flow' }))
+
+    await waitFor(() => expect(templates.queryByText(refusal)).not.toBeInTheDocument())
+    expect(screen.getByText(refusal)).toBeInTheDocument()
+  })
+
   it('starts from a flow an admin shared in Soporti, before the ones that come with it', async () => {
     const flow = {
       id: 3,

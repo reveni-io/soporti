@@ -11,27 +11,21 @@ const { findComment, getNewestComments, getTicket } = await import('../zendesk/c
 const { findCustomerMessages } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
 
-const TICKET = {
-  id: 48213,
-  url: 'https://x.zendesk.com/agent/tickets/48213',
-  subject: 'My order arrived broken',
-  requester: { name: 'Marta', email: 'marta@example.com' },
-}
-const SINCE = new Date('2026-12-21T09:00:00Z')
-const VIEW = { id: '360001', title: 'Support inbox' }
-const CANDIDATES = [
-  { key: 'zendesk:48213:901', ref: '48213' },
-  { key: 'zendesk:48213:902', ref: '48213' },
-]
-
 beforeEach(() => {
   vi.clearAllMocks()
 })
 
 describe('readTicketTrigger', () => {
   it('takes the last message the customer wrote', async () => {
+    const ticket = {
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
+    }
+
     getTicket.mockResolvedValue({
-      ...TICKET,
+      ...ticket,
       comments: [
         { public: true, authorRole: 'end-user', body: 'The box was open.' },
         { public: true, authorRole: 'agent', body: 'Sorry, checking.' },
@@ -42,8 +36,8 @@ describe('readTicketTrigger', () => {
 
     expect(await readTicketTrigger(7, '48213')).toEqual({
       id: '48213',
-      url: TICKET.url,
-      subject: TICKET.subject,
+      url: ticket.url,
+      subject: ticket.subject,
       customer: 'Marta',
       body: 'I need them on Friday.',
     })
@@ -53,7 +47,10 @@ describe('readTicketTrigger', () => {
 
   it('reads the message an item names, so each message of the customer starts its own run', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [
         { id: 901, public: true, authorRole: 'end-user', body: 'The box was open.' },
         { id: 902, public: true, authorRole: 'end-user', body: 'I need them on Friday.' },
@@ -65,7 +62,10 @@ describe('readTicketTrigger', () => {
 
   it('refuses to read another message when the one an item names is gone', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [{ id: 902, public: true, authorRole: 'end-user', body: 'I need them on Friday.' }],
     })
 
@@ -77,7 +77,10 @@ describe('readTicketTrigger', () => {
 
   it('finds the message an item names among the newest comments of a ticket too long to read in order', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [{ id: 1, public: true, authorRole: 'end-user', body: 'The box was open.' }],
       notice: 'Only the first 500 comments are included.',
     })
@@ -94,7 +97,10 @@ describe('readTicketTrigger', () => {
 
   it('looks further back for the message an item names when a long ticket lists it neither first nor among the newest', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [{ id: 1, public: true, authorRole: 'end-user', body: 'The box was open.' }],
       notice: 'Only the first 500 comments are included.',
     })
@@ -110,7 +116,9 @@ describe('readTicketTrigger', () => {
 
   it('falls back to the first message when the customer wrote none', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
       requester: null,
       comments: [{ public: true, authorRole: 'agent', body: 'Opened by phone.' }],
     })
@@ -120,7 +128,10 @@ describe('readTicketTrigger', () => {
 
   it('takes no reply of an agent as the message when the customer wrote none and the description is a private note', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [
         { public: false, authorRole: 'agent', body: 'Customer called about a refund.' },
         { public: true, authorRole: 'agent', body: 'We have refunded your order.' },
@@ -132,7 +143,9 @@ describe('readTicketTrigger', () => {
 
   it('reads no message when the only one is a private note', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
       requester: null,
       comments: [{ public: false, authorRole: 'agent', body: 'Refund approved by finance.' }],
     })
@@ -142,7 +155,10 @@ describe('readTicketTrigger', () => {
 
   it('reads the newest comments when the ticket has more than it could read in order', async () => {
     getTicket.mockResolvedValue({
-      ...TICKET,
+      id: 48213,
+      url: 'https://x.zendesk.com/agent/tickets/48213',
+      subject: 'My order arrived broken',
+      requester: { name: 'Marta', email: 'marta@example.com' },
       comments: [{ public: true, authorRole: 'end-user', body: 'The box was open.' }],
       notice: 'Only the first 500 comments are included.',
     })
@@ -160,9 +176,19 @@ describe('readTicketTrigger', () => {
 
 describe('findTicketItems', () => {
   it('runs once per ticket by naming each item after its ticket, on the newest message', async () => {
-    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: null })
+    const view = { id: '360001', title: 'Support inbox' }
+    const since = new Date('2026-12-21T09:00:00Z')
 
-    const result = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+    findCustomerMessages.mockResolvedValue({
+      candidates: [
+        { key: 'zendesk:48213:901', ref: '48213' },
+        { key: 'zendesk:48213:902', ref: '48213' },
+      ],
+      notices: [],
+      uncheckedSince: null,
+    })
+
+    const result = await findTicketItems(7, { values: { view, mode: 'ticket' } }, since)
 
     expect(result).toEqual({
       items: [{ key: 'ticket:48213', ref: '48213', messageId: '902' }],
@@ -172,67 +198,85 @@ describe('findTicketItems', () => {
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
-      { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
-      { since: SINCE }
+      { views: [view], statuses: ['new', 'open', 'pending', 'hold'] },
+      { since }
     )
   })
 
   it('starts at the whole second, because Zendesk stamps messages to the second', async () => {
+    const view = { id: '360001', title: 'Support inbox' }
+
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
-    await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, new Date('2026-12-21T09:00:00.700Z'))
+    await findTicketItems(7, { values: { view, mode: 'message' } }, new Date('2026-12-21T09:00:00.700Z'))
 
     expect(findCustomerMessages).toHaveBeenCalledTimes(1)
     expect(findCustomerMessages).toHaveBeenCalledWith(
       7,
-      { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] },
+      { views: [view], statuses: ['new', 'open', 'pending', 'hold'] },
       { since: new Date('2026-12-21T09:00:00.000Z') }
     )
   })
 
   it('looks back 10 minutes for messages the view listed late, but never before the flow started watching', async () => {
-    const start = { values: { view: VIEW, mode: 'message' } }
+    const view = { id: '360001', title: 'Support inbox' }
+    const since = new Date('2026-12-21T09:00:00Z')
+    const start = { values: { view, mode: 'message' } }
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
-    await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })
-    await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-21T08:56:00Z') })
+    await findTicketItems(7, start, since, { watchedSince: new Date('2026-12-20T09:00:00Z') })
+    await findTicketItems(7, start, since, { watchedSince: new Date('2026-12-21T08:56:00Z') })
 
     expect(findCustomerMessages).toHaveBeenCalledTimes(2)
     expect(findCustomerMessages.mock.calls).toEqual([
-      [7, { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:50:00Z') }],
-      [7, { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:56:00Z') }],
+      [7, { views: [view], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:50:00Z') }],
+      [7, { views: [view], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:56:00Z') }],
     ])
   })
 
   it('tries again from its checkpoint, not from the earlier start it read from, when a ticket could not be read', async () => {
-    const start = { values: { view: VIEW, mode: 'message' } }
+    const view = { id: '360001', title: 'Support inbox' }
+    const since = new Date('2026-12-21T09:00:00Z')
+    const start = { values: { view, mode: 'message' } }
     const lookedBackTo = new Date('2026-12-21T08:50:00Z')
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: lookedBackTo })
 
-    const found = await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })
+    const found = await findTicketItems(7, start, since, { watchedSince: new Date('2026-12-20T09:00:00Z') })
 
-    expect(found.retryFrom).toEqual(SINCE)
+    expect(found.retryFrom).toEqual(since)
   })
 
   it('runs on each customer message by naming each item after the message', async () => {
-    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: SINCE })
+    const view = { id: '360001', title: 'Support inbox' }
+    const since = new Date('2026-12-21T09:00:00Z')
 
-    const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
+    findCustomerMessages.mockResolvedValue({
+      candidates: [
+        { key: 'zendesk:48213:901', ref: '48213' },
+        { key: 'zendesk:48213:902', ref: '48213' },
+      ],
+      notices: [],
+      uncheckedSince: since,
+    })
+
+    const result = await findTicketItems(7, { values: { view, mode: 'message' } }, since)
 
     expect(result).toEqual({
       items: [
         { key: 'zendesk:48213:901', ref: '48213', messageId: '901' },
         { key: 'zendesk:48213:902', ref: '48213', messageId: '902' },
       ],
-      retryFrom: SINCE,
+      retryFrom: since,
       tooBig: null,
     })
   })
 
   it('says the view is too big for a flow when it had more tickets than it could check', async () => {
     const notice = 'Support inbox has more tickets than one run reads: only the newest ones were checked.'
+    const view = { id: '360001', title: 'Support inbox' }
+    const since = new Date('2026-12-21T09:00:00Z')
 
     findCustomerMessages.mockResolvedValue({
       candidates: [],
@@ -241,7 +285,7 @@ describe('findTicketItems', () => {
       uncheckedSince: null,
     })
 
-    const found = await findTicketItems(7, { values: { view: VIEW, mode: 'ticket' } }, SINCE)
+    const found = await findTicketItems(7, { values: { view, mode: 'ticket' } }, since)
 
     expect(found.tooBig).toBe(
       'Its Zendesk view holds more tickets than a flow can read at once, so it could miss new messages. Narrow the view and turn the flow on again.'

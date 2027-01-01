@@ -4,7 +4,6 @@ import { useGoOn } from './useGoOn.js'
 import { failedRunFixture, failedRunGraphFixture } from '../../__fixtures__/failed-run.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
-const GO_ON_REQUEST = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -86,6 +85,7 @@ describe('useGoOn', () => {
 
   it('reloads the runs when another tab already went on from that run', async () => {
     const error = 'This run already went on from that block: open the newer run.'
+    const goOnRequest = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
 
     global.fetch = vi
       .fn()
@@ -109,11 +109,13 @@ describe('useGoOn', () => {
     expect(result.current.error).toBe('Down.')
     expect(onStale).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
-    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(GO_ON_URL_RE), goOnRequest)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(GO_ON_URL_RE), goOnRequest)
   })
 
   it('hands over the run it started and is ready to go on again', async () => {
+    const goOnRequest = { method: 'POST', headers: { Authorization: 'Bearer tok' } }
+
     global.fetch = vi.fn().mockResolvedValue(respond({ run: { id: 10, status: 'running' } }, 202))
 
     const onStarted = vi.fn()
@@ -129,6 +131,6 @@ describe('useGoOn', () => {
     expect(result.current.isStarting).toBe(false)
     expect(result.current.error).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(GO_ON_URL_RE), GO_ON_REQUEST)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(GO_ON_URL_RE), goOnRequest)
   })
 })

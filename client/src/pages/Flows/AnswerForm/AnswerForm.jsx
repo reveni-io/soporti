@@ -21,6 +21,10 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
     send(ask.id, { ...answer, text, isEditable: canWrite })
   }
 
+  function handleTextChange(event) {
+    setText(event.target.value)
+  }
+
   return (
     <div className="answer-form">
       {canWrite && (
@@ -29,13 +33,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         </label>
       )}
       {canWrite && (
-        <textarea
-          id={textId}
-          className="textarea"
-          rows={AREA_ROWS}
-          value={text}
-          onChange={event => setText(event.target.value)}
-        />
+        <textarea id={textId} className="textarea" rows={AREA_ROWS} value={text} onChange={handleTextChange} />
       )}
       {!isApproval && <p className="answer-form__muted">{QUESTION_HELP}</p>}
       {!canWrite && <p className="flows__text">{ask.text}</p>}

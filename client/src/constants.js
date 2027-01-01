@@ -125,6 +125,7 @@ export const FLOW_RUN_WAITING = 'waiting'
 export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
+
 export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
 
 export const FLOW_ASK_APPROVAL = 'approval'
@@ -140,6 +141,9 @@ export const FLOW_DEFAULT_TRIES = 2
 
 export const FLOW_SAVE_DELAY_MS = 700
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
+
+export const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
+export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
 
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,
@@ -340,7 +344,8 @@ export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
 
 export const FLOW_MIN_ZOOM = 0.25
 export const FLOW_NODE_TYPE = 'block'
-export const FLOW_FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1, minZoom: FLOW_MIN_ZOOM }
 export const FLOW_CANVAS_FIRST_X = 48
 export const FLOW_CANVAS_FIRST_Y = 200
 export const FLOW_CANVAS_COLUMN_WIDTH = 280
+
+export const FLOW_FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1, minZoom: FLOW_MIN_ZOOM }

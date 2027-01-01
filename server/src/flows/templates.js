@@ -12,6 +12,7 @@ import {
 import { getConfigValue, setConfigValue } from '../db/app-config.js'
 
 const TEMPLATES_KEY = 'flow_templates'
+
 const PERSONAL_VALUES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: { view: null },
   [FLOW_SCHEDULE_BLOCK]: { timezone: '' },

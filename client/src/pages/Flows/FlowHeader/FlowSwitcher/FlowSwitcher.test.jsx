@@ -76,4 +76,17 @@ describe('FlowSwitcher', () => {
     expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
   })
+
+  it('says why the other flows could not be loaded', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Failed to list the flows.' }, 500))
+
+    render(
+      <MemoryRouter>
+        <FlowSwitcher flowId={3} current={FLOW_VIEW_EDITOR} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Failed to list the flows.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Other flows' })).toBeDisabled()
+  })
 })

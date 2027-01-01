@@ -5,6 +5,7 @@ import request from 'supertest'
 vi.mock('../db/flows.js', () => {
   return {
     listFlows: vi.fn(),
+    countFlows: vi.fn(),
     getFlow: vi.fn(),
     createFlow: vi.fn(),
     updateFlow: vi.fn(),
@@ -32,7 +33,8 @@ vi.mock('../flows/poller.js', () => ({ hasRoomForRun: vi.fn(), trackRun: vi.fn()
 vi.mock('../flows/triggers.js', () => ({ findTriggerSource: vi.fn() }))
 vi.mock('../flows/templates.js', () => ({ listFlowTemplates: vi.fn() }))
 
-const { listFlows, getFlow, createFlow, updateFlow, setFlowEnabled, deleteFlow } = await import('../db/flows.js')
+const { listFlows, getFlow, countFlows, createFlow, updateFlow, setFlowEnabled, deleteFlow } =
+  await import('../db/flows.js')
 const {
   clearFlowRunContinued,
   getFlowRun,
@@ -53,8 +55,6 @@ const { default: flowsRouter } = await import('./flows.js')
 
 const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
 const FLOW_BUSY_TESTING = 'This flow already has 3 tests at work. Test it again when one of them ends.'
-const RUN_PLACE = { isTest: false }
-const TEST_PLACE = { isTest: true }
 const NO_START = 'Add a block that starts the flow.'
 const FLOW_NOT_FOUND = 'Flow not found.'
 const TICKET_UNREADABLE = 'Could not read that Zendesk ticket.'
@@ -67,6 +67,7 @@ describe('flows routes', () => {
     isChannelConfigured.mockResolvedValue(true)
     markFlowRunContinued.mockResolvedValue(true)
     hasRoomForRun.mockReturnValue(true)
+    countFlows.mockResolvedValue(0)
     app = express()
     app.use(express.json())
     app.use((req, _res, next) => {
@@ -183,6 +184,28 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(201)
       expect(res.body.flow).toEqual(flow)
+      expect(createFlow).toHaveBeenCalledTimes(1)
+      expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
+      expect(countFlows).toHaveBeenCalledTimes(1)
+      expect(countFlows).toHaveBeenCalledWith(1)
+    })
+
+    it('refuses a new flow once its owner has 20, and makes one with 19', async () => {
+      const emptyGraph = { blocks: [], lines: [] }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: emptyGraph }
+
+      countFlows.mockResolvedValueOnce(20).mockResolvedValueOnce(19)
+      createFlow.mockResolvedValue(flow)
+
+      const full = await request(app).post('/').send({ name: 'Urgent tickets to Slack', graph: emptyGraph })
+      const made = await request(app).post('/').send({ name: 'Urgent tickets to Slack', graph: emptyGraph })
+
+      expect(full.status).toBe(422)
+      expect(full.body).toEqual({
+        error: 'You can have up to 20 flows. Delete one you no longer use to make another.',
+      })
+      expect(made.status).toBe(201)
+      expect(countFlows.mock.calls).toEqual([[1], [1]])
       expect(createFlow).toHaveBeenCalledTimes(1)
       expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
     })
@@ -595,11 +618,11 @@ describe('flows routes', () => {
       expect(busy.body).toEqual({ error: FLOW_BUSY })
       expect(started.status).toBe(202)
       expect(hasRoomForRun.mock.calls).toEqual([
-        [3, RUN_PLACE],
-        [3, RUN_PLACE],
+        [3, { isTest: false }],
+        [3, { isTest: false }],
       ])
       expect(trackRun).toHaveBeenCalledTimes(1)
-      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), RUN_PLACE)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: false })
       await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
       expect(readManual.mock.calls).toEqual([
         [1, '48213', readyGraph.blocks[0]],
@@ -903,7 +926,7 @@ describe('flows routes', () => {
       expect(res.status).toBe(409)
       expect(res.body).toEqual({ error: FLOW_BUSY })
       expect(hasRoomForRun).toHaveBeenCalledTimes(1)
-      expect(hasRoomForRun).toHaveBeenCalledWith(3, RUN_PLACE)
+      expect(hasRoomForRun).toHaveBeenCalledWith(3, { isTest: false })
       expect(trackRun).not.toHaveBeenCalled()
       expect(markFlowRunContinued).not.toHaveBeenCalled()
       expect(startFlowRun).not.toHaveBeenCalled()
@@ -944,7 +967,7 @@ describe('flows routes', () => {
       expect(res.status).toBe(202)
       expect(res.body.run).toEqual({ id: 12, status: 'running' })
       expect(trackRun).toHaveBeenCalledTimes(1)
-      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), RUN_PLACE)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: false })
       await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
       expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: false })
@@ -1045,7 +1068,7 @@ describe('flows routes', () => {
       expect(res.body.error).toBe('This run already went on from that block: open the newer run.')
       expect(startFlowRun).not.toHaveBeenCalled()
       expect(trackRun).toHaveBeenCalledTimes(1)
-      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), RUN_PLACE)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: false })
       await expect(trackRun.mock.calls[0][1]).resolves.toBeUndefined()
     })
 
@@ -1194,8 +1217,8 @@ describe('flows routes', () => {
       expect(busy.body).toEqual({ error: FLOW_BUSY_TESTING })
       expect(started.status).toBe(202)
       expect(hasRoomForRun.mock.calls).toEqual([
-        [3, TEST_PLACE],
-        [3, TEST_PLACE],
+        [3, { isTest: true }],
+        [3, { isTest: true }],
       ])
       expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
       expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
@@ -1206,7 +1229,7 @@ describe('flows routes', () => {
         isTest: true,
       })
       expect(trackRun).toHaveBeenCalledTimes(1)
-      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), TEST_PLACE)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: true })
       await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
     })
 
@@ -1223,7 +1246,7 @@ describe('flows routes', () => {
       await vi.waitFor(() => expect(stopLiveFlowTests).toHaveBeenCalledTimes(1))
 
       expect(trackRun).toHaveBeenCalledTimes(1)
-      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), TEST_PLACE)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: true })
       expect(startFlowRun).not.toHaveBeenCalled()
 
       stopped([9])

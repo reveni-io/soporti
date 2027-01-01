@@ -13,6 +13,10 @@ export default function ImportFlow({ isBusy, onImport }) {
     submit()
   }
 
+  function handleTextChange(event) {
+    setText(event.target.value)
+  }
+
   return (
     <>
       <button type="button" className="btn btn--secondary" disabled={isBusy} onClick={open}>
@@ -31,7 +35,7 @@ export default function ImportFlow({ isBusy, onImport }) {
               rows={JSON_ROWS}
               placeholder={EXAMPLE}
               value={text}
-              onChange={event => setText(event.target.value)}
+              onChange={handleTextChange}
             />
             {error && <p className="alert alert--error">{error}</p>}
             <button type="submit" className="btn btn--primary import-flow__submit" disabled={!text.trim()}>

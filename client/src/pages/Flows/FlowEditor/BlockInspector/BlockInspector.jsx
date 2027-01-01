@@ -9,6 +9,7 @@ import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
 const TITLE_MAX_LENGTH = 80
+
 const TRY_OPTIONS = [1, 2, 3, 5].map(tries => ({ value: tries, name: countTimes(tries) }))
 const ABOUT = Object.fromEntries(BLOCK_KINDS.map(group => [group.kind, group.about]))
 

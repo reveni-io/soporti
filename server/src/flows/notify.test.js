@@ -16,9 +16,6 @@ const { isSlackConfigured } = await import('../slack/settings.js')
 const { notifyFlowAsk, notifyFlowCannotCheck, notifyFlowEnded, notifyFlowMissed, notifyFlowTurnedOff } =
   await import('./notify.js')
 
-const FLOW = { id: 3, name: 'Urgent tickets' }
-const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
-
 const ASK_PATH = `${FLOW_ASKS_PATH}/21`
 const FLOW_PATH = `${FLOWS_PATH}/3`
 const RUNS_PATH = `${FLOW_PATH}/runs`
@@ -31,10 +28,13 @@ describe('notifyFlowAsk', () => {
   })
 
   it('tells who has to answer on Slack and with a notification, with a link to answer', async () => {
-    await notifyFlowAsk(FLOW, ASK)
+    const flow = { id: 3, name: 'Urgent tickets' }
+    const ask = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+
+    await notifyFlowAsk(flow, ask)
 
     expect(buildAskMessage).toHaveBeenCalledTimes(1)
-    expect(buildAskMessage).toHaveBeenCalledWith(FLOW, ASK)
+    expect(buildAskMessage).toHaveBeenCalledWith(flow, ask)
     expect(postDirectBlocks).toHaveBeenCalledTimes(1)
     expect(postDirectBlocks).toHaveBeenCalledWith(
       { slackId: 'U9', email: 'lead@example.com' },
@@ -50,9 +50,16 @@ describe('notifyFlowAsk', () => {
   })
 
   it('redacts credential-shaped strings in the title and the text of the notification', async () => {
-    const flow = { ...FLOW, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+    const flow = { id: 3, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+    const ask = {
+      id: 21,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?',
+    }
 
-    await notifyFlowAsk(flow, { ...ASK, text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?' })
+    await notifyFlowAsk(flow, ask)
 
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
@@ -64,11 +71,13 @@ describe('notifyFlowAsk', () => {
   })
 
   it('only sends the notification when Slack is off or the user has no way to be reached there', async () => {
+    const flow = { id: 3, name: 'Urgent tickets' }
+
     isSlackConfigured.mockResolvedValueOnce(false)
     findUserById.mockResolvedValueOnce({ id: 9, slackId: null, email: null })
 
-    await notifyFlowAsk(FLOW, { ...ASK, kind: 'question' })
-    await notifyFlowAsk(FLOW, { ...ASK, kind: 'question' })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: 'question', title: 'You say yes', text: 'Send it?' })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: 'question', title: 'You say yes', text: 'Send it?' })
 
     expect(postDirectBlocks).not.toHaveBeenCalled()
     expect(notifyUser).toHaveBeenCalledTimes(2)
@@ -82,10 +91,12 @@ describe('notifyFlowAsk', () => {
 
   it('logs when Slack fails and still sends the notification', async () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const flow = { id: 3, name: 'Urgent tickets' }
+    const ask = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
     postDirectBlocks.mockRejectedValueOnce(new Error('user_not_found'))
 
-    await notifyFlowAsk(FLOW, ASK)
+    await notifyFlowAsk(flow, ask)
 
     expect(consoleLog).toHaveBeenCalledTimes(1)
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 9 on Slack about ask 21: user_not_found')
@@ -111,7 +122,7 @@ describe('notifyFlowEnded', () => {
   it('tells the owner why the run stopped, with a link to the runs of the flow', async () => {
     const reason = '"Does it hold?" used all its tries and nothing comes after.'
 
-    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'stopped', reason })
+    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: 'stopped', reason })
 
     expect(findUserById).toHaveBeenCalledTimes(1)
     expect(findUserById).toHaveBeenCalledWith(7)
@@ -132,7 +143,7 @@ describe('notifyFlowEnded', () => {
   it('redacts credential-shaped strings in the reason on Slack and in the notification', async () => {
     const reason = '"Look it up" failed: ghp_abcdefghijklmnopqrstuvwxyz123456 was refused.'
 
-    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason })
+    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: 'failed', reason })
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
@@ -149,7 +160,7 @@ describe('notifyFlowEnded', () => {
   })
 
   it('redacts credential-shaped strings in the name of the flow on Slack and in the title of the notification', async () => {
-    const flow = { ...FLOW, userId: 7, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+    const flow = { id: 3, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456', userId: 7 }
 
     await notifyFlowEnded(flow, { runId: 11, status: 'failed', reason: 'Zendesk is down.' })
 
@@ -171,7 +182,7 @@ describe('notifyFlowEnded', () => {
     const reason = '"File it" failed: "[Open the ticket](https://evil.example)" is not a Shortcut story.'
 
     await notifyFlowEnded(
-      { ...FLOW, name: '<https://evil.example|Urgent>', userId: 7 },
+      { id: 3, name: '<https://evil.example|Urgent>', userId: 7 },
       { runId: 11, status: 'failed', reason }
     )
 
@@ -187,7 +198,10 @@ describe('notifyFlowEnded', () => {
 
     postDirectMessage.mockRejectedValueOnce(new Error('user_not_found'))
 
-    await notifyFlowEnded({ ...FLOW, userId: 7 }, { runId: 11, status: 'failed', reason: 'Slack said no.' })
+    await notifyFlowEnded(
+      { id: 3, name: 'Urgent tickets', userId: 7 },
+      { runId: 11, status: 'failed', reason: 'Slack said no.' }
+    )
 
     expect(consoleLog).toHaveBeenCalledTimes(1)
     expect(consoleLog).toHaveBeenCalledWith('[flows] Could not tell user 7 on Slack about run 11: user_not_found')
@@ -213,7 +227,7 @@ describe('notifyFlowTurnedOff', () => {
   it('tells the owner the flow is off and why, with a link to the flow', async () => {
     const reason = 'Its Zendesk view holds more tickets than a flow can read at once.'
 
-    await notifyFlowTurnedOff({ ...FLOW, userId: 7 }, reason)
+    await notifyFlowTurnedOff({ id: 3, name: 'Urgent tickets', userId: 7 }, reason)
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
@@ -240,7 +254,7 @@ describe('notifyFlowMissed', () => {
   it('tells the owner the flow may have missed messages and why, with a link to the flow', async () => {
     const reason = 'Some tickets of its Zendesk view could not be read.'
 
-    await notifyFlowMissed({ ...FLOW, userId: 7 }, reason)
+    await notifyFlowMissed({ id: 3, name: 'Urgent tickets', userId: 7 }, reason)
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
@@ -267,7 +281,7 @@ describe('notifyFlowCannotCheck', () => {
   it('tells the owner the flow cannot check what starts it and why, with a link to the flow', async () => {
     const reason = 'Soporti failed to check it 3 times in a row. The last error was: Zendesk is not connected.'
 
-    await notifyFlowCannotCheck({ ...FLOW, userId: 7 }, reason)
+    await notifyFlowCannotCheck({ id: 3, name: 'Urgent tickets', userId: 7 }, reason)
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(

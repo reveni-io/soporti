@@ -67,9 +67,9 @@ describe('findAgentOfStep', () => {
 })
 
 describe('describeStep', () => {
-  const blocks = [{ id: 'c', title: 'Is it urgent?' }]
-
   it('says which way a block went, or the first thing it gave', () => {
+    const blocks = [{ id: 'c', title: 'Is it urgent?' }]
+
     expect(describeStep({ blockId: 'c', port: 'yes', values: {} }, blocks)).toEqual({
       title: 'Is it urgent?',
       told: 'Went to Yes',
@@ -81,6 +81,8 @@ describe('describeStep', () => {
   })
 
   it('names a block that was removed from the flow after the run', () => {
+    const blocks = [{ id: 'c', title: 'Is it urgent?' }]
+
     expect(describeStep({ blockId: 'z', values: { count: 2 } }, blocks)).toEqual({
       title: 'A block that is no longer in the flow (z)',
       told: '2',
@@ -149,13 +151,13 @@ describe('describeRunning', () => {
 })
 
 describe('describeNotReached', () => {
-  const blocks = [
-    { id: 'a', title: 'New tickets' },
-    { id: 'b', title: 'Slack message' },
-    { id: 'c', title: 'Zendesk note' },
-  ]
-
   it('names the blocks an ended run never got to', () => {
+    const blocks = [
+      { id: 'a', title: 'New tickets' },
+      { id: 'b', title: 'Slack message' },
+      { id: 'c', title: 'Zendesk note' },
+    ]
+
     const steps = [{ blockId: 'a' }, { blockId: 'c' }]
 
     expect(describeNotReached({ status: 'done', steps }, blocks)).toBe(

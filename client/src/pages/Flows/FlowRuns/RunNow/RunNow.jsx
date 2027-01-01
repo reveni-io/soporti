@@ -16,6 +16,10 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
     start()
   }
 
+  function handleTicketChange(event) {
+    setTicket(event.target.value)
+  }
+
   return (
     <form className="run-now" onSubmit={handleSubmit}>
       {needsTicket && (
@@ -25,7 +29,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
           placeholder="Ticket number or link"
           maxLength={TICKET_MAX_LENGTH}
           value={ticket}
-          onChange={event => setTicket(event.target.value)}
+          onChange={handleTicketChange}
         />
       )}
       <button type="submit" className="btn btn--primary btn--sm" disabled={!canStart}>

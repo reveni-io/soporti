@@ -5,12 +5,14 @@ import { flowPath } from '../../../block-catalog.js'
 
 export function useFlowCreate({ token, onLogout }) {
   const [error, setError] = useState(null)
+  const [isTemplateError, setIsTemplateError] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const navigate = useNavigate()
 
-  async function create(draft) {
+  async function create(draft, { isTemplate = false } = {}) {
     setIsCreating(true)
     setError(null)
+    setIsTemplateError(isTemplate)
 
     try {
       const { flow } = await createFlow(token, draft)
@@ -28,5 +30,5 @@ export function useFlowCreate({ token, onLogout }) {
     }
   }
 
-  return { error, isCreating, create }
+  return { error, isTemplateError, isCreating, create }
 }

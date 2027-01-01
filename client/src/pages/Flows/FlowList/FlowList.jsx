@@ -25,6 +25,10 @@ export default function FlowList({ token, onLogout }) {
   const creator = useFlowCreate({ token, onLogout })
   const { templates, loading: templatesLoading } = useFlowTemplates(token, onLogout)
 
+  function handleTemplatePick(template) {
+    creator.create({ name: template.name, graph: template.build() }, { isTemplate: true })
+  }
+
   return (
     <div className="flow-list">
       <header className="flow-list__header">
@@ -53,7 +57,7 @@ export default function FlowList({ token, onLogout }) {
       </header>
 
       <main className="flow-list__body">
-        {creator.error && <p className="alert alert--error">{creator.error}</p>}
+        {creator.error && !creator.isTemplateError && <p className="alert alert--error">{creator.error}</p>}
         <FlowListBody
           isLoading={loading || asksLoading || templatesLoading}
           flows={flows}
@@ -62,6 +66,7 @@ export default function FlowList({ token, onLogout }) {
         >
           <section aria-label="Start from one that works">
             <h2 className="flow-list__subtitle">Start from one that works</h2>
+            {creator.error && creator.isTemplateError && <p className="alert alert--error">{creator.error}</p>}
             <ul className="flow-list__templates">
               {templates.map(template => (
                 <li key={template.key ?? template.name}>
@@ -69,7 +74,7 @@ export default function FlowList({ token, onLogout }) {
                     type="button"
                     className="card flow-list__template"
                     disabled={creator.isCreating}
-                    onClick={() => creator.create({ name: template.name, graph: template.build() })}
+                    onClick={() => handleTemplatePick(template)}
                   >
                     <b>{template.name}</b>
                     <span className="flow-list__meta">{template.about}</span>

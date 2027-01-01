@@ -4,10 +4,9 @@ import userEvent from '@testing-library/user-event'
 import SourcesInput from './SourcesInput.jsx'
 import { fieldsOf } from '../../../block-fields.js'
 
-const FIELD = fieldsOf('agent').find(field => field.key === 'sources')
-
 describe('SourcesInput', () => {
   it('lets the agent read every source a person can pick until some are turned off', async () => {
+    const sourcesField = fieldsOf('agent').find(field => field.key === 'sources')
     const onChange = vi.fn()
     const integrations = [
       { id: 'shopify', name: 'Shopify', selectable: true },
@@ -16,12 +15,12 @@ describe('SourcesInput', () => {
     ]
 
     const { rerender } = render(
-      <SourcesInput field={FIELD} sources={{ integrations: null, error: null }} onChange={onChange} />
+      <SourcesInput field={sourcesField} sources={{ integrations: null, error: null }} onChange={onChange} />
     )
 
     expect(screen.getByText('Loading your sources…')).toBeInTheDocument()
 
-    rerender(<SourcesInput field={FIELD} sources={{ integrations, error: null }} onChange={onChange} />)
+    rerender(<SourcesInput field={sourcesField} sources={{ integrations, error: null }} onChange={onChange} />)
 
     expect(screen.getByRole('button', { name: 'Shopify' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Notion' })).toHaveAttribute('aria-pressed', 'true')
@@ -31,7 +30,7 @@ describe('SourcesInput', () => {
 
     rerender(
       <SourcesInput
-        field={FIELD}
+        field={sourcesField}
         value={['integration:shopify']}
         sources={{ integrations, error: null }}
         onChange={onChange}
@@ -49,9 +48,11 @@ describe('SourcesInput', () => {
   })
 
   it('says why the sources cannot be loaded', () => {
+    const sourcesField = fieldsOf('agent').find(field => field.key === 'sources')
+
     render(
       <SourcesInput
-        field={FIELD}
+        field={sourcesField}
         sources={{ integrations: null, error: 'Failed to load the integrations.' }}
         onChange={vi.fn()}
       />

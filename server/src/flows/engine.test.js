@@ -21,8 +21,8 @@ function executeWith(holds) {
 
 let threads = 0
 
-function run(graph, execute, answers) {
-  return runFlowGraph(graph, { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}`, answers })
+function run(graph, execute) {
+  return runFlowGraph(graph, { execute, checkpointer: new MemorySaver(), threadId: `t${++threads}` })
 }
 
 function ranBlocks(result) {

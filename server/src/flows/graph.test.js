@@ -2,71 +2,94 @@ import { describe, it, expect } from 'vitest'
 import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES, FLOW_MAX_LOOP_TIMES } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
-const TICKETS = {
-  id: 'a',
-  type: 'zendesk_tickets',
-  title: 'New tickets',
-  ref: 'ticket',
-  x: 48,
-  y: 300,
-  values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
-}
-const TRIAGE = {
-  id: 'b',
-  type: 'agent',
-  title: 'Triage',
-  ref: 'triage',
-  x: 312,
-  y: 300,
-  values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
-}
-const URGENT = {
-  id: 'c',
-  type: 'condition',
-  title: 'Is it urgent?',
-  ref: 'urgent',
-  x: 576,
-  y: 300,
-  values: { field: '@triage.urgency', operator: 'is', value: 'high' },
-}
-const SLACK = {
-  id: 'd',
-  type: 'slack_message',
-  title: 'Tell the team',
-  ref: 'slack',
-  x: 840,
-  y: 190,
-  values: { channel: '#support-urgent', text: '@triage.summary' },
-}
-const NOTE = {
-  id: 'e',
-  type: 'zendesk_note',
-  title: 'Leave a note',
-  ref: 'note',
-  x: 840,
-  y: 410,
-  values: { text: '@triage.summary' },
-}
-const BLOCKS = [TICKETS, TRIAGE, URGENT, SLACK, NOTE]
-const LINES = [
-  { from: 'a', port: 'out', to: 'b' },
-  { from: 'b', port: 'out', to: 'c' },
-  { from: 'c', port: 'yes', to: 'd' },
-  { from: 'c', port: 'no', to: 'e' },
-]
-
 describe('parseFlowGraph', () => {
   it('accepts a flow and marks its lines as not going back', () => {
-    const { value } = parseFlowGraph({ blocks: [{ ...TICKETS, title: ' New tickets ' }, TRIAGE], lines: [LINES[0]] })
+    const tickets = {
+      id: 'a',
+      type: 'zendesk_tickets',
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 48,
+      y: 300,
+      values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+    }
+    const triage = {
+      id: 'b',
+      type: 'agent',
+      title: 'Triage',
+      ref: 'triage',
+      x: 312,
+      y: 300,
+      values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+    }
 
-    expect(value.blocks[0]).toEqual(TICKETS)
+    const { value } = parseFlowGraph({
+      blocks: [{ ...tickets, title: ' New tickets ' }, triage],
+      lines: [{ from: 'a', port: 'out', to: 'b' }],
+    })
+
+    expect(value.blocks[0]).toEqual(tickets)
     expect(value.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
   })
 
   it('accepts a line that goes back with its maximum and a way out after the tries', () => {
-    const lines = [...LINES, { from: 'c', port: 'no', to: 'b', max: 2 }, { from: 'c', port: 'spent', to: 'd' }]
+    const blocks = [
+      {
+        id: 'a',
+        type: 'zendesk_tickets',
+        title: 'New tickets',
+        ref: 'ticket',
+        x: 48,
+        y: 300,
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      },
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      {
+        id: 'c',
+        type: 'condition',
+        title: 'Is it urgent?',
+        ref: 'urgent',
+        x: 576,
+        y: 300,
+        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+      },
+      {
+        id: 'd',
+        type: 'slack_message',
+        title: 'Tell the team',
+        ref: 'slack',
+        x: 840,
+        y: 190,
+        values: { channel: '#support-urgent', text: '@triage.summary' },
+      },
+      {
+        id: 'e',
+        type: 'zendesk_note',
+        title: 'Leave a note',
+        ref: 'note',
+        x: 840,
+        y: 410,
+        values: { text: '@triage.summary' },
+      },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b' },
+      { from: 'b', port: 'out', to: 'c' },
+      { from: 'c', port: 'yes', to: 'd' },
+      { from: 'c', port: 'no', to: 'e' },
+      { from: 'c', port: 'no', to: 'b', max: 2 },
+      { from: 'c', port: 'spent', to: 'd' },
+    ]
 
-    const { value } = parseFlowGraph({ blocks: BLOCKS, lines })
+    const { value } = parseFlowGraph({ blocks, lines })
 
     expect(value.lines.slice(-2)).toEqual([
       { from: 'c', port: 'no', to: 'b', max: 2 },
@@ -77,30 +100,168 @@ describe('parseFlowGraph', () => {
   it.each([
     [null, 'The flow needs a list of blocks and a list of lines.'],
     [
-      { blocks: Array(FLOW_MAX_BLOCKS + 1).fill(TRIAGE), lines: [] },
+      {
+        blocks: Array(FLOW_MAX_BLOCKS + 1).fill({
+          id: 'b',
+          type: 'agent',
+          title: 'Triage',
+          ref: 'triage',
+          x: 312,
+          y: 300,
+          values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+        }),
+        lines: [],
+      },
       `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.`,
     ],
-    [{ blocks: [], lines: Array(FLOW_MAX_LINES + 1).fill(LINES[0]) }, `A flow can have up to ${FLOW_MAX_LINES} lines.`],
+    [
+      { blocks: [], lines: Array(FLOW_MAX_LINES + 1).fill({ from: 'a', port: 'out', to: 'b' }) },
+      `A flow can have up to ${FLOW_MAX_LINES} lines.`,
+    ],
   ])('rejects a flow of the wrong shape or size (%#)', (graph, message) => {
     expect(parseFlowGraph(graph).error).toBe(message)
   })
 
   it.each([
     ['text', 'Every block must be an object.'],
-    [{ ...TRIAGE, id: 'B-1' }, 'Every block needs an id of up to 12 lowercase letters or digits.'],
-    [{ ...TRIAGE, type: 'constructor' }, 'There is no block of type "constructor".'],
-    [{ ...TRIAGE, title: '  ' }, 'Every block needs a name of up to 80 characters.'],
-    [{ ...TRIAGE, ref: 'Triage' }, 'The short name of "Triage" must use lowercase letters, digits and underscores.'],
-    [{ ...TRIAGE, x: '312' }, '"Triage" needs a place on the canvas.'],
-    [{ ...TRIAGE, values: { prompt: 7 } }, '"What it has to do" in "Triage" must be text.'],
+    [
+      {
+        id: 'B-1',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      'Every block needs an id of up to 12 lowercase letters or digits.',
+    ],
+    [
+      {
+        id: 'b',
+        type: 'constructor',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      'There is no block of type "constructor".',
+    ],
+    [
+      {
+        id: 'b',
+        type: 'agent',
+        title: '  ',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      'Every block needs a name of up to 80 characters.',
+    ],
+    [
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'Triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      'The short name of "Triage" must use lowercase letters, digits and underscores.',
+    ],
+    [
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: '312',
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      '"Triage" needs a place on the canvas.',
+    ],
+    [
+      { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 312, y: 300, values: { prompt: 7 } },
+      '"What it has to do" in "Triage" must be text.',
+    ],
   ])('rejects an invalid block (%#)', (block, message) => {
     expect(parseFlowGraph({ blocks: [block], lines: [] }).error).toBe(message)
   })
 
   it.each([
-    [[TRIAGE, { ...URGENT, id: 'b' }], 'Two blocks have the same id.'],
-    [[TRIAGE, { ...URGENT, ref: 'triage' }], 'Two blocks have the short name "triage".'],
-    [[TICKETS, { ...TICKETS, id: 'z', ref: 'other' }], 'A flow can only have one block that starts it.'],
+    [
+      [
+        {
+          id: 'b',
+          type: 'agent',
+          title: 'Triage',
+          ref: 'triage',
+          x: 312,
+          y: 300,
+          values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+        },
+        {
+          id: 'b',
+          type: 'condition',
+          title: 'Is it urgent?',
+          ref: 'urgent',
+          x: 576,
+          y: 300,
+          values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        },
+      ],
+      'Two blocks have the same id.',
+    ],
+    [
+      [
+        {
+          id: 'b',
+          type: 'agent',
+          title: 'Triage',
+          ref: 'triage',
+          x: 312,
+          y: 300,
+          values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+        },
+        {
+          id: 'c',
+          type: 'condition',
+          title: 'Is it urgent?',
+          ref: 'triage',
+          x: 576,
+          y: 300,
+          values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+        },
+      ],
+      'Two blocks have the short name "triage".',
+    ],
+    [
+      [
+        {
+          id: 'a',
+          type: 'zendesk_tickets',
+          title: 'New tickets',
+          ref: 'ticket',
+          x: 48,
+          y: 300,
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        },
+        {
+          id: 'z',
+          type: 'zendesk_tickets',
+          title: 'New tickets',
+          ref: 'other',
+          x: 48,
+          y: 300,
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        },
+      ],
+      'A flow can only have one block that starts it.',
+    ],
   ])('rejects blocks that clash (%#)', (blocks, message) => {
     expect(parseFlowGraph({ blocks, lines: [] }).error).toBe(message)
   })
@@ -117,35 +278,220 @@ describe('parseFlowGraph', () => {
     ],
     [{ from: 'c', port: 'spent', to: 'b', max: 2 }, 'The way out of "Is it urgent?" after its tries cannot go back.'],
   ])('rejects an invalid line (%#)', (line, message) => {
-    expect(parseFlowGraph({ blocks: BLOCKS, lines: [line] }).error).toBe(message)
+    const blocks = [
+      {
+        id: 'a',
+        type: 'zendesk_tickets',
+        title: 'New tickets',
+        ref: 'ticket',
+        x: 48,
+        y: 300,
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      },
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      {
+        id: 'c',
+        type: 'condition',
+        title: 'Is it urgent?',
+        ref: 'urgent',
+        x: 576,
+        y: 300,
+        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+      },
+      {
+        id: 'd',
+        type: 'slack_message',
+        title: 'Tell the team',
+        ref: 'slack',
+        x: 840,
+        y: 190,
+        values: { channel: '#support-urgent', text: '@triage.summary' },
+      },
+      {
+        id: 'e',
+        type: 'zendesk_note',
+        title: 'Leave a note',
+        ref: 'note',
+        x: 840,
+        y: 410,
+        values: { text: '@triage.summary' },
+      },
+    ]
+
+    expect(parseFlowGraph({ blocks, lines: [line] }).error).toBe(message)
   })
 
   it.each([
-    [[...LINES, LINES[0]], 'Two lines join the same blocks.'],
-    [[...LINES, { from: 'c', port: 'no', to: 'b' }], 'goes back: say how many times it can do it.'],
-    [[...LINES, { from: 'd', port: 'out', to: 'e', max: 2 }], 'does not go back to an earlier block.'],
-    [[...LINES, { from: 'c', port: 'spent', to: 'd' }], 'has no line that goes back, so it cannot have a way out'],
     [
-      [...LINES, { from: 'c', port: 'no', to: 'b', max: 2 }, { from: 'c', port: 'spent', to: 'b' }],
+      [
+        { from: 'a', port: 'out', to: 'b' },
+        { from: 'b', port: 'out', to: 'c' },
+        { from: 'c', port: 'yes', to: 'd' },
+        { from: 'c', port: 'no', to: 'e' },
+        { from: 'a', port: 'out', to: 'b' },
+      ],
+      'Two lines join the same blocks.',
+    ],
+    [
+      [
+        { from: 'a', port: 'out', to: 'b' },
+        { from: 'b', port: 'out', to: 'c' },
+        { from: 'c', port: 'yes', to: 'd' },
+        { from: 'c', port: 'no', to: 'e' },
+        { from: 'c', port: 'no', to: 'b' },
+      ],
+      'goes back: say how many times it can do it.',
+    ],
+    [
+      [
+        { from: 'a', port: 'out', to: 'b' },
+        { from: 'b', port: 'out', to: 'c' },
+        { from: 'c', port: 'yes', to: 'd' },
+        { from: 'c', port: 'no', to: 'e' },
+        { from: 'd', port: 'out', to: 'e', max: 2 },
+      ],
+      'does not go back to an earlier block.',
+    ],
+    [
+      [
+        { from: 'a', port: 'out', to: 'b' },
+        { from: 'b', port: 'out', to: 'c' },
+        { from: 'c', port: 'yes', to: 'd' },
+        { from: 'c', port: 'no', to: 'e' },
+        { from: 'c', port: 'spent', to: 'd' },
+      ],
+      'has no line that goes back, so it cannot have a way out',
+    ],
+    [
+      [
+        { from: 'a', port: 'out', to: 'b' },
+        { from: 'b', port: 'out', to: 'c' },
+        { from: 'c', port: 'yes', to: 'd' },
+        { from: 'c', port: 'no', to: 'e' },
+        { from: 'c', port: 'no', to: 'b', max: 2 },
+        { from: 'c', port: 'spent', to: 'b' },
+      ],
       'The way out of "Is it urgent?" after its tries cannot go back.',
     ],
   ])('rejects lines that do not fit together (%#)', (lines, message) => {
-    expect(parseFlowGraph({ blocks: BLOCKS, lines }).error).toContain(message)
+    const blocks = [
+      {
+        id: 'a',
+        type: 'zendesk_tickets',
+        title: 'New tickets',
+        ref: 'ticket',
+        x: 48,
+        y: 300,
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      },
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      {
+        id: 'c',
+        type: 'condition',
+        title: 'Is it urgent?',
+        ref: 'urgent',
+        x: 576,
+        y: 300,
+        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+      },
+      {
+        id: 'd',
+        type: 'slack_message',
+        title: 'Tell the team',
+        ref: 'slack',
+        x: 840,
+        y: 190,
+        values: { channel: '#support-urgent', text: '@triage.summary' },
+      },
+      {
+        id: 'e',
+        type: 'zendesk_note',
+        title: 'Leave a note',
+        ref: 'note',
+        x: 840,
+        y: 410,
+        values: { text: '@triage.summary' },
+      },
+    ]
+
+    expect(parseFlowGraph({ blocks, lines }).error).toContain(message)
   })
 })
 
 describe('findFlowProblem', () => {
   it('asks for a block that starts the flow', () => {
-    expect(findFlowProblem({ blocks: [TRIAGE], lines: [] })).toBe('Add a block that starts the flow.')
+    expect(
+      findFlowProblem({
+        blocks: [
+          {
+            id: 'b',
+            type: 'agent',
+            title: 'Triage',
+            ref: 'triage',
+            x: 312,
+            y: 300,
+            values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+          },
+        ],
+        lines: [],
+      })
+    ).toBe('Add a block that starts the flow.')
   })
 
   it('names the first block with a required field left empty', () => {
-    const graph = { blocks: [TICKETS, { ...SLACK, values: { channel: '#support-urgent', text: '' } }], lines: [] }
+    const graph = {
+      blocks: [
+        {
+          id: 'a',
+          type: 'zendesk_tickets',
+          title: 'New tickets',
+          ref: 'ticket',
+          x: 48,
+          y: 300,
+          values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+        },
+        {
+          id: 'd',
+          type: 'slack_message',
+          title: 'Tell the team',
+          ref: 'slack',
+          x: 840,
+          y: 190,
+          values: { channel: '#support-urgent', text: '' },
+        },
+      ],
+      lines: [],
+    }
 
     expect(findFlowProblem(graph)).toBe('Fill in "Message" in "Tell the team".')
   })
 
   it('names a block that works on a start the flow does not have', () => {
+    const tickets = {
+      id: 'a',
+      type: 'zendesk_tickets',
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 48,
+      y: 300,
+      values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+    }
     const reply = { id: 'r', type: 'gmail_reply', title: 'Answer', ref: 'reply', values: { how: 'draft', text: 'Hi' } }
     const label = {
       id: 'l',
@@ -155,16 +501,70 @@ describe('findFlowProblem', () => {
       values: { label: 'Soporti/Question' },
     }
 
-    expect(findFlowProblem({ blocks: [TICKETS, reply], lines: [] })).toBe(
+    expect(findFlowProblem({ blocks: [tickets, reply], lines: [] })).toBe(
       '"Answer" works on what started the flow, so the flow has to start with New emails.'
     )
-    expect(findFlowProblem({ blocks: [TICKETS, label], lines: [] })).toBe(
+    expect(findFlowProblem({ blocks: [tickets, label], lines: [] })).toBe(
       '"Label it" works on what started the flow, so the flow has to start with New emails.'
     )
   })
 
   it('returns null for a flow that can run', () => {
-    expect(findFlowProblem({ blocks: BLOCKS, lines: LINES })).toBeNull()
+    const blocks = [
+      {
+        id: 'a',
+        type: 'zendesk_tickets',
+        title: 'New tickets',
+        ref: 'ticket',
+        x: 48,
+        y: 300,
+        values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
+      },
+      {
+        id: 'b',
+        type: 'agent',
+        title: 'Triage',
+        ref: 'triage',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      {
+        id: 'c',
+        type: 'condition',
+        title: 'Is it urgent?',
+        ref: 'urgent',
+        x: 576,
+        y: 300,
+        values: { field: '@triage.urgency', operator: 'is', value: 'high' },
+      },
+      {
+        id: 'd',
+        type: 'slack_message',
+        title: 'Tell the team',
+        ref: 'slack',
+        x: 840,
+        y: 190,
+        values: { channel: '#support-urgent', text: '@triage.summary' },
+      },
+      {
+        id: 'e',
+        type: 'zendesk_note',
+        title: 'Leave a note',
+        ref: 'note',
+        x: 840,
+        y: 410,
+        values: { text: '@triage.summary' },
+      },
+    ]
+    const lines = [
+      { from: 'a', port: 'out', to: 'b' },
+      { from: 'b', port: 'out', to: 'c' },
+      { from: 'c', port: 'yes', to: 'd' },
+      { from: 'c', port: 'no', to: 'e' },
+    ]
+
+    expect(findFlowProblem({ blocks, lines })).toBeNull()
   })
 
   it('asks for a yes that shows what an email sends from each agent or bot that wrote it, before the email', () => {
@@ -284,13 +684,13 @@ describe('findFlowProblem', () => {
 })
 
 describe('findDraftingAgent', () => {
-  const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
-  const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
-  const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
-  const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
-  const blocks = [agent, guard, yes, slack]
-
   it('finds the agent that wrote the text when only checks lie between them', () => {
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
+    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const blocks = [agent, guard, yes, slack]
+
     const lines = [
       { from: 'a', port: 'out', to: 'g', max: null },
       { from: 'g', port: 'pass', to: 'y', max: null },
@@ -303,6 +703,12 @@ describe('findDraftingAgent', () => {
   })
 
   it('finds none when drafting again would post or send something again on the way', () => {
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
+    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const blocks = [agent, guard, yes, slack]
+
     const through = [
       { from: 'a', port: 'out', to: 's', max: null },
       { from: 's', port: 'out', to: 'y', max: null },
@@ -326,6 +732,12 @@ describe('findDraftingAgent', () => {
   })
 
   it('finds it when an If or the tries of a guard lead to the yes, whatever their other ways do', () => {
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
+    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const blocks = [agent, guard, yes, slack]
+
     const condition = { id: 'c', type: 'condition', title: 'Is it long?', ref: 'long', values: {} }
     const branches = [
       { from: 'a', port: 'out', to: 'c', max: null },
@@ -344,6 +756,12 @@ describe('findDraftingAgent', () => {
   })
 
   it('finds none when the agent does not lead to the yes', () => {
+    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
+    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const blocks = [agent, guard, yes, slack]
+
     expect(findDraftingAgent({ blocks, lines: [] }, 'y')).toBeNull()
   })
 })

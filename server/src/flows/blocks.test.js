@@ -2,53 +2,80 @@ import { describe, it, expect } from 'vitest'
 import { FLOW_LONG_TEXT_MAX_LENGTH, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKDAY_MAX } from '../constants.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
 
-const AGENT = { type: 'agent', title: 'Triage' }
-const CONDITION = { type: 'condition', title: 'Is it urgent?' }
-const TICKETS = { type: 'zendesk_tickets', title: 'New tickets' }
-const SCHEDULE = { type: 'schedule', title: 'Every Friday' }
-const APPROVAL = { type: 'approval', title: 'You say yes' }
-
 describe('parseBlockValues', () => {
   it('fills the fields left out with empty values and the first option', () => {
-    expect(parseBlockValues(AGENT, undefined)).toEqual({ value: { prompt: '', sources: [], outputs: [] } })
-    expect(parseBlockValues(CONDITION, {})).toEqual({ value: { field: '', operator: 'is', value: '' } })
-    expect(parseBlockValues(TICKETS, {})).toEqual({ value: { view: null, mode: 'ticket' } })
+    const agent = { type: 'agent', title: 'Triage' }
+    const condition = { type: 'condition', title: 'Is it urgent?' }
+    const tickets = { type: 'zendesk_tickets', title: 'New tickets' }
+
+    expect(parseBlockValues(agent, undefined)).toEqual({ value: { prompt: '', sources: [], outputs: [] } })
+    expect(parseBlockValues(condition, {})).toEqual({ value: { field: '', operator: 'is', value: '' } })
+    expect(parseBlockValues(tickets, {})).toEqual({ value: { view: null, mode: 'ticket' } })
   })
 
   it('keeps valid values and drops keys the block does not have', () => {
+    const agent = { type: 'agent', title: 'Triage' }
     const values = { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'], extra: 1 }
 
-    expect(parseBlockValues(AGENT, values)).toEqual({
+    expect(parseBlockValues(agent, values)).toEqual({
       value: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
     })
   })
 
   it('keeps the id and the trimmed title of a Zendesk view', () => {
-    const result = parseBlockValues(TICKETS, { view: { id: 360001, title: '  Support inbox ' }, mode: 'message' })
+    const tickets = { type: 'zendesk_tickets', title: 'New tickets' }
+
+    const result = parseBlockValues(tickets, { view: { id: 360001, title: '  Support inbox ' }, mode: 'message' })
 
     expect(result).toEqual({ value: { view: { id: '360001', title: 'Support inbox' }, mode: 'message' } })
   })
 
   it('keeps a reference to a field of another block', () => {
-    const result = parseBlockValues(CONDITION, { field: '@triage.urgency', operator: 'is_not', value: 'high' })
+    const condition = { type: 'condition', title: 'Is it urgent?' }
+
+    const result = parseBlockValues(condition, { field: '@triage.urgency', operator: 'is_not', value: 'high' })
 
     expect(result).toEqual({ value: { field: '@triage.urgency', operator: 'is_not', value: 'high' } })
   })
 
   it.each([
-    [AGENT, { prompt: 42 }, '"What it has to do" in "Triage" must be text.'],
+    [{ type: 'agent', title: 'Triage' }, { prompt: 42 }, '"What it has to do" in "Triage" must be text.'],
     [
-      AGENT,
+      { type: 'agent', title: 'Triage' },
       { prompt: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) },
       `"What it has to do" in "Triage" is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`,
     ],
-    [AGENT, { sources: 'zendesk' }, '"Can read" in "Triage" must be a list of up to'],
-    [AGENT, { outputs: ['a', 'b', 'c', 'd'] }, '"Gives back" in "Triage" must be a list of up to 3 names.'],
-    [AGENT, { outputs: ['Summary'] }, '"Gives back" in "Triage" must use lowercase letters'],
-    [AGENT, { outputs: ['summary', 'summary'] }, '"Gives back" in "Triage" cannot repeat a name.'],
-    [CONDITION, { field: 'triage.urgency' }, '"Look at" in "Is it urgent?" must look like @block.field.'],
-    [CONDITION, { operator: 'equals' }, '"Check" in "Is it urgent?" must be one of: is, is_not, contains.'],
-    [TICKETS, { view: { id: 'inbox' } }, '"View" in "New tickets" needs the id of a Zendesk view.'],
+    [{ type: 'agent', title: 'Triage' }, { sources: 'zendesk' }, '"Can read" in "Triage" must be a list of up to'],
+    [
+      { type: 'agent', title: 'Triage' },
+      { outputs: ['a', 'b', 'c', 'd'] },
+      '"Gives back" in "Triage" must be a list of up to 3 names.',
+    ],
+    [
+      { type: 'agent', title: 'Triage' },
+      { outputs: ['Summary'] },
+      '"Gives back" in "Triage" must use lowercase letters',
+    ],
+    [
+      { type: 'agent', title: 'Triage' },
+      { outputs: ['summary', 'summary'] },
+      '"Gives back" in "Triage" cannot repeat a name.',
+    ],
+    [
+      { type: 'condition', title: 'Is it urgent?' },
+      { field: 'triage.urgency' },
+      '"Look at" in "Is it urgent?" must look like @block.field.',
+    ],
+    [
+      { type: 'condition', title: 'Is it urgent?' },
+      { operator: 'equals' },
+      '"Check" in "Is it urgent?" must be one of: is, is_not, contains.',
+    ],
+    [
+      { type: 'zendesk_tickets', title: 'New tickets' },
+      { view: { id: 'inbox' } },
+      '"View" in "New tickets" needs the id of a Zendesk view.',
+    ],
   ])('rejects an invalid value (%#)', (block, values, message) => {
     expect(parseBlockValues(block, values).error).toContain(message)
   })
@@ -77,13 +104,16 @@ describe('parseBlockValues on a block that picks something', () => {
 
 describe('parseBlockValues on a schedule', () => {
   it('keeps a valid time, day and time zone', () => {
+    const schedule = { type: 'schedule', title: 'Every Friday' }
     const values = { repeats: 'weekly', day: 5, at: '13:00', timezone: 'Europe/Madrid' }
 
-    expect(parseBlockValues(SCHEDULE, values)).toEqual({ value: values })
+    expect(parseBlockValues(schedule, values)).toEqual({ value: values })
   })
 
   it('fills the fields left out', () => {
-    expect(parseBlockValues(SCHEDULE, {})).toEqual({ value: { repeats: 'hourly', day: 1, at: '', timezone: '' } })
+    const schedule = { type: 'schedule', title: 'Every Friday' }
+
+    expect(parseBlockValues(schedule, {})).toEqual({ value: { repeats: 'hourly', day: 1, at: '', timezone: '' } })
   })
 
   it.each([
@@ -106,13 +136,17 @@ describe('parseBlockValues on a schedule', () => {
       `"Day" in "Every Friday" must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}.`,
     ],
   ])('rejects an invalid value (%#)', (values, message) => {
-    expect(parseBlockValues(SCHEDULE, values).error).toBe(message)
+    const schedule = { type: 'schedule', title: 'Every Friday' }
+
+    expect(parseBlockValues(schedule, values).error).toBe(message)
   })
 })
 
 describe('parseBlockValues on a block that asks someone', () => {
   it('keeps the email of who answers in lowercase and waits a day unless told otherwise', () => {
-    expect(parseBlockValues(APPROVAL, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
+    const approval = { type: 'approval', title: 'You say yes' }
+
+    expect(parseBlockValues(approval, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
       value: { who: 'lead@example.com', text: '@draft.reply', wait: 'day' },
     })
   })
@@ -128,7 +162,9 @@ describe('parseBlockValues on a block that asks someone', () => {
   })
 
   it('rejects who answers when it is not an email', () => {
-    expect(parseBlockValues(APPROVAL, { who: 'the lead' }).error).toBe(
+    const approval = { type: 'approval', title: 'You say yes' }
+
+    expect(parseBlockValues(approval, { who: 'the lead' }).error).toBe(
       '"Who answers" in "You say yes" must be an email address.'
     )
   })
@@ -136,7 +172,7 @@ describe('parseBlockValues on a block that asks someone', () => {
 
 describe('findMissingValue', () => {
   it('names the first required field left empty', () => {
-    const block = { ...AGENT, values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }
+    const block = { type: 'agent', title: 'Triage', values: { prompt: 'Read @ticket.body', sources: [], outputs: [] } }
 
     expect(findMissingValue(block)).toBe('Fill in "Gives back" in "Triage".')
   })
@@ -172,7 +208,11 @@ describe('findMissingValue', () => {
   })
 
   it('returns null when every required field has a value', () => {
-    const block = { ...CONDITION, values: { field: '@triage.urgency', operator: 'is', value: '' } }
+    const block = {
+      type: 'condition',
+      title: 'Is it urgent?',
+      values: { field: '@triage.urgency', operator: 'is', value: '' },
+    }
 
     expect(findMissingValue(block)).toBeNull()
   })

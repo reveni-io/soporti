@@ -22,8 +22,10 @@ import { listReferences, usesReferences } from './references.js'
 const BLOCK_ID_MAX_LENGTH = 12
 const BLOCK_ID_RE = new RegExp(`^[a-z0-9]{1,${BLOCK_ID_MAX_LENGTH}}$`)
 const TITLE_MAX_LENGTH = 80
+
 const MODEL_BLOCK_TYPES = new Set([FLOW_AGENT_BLOCK, FLOW_BOT_BLOCK])
 const QUIET_KINDS = new Set([FLOW_THINK_KIND, FLOW_DECIDE_KIND])
+
 const ECHOED_FIELD = 'text'
 
 function isObject(value) {

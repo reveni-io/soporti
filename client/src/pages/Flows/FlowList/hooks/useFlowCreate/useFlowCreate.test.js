@@ -49,11 +49,28 @@ describe('useFlowCreate', () => {
     await act(() => result.current.creator.create(draft))
 
     expect(result.current.creator.error).toBe('Failed.')
+    expect(result.current.creator.isTemplateError).toBe(false)
     expect(result.current.path).toBe(ROUTES.FLOWS)
 
     await act(() => result.current.creator.create(draft))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+  })
+
+  it('says when the flow that could not be created came from a template', async () => {
+    const draft = { name: 'Triage and tell the team', graph: { blocks: [], lines: [] } }
+    const refusal = 'You can have up to 20 flows. Delete one you no longer use to make another.'
+
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: refusal }, 422))
+
+    const { result } = renderHook(() => useCreatorAndPath({ token: 'tok', onLogout: vi.fn() }), ROUTER)
+
+    await act(() => result.current.creator.create(draft, { isTemplate: true }))
+
+    expect(result.current.creator.error).toBe(refusal)
+    expect(result.current.creator.isTemplateError).toBe(true)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(draft)
   })
 })

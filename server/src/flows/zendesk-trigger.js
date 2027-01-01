@@ -5,6 +5,7 @@ import { findComment, getNewestComments, getTicket } from '../zendesk/client.js'
 import { windowStart } from './trigger-window.js'
 
 const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
+
 const TICKET_KEY_PREFIX = 'ticket:'
 const SECOND_MS = 1000
 const VIEW_TOO_BIG =

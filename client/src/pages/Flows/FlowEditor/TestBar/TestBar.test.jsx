@@ -1,13 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../../constants.js'
 import TestBar from './TestBar.jsx'
 
 describe('TestBar', () => {
   it('tests the flow on the sample ticket, changed or not', async () => {
     const onStart = vi.fn()
 
-    render(<TestBar startType="zendesk_tickets" test={null} isBusy={false} error={null} onStart={onStart} />)
+    render(<TestBar startType={FLOW_ZENDESK_TICKETS_BLOCK} test={null} isBusy={false} error={null} onStart={onStart} />)
 
     const customer = screen.getByRole('textbox', { name: 'Customer' })
 
@@ -25,7 +26,7 @@ describe('TestBar', () => {
   })
 
   it('asks for a sample email when the flow starts from Gmail', () => {
-    render(<TestBar startType="gmail_emails" test={null} isBusy={false} error={null} onStart={vi.fn()} />)
+    render(<TestBar startType={FLOW_GMAIL_EMAILS_BLOCK} test={null} isBusy={false} error={null} onStart={vi.fn()} />)
 
     expect(screen.getByRole('group', { name: 'Sample email' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'From' })).toHaveValue('Alex Kim')
@@ -34,7 +35,7 @@ describe('TestBar', () => {
   it('tests a flow that needs no ticket without a sample', async () => {
     const onStart = vi.fn()
 
-    render(<TestBar startType="schedule" test={null} isBusy={false} error="Failed." onStart={onStart} />)
+    render(<TestBar startType={FLOW_SCHEDULE_BLOCK} test={null} isBusy={false} error="Failed." onStart={onStart} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
 
@@ -50,7 +51,7 @@ describe('TestBar', () => {
 
     const { rerender } = render(
       <TestBar
-        startType="schedule"
+        startType={FLOW_SCHEDULE_BLOCK}
         test={{ run: { status: 'running' }, ask: null }}
         isBusy={false}
         onStart={onStart}
@@ -67,7 +68,7 @@ describe('TestBar', () => {
 
     rerender(
       <TestBar
-        startType="schedule"
+        startType={FLOW_SCHEDULE_BLOCK}
         test={{ run: { status: 'waiting' }, ask: { id: 21, blockId: 'q', title: 'You say yes' } }}
         isBusy
         onStart={onStart}

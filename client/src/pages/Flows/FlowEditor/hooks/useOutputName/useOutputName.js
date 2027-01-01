@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { FLOW_NAME_PATTERN } from '../../../../../constants.js'
 
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
-const VALID_OUTPUT_NAME_RE = /^[a-z][a-z0-9_]{0,29}$/
+const VALID_OUTPUT_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
 
 export function useOutputName({ name, isTaken, onRename }) {
   const [text, setText] = useState(name)

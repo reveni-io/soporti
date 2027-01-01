@@ -7,20 +7,6 @@ const { checkContent } = await import('../guards/check.js')
 const { listUsableGuards } = await import('../guards/registry.js')
 const { checkWithGuard, summarizeGuardChecks } = await import('./guard-checks.js')
 
-const LEGAL = { id: 'legal', name: 'Legal', questions: 3 }
-const BLOCK = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
-const RUN = {
-  trigger: { body: 'Delete my data.' },
-  fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
-}
-const GRAPH = {
-  blocks: [
-    { ...BLOCK, values: { guard: { title: 'Legal' } } },
-    { id: 'b', type: 'agent' },
-  ],
-  lines: [],
-}
-
 function review(rows) {
   return {
     guard: 'Legal',
@@ -34,23 +20,36 @@ function review(rows) {
 describe('checkWithGuard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    listUsableGuards.mockResolvedValue([LEGAL])
+    listUsableGuards.mockResolvedValue([{ id: 'legal', name: 'Legal', questions: 3 }])
   })
 
   it('passes text the guard has no warnings about, checked against what the customer wrote', async () => {
+    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const run = {
+      trigger: { body: 'Delete my data.' },
+      fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
+    }
+    const legal = { id: 'legal', name: 'Legal', questions: 3 }
+
     checkContent.mockResolvedValue(review([{ question: 'Legal basis?', answer: 'yes', flagged: false }]))
 
-    const result = await checkWithGuard(BLOCK, RUN)
+    const result = await checkWithGuard(block, run)
 
     expect(result).toEqual({ values: { warnings: '' }, port: 'pass', got: 'We delete it in 30 days.' })
     expect(checkContent).toHaveBeenCalledTimes(1)
-    expect(checkContent).toHaveBeenCalledWith(LEGAL, {
+    expect(checkContent).toHaveBeenCalledWith(legal, {
       request: 'Delete my data.',
       content: 'We delete it in 30 days.',
     })
   })
 
   it('warns with what the guard flagged or was not sure about', async () => {
+    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const run = {
+      trigger: {},
+      fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
+    }
+
     checkContent.mockResolvedValue(
       review([
         { question: 'Gives the legal basis?', answer: 'no', flagged: true },
@@ -59,7 +58,7 @@ describe('checkWithGuard', () => {
       ])
     )
 
-    const result = await checkWithGuard(BLOCK, { ...RUN, trigger: {} })
+    const result = await checkWithGuard(block, run)
 
     expect(result.port).toBe('warn')
     expect(result.values.warnings).toBe('Gives the legal basis?: no\nPromises a date?: no answer')
@@ -68,6 +67,12 @@ describe('checkWithGuard', () => {
   })
 
   it('warns when the guard could not check it, and fails when the guard is gone', async () => {
+    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const run = {
+      trigger: { body: 'Delete my data.' },
+      fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
+    }
+
     checkContent.mockResolvedValue({
       guard: 'Legal',
       status: 'not_checked',
@@ -76,32 +81,39 @@ describe('checkWithGuard', () => {
       review: null,
     })
 
-    expect(await checkWithGuard(BLOCK, RUN)).toMatchObject({
+    expect(await checkWithGuard(block, run)).toMatchObject({
       values: { warnings: 'It could not check it: the review could not run.' },
       port: 'warn',
     })
 
     listUsableGuards.mockResolvedValue([])
 
-    await expect(checkWithGuard(BLOCK, RUN)).rejects.toThrow('The Legal guard cannot check anything')
+    await expect(checkWithGuard(block, run)).rejects.toThrow('The Legal guard cannot check anything')
   })
 })
 
 describe('summarizeGuardChecks', () => {
   it('says whether the last guard passed, on which try, and what it warned about before', () => {
+    const graph = {
+      blocks: [
+        { id: 'g', type: 'guard', values: { guard: { title: 'Legal' } } },
+        { id: 'b', type: 'agent' },
+      ],
+      lines: [],
+    }
     const steps = [
       { blockId: 'g', port: 'warn', values: { warnings: 'No legal basis' } },
       { blockId: 'b', port: 'out', values: {} },
       { blockId: 'g', port: 'warn', values: { warnings: 'Still no legal basis' } },
     ]
 
-    expect(summarizeGuardChecks(GRAPH, steps)).toEqual({
+    expect(summarizeGuardChecks(graph, steps)).toEqual({
       name: 'Legal',
       passed: false,
       tries: 2,
       warnings: 'Still no legal basis',
     })
-    expect(summarizeGuardChecks(GRAPH, [{ blockId: 'g', port: 'pass', values: { warnings: '' } }])).toEqual({
+    expect(summarizeGuardChecks(graph, [{ blockId: 'g', port: 'pass', values: { warnings: '' } }])).toEqual({
       name: 'Legal',
       passed: true,
       tries: 1,
@@ -110,7 +122,15 @@ describe('summarizeGuardChecks', () => {
   })
 
   it('returns null when no guard checked anything in the run', () => {
-    expect(summarizeGuardChecks(GRAPH, [{ blockId: 'b', port: 'out', values: {} }])).toBeNull()
-    expect(summarizeGuardChecks(GRAPH, null)).toBeNull()
+    const graph = {
+      blocks: [
+        { id: 'g', type: 'guard', values: { guard: { title: 'Legal' } } },
+        { id: 'b', type: 'agent' },
+      ],
+      lines: [],
+    }
+
+    expect(summarizeGuardChecks(graph, [{ blockId: 'b', port: 'out', values: {} }])).toBeNull()
+    expect(summarizeGuardChecks(graph, null)).toBeNull()
   })
 })

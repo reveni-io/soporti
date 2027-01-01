@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../constants.js'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 
-const STARTS = [FLOW_ZENDESK_TICKETS_BLOCK, FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK]
-
 describe('FLOW_TEMPLATES', () => {
   it('draws each template with lines between its own blocks and a block that starts it', () => {
+    const starts = [FLOW_ZENDESK_TICKETS_BLOCK, FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK]
+
     for (const template of FLOW_TEMPLATES) {
       const { blocks, lines } = template.build()
       const ids = new Set(blocks.map(block => block.id))
 
-      expect(blocks.filter(block => STARTS.includes(block.type))).toHaveLength(1)
+      expect(blocks.filter(block => starts.includes(block.type))).toHaveLength(1)
       expect(new Set(blocks.map(block => block.ref)).size).toBe(blocks.length)
       expect(lines.every(line => ids.has(line.from) && ids.has(line.to))).toBe(true)
     }

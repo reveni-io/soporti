@@ -15,6 +15,10 @@ export default function SendBack({ ask, token, onLogout, onAnswered }) {
     answer(ask.id, { port: FLOW_AGAIN_PORT, note })
   }
 
+  function handleNoteChange(event) {
+    setNote(event.target.value)
+  }
+
   return (
     <form className="send-back" aria-label="Ask for another draft" onSubmit={handleSubmit}>
       <label className="send-back__label" htmlFor={noteId}>
@@ -27,7 +31,7 @@ export default function SendBack({ ask, token, onLogout, onAnswered }) {
           maxLength={NOTE_MAX_LENGTH}
           placeholder="Shorter, and offer a call"
           value={note}
-          onChange={event => setNote(event.target.value)}
+          onChange={handleNoteChange}
         />
         <button type="submit" className="btn btn--secondary" disabled={isSending || !note.trim()}>
           Draft it again

@@ -1,5 +1,7 @@
+import { FLOW_REFERENCE_PATTERN } from '../../../../../constants.js'
+
 const TRAILING_SPACE_RE = /\s$/
-const REFERENCES_RE = /@[a-z0-9_]+\.[a-z0-9_]+/g
+const REFERENCES_RE = new RegExp(FLOW_REFERENCE_PATTERN, 'g')
 
 export function useReferenceInsert({ value, about, onChange }) {
   const text = value ?? ''

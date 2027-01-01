@@ -33,6 +33,7 @@ const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
+
 const NO_VIEW = 'no view yet'
 const NO_SEARCH = 'no search yet'
 const NO_TIME = '--:--'

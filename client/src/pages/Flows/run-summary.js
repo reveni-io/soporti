@@ -23,6 +23,7 @@ const LOOKS_FOR = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: 'On, looks for new tickets every 5 minutes',
   [FLOW_GMAIL_EMAILS_BLOCK]: 'On, looks for new emails every 5 minutes',
 }
+
 const RUNS_ON_SCHEDULE = 'On, runs on its schedule'
 const RUNS_BY_HAND = 'Off, it runs only when you run it'
 

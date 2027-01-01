@@ -22,21 +22,6 @@ const ALREADY_ANSWERED_TEXT = 'This already has an answer.'
 const NOT_WHOLE_TEXT = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
 const SLACK_SECTION_MAX_LENGTH = 3000
 
-const FLOW = { id: 3, name: 'Legal reply' }
-const APPROVAL = {
-  id: 21,
-  runId: 11,
-  userId: 9,
-  kind: 'approval',
-  title: 'You say yes',
-  text: 'We will delete it.\nWithin 30 days.',
-  isEditable: true,
-  flowId: 3,
-  isTest: false,
-  graph: { blocks: [], lines: [] },
-  flowName: 'Legal reply',
-}
-
 function captureHandler() {
   const app = { action: vi.fn() }
 
@@ -61,7 +46,22 @@ function click(handler, { port = 'yes', askId = '21' } = {}) {
 
 describe('buildAskMessage', () => {
   it('quotes what the approval shows and adds Yes and No buttons', () => {
-    const { text, blocks } = buildAskMessage(FLOW, APPROVAL)
+    const flow = { id: 3, name: 'Legal reply' }
+    const approval = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { text, blocks } = buildAskMessage(flow, approval)
 
     expect(text).toBe(
       '*Legal reply* needs a yes or a no from you at "You say yes".\nhttps://soporti.example.com/flows/asks/21'
@@ -76,11 +76,22 @@ describe('buildAskMessage', () => {
   })
 
   it('sends a question to Soporti to be answered, and cuts what is too long for Slack', () => {
-    const { blocks } = buildAskMessage(FLOW, {
-      ...APPROVAL,
+    const flow = { id: 3, name: 'Legal reply' }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
       kind: 'question',
+      title: 'You say yes',
       text: 'x'.repeat(SLACK_SECTION_MAX_LENGTH),
-    })
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { blocks } = buildAskMessage(flow, ask)
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text.length).toBeLessThanOrEqual(SLACK_SECTION_MAX_LENGTH)
@@ -89,14 +100,44 @@ describe('buildAskMessage', () => {
   })
 
   it('keeps a long text of many short lines within what Slack takes, quote marks included', () => {
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, kind: 'question', text: 'ok\n'.repeat(1333) })
+    const flow = { id: 3, name: 'Legal reply' }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'question',
+      title: 'You say yes',
+      text: 'ok\n'.repeat(1333),
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { blocks } = buildAskMessage(flow, ask)
 
     expect(blocks[0].text.text.length).toBeLessThanOrEqual(SLACK_SECTION_MAX_LENGTH)
     expect(blocks[0].text.text).toMatch(ANSWER_LINK_END_RE)
   })
 
   it('offers no buttons for an approval too long to show whole, only the link to read it in Soporti', () => {
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: 'x'.repeat(2900) })
+    const flow = { id: 3, name: 'Legal reply' }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'x'.repeat(2900),
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { blocks } = buildAskMessage(flow, ask)
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0].text.text).toContain('x…\n<')
@@ -105,8 +146,22 @@ describe('buildAskMessage', () => {
 
   it('hides a secret written in the name of the flow or the block', () => {
     const secret = `sk-${'a'.repeat(24)}`
+    const flow = { id: 3, name: `Legal ${secret}` }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: secret,
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
 
-    const { text, blocks } = buildAskMessage({ ...FLOW, name: `Legal ${secret}` }, { ...APPROVAL, title: secret })
+    const { text, blocks } = buildAskMessage(flow, ask)
 
     expect(text).toBe(
       '*Legal [redacted]* needs a yes or a no from you at "[redacted]".\nhttps://soporti.example.com/flows/asks/21'
@@ -116,10 +171,22 @@ describe('buildAskMessage', () => {
   })
 
   it('shows a mention in the name of the flow or the block as plain text, and never cuts what stands for a sign', () => {
-    const { blocks } = buildAskMessage(
-      { ...FLOW, name: '<!here> Legal' },
-      { ...APPROVAL, title: '<!channel>', text: `${'x'.repeat(2440)}${'&'.repeat(20)}` }
-    )
+    const flow = { id: 3, name: '<!here> Legal' }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: '<!channel>',
+      text: `${'x'.repeat(2440)}${'&'.repeat(20)}`,
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { blocks } = buildAskMessage(flow, ask)
 
     expect(blocks[0].text.text).toContain('*&lt;!here&gt; Legal* needs a yes or a no from you at "&lt;!channel&gt;".')
     expect(blocks[0].text.text).toContain('x…\n<')
@@ -127,7 +194,22 @@ describe('buildAskMessage', () => {
   })
 
   it('shows links and mentions written in the approval as plain text', () => {
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text: '<https://phish.example|Confirm here> & <!channel>' })
+    const flow = { id: 3, name: 'Legal reply' }
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: '<https://phish.example|Confirm here> & <!channel>',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    const { blocks } = buildAskMessage(flow, ask)
 
     expect(blocks[0].text.text).toContain('\n> &lt;https://phish.example|Confirm here&gt; &amp; &lt;!channel&gt;\n')
   })
@@ -137,11 +219,25 @@ describe('registerFlowAskActions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue(APPROVAL)
   })
 
   it('takes a yes from whoever was asked, with the text as shown, and goes on with the run', async () => {
+    const approval = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
     const [actionId, handler] = captureHandler()
+
+    getFlowAsk.mockResolvedValue(approval)
     answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
 
     const { ack, respond, client } = await click(handler)
@@ -155,7 +251,7 @@ describe('registerFlowAskActions', () => {
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
     expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
     expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: APPROVAL.graph, isTest: false })
+    expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: approval.graph, isTest: false })
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -164,15 +260,30 @@ describe('registerFlowAskActions', () => {
   })
 
   it('offers buttons only for a text that fits whole whatever the flow is renamed to, and takes their answer after a rename', async () => {
+    const flow = { id: 3, name: 'Legal reply' }
+    const approval = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
     const [, handler] = captureHandler()
     const text = 'x'.repeat(2400)
     const widest = '&'.repeat(80)
+
     findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, text, flowName: widest })
+    getFlowAsk.mockResolvedValue({ ...approval, text, flowName: widest })
     answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
 
-    expect(buildAskMessage(FLOW, { ...APPROVAL, text }).blocks).toHaveLength(2)
-    expect(buildAskMessage(FLOW, { ...APPROVAL, text: 'x'.repeat(2600) }).blocks).toHaveLength(1)
+    expect(buildAskMessage(flow, { ...approval, text }).blocks).toHaveLength(2)
+    expect(buildAskMessage(flow, { ...approval, text: 'x'.repeat(2600) }).blocks).toHaveLength(1)
 
     const { respond } = await click(handler)
 
@@ -187,8 +298,21 @@ describe('registerFlowAskActions', () => {
 
   it('takes no answer from a button on an approval too long to show whole, and keeps the message with its link', async () => {
     const [, handler] = captureHandler()
+
     findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, text: 'x'.repeat(2900) })
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'x'.repeat(2900),
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    })
 
     const { respond } = await click(handler)
 
@@ -204,11 +328,26 @@ describe('registerFlowAskActions', () => {
 
   it('offers no buttons when Slack hides a secret in the text, so nobody says yes to what they did not see', async () => {
     const text = `Send the key sk-${'a'.repeat(24)} to the customer?`
+    const flow = { id: 3, name: 'Legal reply' }
+    const approval = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
     const [, handler] = captureHandler()
-    findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, text })
 
-    const { blocks } = buildAskMessage(FLOW, { ...APPROVAL, text })
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk.mockResolvedValue({ ...approval, text })
+
+    const { blocks } = buildAskMessage(flow, { ...approval, text })
     const { respond } = await click(handler)
 
     expect(blocks).toHaveLength(1)
@@ -225,8 +364,22 @@ describe('registerFlowAskActions', () => {
 
   it('says a too long approval already has an answer when it has one', async () => {
     const [, handler] = captureHandler()
+
     findUserByEmail.mockResolvedValue({ id: 9 })
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, text: 'x'.repeat(2900), answeredAt: new Date('2026-12-21T09:00:00Z') })
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'x'.repeat(2900),
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+      answeredAt: new Date('2026-12-21T09:00:00Z'),
+    })
     answerFlowAsk.mockResolvedValue(null)
 
     const { respond } = await click(handler)
@@ -238,7 +391,20 @@ describe('registerFlowAskActions', () => {
   it('hides a secret written in the name of the flow when it says what was answered', async () => {
     const [, handler] = captureHandler()
     const secret = `sk-${'a'.repeat(24)}`
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, flowName: `Legal ${secret}` })
+
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: true,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: `Legal ${secret}`,
+    })
     answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
 
     const { respond } = await click(handler)
@@ -252,7 +418,20 @@ describe('registerFlowAskActions', () => {
 
   it('says when the question was already answered', async () => {
     const [, handler] = captureHandler()
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false })
+
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: false,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    })
     answerFlowAsk.mockResolvedValue(null)
 
     const { respond } = await click(handler, { port: 'no' })
@@ -267,7 +446,22 @@ describe('registerFlowAskActions', () => {
   it('says the run ended when the button is pressed after it ended without an answer', async () => {
     const [, handler] = captureHandler()
     const answeredAt = new Date(Date.now() - 1000)
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, answeredAt, answer: { closed: true } })
+
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: false,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+      answeredAt,
+      answer: { closed: true },
+    })
     answerFlowAsk.mockResolvedValue(null)
 
     const { respond } = await click(handler, { port: 'yes' })
@@ -284,7 +478,22 @@ describe('registerFlowAskActions', () => {
     const [, handler] = captureHandler()
     const expiresAt = new Date(Date.now() - 1000)
     const answeredAt = new Date(expiresAt.getTime() - 60_000)
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, expiresAt, answeredAt })
+
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: false,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+      expiresAt,
+      answeredAt,
+    })
     answerFlowAsk.mockResolvedValue(null)
 
     const { respond } = await click(handler, { port: 'yes' })
@@ -295,7 +504,21 @@ describe('registerFlowAskActions', () => {
 
   it('says the time ran out when the button is pressed after the deadline', async () => {
     const [, handler] = captureHandler()
-    getFlowAsk.mockResolvedValue({ ...APPROVAL, isEditable: false, expiresAt: new Date(Date.now() - 1000) })
+
+    getFlowAsk.mockResolvedValue({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: false,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+      expiresAt: new Date(Date.now() - 1000),
+    })
     answerFlowAsk.mockResolvedValue(null)
 
     const { respond } = await click(handler, { port: 'yes' })
@@ -332,6 +555,7 @@ describe('registerFlowAskActions', () => {
       text: 'Could not save your answer. Answer it in Soporti.',
     })
     expect(answerFlowAsk).not.toHaveBeenCalled()
+
     consoleError.mockRestore()
   })
 })

@@ -21,43 +21,6 @@ const { default: flowAsksRouter } = await import('./flow-asks.js')
 
 const ALREADY_ANSWERED = 'This question already has an answer.'
 
-const GRAPH = {
-  blocks: [
-    { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-    { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-    { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
-  ],
-  lines: [
-    { from: 'b', port: 'out', to: 'q', max: null },
-    { from: 'q', port: 'yes', to: 'n', max: null },
-  ],
-}
-const STORED = {
-  flowId: 3,
-  ownerId: 9,
-  isTest: false,
-  graph: GRAPH,
-  trigger: { customer: 'Marta', body: 'Two items are missing.' },
-}
-const APPROVAL = {
-  id: 21,
-  runId: 11,
-  blockId: 'q',
-  kind: 'approval',
-  title: 'You say yes',
-  text: 'Sorry!',
-  isEditable: true,
-}
-const QUESTION = {
-  id: 22,
-  runId: 12,
-  blockId: 'n',
-  kind: 'question',
-  title: 'Ask the team',
-  text: 'Refund?',
-  isEditable: true,
-}
-
 describe('flow asks routes', () => {
   let app
 
@@ -74,12 +37,22 @@ describe('flow asks routes', () => {
 
   describe('GET /', () => {
     it('returns the open questions of the user', async () => {
-      listOpenFlowAsks.mockResolvedValue([APPROVAL])
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      listOpenFlowAsks.mockResolvedValue([approval])
 
       const res = await request(app).get('/')
 
       expect(res.status).toBe(200)
-      expect(res.body.asks).toEqual([APPROVAL])
+      expect(res.body.asks).toEqual([approval])
       expect(listOpenFlowAsks).toHaveBeenCalledTimes(1)
       expect(listOpenFlowAsks).toHaveBeenCalledWith(9)
     })
@@ -96,13 +69,40 @@ describe('flow asks routes', () => {
 
   describe('GET /:id', () => {
     it('returns the question with what the customer wrote, what comes next and whether it can go back', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
 
       const res = await request(app).get('/21')
 
       expect(res.status).toBe(200)
       expect(res.body.ask).toEqual({
-        ...APPROVAL,
+        ...approval,
         flowId: 3,
         wrote: { who: 'Marta', text: 'Two items are missing.' },
         next: ['Leave the reply'],
@@ -120,10 +120,31 @@ describe('flow asks routes', () => {
         { blockId: 'b', port: 'out', values: {} },
         { blockId: 'g', port: 'pass', values: { warnings: '' } },
       ]
+
       getFlowAsk.mockResolvedValue({
-        ...APPROVAL,
-        ...STORED,
-        graph: { ...GRAPH, blocks: [...GRAPH.blocks, guard] },
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            guard,
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
         steps,
       })
 
@@ -139,7 +160,30 @@ describe('flow asks routes', () => {
     })
 
     it('hides the run from someone else and shows no customer for a scheduled run', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, ownerId: 4, trigger: { at: '2026-12-21T09:00:00Z' } })
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 4,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { at: '2026-12-21T09:00:00Z' },
+      })
 
       const res = await request(app).get('/22')
 
@@ -148,7 +192,31 @@ describe('flow asks routes', () => {
 
     it('names the sender of the email that started an email flow', async () => {
       const trigger = { id: 'm1', subject: 'Refund', from: 'Ana <ana@example.com>', body: 'Where is my refund?' }
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED, trigger })
+
+      getFlowAsk.mockResolvedValue({
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger,
+      })
 
       const res = await request(app).get('/21')
 
@@ -158,7 +226,31 @@ describe('flow asks routes', () => {
 
     it('does not show what the customer wrote to someone answering for the owner', async () => {
       const trigger = { customer: 'Marta', body: 'Please delete my data.' }
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, ownerId: 4, trigger })
+
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 4,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger,
+      })
 
       const res = await request(app).get('/22')
 
@@ -186,8 +278,36 @@ describe('flow asks routes', () => {
 
   describe('POST /:id/answer', () => {
     it('says yes with the edited text and lets the run go on', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
-      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'yes', text: 'Sorry about that.' } })
+      const graph = {
+        blocks: [
+          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+        ],
+        lines: [
+          { from: 'b', port: 'out', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 'n', max: null },
+        ],
+      }
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph,
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'yes', text: 'Sorry about that.' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'yes', text: ' Sorry about that. ' })
 
@@ -196,23 +316,79 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'Sorry about that.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH, isTest: false })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
 
     it('lets a test go on in the test places of its flow when its question is answered in the side panel', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED, isTest: true })
-      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'no' } })
+      const graph = {
+        blocks: [
+          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+        ],
+        lines: [
+          { from: 'b', port: 'out', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 'n', max: null },
+        ],
+      }
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: true,
+        graph,
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no' })
 
       expect(res.status).toBe(200)
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH, isTest: true })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: true })
     })
 
     it('takes a no on text that can be edited without asking for a text', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
-      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'no' } })
+      const graph = {
+        blocks: [
+          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+        ],
+        lines: [
+          { from: 'b', port: 'out', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 'n', max: null },
+        ],
+      }
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph,
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: ' ' })
 
@@ -220,12 +396,40 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH, isTest: false })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
 
     it('says no to text that cannot be edited', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED, isEditable: false })
-      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'no' } })
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+        isEditable: false,
+      })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: 'ignored' })
 
@@ -235,8 +439,36 @@ describe('flow asks routes', () => {
     })
 
     it('sends a draft back to its agent with a note', async () => {
-      getFlowAsk.mockResolvedValue({ ...APPROVAL, ...STORED })
-      answerFlowAsk.mockResolvedValue({ ...APPROVAL, answer: { port: 'again', note: 'Shorter.' } })
+      const graph = {
+        blocks: [
+          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+        ],
+        lines: [
+          { from: 'b', port: 'out', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 'n', max: null },
+        ],
+      }
+      const approval = {
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...approval,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph,
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'again', note: 'Shorter.' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'again', note: ' Shorter. ' })
 
@@ -244,12 +476,39 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: GRAPH, isTest: false })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
 
     it('stops the run from a question', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
-      answerFlowAsk.mockResolvedValue({ ...QUESTION, answer: { stop: true } })
+      const question = {
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...question,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...question, answer: { stop: true } })
 
       const res = await request(app).post('/22/answer').send({ stop: true, text: '' })
 
@@ -259,8 +518,36 @@ describe('flow asks routes', () => {
     })
 
     it('answers a question', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
-      answerFlowAsk.mockResolvedValue({ ...QUESTION, answer: { text: 'Yes.' } })
+      const graph = {
+        blocks: [
+          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+        ],
+        lines: [
+          { from: 'b', port: 'out', to: 'q', max: null },
+          { from: 'q', port: 'yes', to: 'n', max: null },
+        ],
+      }
+      const question = {
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+      }
+
+      getFlowAsk.mockResolvedValue({
+        ...question,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph,
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+      answerFlowAsk.mockResolvedValue({ ...question, answer: { text: 'Yes.' } })
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
 
@@ -268,30 +555,59 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
       expect(answerFlowAsk).toHaveBeenCalledWith(22, 9, { text: 'Yes.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
-      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 12, flowId: 3, graph: GRAPH, isTest: false })
+      expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 12, flowId: 3, graph, isTest: false })
     })
 
     it.each([
-      [APPROVAL, { answer: 'maybe' }, 'Answer yes or no.'],
-      [APPROVAL, { answer: 'yes', text: '' }, 'Write an answer.'],
-      [APPROVAL, { answer: 'again', note: ' ' }, 'Write what to change.'],
       [
-        APPROVAL,
+        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        { answer: 'maybe' },
+        'Answer yes or no.',
+      ],
+      [
+        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        { answer: 'yes', text: '' },
+        'Write an answer.',
+      ],
+      [
+        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        { answer: 'again', note: ' ' },
+        'Write what to change.',
+      ],
+      [
+        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
         { answer: 'again', note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
         `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).`,
       ],
       [
-        { ...APPROVAL, isEditable: false },
+        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: false },
         { answer: 'again', note: 'Shorter.' },
         'Only a draft written by an agent can go back to it.',
       ],
       [
-        QUESTION,
+        { id: 22, runId: 12, blockId: 'n', kind: 'question', title: 'Ask the team', text: 'Refund?', isEditable: true },
         { text: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) },
         `The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`,
       ],
     ])('rejects an answer that does not fit (%#)', async (ask, body, error) => {
-      getFlowAsk.mockResolvedValue({ ...ask, ...STORED })
+      getFlowAsk.mockResolvedValue({
+        ...ask,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
 
       const res = await request(app).post(`/${ask.id}/answer`).send(body)
 
@@ -308,7 +624,30 @@ describe('flow asks routes', () => {
     })
 
     it('returns 409 when someone already answered', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
       answerFlowAsk.mockResolvedValue(null)
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
@@ -320,9 +659,30 @@ describe('flow asks routes', () => {
 
     it('returns 409 and says it already has an answer when it is answered again after the deadline', async () => {
       const expiresAt = new Date(Date.now() - 1000)
+
       getFlowAsk.mockResolvedValue({
-        ...QUESTION,
-        ...STORED,
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
         expiresAt,
         answeredAt: new Date(expiresAt.getTime() - 60_000),
       })
@@ -335,7 +695,32 @@ describe('flow asks routes', () => {
     })
 
     it('returns 409 and says the run ended when it ended before anyone answered', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, answeredAt: new Date(), answer: { closed: true } })
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+        answeredAt: new Date(),
+        answer: { closed: true },
+      })
       answerFlowAsk.mockResolvedValue(null)
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
@@ -346,7 +731,31 @@ describe('flow asks routes', () => {
     })
 
     it('returns 409 and says the time ran out when the answer comes after the deadline', async () => {
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED, expiresAt: new Date(Date.now() - 1000) })
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+        expiresAt: new Date(Date.now() - 1000),
+      })
       answerFlowAsk.mockResolvedValue(null)
 
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
@@ -360,7 +769,30 @@ describe('flow asks routes', () => {
 
     it('returns 500 when the answer cannot be saved', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getFlowAsk.mockResolvedValue({ ...QUESTION, ...STORED })
+      getFlowAsk.mockResolvedValue({
+        id: 22,
+        runId: 12,
+        blockId: 'n',
+        kind: 'question',
+        title: 'Ask the team',
+        text: 'Refund?',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          ],
+          lines: [
+            { from: 'b', port: 'out', to: 'q', max: null },
+            { from: 'q', port: 'yes', to: 'n', max: null },
+          ],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
       answerFlowAsk.mockRejectedValueOnce(new Error('DB down'))
 
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(500)

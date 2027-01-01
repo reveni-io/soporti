@@ -6,6 +6,17 @@
   visibility: hidden;
 }
 
+.flow-switcher--error {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.alert.flow-switcher__error {
+  padding: var(--sp1) var(--sp2);
+  font-size: var(--fs-sm);
+}
+
 .flow-switcher__menu {
   position: absolute;
   top: calc(100% + var(--sp2));

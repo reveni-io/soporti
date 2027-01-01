@@ -5,6 +5,7 @@ import { initialValues } from '../../../block-fields.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const NO_TEMPLATES = []
+
 const SHARED_TEMPLATE_USES = 'Shared in Soporti'
 
 function withOwnTimezone(block) {

@@ -64,7 +64,6 @@ const {
   markFlowAskTold,
 } = await import('./flow-asks.js')
 
-const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
 const ONE_MINUTE_MS = 60_000
 const ANSWERABLE_WHERE_RE =
@@ -87,9 +86,11 @@ describe('createFlowAsks', () => {
 
 describe('listUntoldFlowAsks', () => {
   it('returns the open asks of a run nobody was told about yet, never a wait', async () => {
-    queue = [[ASK]]
+    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
-    expect(await listUntoldFlowAsks(11)).toEqual([ASK])
+    queue = [[ask]]
+
+    expect(await listUntoldFlowAsks(11)).toEqual([ask])
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
 
@@ -120,9 +121,31 @@ describe('listOpenFlowAsks', () => {
     const now = new Date('2026-12-21T09:00:00Z')
 
     vi.useFakeTimers({ now, toFake: ['Date'] })
-    queue = [[{ ...ASK, flowName: 'Urgent tickets' }]]
+    queue = [
+      [
+        {
+          id: 21,
+          runId: 11,
+          userId: 9,
+          kind: 'approval',
+          title: 'You say yes',
+          text: 'Send it?',
+          flowName: 'Urgent tickets',
+        },
+      ],
+    ]
 
-    expect(await listOpenFlowAsks(9)).toEqual([{ ...ASK, flowName: 'Urgent tickets' }])
+    expect(await listOpenFlowAsks(9)).toEqual([
+      {
+        id: 21,
+        runId: 11,
+        userId: 9,
+        kind: 'approval',
+        title: 'You say yes',
+        text: 'Send it?',
+        flowName: 'Urgent tickets',
+      },
+    ])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and ("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3) and "flow_runs"."status" = $4 and "flow_runs"."is_test" = $5)',
       params: [9, 'wait', now.toISOString(), 'waiting', false],
@@ -133,9 +156,11 @@ describe('listOpenFlowAsks', () => {
 
 describe('findOpenFlowAsk', () => {
   it('returns the unanswered ask of a run of a flow the user owns, or null when there is none', async () => {
-    queue = [[ASK], []]
+    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
-    expect(await findOpenFlowAsk(11, 7)).toEqual(ASK)
+    queue = [[ask], []]
+
+    expect(await findOpenFlowAsk(11, 7)).toEqual(ask)
     expect(await findOpenFlowAsk(12, 7)).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
@@ -147,9 +172,11 @@ describe('findOpenFlowAsk', () => {
 
 describe('getFlowAsk', () => {
   it('returns the ask, or null when it is not for this user', async () => {
-    queue = [[ASK], []]
+    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 
-    expect(await getFlowAsk(21, 9)).toEqual(ASK)
+    queue = [[ask], []]
+
+    expect(await getFlowAsk(21, 9)).toEqual(ask)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."id" = $1 and "flow_asks"."user_id" = $2 and "flow_asks"."kind" <> $3)',
       params: [21, 9, 'wait'],
@@ -159,7 +186,7 @@ describe('getFlowAsk', () => {
   })
 
   it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
-    queue = [[ASK]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }]]
 
     await getFlowAsk(21, 9)
 
@@ -170,7 +197,7 @@ describe('getFlowAsk', () => {
   })
 
   it('says whether the ask is of a test, so its run goes on in the test places of its flow', async () => {
-    queue = [[ASK]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }]]
 
     await getFlowAsk(21, 9)
 
@@ -180,9 +207,30 @@ describe('getFlowAsk', () => {
 
 describe('answerFlowAsk', () => {
   it('stores the answer once, only on an ask of that user that has no answer yet', async () => {
-    queue = [[{ ...ASK, answer: { port: 'yes' } }], []]
+    queue = [
+      [
+        {
+          id: 21,
+          runId: 11,
+          userId: 9,
+          kind: 'approval',
+          title: 'You say yes',
+          text: 'Send it?',
+          answer: { port: 'yes' },
+        },
+      ],
+      [],
+    ]
 
-    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({ ...ASK, answer: { port: 'yes' } })
+    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: 'approval',
+      title: 'You say yes',
+      text: 'Send it?',
+      answer: { port: 'yes' },
+    })
     expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
     expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['update', 'update'])
@@ -207,15 +255,17 @@ describe('answerFlowAsk', () => {
 })
 
 describe('findAnswerRefusal', () => {
-  const past = new Date(Date.now() - ONE_MINUTE_MS)
-
   it('says the time ran out only once the deadline has passed', () => {
+    const past = new Date(Date.now() - ONE_MINUTE_MS)
+
     expect(findAnswerRefusal({ expiresAt: null })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: new Date(Date.now() + ONE_MINUTE_MS) })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: past })).toBe(TIME_RAN_OUT)
   })
 
   it('leaves a question answered before its deadline to the caller, and says when the deadline answered it', () => {
+    const past = new Date(Date.now() - ONE_MINUTE_MS)
+
     const answeredBefore = new Date(past.getTime() - ONE_MINUTE_MS)
     const answeredAfter = new Date(past.getTime() + 1000)
 
@@ -224,6 +274,8 @@ describe('findAnswerRefusal', () => {
   })
 
   it('says the run ended before anyone answered', () => {
+    const past = new Date(Date.now() - ONE_MINUTE_MS)
+
     expect(findAnswerRefusal({ expiresAt: null, answeredAt: past, answer: { closed: true } })).toBe(
       'The run ended before anyone answered, so your answer no longer counts.'
     )

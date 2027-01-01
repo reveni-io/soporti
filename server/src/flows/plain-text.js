@@ -2,6 +2,7 @@ const SLACK_MENTION_RE = /<([!@#])([^>|]+)(?:\|([^>]*))?>/g
 const SLACK_LINK_RE = /<([a-z][a-z0-9+.-]*:[^>|]+)(?:\|([^>]*))?>/gi
 const MARKDOWN_LINK_RE = /!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\(\s*<?([^)\s>]*)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g
 const LINK_DEFINITION_RE = /^( {0,3})\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/gm
+
 const MENTION_SIGNS = { '!': '', '@': '@', '#': '#' }
 
 function showLink(url, label) {

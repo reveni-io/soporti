@@ -23,7 +23,9 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
     { name: 'body', label: 'Message' },
   ]
 
-  function handleField(name, value) {
+  function handleFieldChange(event) {
+    const { name, value } = event.target
+
     setSample(current => ({ ...current, [name]: value }))
   }
 
@@ -40,11 +42,12 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
           {fields.map(field => (
             <input
               key={field.name}
+              name={field.name}
               className="input test-bar__input"
               aria-label={field.label}
               placeholder={field.label}
               value={sample[field.name]}
-              onChange={event => handleField(field.name, event.target.value)}
+              onChange={handleFieldChange}
             />
           ))}
         </fieldset>

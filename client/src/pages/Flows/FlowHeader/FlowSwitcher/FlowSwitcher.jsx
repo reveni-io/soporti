@@ -11,7 +11,7 @@ const SWITCH_ICON_SIZE = 16
 
 export default function FlowSwitcher({ flowId, current, token, onLogout }) {
   const [isOpen, setIsOpen] = useState(false)
-  const { flows } = useFlows(token, onLogout)
+  const { flows, error } = useFlows(token, onLogout)
   const others = flows.filter(flow => flow.id !== flowId)
   const isEmpty = others.length === 0
   const handleClose = useCallback(() => setIsOpen(false), [])
@@ -20,6 +20,15 @@ export default function FlowSwitcher({ flowId, current, token, onLogout }) {
 
   function handleToggle() {
     setIsOpen(open => !open)
+  }
+
+  if (error) {
+    return (
+      <div className="flow-switcher flow-switcher--error">
+        <SwitchButton isOpen={false} isDisabled onToggle={handleToggle} />
+        <span className="alert alert--error flow-switcher__error">{error}</span>
+      </div>
+    )
   }
 
   if (isEmpty) {

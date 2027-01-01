@@ -45,6 +45,7 @@ vi.mock('./index.js', () => {
 
 const {
   listFlows,
+  countFlows,
   getFlow,
   createFlow,
   updateFlow,
@@ -56,9 +57,6 @@ const {
   findFlowToRun,
 } = await import('./flows.js')
 
-const GRAPH = { blocks: [], lines: [] }
-const ROW = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: GRAPH }
-
 beforeEach(() => {
   queue = []
   calls = []
@@ -66,9 +64,12 @@ beforeEach(() => {
 
 describe('listFlows', () => {
   it('returns the flows of the user', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    expect(await listFlows(7)).toEqual([ROW])
+    queue = [[row]]
+
+    expect(await listFlows(7)).toEqual([row])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '"flows"."user_id" = $1',
       params: [7],
@@ -77,11 +78,28 @@ describe('listFlows', () => {
   })
 })
 
+describe('countFlows', () => {
+  it('counts the flows of the user, or 0 without a row', async () => {
+    queue = [[{ total: 4 }], []]
+
+    expect(await countFlows(7)).toBe(4)
+    expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
+      sql: '"flows"."user_id" = $1',
+      params: [7],
+    })
+    expect(await countFlows(8)).toBe(0)
+    expect(calls.map(call => call.op)).toEqual(['select', 'select'])
+  })
+})
+
 describe('getFlow', () => {
   it('returns the flow only when the user owns it, or null', async () => {
-    queue = [[ROW], []]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    expect(await getFlow(3, 7)).toEqual(ROW)
+    queue = [[row], []]
+
+    expect(await getFlow(3, 7)).toEqual(row)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
@@ -97,21 +115,27 @@ describe('getFlow', () => {
 
 describe('createFlow', () => {
   it('inserts the flow for its owner', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    expect(await createFlow(7, { name: ROW.name, graph: GRAPH })).toEqual(ROW)
+    queue = [[row]]
+
+    expect(await createFlow(7, { name: row.name, graph })).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['insert'])
-    expect(calls[0].steps.values).toEqual({ userId: 7, name: ROW.name, graph: GRAPH })
+    expect(calls[0].steps.values).toEqual({ userId: 7, name: row.name, graph })
   })
 })
 
 describe('updateFlow', () => {
   it('saves the flow and leaves it on or off when it can run', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    expect(await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true })).toEqual(ROW)
+    queue = [[row]]
+
+    expect(await updateFlow(3, 7, { name: row.name, graph, isReady: true })).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['update'])
-    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt: expect.any(Date) })
+    expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
@@ -119,12 +143,15 @@ describe('updateFlow', () => {
   })
 
   it('turns the flow off when it cannot run', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: false })
+    queue = [[row]]
+
+    await updateFlow(3, 7, { name: row.name, graph, isReady: false })
 
     expect(calls.map(call => call.op)).toEqual(['update'])
-    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, enabled: false, updatedAt: expect.any(Date) })
+    expect(calls[0].steps.set).toEqual({ name: row.name, graph, enabled: false, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
@@ -132,9 +159,12 @@ describe('updateFlow', () => {
   })
 
   it('starts watching again from now when the start of the flow changed', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    await updateFlow(3, 7, { name: ROW.name, graph: GRAPH, isReady: true, restartsTrigger: true })
+    queue = [[row]]
+
+    await updateFlow(3, 7, { name: row.name, graph, isReady: true, restartsTrigger: true })
 
     const { updatedAt, triggerCheckedAt, watchedSince } = calls[0].steps.set
 
@@ -143,7 +173,7 @@ describe('updateFlow', () => {
       sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
       params: [3, 7],
     })
-    expect(calls[0].steps.set).toEqual({ name: ROW.name, graph: GRAPH, updatedAt, triggerCheckedAt, watchedSince })
+    expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt, triggerCheckedAt, watchedSince })
     expect(triggerCheckedAt).toBeInstanceOf(Date)
     expect(triggerCheckedAt).toBe(updatedAt)
     expect(watchedSince).toBe(updatedAt)
@@ -152,9 +182,12 @@ describe('updateFlow', () => {
 
 describe('setFlowEnabled', () => {
   it('turns the flow on and starts looking for what starts it from now, unless it was on already', async () => {
-    queue = [[{ ...ROW, enabled: true }]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
 
-    expect(await setFlowEnabled(3, 7, true)).toEqual({ ...ROW, enabled: true })
+    queue = [[{ ...row, enabled: true }]]
+
+    expect(await setFlowEnabled(3, 7, true)).toEqual({ ...row, enabled: true })
     expect(calls.map(call => call.op)).toEqual(['update'])
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
@@ -179,7 +212,10 @@ describe('setFlowEnabled', () => {
   })
 
   it('forgets where the checks were when turning off, and moves the watch mark only when the flow was on', async () => {
-    queue = [[ROW]]
+    const graph = { blocks: [], lines: [] }
+    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+
+    queue = [[row]]
 
     await setFlowEnabled(3, 7, false)
 
@@ -221,8 +257,8 @@ describe('listEnabledFlows', () => {
     const row = {
       id: 3,
       userId: 7,
-      name: ROW.name,
-      graph: GRAPH,
+      name: 'Urgent tickets to Slack',
+      graph: { blocks: [], lines: [] },
       triggerCheckedAt: null,
       watchedSince: new Date('2026-12-20T18:00:00Z'),
     }
@@ -292,9 +328,11 @@ describe('setFlowCheckedAt', () => {
 
 describe('findFlowToRun', () => {
   it('returns the flow with its owner, or null when it is gone', async () => {
-    queue = [[{ id: 3, userId: 7, graph: GRAPH }], []]
+    const graph = { blocks: [], lines: [] }
 
-    expect(await findFlowToRun(3)).toEqual({ id: 3, userId: 7, graph: GRAPH })
+    queue = [[{ id: 3, userId: 7, graph }], []]
+
+    expect(await findFlowToRun(3)).toEqual({ id: 3, userId: 7, graph })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '"flows"."id" = $1',
       params: [3],

@@ -83,6 +83,14 @@ function ShareForm({ flows, flowsError, sharing }) {
     share()
   }
 
+  function handleFlowChange(event) {
+    setFlowId(event.target.value)
+  }
+
+  function handleAboutChange(event) {
+    setAbout(event.target.value)
+  }
+
   return (
     <>
       {error && <p className="alert alert--error">{error}</p>}
@@ -91,7 +99,7 @@ function ShareForm({ flows, flowsError, sharing }) {
           className="input input--select"
           aria-label="Flow to share"
           value={flowId}
-          onChange={event => setFlowId(event.target.value)}
+          onChange={handleFlowChange}
           disabled={saving}
         >
           <option value="">Pick one of your flows</option>
@@ -107,7 +115,7 @@ function ShareForm({ flows, flowsError, sharing }) {
           placeholder="What it does, e.g. Answers legal emails and asks you before sending"
           maxLength={ABOUT_MAX_LENGTH}
           value={about}
-          onChange={event => setAbout(event.target.value)}
+          onChange={handleAboutChange}
           disabled={saving}
         />
         <button className="btn btn--primary" type="submit" disabled={saving || !canShare}>

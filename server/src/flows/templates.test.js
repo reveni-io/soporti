@@ -7,8 +7,6 @@ const { addFlowTemplate, listFlowTemplates, removeFlowTemplate } = await import(
 
 const TEMPLATES_KEY = 'flow_templates'
 const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
-const GRAPH = { blocks: [], lines: [] }
-const STORED = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph: GRAPH }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -16,31 +14,44 @@ beforeEach(() => {
 
 describe('flow templates', () => {
   it('lists none until an admin shares one', async () => {
-    getConfigValue.mockResolvedValueOnce(null).mockResolvedValueOnce([STORED])
+    const template = {
+      id: 'a1b2c3d4',
+      name: 'Legal replies',
+      about: 'Answers legal emails.',
+      graph: { blocks: [], lines: [] },
+    }
+
+    getConfigValue.mockResolvedValueOnce(null).mockResolvedValueOnce([template])
 
     expect(await listFlowTemplates()).toEqual([])
-    expect(await listFlowTemplates()).toEqual([STORED])
+    expect(await listFlowTemplates()).toEqual([template])
     expect(getConfigValue).toHaveBeenCalledTimes(2)
     expect(getConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY)
   })
 
   it('adds a template with a new id after the ones already shared', async () => {
-    getConfigValue.mockResolvedValue([STORED])
+    const graph = { blocks: [], lines: [] }
+    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
 
-    const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph: GRAPH })
+    getConfigValue.mockResolvedValue([template])
+
+    const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph })
 
     expect(added).toEqual({
       id: expect.stringMatching(TEMPLATE_ID_RE),
       name: 'Ops digest',
       about: 'Sums up the day.',
-      graph: GRAPH,
+      graph,
     })
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [STORED, added])
+    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [template, added])
   })
 
   it('keeps every template when two admins share one at the same time', async () => {
-    let stored = [STORED]
+    const graph = { blocks: [], lines: [] }
+    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
+    let stored = [template]
+
     getConfigValue.mockImplementation(async () => stored)
     setConfigValue.mockImplementation(async (key, value) => {
       await new Promise(resolve => setTimeout(resolve, 5))
@@ -48,20 +59,27 @@ describe('flow templates', () => {
     })
 
     const added = await Promise.all([
-      addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph: GRAPH }),
-      addFlowTemplate({ name: 'Refund check', about: 'Checks a refund.', graph: GRAPH }),
+      addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph }),
+      addFlowTemplate({ name: 'Refund check', about: 'Checks a refund.', graph }),
     ])
 
     expect(setConfigValue).toHaveBeenCalledTimes(2)
     expect(setConfigValue.mock.calls).toEqual([
-      [TEMPLATES_KEY, [STORED, added[0]]],
-      [TEMPLATES_KEY, [STORED, ...added]],
+      [TEMPLATES_KEY, [template, added[0]]],
+      [TEMPLATES_KEY, [template, ...added]],
     ])
-    expect(stored).toEqual([STORED, ...added])
+    expect(stored).toEqual([template, ...added])
   })
 
   it('goes on with the next change when one fails', async () => {
-    getConfigValue.mockResolvedValue([STORED])
+    const template = {
+      id: 'a1b2c3d4',
+      name: 'Legal replies',
+      about: 'Answers legal emails.',
+      graph: { blocks: [], lines: [] },
+    }
+
+    getConfigValue.mockResolvedValue([template])
     setConfigValue.mockRejectedValueOnce(new Error('Database is down')).mockResolvedValueOnce()
 
     const results = await Promise.allSettled([removeFlowTemplate('a1b2c3d4'), removeFlowTemplate('a1b2c3d4')])
@@ -72,7 +90,14 @@ describe('flow templates', () => {
   })
 
   it('removes a template and says when there was none with that id', async () => {
-    getConfigValue.mockResolvedValue([STORED])
+    const template = {
+      id: 'a1b2c3d4',
+      name: 'Legal replies',
+      about: 'Answers legal emails.',
+      graph: { blocks: [], lines: [] },
+    }
+
+    getConfigValue.mockResolvedValue([template])
 
     expect(await removeFlowTemplate('a1b2c3d4')).toBe(true)
     expect(await removeFlowTemplate('ffffffff')).toBe(false)
@@ -94,7 +119,7 @@ describe('flow templates', () => {
       lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
     }
 
-    getConfigValue.mockResolvedValue([{ ...STORED, graph }])
+    getConfigValue.mockResolvedValue([{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }])
 
     const added = await addFlowTemplate({ name: 'Ops digest', about: 'Sums up the day.', graph })
     const [listed] = await listFlowTemplates()

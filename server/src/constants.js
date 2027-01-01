@@ -40,6 +40,7 @@ export const FLOW_MAX_BLOCKS = 30
 export const FLOW_MAX_LINES = 60
 export const FLOW_MAX_RUNNING = 3
 export const FLOW_MAX_TESTING = 3
+export const FLOW_MAX_PER_USER = 20
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
 

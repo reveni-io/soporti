@@ -6,6 +6,7 @@ import { flowAsks, flowRuns, flows } from './schema.js'
 
 const RUNS_PAGE_SIZE = 50
 const STOPPED_TEST = 'You stopped the test.'
+
 const LIVE_STATUSES = [FLOW_RUN_RUNNING, FLOW_RUN_WAITING]
 
 const RUN_COLUMNS = {
