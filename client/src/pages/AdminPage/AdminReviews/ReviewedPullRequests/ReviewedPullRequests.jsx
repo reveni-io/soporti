@@ -1,9 +1,10 @@
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../../../../constants.js'
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
+import PullRequestLink from '../PullRequestLink/PullRequestLink.jsx'
 import ReviewFilters from '../ReviewFilters/ReviewFilters.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
-import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
+import { describeOpened, describeRowState, isUnfinished, pullRequestName } from '../review-text.js'
 import './ReviewedPullRequests.css'
 
 const HEADERS = ['Pull request', 'Review']
@@ -86,12 +87,13 @@ export default function ReviewedPullRequests({
 
 function PullRequestCell({ pr, now }) {
   const opened = describeOpened(pr, now)
+  const liveReviewId = pr.review && isUnfinished(pr.review) ? pr.review.id : null
 
   return (
     <div className="reviewed-prs__cell">
-      <a className="reviewed-prs__title" href={pullRequestUrl(pr)} target="_blank" rel="noreferrer">
+      <PullRequestLink className="reviewed-prs__title" pullRequest={pr} reviewId={liveReviewId}>
         {pr.title || pullRequestName(pr)}
-      </a>
+      </PullRequestLink>
       <span className="reviewed-prs__muted reviewed-prs__line">
         <span className="reviewed-prs__mono">{pullRequestName(pr)}</span>
         {opened && <span>{opened}</span>}

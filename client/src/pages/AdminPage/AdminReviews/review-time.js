@@ -72,6 +72,14 @@ export function formatClock(value) {
   return new Date(value).toLocaleTimeString([], CLOCK_OPTIONS)
 }
 
+export function formatWhen(value, now) {
+  const date = new Date(value)
+
+  if (date.toDateString() === new Date(now).toDateString()) return formatClock(value)
+
+  return date.toLocaleString([], { ...CLOCK_OPTIONS, month: 'short', day: 'numeric' })
+}
+
 export function capitalize(text) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

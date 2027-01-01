@@ -1,0 +1,73 @@
+import { REVIEW_STATUS_RUNNING } from '../../../constants.js'
+import { describeStart, isUnfinished } from './review-text.js'
+import { formatElapsed, formatWhen } from './review-time.js'
+
+const SHORT_SHA_LENGTH = 7
+const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' })
+
+const KIND_NAMES = {
+  review_requested: 'Review request',
+  labeled: 'Label',
+  synchronize: 'New commits',
+  mention_command: 'Comment',
+}
+
+function describeWait(review, now) {
+  if (review.startedAt) return { label: 'Waited', value: formatElapsed(review.requestedAt, review.startedAt) }
+  if (isUnfinished(review)) return { label: 'Waiting for', value: formatElapsed(review.requestedAt, now) }
+
+  return null
+}
+
+function describeRunTime(review, now) {
+  if (!review.startedAt) return null
+  if (isUnfinished(review)) return { label: 'Running for', value: formatElapsed(review.startedAt, now) }
+
+  return { label: 'Took', value: formatElapsed(review.startedAt, review.finishedAt) }
+}
+
+export function describeFacts(review, now) {
+  const facts = [
+    review.requestedBy && { label: 'Asked by', value: review.requestedBy },
+    { label: 'How', value: KIND_NAMES[review.kind] ?? review.kind },
+    { label: 'Asked at', value: formatWhen(review.requestedAt, now) },
+    describeWait(review, now),
+    describeRunTime(review, now),
+    review.commit && { label: 'Commit', value: review.commit.slice(0, SHORT_SHA_LENGTH), isMono: true },
+    review.model && { label: 'Model', value: review.model, isMono: true },
+  ]
+
+  return facts.filter(Boolean)
+}
+
+function describeConcurrency(concurrency) {
+  const count = COUNT_WORDS[concurrency - 1] ?? String(concurrency)
+
+  return concurrency === 1
+    ? 'Soporti reviews one pull request at a time.'
+    : `Soporti reviews ${count} pull requests at a time.`
+}
+
+function describeBusyLead(count, isRunning) {
+  if (!isRunning) return 'Now it is reviewing'
+
+  return count === 1 ? 'The other one is' : 'The others are'
+}
+
+export function describeOthers(review, { activity, now }) {
+  const waiting = activity.waiting.filter(job => job.reviewId !== review.id)
+  const busy = activity.running.filter(job => job.reviewId !== review.id)
+
+  return {
+    title: `${waiting.length} more waiting`,
+    concurrency: describeConcurrency(activity.concurrency),
+    busyLead: busy.length ? describeBusyLead(busy.length, review.status === REVIEW_STATUS_RUNNING) : null,
+    busy,
+    waiting: waiting.map(job => ({ ...job, wait: describeStart(job, now) ?? formatElapsed(job.requestedAt, now) })),
+  }
+}
+
+export function listParts(names) {
+  return LIST_FORMAT.formatToParts(names)
+}

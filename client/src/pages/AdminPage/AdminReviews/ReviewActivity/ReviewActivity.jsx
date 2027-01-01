@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { REVIEW_MARK_LIVE, REVIEW_STEPS } from '../../../../constants.js'
+import PullRequestLink from '../PullRequestLink/PullRequestLink.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
   countFiles,
@@ -11,7 +12,6 @@ import {
   describeRestart,
   isQuestion,
   pullRequestName,
-  pullRequestUrl,
   stepFillPercent,
   stepIndex,
 } from '../review-text.js'
@@ -97,9 +97,9 @@ function RunningList({ activity, now }) {
 function RunItem({ run, concurrency, now, isAmongReviews }) {
   return (
     <li className="review-run">
-      <a className="review-run__title" href={pullRequestUrl(run)} target="_blank" rel="noreferrer">
+      <PullRequestLink className="review-run__title" pullRequest={run} reviewId={run.reviewId}>
         {run.title}
-      </a>
+      </PullRequestLink>
       <p className="review-run__meta">
         <span className="review-activity__mono">{pullRequestName(run)}</span>
         {isQuestion(run) && isAmongReviews && <span>{ANSWERING_QUESTION}</span>}

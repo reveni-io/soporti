@@ -57,6 +57,29 @@
   color: var(--link-hover);
 }
 
+.review-page__columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp6);
+}
+
+.review-page__main {
+  display: flex;
+  flex: 999 1 34rem;
+  flex-direction: column;
+  gap: var(--sp6);
+  min-width: 0;
+}
+
+.review-page__side {
+  display: flex;
+  flex: 1 1 17rem;
+  flex-direction: column;
+  gap: var(--sp4);
+  min-width: 0;
+}
+
 .review-page__missing {
   display: flex;
   flex-direction: column;

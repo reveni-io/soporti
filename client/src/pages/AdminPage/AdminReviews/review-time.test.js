@@ -2,13 +2,16 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   capitalize,
   describeAgo,
+  formatClock,
   formatDuration,
   formatElapsed,
   formatPreciseDuration,
   formatPreciseElapsed,
+  formatWhen,
 } from './review-time.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
+const EARLIER_DAY_RE = /^Dec 30, \d{1,2}:00/
 
 const ZONE_WITH_CLOCKS_BACK = 'Europe/Madrid'
 
@@ -44,6 +47,13 @@ describe('formatDuration', () => {
     [65 * 60_000, '1 h 5 min'],
   ])('formats %d ms as %s', (ms, expected) => {
     expect(formatDuration(ms)).toBe(expected)
+  })
+})
+
+describe('formatWhen', () => {
+  it('gives only the time for today and the day as well for an earlier one', () => {
+    expect(formatWhen('2027-01-01T11:51:00Z', NOW)).toBe(formatClock('2027-01-01T11:51:00Z'))
+    expect(formatWhen('2026-12-30T12:00:00Z', NOW)).toMatch(EARLIER_DAY_RE)
   })
 })
 
