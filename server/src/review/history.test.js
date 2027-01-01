@@ -15,6 +15,7 @@ vi.mock('../github/client.js', () => ({
 const { loadReviewHistory } = await import('./history.js')
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+const READ_AT = new Date('2027-01-01T10:00:00Z')
 
 const PR_FILES = [{ filename: 'src/checkout.js' }, { filename: 'src/cart.js' }]
 
@@ -75,8 +76,6 @@ describe('loadReviewHistory', () => {
   })
 
   describe('with a fixed clock', () => {
-    const READ_AT = new Date('2027-01-01T10:00:00Z')
-
     beforeEach(() => {
       vi.useFakeTimers()
       vi.setSystemTime(READ_AT)

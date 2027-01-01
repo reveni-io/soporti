@@ -97,7 +97,9 @@ describe('watchFindingThreads', () => {
     await first
 
     expect(mockListWatchedPullRequests).toHaveBeenCalledTimes(1)
+    expect(mockListWatchedPullRequests).toHaveBeenCalledWith()
     expect(mockReadFindingThreads).toHaveBeenCalledTimes(1)
+    expect(mockReadFindingThreads).toHaveBeenCalledWith(SHOP, { reviewerLogin: 'soporti-bot' })
   })
 })
 
@@ -122,12 +124,16 @@ describe('startThreadWatch', () => {
     await flush()
 
     expect(mockListWatchedPullRequests).toHaveBeenCalledTimes(1)
+    expect(mockReadFindingThreads.mock.calls).toEqual([[SHOP, { reviewerLogin: 'soporti-bot' }]])
 
     vi.advanceTimersByTime(TEN_MINUTES_MS)
     await flush()
 
     expect(mockListWatchedPullRequests).toHaveBeenCalledTimes(2)
-    expect(mockReadFindingThreads).toHaveBeenCalledTimes(2)
+    expect(mockReadFindingThreads.mock.calls).toEqual([
+      [SHOP, { reviewerLogin: 'soporti-bot' }],
+      [SHOP, { reviewerLogin: 'soporti-bot' }],
+    ])
   })
 
   it('stops watching once stopped', async () => {
@@ -139,5 +145,6 @@ describe('startThreadWatch', () => {
     await flush()
 
     expect(mockListWatchedPullRequests).toHaveBeenCalledTimes(1)
+    expect(mockReadFindingThreads.mock.calls).toEqual([[SHOP, { reviewerLogin: 'soporti-bot' }]])
   })
 })

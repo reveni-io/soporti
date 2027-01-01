@@ -283,6 +283,7 @@ describe('createReviewRecord', () => {
     await expect(
       record.threads({ readAt: START, threads: [] }, { reviewerLogin: 'soporti-bot' })
     ).resolves.toBeUndefined()
+    expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the threads of review ${RUN.id}:`,
       expect.any(Error)

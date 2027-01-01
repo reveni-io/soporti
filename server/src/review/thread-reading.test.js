@@ -16,6 +16,8 @@ const { readFindingThreads, saveFindingThreads } = await import('./thread-readin
 
 const READ_AT = new Date('2027-01-01T10:00:00Z')
 const OPTIONS = { reviewerLogin: 'soporti-bot' }
+const PULL = { id: 5, repoFullName: 'acme/shop', prNumber: 7 }
+const MERGED = { number: 7, state: 'closed', merged_at: '2027-01-01T09:55:00Z', closed_at: '2027-01-01T09:55:00Z' }
 
 function comment(databaseId, author, body = `comment by ${author}`) {
   return {
@@ -155,9 +157,6 @@ describe('saveFindingThreads', () => {
 })
 
 describe('readFindingThreads', () => {
-  const PULL = { id: 5, repoFullName: 'acme/shop', prNumber: 7 }
-  const MERGED = { number: 7, state: 'closed', merged_at: '2027-01-01T09:55:00Z', closed_at: '2027-01-01T09:55:00Z' }
-
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()

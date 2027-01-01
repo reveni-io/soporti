@@ -4,50 +4,57 @@ import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullReques
 import { upsertFindingReplies } from './pr-review-finding-replies.js'
 import { PR_STATE_OPEN } from '../constants.js'
 
-const findings = prReviewFindings
-const replies = prReviewFindingReplies
-const pulls = reviewedPullRequests
-
 const FINDING_ANSWERED = 'answered'
 const FINDING_CLOSED_UNANSWERED = 'closed_unanswered'
 const FINDING_UNANSWERED = 'unanswered'
 
-const HAS_LIVE_REPLY = sql`exists (select 1 from ${replies} where ${replies.findingId} = ${findings.id} and ${replies.deletedAt} is null)`
-const FINDING_ANSWER_STATE = sql`case when ${HAS_LIVE_REPLY} then ${FINDING_ANSWERED} when ${findings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
+const HAS_LIVE_REPLY = sql`exists (select 1 from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null)`
+const FINDING_ANSWER_STATE = sql`case when ${HAS_LIVE_REPLY} then ${FINDING_ANSWERED} when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
 
-const IS_OPEN_AND_UNANSWERED = and(eq(pulls.state, PR_STATE_OPEN), ne(FINDING_ANSWER_STATE, FINDING_ANSWERED))
+const IS_OPEN_AND_UNANSWERED = and(
+  eq(reviewedPullRequests.state, PR_STATE_OPEN),
+  ne(FINDING_ANSWER_STATE, FINDING_ANSWERED)
+)
 const IS_CLOSED_WITHOUT_LAST_READ = and(
-  ne(pulls.state, PR_STATE_OPEN),
-  or(isNull(pulls.threadsReadAt), lt(pulls.threadsReadAt, pulls.closedAt))
+  ne(reviewedPullRequests.state, PR_STATE_OPEN),
+  or(isNull(reviewedPullRequests.threadsReadAt), lt(reviewedPullRequests.threadsReadAt, reviewedPullRequests.closedAt))
 )
 
 export function listWatchedPullRequests() {
   return getDb()
-    .selectDistinct({ id: pulls.id, repoFullName: pulls.repoFullName, prNumber: pulls.prNumber })
-    .from(pulls)
-    .innerJoin(prReviews, eq(prReviews.pullRequestId, pulls.id))
-    .innerJoin(findings, eq(findings.reviewId, prReviews.id))
-    .where(and(isNotNull(findings.githubCommentId), or(IS_OPEN_AND_UNANSWERED, IS_CLOSED_WITHOUT_LAST_READ)))
-    .orderBy(pulls.id)
+    .selectDistinct({
+      id: reviewedPullRequests.id,
+      repoFullName: reviewedPullRequests.repoFullName,
+      prNumber: reviewedPullRequests.prNumber,
+    })
+    .from(reviewedPullRequests)
+    .innerJoin(prReviews, eq(prReviews.pullRequestId, reviewedPullRequests.id))
+    .innerJoin(prReviewFindings, eq(prReviewFindings.reviewId, prReviews.id))
+    .where(and(isNotNull(prReviewFindings.githubCommentId), or(IS_OPEN_AND_UNANSWERED, IS_CLOSED_WITHOUT_LAST_READ)))
+    .orderBy(reviewedPullRequests.id)
 }
 
 export function listThreadedFindings(pullRequestId) {
   return getDb()
-    .select({ id: findings.id, githubCommentId: findings.githubCommentId, githubThreadId: findings.githubThreadId })
-    .from(findings)
-    .innerJoin(prReviews, eq(findings.reviewId, prReviews.id))
-    .where(and(eq(prReviews.pullRequestId, pullRequestId), isNotNull(findings.githubCommentId)))
+    .select({
+      id: prReviewFindings.id,
+      githubCommentId: prReviewFindings.githubCommentId,
+      githubThreadId: prReviewFindings.githubThreadId,
+    })
+    .from(prReviewFindings)
+    .innerJoin(prReviews, eq(prReviewFindings.reviewId, prReviews.id))
+    .where(and(eq(prReviews.pullRequestId, pullRequestId), isNotNull(prReviewFindings.githubCommentId)))
 }
 
 function saveFindingThread(tx, { findingId, threadId, isResolved, resolvedBy }, readAt) {
   return tx
-    .update(findings)
+    .update(prReviewFindings)
     .set({
-      githubThreadId: sql`coalesce(${findings.githubThreadId}, ${threadId})`,
+      githubThreadId: sql`coalesce(${prReviewFindings.githubThreadId}, ${threadId})`,
       threadResolvedBy: isResolved ? resolvedBy : null,
-      threadResolvedAt: isResolved ? sql`coalesce(${findings.threadResolvedAt}, ${readAt})` : null,
+      threadResolvedAt: isResolved ? sql`coalesce(${prReviewFindings.threadResolvedAt}, ${readAt})` : null,
     })
-    .where(eq(findings.id, findingId))
+    .where(eq(prReviewFindings.id, findingId))
 }
 
 async function markMissingRepliesDeleted(tx, findingThreads, readAt) {
@@ -58,25 +65,25 @@ async function markMissingRepliesDeleted(tx, findingThreads, readAt) {
   const seenIds = complete.flatMap(thread => thread.replies.map(reply => reply.githubCommentId))
 
   await tx
-    .update(replies)
+    .update(prReviewFindingReplies)
     .set({ deletedAt: readAt, updatedAt: new Date() })
     .where(
       and(
         inArray(
-          replies.findingId,
+          prReviewFindingReplies.findingId,
           complete.map(thread => thread.findingId)
         ),
-        isNull(replies.deletedAt),
-        lt(replies.createdAt, readAt),
-        notInArray(replies.githubCommentId, seenIds)
+        isNull(prReviewFindingReplies.deletedAt),
+        lt(prReviewFindingReplies.createdAt, readAt),
+        notInArray(prReviewFindingReplies.githubCommentId, seenIds)
       )
     )
 }
 
 async function saveReplies(tx, findingThreads, readAt) {
-  const rows = findingThreads.flatMap(thread =>
-    thread.replies.map(reply => ({ ...reply, findingId: thread.findingId }))
-  )
+  const rows = findingThreads.flatMap(thread => {
+    return thread.replies.map(reply => ({ ...reply, findingId: thread.findingId }))
+  })
 
   if (rows.length > 0) await upsertFindingReplies(tx, rows)
 
@@ -86,9 +93,9 @@ async function saveReplies(tx, findingThreads, readAt) {
 export async function saveThreadReading(pullRequestId, { readAt, findingThreads }) {
   await getDb().transaction(async tx => {
     const [pull] = await tx
-      .select({ threadsReadAt: pulls.threadsReadAt })
-      .from(pulls)
-      .where(eq(pulls.id, pullRequestId))
+      .select({ threadsReadAt: reviewedPullRequests.threadsReadAt })
+      .from(reviewedPullRequests)
+      .where(eq(reviewedPullRequests.id, pullRequestId))
       .for('update')
 
     if (!pull || pull.threadsReadAt > readAt) return
@@ -96,6 +103,9 @@ export async function saveThreadReading(pullRequestId, { readAt, findingThreads 
     for (const thread of findingThreads) await saveFindingThread(tx, thread, readAt)
 
     await saveReplies(tx, findingThreads, readAt)
-    await tx.update(pulls).set({ threadsReadAt: readAt }).where(eq(pulls.id, pullRequestId))
+    await tx
+      .update(reviewedPullRequests)
+      .set({ threadsReadAt: readAt })
+      .where(eq(reviewedPullRequests.id, pullRequestId))
   })
 }
