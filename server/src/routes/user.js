@@ -24,14 +24,15 @@ import { isShortcutConfigured } from '../shortcut/settings.js'
 import { listUsableGuards } from '../guards/registry.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
-const refuseFlowListsToApiKeys = refuseApiKeys('API keys cannot read what flows pick from.')
-
 const router = Router()
 
 const ZENDESK_NOT_CONNECTED_ERROR = 'Zendesk is not connected.'
 const SHORTCUT_NOT_SET_UP_ERROR = 'Shortcut is not set up. An admin can add its token in /admin.'
 const GOOGLE_NO_REFRESH_TOKEN_ERROR = 'Google did not grant offline access. Connect Google again.'
 const GOOGLE_NO_WORKSPACE_SCOPE_ERROR = 'Google did not grant access to Gmail or Calendar. Allow at least one of them.'
+const FLOW_LISTS_REFUSED = 'API keys cannot read what flows pick from.'
+
+const refuseFlowListsToApiKeys = refuseApiKeys(FLOW_LISTS_REFUSED)
 
 function parseGoogleConnectionCode(body) {
   const code = body?.code

@@ -25,7 +25,7 @@ describe('useCanvasView', () => {
     const { result } = renderHook(() => useCanvasView({ nodes, edges, marks, palette: null }))
 
     expect(result.current.lines).toEqual([toCheck])
-    expect(result.current.shownNodes.map(node => node.data.mark)).toEqual(['done', 'waiting', null])
+    expect(result.current.shownNodes.map(node => node.data.mark)).toEqual([FLOW_RUN_DONE, FLOW_RUN_WAITING, null])
     expect(result.current.shownEdges.map(edge => edge.animated)).toEqual([true])
   })
 

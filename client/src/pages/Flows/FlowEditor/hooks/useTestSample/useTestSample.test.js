@@ -4,6 +4,7 @@ import {
   FLOW_CUSTOMER_FIELD,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_SUBJECT_FIELD,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../../../../constants.js'
 import { useTestSample } from './useTestSample.js'
@@ -15,7 +16,7 @@ describe('useTestSample', () => {
     expect(result.current.kind).toEqual({ legend: 'Sample ticket', person: 'Customer' })
     expect(result.current.fields.map(field => field.label)).toEqual(['Subject', 'Customer', 'Message'])
 
-    act(() => result.current.updateField('subject', 'Wrong size'))
+    act(() => result.current.handleSampleChange(FLOW_SUBJECT_FIELD, 'Wrong size'))
 
     expect(result.current.trigger).toEqual({
       subject: 'Wrong size',

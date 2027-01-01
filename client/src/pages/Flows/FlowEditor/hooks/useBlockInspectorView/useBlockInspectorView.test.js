@@ -6,6 +6,7 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
+  FLOW_YES_PORT,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../../../../constants.js'
 
@@ -36,7 +37,7 @@ describe('useBlockInspectorView', () => {
     expect(result.current.about['@ticket.body']).toBe('the message of the customer that started the run')
     expect(result.current.about['@triage.urgency']).toBe('what “Triage” gives back as urgency')
     expect(result.current.lines.back).toEqual({ from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 })
-    expect(result.current.lines.ports.map(port => port.id)).toEqual(['yes', 'no'])
+    expect(result.current.lines.ports.map(port => port.id)).toEqual([FLOW_YES_PORT, FLOW_NO_PORT])
   })
 
   it('words where each way out goes, what is left to connect and what happens once the tries run out', () => {

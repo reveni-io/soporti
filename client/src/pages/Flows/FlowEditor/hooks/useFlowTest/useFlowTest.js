@@ -57,7 +57,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     })
   }
 
-  function markAnswered() {
+  function handleAnswered() {
     replaceData(current => ({ run: { ...current.run, status: FLOW_RUN_RUNNING }, ask: null }))
   }
 
@@ -67,7 +67,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     return {
       ask: data?.ask ?? null,
       note: lastStep ? describeTestStep(lastStep, block) : null,
-      onAnswered: markAnswered,
+      onAnswered: handleAnswered,
     }
   }
 
@@ -78,7 +78,7 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
     isBusy,
     handleStart,
     handleStop,
-    markAnswered,
+    handleAnswered,
     forBlock,
   }
 }

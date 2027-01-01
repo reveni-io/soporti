@@ -27,9 +27,9 @@ export function useTestSample(startType) {
     { name: FLOW_BODY_FIELD, label: 'Message' },
   ]
 
-  function updateField(name, value) {
+  function handleSampleChange(name, value) {
     setSample(current => ({ ...current, [name]: value }))
   }
 
-  return { kind, fields, sample, updateField, trigger: kind ? sample : {} }
+  return { kind, fields, sample, handleSampleChange, trigger: kind ? sample : {} }
 }

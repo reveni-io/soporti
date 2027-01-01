@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  BROWSER_TIMEZONE,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_SCHEDULE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -29,7 +30,7 @@ describe('FLOW_TEMPLATES', () => {
     expect(schedule.values).toEqual({
       repeats: SCHEDULE_WEEKDAYS,
       at: '09:00',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: BROWSER_TIMEZONE,
     })
   })
 })

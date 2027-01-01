@@ -1,6 +1,7 @@
 import {
   FLOW_AGAIN_PORT,
   FLOW_AGENT_BLOCK,
+  FLOW_CHECK_MINUTES,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
@@ -24,8 +25,8 @@ import { portKey } from './flow-graph.js'
 const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/
 
 const LOOKS_FOR = {
-  [FLOW_ZENDESK_TICKETS_BLOCK]: 'On, looks for new tickets every 5 minutes',
-  [FLOW_GMAIL_EMAILS_BLOCK]: 'On, looks for new emails every 5 minutes',
+  [FLOW_ZENDESK_TICKETS_BLOCK]: `On, looks for new tickets every ${FLOW_CHECK_MINUTES} minutes`,
+  [FLOW_GMAIL_EMAILS_BLOCK]: `On, looks for new emails every ${FLOW_CHECK_MINUTES} minutes`,
 }
 
 const RUNS_ON_SCHEDULE = 'On, runs on its schedule'

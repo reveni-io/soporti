@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { dataBefore, dataFor, describeData, fieldsOf, initialValues, toggleSource } from './block-fields.js'
 import {
+  BROWSER_TIMEZONE,
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_BOT_BLOCK,
@@ -27,6 +28,7 @@ import {
 const NOTION = `${FLOW_INTEGRATION_PREFIX}notion`
 const ZENDESK = `${FLOW_INTEGRATION_PREFIX}zendesk`
 const SENTRY = `${FLOW_INTEGRATION_PREFIX}sentry`
+const GONE = `${FLOW_INTEGRATION_PREFIX}gone`
 
 describe('dataFor', () => {
   it('offers what the blocks before it give', () => {
@@ -207,7 +209,7 @@ describe('fieldsOf', () => {
 
 describe('initialValues', () => {
   it('starts a schedule in the time zone of the browser, and other blocks empty', () => {
-    expect(initialValues(FLOW_SCHEDULE_BLOCK)).toEqual({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    expect(initialValues(FLOW_SCHEDULE_BLOCK)).toEqual({ timezone: BROWSER_TIMEZONE })
     expect(initialValues(FLOW_WAIT_BLOCK)).toEqual({ time: FLOW_TIME_DAY })
     expect(initialValues(FLOW_CONDITION_BLOCK)).toEqual({})
   })
@@ -277,9 +279,9 @@ describe('toggleSource', () => {
 
   it('keeps a saved source that is not a choice, and never takes it as every source', () => {
     const choices = [NOTION, SENTRY]
-    const saved = [NOTION, 'integration:gone', SENTRY]
+    const saved = [NOTION, GONE, SENTRY]
 
-    expect(toggleSource(saved, { source: NOTION, allSources: choices })).toEqual(['integration:gone', SENTRY])
+    expect(toggleSource(saved, { source: NOTION, allSources: choices })).toEqual([GONE, SENTRY])
     expect(toggleSource(['owner/repo'], { source: NOTION, allSources: choices })).toEqual(['owner/repo', NOTION])
   })
 })

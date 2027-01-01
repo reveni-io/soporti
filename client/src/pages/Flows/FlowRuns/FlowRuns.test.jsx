@@ -61,6 +61,10 @@ const TELL_THE_TEAM_RE = /Tell the team/
 const TICKETS_AS_THEY_WERE_RE = /Tickets as they were/
 const GO_ON = 'Go on from this block'
 const LOADING = 'Loading...'
+const BLOCK_DETAILS = 'What the block got and gave'
+const STEPS = 'Steps'
+const RUNS = 'Runs'
+const FITS_ALL = 'Fits a, b, c'
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
@@ -138,13 +142,11 @@ describe('FlowRuns', () => {
     expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Urgent tickets to Slack' })).toBeInTheDocument()
 
-    const list = screen.getByRole('navigation', { name: 'Runs' })
+    const list = screen.getByRole('navigation', { name: RUNS })
 
     expect(within(list).getByRole('button', { name: CHARGED_TWICE_RE })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Failed: Slack said not_in_channel.')
-    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
-      'subject: Charged twice'
-    )
+    expect(screen.getByRole('region', { name: STEPS })).toHaveTextContent('Failed: Slack said not_in_channel.')
+    expect(screen.getByRole('complementary', { name: BLOCK_DETAILS })).toHaveTextContent('subject: Charged twice')
   })
 
   it('opens another run and shows what each of its blocks gave', async () => {
@@ -192,15 +194,15 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const list = await screen.findByRole('navigation', { name: 'Runs' })
+    const list = await screen.findByRole('navigation', { name: RUNS })
 
     await userEvent.click(within(list).getByRole('button', { name: ORDER_BROKEN_RE }))
     await userEvent.click(screen.getByRole('button', { name: TRIAGE_RE }))
 
-    const steps = screen.getByRole('region', { name: 'Steps' })
+    const steps = screen.getByRole('region', { name: STEPS })
 
     expect(within(steps).getByRole('button', { name: IS_IT_URGENT_RE })).toHaveTextContent('Went to Yes')
-    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toHaveTextContent(
+    expect(screen.getByRole('complementary', { name: BLOCK_DETAILS })).toHaveTextContent(
       'urgency: high summary: Two items missing.'
     )
   })
@@ -274,7 +276,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const steps = await screen.findByRole('region', { name: 'Steps' })
+    const steps = await screen.findByRole('region', { name: STEPS })
 
     expect(screen.getByText('Off, it runs only when you run it')).toBeInTheDocument()
     expect(within(steps).getByRole('button', { name: TRIAGE_RE })).toHaveTextContent('Took 1 min')
@@ -282,7 +284,7 @@ describe('FlowRuns', () => {
 
     await userEvent.click(within(steps).getByRole('button', { name: TRIAGE_RE }))
 
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
     expect(within(detail).getByText('Got')).toBeInTheDocument()
     expect(within(detail).getByText('Triage Charged twice')).toBeInTheDocument()
@@ -397,11 +399,11 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const steps = await screen.findByRole('region', { name: 'Steps' })
+    const steps = await screen.findByRole('region', { name: STEPS })
 
     await userEvent.click(within(steps).getByRole('button', { name: TRIAGE_RE }))
 
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
     expect(within(detail).getByText('Looked at')).toBeInTheDocument()
     expect(await within(detail).findByText('Notion, Shopify')).toBeInTheDocument()
@@ -446,7 +448,7 @@ describe('FlowRuns', () => {
     )
 
     const diagram = await screen.findByRole('region', { name: 'Flow' })
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
     expect(within(diagram).getAllByText('Done')).toHaveLength(2)
     expect(within(diagram).getByText('Waiting')).toBeInTheDocument()
@@ -578,17 +580,17 @@ describe('FlowRuns', () => {
 
     expect(await screen.findByText('No block has finished yet.')).toBeInTheDocument()
 
-    const detail = screen.getByRole('complementary', { name: 'What the block got and gave' })
+    const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
     const diagram = screen.getByRole('region', { name: 'Flow' })
 
     expect(detail).toBeEmptyDOMElement()
-    expect(within(diagram).getByText('Fits a, b, c')).toBeInTheDocument()
+    expect(within(diagram).getByText(FITS_ALL)).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(FLOW_RUNS_POLL_MS))
 
     expect(await within(detail).findByText('Gave')).toBeInTheDocument()
-    expect(screen.getByRole('complementary', { name: 'What the block got and gave' })).toBe(detail)
-    expect(within(diagram).getByText('Fits a, b, c')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: BLOCK_DETAILS })).toBe(detail)
+    expect(within(diagram).getByText(FITS_ALL)).toBeInTheDocument()
   })
 
   it('draws the diagram afresh for each run picked, so it fits the blocks that run had', async () => {
@@ -640,9 +642,9 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const list = await screen.findByRole('navigation', { name: 'Runs' })
+    const list = await screen.findByRole('navigation', { name: RUNS })
 
-    expect(within(screen.getByRole('region', { name: 'Flow' })).getByText('Fits a, b, c')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Flow' })).getByText(FITS_ALL)).toBeInTheDocument()
 
     await userEvent.click(within(list).getByRole('button', { name: ORDER_BROKEN_RE }))
 
@@ -795,7 +797,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const steps = await screen.findByRole('region', { name: 'Steps' })
+    const steps = await screen.findByRole('region', { name: STEPS })
 
     expect(within(steps).getByRole('button', { name: SAVED_IN_ANOTHER_TAB_RE })).toBeInTheDocument()
   })
@@ -838,7 +840,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const steps = await screen.findByRole('region', { name: 'Steps' })
+    const steps = await screen.findByRole('region', { name: STEPS })
 
     expect(within(steps).getByRole('button', { name: TELL_THE_TEAM_RE })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: GO_ON })).toBeNull()
@@ -883,7 +885,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const steps = await screen.findByRole('region', { name: 'Steps' })
+    const steps = await screen.findByRole('region', { name: STEPS })
 
     expect(within(steps).getByRole('button', { name: TICKETS_AS_THEY_WERE_RE })).toBeInTheDocument()
     expect(steps).not.toHaveTextContent('Not reached')

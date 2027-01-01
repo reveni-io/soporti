@@ -5,6 +5,7 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_GUARD_BLOCK,
+  FLOW_NOTES_KEY,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_PASS_PORT,
@@ -379,7 +380,7 @@ describe('findGoOnStart', () => {
       ticket: { id: '7' },
       draft: { reply: 'Hello there', tone: 'warm' },
       yes: { text: 'Hello there', note: 'Say sorry first.' },
-      _notes: { draft: 'Say sorry first.' },
+      [FLOW_NOTES_KEY]: { draft: 'Say sorry first.' },
     })
   })
 
@@ -410,7 +411,7 @@ describe('findGoOnStart', () => {
       { blockId: 'b', error: 'Model is down' },
     ]
 
-    expect(findGoOnStart(graph, { status: FLOW_RUN_FAILED, steps }).outputs._notes).toEqual({
+    expect(findGoOnStart(graph, { status: FLOW_RUN_FAILED, steps }).outputs[FLOW_NOTES_KEY]).toEqual({
       draft: 'Say sorry first.',
     })
   })
@@ -442,7 +443,7 @@ describe('findGoOnStart', () => {
       ticket: { id: '7' },
       draft: { reply: 'Sorry, hi', tone: 'warm' },
       yes: { text: 'Sorry, hi' },
-      _notes: {},
+      [FLOW_NOTES_KEY]: {},
     })
   })
 

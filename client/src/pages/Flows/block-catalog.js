@@ -19,10 +19,12 @@ import {
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_DO_KIND,
+  FLOW_NEW_EMAILS_TITLE,
   FLOW_PAUSE_KIND,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
   FLOW_WAIT_BLOCK,
+  FLOW_ZENDESK_TICKETS_TITLE,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
@@ -76,7 +78,7 @@ export const BLOCK_KINDS = [
 export const BLOCK_TYPES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: {
     kind: FLOW_START_KIND,
-    name: 'Zendesk tickets',
+    name: FLOW_ZENDESK_TICKETS_TITLE,
     hint: 'Runs with each ticket in a view',
     icon: 'headset',
     ports: [FLOW_OUT_PORT],
@@ -84,7 +86,7 @@ export const BLOCK_TYPES = {
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {
     kind: FLOW_START_KIND,
-    name: 'New emails',
+    name: FLOW_NEW_EMAILS_TITLE,
     hint: 'Runs with each Gmail email that matches a search',
     icon: 'gmail',
     brand: true,

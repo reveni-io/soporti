@@ -3,8 +3,15 @@ import { ROUTES } from '../../router/constants.js'
 import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
 import {
   FLOW_AGENT_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_DECIDE_KIND,
+  FLOW_DO_KIND,
   FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_PAUSE_KIND,
   FLOW_SCHEDULE_BLOCK,
+  FLOW_START_KIND,
+  FLOW_THINK_KIND,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
 } from '../../constants.js'
@@ -86,17 +93,32 @@ describe('flowRunPath', () => {
 
 describe('paletteKinds', () => {
   it('offers every kind of block, and hides the starts when picking what comes next', () => {
-    expect(paletteKinds(false).map(group => group.kind)).toEqual(['start', 'think', 'decide', 'pause', 'do'])
-    expect(paletteKinds(true).map(group => group.kind)).toEqual(['think', 'decide', 'pause', 'do'])
+    expect(paletteKinds(false).map(group => group.kind)).toEqual([
+      FLOW_START_KIND,
+      FLOW_THINK_KIND,
+      FLOW_DECIDE_KIND,
+      FLOW_PAUSE_KIND,
+      FLOW_DO_KIND,
+    ])
+    expect(paletteKinds(true).map(group => group.kind)).toEqual([
+      FLOW_THINK_KIND,
+      FLOW_DECIDE_KIND,
+      FLOW_PAUSE_KIND,
+      FLOW_DO_KIND,
+    ])
   })
 })
 
 describe('blockTypesOfKind', () => {
   it('lists the blocks of one kind with their definitions', () => {
-    const decides = blockTypesOfKind('decide')
+    const decides = blockTypesOfKind(FLOW_DECIDE_KIND)
 
-    expect(blockTypesOfKind('start').map(([type]) => type)).toEqual(['zendesk_tickets', 'gmail_emails', 'schedule'])
-    expect(decides.map(([type]) => type)).toEqual(['condition', 'guard'])
+    expect(blockTypesOfKind(FLOW_START_KIND).map(([type]) => type)).toEqual([
+      FLOW_ZENDESK_TICKETS_BLOCK,
+      FLOW_GMAIL_EMAILS_BLOCK,
+      FLOW_SCHEDULE_BLOCK,
+    ])
+    expect(decides.map(([type]) => type)).toEqual([FLOW_CONDITION_BLOCK, FLOW_GUARD_BLOCK])
     expect(decides.map(([, definition]) => definition.name)).toEqual(['If / else', 'Guard'])
   })
 })

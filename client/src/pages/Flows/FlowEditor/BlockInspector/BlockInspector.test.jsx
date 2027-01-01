@@ -227,7 +227,7 @@ describe('BlockInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Connect No to another block' }))
 
     expect(onConnectFrom).toHaveBeenCalledTimes(1)
-    expect(onConnectFrom).toHaveBeenCalledWith('d', 'no')
+    expect(onConnectFrom).toHaveBeenCalledWith('d', FLOW_NO_PORT)
   })
 
   it('shows what the block gave in the last test', () => {

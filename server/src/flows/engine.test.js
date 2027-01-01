@@ -6,6 +6,7 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_MAX_BLOCKS,
   FLOW_MAX_LOOP_TIMES,
+  FLOW_NOTES_KEY,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_RUN_FAILED,
@@ -722,9 +723,9 @@ describe('runFlowGraph', () => {
     const execute = vi.fn(async (block, outputs) => {
       if (block.id === 'e' && !sentBack) {
         sentBack = true
-        return { values: { text: 'Hi' }, goTo: 'b', updates: { _notes: { draft: 'Shorter.' } } }
+        return { values: { text: 'Hi' }, goTo: 'b', updates: { [FLOW_NOTES_KEY]: { draft: 'Shorter.' } } }
       }
-      if (block.id === 'b') return { values: { note: outputs._notes?.draft ?? '' }, port: FLOW_OUT_PORT }
+      if (block.id === 'b') return { values: { note: outputs[FLOW_NOTES_KEY]?.draft ?? '' }, port: FLOW_OUT_PORT }
       if (block.type === FLOW_CONDITION_BLOCK) return { values: {}, port: FLOW_YES_PORT }
 
       return { values: {}, port: FLOW_OUT_PORT }

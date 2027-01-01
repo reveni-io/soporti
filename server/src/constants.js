@@ -88,6 +88,9 @@ export const FLOW_DECIDE_KIND = 'decide'
 export const FLOW_PAUSE_KIND = 'pause'
 export const FLOW_DO_KIND = 'do'
 
+export const FLOW_ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
+export const FLOW_NEW_EMAILS_TITLE = 'New emails'
+
 export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
@@ -124,6 +127,7 @@ export const FLOW_OPERATOR_CONTAINS = 'contains'
 
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
+
 export const FLOW_TEMPLATE_ID_BYTES = 4
 
 export const MAX_SCHEDULES_PER_USER = 20

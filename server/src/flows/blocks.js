@@ -17,6 +17,7 @@ import {
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_MAX_OUTPUTS,
   FLOW_NAME_RE,
+  FLOW_NEW_EMAILS_TITLE,
   FLOW_NO_PORT,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
@@ -42,6 +43,7 @@ import {
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  FLOW_ZENDESK_TICKETS_TITLE,
   GMAIL_WRITE_DRAFT,
   MAX_SOURCES,
   SCHEDULE_DAILY,
@@ -62,9 +64,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const DEFAULT_DAY = 1
 const MONTH_DAY_MIN = 1
 const SHORT_TEXT_MAX_LENGTH = 200
-
-const NEW_EMAILS_TITLE = 'New emails'
-const ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
 
 const ZENDESK_MODES = [FLOW_TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [FLOW_THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
@@ -168,7 +167,7 @@ const FLOW_BLOCKS = {
   [FLOW_ZENDESK_NOTE_BLOCK]: {
     kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: ZENDESK_TICKETS_TITLE },
+    startsWith: { type: FLOW_ZENDESK_TICKETS_BLOCK, name: FLOW_ZENDESK_TICKETS_TITLE },
     fields: {
       text: { label: 'Note', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
     },
@@ -194,7 +193,7 @@ const FLOW_BLOCKS = {
   [FLOW_GMAIL_REPLY_BLOCK]: {
     kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: FLOW_NEW_EMAILS_TITLE },
     fields: {
       how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
       text: { label: 'Email', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
@@ -203,7 +202,7 @@ const FLOW_BLOCKS = {
   [FLOW_GMAIL_LABEL_BLOCK]: {
     kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
-    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: NEW_EMAILS_TITLE },
+    startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: FLOW_NEW_EMAILS_TITLE },
     fields: {
       label: { label: 'Label', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
       remove: { label: 'Take off', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH) },

@@ -58,4 +58,8 @@ describe('constants', () => {
     expect(Object.fromEntries(Object.keys(stored).map(name => [name, constants[name]]))).toEqual(stored)
     expect(constants.FLOW_WAIT_TIMES.map(time => time.value)).toEqual(['ten_minutes', 'hour', 'day', 'week'])
   })
+
+  it('labels the templates an admin shares with everyone', () => {
+    expect(constants.FLOW_SHARED_TEMPLATE_USES).toBe('Shared in Soporti')
+  })
 })

@@ -3,10 +3,10 @@ import { useTestSample } from '../hooks/useTestSample/useTestSample.js'
 import './TestBar.css'
 
 export default function TestBar({ startType, test, isBusy, error, onStart, onStop }) {
-  const { kind, fields, sample, updateField, trigger } = useTestSample(startType)
+  const { kind, fields, sample, handleSampleChange, trigger } = useTestSample(startType)
 
   function handleFieldChange(event) {
-    updateField(event.target.name, event.target.value)
+    handleSampleChange(event.target.name, event.target.value)
   }
 
   function handleSubmit(event) {

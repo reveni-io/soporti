@@ -9,7 +9,11 @@ import {
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
   FLOW_GUARD_BLOCK,
+  FLOW_NOTES_KEY,
   FLOW_NO_PORT,
+  FLOW_OPERATOR_CONTAINS,
+  FLOW_OPERATOR_IS,
+  FLOW_OPERATOR_IS_NOT,
   FLOW_OUT_PORT,
   FLOW_QUESTION_BLOCK,
   FLOW_SCHEDULE_BLOCK,
@@ -156,7 +160,7 @@ describe('createExecutor', () => {
     const noted = {
       ticket: trigger,
       triage: { urgency: ' High ', summary: 'Two items missing.' },
-      _notes: { triage: 'Shorter, please.' },
+      [FLOW_NOTES_KEY]: { triage: 'Shorter, please.' },
     }
 
     const redrafted = await createExecutor(run)({ ...block, ref: 'triage' }, noted)
@@ -254,10 +258,10 @@ describe('createExecutor', () => {
   })
 
   it.each([
-    ['is', 'high', 'yes'],
-    ['is', 'low', 'no'],
-    ['is_not', 'low', 'yes'],
-    ['contains', 'HIG', 'yes'],
+    [FLOW_OPERATOR_IS, 'high', FLOW_YES_PORT],
+    [FLOW_OPERATOR_IS, 'low', FLOW_NO_PORT],
+    [FLOW_OPERATOR_IS_NOT, 'low', FLOW_YES_PORT],
+    [FLOW_OPERATOR_CONTAINS, 'HIG', FLOW_YES_PORT],
   ])('compares the field without caring about case or spaces (%s %s)', async (operator, value, port) => {
     const trigger = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
     const run = {
@@ -515,7 +519,7 @@ describe('createExecutor', () => {
       expect(postStory).toHaveBeenCalledWith({
         name: 'Missing items',
         description: 'Two items missing.',
-        storyType: 'bug',
+        storyType: FLOW_SHORTCUT_BUG,
         teamId: team.id,
         requestedById: 'member-7',
       })
@@ -1097,14 +1101,18 @@ describe('createExecutor', () => {
       const outputs = {
         ticket: trigger,
         triage: { urgency: ' High ', summary: 'Two items missing.' },
-        _notes: { triage: 'Shorter.' },
+        [FLOW_NOTES_KEY]: { triage: 'Shorter.' },
       }
 
       interrupt.mockReturnValue({ late: true })
 
       const result = await createExecutor({ userId: 7, trigger, graph })(approval, outputs)
 
-      expect(result).toEqual({ values: { text: 'Two items missing.' }, port: FLOW_NO_PORT, updates: { _notes: {} } })
+      expect(result).toEqual({
+        values: { text: 'Two items missing.' },
+        port: FLOW_NO_PORT,
+        updates: { [FLOW_NOTES_KEY]: {} },
+      })
     })
 
     it('stops a test whose yes nobody gave within the hour instead of taking it as a no', async () => {
@@ -1227,7 +1235,7 @@ describe('createExecutor', () => {
       const outputs = {
         ticket: trigger,
         triage: { urgency: ' High ', summary: 'Two items missing.' },
-        _notes: { triage: 'Shorter.', other: 'Kinder.' },
+        [FLOW_NOTES_KEY]: { triage: 'Shorter.', other: 'Kinder.' },
       }
 
       interrupt.mockReturnValue({ port: FLOW_YES_PORT })
@@ -1235,7 +1243,7 @@ describe('createExecutor', () => {
       expect(await createExecutor({ userId: 7, trigger, graph })(approval, outputs)).toEqual({
         values: { text: 'Two items missing.' },
         port: FLOW_YES_PORT,
-        updates: { _notes: { other: 'Kinder.' } },
+        updates: { [FLOW_NOTES_KEY]: { other: 'Kinder.' } },
         waited: undefined,
       })
     })
@@ -1269,7 +1277,7 @@ describe('createExecutor', () => {
       expect(await createExecutor({ userId: 7, trigger, graph })(approval, outputs)).toEqual({
         values: { text: 'Two items missing.', note: 'Shorter.' },
         goTo: 't',
-        updates: { _notes: { triage: 'Shorter.' } },
+        updates: { [FLOW_NOTES_KEY]: { triage: 'Shorter.' } },
       })
       expect(await createExecutor(run)(approval, outputs)).toEqual({
         values: { text: 'Two items missing.' },

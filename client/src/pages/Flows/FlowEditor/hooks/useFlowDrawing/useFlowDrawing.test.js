@@ -98,16 +98,22 @@ describe('useFlowDrawing', () => {
 
     const { result } = renderHook(() => useFlowDrawing({ blocks: [start, slack], lines: [] }))
 
-    act(() =>
-      result.current.handleNodesChange([{ type: 'position', id: 'b', position: { x: 400, y: 200 }, dragging: true }])
-    )
-    act(() =>
-      result.current.handleNodesChange([{ type: 'position', id: 'b', position: { x: 420, y: 220 }, dragging: true }])
-    )
+    act(() => {
+      return result.current.handleNodesChange([
+        { type: 'position', id: 'b', position: { x: 400, y: 200 }, dragging: true },
+      ])
+    })
+    act(() => {
+      return result.current.handleNodesChange([
+        { type: 'position', id: 'b', position: { x: 420, y: 220 }, dragging: true },
+      ])
+    })
     act(() => result.current.handleNodesChange([{ type: 'position', id: 'b', dragging: false }]))
-    act(() =>
-      result.current.handleNodesChange([{ type: 'position', id: 'b', position: { x: 600, y: 300 }, dragging: true }])
-    )
+    act(() => {
+      return result.current.handleNodesChange([
+        { type: 'position', id: 'b', position: { x: 600, y: 300 }, dragging: true },
+      ])
+    })
     act(() => result.current.handleNodesChange([{ type: 'position', id: 'b', dragging: false }]))
 
     expect(result.current.graph.blocks[1]).toMatchObject({ x: 600, y: 300 })
@@ -345,7 +351,7 @@ describe('useFlowDrawing', () => {
 
     act(() => result.current.handleAdd(FLOW_AGENT_BLOCK))
 
-    expect(result.current.graph.blocks.map(block => block.type)).toEqual(['zendesk_tickets', 'agent'])
+    expect(result.current.graph.blocks.map(block => block.type)).toEqual([FLOW_ZENDESK_TICKETS_BLOCK, FLOW_AGENT_BLOCK])
     expect(result.current.graph.lines).toEqual([])
   })
 
@@ -378,7 +384,7 @@ describe('useFlowDrawing', () => {
 
     act(() => result.current.handleAdd(FLOW_AGENT_BLOCK))
 
-    expect(result.current.graph.blocks.map(block => block.type)).toEqual(['zendesk_tickets', 'agent'])
+    expect(result.current.graph.blocks.map(block => block.type)).toEqual([FLOW_ZENDESK_TICKETS_BLOCK, FLOW_AGENT_BLOCK])
     expect(result.current.graph.lines).toEqual([])
   })
 

@@ -2,7 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useFlowTemplates } from './useFlowTemplates.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
-import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, SCHEDULE_WEEKDAYS } from '../../../../../constants.js'
+import {
+  BROWSER_TIMEZONE,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SHARED_TEMPLATE_USES,
+  SCHEDULE_WEEKDAYS,
+} from '../../../../../constants.js'
 
 const TEMPLATES_URL_RE = /\/api\/flows\/templates$/
 
@@ -37,7 +43,7 @@ describe('useFlowTemplates', () => {
     const [shared, ...builtIn] = result.current.templates
 
     expect(shared).toMatchObject({ key: 'a1', name: 'Legal replies', about: 'Answers legal emails.' })
-    expect(shared.uses).toBe('Shared in Soporti')
+    expect(shared.uses).toBe(FLOW_SHARED_TEMPLATE_USES)
     expect(shared.build()).toEqual(graph)
     expect(builtIn).toEqual(FLOW_TEMPLATES)
   })
@@ -72,8 +78,8 @@ describe('useFlowTemplates', () => {
       headers: { Authorization: 'Bearer tok' },
     })
     expect(result.current.templates[0].build().blocks.map(block => block.values)).toEqual([
-      { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      { repeats: SCHEDULE_WEEKDAYS, at: '18:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: BROWSER_TIMEZONE },
+      { repeats: SCHEDULE_WEEKDAYS, at: '18:00', timezone: BROWSER_TIMEZONE },
     ])
   })
 

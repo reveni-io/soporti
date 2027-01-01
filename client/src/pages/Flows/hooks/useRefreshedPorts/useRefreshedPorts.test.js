@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useRefreshedPorts } from './useRefreshedPorts.js'
+import { FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../constants.js'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
 
@@ -8,8 +9,8 @@ vi.mock('@xyflow/react', () => ({ useUpdateNodeInternals: () => updateNodeIntern
 
 describe('useRefreshedPorts', () => {
   it('measures the dots of a block again only when one is added or taken away', () => {
-    const yes = { id: 'yes', label: 'Yes' }
-    const no = { id: 'no', label: 'No' }
+    const yes = { id: FLOW_YES_PORT, label: 'Yes' }
+    const no = { id: FLOW_NO_PORT, label: 'No' }
 
     const { rerender } = renderHook(({ ports }) => useRefreshedPorts('g', ports), { initialProps: { ports: [yes] } })
 

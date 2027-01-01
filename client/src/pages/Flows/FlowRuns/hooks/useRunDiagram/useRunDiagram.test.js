@@ -34,7 +34,7 @@ describe('useRunDiagram', () => {
 
     const { result } = renderHook(() => useRunDiagram({ graph, marks }))
 
-    expect(result.current.nodes.map(node => node.data.mark)).toEqual(['done', 'waiting'])
+    expect(result.current.nodes.map(node => node.data.mark)).toEqual([FLOW_RUN_DONE, FLOW_RUN_WAITING])
     expect(result.current.edges.map(edge => edge.animated)).toEqual([true])
   })
 })

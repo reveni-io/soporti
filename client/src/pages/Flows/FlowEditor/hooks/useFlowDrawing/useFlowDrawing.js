@@ -3,8 +3,8 @@ import { applyEdgeChanges, useEdgesState, useNodesState } from '@xyflow/react'
 import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, withTries } from '../../../flow-graph.js'
 import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
+import { FLOW_CHANGE_KEY_PREFIX } from '../../../../../constants.js'
 
-const CHANGE_KEY_PREFIX = 'change:'
 const MOVE_KEY_PREFIX = 'move:'
 
 function livePalette(palette, nodes) {
@@ -48,7 +48,7 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function handleBlockChange(block) {
-    history.remember(`${CHANGE_KEY_PREFIX}${block.id}`)
+    history.remember(`${FLOW_CHANGE_KEY_PREFIX}${block.id}`)
     setNodes(current => current.map(node => (node.id === block.id ? { ...node, data: { ...node.data, block } } : node)))
   }
 

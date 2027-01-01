@@ -48,7 +48,10 @@ describe('useGoOn', () => {
 
   it('offers no block when the one that failed was removed and a block of another kind took its id', () => {
     const failedBlock = failedRunGraphFixture.blocks[0]
-    const replaced = { ...failedBlock, type: failedBlock.type === 'zendesk_note' ? 'slack_message' : 'zendesk_note' }
+    const replaced = {
+      ...failedBlock,
+      type: failedBlock.type === FLOW_ZENDESK_NOTE_BLOCK ? FLOW_SLACK_MESSAGE_BLOCK : FLOW_ZENDESK_NOTE_BLOCK,
+    }
     const graph = { ...failedRunGraphFixture, blocks: [replaced, ...failedRunGraphFixture.blocks.slice(1)] }
     const run = { ...failedRunFixture, graph: failedRunGraphFixture }
 

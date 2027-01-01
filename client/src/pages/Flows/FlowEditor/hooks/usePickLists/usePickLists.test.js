@@ -82,9 +82,9 @@ describe('usePickLists', () => {
       hide = result.current.show(FLOW_BOT_FIELD)
     })
 
-    await waitFor(() =>
-      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
-    )
+    await waitFor(() => {
+      return expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
+    })
 
     hide()
     focusWindow()
@@ -148,9 +148,9 @@ describe('usePickLists', () => {
       hide = result.current.show(FLOW_VIEW_FIELD)
     })
 
-    await waitFor(() =>
-      expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: null, error: 'Zendesk is not connected.' })
-    )
+    await waitFor(() => {
+      return expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: null, error: 'Zendesk is not connected.' })
+    })
 
     global.fetch.mockResolvedValue(respond({ views: [] }))
     hide()
@@ -203,9 +203,9 @@ describe('usePickLists', () => {
       result.current.show(FLOW_BOT_FIELD)
     })
 
-    await waitFor(() =>
-      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
-    )
+    await waitFor(() => {
+      return expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 4, name: 'Ops' }] })
+    })
 
     focusWindow()
 
@@ -217,9 +217,9 @@ describe('usePickLists', () => {
 
     focusWindow()
 
-    await waitFor(() =>
-      expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] })
-    )
+    await waitFor(() => {
+      return expect(result.current.lists[FLOW_BOT_FIELD]?.config).toEqual({ bots: [{ id: 5, name: 'Billing' }] })
+    })
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls).toEqual([
       [expect.stringMatching(BOTS_URL_RE), AUTH_GET],

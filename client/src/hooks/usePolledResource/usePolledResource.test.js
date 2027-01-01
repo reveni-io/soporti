@@ -5,6 +5,8 @@ import { usePolledResource } from './usePolledResource.js'
 
 const INTERVAL_MS = 1000
 const VIDEOS_URL_RE = /\/api\/videos$/
+const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
+const LOAD_ERROR = 'Failed to load your videos'
 
 function isRunning(data) {
   return data.videos.some(video => video.status === 'running')
@@ -105,10 +107,7 @@ describe('usePolledResource', () => {
     await advance(INTERVAL_MS)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
     expect(result.current.data).toEqual(ready)
   })
 
@@ -128,7 +127,7 @@ describe('usePolledResource', () => {
 
     await advance(0)
     await advance(INTERVAL_MS)
-    expect(result.current.error).toBe('Failed to load your videos')
+    expect(result.current.error).toBe(LOAD_ERROR)
     expect(result.current.data).toEqual(running)
 
     await advance(INTERVAL_MS)
@@ -147,7 +146,7 @@ describe('usePolledResource', () => {
 
     await advance(0)
 
-    expect(result.current.error).toBe('Failed to load your videos')
+    expect(result.current.error).toBe(LOAD_ERROR)
     expect(result.current.data).toBeNull()
 
     await advance(INTERVAL_MS)
@@ -158,10 +157,7 @@ describe('usePolledResource', () => {
     await advance(INTERVAL_MS * 3)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
   })
 
   it('does not try again when the server refused the first load, or when it never polls', async () => {
@@ -177,12 +173,12 @@ describe('usePolledResource', () => {
     await advance(0)
     await advance(INTERVAL_MS * 3)
 
-    expect(refused.result.current.error).toBe('Failed to load your videos')
-    expect(neverPolls.result.current.error).toBe('Failed to load your videos')
+    expect(refused.result.current.error).toBe(LOAD_ERROR)
+    expect(neverPolls.result.current.error).toBe(LOAD_ERROR)
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls).toEqual([
-      [expect.stringMatching(VIDEOS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }],
-      [expect.stringMatching(VIDEOS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }],
+      [expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS],
+      [expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS],
     ])
   })
 
@@ -235,10 +231,7 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
     expect(result.current.data).toEqual(running)
   })
 
@@ -275,10 +268,7 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
-    expect(global.fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(VIDEOS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
     expect(result.current.data).toEqual(both)
   })
 
@@ -310,10 +300,7 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
     expect(result.current.data).toEqual(replaced)
   })
 

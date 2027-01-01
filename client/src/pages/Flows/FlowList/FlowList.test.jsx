@@ -10,11 +10,14 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_ASK_APPROVAL,
   FLOW_ASK_QUESTION,
+  FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_RUN_FAILED,
   FLOW_RUN_WAITING,
+  FLOW_SHARED_TEMPLATE_USES,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../../constants.js'
 
@@ -357,11 +360,11 @@ describe('FlowList', () => {
 
     expect(created.name).toBe('Triage and tell the team')
     expect(created.graph.blocks.map(block => block.type)).toEqual([
-      'zendesk_tickets',
-      'agent',
-      'condition',
-      'slack_message',
-      'zendesk_note',
+      FLOW_ZENDESK_TICKETS_BLOCK,
+      FLOW_AGENT_BLOCK,
+      FLOW_CONDITION_BLOCK,
+      FLOW_SLACK_MESSAGE_BLOCK,
+      FLOW_ZENDESK_NOTE_BLOCK,
     ])
     expect(created.graph.lines).toContainEqual({ from: 'b3', port: FLOW_YES_PORT, to: 'b4', max: null })
   })
@@ -425,7 +428,7 @@ describe('FlowList', () => {
     const shared = templates.getByRole('button', { name: LEGAL_REPLIES_RE })
 
     expect(templates.getAllByRole('button')[0]).toBe(shared)
-    expect(shared).toHaveTextContent('Answers legal emails.Shared in Soporti')
+    expect(shared).toHaveTextContent(`Answers legal emails.${FLOW_SHARED_TEMPLATE_USES}`)
 
     await userEvent.click(shared)
 

@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { toEdge, toNode } from '../../../flow-graph.js'
 import { useGraphHistory } from './useGraphHistory.js'
-import { FLOW_AGENT_BLOCK, FLOW_OUT_PORT, FLOW_SCHEDULE_BLOCK } from '../../../../../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_CHANGE_KEY_PREFIX,
+  FLOW_OUT_PORT,
+  FLOW_SCHEDULE_BLOCK,
+} from '../../../../../constants.js'
 
 describe('useGraphHistory', () => {
   it('puts the drawing back as it was before the last change', () => {
@@ -58,8 +63,8 @@ describe('useGraphHistory', () => {
       return useGraphHistory({ nodes: [toNode(start)], edges: [], setNodes, setEdges: vi.fn() })
     })
 
-    act(() => result.current.remember('change:b1'))
-    act(() => result.current.remember('change:b1'))
+    act(() => result.current.remember(`${FLOW_CHANGE_KEY_PREFIX}b1`))
+    act(() => result.current.remember(`${FLOW_CHANGE_KEY_PREFIX}b1`))
     act(() => result.current.handleUndo())
 
     expect(result.current.canUndo).toBe(false)

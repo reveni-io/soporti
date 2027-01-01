@@ -6,6 +6,7 @@ import {
   FLOW_BODY_FIELD,
   FLOW_BOT_BLOCK,
   FLOW_BOT_FIELD,
+  FLOW_CHECK_MINUTES,
   FLOW_CONDITION_BLOCK,
   FLOW_CUSTOMER_FIELD,
   FLOW_DAY_FIELD,
@@ -157,7 +158,7 @@ const BLOCK_FIELDS = {
       key: 'query',
       label: 'Gmail search',
       kind: FLOW_TEXT_FIELD,
-      help: 'Like label:legal. Every 5 minutes Soporti looks in your Gmail for new emails that match.',
+      help: `Like label:legal. Every ${FLOW_CHECK_MINUTES} minutes Soporti looks in your Gmail for new emails that match.`,
     },
     {
       key: 'mode',
@@ -216,7 +217,7 @@ const BLOCK_FIELDS = {
       label: 'Wait for',
       kind: FLOW_PICK_FIELD,
       options: FLOW_WAIT_TIMES,
-      help: 'The run waits here, then goes on. Soporti checks every 5 minutes, so it can go on a few minutes later.',
+      help: `The run waits here, then goes on. Soporti checks every ${FLOW_CHECK_MINUTES} minutes, so it can go on a few minutes later.`,
     },
   ],
   [FLOW_SLACK_MESSAGE_BLOCK]: [

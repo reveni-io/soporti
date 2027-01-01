@@ -12,6 +12,8 @@ import {
   FLOW_SHORTCUT_COMMENT,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_TEAM_FIELD,
+  FLOW_TIME_NONE,
   SCHEDULE_DAILY,
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
@@ -90,7 +92,7 @@ describe('BlockField', () => {
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['1 day', '1 hour', 'No limit'])
     expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ wait: 'none' })
+    expect(onChange).toHaveBeenCalledWith({ wait: FLOW_TIME_NONE })
     expect(screen.getByText('With no answer in time, it counts as a No.')).toBeInTheDocument()
   })
 
@@ -222,7 +224,7 @@ describe('BlockField', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Team' }), 'Support')
 
     expect(show).toHaveBeenCalledTimes(1)
-    expect(show).toHaveBeenCalledWith('team')
+    expect(show).toHaveBeenCalledWith(FLOW_TEAM_FIELD)
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ team: { id: 'team-1', title: 'Support' } })
     expect(screen.queryByRole('textbox', { name: 'Story' })).toBeNull()

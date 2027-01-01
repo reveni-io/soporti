@@ -1,7 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import FlowBlockNode from './FlowBlockNode.jsx'
-import { FLOW_CONDITION_BLOCK, FLOW_GUARD_BLOCK, FLOW_SCHEDULE_BLOCK } from '../../../constants.js'
+import {
+  FLOW_CONDITION_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_PASS_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SPENT_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../../../constants.js'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
 
@@ -23,8 +35,8 @@ describe('FlowBlockNode', () => {
   it('shows the block with a dot for each way out, labelled when there are several', () => {
     const block = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'urgent' }
     const ports = [
-      { id: 'yes', label: 'Yes' },
-      { id: 'no', label: 'No' },
+      { id: FLOW_YES_PORT, label: 'Yes' },
+      { id: FLOW_NO_PORT, label: 'No' },
     ]
 
     render(<FlowBlockNode data={{ block, ports }} selected={false} />)
@@ -40,7 +52,7 @@ describe('FlowBlockNode', () => {
   it('has no way in when it starts the flow', () => {
     const block = { id: 'a', type: FLOW_SCHEDULE_BLOCK, title: 'Every Friday', ref: 'run' }
 
-    const { container } = render(<FlowBlockNode data={{ block, ports: [{ id: 'out', label: '' }] }} selected />)
+    const { container } = render(<FlowBlockNode data={{ block, ports: [{ id: FLOW_OUT_PORT, label: '' }] }} selected />)
 
     expect(screen.queryByTestId('target-in')).toBeNull()
     expect(screen.getByTestId('source-out')).toBeEmptyDOMElement()
@@ -50,8 +62,8 @@ describe('FlowBlockNode', () => {
   it('measures its dots again only when one is added or taken away, so the lines meet them and the first fit holds', () => {
     const block = { id: 'g', type: FLOW_GUARD_BLOCK, title: 'Legal guard', ref: 'guard' }
     const ports = [
-      { id: 'pass', label: 'Passes' },
-      { id: 'warn', label: 'Warns' },
+      { id: FLOW_PASS_PORT, label: 'Passes' },
+      { id: FLOW_WARN_PORT, label: 'Warns' },
     ]
 
     updateNodeInternals.mockClear()
@@ -64,7 +76,9 @@ describe('FlowBlockNode', () => {
 
     expect(updateNodeInternals).not.toHaveBeenCalled()
 
-    rerender(<FlowBlockNode id="g" data={{ block, ports: [...ports, { id: 'spent', label: 'After 2' }] }} selected />)
+    rerender(
+      <FlowBlockNode id="g" data={{ block, ports: [...ports, { id: FLOW_SPENT_PORT, label: 'After 2' }] }} selected />
+    )
 
     expect(screen.getByTestId('source-pass')).toHaveAttribute('data-top', '25%')
     expect(within(screen.getByTestId('source-spent')).getByText('After 2')).toBeInTheDocument()
@@ -84,8 +98,8 @@ describe('FlowBlockNode', () => {
         data={{
           block,
           ports: [
-            { id: 'yes', label: 'Yes' },
-            { id: 'no', label: 'No' },
+            { id: FLOW_YES_PORT, label: 'Yes' },
+            { id: FLOW_NO_PORT, label: 'No' },
           ],
         }}
         selected={false}
@@ -98,8 +112,8 @@ describe('FlowBlockNode', () => {
         data={{
           block: { ...block, type: FLOW_GUARD_BLOCK },
           ports: [
-            { id: 'pass', label: 'Passes' },
-            { id: 'warn', label: 'Warns' },
+            { id: FLOW_PASS_PORT, label: 'Passes' },
+            { id: FLOW_WARN_PORT, label: 'Warns' },
           ],
         }}
         selected={false}
@@ -116,11 +130,11 @@ describe('FlowBlockNode', () => {
   it('shows how the block did in the last test', () => {
     const block = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it urgent?', ref: 'urgent' }
 
-    const { rerender } = render(<FlowBlockNode data={{ block, ports: [], mark: 'done' }} selected={false} />)
+    const { rerender } = render(<FlowBlockNode data={{ block, ports: [], mark: FLOW_RUN_DONE }} selected={false} />)
 
     expect(screen.getByText('Done')).toBeInTheDocument()
 
-    rerender(<FlowBlockNode data={{ block, ports: [], mark: 'failed' }} selected={false} />)
+    rerender(<FlowBlockNode data={{ block, ports: [], mark: FLOW_RUN_FAILED }} selected={false} />)
 
     expect(screen.getByText('Failed')).toBeInTheDocument()
 

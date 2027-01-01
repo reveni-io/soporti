@@ -66,6 +66,9 @@ const {
 
 const OWNED_FLOW_SQL = '("flows"."id" = $1 and "flows"."user_id" = $2)'
 const CHECKED_AT_UNCHANGED_SQL = '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)'
+const OWNER_SQL = '"flows"."user_id" = $1'
+const FLOW_ID_SQL = '"flows"."id" = $1'
+const WATCHED_SINCE_ON_SQL = 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end'
 
 beforeEach(() => {
   queue = []
@@ -81,7 +84,7 @@ describe('listFlows', () => {
 
     expect(await listFlows(7)).toEqual([row])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '"flows"."user_id" = $1',
+      sql: OWNER_SQL,
       params: [7],
     })
     expect(calls.map(call => call.op)).toEqual(['select'])
@@ -121,7 +124,7 @@ describe('createFlow', () => {
     expect(calls[0].steps.for).toBe('update')
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({ sql: '"users"."id" = $1', params: [7] })
     expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
-      sql: '"flows"."user_id" = $1',
+      sql: OWNER_SQL,
       params: [7],
     })
     expect(calls[2].steps.values).toEqual({ userId: 7, name: row.name, graph })
@@ -212,7 +215,7 @@ describe('setFlowEnabled', () => {
       typings: expect.anything(),
     })
     expect(new PgDialect().sqlToQuery(watchedSince)).toEqual({
-      sql: 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end',
+      sql: WATCHED_SINCE_ON_SQL,
       params: [true, updatedAt],
       typings: expect.anything(),
     })
@@ -235,7 +238,7 @@ describe('setFlowEnabled', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(triggerCheckedAt).toBeNull()
     expect(new PgDialect().sqlToQuery(watchedSince)).toMatchObject({
-      sql: 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end',
+      sql: WATCHED_SINCE_ON_SQL,
       params: [false, updatedAt],
     })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
@@ -369,12 +372,12 @@ describe('findFlowToRun', () => {
 
     expect(await findFlowToRun(3)).toEqual({ id: 3, userId: 7, graph })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '"flows"."id" = $1',
+      sql: FLOW_ID_SQL,
       params: [3],
     })
     expect(await findFlowToRun(4)).toBeNull()
     expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
-      sql: '"flows"."id" = $1',
+      sql: FLOW_ID_SQL,
       params: [4],
     })
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])

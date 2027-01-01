@@ -140,11 +140,9 @@ describe('parseBlockValues on a block that picks something', () => {
   it('files a bug or a feature, or comments on a story, and nothing else', () => {
     const story = { type: FLOW_SHORTCUT_STORY_BLOCK, title: 'File it' }
 
-    expect(['bug', 'feature', 'comment'].map(how => parseBlockValues(story, { how }).value?.how)).toEqual([
-      'bug',
-      'feature',
-      'comment',
-    ])
+    const actions = [FLOW_SHORTCUT_BUG, FLOW_SHORTCUT_FEATURE, FLOW_SHORTCUT_COMMENT]
+
+    expect(actions.map(how => parseBlockValues(story, { how }).value?.how)).toEqual(actions)
     expect(parseBlockValues(story, { how: 'chore' })).toEqual({
       error: '"What to do" in "File it" must be one of: bug, feature, comment.',
     })

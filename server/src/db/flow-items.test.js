@@ -38,6 +38,8 @@ vi.mock('./index.js', () => {
 
 const { claimFlowItem, releaseFlowItem } = await import('./flow-items.js')
 
+const ITEM_KEY = 'ticket:48213'
+
 beforeEach(() => {
   inserted = []
   deleted = []
@@ -47,8 +49,8 @@ describe('claimFlowItem', () => {
   it('says no when the flow already ran on the item', async () => {
     returned = []
 
-    expect(await claimFlowItem(3, 'ticket:48213')).toBe(false)
-    expect(inserted).toEqual([{ flowId: 3, itemKey: 'ticket:48213' }])
+    expect(await claimFlowItem(3, ITEM_KEY)).toBe(false)
+    expect(inserted).toEqual([{ flowId: 3, itemKey: ITEM_KEY }])
   })
 
   it('says yes when the item is new', async () => {
@@ -61,14 +63,14 @@ describe('claimFlowItem', () => {
 
 describe('releaseFlowItem', () => {
   it('deletes the claim of that item', async () => {
-    await releaseFlowItem(3, 'ticket:48213')
+    await releaseFlowItem(3, ITEM_KEY)
 
     expect(deleted).toEqual([
       {
         op: 'and',
         preds: [
           { op: 'eq', col: 'flow_id', val: 3 },
-          { op: 'eq', col: 'item_key', val: 'ticket:48213' },
+          { op: 'eq', col: 'item_key', val: ITEM_KEY },
         ],
       },
     ])

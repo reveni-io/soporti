@@ -40,6 +40,8 @@ const API_ROOT = 'https://api.app.shortcut.com/api/v3'
 const STORY_LOOKUP_RE = /^\/(epics|iterations)/
 const SIGNALLED_STORY_ID = 5
 const SIGNALLED_STORY_PATH = `/stories/${SIGNALLED_STORY_ID}`
+const COMMENTED_STORY_ID = 4321
+const COMMENTS_PATH = `/stories/${COMMENTED_STORY_ID}/comments`
 
 const WORKFLOWS = [
   {
@@ -959,12 +961,16 @@ describe('postStory', () => {
 
 describe('postComment', () => {
   it('gives back the comment Shortcut wrote without reading the members, which could fail after the write', async () => {
-    const written = { id: 99, author_id: 'user-1', app_url: 'https://app.shortcut.com/story/4321#comment-99' }
+    const written = {
+      id: 99,
+      author_id: 'user-1',
+      app_url: `https://app.shortcut.com/story/${COMMENTED_STORY_ID}#comment-99`,
+    }
 
-    mockApi([['/stories/4321/comments', written, 'POST']])
+    mockApi([[COMMENTS_PATH, written, 'POST']])
 
-    expect(await postComment({ storyId: 4321, text: 'Filed automatically' })).toEqual(written)
-    expect(requestedPaths()).toEqual(['/stories/4321/comments'])
+    expect(await postComment({ storyId: COMMENTED_STORY_ID, text: 'Filed automatically' })).toEqual(written)
+    expect(requestedPaths()).toEqual([COMMENTS_PATH])
   })
 })
 

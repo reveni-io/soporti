@@ -1,12 +1,10 @@
 import { getFlowTemplates } from '../../../../../services/services.js'
 import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedConfig.js'
-import { FLOW_SCHEDULE_BLOCK } from '../../../../../constants.js'
+import { FLOW_SCHEDULE_BLOCK, FLOW_SHARED_TEMPLATE_USES } from '../../../../../constants.js'
 import { initialValues } from '../../../block-fields.js'
 import { FLOW_TEMPLATES } from '../../flow-templates.js'
 
 const NO_TEMPLATES = []
-
-const SHARED_TEMPLATE_USES = 'Shared in Soporti'
 
 function withOwnTimezone(block) {
   if (block.type !== FLOW_SCHEDULE_BLOCK) return block
@@ -21,7 +19,7 @@ function toCard(template) {
     key: template.id,
     name: template.name,
     about: template.about,
-    uses: SHARED_TEMPLATE_USES,
+    uses: FLOW_SHARED_TEMPLATE_USES,
     build: () => ({ ...graph, blocks: graph.blocks.map(withOwnTimezone) }),
   }
 }

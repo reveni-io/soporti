@@ -294,14 +294,14 @@ describe('linesOutOf', () => {
 
     expect(linesOutOf(check, graph)).toEqual({
       ports: [
-        { id: 'yes', label: 'Yes', leaving: [] },
-        { id: 'no', label: 'No', leaving: [{ line: back, title: 'Agent' }] },
+        { id: FLOW_YES_PORT, label: 'Yes', leaving: [] },
+        { id: FLOW_NO_PORT, label: 'No', leaving: [{ line: back, title: 'Agent' }] },
       ],
       back,
-      spent: { id: 'spent', label: 'After 3', leaving: [] },
+      spent: { id: FLOW_SPENT_PORT, label: 'After 3', leaving: [] },
     })
     expect(linesOutOf(agent, graph)).toEqual({
-      ports: [{ id: 'out', label: '', leaving: [{ line: forward[1], title: 'Holds?' }] }],
+      ports: [{ id: FLOW_OUT_PORT, label: '', leaving: [{ line: forward[1], title: 'Holds?' }] }],
       back: null,
       spent: null,
     })
@@ -317,8 +317,8 @@ describe('portsOf', () => {
     ]
 
     expect(portsOf(check, { lines: forward, isSelected: true })).toEqual([
-      { id: 'yes', label: 'Yes' },
-      { id: 'no', label: 'No' },
+      { id: FLOW_YES_PORT, label: 'Yes' },
+      { id: FLOW_NO_PORT, label: 'No' },
     ])
   })
 
@@ -329,7 +329,7 @@ describe('portsOf', () => {
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
     ]
     const lines = [...forward, { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 3 }]
-    const spent = { id: 'spent', label: 'After 3' }
+    const spent = { id: FLOW_SPENT_PORT, label: 'After 3' }
 
     expect(portsOf(check, { lines, isSelected: false })).not.toContainEqual(spent)
     expect(portsOf(check, { lines, isSelected: true })).toContainEqual(spent)

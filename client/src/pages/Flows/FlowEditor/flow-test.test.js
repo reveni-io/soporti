@@ -11,6 +11,7 @@ import {
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_SUBJECT_FIELD,
   FLOW_TIME_DAY,
   FLOW_WAIT_BLOCK,
   FLOW_WARN_PORT,
@@ -19,7 +20,7 @@ import {
 describe('flow-test', () => {
   it('marks the blocks the test went through and the ports it left by', () => {
     const steps = [
-      { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Damaged' } },
+      { blockId: 'a', port: FLOW_OUT_PORT, values: { [FLOW_SUBJECT_FIELD]: 'Damaged' } },
       { blockId: 'b', port: FLOW_WARN_PORT, values: { verdict: 'Too vague' } },
       { blockId: 'b', port: FLOW_PASS_PORT, values: { verdict: 'Fine' } },
       { blockId: 'c', error: 'Slack said no.' },
@@ -41,7 +42,7 @@ describe('flow-test', () => {
 
   it('finds the last thing a block gave in the test', () => {
     const steps = [
-      { blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Damaged' } },
+      { blockId: 'a', port: FLOW_OUT_PORT, values: { [FLOW_SUBJECT_FIELD]: 'Damaged' } },
       { blockId: 'b', port: FLOW_WARN_PORT, values: { verdict: 'Too vague' } },
       { blockId: 'b', port: FLOW_PASS_PORT, values: { verdict: 'Fine' } },
       { blockId: 'c', error: 'Slack said no.' },

@@ -1040,6 +1040,7 @@ describe('flows routes', () => {
 
       expect(bad.status).toBe(400)
       expect(bad.body).toEqual({ error: 'Invalid run ID.' })
+
       const missing = await request(app).post('/3/runs/11/go-on')
 
       expect(missing.status).toBe(404)

@@ -47,7 +47,7 @@ function captureHandler() {
   return app.action.mock.calls[0]
 }
 
-function click(handler, { port = 'yes', askId = '21' } = {}) {
+function click(handler, { port = FLOW_YES_PORT, askId = '21' } = {}) {
   const tools = {
     ack: vi.fn(),
     respond: vi.fn(),

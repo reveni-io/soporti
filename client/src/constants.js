@@ -107,6 +107,9 @@ export const FLOW_DECIDE_KIND = 'decide'
 export const FLOW_PAUSE_KIND = 'pause'
 export const FLOW_DO_KIND = 'do'
 
+export const FLOW_ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
+export const FLOW_NEW_EMAILS_TITLE = 'New emails'
+
 export const FLOW_TEXT_FIELD = 'text'
 export const FLOW_TIME_FIELD = 'time'
 export const FLOW_AREA_FIELD = 'area'
@@ -157,10 +160,13 @@ export const FLOW_VIEW_RUNS = 'runs'
 export const FLOW_VIEW_ASK = 'ask'
 
 export const FLOW_RUN_PARAM = 'run'
+
 export const FLOW_FIRST_DAY = 1
+
 export const FLOW_DEFAULT_TRIES = 2
 
 export const FLOW_SAVE_DELAY_MS = 700
+export const FLOW_CHANGE_KEY_PREFIX = 'change:'
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
 
 export const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
@@ -192,6 +198,8 @@ export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 export const FLOW_MAX_OUTPUTS = 3
 
+export const FLOW_SHARED_TEMPLATE_USES = 'Shared in Soporti'
+
 export const FLOW_CUSTOMER_FIELD = 'customer'
 export const FLOW_SUBJECT_FIELD = 'subject'
 export const FLOW_BODY_FIELD = 'body'
@@ -199,6 +207,7 @@ export const FLOW_BODY_FIELD = 'body'
 export const FLOW_RUNS_POLL_MS = 3000
 export const FLOW_WAITING_RUNS_POLL_MS = 30000
 export const FLOW_TEST_POLL_MS = 1500
+export const FLOW_CHECK_MINUTES = 5
 
 export const FLOW_WAIT_TIMES = [
   { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },
