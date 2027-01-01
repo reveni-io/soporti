@@ -2,27 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ReviewActivity from './ReviewActivity.jsx'
+import { runningReviewFixture } from '../__fixtures__/review-activity.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const RESTART_TEXT_RE = /^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/
-
-const RUNNING_REVIEW = {
-  jobId: 7,
-  reviewId: 40,
-  kind: 'review_requested',
-  repoFullName: 'acme/shop',
-  prNumber: 1284,
-  title: 'Refund the shipping cost on partial returns',
-  requestedBy: 'jun-park',
-  restarts: 0,
-  startedAt: '2027-01-01T11:54:00Z',
-  step: 'finding',
-  passesDone: 6,
-  passesTotal: 49,
-  checksDone: 0,
-  checksTotal: 0,
-  changedFiles: 42,
-}
 
 const QUESTION = {
   jobId: 8,
@@ -77,7 +60,7 @@ function activityWith(fields) {
 
 describe('ReviewActivity', () => {
   it('shows what is being reviewed, its step in words and how long it has been running', () => {
-    render(<ReviewActivity activity={activityWith({ running: [RUNNING_REVIEW] })} now={NOW} />)
+    render(<ReviewActivity activity={activityWith({ running: [runningReviewFixture] })} now={NOW} />)
 
     expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toHaveAttribute(
@@ -95,7 +78,7 @@ describe('ReviewActivity', () => {
   })
 
   it('says a review started again after an update of Soporti', () => {
-    const restarted = { ...RUNNING_REVIEW, restarts: 1 }
+    const restarted = { ...runningReviewFixture, restarts: 1 }
 
     render(<ReviewActivity activity={activityWith({ running: [restarted] })} now={NOW} />)
 
@@ -114,7 +97,10 @@ describe('ReviewActivity', () => {
 
   it('keeps the review heading when a review and a question run together', () => {
     render(
-      <ReviewActivity activity={activityWith({ concurrency: 2, running: [RUNNING_REVIEW, QUESTION] })} now={NOW} />
+      <ReviewActivity
+        activity={activityWith({ concurrency: 2, running: [runningReviewFixture, QUESTION] })}
+        now={NOW}
+      />
     )
 
     expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
@@ -122,7 +108,7 @@ describe('ReviewActivity', () => {
   })
 
   it('lists who is waiting in the order they will run, with a push that waits for more pushes', () => {
-    render(<ReviewActivity activity={activityWith({ running: [RUNNING_REVIEW], waiting: WAITING })} now={NOW} />)
+    render(<ReviewActivity activity={activityWith({ running: [runningReviewFixture], waiting: WAITING })} now={NOW} />)
 
     const rows = within(screen.getByRole('list', { name: 'Waiting' })).getAllByRole('listitem')
 
